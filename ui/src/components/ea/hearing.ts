@@ -88,6 +88,8 @@ export interface HearingDeps {
   look: () => Promise<Evidence | null>
   micOn: () => boolean
   visible: () => boolean
+  /** The microphone is being switched or reopened on purpose; its evidence waits until done. */
+  settling: () => boolean
   /** Opens the microphone again and sends its new track; resolves to whether it did. */
   reopenMic: () => Promise<boolean>
   /** Builds a new peer connection to the EA in the same session. */
@@ -104,13 +106,16 @@ interface Baseline {
 
 /**
  * Checks while the page is shown that the call's audio reaches the EA, from evidence rather
- * than the call's phase: the microphone is live, packets leave, and they carry sound. A fault
- * reopens the microphone or rebuilds the path, and once that fails the call says it cannot hear.
+ * than the call's phase: the microphone is live, packets leave, and after the page was away they
+ * carry sound. It waits out a deliberate microphone switch. A fault reopens the microphone or
+ * rebuilds the path, and once that fails the call says it cannot hear.
  */
 export class HearingWatch {
   private readonly deps: HearingDeps
   private baseline: Baseline | null = null
   private away = false
+  /** The page was hidden since the watch last heard sound, so silence may be the system's. */
+  private slept = false
   private busy = false
   private tries = 0
   private pending = 0
@@ -140,7 +145,13 @@ export class HearingWatch {
     }
     if (!this.deps.visible()) {
       this.away = true
+      this.slept = true
       this.baseline = null
+      return
+    }
+    if (this.deps.settling()) {
+      this.baseline = null
+      this.pending = 0
       return
     }
     this.busy = true
@@ -159,29 +170,36 @@ export class HearingWatch {
     const now = this.deps.now()
     const base = this.baseline
     if (base === null) {
-      const returned = this.away
-      this.away = false
-      this.tries = returned ? 0 : this.tries
-      this.baseline = { at: now, evidence, window: returned ? RETURN_WINDOW_MS : WINDOW_MS }
-      if (this.deps.micOn() && evidence.mic !== 'live' && evidence.path === 'connected') {
-        await this.mend('mic', evidence)
-      }
+      await this.begin(evidence, now)
       return
     }
     if (now - base.at < base.window) {
       return
     }
     this.baseline = { at: now, evidence, window: WINDOW_MS }
-    const verdict = faultOf(base.evidence, evidence, this.deps.micOn())
+    const found = faultOf(base.evidence, evidence, this.deps.micOn())
+    const verdict = found === 'silent' && !this.slept ? null : found
     this.pending = verdict === 'pending' ? this.pending + 1 : 0
     if (verdict === null) {
       this.tries = 0
+      this.slept = false
       this.set('heard')
     } else if (verdict !== 'pending') {
       await this.mend(verdict, evidence)
     } else if (this.pending >= PENDING_LOOKS) {
       this.pending = 0
       await this.mend('path', evidence)
+    }
+  }
+
+  /** Takes a fresh baseline; back from the background, a dropped microphone is reopened at once. */
+  private async begin(evidence: Evidence, now: number): Promise<void> {
+    const returned = this.away
+    this.away = false
+    this.tries = returned ? 0 : this.tries
+    this.baseline = { at: now, evidence, window: returned ? RETURN_WINDOW_MS : WINDOW_MS }
+    if (returned && this.deps.micOn() && evidence.mic !== 'live' && evidence.path === 'connected') {
+      await this.mend('mic', evidence)
     }
   }
 
