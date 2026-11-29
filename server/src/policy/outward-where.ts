@@ -35,13 +35,15 @@ export type OutwardAction = 'push' | 'fork' | 'pr' | 'api' | GhWrite
 /**
  * Where it goes: a repository gh names, an owner, a URL or path git pushes to from a folder (its
  * rewrites apply), a remote of the folder's repository (null for git's default, '*' for every
- * remote gh may pick), or a place Seti cannot read.
+ * remote gh may pick), a URL pushed to from a clone the same line makes (the agent's global
+ * rewrites apply), or a place Seti cannot read.
  */
 type OutwardWhere =
   | { repo: string }
   | { owner: string }
   | { url: string; dir: string }
   | { remote: string | null; dir: string }
+  | { fresh: string }
   | { unknown: string }
 
 export interface Outward {

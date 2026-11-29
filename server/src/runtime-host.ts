@@ -14,13 +14,15 @@ import {
   type ListToolsResult,
 } from '@modelcontextprotocol/sdk/types.js'
 import type { NodeAnswer, Task } from '@seti/shared'
+import { decidedServers, decidedTool } from './decided-servers.js'
 import { subagentRules } from './house-rules.js'
 import { nodeLink } from './node-link.js'
-import { bashGuard, guardRefuses } from './permission-guard.js'
+import { bashGuard, guardRefuses, type GuardScope } from './permission-guard.js'
 import { ASK_TIMEOUT_S, asRecord, repeatHooks } from './repeat-hooks.js'
 import { folderConfigHook } from './runtimes/claude/config-hook.js'
 import { editNoteHooks } from './runtimes/claude/edit-note-hooks.js'
 import type { DefaultHost, DefaultShapes } from './runtimes/registry.js'
+import type { SandboxDirs } from './sandbox-own-dirs.js'
 import { sandboxHooks } from './sandbox.js'
 import { guardScope } from './session-options.js'
 import { shadowHooks } from './shadow-hooks.js'
@@ -74,8 +76,17 @@ type ShellDirs = ReturnType<typeof shellDirs>
  * note of the user's edits for the agent once the call has run.
  */
 const decideByAsking =
-  (taskId: string, session: AbortSignal, edits: EditNotes, dirs: ShellDirs): CanUseTool =>
+  (
+    taskId: string,
+    session: AbortSignal,
+    { edits, dirs }: { edits: EditNotes; dirs: ShellDirs },
+    decided: ReadonlySet<string>,
+  ): CanUseTool =>
   async (tool, input, { signal, ...options }) => {
+    if (decidedTool(decided, tool)) {
+      // The control plane decides this call when it reaches the relay, on what it runs with.
+      return { behavior: 'allow', updatedInput: input }
+    }
     const both = AbortSignal.any([signal, session])
     const cwd = dirs.take(options.toolUseID)
     const asked = { tool, input, options, ...(cwd === undefined ? {} : { cwd }) }
@@ -97,9 +108,9 @@ const held = (reason: string): HookJSONOutput => ({
  * A PreToolUse hook that holds each MCP call a review rule names until the user answers; when the
  * control plane cannot say, the call is held back.
  */
-function reviewHook(taskId: string, session: AbortSignal): HookCallbackMatcher {
+function reviewHook(taskId: string, session: AbortSignal, decided: ReadonlySet<string>): HookCallbackMatcher {
   const hook: HookCallback = async (input, _toolUseId, { signal }) => {
-    if (input.hook_event_name !== 'PreToolUse') {
+    if (input.hook_event_name !== 'PreToolUse' || decidedTool(decided, input.tool_name)) {
       return {}
     }
     const call = { tool: input.tool_name, id: input.tool_use_id, input: asRecord(input.tool_input) }
@@ -141,9 +152,14 @@ function pushHook(taskId: string, session: AbortSignal): HookCallbackMatcher {
  * Hooks of every task: the guards, a sandboxed one's WebFetch allowlist, rules for subagents, and
  * the task's compaction instructions.
  */
-function sessionHooks(task: Task, sandboxed: boolean, session: AbortSignal): DefaultShapes['hooks'] {
+function sessionHooks(
+  task: Task,
+  scope: GuardScope,
+  session: AbortSignal,
+  decided: ReadonlySet<string>,
+): DefaultShapes['hooks'] {
   const taskId = task.id
-  const scope = guardScope(task, sandboxed)
+  const { sandboxed } = scope
   const refused = async (command: string, reason: string) =>
     nodeLink.journal(taskId, { type: 'guard.refused', command, reason })
   const guard = bashGuard(scope, refused)
@@ -158,7 +174,7 @@ function sessionHooks(task: Task, sandboxed: boolean, session: AbortSignal): Def
   const PreToolUse = [
     guard,
     ...sandbox,
-    reviewHook(taskId, session),
+    reviewHook(taskId, session, decided),
     pushHook(taskId, session),
     ...(repeat.PreToolUse ?? []),
   ]
@@ -200,15 +216,23 @@ function withHooks(first: Hooks, second: Hooks): Hooks {
  * What Seti answers for a task's session while its turns wait, until the session ends. Seti's own
  * permission evaluator runs beside, in shadow, and changes no answer.
  */
-export async function sessionHost(task: Task, sandboxed: boolean, session: AbortSignal): Promise<DefaultHost> {
+export async function sessionHost(
+  task: Task,
+  sandboxed: boolean,
+  session: AbortSignal,
+  sandboxDirs: SandboxDirs | null = null,
+): Promise<DefaultHost> {
   const { servers } = await nodeLink.ask(task.id, 'tools.list', {})
-  const shadow = shadowHooks(task, sandboxed, session)
+  const decided = decidedServers(servers)
+  const shadow = shadowHooks(task, sandboxed, session, sandboxDirs)
   const edits = editNoteHooks()
   const dirs = shellDirs()
   const notes = { PostToolUse: edits.PostToolUse, PostToolUseFailure: edits.PostToolUseFailure }
-  const own = withHooks(sessionHooks(task, sandboxed, session), { PreToolUse: [dirs.matcher] })
+  const own = withHooks(sessionHooks(task, guardScope(task, sandboxed, sandboxDirs), session, decided), {
+    PreToolUse: [dirs.matcher],
+  })
   return {
-    decide: shadow.observe(decideByAsking(task.id, session, edits, dirs)),
+    decide: shadow.observe(decideByAsking(task.id, session, { edits, dirs }, decided)),
     hooks: withHooks(withHooks(own, notes), shadow.hooks),
     toolServers: Object.fromEntries(servers.map((server) => [server.name, hostedServer(task.id, server)])),
   }

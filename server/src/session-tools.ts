@@ -2,7 +2,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { NodeAnswer, Task } from '@seti/shared'
 import { tasks } from './db.js'
+import { callHostServer, closeHostServers, isHostServer, openHostServers } from './host-relay.js'
+import { refusal } from './relay-gate.js'
 import { inProcessServer, type HostTool } from './runtimes/claude/tool-server.js'
+import { forgetApproved, gateSessionCall, noteApproved } from './session-gate.js'
 
 /**
  * Builds the tools Seti serves a task's session itself, keyed by MCP server name.
@@ -38,6 +41,19 @@ export function forgetSessionTools(taskId: string): void {
     void client.close()
   }
   served.delete(taskId)
+  forgetApproved(taskId)
+  closeHostServers(taskId)
+}
+
+/**
+ * Notes that Seti allowed a call the agent's runtime asked about, so it runs when it reaches the
+ * control plane with these arguments; a tool of a server Seti does not serve it is left out.
+ */
+export function noteSessionApproval(taskId: string, tool: string, input: unknown): void {
+  const servers = [...(served.get(taskId)?.keys() ?? [])]
+  if (servers.some((name) => tool.startsWith(`mcp__${name}__`))) {
+    noteApproved(taskId, tool, input)
+  }
 }
 
 /** The tools the task's process gets, by server, as the MCP servers list them. */
@@ -53,7 +69,8 @@ export async function listSessionTools(task: Task): Promise<NodeAnswer<'tools.li
       servers.push({ name, tools: (await client.listTools()).tools })
     }
   }
-  return { servers }
+  const hosted = await openHostServers(task, new Set(clients.keys()))
+  return { servers: [...servers, ...hosted.map((server) => ({ ...server, decided: true }))] }
 }
 
 /** Serves a session's tools again when this control plane restarted and its node did not. */
@@ -65,16 +82,31 @@ async function servedAgain(taskId: string): Promise<Map<string, Client> | undefi
   return served.get(taskId)
 }
 
-/** Runs a tool of the task's process as the agent; a server it was never handed is refused. */
+/**
+ * Runs a tool of the task's process as the agent; a server it was never handed is refused. Seti
+ * decides every call on the arguments it runs with before any server sees it: a server on the
+ * host in its relay, its own servers here.
+ */
 export async function callSessionTool(
   taskId: string,
   call: { server: string; tool: string; args: Record<string, unknown> },
   signal: AbortSignal,
 ): Promise<NodeAnswer<'tool.call'>> {
-  const client = (served.get(taskId) ?? (await servedAgain(taskId)))?.get(call.server)
+  if (!served.has(taskId)) {
+    await servedAgain(taskId)
+  }
+  if (isHostServer(taskId, call.server)) {
+    return callHostServer(taskId, call, signal)
+  }
+  const client = served.get(taskId)?.get(call.server)
   if (client === undefined) {
     throw new Error(`The ${call.server} MCP server is not open for this agent; it opens with its next session.`)
   }
+  const verdict = await gateSessionCall(taskId, call, signal)
+  if (!verdict.allow) {
+    return { result: refusal(verdict.message) }
+  }
   const options = { signal, timeout: CALL_TIMEOUT_MS }
-  return { result: await client.callTool({ name: call.tool, arguments: call.args }, undefined, options) }
+  const args = verdict.input ?? call.args
+  return { result: await client.callTool({ name: call.tool, arguments: args }, undefined, options) }
 }

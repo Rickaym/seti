@@ -381,6 +381,12 @@ between two steps; an interrupt; a hook at subagent start.
   where the message does not, or states a refusal, apology or status the message does not
   mention MUST NOT be used: the title is the message's opening words and `fallback_reason` says
   why, judged without a model call.
+- TURN-21: The planner chooses only the title, context packs to link or leave unlinked, and MCP
+  servers on by default to turn off. It MUST NOT turn on an SSH host, cloud access, an MCP server
+  or any other access, whatever the message says; the control room drops any such field of its
+  answer and records nothing as held back for it. A new agent starts with the defaults and its
+  credential's set (SEC-16), within its starter's access (SBX-11), and gains access only from the
+  user.
 
 ## 5. Updates and delivery
 
@@ -767,10 +773,14 @@ interrupted only for that.
   `popd` and `git -C`, with `~` and `$HOME` as the agent's home, and variables the same line
   gives one literal value, each only as far as the line surely ran it; resolves a remote or URL
   under HST-2 with the repository's and the agent's own global git config and URL rewrites, in
-  the folder as the agent sees it (a sandbox's private home and /tmp included); and asks whenever
-  it cannot place the target: a folder or variable the shell computes, the same command changes
-  remotes, git config or git's environment, sets the code host's repository or host variables,
-  or pushes submodules. A command that does none of these writes never asks (reads such as
+  the folder as the agent sees it (a sandbox's private home and /tmp included, a worktree's links
+  followed as the agent's git follows them); reads a folder that a `git clone <url>` or
+  `git worktree add` earlier in the same `&&` list makes by how it is made (the clone's URL after
+  the agent's global rewrites, or the worktree's repository); and asks whenever it cannot place
+  the target: a folder or variable the shell computes, a folder that does not exist yet ("...,
+  from a folder that does not exist yet"), the same command changes remotes, git config or git's
+  environment, makes a clone with options that set its remotes or config, sets the code host's
+  repository or host variables, or pushes submodules. A command that does none of these writes never asks (reads such as
   viewing, listing or checking a pull request, and GraphQL calls, are not read), and a push to a
   local path does not ask. An allow rule `PushTo(<owner>)`, which only the user adds, lets
   that code-host owner through for every one of these writes; it is never handed to a runtime.
@@ -803,13 +813,27 @@ interrupted only for that.
   announcement MAY stand in for the read-back only where it states the whole effect. Each pending
   request a listing shows carries `digest`, a keyed hash of its fields and its exact call, which
   changes when anything the request asks changes.
+- PERM-18: The control plane MUST NOT run a tool for a session on its runtime's word alone. Each
+  call that reaches it, a seti tool of the agent's Seti control level (mods' tools among them) or
+  a tool of a server on the host (TOOL-15), is decided there on the arguments it received, before
+  the tool runs, on every runtime. A call Seti allowed when the runtime asked about it runs once
+  with exactly those arguments; any other is decided as the agent's regime (PERM-13) settles a
+  call: a guard or deny rule refuses it and is audited, a review or ask rule holds a request the
+  user MAY edit, and an allow runs it unless the regime is `user`. A runtime whose own request is
+  decided there MUST let the call through, so the user sees one request. A shared tool (TOOL-10)
+  runs in the agent's sandbox and never reaches the control plane.
+  Why: a process the agent starts in its sandbox can reach the runtime's tool channels past it.
 
 ### 7.5 Guards
 
 - GRD-1: Shell guard, every agent, whatever the rules or bypass: recursive delete with a computed
   target or outside the agent's folders; delete through `xargs`; forced clean; output flags to
   paths outside its folders; kill by name or pattern; writes under credential folders. Nested
-  scripts (`-c`, `eval`) MUST be checked too. Each refusal is audited.
+  scripts (`-c`, `eval`) MUST be checked too. Each refusal is audited. For a sandboxed Claude Code
+  agent, its folders here also include the private home and `/tmp` its sandbox mounts, below
+  their top: not the home entries with its logins, memory or runtime state (`.claude`, `.codex`,
+  `.gemini`, `.ssh`, `.config` and the like), a host folder mounted there or a path holding one,
+  or a path through a symlink there.
 - GRD-2: Unsandboxed agents also: `find` with exec or delete; search with a preprocessor; opening
   a browser.
 - GRD-4: Repeat guard: per thread (agent and each subagent apart), a call identical to the last
@@ -892,6 +916,10 @@ interrupted only for that.
   `allow_host` or `mcp_server` request also shows its line. Allow reads the line again against the
   agent's state and runs it as the user would (409 when it no longer applies). Only the tool call
   files one: a line in a reason, a message, a tool result or a transcript never does.
+- CHG-14: While SSH hosts whose whole chain has a key, or the credential's AWS role, are off for a
+  sandboxed agent, its prompt names them, at most eight hosts and the rest as a count, and tells it
+  to say in its message which one it needs and why, for the user to turn on. The line is absent
+  when nothing is off.
 
 ### 7.7 Hostile repositories
 
@@ -1001,6 +1029,24 @@ interrupted only for that.
   as one JSON object on stdin, stdout (`tool_output`) as the result and a non-zero exit as an
   error; at the time limit the process group is stopped. It runs where the caller runs, unasked in
   the sandbox and asked outside it unless a rule allows it.
+- TOOL-13: Runs on the host is a switch per stdio MCP server of the user scope of the user's
+  Claude Code config, off by default. Only the user changes it; the EA, agents and mods MUST be
+  refused, and an agent's proposal of an MCP server never carries it. Turning it on pins a SHA-256
+  of the command, arguments, variable names and folder; once the entry differs, the server runs in
+  each sandbox again until the user turns the switch on again. Each change is audited.
+  Why: the server runs outside every sandbox with the user's own reach.
+- TOOL-14: For each session of a sandboxed agent whose selection has the server, the control
+  plane starts its own copy of the stored command with an argument list and no shell, in the
+  user's home or the entry's folder, with only `HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM`, `USER`,
+  `LANG`, `XDG_RUNTIME_DIR` and the entry's own variables, in a capped scope where the host has
+  one. The copy stops with the session. A crash answers the call with an error and is audited; a
+  later call starts it again, three starts at most per session. The sandbox never starts it itself.
+- TOOL-15: Its tools reach the agent as `mcp__<server>__<tool>` through the relay of the agent's
+  runtime. The control plane decides each call on the arguments it received, before the server
+  sees it, by the user's rules: deny refuses and is audited, allow runs, and every other call
+  holds a request the user MAY edit; the arguments run are the arguments decided. The runtime's
+  own ask MUST let such a call through, so it is asked once. Results pass the secret scrubber,
+  and a host path a result names is text: it MUST NOT be mounted or exposed to the sandbox.
 
 ## 10. Inbound events
 
@@ -1263,13 +1309,18 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - EA-4: A yes counts only for an ask from an earlier user turn or EA process, within `ask_ttl`. One
   ask takes one answer and runs once with the recorded arguments. The user MAY answer by text,
   voice or notification, except that an EA-17 action takes text or voice only; delegates MUST NOT.
-  Why: the model cannot ask and approve in the same breath.
+  A typed or spoken yes counts only when the user's turn is itself the yes: one line of at most 16
+  words that opens with an affirmation and holds no refusal, "but", quotation mark or question
+  mark. The EA's code checks this before it takes any ask; a yes inside pasted text, a quote or a
+  longer sentence takes nothing, and the EA asks again.
+  Why: the model cannot ask and approve in the same breath, and words the user did not mean as an
+  answer cannot approve for them.
 - EA-7: The EA reaches agents only by group chat. A direct message joins a running turn or starts
   one; it never interrupts.
 - EA-8: Inbox items are `followup`, `reminder`, `watch_event`, `channel_event`, `team_mention`; a
   new event for an undelivered item's subject replaces it. Unasked reports get read tools only,
-  except that one made only of `act` subscription items MAY direct-message an existing agent and
-  MUST tell the user, and a report MAY relay under EA-19.
+  except that one made only of `act` subscription items MAY direct-message an agent or start one
+  and MUST tell the user, and a report MAY relay under EA-19.
 - EA-10: Off a call, watch and channel items wait for quiet (`settle`); others go at once. On a
   call nothing interrupts: items follow the user's next turn, and a needs-you item gets its own
   line after `call_silence`. The exception is a request that holds an agent (a tool call, a plan,
@@ -1730,9 +1781,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - API-19: A message in an agent's chat, a group chat or the assistant renders its sources as
   references. An http or https link inside a sentence keeps its text (a bare URL shows its service
   label, with the Slack channel's name when known) and gains a superscript `[n]` mark; `[^n]`
-  footnotes and `[n]` with a `[n]: url` definition become the same marks. Numbers count from 1
-  per message in order of first appearance, and a repeated URL reuses its number. A link alone on
-  its line, list item or table cell stays a chip, and code is untouched. A message with a
+  footnotes and `[n]` with a `[n]: url` definition become the same marks. A bare URL never shows
+  itself, whole or clipped, inside a sentence: a Slack file shows its file name and a page of no
+  known service shows only its host, while the link and its Sources row keep the full URL.
+  Numbers count from 1 per message in order of first appearance, and a repeated URL reuses its
+  number. A link alone on its line, list item or table cell stays a chip, and code is untouched.
+  A message with a
   reference ends with a Sources list (number, service icon, label, host), folded to one line on a
   phone. A quote with a reference inside it, a single reference in the paragraph after it, or one
   ending the paragraph before it, shows that source under it. A mark MUST NOT navigate within the
@@ -1913,8 +1967,8 @@ others.
 
 ## Appendix B. Retired identifiers
 
-Each was merged into a neighbouring requirement, except EA-13, EA-14 and MOD-22, which were
-removed:
+Each was merged into a neighbouring requirement, except EA-13, EA-14, MOD-22 and CHN-34,
+which were removed:
 ENT-5, ENT-6, ENT-9, ENT-12, ENT-16, ENT-18, ENT-19, TURN-2, TURN-4, TURN-6, TURN-10, TURN-13,
 TURN-16, UPD-6, UPD-7, UPD-10, UPD-12, ATT-2, ATT-6, ATT-12, ATT-15, ATT-17, ATT-19, ATT-20, ATT-22,
 ATT-24, ATT-26, ATT-27, ATT-28, ACT-2, ACT-4, SBX-3, SBX-4, SBX-5, SBX-6, SBX-8, SBX-10, EGR-2,
@@ -1922,8 +1976,8 @@ EGR-3, EGR-6, EGR-8, EGR-9, EGR-11, PERM-3, PERM-6, PERM-9, PERM-11, GRD-3, GRD-
 GRD-11, CHG-4, CHG-6, CHG-8, CHG-9, HST-3, HST-6, HST-7, CAP-3, CAP-4, SEC-3, SEC-4, SEC-6, SEC-7,
 SEC-9, SEC-12, SEC-13, TOOL-3, TOOL-4, TOOL-6, TOOL-8, TOOL-9, TOOL-11, TOOL-12, CHN-2, CHN-3,
 CHN-4, CHN-5, CHN-8, CHN-9, CHN-10, CHN-11, CHN-13, CHN-14, CHN-15, CHN-16, CHN-18, CHN-21, CHN-22,
-CHN-23, CHN-24, CHN-26, CHN-27, CHN-28, CHN-30, PR-3, PR-5, PR-7, PR-11, CHAT-2, CHAT-4, CHAT-5,
-CHAT-7, LVL-2, LVL-7, LVL-9, LVL-11, LVL-12, LVL-14, EA-2, EA-5, EA-6, EA-9, EA-11, EA-13, EA-14,
-EA-15, RES-2, RES-5, RES-7, RES-13, AUD-3, AUD-4, AUD-6, AUD-9, AUD-11, AUD-13, MOD-2, MOD-4, MOD-5,
-MOD-7, MOD-9, MOD-10, MOD-11, MOD-13, MOD-14, MOD-16, MOD-17, MOD-18, MOD-19, MOD-20, MOD-21,
+CHN-23, CHN-24, CHN-26, CHN-27, CHN-28, CHN-30, CHN-34, PR-3, PR-5, PR-7, PR-11, CHAT-2, CHAT-4,
+CHAT-5, CHAT-7, LVL-2, LVL-7, LVL-9, LVL-11, LVL-12, LVL-14, EA-2, EA-5, EA-6, EA-9, EA-11, EA-13,
+EA-14, EA-15, RES-2, RES-5, RES-7, RES-13, AUD-3, AUD-4, AUD-6, AUD-9, AUD-11, AUD-13, MOD-2, MOD-4,
+MOD-5, MOD-7, MOD-9, MOD-10, MOD-11, MOD-13, MOD-14, MOD-16, MOD-17, MOD-18, MOD-19, MOD-20, MOD-21,
 MOD-22, MOD-24, PUB-5, PUB-6, PUB-8, PUB-9, API-3, API-5, API-10, API-12, API-13, API-14, API-16.

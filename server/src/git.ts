@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { WORKTREE_ROOT } from './config.js'
-import { canonicalRoot } from './git-dirs.js'
+import { canonicalRoot, type Place } from './git-dirs.js'
 import { jailCommand, jailTools } from './git-jail.js'
 
 const exec = promisify(execFile)
@@ -71,19 +71,21 @@ interface AgentRun {
   files?: readonly string[]
   folders?: readonly string[]
   env?: Readonly<Record<string, string>>
+  place?: Place
 }
 
 /** How an agent's git runs: in the jail (see git-jail.ts), or guarded where no jail can start. */
 async function agentCommand(run: AgentRun): Promise<{ file: string; args: string[]; env: NodeJS.ProcessEnv }> {
   const files = run.files ?? []
-  const argv = guarded(run.cwd, run.args, files)
   const env = run.env ?? {}
   const tools = await jailTools()
   if (tools === null) {
-    return { file: 'git', args: argv, env: closedEnv(env) }
+    const cwd = run.place === undefined ? run.cwd : run.place(run.cwd)
+    return { file: 'git', args: guarded(cwd, run.args, files), env: closedEnv(env) }
   }
+  const argv = guarded(run.cwd, run.args, files)
   const jailed = { cwd: run.cwd, argv, write: run.write === true, files, folders: run.folders ?? [], env }
-  return jailCommand(jailed, tools.bwrap, tools.git)
+  return jailCommand(run.place === undefined ? jailed : { ...jailed, place: run.place }, tools.bwrap, tools.git)
 }
 
 /** The whole output of one command; `input` goes to its standard input. */
@@ -127,6 +129,19 @@ export async function agentGitReading(
   ...args: string[]
 ): Promise<string> {
   return runAgentGit({ cwd, args, files }, timeoutMs)
+}
+
+/**
+ * Like agentGitReading in a folder as an agent's sandbox names it: the jail mounts the repository
+ * where the agent's git sees it, so a worktree's links resolve as they do for the agent.
+ */
+export async function agentGitSeen(
+  timeoutMs: number,
+  at: { dir: string; place: Place },
+  files: readonly string[],
+  ...args: string[]
+): Promise<string> {
+  return runAgentGit({ cwd: at.dir, args, files, place: at.place }, timeoutMs)
 }
 
 /** Like agentGit for a command that changes the repository, such as deleting a branch. */

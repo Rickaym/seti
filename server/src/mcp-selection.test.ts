@@ -191,6 +191,7 @@ describe('MCP defaults', () => {
       default_enabled: false,
       known: false,
       local_to: [],
+      host: null,
     })
   })
 

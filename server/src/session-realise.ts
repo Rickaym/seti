@@ -35,7 +35,7 @@ export async function realiseClaude(
   abortController: AbortController,
 ) {
   const launcher = await launcherFor(task, plan)
-  const host = await sessionHost(task, launcher.sandboxed, abortController.signal)
+  const host = await sessionHost(task, launcher.sandboxed, abortController.signal, launcher.sandboxDirs ?? null)
   return adapterFor('claude').realise(spec, launcher, host, abortController)
 }
 

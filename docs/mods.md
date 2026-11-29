@@ -465,9 +465,10 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.27.0, which drops the panel a `navBottom` rail view could open beside
-the rail (`panel` and the `panel` layout), as a rail view floats its own window instead; 1.26.0
-added the `navBottom` view place under the sidebar's sections (see The UI half); 1.25.0 added `eaReason` to commands and routes and `command` to
+This Seti offers mod API 1.29.0, which drops the token sender 1.28.0 added (`signature.scheme:
+token`, `deliveryField`, `steps` and `secretLabel` on a webhook source); 1.27.0 drops the panel
+a `navBottom` rail view could open beside the rail (`panel` and the `panel` layout), as a rail
+view floats its own window instead; 1.26.0 added the `navBottom` view place under the sidebar's sections (see The UI half); 1.25.0 added `eaReason` to commands and routes and `command` to
 routes, so each says how the EA does the same or why it cannot (see Reaching the EA); 1.24.0 added
 `needs` to commands and agent views, so they show only on runtimes that offer what they need (see
 Commands and where their results go); 1.23.0 adds

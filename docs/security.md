@@ -24,6 +24,10 @@ key off the host.
   the agent that wrote it (HST-2). Every file git reads as config or hooks in a git folder an
   agent can write stays read-only to it, even one that does not exist yet (SBX-16), so your own
   git there runs only what you configured.
+- Starting an agent turns on no access from the wording of its first message. The planner that
+  names the agent only picks among what is on by default and narrows it (TURN-21). An SSH host or
+  AWS that is off comes on only when you turn it on yourself; an agent that needs one says so in
+  its message.
 - Secret values are write-only and sealed ([8 Secrets](protocol.md#8-secrets-and-connections)).
 - Only a short list of paths answers without a credential
   ([18 Public surfaces](protocol.md#18-public-surfaces)).
@@ -49,7 +53,9 @@ The server, not the EA's prompt, holds the rule (`refuseUnlessOnWord` in `server
   next message or spoken turn, to the same EA process, less than a minute earlier, and only once.
 - The EA's own code also requires that message to say yes in so many words, whatever the model
   concluded, so text inside a request, a tool result or another agent's message cannot answer for
-  you.
+  you. The message must be the yes itself, one short line that opens with it, so a yes inside a
+  transcript you paste, a quote or a longer sentence does not count either. The same holds for
+  every change the EA asks about first, such as deleting or archiving an agent.
 - Seti recomputes the request's digest and refuses the action if the request changed after the
   read-back, or if the decision or message differs from what you heard.
 - On a call the EA announces a new request in one sentence it builds from Seti's own fields, never
@@ -288,6 +294,42 @@ that server's host. Codex asks Seti about every call to these servers, even a to
 only reads. Codex's own config file stays empty and read-only, and a server defined in the agent's
 folder is never read.
 
+## MCP servers that run on the host
+
+A stdio MCP server normally runs inside each agent's sandbox, where it cannot reach the host's
+loopback or your files. A server that needs your machine, such as one that talks to a local
+bridge or reads a database under your home, can run on the host instead. Turn on Host beside it
+under Settings, MCP servers. Only you can turn this on: the EA, agents and mods are refused, and
+an agent's request for an MCP server never carries the switch.
+
+Seti then starts the server for each agent session with the command from the user scope of your
+Claude Code config, never a project's `.mcp.json`. The switch is pinned to a hash of that
+command, its arguments, its variable names and its folder. If any of those change, the server
+goes back into the sandbox until you turn Host on again. The process gets your basic variables
+and the entry's own, never Seti's tokens or connection placeholders, and it runs in its own
+capped systemd scope where the host has one.
+
+Agents get the server's tools, not its files or network. Seti decides each call on the
+arguments it received before the server sees it, with your rules and a request you can edit. A
+process the agent starts in its sandbox reaches the server only through that decision, whether
+it goes through the runtime or past it. What you trust is the server's tools: a server whose
+tools read or write files or run commands hands that reach to every agent you give it, with your
+account's permissions. A path a tool answers with stays text in the transcript, and Seti does not
+mount it into the sandbox.
+
+## Who decides a call of Seti's tools
+
+Agents reach Seti through its tools: the seti tools their Seti control level gives, the mods'
+tools among them, and the MCP servers that run on the host. Seti decides each of those calls
+itself, on the arguments it received, before the tool runs, on every runtime and whatever the
+runtime said. A call you allowed when the runtime asked about it runs as you allowed it. Any other
+call goes by your rules: a deny rule refuses it, an ask or review rule holds a request you can
+edit, and an allow rule runs it. You see one request for each call. A process the agent starts in
+its sandbox that talks to these tools past the runtime gets the same answer the agent would. The
+agent's Seti control level and Seti's refusals of security settings, credentials and connections
+still hold behind that decision. Shared tools are scripts that run inside the agent's sandbox, like
+its commands, and never reach Seti.
+
 ## Settings in an agent's folders
 
 A folder's Claude Code settings (`.claude/settings.json`, `.claude/settings.local.json`,
@@ -404,6 +446,9 @@ events themselves.
 - A shell opened outside an agent, or for an unsandboxed agent, is the Seti user's own login shell
   with its profile and rc files. A program in any terminal may write the clipboard with OSC 52;
   Seti never answers a clipboard read.
+- The shell guard lets a sandboxed agent delete inside its private home by path. A symlink made in
+  the same command, or one a glob matches, can lead that delete into a host folder mounted
+  writable in its sandbox, which the agent can already write by other means.
 - Claude Code plugins run their author's code as the Seti user in the terminal and in every agent
   that loads them.
 - Review rules for one tool trust the server's own annotations to list its other writing tools; a

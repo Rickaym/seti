@@ -65,7 +65,7 @@ function launchOf(bench: GeminiBench) {
 
 /**
  * The adapter given the rig's tool servers through Seti's relay, each call decided in the relay
- * on its arguments, as a Gemini agent's session host gives its own.
+ * on its arguments, as the control plane decides a Gemini agent's calls of Seti's tools.
  */
 function onBench(adapter: RuntimeAdapter<AcpShapes, 'gemini'>): RuntimeAdapter<AcpShapes, 'gemini'> {
   return {

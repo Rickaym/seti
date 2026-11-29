@@ -49,7 +49,16 @@ from seti_ea.format import (
     until,
     zone_of,
 )
-from seti_ea.gate import ANSWER, GATE_CALL, ON_WORD_TOOLS, ONE_AT_A_TIME, Confirmations, GateCall, UserAnswer
+from seti_ea.gate import (
+    ANSWER,
+    GATE_CALL,
+    NO_YES,
+    ON_WORD_TOOLS,
+    ONE_AT_A_TIME,
+    Confirmations,
+    GateCall,
+    UserAnswer,
+)
 from seti_ea.history_tools import HISTORY_WINDOW, activity_result, window_transcript
 from seti_ea.knowledge_tools import list_proposals, search_knowledge
 from seti_ea.location_tools import location_lines
@@ -679,8 +688,7 @@ TOOL_SPECS: list[ToolSpec] = [
         "watch_task. With fix_ci and no text, it is Seti's Fix CI: each agent with failing CI on an "
         "open PR linked to it gets one short direct message naming only its own failing PRs, or "
         "with to, that agent alone. Archived and stopped agents and failing PRs with no agent are "
-        "skipped and named in the result. Before it reaches more than one agent, tell the user how "
-        "many and get a yes.",
+        "skipped and named in the result.",
         {
             "text": {
                 "type": "string",
@@ -747,18 +755,13 @@ def connector_line(connector: Mapping[str, Any]) -> str:
 
 
 def setup_note(setup: Mapping[str, Any]) -> str:
-    """What the planner chose beyond the defaults, and the access it held back."""
+    """What the planner chose beyond the defaults; it turns no access on."""
     choices = [
         (setup.get("packs_linked"), "linked the context packs"),
-        (setup.get("mcp_enabled"), "turned on the MCP servers"),
         (setup.get("mcp_disabled"), "turned off the MCP servers"),
     ]
     done = [f"{verb} {and_list([str(n) for n in names])}" for names, verb in choices if names]
-    held = [str(w).split(":")[0] for w in setup.get("withheld") or [] if str(w).startswith(("SSH ", "AWS:"))]
     note = f" Seti {and_list(done)}." if done else ""
-    if held:
-        verb, pronoun = ("stays", "it") if len(held) == 1 else ("stay", "them")
-        note += f" {and_list(held)} {verb} off; the user turns {pronoun} on in the agent's details."
     if setup.get("planner") == "fallback":
         note += " The planner did not answer, so it has the defaults."
     return note
@@ -1138,6 +1141,8 @@ class EaTools:
         gate = self._actions.confirmations
         if gate.turn == 0:
             raise ToolError("The user has not answered since you asked.", "No answer yet")
+        if not await gate.may_answer(ids):
+            raise ToolError(NO_YES, "No yes from the user")
         taken = parse_answered(await gate.confirm(ids=ids))
         done = [(ask, await self._answer_yes(ask, len(taken))) for ask in taken]
         missing = [i for i in ids if i not in {ask.id for ask in taken}]

@@ -305,22 +305,28 @@ export const askForReview = async (
 ): Promise<Answer> => askUser(taskId, { ...call, kind: 'review', reason: REVIEW_REASON, suggestions: [] }, signals)
 
 /** What the user answered a request, or that the session dropped it before they did. */
-export type UserAnswer = { allow: true } | { allow: false; message: string; dropped: boolean }
+export type UserAnswer =
+  { allow: true; input?: Record<string, unknown> } | { allow: false; message: string; dropped: boolean }
 
 /**
- * Asks the user about a Codex agent's call: Allow and Deny only, since a rule Always allow would
- * add does not answer for a Codex agent, and no edits, since Codex runs a call as it asked.
+ * Asks the user about a call of an agent without Claude Code's engine: Allow and Deny only, since
+ * a rule Always allow would add does not answer for it, and edits only where Seti itself runs the
+ * call (`rewrites`), since a runtime runs a call as it asked.
  */
 export async function askCodexUser(
   taskId: string,
-  call: Pick<Ask, 'tool' | 'callId' | 'input' | 'reason' | 'opened' | 'shell' | 'description'> & { review: boolean },
+  call: Pick<Ask, 'tool' | 'callId' | 'input' | 'reason' | 'opened' | 'shell' | 'description'> & {
+    review: boolean
+    rewrites?: boolean
+  },
   signals: readonly AbortSignal[],
 ): Promise<UserAnswer> {
   const kind = call.review ? 'review' : 'tool'
-  const ask: Ask = { ...call, kind, suggestions: [], rewrites: false }
+  const rewrites = call.rewrites === true
+  const ask: Ask = { ...call, kind, suggestions: [], rewrites }
   const { result } = await askUser(taskId, ask, signals)
   if (result.behavior === 'allow') {
-    return { allow: true }
+    return rewrites && result.updatedInput !== undefined ? { allow: true, input: result.updatedInput } : { allow: true }
   }
   return { allow: false, message: result.message, dropped: result.interrupt === true }
 }

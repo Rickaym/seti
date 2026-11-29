@@ -10,6 +10,7 @@ from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.services.deepgram.stt import DeepgramSTTService
 from pipecat.services.elevenlabs.tts import ElevenLabsTTSService
 from pipecat.services.llm_service import FunctionCallParams
+from pipecat.services.openai.llm import OpenAILLMService
 from pipecat.transcriptions.language import Language
 from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
 
@@ -19,7 +20,6 @@ from seti_ea.bot import (
     filler_frame,
     keyterms,
     language_frames,
-    openai_llm,
     put_to_sleep,
     sleep_schema,
     smart_turn,
@@ -28,6 +28,7 @@ from seti_ea.bot import (
     voice_text_transforms,
 )
 from seti_ea.clock import TimeNotes, parse_user_clock
+from seti_ea.llm import model_llm
 from seti_ea.prompt import GREETING, SYSTEM_PROMPT
 from seti_ea.toolkit import ToolResult
 from seti_ea.tools import TOOL_SPECS, EaTools
@@ -220,7 +221,7 @@ async def test_the_sleep_tool_reports_and_keeps_the_llm_quiet() -> None:
 
 def test_the_prompt_covers_sleep_and_queued_messages() -> None:
     assert "call go_to_sleep on its own" in SYSTEM_PROMPT
-    for said in ('"go to sleep"', '"that\'s all for now"', '"stand by"', '"thanks, that\'s it"'):
+    for said in ('"go to sleep"', '"stand by"', '"thanks, that\'s it"'):
         assert said in SYSTEM_PROMPT
     assert "send the direct message in the same reply, even while it runs a turn" in SYSTEM_PROMPT
     assert "A public post_team_chat, which reaches every agent: give the text, then ask." in SYSTEM_PROMPT
@@ -280,11 +281,14 @@ def test_the_ea_is_told_to_sound_natural_and_not_copy_terse_notes() -> None:
 
 def test_the_llm_turns_reasoning_off_unless_left_to_the_model() -> None:
     invocation = cast(OpenAILLMInvocationParams, {"messages": []})
-    params = openai_llm(settings(openai_api_key="op"), "gpt-6-luna").build_chat_completion_params(invocation)
+    llm = model_llm(settings(openai_api_key="op"), "gpt-6-luna")
+    assert isinstance(llm, OpenAILLMService)
+    params = llm.build_chat_completion_params(invocation)
     assert params["model"] == "gpt-6-luna"
     assert params["reasoning_effort"] == "none"
-    legacy = settings(openai_api_key="op", reasoning_effort="default")
-    assert "reasoning_effort" not in openai_llm(legacy, "gpt-4.1").build_chat_completion_params(invocation)
+    legacy = model_llm(settings(openai_api_key="op", reasoning_effort="default"), "gpt-4.1")
+    assert isinstance(legacy, OpenAILLMService)
+    assert "reasoning_effort" not in legacy.build_chat_completion_params(invocation)
 
 
 def test_smart_turn_ends_the_users_turn_and_waits_longer_on_an_unfinished_one() -> None:

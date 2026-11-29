@@ -17,6 +17,7 @@ import { capabilityCache } from './capabilities.js'
 import { tasks } from './db.js'
 import { refuseAgent } from './ea-guard.js'
 import { isBorrowed, localServers, ownProjects, readHostConfig, tilde } from './mcp-borrowed.js'
+import { hostStates } from './mcp-host.js'
 import { mcpGone } from './mcp-presence.js'
 import { probedServerProblem } from './runtimes/capabilities.js'
 import { DIRECT, type SettingsWrite } from './settings-write.js'
@@ -70,7 +71,7 @@ function catalog(
   defaults: McpChoices,
   scope: LocalScope,
   choices: McpChoices = {},
-): McpSelectionEntry[] {
+): Omit<McpSelectionEntry, 'host'>[] {
   const probed = new Map(servers.map((server) => [server.name, selectionKind(server)]))
   const names = new Set([...probed.keys(), ...Object.keys(defaults), ...Object.keys(choices)])
   return [...names].toSorted(byName).map((name) => ({
@@ -84,8 +85,10 @@ function catalog(
 
 /** The catalog without servers gone from every config, which a stale probe may still list. */
 async function presentCatalog(...args: Parameters<typeof catalog>): Promise<McpSelectionEntry[]> {
-  const gone = await mcpGone()
-  return catalog(...args).filter((entry) => !gone(entry.name))
+  const [gone, hosts] = await Promise.all([mcpGone(), hostStates()])
+  return catalog(...args)
+    .filter((entry) => !gone(entry.name))
+    .map((entry) => ({ ...entry, host: hosts.get(entry.name) ?? null }))
 }
 
 /** Probes the home scope when nothing is probed yet, so a first visit still lists servers. */

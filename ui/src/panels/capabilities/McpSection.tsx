@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { DefaultSwitch } from '@/panels/access/DefaultSwitch'
 import { useMcpSelection } from '@/panels/mcp/selection'
 import { ConnectorCatalogDialog } from './ConnectorCatalogDialog'
+import { HostSwitch } from './HostSwitch'
 import { McpAuthDialog } from './McpAuthDialog'
 import { McpServerDialog } from './McpServerDialog'
 import { EmptyRow, Section } from './Section'
@@ -74,12 +75,20 @@ export function McpSection({
             actions={(server) => {
               const entry = entries.get(server.name)
               const localTo = entry?.local_to ?? []
+              const host = entry?.host ?? null
               return (
                 <>
                   {localTo.length > 0 && (
                     <span className="mr-2 max-w-56 truncate text-2xs text-muted-foreground">
                       {localServerNote(localTo, entry?.default_enabled ?? false)}
                     </span>
+                  )}
+                  {host !== null && (
+                    <HostSwitch
+                      name={server.name}
+                      state={host}
+                      onChange={(on) => void selection.saveHost(server.name, on)}
+                    />
                   )}
                   <DefaultSwitch
                     name={server.name}

@@ -33,6 +33,7 @@ import {
   type SandboxLayout,
 } from './sandbox-mounts.js'
 import { sandboxBrowserDb } from './sandbox-nssdb.js'
+import { sandboxDirs, type SandboxDirs } from './sandbox-own-dirs.js'
 import { prepareSandboxSsh } from './sandbox-ssh-files.js'
 import { homeExcluded, type SandboxContext, sandboxHiddenPaths } from './sandbox.js'
 import { SSH_AGENT_SOCKET, stopSshAgent } from './ssh-agent.js'
@@ -238,6 +239,8 @@ export interface TaskSandbox {
   spawn: (command: string, args: readonly string[], options?: SpawnInSandbox) => ChildProcess
   /** What `spawn` runs, for a caller that starts the process itself, such as in a pseudo-terminal. */
   command: (command: string, args: readonly string[], options?: SandboxCommandOptions) => SandboxCommand
+  /** Its private home and /tmp and what is mounted over them, as it starts. */
+  dirs: SandboxDirs
 }
 
 export interface SandboxRequest {
@@ -343,14 +346,17 @@ function prepareWork(layout: SandboxLayout): void {
   }
 }
 
-/** Claude Code's configuration in the agent's private home, filtered to what the agent may use. */
+/**
+ * Claude Code's configuration in the agent's private home, filtered to what the agent may use;
+ * a server Seti runs on the host reaches it through the relay instead.
+ */
 function prepareClaude(task: Task, plan: SandboxPlan, layout: SandboxLayout): void {
   const projects = [task.cwd, checkoutOf(task.cwd, layout) ?? task.cwd]
   const denied = new Set(plan.denied)
   sandboxClaudeJson(hostClaudeJson(), path.join(layout.taskDir, 'home', '.claude.json'), {
     signedIn: signedInServers(),
     projects: [...new Set(projects)],
-    denied,
+    denied: new Set([...denied, ...plan.hosted]),
     covered: (host) =>
       plan.grant.connections.some(
         (each) => each.header !== null && each.hosts.some((pattern) => hostMatches(pattern, host)),
@@ -444,6 +450,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   return {
     env,
     command,
+    dirs: sandboxDirs(sandboxMounts(ready), layout),
     spawn: (program, args, options = {}) => {
       const run = command(program, args, options)
       return launch(options.scope ?? null, run.program, run.args, (file, fileArgs) =>

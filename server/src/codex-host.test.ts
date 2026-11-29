@@ -58,4 +58,17 @@ describe("the node's host for a Codex agent", () => {
     expect(await host.decide(call, new AbortController().signal)).toEqual({ allow: false, message: 'Not in here.' })
     expect(decided).toEqual([call])
   })
+
+  it("lets Codex's own request about a call of Seti's tools through, as the control plane decides it", async () => {
+    const host = await codexHost(task, new AbortController().signal)
+    const call: ToolCall = {
+      callId: 'seti:list_agents',
+      kind: 'mcp',
+      name: 'mcp__seti__list_agents',
+      input: {},
+      mcp: { server: 'seti', tool: 'list_agents' },
+    }
+    expect(await host.decide(call, new AbortController().signal)).toEqual({ allow: true })
+    expect(decided).toHaveLength(1)
+  })
 })

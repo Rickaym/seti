@@ -8,6 +8,7 @@ import { memoryEnv } from './node-heap.js'
 import type { GuardScope } from './permission-guard.js'
 import { builtInRules, composeRules, type PermissionSettings } from './permission-policy.js'
 import type { RuleSources } from './policy/sources.js'
+import type { SandboxDirs } from './sandbox-own-dirs.js'
 import { secretDenyRules, setiHomePaths, unsandboxedHookRules, type SandboxContext } from './sandbox.js'
 import { permissionRules } from './store/permissions.js'
 import { sandboxPolicy } from './store/sandbox.js'
@@ -133,11 +134,12 @@ export async function permissionSettings(task: Task): Promise<PermissionSettings
 const GUARDED_SETI = ['credentials', 'dev-credentials']
 
 /** Where the task's agent may remove trees, and the credentials it never writes under. */
-export function guardScope(task: Task, sandboxed: boolean): GuardScope {
+export function guardScope(task: Task, sandboxed: boolean, sandboxDirs: SandboxDirs | null = null): GuardScope {
   const ctx = sandboxContext()
   return {
     home: ctx.home,
     sandboxed,
+    sandboxDirs,
     roots: [task.cwd, ...extraDirs(task), workspaceDir(task.id)],
     protectedDirs: [
       ...GUARDED_HOME.map((dir) => path.join(ctx.home, dir)),

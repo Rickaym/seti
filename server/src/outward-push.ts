@@ -1,6 +1,7 @@
+import fs from 'node:fs'
 import os from 'node:os'
 import { pushRuleOwner, type Task } from '@seti/shared'
-import { agentGitReading } from './git.js'
+import { agentGitReading, agentGitSeen } from './git.js'
 import { gh, viewerLogin } from './github.js'
 import { agentGitView, type AgentGitView } from './outward-folder.js'
 import { outwardCalls, type Outward, type OutwardAction } from './policy/outward.js'
@@ -17,6 +18,8 @@ export interface OutsidePush {
   target: string | null
   /** The owner an allow rule `PushTo(owner)` would let through, or null. */
   owner: string | null
+  /** Why Seti could not tell, where the reason line says it. */
+  why?: string
 }
 
 const VERBS: Record<OutwardAction, string> = {
@@ -55,10 +58,13 @@ const VERBS: Record<OutwardAction, string> = {
 }
 
 /** The request's line: "Push to acme/tool, outside your organisations", or why Seti asks. */
-export const outsideText = (push: OutsidePush): string =>
-  push.target === null
-    ? `${VERBS[push.action]} a repository Seti cannot tell is yours`
-    : `${VERBS[push.action]} ${push.target}, outside your organisations`
+export function outsideText(push: OutsidePush): string {
+  if (push.target !== null) {
+    return `${VERBS[push.action]} ${push.target}, outside your organisations`
+  }
+  const unknown = `${VERBS[push.action]} a repository Seti cannot tell is yours`
+  return push.why === undefined ? unknown : `${unknown}, ${push.why}`
+}
 
 /** The organisations of the signed-in gh account, read once an hour; none when gh cannot say. */
 async function organisations(): Promise<string[]> {
@@ -153,6 +159,11 @@ async function remoteUrls(git: Git, repoOnly: Git, remote: string | null): Promi
   return [...new Set(urls.flatMap((out) => out.split('\n')).filter((line) => line.trim() !== ''))]
 }
 
+/** A place a call reaches: a URL or `owner/repo`, null where unknown, or a folder not made yet. */
+type Reached = string | null | { missing: string }
+
+const NOT_YET = { missing: 'from a folder that does not exist yet' }
+
 /** Whether git failed because the folder is in no repository, where gh cannot pick one either. */
 const noRepository = (error: unknown) =>
   error instanceof Error && 'stderr' in error && /not a git repository/i.test(String(error.stderr))
@@ -161,10 +172,17 @@ const noRepository = (error: unknown) =>
  * The places a push from a folder reaches, or [null] where git cannot say or it reaches more. A
  * gh call in a folder outside any repository reaches none, since gh fails there without writing.
  */
-async function pushedFrom(view: AgentGitView, dir: string, where: { remote?: string | null; url?: string }) {
-  const at = view.folder(dir)
-  const git: Git = async (...args) => agentGitReading(GIT_TIMEOUT_MS, at, view.globals, ...args)
-  const repoOnly: Git = async (...args) => agentGitReading(GIT_TIMEOUT_MS, at, [], ...args)
+async function pushedFrom(
+  view: AgentGitView,
+  dir: string,
+  where: { remote?: string | null; url?: string },
+): Promise<Reached[]> {
+  if (!fs.existsSync(view.folder(dir))) {
+    return [NOT_YET]
+  }
+  const at = { dir, place: view.folder }
+  const git: Git = async (...args) => agentGitSeen(GIT_TIMEOUT_MS, at, view.globals, ...args)
+  const repoOnly: Git = async (...args) => agentGitSeen(GIT_TIMEOUT_MS, at, [], ...args)
   try {
     if (await pushesSubmodules(git, repoOnly)) {
       return [null]
@@ -179,14 +197,43 @@ async function pushedFrom(view: AgentGitView, dir: string, where: { remote?: str
   }
 }
 
+/** Agent settings that shape a new clone's remotes, or name more remotes than its origin. */
+const SHAPES_CLONES =
+  /^(remote\.|includeif\.|branch\..*\.(pushremote|remote)$|init\.templatedir$|clone\.defaultremotename$|push\.recursesubmodules$|submodule\.recurse$)/i
+
+/**
+ * Where a push from a clone the line makes goes: its URL after the agent's global rewrites, read
+ * from the agent's global config alone (scope `command`), never from a repository around /tmp.
+ */
+async function freshFrom(view: AgentGitView, url: string): Promise<Reached[]> {
+  const git: Git = async (...args) => agentGitReading(GIT_TIMEOUT_MS, os.tmpdir(), view.globals, ...args)
+  const agentOwn = async (...args: string[]) =>
+    (await git('config', '--show-scope', ...args))
+      .split('\n')
+      .filter((line) => line.startsWith('command\t'))
+      .map((line) => line.slice('command\t'.length))
+  try {
+    if ((await agentOwn('--list', '--name-only')).some((name) => SHAPES_CLONES.test(name.trim()))) {
+      return [null]
+    }
+    const rewrites = await agentOwn('--get-regexp', '^url\\.').catch(() => [])
+    return [rewriteUrl(url, rewrites.join('\n'))]
+  } catch {
+    return [null]
+  }
+}
+
 /** The repositories a call reaches: each with its owner, a bare owner, or null where unknown. */
-async function reached(call: Outward, view: AgentGitView): Promise<(string | null)[]> {
+async function reached(call: Outward, view: AgentGitView): Promise<Reached[]> {
   const { where } = call
   if ('unknown' in where) {
     return [null]
   }
   if ('owner' in where) {
     return [`${where.owner}/`]
+  }
+  if ('fresh' in where) {
+    return freshFrom(view, where.fresh)
   }
   return 'repo' in where ? [where.repo] : pushedFrom(view, where.dir, where)
 }
@@ -202,7 +249,10 @@ async function allowedOwners(taskId: string): Promise<Set<string>> {
 }
 
 /** One reached repository the user is asked about, or null for one of their own. */
-function outside(action: OutwardAction, given: string | null, own: Set<string>): OutsidePush | null {
+function outside(action: OutwardAction, given: Reached, own: Set<string>): OutsidePush | null {
+  if (typeof given === 'object' && given !== null) {
+    return { action, target: null, owner: null, why: given.missing }
+  }
   const repo = given === null ? undefined : repoOf(given)
   if (repo === null) {
     return null
