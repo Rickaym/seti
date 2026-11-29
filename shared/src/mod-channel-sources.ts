@@ -27,7 +27,7 @@ const signature = z.strictObject({
  * A sender a webhook can take. Seti checks its signature or token before any of the mod's code
  * reads the body, so a mod can neither skip the check nor see the channel's secret.
  */
-export const modWebhookSource = z
+const modWebhookSource = z
   .strictObject({
     id: localName,
     kind: z.literal('webhook'),
