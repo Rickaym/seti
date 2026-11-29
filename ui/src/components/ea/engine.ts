@@ -25,6 +25,8 @@ const OFFER_PATH = '/api/ea/offer'
 const ICE_FAILED =
   'The connection could not find a network path to the EA. Hover EA in the status bar and test the relay.'
 const BOT_ERROR_TTL_MS = 10_000
+/** The EA answers a rebuild of a call it no longer holds with 410: it ended the call. */
+const GONE = 410
 const STATS_EVERY_TICKS = 2
 
 interface MicManager {
@@ -37,15 +39,22 @@ interface MicManager {
 const WavManager = WavMediaManager as unknown as new () => MicManager
 
 /** Switches run one at a time: the manager's own fallback on unplug can overlap ours and break it. */
-function micManager(): MicManager {
+function micManager(): MicManager & { switching: () => boolean } {
   const manager = new WavManager()
   const update = manager.updateMic.bind(manager)
   let queue = Promise.resolve()
+  let open = 0
   manager.updateMic = async (micId) => {
-    queue = queue.then(async () => update(micId)).catch(() => undefined)
+    open += 1
+    queue = queue
+      .then(async () => update(micId))
+      .catch(() => undefined)
+      .finally(() => {
+        open -= 1
+      })
     return queue
   }
-  return manager
+  return Object.assign(manager, { switching: () => open > 0 })
 }
 
 function withoutDevice(constraints: MediaTrackConstraints): MediaTrackConstraints {
@@ -77,6 +86,20 @@ interface TransportInternals {
   pc: RTCPeerConnection | null
   dc: RTCDataChannel | null
   _lastNegotiationError: unknown
+  stop: (error?: unknown) => Promise<void>
+}
+
+interface TransportHooks {
+  /** The transport builds a new peer connection; `negotiated` when the last offer was answered. */
+  rebuilt: (negotiated: boolean) => void
+  /** The transport stops, with the error that stopped it, if any. */
+  stopped: (error: unknown) => void
+}
+
+/** The status of a refused offer behind a transport error, or null. */
+function refusedStatus(error: unknown): number | null {
+  const cause: unknown = error instanceof Error ? error.cause : undefined
+  return cause instanceof Response ? cause.status : null
 }
 
 /** A switched microphone is a new track, which the peer connection only sends once handed it. */
@@ -91,7 +114,7 @@ function sendLocalAudio(transport: SmallWebRTCTransport): void {
 function buildTransport(
   iceServers: RTCIceServer[],
   mediaManager: MicManager,
-  onRebuild: (negotiated: boolean) => void,
+  hooks: TransportHooks,
 ): SmallWebRTCTransport {
   const transport = new SmallWebRTCTransport({
     iceServers,
@@ -102,9 +125,14 @@ function buildTransport(
   const reconnect = internals.attemptReconnection.bind(transport)
   internals.attemptReconnection = async (recreate = false) => {
     if (recreate) {
-      onRebuild(internals._lastNegotiationError === null)
+      hooks.rebuilt(internals._lastNegotiationError === null)
     }
     await reconnect(recreate)
+  }
+  const stop = internals.stop.bind(transport)
+  internals.stop = async (error) => {
+    hooks.stopped(error)
+    await stop(error)
   }
   return transport
 }
@@ -187,7 +215,7 @@ function routeCall(manager: MicManager, transport: SmallWebRTCTransport, handler
 /** Watches that the microphone reaches the EA, and mends the call when it does not. */
 function watchHearing(
   transport: SmallWebRTCTransport,
-  manager: MicManager,
+  manager: MicManager & { switching: () => boolean },
   mend: Pick<HearingDeps, 'reopenMic' | 'rebuild' | 'report'>,
 ): HearingWatch {
   const internals = transport as unknown as TransportInternals
@@ -202,6 +230,7 @@ function watchHearing(
     },
     micOn: () => manager.isMicEnabled,
     visible: () => document.visibilityState === 'visible',
+    settling: manager.switching,
     now: Date.now,
     ...mend,
   })
@@ -237,13 +266,20 @@ export function createCall(
   })
   const meter = new QualityMeter()
   let mending = false
-  const transport = buildTransport(iceServers, manager, (negotiated) => {
-    meter.rebuilt()
-    if (negotiated && !mending) {
-      note = { text: ICE_FAILED, reason: 'ice-failed', at: Date.now() }
-    }
-    mending = false
-    link.rebuilding()
+  const transport = buildTransport(iceServers, manager, {
+    rebuilt: (negotiated) => {
+      meter.rebuilt()
+      if (negotiated && !mending) {
+        note = { text: ICE_FAILED, reason: 'ice-failed', at: Date.now() }
+      }
+      mending = false
+      link.rebuilding()
+    },
+    stopped: (error) => {
+      if (refusedStatus(error) === GONE) {
+        note = { text: null, reason: 'server-closed', at: Date.now() }
+      }
+    },
   })
   const rerouter = routeCall(manager, transport, handlers)
   const ears = watchHearing(transport, manager, {
