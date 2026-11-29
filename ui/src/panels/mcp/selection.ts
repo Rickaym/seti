@@ -1,4 +1,4 @@
-import type { McpDefaultInput, McpSelectionEntry } from '@seti/shared'
+import type { McpDefaultInput, McpHostInput, McpSelectionEntry } from '@seti/shared'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { apiGet, apiPut, errorText } from '@/api'
@@ -26,5 +26,17 @@ export function useMcpSelection() {
     }
   }
 
-  return { entries, saveDefault }
+  const saveHost = async (name: string, on: boolean) => {
+    try {
+      const body: McpHostInput = { on }
+      setEntries(await apiPut<McpSelectionEntry[]>(`/mcp/host/${encodeURIComponent(name)}`, body))
+      toast.success(
+        on ? `${name} runs on the host from each agent's next session` : `${name} runs in each sandbox again`,
+      )
+    } catch (e) {
+      toast.error(errorText(e))
+    }
+  }
+
+  return { entries, saveDefault, saveHost }
 }

@@ -343,14 +343,17 @@ function prepareWork(layout: SandboxLayout): void {
   }
 }
 
-/** Claude Code's configuration in the agent's private home, filtered to what the agent may use. */
+/**
+ * Claude Code's configuration in the agent's private home, filtered to what the agent may use;
+ * a server Seti runs on the host reaches it through the relay instead.
+ */
 function prepareClaude(task: Task, plan: SandboxPlan, layout: SandboxLayout): void {
   const projects = [task.cwd, checkoutOf(task.cwd, layout) ?? task.cwd]
   const denied = new Set(plan.denied)
   sandboxClaudeJson(hostClaudeJson(), path.join(layout.taskDir, 'home', '.claude.json'), {
     signedIn: signedInServers(),
     projects: [...new Set(projects)],
-    denied,
+    denied: new Set([...denied, ...plan.hosted]),
     covered: (host) =>
       plan.grant.connections.some(
         (each) => each.header !== null && each.hosts.some((pattern) => hostMatches(pattern, host)),

@@ -112,6 +112,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'POST /api/mcp/auth/:session_id/complete': user('security', 'Finish an MCP OAuth sign-in. Token lands in Seti'),
   'GET /api/mcp/connectors': ea('list_mcp_servers'),
   'PUT /api/mcp/defaults/:name': ea('set_mcp_default'),
+  'PUT /api/mcp/host/:name': user('security', 'Run an MCP server on the host. Security setting'),
   'GET /api/mcp/selection': ea('set_mcp_default'),
   'POST /api/mcp/servers': ea('add_mcp_server'),
   'DELETE /api/mcp/servers/:name': ea('remove_mcp_server'),

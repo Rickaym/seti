@@ -2,6 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { NodeAnswer, Task } from '@seti/shared'
 import { tasks } from './db.js'
+import { callHostServer, closeHostServers, isHostServer, openHostServers } from './host-relay.js'
 import { inProcessServer, type HostTool } from './runtimes/claude/tool-server.js'
 
 /**
@@ -38,6 +39,7 @@ export function forgetSessionTools(taskId: string): void {
     void client.close()
   }
   served.delete(taskId)
+  closeHostServers(taskId)
 }
 
 /** The tools the task's process gets, by server, as the MCP servers list them. */
@@ -53,7 +55,8 @@ export async function listSessionTools(task: Task): Promise<NodeAnswer<'tools.li
       servers.push({ name, tools: (await client.listTools()).tools })
     }
   }
-  return { servers }
+  const hosted = await openHostServers(task, new Set(clients.keys()))
+  return { servers: [...servers, ...hosted.map((server) => ({ ...server, decided: true }))] }
 }
 
 /** Serves a session's tools again when this control plane restarted and its node did not. */
@@ -65,13 +68,22 @@ async function servedAgain(taskId: string): Promise<Map<string, Client> | undefi
   return served.get(taskId)
 }
 
-/** Runs a tool of the task's process as the agent; a server it was never handed is refused. */
+/**
+ * Runs a tool of the task's process as the agent; a server it was never handed is refused. A
+ * server on the host gets the call only once Seti decided it.
+ */
 export async function callSessionTool(
   taskId: string,
   call: { server: string; tool: string; args: Record<string, unknown> },
   signal: AbortSignal,
 ): Promise<NodeAnswer<'tool.call'>> {
-  const client = (served.get(taskId) ?? (await servedAgain(taskId)))?.get(call.server)
+  if (!served.has(taskId)) {
+    await servedAgain(taskId)
+  }
+  if (isHostServer(taskId, call.server)) {
+    return callHostServer(taskId, call, signal)
+  }
+  const client = served.get(taskId)?.get(call.server)
   if (client === undefined) {
     throw new Error(`The ${call.server} MCP server is not open for this agent; it opens with its next session.`)
   }

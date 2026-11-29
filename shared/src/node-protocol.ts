@@ -239,7 +239,14 @@ const askSchemas = {
   'tools.list': {
     ask: z.object({}),
     answer: z.object({
-      servers: z.array(z.object({ name: z.string(), tools: z.array(z.looseObject({ name: z.string() })) })),
+      servers: z.array(
+        z.object({
+          name: z.string(),
+          tools: z.array(z.looseObject({ name: z.string() })),
+          /** Seti decides each call itself before the server sees it, so the runtime must not ask. */
+          decided: z.boolean().exactOptional(),
+        }),
+      ),
     }),
   },
   /**

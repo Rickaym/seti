@@ -63,12 +63,13 @@ export function capProperties(cap: MemoryCap): string[] {
  * on as try-restart, which a scope cannot do, so the scope would outlive the old Seti.
  */
 export function scopeArgs(
-  scope: { unit: string; cap: MemoryCap; cpu: CpuCap | null; bindTo: string | null },
+  scope: { unit: string; cap: MemoryCap; cpu: CpuCap | null; bindTo: string | null; extra?: readonly string[] },
   command: string,
   args: readonly string[],
 ): string[] {
   const properties = [
     ...capProperties(scope.cap),
+    ...(scope.extra ?? []),
     ...(scope.cpu === null ? [] : cpuProperties(scope.cpu)),
     'OOMPolicy=continue',
     `TimeoutStopSec=${String(STOP_TIMEOUT_S)}s`,

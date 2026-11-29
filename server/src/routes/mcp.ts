@@ -3,6 +3,7 @@ import {
   mcpConnectorQuery,
   mcpDefaultInput,
   mcpDefaultParams,
+  mcpHostInput,
   mcpScopeInput,
   mcpServerInput,
   mcpSignInInput,
@@ -22,6 +23,7 @@ import {
 } from '../mcp-actions.js'
 import { mcpAuth } from '../mcp-auth.js'
 import { listConnectors } from '../mcp-connectors.js'
+import { setHostServer } from '../mcp-host.js'
 import { mcpCatalog, setMcpDefault } from '../mcp-selection.js'
 import { noteSignedIn } from '../mcp-session-status.js'
 
@@ -35,6 +37,16 @@ export const mcpRoutes = new Hono()
   })
   .put('/defaults/:name', valid('param', mcpDefaultParams), validJson(mcpDefaultInput), async (c) =>
     ok(c, await setMcpDefault(c.req.valid('param').name, c.req.valid('json').enabled)),
+  )
+  .put(
+    '/host/:name',
+    notEa('choose whether an MCP server runs on the host'),
+    valid('param', mcpDefaultParams),
+    validJson(mcpHostInput),
+    async (c) => {
+      await setHostServer(c.req.valid('param').name, c.req.valid('json').on)
+      return ok(c, await mcpCatalog(false))
+    },
   )
   .post('/servers', validJson(mcpServerInput), async (c) => {
     const input = c.req.valid('json')
