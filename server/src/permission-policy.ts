@@ -58,7 +58,7 @@ const RUNS_UNSANDBOXED = [
 
 /** What the Bash guard refuses for every agent, in the words the settings page shows. */
 export const GUARDS = [
-  "rm -r on a path outside the agent's own directories, or on a path a variable or command makes",
+  "rm -r outside the agent's own directories (in a sandbox, also its home and /tmp), or on a path a variable or command makes",
   'Killing processes by name with pkill or killall',
   "Writing under ~/.ssh, ~/.aws, ~/.config or Seti's credentials, with a shell command or a file tool",
   "xargs rm, a forced clean of untracked files, and --output to a path outside the agent's directories",

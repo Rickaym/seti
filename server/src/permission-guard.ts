@@ -2,6 +2,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk'
 import { protectedWrite } from './protected-writes.js'
+import { ownBySandbox, type SandboxDirs } from './sandbox-own-dirs.js'
 import { cdTarget, commandWords, expandHome, type SimpleCommand } from './shell-words.js'
 
 /** Where an agent may remove or write trees: its own directories and the temporary one. */
@@ -13,6 +14,8 @@ export interface GuardScope {
   protectedDirs: readonly string[]
   /** Bwrap holds the agent, so commands that run other programs need no backstop. */
   sandboxed: boolean
+  /** The sandbox's private home and /tmp, which are the agent's own too, when Seti knows them. */
+  sandboxDirs?: SandboxDirs | null
 }
 
 const SEPARATORS = /&&|\|\||[;&|\n()]/
@@ -45,7 +48,9 @@ function pathProblem(target: string, cwd: string | null, scope: GuardScope): str
       : null
   }
   const resolved = path.resolve(cwd ?? '/', expanded)
-  const allowed = [...scope.roots, ...tmpRoots()].some((root) => inside(resolved, root))
+  const dirs = scope.sandboxed ? (scope.sandboxDirs ?? null) : null
+  const own = dirs !== null && ownBySandbox(resolved, GLOB.test(target), dirs)
+  const allowed = own || [...scope.roots, ...tmpRoots()].some((root) => inside(resolved, root))
   return allowed ? null : `${target} is outside the agent's directories`
 }
 

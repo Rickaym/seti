@@ -446,6 +446,9 @@ events themselves.
 - A shell opened outside an agent, or for an unsandboxed agent, is the Seti user's own login shell
   with its profile and rc files. A program in any terminal may write the clipboard with OSC 52;
   Seti never answers a clipboard read.
+- The shell guard lets a sandboxed agent delete inside its private home by path. A symlink made in
+  the same command, or one a glob matches, can lead that delete into a host folder mounted
+  writable in its sandbox, which the agent can already write by other means.
 - Claude Code plugins run their author's code as the Seti user in the terminal and in every agent
   that loads them.
 - Review rules for one tool trust the server's own annotations to list its other writing tools; a

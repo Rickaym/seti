@@ -17,11 +17,12 @@ import type { NodeAnswer, Task } from '@seti/shared'
 import { decidedServers, decidedTool } from './decided-servers.js'
 import { subagentRules } from './house-rules.js'
 import { nodeLink } from './node-link.js'
-import { bashGuard, guardRefuses } from './permission-guard.js'
+import { bashGuard, guardRefuses, type GuardScope } from './permission-guard.js'
 import { ASK_TIMEOUT_S, asRecord, repeatHooks } from './repeat-hooks.js'
 import { folderConfigHook } from './runtimes/claude/config-hook.js'
 import { editNoteHooks } from './runtimes/claude/edit-note-hooks.js'
 import type { DefaultHost, DefaultShapes } from './runtimes/registry.js'
+import type { SandboxDirs } from './sandbox-own-dirs.js'
 import { sandboxHooks } from './sandbox.js'
 import { guardScope } from './session-options.js'
 import { shadowHooks } from './shadow-hooks.js'
@@ -153,12 +154,12 @@ function pushHook(taskId: string, session: AbortSignal): HookCallbackMatcher {
  */
 function sessionHooks(
   task: Task,
-  sandboxed: boolean,
+  scope: GuardScope,
   session: AbortSignal,
   decided: ReadonlySet<string>,
 ): DefaultShapes['hooks'] {
   const taskId = task.id
-  const scope = guardScope(task, sandboxed)
+  const { sandboxed } = scope
   const refused = async (command: string, reason: string) =>
     nodeLink.journal(taskId, { type: 'guard.refused', command, reason })
   const guard = bashGuard(scope, refused)
@@ -215,14 +216,21 @@ function withHooks(first: Hooks, second: Hooks): Hooks {
  * What Seti answers for a task's session while its turns wait, until the session ends. Seti's own
  * permission evaluator runs beside, in shadow, and changes no answer.
  */
-export async function sessionHost(task: Task, sandboxed: boolean, session: AbortSignal): Promise<DefaultHost> {
+export async function sessionHost(
+  task: Task,
+  sandboxed: boolean,
+  session: AbortSignal,
+  sandboxDirs: SandboxDirs | null = null,
+): Promise<DefaultHost> {
   const { servers } = await nodeLink.ask(task.id, 'tools.list', {})
   const decided = decidedServers(servers)
-  const shadow = shadowHooks(task, sandboxed, session)
+  const shadow = shadowHooks(task, sandboxed, session, sandboxDirs)
   const edits = editNoteHooks()
   const dirs = shellDirs()
   const notes = { PostToolUse: edits.PostToolUse, PostToolUseFailure: edits.PostToolUseFailure }
-  const own = withHooks(sessionHooks(task, sandboxed, session, decided), { PreToolUse: [dirs.matcher] })
+  const own = withHooks(sessionHooks(task, guardScope(task, sandboxed, sandboxDirs), session, decided), {
+    PreToolUse: [dirs.matcher],
+  })
   return {
     decide: shadow.observe(decideByAsking(task.id, session, { edits, dirs }, decided)),
     hooks: withHooks(withHooks(own, notes), shadow.hooks),
