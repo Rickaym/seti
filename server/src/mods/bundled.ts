@@ -17,7 +17,6 @@ import twemoji from '@seti/mod-twemoji/seti-mod.json' with { type: 'json' }
 import vim from '@seti/mod-vim/seti-mod.json' with { type: 'json' }
 import { weatherServer } from '@seti/mod-weather/server'
 import { whatsNewServer } from '@seti/mod-whats-new/server'
-import { whatsappBridgeServer } from '@seti/mod-whatsapp-bridge/server'
 import type { ModTier } from '@seti/shared'
 import { SAFE_MODE_FORCED, TEST_MODS_ON } from '../config.js'
 import { startViewTestMod, viewTestMod } from './frames/view-test.js'
@@ -41,7 +40,6 @@ export const BUNDLED_MODS: readonly ModDefinition[] = [
   { manifest: vim },
   weatherServer,
   whatsNewServer,
-  whatsappBridgeServer,
 ]
 
 /** Theme mods: a manifest and token values, with no code. */

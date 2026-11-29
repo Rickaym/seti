@@ -27,7 +27,7 @@ async function post<T>(request: APIRequestContext, url: string, data: object = {
   return ((await response.json()) as Envelope<T>).data
 }
 
-export async function channelNamed(request: APIRequestContext, name: string): Promise<WebhookChannelInfo> {
+async function channelNamed(request: APIRequestContext, name: string): Promise<WebhookChannelInfo> {
   const found = (await apiData<ChannelInfo[]>(request, '/channels')).find((info) => info.name === name)
   if (found?.source !== 'webhook') {
     throw new Error(`no webhook named ${name}`)
@@ -35,7 +35,7 @@ export async function channelNamed(request: APIRequestContext, name: string): Pr
   return found
 }
 
-export async function removeChannel(request: APIRequestContext, name: string): Promise<void> {
+async function removeChannel(request: APIRequestContext, name: string): Promise<void> {
   const found = (await apiData<ChannelInfo[]>(request, '/channels')).find((info) => info.name === name)
   if (found !== undefined) {
     await request.delete(`/api/channels/${found.id}`)
@@ -43,7 +43,7 @@ export async function removeChannel(request: APIRequestContext, name: string): P
 }
 
 /** Opens New, Webhook, which starts with the picker of apps. */
-export async function openPicker({ page, press }: SenderFlow): Promise<Locator> {
+async function openPicker({ page, press }: SenderFlow): Promise<Locator> {
   await page.goto('/#settings/channels')
   await press(page.getByRole('main').getByRole('button', { name: 'New', exact: true }))
   await press(page.getByRole('list', { name: 'Channel sources' }).getByRole('button', { name: /Webhook/ }))

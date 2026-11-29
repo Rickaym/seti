@@ -14,7 +14,7 @@ import { channelStore } from '../store/channels.js'
 import { USER_AUTH } from '../test-auth.js'
 import { migrateWith } from '../test-migration.js'
 import { withBundledMods } from '../test-mods.js'
-import { hmacHex } from './signature.js'
+import { hmacHex, newHookId } from './signature.js'
 import { pollerTemplates, webhookSources } from './sources.js'
 
 withBundledMods()
@@ -69,7 +69,6 @@ describe('channel sources', () => {
       ['generic', null, 'Seti signature'],
       [GITHUB, 'github-webhooks', 'GitHub'],
       ['sentry-webhooks.sentry', 'sentry-webhooks', 'Sentry'],
-      ['whatsapp-bridge.whatsapp', 'whatsapp-bridge', 'WhatsApp bridge'],
     ])
     expect(data.pollers.map((template) => template.id)).toEqual([
       'blank',
@@ -152,7 +151,6 @@ describe('a webhook whose mod is off', () => {
     expect(sources.data.webhooks.map((source) => source.id).filter((id) => !isDataSender(id))).toEqual([
       'generic',
       GITHUB,
-      'whatsapp-bridge.whatsapp',
     ])
     const refused = await api('POST', '/channels', { name: 'Another', preset: 'sentry', secret: SENTRY })
     expect(refused.status).toBe(409)
@@ -166,6 +164,27 @@ describe('a webhook whose mod is off', () => {
     expect(await channelStore.recent(channel.id, 5)).toHaveLength(1)
     const after = await api<WebhookChannelInfo[]>('GET', '/channels')
     expect(after.data.find((entry) => entry.id === channel.id)?.unavailable).toBeNull()
+  })
+})
+
+describe('a webhook whose sender no mod declares any more', () => {
+  it('shows as unavailable and refuses deliveries instead of failing', async () => {
+    const id = newHookId()
+    await channelStore.create({
+      id,
+      name: 'Gone',
+      preset: 'gone-mod.gone',
+      secret: SENTRY,
+      mapping: {},
+      sender: null,
+      created_at: new Date().toISOString(),
+      secret_pending: null,
+    })
+    const info = await api<WebhookChannelInfo[]>('GET', '/channels')
+    expect(info.status, info.error).toBe(200)
+    const card = info.data.find((entry) => entry.id === id)
+    expect(card).toMatchObject({ unavailable: 'Seti has no webhook source gone-mod.gone' })
+    expect(await sentryDelivery(card?.path ?? '', SENTRY, 'gone-1')).toBe(503)
   })
 })
 

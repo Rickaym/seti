@@ -1071,15 +1071,6 @@ interrupted only for that.
   event, title, link and detail. A timestamp beyond `max_age_s`, past or future, MUST be refused.
   A URL check is answered only after the signature verifies, with one string field of it, at most
   256 characters, as text.
-- CHN-34: A mod's sender MAY take a shared token (`"scheme": "token"`) in place of a signature;
-  Seti compares it with the secret in constant time and removes its header before the mod's parser
-  runs. A mod's sender MAY name its delivery id as a body field (`deliveryField`). The bundled
-  WhatsApp bridge sender takes the bridge's token in `X-Bridge-Token` and `messageId` as the
-  delivery id, and maps each incoming message to one event of kind `message.direct` or
-  `message.group`: the sender's display name, else their number; the group's name; the text, at
-  most 2000 characters, with media as a tag such as `[image]` before its caption and never its
-  bytes. It ignores own messages, reactions and other typed events, status and broadcast chats,
-  and empty messages, with a reason that names no one.
 - CHN-32: A webhook MAY have a filter, a JavaScript module whose default export (possibly async)
   gets `{event, action, title, link, detail, headers, payload}` after verification and parsing and
   before any subscriber. `headers` is an allowlist of headers naming the event, never one about
@@ -1973,8 +1964,8 @@ others.
 
 ## Appendix B. Retired identifiers
 
-Each was merged into a neighbouring requirement, except EA-13, EA-14 and MOD-22, which were
-removed:
+Each was merged into a neighbouring requirement, except EA-13, EA-14, MOD-22 and CHN-34,
+which were removed:
 ENT-5, ENT-6, ENT-9, ENT-12, ENT-16, ENT-18, ENT-19, TURN-2, TURN-4, TURN-6, TURN-10, TURN-13,
 TURN-16, UPD-6, UPD-7, UPD-10, UPD-12, ATT-2, ATT-6, ATT-12, ATT-15, ATT-17, ATT-19, ATT-20, ATT-22,
 ATT-24, ATT-26, ATT-27, ATT-28, ACT-2, ACT-4, SBX-3, SBX-4, SBX-5, SBX-6, SBX-8, SBX-10, EGR-2,
@@ -1982,8 +1973,8 @@ EGR-3, EGR-6, EGR-8, EGR-9, EGR-11, PERM-3, PERM-6, PERM-9, PERM-11, GRD-3, GRD-
 GRD-11, CHG-4, CHG-6, CHG-8, CHG-9, HST-3, HST-6, HST-7, CAP-3, CAP-4, SEC-3, SEC-4, SEC-6, SEC-7,
 SEC-9, SEC-12, SEC-13, TOOL-3, TOOL-4, TOOL-6, TOOL-8, TOOL-9, TOOL-11, TOOL-12, CHN-2, CHN-3,
 CHN-4, CHN-5, CHN-8, CHN-9, CHN-10, CHN-11, CHN-13, CHN-14, CHN-15, CHN-16, CHN-18, CHN-21, CHN-22,
-CHN-23, CHN-24, CHN-26, CHN-27, CHN-28, CHN-30, PR-3, PR-5, PR-7, PR-11, CHAT-2, CHAT-4, CHAT-5,
-CHAT-7, LVL-2, LVL-7, LVL-9, LVL-11, LVL-12, LVL-14, EA-2, EA-5, EA-6, EA-9, EA-11, EA-13, EA-14,
-EA-15, RES-2, RES-5, RES-7, RES-13, AUD-3, AUD-4, AUD-6, AUD-9, AUD-11, AUD-13, MOD-2, MOD-4, MOD-5,
-MOD-7, MOD-9, MOD-10, MOD-11, MOD-13, MOD-14, MOD-16, MOD-17, MOD-18, MOD-19, MOD-20, MOD-21,
+CHN-23, CHN-24, CHN-26, CHN-27, CHN-28, CHN-30, CHN-34, PR-3, PR-5, PR-7, PR-11, CHAT-2, CHAT-4,
+CHAT-5, CHAT-7, LVL-2, LVL-7, LVL-9, LVL-11, LVL-12, LVL-14, EA-2, EA-5, EA-6, EA-9, EA-11, EA-13,
+EA-14, EA-15, RES-2, RES-5, RES-7, RES-13, AUD-3, AUD-4, AUD-6, AUD-9, AUD-11, AUD-13, MOD-2, MOD-4,
+MOD-5, MOD-7, MOD-9, MOD-10, MOD-11, MOD-13, MOD-14, MOD-16, MOD-17, MOD-18, MOD-19, MOD-20, MOD-21,
 MOD-22, MOD-24, PUB-5, PUB-6, PUB-8, PUB-9, API-3, API-5, API-10, API-12, API-13, API-14, API-16.

@@ -16,12 +16,7 @@ afterAll(() => {
   modHost.stopAll()
 })
 
-const SOURCE_IDS = {
-  generic: 'generic',
-  github: 'github-webhooks.github',
-  sentry: 'sentry-webhooks.sentry',
-  whatsapp: 'whatsapp-bridge.whatsapp',
-} as const
+const SOURCE_IDS = { generic: 'generic', github: 'github-webhooks.github', sentry: 'sentry-webhooks.sentry' } as const
 
 /** A preset of Seti or a bundled mod, which reads a payload at once rather than in mod logic. */
 function adapterOf(id: string) {
