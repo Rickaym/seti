@@ -50,6 +50,12 @@ function allowedText(request: ChangeRequest, key: KeyState): { title: string; bo
       }
     }
     case 'api_key':
+      if (request.existing !== null) {
+        return {
+          title: `The user let you use the connection ${request.existing.name}${key.keySet ? ' with a new value' : ''}`,
+          body: `It works on ${request.existing.hosts.join(', ')}. ${keyText(change.env, { ...key, keySet: true })}`,
+        }
+      }
       return {
         title: `The user added the connection ${change.env}${key.keySet ? ' with its key' : ''}`,
         body: keyText(change.env, key),

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { ClaudeCredentialMode } from '../sandbox.js'
 import type { RuntimeOffer } from './picks.js'
+import { provenLabel } from './proof.js'
 
 /**
  * Codex as Seti runs it, which only the user changes: off until they turn it on, a program of
@@ -55,8 +56,8 @@ export const GEMINI_MODELS = [
   'gemini-4-hydrogen',
 ] as const
 
-/** A Gemini model as lists show it; no run against Google's own API has shown Gemini 4 yet. */
-export const geminiModelLabel = (id: string): string => (id.startsWith('gemini-4-') ? `${id} (unproven)` : id)
+/** A Gemini model as lists show it, marked until the proof shows it working. */
+export const geminiModelLabel = (id: string): string => provenLabel('gemini', id, id)
 
 /** A change to the Gemini settings, which only the user makes; a field left out stays. */
 export const geminiSettingsInput = z.strictObject({
@@ -72,11 +73,8 @@ export type GeminiSettingsInput = z.input<typeof geminiSettingsInput>
  */
 export const CODEX_MODELS = ['gpt-5.5', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'] as const
 
-/** Models no run against OpenAI's own API has shown working yet, marked so in every list. */
-const UNPROVEN: ReadonlySet<string> = new Set(['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'])
-
-/** A Codex model as lists show it. */
-export const codexModelLabel = (id: string): string => (UNPROVEN.has(id) ? `${id} (unproven)` : id)
+/** A Codex model as lists show it, marked until the proof shows it working. */
+export const codexModelLabel = (id: string): string => provenLabel('codex', id, id)
 
 /** Reasoning efforts of those models, without `ultra`, which hands work to subagents. */
 export const CODEX_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const

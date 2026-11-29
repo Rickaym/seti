@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page } from '@playwright/test'
-import type { AuditPage, ChangeRequest, MessagePage } from '@seti/shared'
+import type { AuditPage, ChangeRequest, Connection, MessagePage } from '@seti/shared'
 import { openSeedDb } from './db.js'
 import { EA_HEADERS, paths } from './env.js'
 import { apiData, expect, unique } from './fixtures.js'
@@ -74,4 +74,17 @@ export async function expectKeyStaysSecret(
     data: { decision: 'deny' },
   })
   expect(denied.ok()).toBe(true)
+}
+
+/** A connection the user made earlier that holds a value and is in no credential yet. */
+export async function heldConnection(request: APIRequestContext, env: string, host: string): Promise<Connection> {
+  const response = await request.post('/api/connections', {
+    data: { name: env.toLowerCase(), kind: 'key', env, hosts: [host], values: { value: `held-${randomUUID()}` } },
+  })
+  expect(response.ok(), 'POST /api/connections').toBe(true)
+  const made = (await apiData<Connection[]>(request, '/connections')).find((entry) => entry.env === env)
+  if (made === undefined) {
+    throw new Error(`no connection for ${env}`)
+  }
+  return made
 }

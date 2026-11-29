@@ -77,6 +77,8 @@ test('a key pasted on the card adds the connection with its key in one click, an
   await page.goto(`/#agents/${taskId}`)
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })
   const box = card.getByLabel('Key for PASTED_KEY')
+  await expect(card).toContainText('Add the secret PASTED_KEY?')
+  await expect(card.getByRole('button', { name: 'Replace value' })).toHaveCount(0)
   await expect(box).toHaveAttribute('type', 'password')
   await expect(box).toHaveAttribute('autocomplete', 'off')
   await box.fill(key)

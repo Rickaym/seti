@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { provenLabel } from './proof.js'
 import { CODEX_EFFORTS, CODEX_MODELS, codexModelLabel, GEMINI_MODELS, geminiModelLabel } from './settings.js'
 import { STORED_RUNTIMES, type StoredRuntime } from './stored.js'
 
@@ -48,7 +49,7 @@ const DEFAULT_MODEL = 'default'
 
 const aliasModel = (id: string): OfferedModel => ({
   id,
-  label: `${id.charAt(0).toUpperCase()}${id.slice(1)}`,
+  label: provenLabel('claude', id, `${id.charAt(0).toUpperCase()}${id.slice(1)}`),
   efforts: [],
 })
 
@@ -61,7 +62,11 @@ export function claudeOffer(reported: readonly ReportedModel[] | null): RuntimeO
     runtime: 'claude',
     models: reported
       .filter((model) => model.value !== DEFAULT_MODEL)
-      .map((model) => ({ id: model.value, label: model.display_name, efforts: model.efforts ?? [] })),
+      .map((model) => ({
+        id: model.value,
+        label: provenLabel('claude', model.value, model.display_name),
+        efforts: model.efforts ?? [],
+      })),
     default_efforts: reported.find((model) => model.value === DEFAULT_MODEL)?.efforts ?? [],
   }
 }

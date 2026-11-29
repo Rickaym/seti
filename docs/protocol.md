@@ -221,8 +221,14 @@ between two steps; an interrupt; a hook at subagent start.
   audited as `task.runtime_changed` with the runtimes, the model and who moved it.
 - RT-16: A runtime that runs some calls without asking, before the control room's gate sees them,
   MUST say so where the user turns it on and under the start box when it is picked: which calls,
-  and that the sandbox is what limits them. A model the control room offers that no run against
-  the provider's own API has shown working MUST read "(unproven)" in every list.
+  and that the sandbox is what limits them. A model the control room offers MUST read
+  "(unproven)" in every list until a run against the provider's own API has passed each feature
+  of the model proof through the control room (chat, edit, allow, deny, the runtime's no-ask
+  mode, question, control-room tool, connection, stop and resume, update, restart, Continue on and
+  usage), or the feature does not apply: to its runtime, or Continue on while one runtime is set
+  up. The results are tracked with the code, one row per runtime, model and feature with its
+  outcome, reason, date and runtime version, and the mark is computed from them; a model with a
+  failed feature names the failed features where its runtime's settings list its models.
 
 ### 3.6 What an agent is given
 
@@ -886,11 +892,18 @@ interrupted only for that.
 - CHG-3: Per agent: one pending request per identical change, at most `chg_pending` pending and
   `chg_hourly` an hour. A request expires after `chg_expiry`.
 - CHG-5: Allow applies as the user: the host to the agent's or the shared allowlist; the server on
-  for the agent; the connection into the asking agent's credential on those hosts, joining an
-  existing one with that variable only on the same hosts and only filling an empty value, and
-  turning on its Body (EGR-15) when the request asked for `body`. The
-  agent gets one `seti` update with the outcome and whether a value is set; an allowed connection
-  reaches the agent's running proxy and shells first (EGR-5).
+  for the agent; the connection into the asking agent's credential on those hosts, and turning on
+  its Body (EGR-15) when the request asked for `body`. A connection that already holds the
+  variable (CHG-15) joins the credential on its own hosts, as turning it on in Connections does,
+  and a value pasted with Allow replaces its value in the same step (audited without the value);
+  one that mints its own tokens takes no value (409), and an empty one joins only on the same
+  hosts. The agent gets one `seti` update with the outcome and whether a value is set; an allowed
+  connection reaches the agent's running proxy and shells first (EGR-5).
+- CHG-16: The card of a request for an existing connection MUST show no value input: it names the
+  connection and its hosts, flags asked hosts beyond them, and offers Allow and Deny, with a
+  Replace value toggle that reveals the input for one that holds a single value. A request for a
+  variable no connection holds keeps the input. Only the user answers (CHG-7, ea-guard); no EA
+  tool grants a connection or sets a value.
 - CHG-7: The pasted value MUST travel only in the user's Allow and MUST NOT enter the request, the
   update, the transcript, events, errors or the audit.
 - CHG-10: An agent at `self` or `full` is told: when a task needs access it lacks, file

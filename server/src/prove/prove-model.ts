@@ -1,0 +1,117 @@
+import type { AgentCapabilities, ProofFeature, ProofRow, RuntimesStatus, StoredRuntime, Task } from '@seti/shared'
+import { ProofFailure, UsageLimit, type Api } from './api.js'
+import type { Echo } from './echo.js'
+import { allow, chat, deny, edit, noAsk, question } from './features-basic.js'
+import { connection, continueOn, restart, setiTool, stopResume, update, usage } from './features-platform.js'
+import { outcomeOf, type Budget } from './results.js'
+import { ProofNotApplicable, ProofSkip, type Features, type Run } from './run.js'
+import { runtimeVersion } from './runtimes.js'
+
+/** The longest one feature may take, its few turns included. */
+const FEATURE_MS = 420_000
+
+const FEATURES: Features = {
+  chat,
+  edit,
+  allow,
+  deny,
+  no_ask: noAsk,
+  question,
+  seti_tool: setiTool,
+  connection,
+  stop_resume: stopResume,
+  update,
+  restart,
+  continue_on: continueOn,
+  usage,
+}
+
+export interface ModelPlan {
+  runtime: StoredRuntime
+  model: string
+  features: ProofFeature[]
+  caps: AgentCapabilities
+  status: RuntimesStatus
+  /** Why the runtime cannot start an agent here; null when it can. */
+  skip: string | null
+}
+
+/** Another runtime's cheapest-looking model, for an agent that Continue on moves to this one. */
+function otherRuntime(plan: ModelPlan): Run['other'] {
+  const offer = plan.status.offers.find((each) => each.runtime !== plan.runtime && each.models.length > 0)
+  const model = offer?.models.find((each) => /haiku|mini|lite|flash/.test(each.id)) ?? offer?.models[0]
+  return offer === undefined || model === undefined ? null : { runtime: offer.runtime, model: model.id }
+}
+
+async function withTimeout(work: Promise<void>): Promise<void> {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new ProofFailure(`the feature took longer than ${String(FEATURE_MS / 1000)} s`))
+    }, FEATURE_MS)
+  })
+  try {
+    await Promise.race([work, late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Stops the feature's agents that still run, and adds what they cost to the budget. */
+async function settle(client: Api, ids: readonly string[], budget: Budget): Promise<void> {
+  for (const id of ids) {
+    const agent = await client.get<Task>(`/api/tasks/${id}`)
+    if (agent.status === 'running') {
+      await client.send('POST', `/api/tasks/${id}/stop`)
+    }
+    budget.add(agent.cost_usd)
+  }
+}
+
+async function attempt(run: Run, feature: ProofFeature, budget: Budget): Promise<unknown> {
+  if (budget.stopped !== null) {
+    return new ProofSkip(budget.stopped)
+  }
+  const before = run.started.length
+  try {
+    await withTimeout(FEATURES[feature](run))
+    return null
+  } catch (e) {
+    if (e instanceof UsageLimit) {
+      budget.halt(e.message)
+      return new ProofSkip(e.message)
+    }
+    return e
+  } finally {
+    await settle(run.api, run.started.slice(before), budget).catch(() => undefined)
+  }
+}
+
+const kindOf = (e: unknown): 'skip' | 'na' | null => {
+  if (e instanceof ProofSkip) {
+    return 'skip'
+  }
+  return e instanceof ProofNotApplicable ? 'na' : null
+}
+
+/** Runs each planned feature for one model and returns a row for each. */
+export async function proveModel(client: Api, plan: ModelPlan, echo: Echo, budget: Budget): Promise<ProofRow[]> {
+  const base = {
+    runtime: plan.runtime,
+    model: plan.model,
+    date: new Date().toISOString().slice(0, 10),
+    version: runtimeVersion(plan.status, plan.runtime),
+  }
+  if (plan.skip !== null) {
+    return plan.features.map((feature) => ({ ...base, feature, outcome: 'skip', reason: plan.skip ?? '' }))
+  }
+  const run: Run = { api: client, ...plan, other: otherRuntime(plan), echo, started: [] }
+  const rows: ProofRow[] = []
+  for (const feature of plan.features) {
+    const error = await attempt(run, feature, budget)
+    const { outcome, reason } = outcomeOf(error, kindOf)
+    process.stdout.write(`${plan.runtime} ${plan.model} ${feature}: ${outcome} ${reason}\n`)
+    rows.push({ ...base, feature, outcome, reason })
+  }
+  return rows
+}

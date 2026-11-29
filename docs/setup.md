@@ -627,8 +627,9 @@ and only you change that.
    The agent holds a placeholder; the egress proxy puts the key on requests to OpenAI's API only.
 3. On the start page, pick a Codex model in the Model selector beside the message box, and an
    effort if you want one, then start the agent. The selector lists Codex models only while the
-   status reads Ready. A model marked unproven has passed Seti's tests against a scripted model
-   but no run against OpenAI's own API yet.
+   status reads Ready. A model marked unproven has not yet passed every Seti feature against
+   OpenAI's own API; the Codex card's Proof row says which features failed, if any
+   ([model proof](model-proof.md)).
 
 When an upgrade moves the pinned version, Seti installs the new one at its start and removes the
 old one once no agent runs it. With a separate node (`SETI_NODE=split`), `seti.service` installs
@@ -713,9 +714,10 @@ only you change that.
 3. In Settings, Runtimes, turn Gemini on. Seti downloads the Gemini CLI version it is built for
    into `~/.seti/gemini/<version>/`, checks the package's sha512 and the bundle's sha256 first
    (RT-11), and the status reads Ready once the key is there. Turning Gemini off removes the copy.
-4. On the start page, pick a Gemini model in the Model selector. Gemini 4 models read
-   "(unproven)": Seti reaches them by their model id, and no run against Google's own API has
-   shown them working yet. The Gemini card sets the model new Gemini agents start with.
+4. On the start page, pick a Gemini model in the Model selector. A model reads "(unproven)"
+   until it has passed every Seti feature against Google's own API; the Gemini card's Proof row
+   says which features failed, if any ([model proof](model-proof.md)). The Gemini card sets the
+   model new Gemini agents start with.
 
 A Gemini agent runs only in the sandbox, and Seti's rules answer its calls as they answer a Codex
 agent's, with Rules decide in the Gemini card. Gemini CLI itself runs a few read-only commands,
