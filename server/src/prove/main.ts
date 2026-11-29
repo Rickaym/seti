@@ -1,0 +1,118 @@
+import path from 'node:path'
+import { parseArgs } from 'node:util'
+import {
+  PROOF_FEATURES,
+  STORED_RUNTIMES,
+  type ProofFeature,
+  type ProofRow,
+  type RuntimeCapabilities,
+  type RuntimesStatus,
+  type StoredRuntime,
+} from '@seti/shared'
+import { api, type Api } from './api.js'
+import { ECHO_HEADER, ECHO_HOST, testConnection, type Echo } from './echo.js'
+import { startInstance } from './instance.js'
+import { proveModel, type ModelPlan } from './prove-model.js'
+import { Budget, writeRows } from './results.js'
+import { keyState, waitForKey } from './runtimes.js'
+
+const USAGE = `Usage: pnpm prove [--runtime claude|codex|gemini] [--model <id>] [--feature <id>]
+                  [--budget <usd>] [--root <dir>] [--port <n>] [--keep] [--wait-key]
+
+Runs each offered model through Seti's features against its provider's own API on a private Seti,
+and records one row per runtime, model and feature in shared/src/runtimes/proof.json. It needs
+real sign-ins, so it never runs in CI. See docs/model-proof.md.
+`
+
+const PROOF_FILE = path.join(import.meta.dirname, '../../../shared/src/runtimes/proof.json')
+const DEFAULT_BUDGET_USD = 5
+const ECHO_CONNECTION = 'proof_echo'
+
+/** The values named, comma-separated, or all of them when none is. */
+const pick = <T extends string>(all: readonly T[], value: string | undefined, what: string): T[] => {
+  if (value === undefined) {
+    return [...all]
+  }
+  return value.split(',').map((name) => {
+    const found = all.find((each) => each === name)
+    if (found === undefined) {
+      throw new Error(`No ${what} ${name}; pick from ${all.join(', ')}`)
+    }
+    return found
+  })
+}
+
+async function addEchoConnection(client: Api, echo: Echo): Promise<void> {
+  const old = (await client.get<{ id: string; name: string }[]>('/api/connections')).find(
+    (each) => each.name === ECHO_CONNECTION,
+  )
+  if (old !== undefined) {
+    await client.send('DELETE', `/api/connections/${old.id}`)
+  }
+  await client.send('POST', '/api/credentials/profiles/default/hosts', { host: ECHO_HOST }).catch(() => undefined)
+  await client.send('POST', '/api/connections', {
+    name: ECHO_CONNECTION,
+    kind: 'key',
+    env: 'PROOF_ECHO',
+    hosts: [ECHO_HOST],
+    header: { name: ECHO_HEADER, template: '{{value}}' },
+    values: { value: echo.value },
+    profile_ids: ['default'],
+  })
+}
+
+/** The models a runtime offers, or the one named, when it can start an agent at all. */
+function plans(status: RuntimesStatus, runtime: StoredRuntime, model: string | undefined): string[] {
+  const offered = status.offers.find((offer) => offer.runtime === runtime)?.models.map((each) => each.id) ?? []
+  return model === undefined ? offered : offered.filter((each) => model.split(',').includes(each))
+}
+
+async function main(): Promise<void> {
+  const { values } = parseArgs({
+    options: {
+      runtime: { type: 'string' },
+      model: { type: 'string' },
+      feature: { type: 'string' },
+      budget: { type: 'string' },
+      root: { type: 'string' },
+      port: { type: 'string' },
+      keep: { type: 'boolean', default: false },
+      'wait-key': { type: 'boolean', default: false },
+      help: { type: 'boolean', default: false },
+    },
+  })
+  if (values.help) {
+    process.stdout.write(USAGE)
+    return
+  }
+  const runtimes = pick(STORED_RUNTIMES, values.runtime, 'runtime')
+  const features: ProofFeature[] = pick(PROOF_FEATURES, values.feature, 'feature')
+  const budget = new Budget(values.budget === undefined ? DEFAULT_BUDGET_USD : Number(values.budget))
+  const instance = await startInstance(values.root, values.keep, Number(values.port ?? 0))
+  const echo = testConnection()
+  const rows: ProofRow[] = []
+  try {
+    process.stdout.write(`Private Seti at ${instance.origin} (data in ${instance.root})\n`)
+    const client = api(instance.origin, instance.token)
+    await addEchoConnection(client, echo)
+    const caps = await client.get<RuntimeCapabilities>('/api/runtimes/capabilities')
+    for (const runtime of runtimes) {
+      const state = await keyState(client, runtime, values['wait-key'] ? waitForKey(instance) : null)
+      const status = await client.get<RuntimesStatus>('/api/runtimes')
+      const models = state.ready ? plans(status, runtime, values.model) : (values.model?.split(',') ?? state.models)
+      for (const model of models) {
+        const plan: ModelPlan = { runtime, model, features, caps: caps[runtime], status, skip: state.reason }
+        rows.push(...(await proveModel(client, plan, echo, budget)))
+        writeRows(PROOF_FILE, rows)
+      }
+    }
+  } finally {
+    await instance.close()
+  }
+  process.stdout.write(`Reported cost ${budget.total.toFixed(2)} USD of ${String(budget.limit)}\n`)
+  for (const row of rows) {
+    process.stdout.write(`${row.runtime} ${row.model} ${row.feature}: ${row.outcome} ${row.reason}\n`)
+  }
+}
+
+await main()

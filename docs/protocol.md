@@ -221,8 +221,14 @@ between two steps; an interrupt; a hook at subagent start.
   audited as `task.runtime_changed` with the runtimes, the model and who moved it.
 - RT-16: A runtime that runs some calls without asking, before the control room's gate sees them,
   MUST say so where the user turns it on and under the start box when it is picked: which calls,
-  and that the sandbox is what limits them. A model the control room offers that no run against
-  the provider's own API has shown working MUST read "(unproven)" in every list.
+  and that the sandbox is what limits them. A model the control room offers MUST read
+  "(unproven)" in every list until a run against the provider's own API has passed each feature
+  of the model proof through the control room (chat, edit, allow, deny, the runtime's no-ask
+  mode, question, control-room tool, connection, stop and resume, update, restart, Continue on and
+  usage), or the feature does not apply: to its runtime, or Continue on while one runtime is set
+  up. The results are tracked with the code, one row per runtime, model and feature with its
+  outcome, reason, date and runtime version, and the mark is computed from them; a model with a
+  failed feature names the failed features where its runtime's settings list its models.
 
 ### 3.6 What an agent is given
 
