@@ -58,6 +58,7 @@ async def test_a_rebuilt_connection_keeps_the_session_and_feeds_its_new_audio(
     monkeypatch.setattr(server, "to_ice_servers", _no_ice_servers)
     runs: list[SmallWebRTCConnection] = []
     connects: list[str] = []
+    reconnected = asyncio.Event()
 
     async def bot(
         connection: SmallWebRTCConnection,
@@ -71,6 +72,8 @@ async def test_a_rebuilt_connection_keeps_the_session_and_feeds_its_new_audio(
         @connection.event_handler("connected")
         async def on_connected(_connection: SmallWebRTCConnection) -> None:
             connects.append(connection.pc_id)
+            if len(connects) > 1:
+                reconnected.set()
 
         await connection.connect()
         await asyncio.Event().wait()
@@ -95,8 +98,8 @@ async def test_a_rebuilt_connection_keeps_the_session_and_feeds_its_new_audio(
         assert old_pc.connectionState == "closed"
         await _heard(session.connection)
         async with asyncio.timeout(5):
-            while second_id not in connects:
-                await asyncio.sleep(0.05)
+            await reconnected.wait()
+        assert connects[-1] == second_id
 
         stale, refused = await _offer(client, {"pc_id": first_id, "restart_pc": True})
         assert refused.status_code == 410

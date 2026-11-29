@@ -21,7 +21,9 @@ def installed(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_the_hook_matches_the_pinned_aioice() -> None:
     assert aioice.__version__ == "0.10.2", "aioice changed: re-check seti_ea/aioice_close.py"
-    assert "self.transport.sendto(bytes(message), addr)" in inspect.getsource(aioice.ice.StunProtocol.send_stun)
+    assert "self.transport.sendto(bytes(message), addr)" in inspect.getsource(
+        aioice.ice.StunProtocol.send_stun
+    )
 
 
 @pytest.mark.usefixtures("installed")
@@ -44,22 +46,25 @@ async def test_a_transaction_on_a_closed_socket_times_out_without_a_traceback() 
         loop.set_exception_handler(None)
 
 
+class Sink(asyncio.DatagramProtocol):
+    def __init__(self) -> None:
+        self.received: asyncio.Future[bytes] = asyncio.get_running_loop().create_future()
+
+    def datagram_received(self, data: bytes, addr: tuple[str | Any, int]) -> None:
+        if not self.received.done():
+            self.received.set_result(data)
+
+
 @pytest.mark.usefixtures("installed")
 async def test_an_open_socket_still_sends() -> None:
     loop = asyncio.get_running_loop()
-    received: list[bytes] = []
-    _sink, sink_protocol = await loop.create_datagram_endpoint(
-        lambda: aioice.ice.StunProtocol(MagicMock()), local_addr=("127.0.0.1", 0)
-    )
-    sink_protocol.datagram_received = lambda data, _addr: received.append(bytes(data))
+    sink_transport, sink = await loop.create_datagram_endpoint(Sink, local_addr=("127.0.0.1", 0))
     _transport, protocol = await loop.create_datagram_endpoint(
         lambda: aioice.ice.StunProtocol(MagicMock()), local_addr=("127.0.0.1", 0)
     )
     request = stun.Message(message_method=stun.Method.BINDING, message_class=stun.Class.REQUEST)
-    protocol.send_stun(request, sink_protocol.transport.get_extra_info("sockname"))
+    protocol.send_stun(request, sink_transport.get_extra_info("sockname"))
     async with asyncio.timeout(2):
-        while not received:
-            await asyncio.sleep(0.01)
-    assert received == [bytes(request)]
+        assert await sink.received == bytes(request)
     await protocol.close()
-    await sink_protocol.close()
+    sink_transport.close()
