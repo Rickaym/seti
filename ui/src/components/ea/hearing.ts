@@ -21,12 +21,12 @@ type Fault = 'mic' | 'silent' | 'path'
 type Verdict = Fault | 'pending' | null
 
 /** A look at the call is judged against one this long before. */
-export const WINDOW_MS = 3000
+const WINDOW_MS = 3000
 /** After the page comes back, the first judgement waits only this long. */
-export const RETURN_WINDOW_MS = 1500
-export const TICK_MS = 500
+const RETURN_WINDOW_MS = 1500
+const TICK_MS = 500
 /** Automatic tries per fault before the call says it cannot hear. */
-export const AUTO_TRIES = 2
+const AUTO_TRIES = 2
 /** Looks in a row that find the path still connecting before it counts as down. */
 const PENDING_LOOKS = 2
 
