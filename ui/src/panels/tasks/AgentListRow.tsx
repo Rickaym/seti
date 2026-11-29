@@ -18,8 +18,8 @@ import { archiveWithUndo } from '@/panels/tasks/useArchive'
 /** A mod's accent: inside the row near its left edge, over the padding so rows keep their height. */
 const ACCENT = '-my-2 -ml-1.5 items-center'
 
-/** The gap in the row that Archive takes, open while the pointer or the keyboard's focus is there. */
-const GAP_ON_ROW = 'hidden group-hover/row:block group-has-focus-visible/row:block'
+/** The row's last slot, kept for Archive wherever a pointer hovers, so showing it moves nothing. */
+const SLOT_ON_ROW = 'hidden [@media(hover:hover)]:block'
 
 /** Archive where a pointer hovers: unseen but in the tab order until the row has it or focus. */
 const ON_ROW =
@@ -56,7 +56,7 @@ function TodoCount({ todos }: { todos: readonly AgentTodo[] }) {
   )
 }
 
-/** Archive beside the row's status light, in the gap the row opens for it. */
+/** Archive in the slot at the row's end, after every mark, so it never covers one. */
 function ArchiveButton({ row, pinned }: { row: AgentRow; pinned: boolean }) {
   const { task, status } = row
   const [pending, setPending] = useState(false)
@@ -74,7 +74,7 @@ function ArchiveButton({ row, pinned }: { row: AgentRow; pinned: boolean }) {
         aria-label={`Archive ${task.title}`}
         aria-disabled={busy || pending}
         className={cn(
-          'absolute inset-y-0 right-7.5 my-auto text-muted-foreground hover:bg-background pointer-coarse:size-11 dark:hover:bg-background',
+          'absolute inset-y-0 right-3 my-auto text-muted-foreground hover:bg-background pointer-coarse:size-11 dark:hover:bg-background',
           'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground',
           pinned ? 'flex' : ON_ROW,
         )}
@@ -127,14 +127,16 @@ export function AgentListRow({ row, selected, draggable, place, archiving, onOpe
             />
           )}
           {task.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
-          <span className={cn('min-w-0 truncate text-sm font-medium', reason === null && 'flex-1')}>{task.title}</span>
-          <StatusLine text={reason} hint={false} className="min-w-[10ch] flex-1" />
+          <span className={cn('min-w-0 truncate text-sm font-medium', reason === null ? 'flex-1' : 'shrink-[100]')}>
+            {task.title}
+          </span>
+          <StatusLine text={reason} hint={false} className="flex-[1_1_10ch]" />
           <UnsandboxedBadge task={task} />
           <RuntimeBadge task={task} />
           <TodoCount todos={task.todos} />
           {task.unseen && <UnseenDot />}
-          <span aria-hidden className={cn('w-6 shrink-0 pointer-coarse:w-11', archiving ? 'block' : GAP_ON_ROW)} />
           <StatusLight status={status} place={place} subagents={running} agent={task} />
+          <span aria-hidden className={cn('w-6 shrink-0 pointer-coarse:w-11', archiving ? 'block' : SLOT_ON_ROW)} />
         </button>
       </div>
       <ArchiveButton row={row} pinned={archiving} />
