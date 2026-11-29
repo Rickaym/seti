@@ -10,7 +10,7 @@ needs real sign-ins, so it runs by hand with `pnpm prove` and never in CI.
 
 Each feature is driven through Seti's own HTTP API as the user drives it, with a one-line prompt,
 and checked from Seti's state, transcript and audit log. "Not applicable" appears only where the
-protocol says a runtime lacks the feature.
+protocol says a runtime lacks the feature, and for `continue_on` while one runtime is set up.
 
 | Feature       | What the run does and checks                                                                                                                                 | Claude Code      | Codex                           | Gemini                        |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- | ------------------------------- | ----------------------------- |
@@ -31,13 +31,19 @@ protocol says a runtime lacks the feature.
 `continue_on` needs a second runtime that can start an agent; with only one set up, the row reads
 not applicable and does not hold the mark. Seti offers no model change within one runtime (RT-15
 refuses a move to the agent's own runtime), so `restart` checks what it does promise there: a
-restarted session keeps the agent's conversation and model. `connection` uses `postman-echo.com` because the egress proxy adds a
-connection's value on HTTPS port 443 only, which a local test server cannot take without root.
+restarted session keeps the agent's conversation and model.
+
+`connection` uses `postman-echo.com` because the egress proxy adds a connection's value on HTTPS
+port 443 only, which a local test server cannot take without root. The value is random and
+harmless, and the agent checks its own copy only by digest.
+
+A skip, such as a reached budget or a missing key, never replaces a pass recorded on the same
+runtime version.
 
 ## Running it
 
 `pnpm prove [--runtime claude|codex|gemini] [--model <id>] [--feature <id>] [--budget <usd>]
-[--root <dir>] [--port <n>] [--keep] [--wait-key]` starts a private Seti with its own port, data
+[--root <dir>] [--port <n>] [--keep] [--wait-key]` (comma-separated models and features) starts a private Seti with its own port, data
 folder and database (under `SETI_PROVE_ROOT`, default the system temporary folder), with the real
 runtime programs, and removes it at the end unless `--root` names a folder to keep. Claude Code
 uses the host's Claude Code login. Codex and Gemini need a key connection in the private Seti,

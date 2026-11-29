@@ -18,7 +18,7 @@ function ProofLine({ runtime, model }: { runtime: StoredRuntime; model: string }
   const names = failed.map((feature) => PROOF_FEATURE_NAMES[feature]).join(', ')
   const [Icon, label, hint] = standing(proven, failed.length, names)
   return (
-    <li className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 py-1" data-testid={`proof-${model}`}>
+    <li className="flex min-h-11 flex-wrap items-center justify-between gap-x-3" data-testid={`proof-${model}`}>
       <span className="font-mono text-sm break-all">{model}</span>
       <Hint text={hint}>
         <button

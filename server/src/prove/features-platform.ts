@@ -54,7 +54,12 @@ async function busyAgent(run: Run, prompt: string, title: string): Promise<strin
 }
 
 export async function stopResume(run: Run): Promise<void> {
-  const id = await busyAgent(run, 'Run the shell command `sleep 120`, then reply DONE.', 'Proof stop')
+  const id = await busyAgent(
+    run,
+    'Run the shell command `sleep 120` in the foreground, not in the background, then reply DONE.',
+    'Proof stop',
+  )
+  must((await task(run.api, id)).status === 'running', 'the turn ended before the stop; the command did not hold it')
   await run.api.send('POST', `/api/tasks/${id}/stop`)
   await waitFor('the agent to stop', TURN_MS, async () =>
     (await task(run.api, id)).status === 'running' ? null : true,
@@ -70,7 +75,7 @@ export async function update(run: Run): Promise<void> {
   const word = codeWord('TEAM')
   const id = await busyAgent(
     run,
-    'Run the shell command `sleep 20`. Then reply with any code word a team message gave you, or NONE.',
+    'Run the shell command `sleep 20` in the foreground. Then reply with any code word a team message gave you, or NONE.',
     'Proof update',
   )
   const members = await run.api.get<TeamMember[]>('/api/team/members')

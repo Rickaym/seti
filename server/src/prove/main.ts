@@ -9,7 +9,7 @@ import {
   type RuntimesStatus,
   type StoredRuntime,
 } from '@seti/shared'
-import { api, type Api } from './api.js'
+import { api, waitFor, type Api } from './api.js'
 import { ECHO_HEADER, ECHO_HOST, testConnection, type Echo } from './echo.js'
 import { startInstance } from './instance.js'
 import { proveModel, type ModelPlan } from './prove-model.js'
@@ -67,6 +67,28 @@ function plans(status: RuntimesStatus, runtime: StoredRuntime, model: string | u
   return model === undefined ? offered : offered.filter((each) => model.split(',').includes(each))
 }
 
+/** How long to wait for a runtime's probe to report the account's models in place of its aliases. */
+const PROBE_MS = 120_000
+
+/**
+ * The runtimes status once the runtime offers the models named, or, with none named, once its
+ * probe replaced the aliases it starts with; else what it offers after the wait.
+ */
+async function probed(client: Api, runtime: StoredRuntime, named: string | undefined): Promise<RuntimesStatus> {
+  const ids = (status: RuntimesStatus) =>
+    status.offers.find((offer) => offer.runtime === runtime)?.models.map((model) => model.id) ?? []
+  const before = await client.get<RuntimesStatus>('/api/runtimes')
+  await client.get('/api/capabilities')
+  const ready = (now: RuntimesStatus) =>
+    named === undefined
+      ? ids(now).join() !== ids(before).join()
+      : named.split(',').every((model) => ids(now).includes(model))
+  return waitFor('the probed models', PROBE_MS, async () => {
+    const now = await client.get<RuntimesStatus>('/api/runtimes')
+    return ready(now) ? now : null
+  }).catch(async () => client.get<RuntimesStatus>('/api/runtimes'))
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -98,7 +120,9 @@ async function main(): Promise<void> {
     const caps = await client.get<RuntimeCapabilities>('/api/runtimes/capabilities')
     for (const runtime of runtimes) {
       const state = await keyState(client, runtime, values['wait-key'] ? waitForKey(instance) : null)
-      const status = await client.get<RuntimesStatus>('/api/runtimes')
+      const status = state.ready
+        ? await probed(client, runtime, values.model)
+        : await client.get<RuntimesStatus>('/api/runtimes')
       const models = state.ready ? plans(status, runtime, values.model) : (values.model?.split(',') ?? state.models)
       for (const model of models) {
         const plan: ModelPlan = { runtime, model, features, caps: caps[runtime], status, skip: state.reason }
