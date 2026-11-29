@@ -3,7 +3,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { NodeAnswer, Task } from '@seti/shared'
 import { tasks } from './db.js'
 import { callHostServer, closeHostServers, isHostServer, openHostServers } from './host-relay.js'
+import { refusal } from './relay-gate.js'
 import { inProcessServer, type HostTool } from './runtimes/claude/tool-server.js'
+import { forgetApproved, gateSessionCall, noteApproved } from './session-gate.js'
 
 /**
  * Builds the tools Seti serves a task's session itself, keyed by MCP server name.
@@ -39,7 +41,19 @@ export function forgetSessionTools(taskId: string): void {
     void client.close()
   }
   served.delete(taskId)
+  forgetApproved(taskId)
   closeHostServers(taskId)
+}
+
+/**
+ * Notes that Seti allowed a call the agent's runtime asked about, so it runs when it reaches the
+ * control plane with these arguments; a tool of a server Seti does not serve it is left out.
+ */
+export function noteSessionApproval(taskId: string, tool: string, input: unknown): void {
+  const servers = [...(served.get(taskId)?.keys() ?? [])]
+  if (servers.some((name) => tool.startsWith(`mcp__${name}__`))) {
+    noteApproved(taskId, tool, input)
+  }
 }
 
 /** The tools the task's process gets, by server, as the MCP servers list them. */
@@ -69,8 +83,9 @@ async function servedAgain(taskId: string): Promise<Map<string, Client> | undefi
 }
 
 /**
- * Runs a tool of the task's process as the agent; a server it was never handed is refused. A
- * server on the host gets the call only once Seti decided it.
+ * Runs a tool of the task's process as the agent; a server it was never handed is refused. Seti
+ * decides every call on the arguments it runs with before any server sees it: a server on the
+ * host in its relay, its own servers here.
  */
 export async function callSessionTool(
   taskId: string,
@@ -87,6 +102,11 @@ export async function callSessionTool(
   if (client === undefined) {
     throw new Error(`The ${call.server} MCP server is not open for this agent; it opens with its next session.`)
   }
+  const verdict = await gateSessionCall(taskId, call, signal)
+  if (!verdict.allow) {
+    return { result: refusal(verdict.message) }
+  }
   const options = { signal, timeout: CALL_TIMEOUT_MS }
-  return { result: await client.callTool({ name: call.tool, arguments: call.args }, undefined, options) }
+  const args = verdict.input ?? call.args
+  return { result: await client.callTool({ name: call.tool, arguments: args }, undefined, options) }
 }

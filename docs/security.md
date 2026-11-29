@@ -317,6 +317,19 @@ tools read or write files or run commands hands that reach to every agent you gi
 account's permissions. A path a tool answers with stays text in the transcript, and Seti does not
 mount it into the sandbox.
 
+## Who decides a call of Seti's tools
+
+Agents reach Seti through its tools: the seti tools their Seti control level gives, the mods'
+tools among them, and the MCP servers that run on the host. Seti decides each of those calls
+itself, on the arguments it received, before the tool runs, on every runtime and whatever the
+runtime said. A call you allowed when the runtime asked about it runs as you allowed it. Any other
+call goes by your rules: a deny rule refuses it, an ask or review rule holds a request you can
+edit, and an allow rule runs it. You see one request for each call. A process the agent starts in
+its sandbox that talks to these tools past the runtime gets the same answer the agent would. The
+agent's Seti control level and Seti's refusals of security settings, credentials and connections
+still hold behind that decision. Shared tools are scripts that run inside the agent's sandbox, like
+its commands, and never reach Seti.
+
 ## Settings in an agent's folders
 
 A folder's Claude Code settings (`.claude/settings.json`, `.claude/settings.local.json`,

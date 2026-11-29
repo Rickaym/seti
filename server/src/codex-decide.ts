@@ -1,4 +1,5 @@
 import { RUNTIME_NAMES, type NodeAnswer, type PolicyShadowCount, type Task, type ToolCall } from '@seti/shared'
+import { regimeOfTask } from './approval-ceiling.js'
 import { reasonForRef } from './ask-rule-held.js'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
@@ -15,7 +16,6 @@ import type { Decision, PolicyCall, PolicyContext } from './policy/types.js'
 import { pushReason } from './push-asks.js'
 import { askQuestions } from './questions.js'
 import { resolvePaths } from './resolve-paths.js'
-import { rulesDecide } from './rules-decide.js'
 import { redactSecrets } from './scrub.js'
 import { guardScope, ruleSources, workingDirs } from './session-options.js'
 import { countShadow } from './shadow-counts.js'
@@ -141,23 +141,39 @@ async function askedUser(task: Task, call: ToolCall, signal: AbortSignal): Promi
 }
 
 /**
+ * Where a call Seti decides comes from: a runtime's own request about it (`runtime`), a call of
+ * Seti's own tools reaching the control plane (`seti`), or one of a server Seti runs on the host
+ * (`host`). Seti runs the last two itself, so the user may edit the arguments they run with.
+ */
+type Origin = 'runtime' | 'seti' | 'host'
+
+/**
  * Seti's answer to a call relayed to an MCP server Seti runs on the host, whatever the agent's
  * runtime: Seti's rules decide it, and the user may edit the arguments the server then gets.
  */
 export const decideRelayedCall = async (taskId: string, call: ToolCall, signal: AbortSignal) =>
-  decideCodexCall(taskId, call, signal, true)
+  decideCodexCall(taskId, call, signal, 'host')
+
+/**
+ * Seti's answer to a call of its own tools that reached the control plane with no approval of
+ * Seti's, whatever the agent's runtime: decided as the agent's approvals settle any call, and the
+ * user may edit the arguments the tool then runs with.
+ */
+export const decideSetiCall = async (taskId: string, call: ToolCall, signal: AbortSignal) =>
+  decideCodexCall(taskId, call, signal, 'seti')
 
 /**
  * Seti's answer to a Codex agent's call. Seti's guards and the user's deny rules refuse it at
- * once; a review or ask rule asks as it does for any agent; an allow runs the call while Seti's
- * rules decide for Codex agents (the default); any other call goes to the user, with Allow and
- * Deny only. Beside each answer the user gives, the evaluator's own verdict is counted.
+ * once; a review or ask rule asks as it does for any agent; an allow runs the call unless the
+ * user answers each of the agent's calls (Codex's "Rules decide" off); any other call goes to
+ * the user, with Allow and Deny only. Beside each answer the user gives, the evaluator's own
+ * verdict is counted.
  */
 export async function decideCodexCall(
   taskId: string,
   call: ToolCall,
   signal: AbortSignal,
-  relayed = false,
+  origin: Origin = 'runtime',
 ): Promise<Verdict> {
   const task = await tasks.get(taskId)
   if (task === undefined) {
@@ -175,15 +191,16 @@ export async function decideCodexCall(
     await auditRefused(task, read, decision)
     return { allow: false, message: decision.reason }
   }
+  const host = origin === 'host'
   const pushes = read.command === undefined ? [] : await outsidePushes(task, read.command, cwdOf(call) ?? task.cwd)
-  if (pushes.length === 0 && decision.verdict === 'allow' && (relayed || (await rulesDecide(task.runtime)))) {
+  if (pushes.length === 0 && decision.verdict === 'allow' && (host || (await regimeOfTask(task)) !== 'user')) {
     return { allow: true }
   }
   const review = decision.verdict === 'review'
-  const unruled = relayed ? HOST_ASKS : userAnswers(task)
+  const unruled = host ? HOST_ASKS : userAnswers(task)
   const ruled = ruleReason(decision, ctx) ?? (review ? decision.reason : unruled)
   const reason = pushes.length > 0 ? pushReason(pushes) : ruled
-  return askAbout(task, { call, read, decision, slow }, { review, reason, rewrites: relayed }, signal)
+  return askAbout(task, { call, read, decision, slow }, { review, reason, rewrites: origin !== 'runtime' }, signal)
 }
 
 /** The call as Seti read and decided it, and whether deciding it was slow. */
