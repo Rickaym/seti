@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { ghWrites } from './outward-gh.js'
+import { inMade, madeFolder, type MadeFolders } from './outward-made.js'
 import { current, ghRepo, optionValue, positional, type Outward } from './outward-where.js'
 import { denyForms, rawWords } from './shell-forms.js'
 import { walkLine } from './shell-scope.js'
@@ -165,16 +166,37 @@ function settled(call: Outward, why: string | undefined): Outward {
     : { action: call.action, where: { unknown: why } }
 }
 
+/** Where in the line a command runs: its folder, its `&&` list and the folders made before it. */
+interface At {
+  dir: string | null
+  chain: number
+  made: MadeFolders
+}
+
+/** Notes the folder a `git clone` or `git worktree add` makes, for the commands after it. */
+function noteMade(words: readonly string[], at: At): void {
+  if (words[0] !== 'git') {
+    return
+  }
+  const globals = gitGlobals(words, at.dir)
+  const found = madeFolder(words.slice(globals.at), globals.dir, globals.why)
+  if (found !== null) {
+    at.made.set(found.folder, { chain: at.chain, made: found.made })
+  }
+}
+
 /** The calls of one command of the line, read in the folder the line has moved to. */
-function callsOf(words: readonly string[], dir: string | null, why: { git?: string; gh?: string }): Outward[] {
+function callsOf(words: readonly string[], at: At, why: { git?: string; gh?: string }): Outward[] {
+  const { dir } = at
+  const place = (call: Outward) => settled(inMade(call, at.made, at.chain), why.git)
   if (words[0] === 'git') {
     const push = gitPush(words, dir)
-    return push === null ? [] : [settled(push, why.git)]
+    return push === null ? [] : [place(push)]
   }
   if (words[0] !== 'gh') {
     return []
   }
-  const calls = ghCall(words, dir, why.gh !== undefined).map((call) => settled(call, why.git))
+  const calls = ghCall(words, dir, why.gh !== undefined).map(place)
   return why.gh === undefined ? calls : calls.map(({ action }) => ({ action, where: { unknown: why.gh ?? '' } }))
 }
 
@@ -193,13 +215,19 @@ function computed(call: Outward): Outward {
  * variables: each push, fork, pull request on a named repository, API write to
  * `repos/<owner>/...` and write to a repository's pull requests, issues or releases. A line that
  * changes git's remotes, config or environment, or sets GH_REPO or GH_HOST, leaves them unknown.
- * `home` is what `~` and `$HOME` name for the agent.
+ * A folder a `git clone` or `git worktree add` makes is read by how it was made, within the same
+ * `&&` list only. `home` is what `~` and `$HOME` name for the agent.
  */
 export function outwardCalls(command: string, cwd: string | null, home: string | null = null): Outward[] {
   const found: Outward[] = []
   const why = rerouting(shellCommands(command))
-  walkLine(command, { cwd, home }, (forms, dir) => {
-    found.push(...forms.flatMap((words) => callsOf(words, dir, why)).map(computed))
+  const made: MadeFolders = new Map()
+  walkLine(command, { cwd, home }, (forms, dir, chain) => {
+    const at = { dir, chain, made }
+    found.push(...forms.flatMap((words) => callsOf(words, at, why)).map(computed))
+    forms.forEach((words) => {
+      noteMade(words, at)
+    })
   })
   const seen = new Set<string>()
   return found.filter((one) => {

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { binaryPath } from './binaries.js'
 import { CLAUDE_HOME, SETI_HOME } from './config.js'
-import { repoTop } from './git-dirs.js'
+import { repoTop, type Place } from './git-dirs.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
 import { systemMounts, type Mount } from './sandbox-mounts.js'
 
@@ -24,6 +24,8 @@ export interface JailedGit {
   folders: readonly string[]
   /** Variables for git, such as GIT_INDEX_FILE. */
   env: Readonly<Record<string, string>>
+  /** Where the host keeps the repository's folders that `cwd` names as an agent's sandbox does. */
+  place?: Place
 }
 
 const within = (child: string, parent: string) => child === parent || child.startsWith(parent + path.sep)
@@ -39,22 +41,24 @@ function heldProblem(folder: string): string | null {
 /**
  * The repository's top read-only and its shared git folder, writable for a write, around `cwd`;
  * an empty folder stands in outside one. A write changes git's records, never checked-out files.
+ * Each is mounted where `cwd` names it, from where `place` finds it on the host.
  */
-function repoMounts(cwd: string, write: boolean): Mount[] {
-  const found = repoTop(cwd)
+function repoMounts(cwd: string, write: boolean, place: Place): Mount[] {
+  const found = repoTop(cwd, place)
   if (found === null) {
     return [{ kind: 'tmpfs', dest: cwd }]
   }
   const { top, git } = found
   const shared = write || git.linked ? [git.common] : []
   for (const folder of [top, ...shared]) {
-    const problem = heldProblem(folder)
+    const problem = heldProblem(place(folder))
     if (problem !== null) {
       throw new Error(`git does not run in ${cwd}: its repository ${problem}`)
     }
   }
   const kind = write ? 'bind' : 'ro-bind'
-  return [{ kind: 'ro-bind', src: top, dest: top }, ...shared.map((dir): Mount => ({ kind, src: dir, dest: dir }))]
+  const mount = (dir: string, as: 'bind' | 'ro-bind'): Mount => ({ kind: as, src: place(dir), dest: dir })
+  return [mount(top, 'ro-bind'), ...shared.map((dir) => mount(dir, kind))]
 }
 
 /** The mounts of the jail for one command, the git program's own folder included. */
@@ -66,7 +70,7 @@ function jailMounts(run: JailedGit, git: string): Mount[] {
     ...systemMounts(),
     { kind: 'tmpfs', dest: '/tmp' },
     ...program,
-    ...repoMounts(path.resolve(run.cwd), run.write),
+    ...repoMounts(path.resolve(run.cwd), run.write, run.place ?? ((named) => named)),
     ...run.folders.map((dir): Mount => ({ kind: run.write ? 'bind' : 'ro-bind', src: dir, dest: dir })),
     ...files.map((file): Mount => ({ kind: 'ro-bind', src: file, dest: file })),
   ]
