@@ -230,8 +230,8 @@ def ask(tool: str, args: Mapping[str, Any], effect: str, what: str) -> ToolResul
     """The question to put to the user before `tool` acts; the EA's tool call adds its id."""
     early = "You had not put this to the user yet. " if arg_bool(args, "confirmed") else ""
     return ToolResult(
-        f"{early}Not done yet: this needs the user's explicit yes. What it would do: {effect} Tell "
-        "the user that plainly, in your own words, and ask whether to go ahead. Once they say yes, "
+        f"{early}Not done yet: this needs the user's explicit yes. What it would do: {effect} Give "
+        "the user its gist in one short sentence and ask whether to go ahead. Once they say yes, "
         "call confirm_asked with this question's id, together with the ids of any other questions "
         "the same yes answers. If they say no or change it, do not.",
         clip(f"Asked first: {what}", 70),
