@@ -291,23 +291,6 @@ describe('answering a request', () => {
     expect(await allowedFor(caller.id)).not.toContain('keyless.example.com:443')
   })
 
-  it('refuses a pasted key for a connection that already has one, changing nothing', async () => {
-    const first = await newTask()
-    const change = { kind: 'api_key', env: 'SHARED_PASTE_KEY', hosts: ['api.shared.example.com'] }
-    const before = `before-${randomUUID()}`
-    const one = (await ask(first, change)).json()
-    expect((await answer(first, one.request.id, { decision: 'allow', value: before })).status).toBe(200)
-    const other = await profiles.create(`Other ${randomUUID().slice(0, 8)}`)
-    const second = { ...(await newTask()), profile_id: other.id }
-    await sql`UPDATE task SET profile_id = ${other.id} WHERE id = ${second.id}`
-    const asked = (await ask(second, change)).json()
-    const res = await answer(second, asked.request.id, { decision: 'allow', value: `after-${randomUUID()}` })
-    expect(res.status).toBe(409)
-    expect(await res.text()).toContain('already has its key')
-    const made = (await connectionRows.list()).find((row) => row.env === 'SHARED_PASTE_KEY')
-    expect(made === undefined ? null : await connectionValue(made)).toBe(before)
-  })
-
   it('names a request for a connection that holds a value as its use, not as a new secret', async () => {
     const first = await newTask()
     const change = { kind: 'api_key', env: 'NAMED_LOGIN', hosts: ['app.named.example.com'] }

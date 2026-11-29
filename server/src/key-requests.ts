@@ -15,37 +15,37 @@ type KeyChange = Extract<RequestedChange, { kind: 'api_key' }>
 const sameHosts = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((host) => b.includes(host))
 
-/** Refuses a pasted key for a connection that already holds one or takes no single key. */
-function refuseValueFor(existing: ConnectionRow): void {
-  if (existing.kind !== 'key') {
-    throw new HttpError(409, `The connection ${existing.name} mints its own tokens; Allow it without a key`)
-  }
-  if (existing.slots.value !== undefined) {
-    throw new HttpError(
-      409,
-      `The connection ${existing.name} already has its key; Allow without one, or change it in Settings, Connections`,
-    )
-  }
-}
-
 /**
- * The one seam between key requests and connections. Allow puts a connection with the variable
- * and hosts the agent asked for in its credential, with the key the user pasted on the card or
- * with none, for the user to paste in Settings, Connections. A connection that already has the
- * variable joins only on the same hosts, and takes a pasted key only while it has none. A request
- * for request bodies turns on Body for the connection, as the user's Allow.
+ * Refuses what Allow cannot do with a connection that has the variable: a value for one that
+ * mints its own tokens, or a value for an empty one that serves other hosts.
  */
-export async function placeKeyRequest(task: Task, change: KeyChange, value?: string): Promise<void> {
-  const rows = await connectionRows.list()
-  const existing = rows.find((row) => row.env === change.env)
-  if (existing !== undefined && !sameHosts(existing.hosts, change.hosts)) {
+function refuseJoin(existing: ConnectionRow, change: KeyChange, value: string | undefined): void {
+  if (existing.kind !== 'key') {
+    if (value !== undefined) {
+      throw new HttpError(409, `The connection ${existing.name} mints its own tokens; Allow it without a value`)
+    }
+    return
+  }
+  if (existing.slots.value === undefined && !sameHosts(existing.hosts, change.hosts)) {
     throw new HttpError(
       409,
       `The connection ${existing.name} already uses ${change.env} on other hosts; change it in Settings, Connections`,
     )
   }
-  if (existing !== undefined && value !== undefined) {
-    refuseValueFor(existing)
+}
+
+/**
+ * The one seam between key requests and connections, for the user's own Allow. A variable no
+ * connection has becomes a connection on the hosts asked, with the value pasted on the card or
+ * none. A connection that has the variable joins the agent's credential on its own hosts, as
+ * turning it on in Settings, Connections does, and a pasted value replaces its value. A request
+ * for request bodies turns on Body for the connection.
+ */
+export async function placeKeyRequest(task: Task, change: KeyChange, value?: string): Promise<void> {
+  const rows = await connectionRows.list()
+  const existing = rows.find((row) => row.env === change.env)
+  if (existing !== undefined) {
+    refuseJoin(existing, change, value)
   }
   const names = new Set(rows.map((row) => row.name))
   const free = (name: string) => !names.has(name) && connectionName.safeParse(name).success
