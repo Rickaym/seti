@@ -14,9 +14,13 @@ import { sandboxPolicy } from './sandbox.js'
 
 type RequestRecord = Omit<ChangeRequest, 'change' | 'flags' | 'existing'> & { change: string; change_key: string }
 
-function flagsOf(change: RequestedChange): string[] {
+function flagsOf(change: RequestedChange, existing: ExistingConnection | null): string[] {
   if (change.kind === 'shared_tool') {
     return sharedToolFlags(change)
+  }
+  if (change.kind === 'api_key' && existing !== null) {
+    const other = change.hosts.filter((host) => !existing.hosts.includes(host))
+    return other.length === 0 ? [] : [`Asked for ${other.join(', ')}; ${existing.name} works only on its own hosts`]
   }
   return change.kind === 'allow_host' ? hostFlags(change.host) : []
 }
@@ -36,7 +40,10 @@ async function requests(rows: readonly RequestRecord[]): Promise<ChangeRequest[]
     change: JSON.parse(change) as RequestedChange,
   }))
   const connections = parsed.some((row) => row.change.kind === 'api_key') ? await connectionRows.list() : []
-  return parsed.map((row) => ({ ...row, flags: flagsOf(row.change), existing: existingOf(row.change, connections) }))
+  return parsed.map((row) => {
+    const existing = existingOf(row.change, connections)
+    return { ...row, flags: flagsOf(row.change, existing), existing }
+  })
 }
 
 /** One string per distinct change, so the same change asked twice while pending is one request. */

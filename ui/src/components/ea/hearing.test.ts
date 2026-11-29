@@ -32,12 +32,14 @@ function rig({ reopens = true }: { reopens?: boolean } = {}) {
   const peer = new FakePeer()
   let mic = track('live')
   let visible = true
+  let settling = false
   const states: HearingState[] = []
   const calls = { reopen: 0, rebuild: 0 }
   const watch = new HearingWatch({
     look: async () => Promise.resolve(evidenceOf(peer.connectionState, peer.getStats(), mic)),
     micOn: () => true,
     visible: () => visible,
+    settling: () => settling,
     reopenMic: async () => {
       calls.reopen += 1
       if (reopens) {
@@ -69,6 +71,9 @@ function rig({ reopens = true }: { reopens?: boolean } = {}) {
     },
     setVisible: (next: boolean) => {
       visible = next
+    },
+    setSettling: (next: boolean) => {
+      settling = next
     },
     stop: () => {
       stop()
@@ -158,6 +163,32 @@ describe('HearingWatch', () => {
     expect(call.calls.reopen).toBe(1)
     await vi.advanceTimersByTimeAsync(4000)
     expect(call.states).toEqual(['recovering', 'heard'])
+    call.stop()
+  })
+
+  it('leaves a quiet microphone alone while the page was never hidden', async () => {
+    const call = rig()
+    await vi.advanceTimersByTimeAsync(2000)
+    call.peer.sound = false
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(call.states).toEqual([])
+    expect(call.calls).toEqual({ reopen: 0, rebuild: 0 })
+    call.stop()
+  })
+
+  it('waits out a microphone switch instead of mending it', async () => {
+    const call = rig()
+    await vi.advanceTimersByTimeAsync(2600)
+    call.setSettling(true)
+    call.setMic(track('ended'))
+    call.peer.sending = false
+    await vi.advanceTimersByTimeAsync(4000)
+    call.setMic(track('live'))
+    call.peer.sending = true
+    call.setSettling(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(call.states).toEqual([])
+    expect(call.calls).toEqual({ reopen: 0, rebuild: 0 })
     call.stop()
   })
 
