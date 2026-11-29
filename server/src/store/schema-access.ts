@@ -151,3 +151,11 @@ WHERE a.task_id = t.id AND a.kind = 'ssh' AND NOT a.enabled AND s.profile_id = t
 
 DROP TABLE credential_profile_ssh_host;
 `
+
+export const MCP_HOST_SERVERS = `
+CREATE TABLE mcp_host_server (
+  name TEXT PRIMARY KEY,
+  fingerprint TEXT NOT NULL,
+  enabled_at TEXT NOT NULL
+);
+`

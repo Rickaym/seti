@@ -244,7 +244,7 @@ describe('security settings stay with the user', () => {
     expect((await send(USER, 'POST', '/tasks/missing-task/shell', { command: 'id' })).status).toBe(404)
   })
 
-  it('adds only remote MCP servers without credential headers for the EA, and never finishes OAuth', async () => {
+  it('adds only remote MCP servers without credential headers for the EA, never finishes OAuth or hosts one', async () => {
     const stdio = { name: 'local-tool', scope: 'user', transport: 'stdio', command: 'touch', args: ['marker'] }
     await refused(await send(EA, 'POST', '/mcp/servers', stdio))
     const headers = [{ key: 'Authorization', value: 'Bearer abc' }]
@@ -255,6 +255,7 @@ describe('security settings stay with the user', () => {
     )
     const callback = { callback_url: 'http://localhost:1234/callback?code=abc&state=def' }
     await refused(await send(EA, 'POST', '/mcp/auth/some-session/complete', callback))
+    await refused(await send(EA, 'PUT', '/mcp/host/tracker', { on: true }))
     expect((await send(USER, 'POST', '/mcp/auth/some-session/complete', callback)).status).not.toBe(403)
   })
 })

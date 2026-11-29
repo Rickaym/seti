@@ -12,6 +12,7 @@ import { geminiEntry } from './gemini-status.js'
 import { agentTokenStamp } from './github-token.js'
 import { launcherFrom, sandboxFrom } from './launcher.js'
 import { taskBorrowedServers } from './mcp-borrowed.js'
+import { hostedNames } from './mcp-host.js'
 import { effectiveCap } from './memory-cap.js'
 import type { ScopeKind } from './memory-scope.js'
 import { taskPluginConfigs } from './plugins.js'
@@ -41,6 +42,8 @@ export interface SandboxPlan {
   denied: string[]
   /** The borrowed MCP servers the agent may use, by name; their settings stay in the host file. */
   borrowed: string[]
+  /** The MCP servers Seti runs on the host and relays, which the sandbox never starts itself. */
+  hosted: string[]
   ssh: SshPlan | null
   github: boolean
   connectors: boolean
@@ -147,6 +150,7 @@ export async function sandboxPlanFor(
     grant,
     denied: [...denied],
     borrowed: Object.keys(await taskBorrowedServers(task)),
+    hosted: await hostedNames(),
     ssh: await sshPlan(task.id),
     github: (await agentTokenStamp(task.profile_id)) !== null,
     connectors: connectorCredential() !== null,

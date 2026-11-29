@@ -171,6 +171,20 @@ export type McpDefaultInput = z.infer<typeof mcpDefaultInput>
 
 export const mcpDefaultParams = z.object({ name: mcpSelectionName })
 
+/** Whether a stdio server of the user's own config runs on the host; only the user sets it. */
+export const mcpHostInput = z.strictObject({ on: z.boolean() })
+export type McpHostInput = z.infer<typeof mcpHostInput>
+
+/**
+ * Where a stdio server of the user's own config runs: in each agent's sandbox (off), on the host
+ * (on), or in the sandbox again because its config changed after the user turned it on.
+ */
+export type McpHostState = 'off' | 'on' | 'changed'
+
+/** What turning on Runs on the host means, as the user reads it before turning it on. */
+export const MCP_HOST_WARNING =
+  "Runs outside the sandbox and acts with your account's own reach. Agents get its tools, not its files or network, so you trust every tool it offers."
+
 export const taskMcpInput = z.object(mcpChoiceFields)
 export type TaskMcpInput = z.input<typeof taskMcpInput>
 
@@ -186,6 +200,8 @@ export interface McpSelectionEntry {
   known: boolean
   /** The directories, as ~/path, whose local config alone has it; empty for every other server. */
   local_to: string[]
+  /** Where it runs, for a stdio server of the user scope of the user's config; else null. */
+  host: McpHostState | null
 }
 
 /** One server as an agent gets it: its default, the agent's own choice, and the outcome. */

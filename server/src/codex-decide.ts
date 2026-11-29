@@ -22,6 +22,9 @@ import { countShadow } from './shadow-counts.js'
 
 type Verdict = NodeAnswer<'call.decide'>
 
+/** Why Seti asks about a call of a server it runs on the host that no rule decides. */
+const HOST_ASKS = 'Seti asks before each call of a server on this machine that no rule allows'
+
 /** The context Seti's evaluator reads a Codex agent's call in; Codex runs only sandboxed. */
 async function contextOf(task: Task): Promise<PolicyContext> {
   const scope = guardScope(task, true)
@@ -138,12 +141,24 @@ async function askedUser(task: Task, call: ToolCall, signal: AbortSignal): Promi
 }
 
 /**
+ * Seti's answer to a call relayed to an MCP server Seti runs on the host, whatever the agent's
+ * runtime: Seti's rules decide it, and the user may edit the arguments the server then gets.
+ */
+export const decideRelayedCall = async (taskId: string, call: ToolCall, signal: AbortSignal) =>
+  decideCodexCall(taskId, call, signal, true)
+
+/**
  * Seti's answer to a Codex agent's call. Seti's guards and the user's deny rules refuse it at
  * once; a review or ask rule asks as it does for any agent; an allow runs the call while Seti's
  * rules decide for Codex agents (the default); any other call goes to the user, with Allow and
  * Deny only. Beside each answer the user gives, the evaluator's own verdict is counted.
  */
-export async function decideCodexCall(taskId: string, call: ToolCall, signal: AbortSignal): Promise<Verdict> {
+export async function decideCodexCall(
+  taskId: string,
+  call: ToolCall,
+  signal: AbortSignal,
+  relayed = false,
+): Promise<Verdict> {
   const task = await tasks.get(taskId)
   if (task === undefined) {
     return { allow: false, message: 'This agent was deleted.' }
@@ -161,12 +176,31 @@ export async function decideCodexCall(taskId: string, call: ToolCall, signal: Ab
     return { allow: false, message: decision.reason }
   }
   const pushes = read.command === undefined ? [] : await outsidePushes(task, read.command, cwdOf(call) ?? task.cwd)
-  if (pushes.length === 0 && decision.verdict === 'allow' && (await rulesDecide(task.runtime))) {
+  if (pushes.length === 0 && decision.verdict === 'allow' && (relayed || (await rulesDecide(task.runtime)))) {
     return { allow: true }
   }
   const review = decision.verdict === 'review'
-  const ruled = ruleReason(decision, ctx) ?? (review ? decision.reason : userAnswers(task))
+  const unruled = relayed ? HOST_ASKS : userAnswers(task)
+  const ruled = ruleReason(decision, ctx) ?? (review ? decision.reason : unruled)
   const reason = pushes.length > 0 ? pushReason(pushes) : ruled
+  return askAbout(task, { call, read, decision, slow }, { review, reason, rewrites: relayed }, signal)
+}
+
+/** The call as Seti read and decided it, and whether deciding it was slow. */
+interface Read {
+  call: ToolCall
+  read: PolicyCall
+  decision: Decision
+  slow: boolean
+}
+
+/** Asks the user about a call the rules leave to them, and counts the evaluator's verdict beside. */
+async function askAbout(
+  task: Task,
+  { call, read, decision, slow }: Read,
+  shown: { review: boolean; reason: string; rewrites: boolean },
+  signal: AbortSignal,
+): Promise<Verdict> {
   const waits: WaitingCall = { taskId: task.id, call }
   const ids: string[] = []
   const opened = (id: string) => {
@@ -177,8 +211,7 @@ export async function decideCodexCall(taskId: string, call: ToolCall, signal: Ab
     tool: read.name,
     callId: call.callId,
     input: shownInput(call),
-    review,
-    reason,
+    ...shown,
     opened,
     ...shellOf(read, call, task),
   }
@@ -187,7 +220,10 @@ export async function decideCodexCall(taskId: string, call: ToolCall, signal: Ab
     if (!answeredByRules.has(waits)) {
       recordBeside(read, decision, result, slow)
     }
-    return result.allow ? { allow: true } : { allow: false, message: result.message }
+    if (!result.allow) {
+      return { allow: false, message: result.message }
+    }
+    return result.input === undefined ? { allow: true } : { allow: true, input: result.input }
   } finally {
     for (const id of ids) {
       waitingCalls.delete(id)

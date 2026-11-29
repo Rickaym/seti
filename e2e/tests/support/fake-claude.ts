@@ -48,6 +48,18 @@ export function setiPrompt(tool: string, args: Record<string, unknown> = {}, { h
   return hold ? `${HOLD_PROMPT}, then ${call}` : call
 }
 const SETI_CALL = /call seti ([\w-]+) (\{.*\})\s*$/s
+/** A call of another of the session's in-process servers, such as one Seti runs on the host. */
+const SERVER_CALL = /call mcp ([\w-]+) ([\w-]+) (\{.*\})\s*$/s
+
+/** The in-process server call a prompt asks for: a seti tool, or a tool of a named server. */
+function serverCallOf(prompt: string): { server: string; tool: string; args: string } | null {
+  const seti = SETI_CALL.exec(prompt)
+  if (seti?.[1] !== undefined && seti[2] !== undefined) {
+    return { server: 'seti', tool: seti[1], args: seti[2] }
+  }
+  const [, server, tool, args] = SERVER_CALL.exec(prompt) ?? []
+  return server === undefined || tool === undefined || args === undefined ? null : { server, tool, args }
+}
 /** The answer of a session whose seti server lacks the tool, as below the level it needs. */
 export const NO_SETI_TOOLS = 'This session has no such seti tool.'
 
@@ -279,23 +291,26 @@ class FakeClaude {
     })
   }
 
-  /** Calls a seti tool as Claude Code would, shows the call and its answer, then holds if asked. */
-  private async callSeti(tool: string, args: string, hold: boolean): Promise<void> {
-    const instance = this.options.mcpServers?.seti?.instance
+  /** Calls a tool of an in-process server as Claude Code would, shows the call and its answer. */
+  private async callServer(server: string, tool: string, args: string, hold: boolean): Promise<void> {
+    const instance = this.options.mcpServers?.[server]?.instance
     if (instance === undefined) {
       this.assistant([{ type: 'text', text: NO_SETI_TOOLS }])
       return
     }
-    this.seti ??= new InProcessClient(instance)
-    if (!(await this.seti.tools()).includes(tool)) {
+    const client = server === 'seti' ? (this.seti ?? new InProcessClient(instance)) : new InProcessClient(instance)
+    if (server === 'seti') {
+      this.seti = client
+    }
+    if (!(await client.tools()).includes(tool)) {
       this.assistant([{ type: 'text', text: NO_SETI_TOOLS }])
       return
     }
-    const id = `toolu_seti_${randomUUID().slice(0, 8)}`
+    const id = `toolu_${server}_${randomUUID().slice(0, 8)}`
     const input = JSON.parse(args) as unknown
-    this.assistant([{ type: 'tool_use', id, name: `mcp__seti__${tool}`, input }])
-    this.toolResult(id, await this.seti.call(tool, input))
-    this.assistant([{ type: 'text', text: `Called seti ${tool}.` }])
+    this.assistant([{ type: 'tool_use', id, name: `mcp__${server}__${tool}`, input }])
+    this.toolResult(id, await client.call(tool, input))
+    this.assistant([{ type: 'text', text: `Called ${server} ${tool}.` }])
     if (hold) {
       await this.hold()
     }
@@ -348,11 +363,11 @@ class FakeClaude {
 
   /** Acts out the turn a prompt asks for, short of its result. */
   private async answer(prompt: string): Promise<void> {
-    const seti = SETI_CALL.exec(prompt)
+    const call = serverCallOf(prompt)
     const gate = gateOf(prompt)
     const hooked = hookTurnOf(prompt)
-    if (seti?.[1] !== undefined && seti[2] !== undefined) {
-      await this.callSeti(seti[1], seti[2], prompt.includes(HOLD_PROMPT))
+    if (call !== null) {
+      await this.callServer(call.server, call.tool, call.args, prompt.includes(HOLD_PROMPT))
     } else if (prompt.includes(QUESTION_PROMPT)) {
       await actQuestions(prompt, this.options.canUseTool, this.actor())
     } else if (hooked !== undefined) {

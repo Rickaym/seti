@@ -9,6 +9,7 @@ import { dreamsOn } from './dreams/settings.js'
 import { requireGeminiEntry } from './gemini-status.js'
 import { launchPlan } from './launch-plan.js'
 import { borrowedStamp, taskBorrowedServers } from './mcp-borrowed.js'
+import { hostedNames } from './mcp-host.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { tokenServers } from './mcp-sign-in.js'
 import type { PermissionSettings } from './permission-policy.js'
@@ -100,7 +101,7 @@ async function codexVendor(task: Task): Promise<CodexShapes['vendor']> {
     model: task.requested_model ?? settings.default_model,
     effort: task.requested_effort ?? settings.default_effort,
     skills: userSkills(),
-    servers: (await codexToolServers(task, grant, denied)).servers,
+    servers: (await codexToolServers(task, grant, new Set([...denied, ...(await hostedNames())]))).servers,
   }
 }
 

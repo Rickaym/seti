@@ -576,6 +576,19 @@ fills the form, and the values stay yours to enter. Google Workspace servers tak
 client; Seti passes its secret to `claude mcp add` through `MCP_CLIENT_SECRET`, never on the
 command line. Servers that sign in with OAuth show Sign in once added.
 
+### An MCP server that needs your machine
+
+A stdio server runs inside each agent's sandbox, so it cannot reach a service on the host's
+`localhost` or files outside the agent's folders. For a server that needs them, such as one that
+talks to a local bridge, add it to the user scope of your Claude Code config (`claude mcp add
+--scope user`). Then turn on Host beside it under Settings, MCP servers, and confirm. From each
+agent's next session, Seti runs the server on this machine and relays its tools into the
+sandbox under the same names, so your rules for `mcp__<server>__*` keep working. Every call
+still waits for your rules or your answer. A change to the server's command, arguments, variable
+names or folder turns Host off in effect until you turn it on again. See
+[security](security.md#mcp-servers-that-run-on-the-host) for what that trusts, and TOOL-13 to
+TOOL-15 in [the protocol](protocol.md#9-shared-tools).
+
 ### Plugins for agents
 
 Settings, Plugins lists two kinds of plugin. Seti defaults are local plugin folders (Local) that

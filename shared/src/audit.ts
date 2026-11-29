@@ -143,6 +143,8 @@ export const AUDIT_KINDS = [
   'mcp.default_changed',
   'mcp.choices_forgotten',
   'mcp.signins_restored',
+  'mcp.host_changed',
+  'mcp.host_stopped',
   'plugin.default_added',
   'plugin.default_enabled',
   'plugin.default_disabled',

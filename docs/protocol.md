@@ -1011,6 +1011,24 @@ interrupted only for that.
   as one JSON object on stdin, stdout (`tool_output`) as the result and a non-zero exit as an
   error; at the time limit the process group is stopped. It runs where the caller runs, unasked in
   the sandbox and asked outside it unless a rule allows it.
+- TOOL-13: Runs on the host is a switch per stdio MCP server of the user scope of the user's
+  Claude Code config, off by default. Only the user changes it; the EA, agents and mods MUST be
+  refused, and an agent's proposal of an MCP server never carries it. Turning it on pins a SHA-256
+  of the command, arguments, variable names and folder; once the entry differs, the server runs in
+  each sandbox again until the user turns the switch on again. Each change is audited.
+  Why: the server runs outside every sandbox with the user's own reach.
+- TOOL-14: For each session of a sandboxed agent whose selection has the server, the control
+  plane starts its own copy of the stored command with an argument list and no shell, in the
+  user's home or the entry's folder, with only `HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM`, `USER`,
+  `LANG`, `XDG_RUNTIME_DIR` and the entry's own variables, in a capped scope where the host has
+  one. The copy stops with the session. A crash answers the call with an error and is audited; a
+  later call starts it again, three starts at most per session. The sandbox never starts it itself.
+- TOOL-15: Its tools reach the agent as `mcp__<server>__<tool>` through the relay of the agent's
+  runtime. The control plane decides each call on the arguments it received, before the server
+  sees it, by the user's rules: deny refuses and is audited, allow runs, and every other call
+  holds a request the user MAY edit; the arguments run are the arguments decided. The runtime's
+  own ask MUST let such a call through, so it is asked once. Results pass the secret scrubber,
+  and a host path a result names is text: it MUST NOT be mounted or exposed to the sandbox.
 
 ## 10. Inbound events
 
