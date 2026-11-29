@@ -24,6 +24,8 @@ const SDK_SEARCH_DIRS = [
   join(homedir(), 'Android/Sdk'),
   join(homedir(), 'Library/Android/sdk'),
 ]
+/** Added to the commit count, which fell when the history was recreated; never lower it. */
+const VERSION_CODE_OFFSET = 1000
 const TAG_PREFIX = 'android/'
 const PLAY_TAG_PREFIX = 'android/play/'
 /** Play's API names for the tracks this script releases to. */
@@ -349,7 +351,7 @@ function prepareBuild(channel) {
     fail('android/ has uncommitted changes: commit them first so the release matches a commit.')
   }
   const head = capture('git', ['rev-parse', 'HEAD'])
-  const code = Number(capture('git', ['rev-list', '--count', 'HEAD']))
+  const code = VERSION_CODE_OFFSET + Number(capture('git', ['rev-list', '--count', 'HEAD']))
   const past = pastReleases()
   checkVersionCode(past, code, head, channel)
   const jdk = findJdk()
