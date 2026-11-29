@@ -71,6 +71,7 @@ function installMicDefaults(defaults: () => MediaTrackConstraints): void {
 
 interface TransportInternals {
   attemptReconnection: (recreate?: boolean) => Promise<void>
+  isReconnecting: boolean
   addUserMedia: () => Promise<void>
   getAudioTransceiver: () => RTCRtpTransceiver | undefined
   pc: RTCPeerConnection | null
@@ -248,8 +249,11 @@ export function createCall(
   const ears = watchHearing(transport, manager, {
     reopenMic: rerouter.reroute,
     rebuild: () => {
-      mending = true
-      void (transport as unknown as TransportInternals).attemptReconnection(true)
+      const internals = transport as unknown as TransportInternals
+      if (!internals.isReconnecting) {
+        mending = true
+        void internals.attemptReconnection(true)
+      }
     },
     report: (hearing) => {
       dispatch({ type: 'hearing', hearing })
