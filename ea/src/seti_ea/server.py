@@ -151,6 +151,8 @@ class Sessions:
         async with self._lock:
             current = self.current
             renegotiating = current is not None and request.pc_id == current.connection.pc_id
+            if request.pc_id is not None and not renegotiating:
+                raise ApiError(410, "The call ended", "The EA ended this call; call again")
             call = parse_call_request(request.request_data)
             if call.auto and current is not None and not renegotiating:
                 raise ApiError(

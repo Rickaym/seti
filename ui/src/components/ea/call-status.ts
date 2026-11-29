@@ -11,6 +11,26 @@ export const LIGHT: Record<Light, string> = {
 
 const ASLEEP = 'Asleep'
 
+/** A live call's state, from whether the EA can hear it down to who is speaking. */
+function connectedStatus(call: CallState): { light: Light; label: string } {
+  if (call.hearing === 'deaf') {
+    return { light: 'bad', label: 'Cannot hear' }
+  }
+  if (call.reconnecting || call.hearing === 'recovering') {
+    return { light: 'busy', label: 'Reconnecting' }
+  }
+  if (call.signals.botSpeaking) {
+    return { light: 'on', label: 'EA speaking' }
+  }
+  if (!call.micOn) {
+    return { light: 'on', label: 'Mic muted' }
+  }
+  if (asleep(call)) {
+    return { light: 'off', label: ASLEEP }
+  }
+  return { light: 'on', label: call.signals.userSpeaking ? 'Hearing you' : 'Listening' }
+}
+
 export function statusOf(call: CallState): { light: Light; label: string } {
   switch (call.phase) {
     case 'idle':
@@ -20,16 +40,7 @@ export function statusOf(call: CallState): { light: Light; label: string } {
     case 'error':
       return { light: 'bad', label: 'Call failed' }
     case 'connected':
-      if (call.signals.botSpeaking) {
-        return { light: 'on', label: 'EA speaking' }
-      }
-      if (!call.micOn) {
-        return { light: 'on', label: 'Mic muted' }
-      }
-      if (asleep(call)) {
-        return { light: 'off', label: ASLEEP }
-      }
-      return { light: 'on', label: call.signals.userSpeaking ? 'Hearing you' : 'Listening' }
+      return connectedStatus(call)
   }
 }
 

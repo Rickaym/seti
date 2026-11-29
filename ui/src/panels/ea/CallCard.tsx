@@ -1,6 +1,7 @@
 import { Check, EarOff, LoaderCircle, Wrench, X } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
 import { CallControls } from '@/components/ea/CallControls'
+import { DeafLine } from '@/components/ea/DeafLine'
 import { MeterBars } from '@/components/ea/MeterBars'
 import { BACKGROUND_LINE, backgroundSilences } from '@/components/ea/away'
 import { useEaHistory, useEaHistoryStore } from '@/components/ea/call-context'
@@ -139,6 +140,7 @@ export function CallCard({ call, touch }: { call: CallState; touch: boolean }) {
         )}
         {!narrow && <CallControls call={call} canStart touch={touch} className="ml-auto p-0" />}
       </div>
+      <DeafLine call={call} touch={touch} className="border-t border-border" />
       {SILENCED && call.phase === 'connected' && (
         <p className="flex items-start gap-1.5 border-t border-border px-3 py-1.5 text-muted-foreground">
           <EarOff className="mt-px size-3.5 shrink-0" aria-hidden="true" />
