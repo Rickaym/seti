@@ -773,10 +773,14 @@ interrupted only for that.
   `popd` and `git -C`, with `~` and `$HOME` as the agent's home, and variables the same line
   gives one literal value, each only as far as the line surely ran it; resolves a remote or URL
   under HST-2 with the repository's and the agent's own global git config and URL rewrites, in
-  the folder as the agent sees it (a sandbox's private home and /tmp included); and asks whenever
-  it cannot place the target: a folder or variable the shell computes, the same command changes
-  remotes, git config or git's environment, sets the code host's repository or host variables,
-  or pushes submodules. A command that does none of these writes never asks (reads such as
+  the folder as the agent sees it (a sandbox's private home and /tmp included, a worktree's links
+  followed as the agent's git follows them); reads a folder that a `git clone <url>` or
+  `git worktree add` earlier in the same `&&` list makes by how it is made (the clone's URL after
+  the agent's global rewrites, or the worktree's repository); and asks whenever it cannot place
+  the target: a folder or variable the shell computes, a folder that does not exist yet ("...,
+  from a folder that does not exist yet"), the same command changes remotes, git config or git's
+  environment, makes a clone with options that set its remotes or config, sets the code host's
+  repository or host variables, or pushes submodules. A command that does none of these writes never asks (reads such as
   viewing, listing or checking a pull request, and GraphQL calls, are not read), and a push to a
   local path does not ask. An allow rule `PushTo(<owner>)`, which only the user adds, lets
   that code-host owner through for every one of these writes; it is never handed to a runtime.

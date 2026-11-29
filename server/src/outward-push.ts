@@ -201,15 +201,23 @@ async function pushedFrom(
 const SHAPES_CLONES =
   /^(remote\.|includeif\.|branch\..*\.(pushremote|remote)$|init\.templatedir$|clone\.defaultremotename$|push\.recursesubmodules$|submodule\.recurse$)/i
 
-/** Where a push from a clone the line makes goes: its URL after the agent's global rewrites. */
+/**
+ * Where a push from a clone the line makes goes: its URL after the agent's global rewrites, read
+ * from the agent's global config alone (scope `command`), never from a repository around /tmp.
+ */
 async function freshFrom(view: AgentGitView, url: string): Promise<Reached[]> {
   const git: Git = async (...args) => agentGitReading(GIT_TIMEOUT_MS, os.tmpdir(), view.globals, ...args)
+  const agentOwn = async (...args: string[]) =>
+    (await git('config', '--show-scope', ...args))
+      .split('\n')
+      .filter((line) => line.startsWith('command\t'))
+      .map((line) => line.slice('command\t'.length))
   try {
-    const names = (await git('config', '--list', '--name-only')).split('\n')
-    if (names.some((name) => SHAPES_CLONES.test(name.trim()))) {
+    if ((await agentOwn('--list', '--name-only')).some((name) => SHAPES_CLONES.test(name.trim()))) {
       return [null]
     }
-    return [rewriteUrl(url, await git('config', '--get-regexp', '^url\\.').catch(() => ''))]
+    const rewrites = await agentOwn('--get-regexp', '^url\\.').catch(() => [])
+    return [rewriteUrl(url, rewrites.join('\n'))]
   } catch {
     return [null]
   }
