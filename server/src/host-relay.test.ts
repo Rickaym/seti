@@ -166,7 +166,7 @@ describe('an MCP server Seti runs on the host', () => {
   it("lets Claude Code's own ask through for its tools, so the call is decided once, in the relay", async () => {
     const session = new AbortController()
     const host = await sessionHost(task, true, session.signal)
-    const options = { signal: session.signal, toolUseID: 'toolu_1', suggestions: [] }
+    const options = { signal: session.signal, toolUseID: 'toolu_1', requestId: 'req_1', suggestions: [] }
     expect(await host.decide(`mcp__${SERVER}__echo`, { text: 'x' }, options)).toEqual({
       behavior: 'allow',
       updatedInput: { text: 'x' },
