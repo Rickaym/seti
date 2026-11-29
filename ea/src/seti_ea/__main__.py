@@ -6,7 +6,7 @@ import sys
 import uvicorn
 from loguru import logger
 
-from seti_ea import aiortc_jitter, aiortc_opus
+from seti_ea import aioice_close, aiortc_jitter, aiortc_opus
 from seti_ea.config import load_settings
 from seti_ea.llm import check_endpoint
 from seti_ea.redact import scrubbing_sink, secrets_of
@@ -17,6 +17,7 @@ def main() -> None:
     settings = load_settings()
     aiortc_opus.install()
     aiortc_jitter.install()
+    aioice_close.install()
     logger.remove()
     logger.add(scrubbing_sink(sys.stderr, secrets_of(settings)), level="INFO", colorize=False)
     if settings.missing:

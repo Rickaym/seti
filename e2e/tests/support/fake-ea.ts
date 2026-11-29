@@ -10,6 +10,7 @@ interface Answer {
 }
 
 interface FakeBot {
+  pc: RTCPeerConnection | null
   channel: RTCDataChannel | null
   closed: boolean
   /** Types of the RTVI client messages the page sent. */
@@ -23,9 +24,9 @@ type FakeWindow = Window & { fakeEa?: FakeBot }
 /** Answers an offer from a peer connection inside the page that speaks just enough RTVI. */
 async function answerInPage(page: Page, offer: string): Promise<Answer> {
   return page.evaluate(async (sdp) => {
-    const bot: FakeBot = { channel: null, closed: false, received: [], pings: [] }
-    ;(window as FakeWindow).fakeEa = bot
     const pc = new RTCPeerConnection()
+    const bot: FakeBot = { pc, channel: null, closed: false, received: [], pings: [] }
+    ;(window as FakeWindow).fakeEa = bot
     pc.ondatachannel = ({ channel }) => {
       bot.channel = channel
       channel.addEventListener('close', () => {
@@ -77,9 +78,12 @@ async function answerInPage(page: Page, offer: string): Promise<Answer> {
   }, offer)
 }
 
+const CALL_ENDED = { error: { title: 'The call ended', detail: 'The EA ended this call; call again' } }
+
 /** Routes the EA offer to a fake bot in the page and records every offer the page posts. */
-export async function fakeEa(page: Page): Promise<{ offers: Request[] }> {
+export async function fakeEa(page: Page): Promise<{ offers: Request[]; endSession: () => void }> {
   const offers: Request[] = []
+  let ended = false
   await page.route('**/api/ea/offer', async (route) => {
     const request = route.request()
     if (request.method() !== 'POST') {
@@ -87,7 +91,11 @@ export async function fakeEa(page: Page): Promise<{ offers: Request[] }> {
       return
     }
     offers.push(request)
-    const { sdp } = request.postDataJSON() as { sdp: string }
+    const { sdp, pc_id: pcId } = request.postDataJSON() as { sdp: string; pc_id?: string | null }
+    if (ended && typeof pcId === 'string') {
+      await route.fulfill({ status: 410, json: CALL_ENDED })
+      return
+    }
     try {
       await route.fulfill({ json: await answerInPage(page, sdp) })
     } catch (e) {
@@ -97,7 +105,19 @@ export async function fakeEa(page: Page): Promise<{ offers: Request[] }> {
       await route.abort().catch(() => undefined)
     }
   })
-  return { offers }
+  return {
+    offers,
+    endSession: () => {
+      ended = true
+    },
+  }
+}
+
+/** Closes the fake bot's peer connection, as the EA does when a call's path or session ends. */
+export async function botDrops(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    ;(window as FakeWindow).fakeEa?.pc?.close()
+  })
 }
 
 export async function botSays(page: Page, type: string, data?: unknown): Promise<void> {

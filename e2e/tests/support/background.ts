@@ -3,6 +3,7 @@ import type { EaCallEndInput } from '@seti/shared'
 
 type HeldWindow = Window & {
   timersHeld?: boolean
+  micBlocked?: boolean
   mediaActions?: Record<string, MediaSessionActionHandler | null>
   micTracks?: MediaStreamTrack[]
   launchConsumer?: (params: { targetURL?: string }) => void
@@ -33,6 +34,9 @@ function installPhoneHooks(): void {
   const media = navigator.mediaDevices
   const open = media.getUserMedia.bind(media)
   media.getUserMedia = async (request) => {
+    if (held.micBlocked === true) {
+      throw new DOMException('The microphone is in use', 'NotReadableError')
+    }
     const stream = await open(request)
     held.micTracks?.push(...stream.getAudioTracks())
     return stream
@@ -66,6 +70,13 @@ export async function dropMic(page: Page): Promise<number> {
     tracks.at(-1)?.stop()
     return tracks.length
   })
+}
+
+/** Makes opening the microphone fail, as when the system holds it, until unblocked. */
+export async function blockMic(page: Page, blocked = true): Promise<void> {
+  await page.evaluate((block) => {
+    ;(window as HeldWindow).micBlocked = block
+  }, blocked)
 }
 
 /** How many microphone tracks the page has opened, and whether the newest is live. */

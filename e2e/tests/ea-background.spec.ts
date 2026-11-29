@@ -2,10 +2,13 @@ import type { Page } from '@playwright/test'
 import type { EaHealth } from '@seti/shared'
 import {
   backgroundable,
+  blockMic,
   callEnds,
+  dropMic,
   launch,
   longestGap,
   mediaSession,
+  micTracks,
   phoneHooks,
   pressMediaAction,
   toBackground,
@@ -111,4 +114,30 @@ test('opening Seti again from a link routes inside the page and keeps the call',
   await expect(page).toHaveURL(/#settings\/ea$/)
   await expect(status(page)).toHaveText('Listening')
   expect(ends).toEqual([])
+})
+
+test('a call whose microphone cannot reopen says the EA cannot hear, and Reconnect mends it', async ({ page }) => {
+  await phoneHooks(page)
+  const { offers } = await mockEa(page)
+  await page.goto('/#ea')
+  await page.getByRole('main').getByRole('button', { name: 'Call', exact: true }).click()
+  const card = page.getByRole('main').getByRole('region', { name: 'Live call' })
+  await expect(card.getByTestId('ea-call-status')).toHaveText('Listening')
+
+  await blockMic(page)
+  const opened = await dropMic(page)
+  await expect(card.getByTestId('ea-call-status')).toHaveText('Cannot hear', { timeout: 20_000 })
+  await expect(status(page)).toHaveText('Cannot hear')
+  await expect(card.getByRole('status')).toContainText('The EA cannot hear you')
+  await page.screenshot({ path: test.info().outputPath('cannot-hear.png') })
+  const before = offers.length
+
+  await blockMic(page, false)
+  await card.getByRole('button', { name: 'Reconnect' }).click()
+  await expect(card.getByTestId('ea-call-status')).toHaveText('Listening', { timeout: 20_000 })
+  await expect(card.getByRole('status')).toHaveCount(0)
+  expect((await micTracks(page)).count).toBeGreaterThan(opened)
+  expect((await micTracks(page)).live).toBe(true)
+  expect(offers.length).toBeGreaterThan(before)
+  expect((offers.at(-1)?.postDataJSON() as { restart_pc?: boolean } | undefined)?.restart_pc).toBe(true)
 })

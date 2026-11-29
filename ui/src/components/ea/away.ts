@@ -54,8 +54,6 @@ export interface AwayDeps {
   /** What the live call hears; null when there is no call. */
   hearing: () => Promise<Hearing | null>
   micOn: () => boolean
-  /** Opens the microphone again and sends its new track; the reroute path. */
-  reopen: () => Promise<unknown>
   note: (text: string) => void
   now: () => number
 }
@@ -91,7 +89,7 @@ export class AwayWatch {
     }
   }
 
-  /** Reopens a microphone the system dropped, and says so when the EA heard nothing meanwhile. */
+  /** Says so when the EA heard nothing while the page was away; the hearing watch mends the call. */
   readonly shown = async (): Promise<void> => {
     const left = this.left
     this.left = null
@@ -101,9 +99,6 @@ export class AwayWatch {
     const heard = await this.deps.hearing()
     if (heard === null) {
       return
-    }
-    if (heard.mic === 'ended' || heard.mic === 'muted') {
-      await this.deps.reopen()
     }
     const away = this.deps.now() - left.at
     if (left.micOn && this.deps.micOn() && away >= MIN_AWAY_MS && deaf(left, heard)) {

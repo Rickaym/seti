@@ -8,14 +8,9 @@ const DESKTOP = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/142.0
 function rig(hearings: (Hearing | null)[], micOn = true) {
   let now = 0
   const notes: string[] = []
-  let reopened = 0
   const watch = new AwayWatch({
     hearing: async () => Promise.resolve(hearings.shift() ?? null),
     micOn: () => micOn,
-    reopen: async () => {
-      reopened += 1
-      return Promise.resolve()
-    },
     note: (text) => notes.push(text),
     now: () => now,
   })
@@ -24,7 +19,7 @@ function rig(hearings: (Hearing | null)[], micOn = true) {
     now += ms
     await watch.shown()
   }
-  return { away, notes, reopened: () => reopened, watch }
+  return { away, notes, watch }
 }
 
 describe('backgroundSilences', () => {
@@ -63,13 +58,12 @@ describe('sourceEnergy', () => {
 
 describe('AwayWatch', () => {
   it('notes an absence in which the microphone sent only silence', async () => {
-    const { away, notes, reopened } = rig([
+    const { away, notes } = rig([
       { mic: 'live', energy: 1.5 },
       { mic: 'live', energy: 1.5 },
     ])
     await away(120_000)
     expect(notes).toEqual(['You were away for 2 min; the EA could not hear you'])
-    expect(reopened()).toBe(0)
   })
 
   it('stays quiet when the EA kept hearing the room', async () => {
@@ -81,8 +75,8 @@ describe('AwayWatch', () => {
     expect(notes).toEqual([])
   })
 
-  it('reopens a microphone the system muted or ended, and notes the absence', async () => {
-    const { away, notes, reopened } = rig([
+  it('notes an absence in which the system muted or ended the microphone', async () => {
+    const { away, notes } = rig([
       { mic: 'live', energy: null },
       { mic: 'muted', energy: null },
       { mic: 'live', energy: null },
@@ -90,7 +84,6 @@ describe('AwayWatch', () => {
     ])
     await away(30_000)
     await away(30_000)
-    expect(reopened()).toBe(2)
     expect(notes).toHaveLength(2)
   })
 
