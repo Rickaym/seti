@@ -6,7 +6,8 @@ import { z } from 'zod'
 import { tasks } from './db.js'
 import { sessionHost } from './runtime-host.js'
 import './session-ingest.js'
-import { registerSessionMcpServers } from './session-tools.js'
+import { callSessionTool, noteSessionApproval, registerSessionMcpServers } from './session-tools.js'
+import { permissionRequests, permissionRules } from './store/permissions.js'
 
 const TASK = 'session-tools-task'
 
@@ -40,6 +41,7 @@ describe('tools Seti serves a session', () => {
     if (task === undefined) {
       throw new Error('task missing')
     }
+    await permissionRules.add(TASK, 'allow', 'mcp__probe__echo')
     const host = await sessionHost(task, false, new AbortController().signal)
     const client = await clientOf(host.toolServers.probe)
     const { tools } = await client.listTools()
@@ -54,5 +56,27 @@ describe('tools Seti serves a session', () => {
     })
     expect(await client.callTool({ name: 'echo', arguments: { times: 2 } })).toMatchObject({ isError: true })
     await client.close()
+  })
+
+  it('runs a call no rule allows only once Seti allowed it with these arguments', async () => {
+    const other = 'session-tools-unruled'
+    await tasks.insert({ id: other, title: 'Unruled', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+    const task = await tasks.get(other)
+    if (task === undefined) {
+      throw new Error('task missing')
+    }
+    await sessionHost(task, false, new AbortController().signal)
+    const call = { server: 'probe', tool: 'echo', args: { text: 'hi', times: 1 } }
+    noteSessionApproval(other, 'mcp__probe__echo', { times: 1, text: 'hi' })
+    expect(await callSessionTool(other, call, new AbortController().signal)).toMatchObject({
+      result: { content: [{ type: 'text', text: `${other}: hi` }] },
+    })
+    const again = new AbortController()
+    const held = callSessionTool(other, call, again.signal)
+    await expect
+      .poll(async () => (await permissionRequests.pending(other)).map((one) => one.tool_name))
+      .toEqual(['mcp__probe__echo'])
+    again.abort()
+    expect(await held).toMatchObject({ result: { isError: true } })
   })
 })

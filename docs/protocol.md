@@ -809,6 +809,16 @@ interrupted only for that.
   announcement MAY stand in for the read-back only where it states the whole effect. Each pending
   request a listing shows carries `digest`, a keyed hash of its fields and its exact call, which
   changes when anything the request asks changes.
+- PERM-18: The control plane MUST NOT run a tool for a session on its runtime's word alone. Each
+  call that reaches it, a seti tool of the agent's Seti control level (mods' tools among them) or
+  a tool of a server on the host (TOOL-15), is decided there on the arguments it received, before
+  the tool runs, on every runtime. A call Seti allowed when the runtime asked about it runs once
+  with exactly those arguments; any other is decided as the agent's regime (PERM-13) settles a
+  call: a guard or deny rule refuses it and is audited, a review or ask rule holds a request the
+  user MAY edit, and an allow runs it unless the regime is `user`. A runtime whose own request is
+  decided there MUST let the call through, so the user sees one request. A shared tool (TOOL-10)
+  runs in the agent's sandbox and never reaches the control plane.
+  Why: a process the agent starts in its sandbox can reach the runtime's tool channels past it.
 
 ### 7.5 Guards
 

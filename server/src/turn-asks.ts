@@ -9,7 +9,7 @@ import { pushCall } from './push-asks.js'
 import { repeatReason } from './repeat-guard.js'
 import { reviewCall } from './review-hooks.js'
 import { redactSecrets } from './scrub.js'
-import { callSessionTool, listSessionTools } from './session-tools.js'
+import { callSessionTool, listSessionTools, noteSessionApproval } from './session-tools.js'
 import { archiveSettings } from './store/archive.js'
 import { allowedFor } from './store/change-requests.js'
 
@@ -61,6 +61,26 @@ export async function auditRefusal(taskId: string, command: string, reason: stri
   })
 }
 
+/** The arguments a review hook's output lets the call run with, or null when it holds the call. */
+function reviewAllows(output: unknown): Record<string, unknown> | null {
+  const specific = (output as { hookSpecificOutput?: { permissionDecision?: unknown; updatedInput?: unknown } })
+    .hookSpecificOutput
+  const input = specific?.updatedInput
+  return specific?.permissionDecision === 'allow' && typeof input === 'object' && input !== null
+    ? (input as Record<string, unknown>)
+    : null
+}
+
+/** Asks the user to review an MCP call, noting the call they allow, as it then runs. */
+async function reviewAsk(taskId: string, call: NodeAsk<'review.ask'>, signal: AbortSignal) {
+  const output = await reviewCall(await taskOf(taskId), call, signal)
+  const allowed = reviewAllows(output)
+  if (allowed !== null) {
+    noteSessionApproval(taskId, call.tool, allowed)
+  }
+  return { output }
+}
+
 /** What the control plane answers a node while one of the agent's turns waits on it. */
 export const turnAnswers = {
   'permission.ask': async (
@@ -71,11 +91,12 @@ export const turnAnswers = {
     // The node handed on the runtime's own options, without their signal.
     const asked = { ...(options as Omit<AskOptions, 'signal'>), signal }
     const { result, note } = await canUseToolFor(taskId, signal)(tool, input, asked, cwd)
+    if (result.behavior === 'allow') {
+      noteSessionApproval(taskId, tool, result.updatedInput ?? input)
+    }
     return note === undefined ? { result } : { result, context: note }
   },
-  'review.ask': async (taskId: string, call: NodeAsk<'review.ask'>, signal: AbortSignal) => ({
-    output: await reviewCall(await taskOf(taskId), call, signal),
-  }),
+  'review.ask': reviewAsk,
   'push.ask': async (taskId: string, call: NodeAsk<'push.ask'>, signal: AbortSignal) => ({
     output: await pushCall(await taskOf(taskId), call, signal),
   }),
@@ -87,6 +108,12 @@ export const turnAnswers = {
   'tool.call': async (taskId: string, call: NodeAsk<'tool.call'>, signal: AbortSignal) =>
     callSessionTool(taskId, call, signal),
   // The node handed on the neutral call its runtime's adapter made.
-  'call.decide': async (taskId: string, { call }: NodeAsk<'call.decide'>, signal: AbortSignal) =>
-    decideCodexCall(taskId, call as ToolCall, signal),
+  'call.decide': async (taskId: string, { call }: NodeAsk<'call.decide'>, signal: AbortSignal) => {
+    const asked = call as ToolCall
+    const verdict = await decideCodexCall(taskId, asked, signal)
+    if (verdict.allow && asked.kind === 'mcp') {
+      noteSessionApproval(taskId, asked.name, verdict.input ?? asked.input)
+    }
+    return verdict
+  },
 }

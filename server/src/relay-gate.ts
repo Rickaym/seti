@@ -16,7 +16,8 @@ const relayedCall = (server: string, tool: string, args: Record<string, unknown>
   mcp: { server, tool },
 })
 
-const refusal = (message: string) => ({ content: [{ type: 'text', text: message }], isError: true })
+/** A tool result that refuses the call with Seti's reason, which the agent reads. */
+export const refusal = (message: string) => ({ content: [{ type: 'text', text: message }], isError: true })
 
 /**
  * The servers with Seti's decision taken in the relay, on the exact arguments each call runs
