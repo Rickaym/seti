@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { APIRequestContext } from '@playwright/test'
+import { editClaudeConfig } from './config-file.js'
 import { paths } from './env.js'
 
 /** A stdio MCP server in plain Node: `echo` says its text back, and each call is noted in a log. */
@@ -33,45 +34,8 @@ process.stdin.on('data', (chunk) => {
 })
 `
 
-const configFile = () => path.join(paths.home, '.claude.json')
-
-const LOCK_TRIES = 400
-const LOCK_WAIT_MS = 25
-
-/** Runs `fn` while no other worker of this run edits the config through here. */
-function locked(fn: () => void): void {
-  const lock = `${configFile()}.e2e-lock`
-  for (let tries = 0; tries < LOCK_TRIES; tries += 1) {
-    let fd: number
-    try {
-      fd = fs.openSync(lock, 'wx')
-    } catch {
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, LOCK_WAIT_MS)
-      continue
-    }
-    try {
-      fn()
-    } finally {
-      fs.closeSync(fd)
-      fs.rmSync(lock, { force: true })
-    }
-    return
-  }
-  throw new Error('another worker held the config lock too long')
-}
-
 function editConfig(edit: (servers: Record<string, unknown>) => Record<string, unknown>): void {
-  locked(() => {
-    writeEdited(edit)
-  })
-}
-
-function writeEdited(edit: (servers: Record<string, unknown>) => Record<string, unknown>): void {
-  const config = fs.existsSync(configFile())
-    ? (JSON.parse(fs.readFileSync(configFile(), 'utf8')) as { mcpServers?: Record<string, unknown> })
-    : {}
-  const servers = edit({ ...config.mcpServers })
-  fs.writeFileSync(configFile(), JSON.stringify({ ...config, mcpServers: servers }, null, 2))
+  editClaudeConfig((config) => ({ ...config, mcpServers: edit({ ...(config.mcpServers as Record<string, unknown>) }) }))
 }
 
 /** A stdio server in the user scope of the user's Claude Code config, and the calls it got. */

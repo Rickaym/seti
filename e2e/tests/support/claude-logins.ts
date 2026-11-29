@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { AccountStatus, ClaudeLogin } from '@seti/shared'
+import { claudeConfigFile, editClaudeConfig } from './config-file.js'
 import { paths } from './env.js'
 import { apiData } from './fixtures.js'
 import { FAKE_CLAUDE_ENV } from './processes.js'
@@ -23,7 +24,6 @@ export const LOGINS_ENV = {
 export const fakeToken = (who: string, kind: string) => ['e2e', who, kind, 'Vb3k'].join('-')
 
 const credentialsFile = () => path.join(paths.claudeHome, '.credentials.json')
-const configFile = () => path.join(paths.home, '.claude.json')
 
 const readJson = (file: string): Record<string, unknown> =>
   fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>) : {}
@@ -44,9 +44,10 @@ const PROFILE_CHECK_MS = 100
  */
 function keepProfile(): void {
   const who = ACCESS.exec(String(hostAccessToken()))?.[1]
-  const config = readJson(configFile())
-  if (who !== undefined && config.oauthAccount === undefined) {
-    fs.writeFileSync(configFile(), JSON.stringify({ ...config, oauthAccount: profileOf(who) }, null, 2))
+  if (who !== undefined && readJson(claudeConfigFile()).oauthAccount === undefined) {
+    editClaudeConfig((config) =>
+      config.oauthAccount === undefined ? { ...config, oauthAccount: profileOf(who) } : config,
+    )
   }
 }
 
@@ -66,7 +67,7 @@ export function signInAs(who: string): void {
   fs.writeFileSync(credentialsFile(), JSON.stringify({ ...readJson(credentialsFile()), claudeAiOauth: oauth }), {
     mode: 0o600,
   })
-  fs.writeFileSync(configFile(), JSON.stringify({ ...readJson(configFile()), oauthAccount: profileOf(who) }, null, 2))
+  editClaudeConfig((config) => ({ ...config, oauthAccount: profileOf(who) }))
 }
 
 /** The access token Claude Code would use now. */
