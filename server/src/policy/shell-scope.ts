@@ -3,8 +3,11 @@ import { expand, expandPartly } from './shell-expand.js'
 import { denyForms, rawWords } from './shell-forms.js'
 import { shellSteps, type ShellStep } from './shell-split.js'
 
-/** One command of a line, its words expanded where Seti can, and the folder it runs in. */
-export type Visit = (forms: readonly string[][], dir: string | null) => void
+/**
+ * One command of a line, its words expanded where Seti can, and the folder it runs in. Commands
+ * with the same `chain` run only if each before them ran without failing: an `&&` list.
+ */
+export type Visit = (forms: readonly string[][], dir: string | null, chain: number) => void
 
 const NESTING = 3
 const SEPARATORS = new Set(['', ';', '\n', '&', ';;'])
@@ -153,6 +156,8 @@ class Scope {
 interface Walk {
   trusted: (name: string) => boolean
   visit: Visit
+  /** A fresh id for the next `&&` list. */
+  chain: () => number
 }
 
 /** Changes a command makes to the shell it runs in, as the keys it changes. */
@@ -171,7 +176,11 @@ function effects(forms: readonly string[][], scope: Scope, walk: Walk, depth: nu
 }
 
 function walkSteps(line: string, scope: Scope, walk: Walk, depth: number): void {
+  let chain = 0
   for (const step of shellSteps(line)) {
+    if (chain === 0 || step.before !== '&&' || step.guarded) {
+      chain = walk.chain()
+    }
     if (depth < NESTING) {
       step.nested.forEach((script) => {
         walkSteps(script, scope.copy(), walk, depth + 1)
@@ -181,6 +190,7 @@ function walkSteps(line: string, scope: Scope, walk: Walk, depth: number): void 
     walk.visit(
       forms.map((words) => words.map((word) => expandPartly(word, scope.vars))),
       scope.dir,
+      chain,
     )
     const own = !PIPES.has(step.before) && !PIPES.has(step.after) && step.after !== '&'
     scope.settle(step, own ? effects(forms, scope, walk, depth) : [])
@@ -197,5 +207,10 @@ export function walkLine(line: string, start: { cwd: string | null; home: string
   if (start.home !== null && trusted('HOME')) {
     vars.set('HOME', start.home)
   }
-  walkSteps(line, new Scope(start.cwd, [], vars), { trusted, visit }, 0)
+  let chains = 0
+  const chain = () => {
+    chains += 1
+    return chains
+  }
+  walkSteps(line, new Scope(start.cwd, [], vars), { trusted, visit, chain }, 0)
 }

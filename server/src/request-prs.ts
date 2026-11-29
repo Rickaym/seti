@@ -2,7 +2,7 @@ import os from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { PermissionRequest, RequestPr, Task } from '@seti/shared'
 import { tasks } from './db.js'
-import { agentGitReading } from './git.js'
+import { agentGitSeen } from './git.js'
 import { prStates, type PrState } from './github-pr-states.js'
 import { agentGitView } from './outward-folder.js'
 import { repoOf } from './outward-push.js'
@@ -30,7 +30,8 @@ function githubRepo(given: string): string | null {
  */
 async function folderRepo(task: Task, dir: string): Promise<string | null> {
   const view = await agentGitView(task)
-  const git = async (...args: string[]) => agentGitReading(GIT_TIMEOUT_MS, view.folder(dir), view.globals, ...args)
+  const at = { dir, place: view.folder }
+  const git = async (...args: string[]) => agentGitSeen(GIT_TIMEOUT_MS, at, view.globals, ...args)
   const url = async (remote: string) => git('remote', 'get-url', '--', remote).catch(() => '')
   try {
     const chosen = /^remote\.(.+)\.gh-resolved (.+)$/m.exec(await git('config', '--get-regexp', 'gh-resolved$'))
