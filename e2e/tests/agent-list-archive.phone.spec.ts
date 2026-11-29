@@ -6,7 +6,7 @@ import { paths } from './support/env.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
 import { setModEnabled } from './support/mods.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
-import { expectArchiveClear, seedEveryMark } from './support/row-marks.js'
+import { expectArchiveClear, expectFlushAtRest, seedEveryMark } from './support/row-marks.js'
 
 async function seedAgent(title: string): Promise<string> {
   const db = openSeedDb()
@@ -81,9 +81,10 @@ for (const blobs of [false, true]) {
   }) => {
     await setModEnabled(request, 'blobs', blobs)
     try {
-      const id = await seedEveryMark()
+      const { id } = await seedEveryMark()
       await page.goto('/#agents')
       await expect(row(page, id).getByTestId('agent-todo-count')).toBeVisible()
+      await expectFlushAtRest(page, id, 'rest')
       await main(page).getByRole('button', { name: 'More list actions' }).tap()
       await page.getByRole('menuitemcheckbox', { name: 'Archive agents' }).tap()
       const archive = row(page, id)

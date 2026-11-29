@@ -92,10 +92,11 @@ interface StatusLightProps {
   subagents?: number
   /** The agent the light stands for, so a mod's marker can draw it as that agent. */
   agent?: { id: string; color: AgentColor | null }
+  className?: string | undefined
 }
 
 /** The status as a small glyph for one-line list rows, named by its label and tooltip. */
-export function StatusLight({ status, place, subagents = 0, agent }: StatusLightProps) {
+export function StatusLight({ status, place, subagents = 0, agent, className }: StatusLightProps) {
   const glyph = (
     <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden>
       <Glyph status={status} />
@@ -107,7 +108,7 @@ export function StatusLight({ status, place, subagents = 0, agent }: StatusLight
       aria-label={statusLabel(status)}
       title={statusLightTitle(status, subagents)}
       data-status-light=""
-      className={cn(LIGHT_SLOT, GLYPH_COLOUR[status])}
+      className={cn(LIGHT_SLOT, GLYPH_COLOUR[status], className)}
     >
       <ModStatusMarker
         status={status}

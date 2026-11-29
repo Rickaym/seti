@@ -41,11 +41,13 @@ async function seedTodos(db: SeedDb, id: string, at: string): Promise<void> {
 
 /**
  * An idle agent carrying every trailing mark a row draws: a status line, unsandboxed, another
- * runtime, open todos and unseen, plus the pin. A second plain agent keeps the runtimes mixed.
+ * runtime, open todos and unseen, plus the pin. A plain agent beside it keeps the runtimes mixed
+ * and, with the light hidden by a mod, has no trailing mark at all.
  */
-export async function seedEveryMark(): Promise<string> {
+export async function seedEveryMark(): Promise<{ id: string; plain: string }> {
   const db = openSeedDb()
   const id = randomUUID()
+  const plain = randomUUID()
   const at = new Date().toISOString()
   await db.idleTask(id, EVERY_MARK_TITLE, paths.checkout, at)
   await db.run(
@@ -54,24 +56,32 @@ export async function seedEveryMark(): Promise<string> {
     id,
   )
   await seedTodos(db, id, at)
-  await db.idleTask(randomUUID(), 'Plain neighbour', paths.checkout, at)
+  await db.idleTask(plain, 'Plain neighbour', paths.checkout, at)
   await db.close()
-  return id
+  return { id, plain }
 }
 
 interface Span {
   name: string
   left: number
   right: number
+  hidden: boolean
 }
 
-/** Every drawn mark on a row, left to right, and its Archive button; the empty slot is left out. */
-async function rowSpans(page: Page, id: string): Promise<{ marks: Span[]; archive: Span }> {
+interface RowLayout {
+  marks: Span[]
+  archive: Span
+  /** Where the row's content ends: its right edge less its padding. */
+  contentRight: number
+}
+
+/** Every drawn item on a row, left to right, and its Archive button; empty slots are left out. */
+async function rowLayout(page: Page, id: string): Promise<RowLayout> {
   const wrapper = page.getByRole('main').locator(`[data-task-id="${id}"]`).locator('..')
   return wrapper.evaluate((element) => {
     const span = (node: Element, name: string) => {
       const box = node.getBoundingClientRect()
-      return { name, left: box.left, right: box.right }
+      return { name, left: box.left, right: box.right, hidden: getComputedStyle(node).opacity === '0' }
     }
     const row = element.querySelector(':scope > [data-task-id] > button')
     const archive = element.querySelector('button[aria-label^="Archive"]')
@@ -79,24 +89,52 @@ async function rowSpans(page: Page, id: string): Promise<{ marks: Span[]; archiv
       throw new Error('The row or its Archive button is missing')
     }
     const marks = [...row.children]
-      .filter((node) => !(node.getAttribute('aria-hidden') === 'true' && node.childElementCount === 0))
-      .filter((node) => node.getBoundingClientRect().width > 1)
-      .map((node) => span(node, node.getAttribute('aria-label') ?? node.textContent))
-    return { marks, archive: span(archive, 'Archive') }
+      .filter((node) => node.getBoundingClientRect().width > 1 && node.textContent + node.innerHTML !== '')
+      .map((node) =>
+        span(node, node.getAttribute('data-row-mark') ?? node.getAttribute('aria-label') ?? node.textContent),
+      )
+    const contentRight = row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingRight)
+    return { marks, archive: span(archive, 'Archive'), contentRight }
   })
 }
 
-/** Archive shows and overlaps none of the row's marks, the name included. */
+const overlap = (a: Span, b: Span) => Math.min(a.right, b.right) - Math.max(a.left, b.left)
+
+/** Archive shows and overlaps none of the row's visible marks, the name included. */
 export async function expectArchiveClear(page: Page, id: string, mode: string): Promise<void> {
-  const { marks, archive } = await rowSpans(page, id)
+  const { marks, archive } = await rowLayout(page, id)
   expect(archive.right - archive.left, `${mode}: Archive has a size`).toBeGreaterThan(0)
-  for (const mark of marks) {
-    const overlap = Math.min(mark.right, archive.right) - Math.max(mark.left, archive.left)
-    expect(overlap, `${mode}: Archive covers "${mark.name}"`).toBeLessThanOrEqual(0)
+  for (const mark of marks.filter((each) => !each.hidden)) {
+    expect(overlap(mark, archive), `${mode}: Archive covers "${mark.name}"`).toBeLessThanOrEqual(0)
   }
 }
 
+/** Archive stands where the row's last mark was, that mark alone fades, and nothing is covered. */
+export async function expectArchiveSwapped(page: Page, id: string, mode: string): Promise<void> {
+  const { marks, archive, contentRight } = await rowLayout(page, id)
+  const hidden = marks.filter((mark) => mark.hidden)
+  expect(
+    hidden.map((mark) => mark.name),
+    `${mode}: only the last mark fades`,
+  ).toEqual([marks.at(-1)?.name])
+  const [mark] = hidden
+  expect(Math.abs(archive.left - (mark?.left ?? 0)), `${mode}: Archive starts where the mark did`).toBeLessThan(1)
+  expect(Math.abs(archive.right - (mark?.right ?? 0)), `${mode}: Archive ends where the mark did`).toBeLessThan(1)
+  expect(Math.abs(archive.right - contentRight), `${mode}: Archive sits at the row's end`).toBeLessThan(1)
+  await expectArchiveClear(page, id, mode)
+}
+
+/** At rest the last mark sits at the row's content edge, with no gap beyond the padding. */
+export async function expectFlushAtRest(page: Page, id: string, mode: string): Promise<void> {
+  const { marks, contentRight } = await rowLayout(page, id)
+  expect(
+    marks.every((mark) => !mark.hidden),
+    `${mode}: every mark shows at rest`,
+  ).toBe(true)
+  expect(Math.abs(contentRight - (marks.at(-1)?.right ?? 0)), `${mode}: no gap after the last mark`).toBeLessThan(1)
+}
+
 /** Where each mark sits, to show that showing Archive moves nothing. */
-export async function markPlaces(page: Page, id: string): Promise<Span[]> {
-  return (await rowSpans(page, id)).marks
+export async function markPlaces(page: Page, id: string): Promise<{ name: string; left: number }[]> {
+  return (await rowLayout(page, id)).marks.map(({ name, left }) => ({ name, left }))
 }
