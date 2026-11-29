@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
     private val crashLog by lazy { CrashLog(this) }
     private var crash by mutableStateOf<String?>(null)
     private var afterMicAsk: HttpUrl? = null
-    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         afterMicAsk?.let(::open)
     }
 
@@ -68,15 +68,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Asks once for the microphone, so an EA call can hold it in the background, then opens Seti. */
+    /** Asks once for what a call needs to hold the microphone in the background, then opens Seti. */
     private fun openAfterAsking(url: HttpUrl) {
-        if (!MicAsk.due(this)) {
+        val due = MicAsk.due(this)
+        if (due.isEmpty()) {
             open(url)
             return
         }
-        MicAsk.mark(this)
+        MicAsk.mark(this, due)
         afterMicAsk = url
-        askMic.launch(MicAsk.PERMISSION)
+        askMic.launch(due.toTypedArray())
     }
 
     private fun open(url: HttpUrl) {
