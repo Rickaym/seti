@@ -42,14 +42,13 @@ function useCallEnds(connected: boolean, auto: boolean, lastEnd: CallEnd | null,
   }, [recorder, lastEnd])
 }
 
-/** Reopens a microphone the system dropped while away, and says when the EA heard nothing. */
+/** Says when the EA heard nothing while the page was away. */
 function useAwayWatch(store: EaCallStore, connected: boolean): void {
   const [watch] = useState(
     () =>
       new AwayWatch({
         hearing: store.hearing,
         micOn: () => store.getSnapshot().micOn,
-        reopen: store.reroute,
         note: (text) => toast(text),
         measured: store.noteBackground,
         now: Date.now,

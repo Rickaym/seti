@@ -1,5 +1,6 @@
 import { EA_MAX_INPUTS, type EaCallEndReason, type EaCallQuality, type EaInputKind, type EaWake } from '@seti/shared'
 import { captionsReducer, initialCaptions, type CaptionEvent, type CaptionState, type SpeechItem } from './captions'
+import type { HearingState } from './hearing'
 
 export type CallPhase = 'idle' | 'connecting' | 'connected' | 'error'
 
@@ -72,6 +73,8 @@ export interface CallState {
   route: CallRoute
   /** The network path dropped and the call is rebuilding it, keeping the conversation. */
   reconnecting: boolean
+  /** Whether the call's audio reaches the EA, judged from what the page sees of it. */
+  hearing: HearingState
 }
 
 export type CallAction =
@@ -98,6 +101,7 @@ export type CallAction =
   | { type: 'route'; event: RouteEvent }
   | { type: 'link'; reconnecting: boolean; at: number }
   | { type: 'background'; kept: boolean }
+  | { type: 'hearing'; hearing: HearingState }
 
 const QUIET: CallSignals = { userSpeaking: false, botSpeaking: false, micHeld: false, latency: null }
 const NO_TRACKS: CallTracks = { local: null, bot: null }
@@ -120,6 +124,7 @@ export const initialCallState: CallState = {
   background: null,
   route: { inputs: [], reroutes: 0 },
   reconnecting: false,
+  hearing: 'heard',
 }
 
 /** A kind joins the list when it differs from the last one, up to the cap. */
@@ -150,7 +155,7 @@ function ended(state: CallState, action: Extract<CallAction, { type: 'ended' }>)
   const failure = error === null ? null : { at, dropped: live, auto: state.auto }
   const phase = error === null ? 'idle' : 'error'
   const lastEnd = live ? { reason, at, hidden, quality } : state.lastEnd
-  return { ...marked, phase, error, failure, signals, tracks: NO_TRACKS, wake: null, lastEnd }
+  return { ...marked, phase, error, failure, signals, tracks: NO_TRACKS, wake: null, lastEnd, hearing: 'heard' }
 }
 
 function botSpeaking(state: CallState, speaking: boolean, at: number): CallState {
@@ -165,12 +170,22 @@ function botSpeaking(state: CallState, speaking: boolean, at: number): CallState
   return { ...captioned, signals: { ...state.signals, botSpeaking: true, latency }, userStoppedAt: null, replies }
 }
 
-const MEDIA_ACTIONS = new Set<CallAction['type']>(['mic', 'output-muted', 'audio-blocked', 'route', 'background'])
-type MediaAction = Extract<CallAction, { type: 'mic' | 'output-muted' | 'audio-blocked' | 'route' | 'background' }>
+const MEDIA_ACTIONS = new Set<CallAction['type']>([
+  'mic',
+  'output-muted',
+  'audio-blocked',
+  'route',
+  'hearing',
+  'background',
+])
+type MediaAction = Extract<
+  CallAction,
+  { type: 'mic' | 'output-muted' | 'audio-blocked' | 'route' | 'hearing' | 'background' }
+>
 
 const isMedia = (action: CallAction): action is MediaAction => MEDIA_ACTIONS.has(action.type)
 
-/** The microphone, the EA's voice and the route the call takes. */
+/** The microphone, the EA's voice, the route the call takes and whether the EA hears it. */
 function withMedia(state: CallState, action: MediaAction): CallState {
   switch (action.type) {
     case 'mic':
@@ -183,6 +198,8 @@ function withMedia(state: CallState, action: MediaAction): CallState {
       const route = withRoute(state.route, action.event)
       return route === state.route ? state : { ...state, route }
     }
+    case 'hearing':
+      return state.phase === 'connected' ? { ...state, hearing: action.hearing } : state
     case 'background':
       return { ...state, background: state.background === 'silenced' || !action.kept ? 'silenced' : 'kept' }
   }
@@ -210,6 +227,7 @@ export function callReducer(state: CallState, action: CallAction): CallState {
         replies: initialCallState.replies,
         route: initialCallState.route,
         reconnecting: false,
+        hearing: 'heard',
         background: null,
       }
     case 'connected':

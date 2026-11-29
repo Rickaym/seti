@@ -1402,6 +1402,17 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   mic": Kept or Silenced for the last call, measured when the user returned to Seti during it.
   Why: a call must survive a glance at another app, and a silenced microphone must never pass for
   a live one.
+- EA-23: A live call MUST show "Listening" only on evidence that the user's audio reaches the EA:
+  the microphone track is live and unmuted, the peer connection is connected, its sent audio
+  packets keep increasing, and with the microphone on its audio is not digital silence. The page
+  checks this every half second while it is shown, and within 1.5 s of being shown again. A
+  stopped or silenced microphone is reopened and handed to the call; a path that failed, closed,
+  stays disconnected or sends nothing is rebuilt in the same EA session; the call shows
+  "Reconnecting" meanwhile. When two tries fail it shows "Cannot hear" and "The EA cannot hear
+  you" with a Reconnect button that tries again. The EA refuses with 410 "The call ended" an
+  offer for a call it no longer holds, so a rebuild after the EA ended the session ends the call
+  on the page instead of starting a new session. A closed ICE socket sends nothing more.
+  Why: after the phone slept, a call showed Listening while the EA heard silence.
 
 ## 15. Resilience
 

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import type { EaHealth } from '@seti/shared'
 import {
   backgroundable,
+  blockMic,
   callEnds,
   dropMic,
   longestGap,
@@ -14,7 +15,7 @@ import {
   shownNotices,
   toBackground,
 } from './support/background.js'
-import { botPings, fakeEa } from './support/fake-ea.js'
+import { botDrops, botPings, fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
 
 test.use({ permissions: ['microphone'] })
@@ -111,4 +112,74 @@ test('an Android call shows a notification whose Hang up ends the call', async (
   await pressNotice(page, 'ea-hang-up')
   await expect(card).toHaveCount(0)
   await expect.poll(async () => shownNotices(page)).toEqual([])
+})
+
+test('a phone call whose microphone cannot reopen says so, and Reconnect mends it with a tap', async ({ page }) => {
+  await phoneHooks(page)
+  await page.route('**/api/ea/health', async (route) => route.fulfill({ json: READY }))
+  await page.route('**/api/ea/ice', async (route) => route.fulfill({ json: { iceServers: [] } }))
+  await fakeEa(page)
+  await page.goto('/#ea')
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Call', exact: true }).tap()
+  const card = main.getByRole('region', { name: 'Live call' })
+  await expect(card.getByTestId('ea-call-status')).toHaveText('Listening')
+
+  await blockMic(page)
+  await dropMic(page)
+  await expect(card.getByTestId('ea-call-status')).toHaveText('Cannot hear', { timeout: 20_000 })
+  const reconnect = card.getByRole('button', { name: 'Reconnect' })
+  expect((await reconnect.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await page.screenshot({ path: test.info().outputPath('cannot-hear.png') })
+
+  await blockMic(page, false)
+  await reconnect.tap()
+  await expect(card.getByTestId('ea-call-status')).toHaveText('Listening', { timeout: 20_000 })
+  await expect(card.getByText('The EA cannot hear you', { exact: true })).toHaveCount(0)
+})
+
+test.describe('when the EA ended the call meanwhile', () => {
+  test.use({ allowedHttpStatuses: [410], allowedConsoleErrors: [/WebRTC offer rejected with status 410/] })
+
+  test('a phone call that slept hears again on return, and says the call ended when the EA ended it', async ({
+    page,
+  }) => {
+    await backgroundable(page)
+    await phoneHooks(page)
+    await page.route('**/api/ea/health', async (route) => route.fulfill({ json: READY }))
+    await page.route('**/api/ea/ice', async (route) => route.fulfill({ json: { iceServers: [] } }))
+    const { offers, endSession } = await fakeEa(page)
+    const ends = callEnds(page)
+    await page.goto('/#ea')
+    const main = page.getByRole('main')
+    await main.getByRole('button', { name: 'Call', exact: true }).tap()
+    const card = main.getByRole('region', { name: 'Live call' })
+    const state = card.getByTestId('ea-call-status')
+    await expect(state).toHaveText('Listening')
+
+    const from = await page.evaluate(() => Date.now())
+    await toBackground(page)
+    const opened = await dropMic(page)
+    await botDrops(page)
+    await expect.poll(async () => page.evaluate(() => Date.now())).toBeGreaterThan(from + 5500)
+    await toBackground(page, false)
+    await expect.poll(async () => (await micTracks(page)).live, { timeout: 5000 }).toBe(true)
+    expect((await micTracks(page)).count).toBeGreaterThan(opened)
+    await expect
+      .poll(() => offers.some((offer) => (offer.postDataJSON() as { restart_pc?: boolean }).restart_pc === true))
+      .toBe(true)
+    await expect(state).toHaveText('Listening', { timeout: 30_000 })
+    await expect(card.getByText('The EA cannot hear you', { exact: true })).toHaveCount(0)
+    await page.screenshot({ path: test.info().outputPath('heard-again.png') })
+    expect(ends).toEqual([])
+
+    await toBackground(page)
+    endSession()
+    await botDrops(page)
+    await toBackground(page, false)
+    await expect(card).toHaveCount(0, { timeout: 30_000 })
+    await expect(main.getByRole('button', { name: 'Call', exact: true })).toBeVisible()
+    await expect.poll(() => ends).toHaveLength(1)
+    expect(ends[0]).toMatchObject({ reason: 'server-closed' })
+  })
 })

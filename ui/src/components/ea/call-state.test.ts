@@ -192,6 +192,18 @@ describe('barStatus', () => {
     expect(barStatus(run([{ type: 'mic', on: false }], connected))).toBe('Mic muted')
     expect(barStatus(run([{ type: 'bot-speaking', speaking: true, at: 2 }], connected))).toBe('EA speaking')
   })
+
+  it('says Listening only while the EA can hear the call', () => {
+    const deaf = run([{ type: 'hearing', hearing: 'deaf' }], connected)
+    expect(barStatus(run([{ type: 'bot-speaking', speaking: true, at: 2 }], deaf))).toBe('Cannot hear')
+    expect(barStatus(run([{ type: 'hearing', hearing: 'recovering' }], connected))).toBe('Reconnecting')
+    expect(barStatus(run([{ type: 'link', reconnecting: true, at: 2 }], connected))).toBe('Reconnecting')
+    expect(barStatus(run([{ type: 'hearing', hearing: 'heard' }], deaf))).toBe('Listening')
+    expect(run([{ type: 'hearing', hearing: 'deaf' }]).hearing).toBe('heard')
+    const ended = run([{ type: 'ended', at: 9, error: null, reason: 'server-closed', hidden: true }], deaf)
+    expect(statusOf(ended).label).toBe('Not connected')
+    expect(ended.hearing).toBe('heard')
+  })
 })
 
 describe('idleLook', () => {

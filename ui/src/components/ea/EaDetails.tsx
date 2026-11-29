@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { CallControls } from './CallControls'
+import { DeafLine } from './DeafLine'
 import { MeterBars } from './MeterBars'
 import { asleep, callActive, type CallState } from './call-state'
 import { CALL_SHORTCUT, LIGHT, listeningLocally, LOCAL_HINT, meterTrack, statusOf } from './call-status'
@@ -164,6 +165,7 @@ export function EaDetails({ id, call, need, touch, sheet, panel, onClose }: EaDe
         </p>
       )}
       {setup && <SetupNotice need={need} onClose={onClose} />}
+      <DeafLine call={call} touch={touch} className="mb-2" />
       <CallControls call={call} canStart={!setup} touch={touch} />
     </>
   )

@@ -76,10 +76,12 @@ $ANDROID_HOME/build-tools/<version>/apksigner verify --print-certs app/build/out
 | `pnpm android:release --listing`             | Only the store listing from `play/listings/`.                          |
 | `pnpm android:release --play --build-only`   | Builds and verifies the App Bundle without uploading it.               |
 
-Every release builds from a clean `android/` at the current commit. The versionCode is the commit
-count (`git rev-list --count HEAD`), so a newer commit always has a higher code. Both channels share
-it: a release fails when a tag of either channel has a higher code, and a code repeats only for the
-same commit, so the Firebase and Play builds of one commit are the same version. The release notes
+Every release builds from a clean `android/` at the current commit. The versionCode is 1000 plus the
+commit count (`git rev-list --count HEAD`), so a newer commit always has a higher code; the offset
+keeps codes above releases made before the history was recreated, and never goes down. Both
+channels share it: a release fails when a tag of either channel has a higher code, and a code
+repeats only for the same commit, so the Firebase and Play builds of one commit are the same
+version. The release notes
 list the subjects of the commits that touched `android/` since the channel's last tag, or the last
 10 of them before its first release.
 

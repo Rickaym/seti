@@ -2,28 +2,18 @@ import {
   PipecatClient,
   RTVIEvent,
   TransportStartError,
-  type BotOutputData,
-  type LLMFunctionCallInProgressData,
-  type LLMFunctionCallStoppedData,
   type Participant,
   type RTVIMessage,
-  type UserInputData,
 } from '@pipecat-ai/client-js'
 import { SmallWebRTCTransport, WavMediaManager } from '@pipecat-ai/small-webrtc-transport'
-import {
-  eaActionMessage,
-  eaCallEndMessage,
-  eaProgressMessage,
-  eaWakeMessage,
-  type EaCallEndReason,
-  type EaRequestData,
-} from '@seti/shared'
+import { eaCallEndMessage, type EaCallEndReason, type EaRequestData } from '@seti/shared'
 import { withMicDefaults } from './audio-prefs'
 import { micHealth, sourceEnergy, type Hearing } from './away'
+import { listen } from './call-events'
 import { QualityMeter } from './call-quality'
-import type { CallAction } from './call-state'
 import type { CallHandlers, LiveCall } from './call-store'
 import { inputKind } from './device-kind'
+import { evidenceOf, HearingWatch, type HearingDeps } from './hearing'
 import { responseError } from './ice'
 import { LinkMonitor } from './link-monitor'
 import { describeBotError } from './media'
@@ -81,6 +71,7 @@ function installMicDefaults(defaults: () => MediaTrackConstraints): void {
 
 interface TransportInternals {
   attemptReconnection: (recreate?: boolean) => Promise<void>
+  isReconnecting: boolean
   addUserMedia: () => Promise<void>
   getAudioTransceiver: () => RTCRtpTransceiver | undefined
   pc: RTCPeerConnection | null
@@ -146,71 +137,6 @@ function swallowTransportStartErrors(): void {
   })
 }
 
-function listen(client: PipecatClient, dispatch: (action: CallAction) => void): void {
-  const caption = (event: Extract<CallAction, { type: 'caption' }>['event']) => {
-    dispatch({ type: 'caption', event })
-  }
-  let tracks: { local: MediaStreamTrack | null; bot: MediaStreamTrack | null } = { local: null, bot: null }
-  // Remote tracks come without a participant, and the transport lists only local tracks.
-  client.on(RTVIEvent.TrackStarted, (track: MediaStreamTrack, participant?: Participant) => {
-    if (track.kind !== 'audio') {
-      return
-    }
-    tracks = participant?.local === true ? { ...tracks, local: track } : { ...tracks, bot: track }
-    dispatch({ type: 'tracks', tracks })
-  })
-  client.on(RTVIEvent.UserStartedSpeaking, () => {
-    dispatch({ type: 'user-speaking', speaking: true, at: Date.now() })
-  })
-  client.on(RTVIEvent.UserStoppedSpeaking, () => {
-    dispatch({ type: 'user-speaking', speaking: false, at: Date.now() })
-  })
-  client.on(RTVIEvent.BotStartedSpeaking, () => {
-    dispatch({ type: 'bot-speaking', speaking: true, at: Date.now() })
-  })
-  client.on(RTVIEvent.BotStoppedSpeaking, () => {
-    dispatch({ type: 'bot-speaking', speaking: false, at: Date.now() })
-  })
-  client.on(RTVIEvent.UserMuteStarted, () => {
-    dispatch({ type: 'mic-held', held: true })
-  })
-  client.on(RTVIEvent.UserMuteStopped, () => {
-    dispatch({ type: 'mic-held', held: false })
-  })
-  client.on(RTVIEvent.UserInput, (data: UserInputData) => {
-    caption({ type: 'user', text: data.text, final: data.final, at: Date.now() })
-  })
-  client.on(RTVIEvent.BotOutput, (data: BotOutputData) => {
-    const progress = data.spoken_progress ?? null
-    if (data.will_be_spoken === false || progress === null) {
-      return
-    }
-    caption({ type: 'bot-segment', segment: data.segment_id ?? 0, spoken: progress.accumulated_text, at: Date.now() })
-  })
-  client.on(RTVIEvent.LLMFunctionCallInProgress, (data: LLMFunctionCallInProgressData) => {
-    caption({ type: 'call-started', tool: data.function_name ?? 'tool', callId: data.tool_call_id, at: Date.now() })
-  })
-  client.on(RTVIEvent.LLMFunctionCallStopped, (data: LLMFunctionCallStoppedData) => {
-    const tool = data.function_name ?? 'tool'
-    caption({ type: 'call-stopped', tool, callId: data.tool_call_id, cancelled: data.cancelled })
-  })
-  client.on(RTVIEvent.ServerMessage, (data: unknown) => {
-    const parsed = eaActionMessage.safeParse(data)
-    if (parsed.success) {
-      caption({ type: 'action', action: parsed.data, at: Date.now() })
-    }
-    const progress = eaProgressMessage.safeParse(data)
-    if (progress.success) {
-      caption({ type: 'progress', tool: progress.data.tool, text: progress.data.text })
-    }
-    const wake = eaWakeMessage.safeParse(data)
-    if (wake.success) {
-      const { enabled, awake, phrase, local } = wake.data
-      dispatch({ type: 'wake', wake: { enabled, awake, phrase, local } })
-    }
-  })
-}
-
 /** Pings the bot each second, as the transport pings on page timers, and reads the path. */
 function keepAlive(transport: SmallWebRTCTransport, link: LinkMonitor, meter: QualityMeter): () => void {
   const internals = transport as unknown as TransportInternals
@@ -258,6 +184,29 @@ function routeCall(manager: MicManager, transport: SmallWebRTCTransport, handler
   })
 }
 
+/** Watches that the microphone reaches the EA, and mends the call when it does not. */
+function watchHearing(
+  transport: SmallWebRTCTransport,
+  manager: MicManager,
+  mend: Pick<HearingDeps, 'reopenMic' | 'rebuild' | 'report'>,
+): HearingWatch {
+  const internals = transport as unknown as TransportInternals
+  return new HearingWatch({
+    look: async () => {
+      const pc = internals.pc
+      if (pc === null) {
+        return null
+      }
+      const report = await pc.getStats().catch(() => undefined)
+      return evidenceOf(pc.connectionState, report, manager.tracks().local.audio ?? null)
+    },
+    micOn: () => manager.isMicEnabled,
+    visible: () => document.visibilityState === 'visible',
+    now: Date.now,
+    ...mend,
+  })
+}
+
 interface EndNote {
   text: string | null
   reason: EaCallEndReason
@@ -287,20 +236,37 @@ export function createCall(
     }
   })
   const meter = new QualityMeter()
+  let mending = false
   const transport = buildTransport(iceServers, manager, (negotiated) => {
     meter.rebuilt()
-    if (negotiated) {
+    if (negotiated && !mending) {
       note = { text: ICE_FAILED, reason: 'ice-failed', at: Date.now() }
     }
+    mending = false
     link.rebuilding()
   })
   const rerouter = routeCall(manager, transport, handlers)
+  const ears = watchHearing(transport, manager, {
+    reopenMic: rerouter.reroute,
+    rebuild: () => {
+      const internals = transport as unknown as TransportInternals
+      if (!internals.isReconnecting) {
+        mending = true
+        void internals.attemptReconnection(true)
+      }
+    },
+    report: (hearing) => {
+      dispatch({ type: 'hearing', hearing })
+    },
+  })
   let choseDevice = false
   let stopPings: () => void = () => undefined
   let stopWatching: () => void = () => undefined
+  let stopEars: () => void = () => undefined
   const release = () => {
     stopPings()
     stopWatching()
+    stopEars()
     rerouter.stop()
   }
 
@@ -351,6 +317,7 @@ export function createCall(
       await client.connect({ webrtcRequestParams: { endpoint: OFFER_PATH, requestData } })
       if (!stopping) {
         stopWatching = watchDevices(navigator.mediaDevices, rerouter.devicesChanged)
+        stopEars = ears.start()
       }
     },
     stop: async () => {
@@ -369,6 +336,7 @@ export function createCall(
       client.updateMic(deviceId ?? '')
     },
     reroute: rerouter.reroute,
+    recover: ears.recover,
     send: (type: string) => {
       client.sendClientMessage(type)
     },

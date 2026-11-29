@@ -12,6 +12,8 @@ export interface LiveCall {
   switchMic: (deviceId: string | null) => void
   /** Reopens the microphone and the EA's voice on the current route; resolves to whether it did. */
   reroute: () => Promise<boolean>
+  /** Reopens the microphone and rebuilds the path to the EA, keeping the session. */
+  recover: () => Promise<void>
   /** Sends an RTVI client message to the bot. */
   send: (type: string) => void
   /** The readable reason a connect failed. */
@@ -210,6 +212,13 @@ export class EaCallStore {
       return false
     }
     return live.reroute()
+  }
+
+  /** Reconnects a call the EA cannot hear; no-op between calls. */
+  readonly recover = async (): Promise<void> => {
+    if (this.state.phase === 'connected') {
+      await this.live?.recover()
+    }
   }
 
   /** What a connected call's microphone gives the EA; null between calls. */

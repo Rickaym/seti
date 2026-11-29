@@ -48,6 +48,7 @@ function setup(overrides: Partial<CallDeps> = {}) {
       },
       quality: () => null,
       hearing: async () => Promise.resolve({ mic: 'live', energy: null }),
+      recover: async () => Promise.resolve(),
       enableMic: (on) => {
         call.mic.push(on)
       },
