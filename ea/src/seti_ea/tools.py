@@ -688,8 +688,7 @@ TOOL_SPECS: list[ToolSpec] = [
         "watch_task. With fix_ci and no text, it is Seti's Fix CI: each agent with failing CI on an "
         "open PR linked to it gets one short direct message naming only its own failing PRs, or "
         "with to, that agent alone. Archived and stopped agents and failing PRs with no agent are "
-        "skipped and named in the result. Before it reaches more than one agent, tell the user how "
-        "many and get a yes.",
+        "skipped and named in the result.",
         {
             "text": {
                 "type": "string",
