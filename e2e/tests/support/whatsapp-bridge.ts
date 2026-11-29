@@ -78,6 +78,7 @@ export async function bridgeMessageReachesTheCard(flow: SenderFlow): Promise<voi
     expect(await own.json()).toMatchObject({ data: { status: 'ignored', reason: 'own message' } })
 
     await page.goto(`/#settings/channels/${channel.id}`)
+    await page.reload()
     const card = page.getByRole('main').getByRole('region', { name })
     await expect(card).toContainText('WhatsApp bridge: signed with X-Bridge-Token')
     await press(card.getByRole('button', { name: `${name} activity` }))

@@ -5,7 +5,7 @@
   "seti": "^1.28",
   "description": "Lets a webhook channel take the messages a WhatsApp MCP bridge forwards as they arrive.",
   "author": "Seti",
-  "icon": "message-circle",
+  "icon": "webhook",
   "categories": ["channels", "integrations"],
   "defaultEnabled": true,
   "contributes": {
