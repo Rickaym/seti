@@ -8,8 +8,11 @@ import {
   longestGap,
   mediaSession,
   micTracks,
+  notifications,
   phoneHooks,
   pressMediaAction,
+  pressNotice,
+  shownNotices,
   toBackground,
 } from './support/background.js'
 import { botDrops, botPings, fakeEa } from './support/fake-ea.js'
@@ -85,6 +88,38 @@ test('a phone call says the EA cannot hear it in the background, and reopens a d
   expect((await micTracks(page)).count).toBeGreaterThan(opened)
   await expect(card.getByTestId('ea-call-status')).toHaveText('Listening')
   await page.screenshot({ path: test.info().outputPath('away-note.png') })
+  await page.goto('/#settings/ea')
+  await expect(page.getByTestId('ea-background-mic')).toHaveText('Silenced')
+  await page.getByTestId('ea-background-mic').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: test.info().outputPath('background-mic.png') })
+})
+
+test('an Android call shows a notification whose Hang up ends the call', async ({ page }) => {
+  test.skip(!(await page.evaluate(() => navigator.userAgent.includes('Android'))), 'Android shows it')
+  await notifications(page)
+  await page.route('**/api/ea/health', async (route) => route.fulfill({ json: READY }))
+  await page.route('**/api/ea/ice', async (route) => route.fulfill({ json: { iceServers: [] } }))
+  await fakeEa(page)
+  await page.goto('/#ea')
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Call', exact: true }).tap()
+  const card = main.getByRole('region', { name: 'Live call' })
+  await expect(card.getByTestId('ea-call-status')).toHaveText('Listening')
+  await expect.poll(async () => shownNotices(page)).toEqual(['Call with the EA: Microphone on'])
+  await page.goto('/#settings/ea')
+  const chain = page.getByTestId('ea-mic-chain')
+  await expect(chain).toContainText('Notifications: allowed')
+  await expect(chain).toContainText('Call notice: shown')
+  await expect(chain).toContainText('App hold: not in this app')
+  await chain.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: test.info().outputPath('mic-chain.png') })
+  await page.goto('/#ea')
+
+  await pressNotice(page, 'ea-mute')
+  await expect.poll(async () => shownNotices(page)).toEqual(['Call with the EA: Muted'])
+  await pressNotice(page, 'ea-hang-up')
+  await expect(card).toHaveCount(0)
+  await expect.poll(async () => shownNotices(page)).toEqual([])
 })
 
 test('a phone call whose microphone cannot reopen says so, and Reconnect mends it with a tap', async ({ page }) => {

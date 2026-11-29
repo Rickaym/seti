@@ -75,6 +75,7 @@ function setup(overrides: Partial<CallDeps> = {}) {
     now: () => 1,
     hidden: () => false,
     mic: () => ({ echoCancellation: false }),
+    holdMic: () => undefined,
     ...overrides,
   }
   const store = new EaCallStore(deps)
@@ -101,6 +102,19 @@ describe('EaCallStore', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0]?.requestData).toEqual({ timezone: 'Asia/Singapore', localTime: '2026-09-27T22:30:00+08:00' })
     expect(store.getSnapshot().phase).toBe('connected')
+  })
+
+  it('asks the app to hold the microphone for a call the user starts, not one Seti joins', async () => {
+    const holds: boolean[] = []
+    const { store } = setup({
+      holdMic: (userStarted) => {
+        holds.push(userStarted)
+      },
+    })
+    void store.connect({ auto: true })
+    void store.connect()
+    expect(holds).toEqual([false, true])
+    await store.hangUp()
   })
 
   it('marks a call Seti joins on its own, in its offer and its failure', async () => {
