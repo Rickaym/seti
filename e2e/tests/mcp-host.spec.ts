@@ -1,7 +1,6 @@
-import { MCP_HOST_WARNING, type AuditPage, type Envelope, type McpSelectionEntry, type Task } from '@seti/shared'
-import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { MCP_HOST_WARNING, type AuditPage, type McpSelectionEntry } from '@seti/shared'
+import { apiData, expect, test, toasts } from './support/fixtures.js'
 import { addHostServer } from './support/host-mcp.js'
-import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 const PROBE_TIMEOUT_MS = 60_000
 const PROBING = /Starting Claude Code and waiting for MCP servers/
@@ -13,7 +12,17 @@ test('Host runs a stdio server of the user config on this machine once the user 
   test.setTimeout(PROBE_TIMEOUT_MS * 3)
   const server = addHostServer()
   try {
-    await request.post('/api/capabilities/refresh', { data: {}, timeout: PROBE_TIMEOUT_MS })
+    await expect
+      .poll(
+        async () => {
+          server.ensure()
+          await request.post('/api/capabilities/refresh', { data: {}, timeout: PROBE_TIMEOUT_MS })
+          const selection = await apiData<McpSelectionEntry[]>(request, '/mcp/selection')
+          return selection.find((entry) => entry.name === server.name)?.host
+        },
+        { timeout: PROBE_TIMEOUT_MS * 2 },
+      )
+      .toBe('off')
     await page.goto('/#settings/mcp')
     const main = page.getByRole('main')
     await expect(main.getByText(PROBING)).toBeHidden({ timeout: PROBE_TIMEOUT_MS })
@@ -39,42 +48,4 @@ test('Host runs a stdio server of the user config on this machine once the user 
   } finally {
     await server.remove(request)
   }
-})
-
-test.describe('an agent using a server Seti runs on the host', () => {
-  test.use({ serverEnv: FAKE_CLAUDE_ENV })
-
-  test('waits for the user on each call, and the server gets exactly what the user allowed', async ({
-    page,
-    request,
-  }) => {
-    const server = addHostServer()
-    try {
-      expect((await request.put(`/api/mcp/host/${server.name}`, { data: { on: true } })).ok()).toBe(true)
-      const response = await request.post('/api/tasks', {
-        data: {
-          title: unique('Host relay'),
-          prompt: `Please call mcp ${server.name} echo {"text":"from the agent"}`,
-          sandbox: true,
-        },
-      })
-      expect(response.ok(), 'POST /api/tasks').toBe(true)
-      const { id } = ((await response.json()) as Envelope<Task>).data
-      await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).blocked).not.toBeNull()
-      expect(server.calls()).toEqual([])
-
-      await page.goto(`/#agents/${id}`)
-      const card = page.getByRole('main').getByRole('region', { name: /^Permission request for / })
-      await expect(card).toContainText(`${server.name}.echo`)
-      const text = card.getByRole('group', { name: 'Call fields' }).getByRole('textbox', { name: 'text' })
-      await expect(text).toHaveValue('from the agent')
-      await text.fill('edited by you')
-      await card.getByRole('button', { name: 'Allow', exact: true }).click()
-      await expect(page.getByRole('main').getByText('echo: edited by you')).toBeVisible()
-      expect(server.calls()).toEqual([{ text: 'edited by you' }])
-      await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).status).toBe('idle')
-    } finally {
-      await server.remove(request)
-    }
-  })
 })

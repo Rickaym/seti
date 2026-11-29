@@ -10,7 +10,17 @@ test('a phone turns on Host for a stdio server after reading what it trusts', as
   test.setTimeout(PROBE_TIMEOUT_MS * 3)
   const server = addHostServer()
   try {
-    await request.post('/api/capabilities/refresh', { data: {}, timeout: PROBE_TIMEOUT_MS })
+    await expect
+      .poll(
+        async () => {
+          server.ensure()
+          await request.post('/api/capabilities/refresh', { data: {}, timeout: PROBE_TIMEOUT_MS })
+          const selection = await apiData<McpSelectionEntry[]>(request, '/mcp/selection')
+          return selection.find((entry) => entry.name === server.name)?.host
+        },
+        { timeout: PROBE_TIMEOUT_MS * 2 },
+      )
+      .toBe('off')
     await page.goto('/#settings/mcp')
     const main = page.getByRole('main')
     await expect(main.getByText(PROBING)).toBeHidden({ timeout: PROBE_TIMEOUT_MS })

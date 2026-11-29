@@ -22,6 +22,9 @@ import { countShadow } from './shadow-counts.js'
 
 type Verdict = NodeAnswer<'call.decide'>
 
+/** Why Seti asks about a call of a server it runs on the host that no rule decides. */
+const HOST_ASKS = 'Seti asks before each call of a server on this machine that no rule allows'
+
 /** The context Seti's evaluator reads a Codex agent's call in; Codex runs only sandboxed. */
 async function contextOf(task: Task): Promise<PolicyContext> {
   const scope = guardScope(task, true)
@@ -177,7 +180,8 @@ export async function decideCodexCall(
     return { allow: true }
   }
   const review = decision.verdict === 'review'
-  const ruled = ruleReason(decision, ctx) ?? (review ? decision.reason : userAnswers(task))
+  const unruled = relayed ? HOST_ASKS : userAnswers(task)
+  const ruled = ruleReason(decision, ctx) ?? (review ? decision.reason : unruled)
   const reason = pushes.length > 0 ? pushReason(pushes) : ruled
   return askAbout(task, { call, read, decision, slow }, { review, reason, rewrites: relayed }, signal)
 }
