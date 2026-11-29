@@ -427,6 +427,13 @@ function maintained(user: Mount[], layout: SandboxLayout): Mount[] {
   return readOnlyWork(user, { memory: own, writable: layout.maintenance.writable }, layout.hidden)
 }
 
+/** The sandbox's own /tmp and home, which hold nothing of the host's. */
+export const privateMounts = (layout: Pick<SandboxLayout, 'home' | 'taskDir'>) =>
+  [
+    { kind: 'bind', src: path.join(layout.taskDir, 'tmp'), dest: '/tmp' },
+    { kind: 'bind', src: path.join(layout.taskDir, 'home'), dest: layout.home },
+  ] satisfies Mount[]
+
 /**
  * Every mount of a task's sandbox, in the order bwrap applies them: the system read-only, a
  * private home and /tmp, the task's directories and caches, then covers for what must not
@@ -460,8 +467,7 @@ export function sandboxMounts(layout: SandboxLayout): Mount[] {
   }
   return [
     ...systemMounts(),
-    { kind: 'bind', src: path.join(layout.taskDir, 'tmp'), dest: '/tmp' },
-    { kind: 'bind', src: path.join(layout.taskDir, 'home'), dest: layout.home },
+    ...privateMounts(layout),
     ...unique,
     ...binds.guards.map((file): Mount => ({ kind: 'ro-bind', src: file, dest: file })),
     ...masks(layout, [...binds.writable, ...binds.readOnly]),

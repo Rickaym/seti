@@ -5,6 +5,7 @@ import { connectionEnv } from './egress-connections.js'
 import type { LaunchPlan } from './launch-plan.js'
 import { launch, scopeHost, type ScopeKind, type ScopePlan } from './memory-scope.js'
 import type { Maintenance } from './sandbox-mounts.js'
+import type { SandboxDirs } from './sandbox-own-dirs.js'
 import { agentEnv, sandboxContext } from './session-options.js'
 import { taskSandbox, type TaskSandbox } from './task-sandbox.js'
 
@@ -30,6 +31,8 @@ export interface Launcher {
   readonly env: Record<string, string>
   /** Starts the process in the sandbox or memory scope; absent, the runtime starts it itself. */
   readonly spawn?: Spawn
+  /** The sandbox's own home and /tmp, which the shell guard treats as the agent's. */
+  readonly sandboxDirs?: SandboxDirs
 }
 
 const hasPipes = (child: ChildProcess): child is LaunchedProcess => child.stdin !== null && child.stdout !== null
@@ -131,7 +134,12 @@ export async function launcherFrom(
   const sandbox = await sandboxFrom(task, plan)
   const scope = await scopeFrom(task.id, kind, plan)
   if (sandbox !== null) {
-    return { sandboxed: true, env: sandbox.env, spawn: spawnInSandbox(sandbox, task.id, scope) }
+    return {
+      sandboxed: true,
+      env: sandbox.env,
+      spawn: spawnInSandbox(sandbox, task.id, scope),
+      sandboxDirs: sandbox.dirs,
+    }
   }
   const env = agentEnv(scope?.cap ?? null)
   return {

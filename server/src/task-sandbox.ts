@@ -33,6 +33,7 @@ import {
   type SandboxLayout,
 } from './sandbox-mounts.js'
 import { sandboxBrowserDb } from './sandbox-nssdb.js'
+import { sandboxDirs, type SandboxDirs } from './sandbox-own-dirs.js'
 import { prepareSandboxSsh } from './sandbox-ssh-files.js'
 import { homeExcluded, type SandboxContext, sandboxHiddenPaths } from './sandbox.js'
 import { SSH_AGENT_SOCKET, stopSshAgent } from './ssh-agent.js'
@@ -238,6 +239,8 @@ export interface TaskSandbox {
   spawn: (command: string, args: readonly string[], options?: SpawnInSandbox) => ChildProcess
   /** What `spawn` runs, for a caller that starts the process itself, such as in a pseudo-terminal. */
   command: (command: string, args: readonly string[], options?: SandboxCommandOptions) => SandboxCommand
+  /** Its private home and /tmp and what is mounted over them, as it starts. */
+  dirs: SandboxDirs
 }
 
 export interface SandboxRequest {
@@ -447,6 +450,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   return {
     env,
     command,
+    dirs: sandboxDirs(sandboxMounts(ready), layout),
     spawn: (program, args, options = {}) => {
       const run = command(program, args, options)
       return launch(options.scope ?? null, run.program, run.args, (file, fileArgs) =>

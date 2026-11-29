@@ -46,6 +46,7 @@ const fakeSandbox = (): TaskSandbox => {
   const env = { PATH: process.env.PATH ?? '', HOME: scratch, SETI_SANDBOX: '1' }
   return {
     env,
+    dirs: { own: [], mounted: [], kept: [] },
     spawn: () => {
       throw new Error('A terminal starts its own process')
     },

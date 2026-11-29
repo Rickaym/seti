@@ -17,6 +17,7 @@ import { policyCall } from './policy/tool-call.js'
 import type { PolicyCall, PolicyContext } from './policy/types.js'
 import { resolvePaths } from './resolve-paths.js'
 import { adapterFor, DEFAULT_RUNTIME } from './runtimes/registry.js'
+import type { SandboxDirs } from './sandbox-own-dirs.js'
 import { guardScope, ruleSources, workingDirs } from './session-options.js'
 
 /** How long one read of an agent's rules serves its calls; a rule changed meanwhile counts late. */
@@ -34,8 +35,8 @@ function refusal(call: PolicyCall, scope: GuardScope, allowed: readonly string[]
   return blocked ? WEBFETCH_BLOCKED : null
 }
 
-async function rulesOf(task: Task, sandboxed: boolean): Promise<Rules> {
-  const scope = guardScope(task, sandboxed)
+async function rulesOf(task: Task, sandboxed: boolean, dirs: SandboxDirs | null): Promise<Rules> {
+  const scope = guardScope(task, sandboxed, dirs)
   const allowed = sandboxed ? (await nodeLink.ask(task.id, 'sandbox.hosts', {})).hosts : []
   return {
     rules: sourcedRules(await ruleSources(task)),
@@ -67,7 +68,12 @@ export interface Shadow {
  * Every hook answers at once; the decision runs on a later turn of the event loop, and a failure
  * there is counted and logged, never thrown.
  */
-export function shadowHooks(task: Task, sandboxed: boolean, session: AbortSignal): Shadow {
+export function shadowHooks(
+  task: Task,
+  sandboxed: boolean,
+  session: AbortSignal,
+  dirs: SandboxDirs | null = null,
+): Shadow {
   const unsent = complain(task, 'count not sent')
   const report = (count: ShadowRecord | null) => {
     nodeLink.journal(task.id, { type: 'policy.compared', count }).catch(unsent)
@@ -96,7 +102,7 @@ export function shadowHooks(task: Task, sandboxed: boolean, session: AbortSignal
   let cached: { at: number; rules: Promise<Rules> } | null = null
   const rules = async () => {
     if (cached === null || Date.now() - cached.at > RULES_TTL_MS) {
-      cached = { at: Date.now(), rules: rulesOf(task, sandboxed) }
+      cached = { at: Date.now(), rules: rulesOf(task, sandboxed, dirs) }
     }
     return cached.rules
   }

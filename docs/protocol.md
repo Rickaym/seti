@@ -825,7 +825,11 @@ interrupted only for that.
 - GRD-1: Shell guard, every agent, whatever the rules or bypass: recursive delete with a computed
   target or outside the agent's folders; delete through `xargs`; forced clean; output flags to
   paths outside its folders; kill by name or pattern; writes under credential folders. Nested
-  scripts (`-c`, `eval`) MUST be checked too. Each refusal is audited.
+  scripts (`-c`, `eval`) MUST be checked too. Each refusal is audited. For a sandboxed Claude Code
+  agent, its folders here also include the private home and `/tmp` its sandbox mounts, below
+  their top: not the home entries with its logins, memory or runtime state (`.claude`, `.codex`,
+  `.gemini`, `.ssh`, `.config` and the like), a host folder mounted there or a path holding one,
+  or a path through a symlink there.
 - GRD-2: Unsandboxed agents also: `find` with exec or delete; search with a preprocessor; opening
   a browser.
 - GRD-4: Repeat guard: per thread (agent and each subagent apart), a call identical to the last
