@@ -7,6 +7,7 @@ import { ToggleButton } from '@/components/ToggleButton'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useInstallPoll } from '@/hooks/useInstallPoll'
 import { refreshRuntimes, useRuntimes } from '@/hooks/useRuntimes'
+import { ModelProofRow } from './ModelProofRow'
 import { InstallRow, KeyRow, StateWord, type RuntimeWords } from './RuntimeParts'
 import { SettingRow, SettingsCard } from './layout'
 
@@ -105,6 +106,7 @@ function GeminiForm({ status }: { status: GeminiStatus }) {
         {null}
       </SettingRow>
       <DefaultModelRow status={status} busy={busy} put={put} />
+      <ModelProofRow runtime="gemini" models={GEMINI_MODELS} />
     </SettingsCard>
   )
 }

@@ -15,6 +15,7 @@
     "start": "pnpm --filter @seti/server start",
     "seti:doctor": "pnpm --silent --filter @seti/server run doctor",
     "doctor": "pnpm --silent run seti:doctor",
+    "prove": "pnpm --silent --filter @seti/server prove",
     "setup-code": "pnpm --silent --filter @seti/server setup-code",
     "mod": "node scripts/mod.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r run check-types",
