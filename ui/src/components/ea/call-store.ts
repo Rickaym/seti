@@ -46,6 +46,8 @@ export interface CallDeps {
   now: () => number
   /** Whether the page is in the background, recorded with each call end. */
   hidden: () => boolean
+  /** Asks the Android app to hold the microphone; it runs within the tap that starts a call. */
+  holdMic: () => void
 }
 
 const errorText = (e: unknown) => (e instanceof Error && e.message.trim() !== '' ? e.message : 'Could not connect.')
@@ -105,6 +107,9 @@ export class EaCallStore {
       return
     }
     this.unlockAudio?.()
+    if (!auto) {
+      this.deps.holdMic()
+    }
     const microphone = this.deps.probeMicrophone()
     this.dispatch({ type: 'connecting', auto })
     await this.release()
@@ -211,6 +216,11 @@ export class EaCallStore {
   readonly hearing = async (): Promise<Hearing | null> => {
     const live = this.live
     return this.state.phase === 'connected' && live !== null ? live.hearing() : null
+  }
+
+  /** Records whether the microphone kept hearing the user while Seti was in the background. */
+  readonly noteBackground = (kept: boolean): void => {
+    this.dispatch({ type: 'background', kept })
   }
 
   readonly setOutputMuted = (muted: boolean): void => {

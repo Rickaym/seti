@@ -1,4 +1,5 @@
 import { isIosAgent } from '@/lib/ios'
+import type { BackgroundMic } from './call-state'
 
 /** The microphone's state: live, muted by the system, ended, or not opened. */
 export type MicHealth = 'live' | 'muted' | 'ended' | 'none'
@@ -16,6 +17,12 @@ export const BACKGROUND_LINE = 'The EA cannot hear you while Seti is in the back
 /** Phones silence a backgrounded browser's microphone: Android without a call service, iOS always. */
 export const backgroundSilences = (ua: string, maxTouchPoints: number): boolean =>
   ua.includes('Android') || isIosAgent(ua, maxTouchPoints)
+
+const BACKGROUND_TEXT = { kept: 'Kept', silenced: 'Silenced' } as const
+
+/** The Settings line for the last call's background microphone. */
+export const backgroundMicText = (background: BackgroundMic): string =>
+  background === null ? 'Not measured' : BACKGROUND_TEXT[background]
 
 /** Less energy than this over a whole absence means the EA heard nothing at all. */
 const SILENT_ENERGY = 1e-7
@@ -57,6 +64,8 @@ export interface AwayDeps {
   /** Opens the microphone again and sends its new track; the reroute path. */
   reopen: () => Promise<unknown>
   note: (text: string) => void
+  /** Whether the microphone kept hearing the user through an absence long enough to tell. */
+  measured: (kept: boolean) => void
   now: () => number
 }
 
@@ -106,7 +115,12 @@ export class AwayWatch {
       await this.deps.reopen()
     }
     const away = this.deps.now() - left.at
-    if (left.micOn && this.deps.micOn() && away >= MIN_AWAY_MS && deaf(left, heard)) {
+    if (!left.micOn || !this.deps.micOn() || away < MIN_AWAY_MS) {
+      return
+    }
+    const silenced = deaf(left, heard)
+    this.deps.measured(!silenced)
+    if (silenced) {
       this.deps.note(awayText(away))
     }
   }

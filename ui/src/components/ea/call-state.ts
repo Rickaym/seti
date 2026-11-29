@@ -29,6 +29,9 @@ interface CallFailure {
 }
 
 /** How the last connected call ended, and whether Seti was in the background then. */
+/** Whether the call still heard the user after Seti was in the background, measured on return. */
+export type BackgroundMic = 'kept' | 'silenced' | null
+
 export interface CallEnd {
   reason: EaCallEndReason
   at: number
@@ -64,6 +67,8 @@ export interface CallState {
   userStoppedAt: number | null
   replies: { count: number; totalMs: number }
   lastEnd: CallEnd | null
+  /** The current or last call's background microphone; one silenced absence makes it silenced. */
+  background: BackgroundMic
   route: CallRoute
   /** The network path dropped and the call is rebuilding it, keeping the conversation. */
   reconnecting: boolean
@@ -92,6 +97,7 @@ export type CallAction =
   | { type: 'audio-blocked'; blocked: boolean }
   | { type: 'route'; event: RouteEvent }
   | { type: 'link'; reconnecting: boolean; at: number }
+  | { type: 'background'; kept: boolean }
 
 const QUIET: CallSignals = { userSpeaking: false, botSpeaking: false, micHeld: false, latency: null }
 const NO_TRACKS: CallTracks = { local: null, bot: null }
@@ -111,6 +117,7 @@ export const initialCallState: CallState = {
   userStoppedAt: null,
   replies: { count: 0, totalMs: 0 },
   lastEnd: null,
+  background: null,
   route: { inputs: [], reroutes: 0 },
   reconnecting: false,
 }
@@ -158,8 +165,8 @@ function botSpeaking(state: CallState, speaking: boolean, at: number): CallState
   return { ...captioned, signals: { ...state.signals, botSpeaking: true, latency }, userStoppedAt: null, replies }
 }
 
-const MEDIA_ACTIONS = new Set<CallAction['type']>(['mic', 'output-muted', 'audio-blocked', 'route'])
-type MediaAction = Extract<CallAction, { type: 'mic' | 'output-muted' | 'audio-blocked' | 'route' }>
+const MEDIA_ACTIONS = new Set<CallAction['type']>(['mic', 'output-muted', 'audio-blocked', 'route', 'background'])
+type MediaAction = Extract<CallAction, { type: 'mic' | 'output-muted' | 'audio-blocked' | 'route' | 'background' }>
 
 const isMedia = (action: CallAction): action is MediaAction => MEDIA_ACTIONS.has(action.type)
 
@@ -176,6 +183,8 @@ function withMedia(state: CallState, action: MediaAction): CallState {
       const route = withRoute(state.route, action.event)
       return route === state.route ? state : { ...state, route }
     }
+    case 'background':
+      return { ...state, background: state.background === 'silenced' || !action.kept ? 'silenced' : 'kept' }
   }
 }
 
@@ -201,6 +210,7 @@ export function callReducer(state: CallState, action: CallAction): CallState {
         replies: initialCallState.replies,
         route: initialCallState.route,
         reconnecting: false,
+        background: null,
       }
     case 'connected':
       return withCaption({ ...state, phase: 'connected' }, { type: 'marker', text: 'Call started', at: action.at })

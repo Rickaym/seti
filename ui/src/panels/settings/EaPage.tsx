@@ -20,6 +20,7 @@ import { SetupCard } from '@/components/ea/SetupCard'
 import { ToolsCard } from '@/components/ea/ToolsCard'
 import { UsageCard } from '@/components/ea/UsageCard'
 import { WakeSetting } from '@/components/ea/WakeSetting'
+import { backgroundMicText } from '@/components/ea/away'
 import { useEaCall, useEaCallStore } from '@/components/ea/call-context'
 import { lastEndText } from '@/components/ea/call-end'
 import type { Latency } from '@/components/ea/call-state'
@@ -179,6 +180,12 @@ export function EaPage() {
           </SettingRow>
           <SettingRow label="Last end" description="How the last call in this browser ended.">
             <span data-testid="ea-last-end">{lastEndText(call.lastEnd)}</span>
+          </SettingRow>
+          <SettingRow
+            label="Background mic"
+            description="Whether the last call still heard you after you left Seti, checked when you came back."
+          >
+            <span data-testid="ea-background-mic">{backgroundMicText(call.background)}</span>
           </SettingRow>
           {callAudio !== null && (
             <SettingRow label="Call audio" stack description="How the EA's voice reached you on the last call.">

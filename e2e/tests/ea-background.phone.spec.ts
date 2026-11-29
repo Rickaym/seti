@@ -87,6 +87,9 @@ test('a phone call says the EA cannot hear it in the background, and reopens a d
   expect((await micTracks(page)).count).toBeGreaterThan(opened)
   await expect(card.getByTestId('ea-call-status')).toHaveText('Listening')
   await page.screenshot({ path: test.info().outputPath('away-note.png') })
+  await page.goto('/#settings/ea')
+  await expect(page.getByTestId('ea-background-mic')).toHaveText('Silenced')
+  await page.screenshot({ path: test.info().outputPath('background-mic.png') })
 })
 
 test('an Android call shows a notification whose Hang up ends the call', async ({ page }) => {

@@ -51,6 +51,7 @@ function useAwayWatch(store: EaCallStore, connected: boolean): void {
         micOn: () => store.getSnapshot().micOn,
         reopen: store.reroute,
         note: (text) => toast(text),
+        measured: store.noteBackground,
         now: Date.now,
       }),
   )

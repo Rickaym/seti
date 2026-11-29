@@ -214,3 +214,21 @@ describe('isCallShortcut', () => {
     expect(isCallShortcut({ ...chord, code: 'KeyR' })).toBe(false)
   })
 })
+
+describe('the background microphone', () => {
+  it('stays silenced once any absence was silenced, and starts over with the next call', () => {
+    const kept = run([{ type: 'background', kept: true }], connected)
+    expect(kept.background).toBe('kept')
+    const silenced = run(
+      [
+        { type: 'background', kept: false },
+        { type: 'background', kept: true },
+      ],
+      kept,
+    )
+    expect(silenced.background).toBe('silenced')
+    const ended = run([{ type: 'ended', at: 2, error: null, reason: 'hang-up', hidden: false }], silenced)
+    expect(ended.background).toBe('silenced')
+    expect(run([{ type: 'connecting', auto: false }], ended).background).toBeNull()
+  })
+})

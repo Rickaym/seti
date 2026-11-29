@@ -75,6 +75,9 @@ test('a call the EA ends on its own is recorded with its reason', async ({ page 
   await expect(status(page)).toHaveCount(0)
   await expect.poll(() => ends).toHaveLength(1)
   expect(ends[0]).toMatchObject({ reason: 'bot-idle', hidden: false, hidden_s: null })
+  await page.goto('/#settings/ea')
+  await expect(page.getByTestId('ea-background-mic')).toHaveText('Not measured')
+  await page.screenshot({ path: test.info().outputPath('background-mic.png') })
 })
 
 test('a page that closes during a call reports it', async ({ page, request }) => {

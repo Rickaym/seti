@@ -101,9 +101,12 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Seti.Hold">
             <intent-filter>
-                <action android:name="dev.seti.android.HOLD_CALL" />
+                <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="hold"
+                    android:scheme="seti-call" />
             </intent-filter>
         </activity>
 

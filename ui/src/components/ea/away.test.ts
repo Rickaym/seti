@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { AwayWatch, awayText, backgroundSilences, micHealth, sourceEnergy, type Hearing } from './away'
+import {
+  AwayWatch,
+  awayText,
+  backgroundMicText,
+  backgroundSilences,
+  micHealth,
+  sourceEnergy,
+  type Hearing,
+} from './away'
 
 const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/142.0 Mobile Safari/537.36'
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
@@ -8,6 +16,7 @@ const DESKTOP = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/142.0
 function rig(hearings: (Hearing | null)[], micOn = true) {
   let now = 0
   const notes: string[] = []
+  const measured: boolean[] = []
   let reopened = 0
   const watch = new AwayWatch({
     hearing: async () => Promise.resolve(hearings.shift() ?? null),
@@ -17,6 +26,7 @@ function rig(hearings: (Hearing | null)[], micOn = true) {
       return Promise.resolve()
     },
     note: (text) => notes.push(text),
+    measured: (kept) => measured.push(kept),
     now: () => now,
   })
   const away = async (ms: number) => {
@@ -24,7 +34,7 @@ function rig(hearings: (Hearing | null)[], micOn = true) {
     now += ms
     await watch.shown()
   }
-  return { away, notes, reopened: () => reopened, watch }
+  return { away, notes, measured, reopened: () => reopened, watch }
 }
 
 describe('backgroundSilences', () => {
@@ -122,5 +132,26 @@ describe('AwayWatch', () => {
     watch.reset()
     await watch.shown()
     expect(notes).toEqual([])
+  })
+})
+
+describe('the background measurement', () => {
+  it('records a kept microphone, a silenced one, and nothing for a glance', async () => {
+    const live = (energy: number): Hearing => ({ mic: 'live', energy })
+    const kept = rig([live(1), live(2)])
+    await kept.away(30_000)
+    expect(kept.measured).toEqual([true])
+    const silenced = rig([live(1), live(1)])
+    await silenced.away(30_000)
+    expect(silenced.measured).toEqual([false])
+    const glance = rig([live(1), live(1)])
+    await glance.away(1_000)
+    expect(glance.measured).toEqual([])
+  })
+
+  it('reads as one word in Settings', () => {
+    expect(backgroundMicText('kept')).toBe('Kept')
+    expect(backgroundMicText('silenced')).toBe('Silenced')
+    expect(backgroundMicText(null)).toBe('Not measured')
   })
 })
