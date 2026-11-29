@@ -150,6 +150,8 @@ describe("the push check reads a clone wherever the agent's sandbox keeps it", (
     expect(await asked('cd /tmp/rel-1129/their-cut && git push -u origin x')).toEqual([theirs])
     expect(await asked('git clone https://github.com/other/tool /tmp/x && cd /tmp/x && git push')).toEqual([theirs])
     expect(await asked('cd ~/theirs && git worktree add ../w && cd ../w && git push origin w')).toEqual([theirs])
+    const nested = 'cd ~/agent && git worktree add ../w && cd ../w && git clone https://github.com/other/tool t'
+    expect(await asked(`${nested} && cd t && git push`)).toEqual([theirs])
   })
 
   it('asks when the same line changes where the new clone pushes', async () => {

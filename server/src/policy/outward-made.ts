@@ -137,7 +137,9 @@ export function inMade(call: Outward, folders: MadeFolders, chain: number): Outw
   if (!('dir' in where)) {
     return call
   }
-  const entry = [...folders.entries()].find(([folder, one]) => one.chain === chain && within(where.dir, folder))
+  const entry = [...folders.entries()]
+    .filter(([folder, one]) => one.chain === chain && within(where.dir, folder))
+    .sort(([a], [b]) => b.length - a.length)[0]
   const made = entry?.[1].made
   if (made === undefined) {
     return call
