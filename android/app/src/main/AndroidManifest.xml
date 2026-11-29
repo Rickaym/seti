@@ -93,6 +93,20 @@
             </intent-filter>
         </service>
 
+        <activity
+            android:name=".call.HoldCallActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Seti.Hold">
+            <intent-filter>
+                <action android:name="dev.seti.android.HOLD_CALL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".call.CallService"
             android:exported="false"

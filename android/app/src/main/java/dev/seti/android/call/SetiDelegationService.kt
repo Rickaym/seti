@@ -20,9 +20,11 @@ class SetiDelegationService : DelegationService() {
         if (!allowed) {
             return false
         }
-        val shown = super.onNotifyNotificationWithChannel(platformTag, platformId, notification, channelName)
-        if (shown && CallNotice.isCall(platformTag)) {
-            CallService.start(this, platformTag, platformId)
+        val call = CallNotice.isCall(platformTag)
+        val showing = if (call) CallNotice.shown(this, notification, CallService.held) else notification
+        val shown = super.onNotifyNotificationWithChannel(platformTag, platformId, showing, channelName)
+        if (shown && call) {
+            CallService.adopt(this, platformTag, platformId)
         }
         return shown
     }
