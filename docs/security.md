@@ -450,14 +450,6 @@ events themselves.
   that loads them.
 - Review rules for one tool trust the server's own annotations to list its other writing tools; a
   rule for the whole server does not depend on them.
-- A webhook whose sender sends a shared token, such as the WhatsApp bridge, proves who sent a
-  delivery but not its body, and the token travels with every delivery, so anyone who sees one
-  request can send more. The bridge's token also authorizes the bridge's own API, which reads and
-  sends WhatsApp messages, so Seti's sealed copy of it is a credential for the account. Point the
-  bridge at Seti only on the same host or over a trusted network, and give a bridge on another
-  machine the public URL over HTTPS. Seti records that a message arrived, the channel and its ids;
-  the text and names stay in the webhook's delivery log and its events, as every sender's do,
-  never in the server log or the audit.
 - Seti writes to a GitHub PR in one case: the preview label, while the PR previews mod is on.
 - An unsandboxed agent can write its folders' settings like any other file; asking before a
   command that is not read-only, and before an edit of those files, is the only guard there.

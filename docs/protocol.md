@@ -1063,15 +1063,6 @@ interrupted only for that.
   event, title, link and detail. A timestamp beyond `max_age_s`, past or future, MUST be refused.
   A URL check is answered only after the signature verifies, with one string field of it, at most
   256 characters, as text.
-- CHN-34: A mod's sender MAY take a shared token (`"scheme": "token"`) in place of a signature;
-  Seti compares it with the secret in constant time and removes its header before the mod's parser
-  runs. A mod's sender MAY name its delivery id as a body field (`deliveryField`). The bundled
-  WhatsApp bridge sender takes the bridge's token in `X-Bridge-Token` and `messageId` as the
-  delivery id, and maps each incoming message to one event of kind `message.direct` or
-  `message.group`: the sender's display name, else their number; the group's name; the text, at
-  most 2000 characters, with media as a tag such as `[image]` before its caption and never its
-  bytes. It ignores own messages, reactions and other typed events, status and broadcast chats,
-  and empty messages, with a reason that names no one.
 - CHN-32: A webhook MAY have a filter, a JavaScript module whose default export (possibly async)
   gets `{event, action, title, link, detail, headers, payload}` after verification and parsing and
   before any subscriber. `headers` is an allowlist of headers naming the event, never one about

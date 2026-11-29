@@ -69,7 +69,6 @@ describe('channel sources', () => {
       ['generic', null, 'Seti signature'],
       [GITHUB, 'github-webhooks', 'GitHub'],
       ['sentry-webhooks.sentry', 'sentry-webhooks', 'Sentry'],
-      ['whatsapp-bridge.whatsapp', 'whatsapp-bridge', 'WhatsApp bridge'],
     ])
     expect(data.pollers.map((template) => template.id)).toEqual([
       'blank',
@@ -152,7 +151,6 @@ describe('a webhook whose mod is off', () => {
     expect(sources.data.webhooks.map((source) => source.id).filter((id) => !isDataSender(id))).toEqual([
       'generic',
       GITHUB,
-      'whatsapp-bridge.whatsapp',
     ])
     const refused = await api('POST', '/channels', { name: 'Another', preset: 'sentry', secret: SENTRY })
     expect(refused.status).toBe(409)
