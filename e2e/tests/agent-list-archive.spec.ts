@@ -8,7 +8,13 @@ import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
 import { setModEnabled } from './support/mods.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { startSessionAgent } from './support/restart.js'
-import { expectArchiveClear, markPlaces, seedEveryMark } from './support/row-marks.js'
+import {
+  expectArchiveClear,
+  expectArchiveSwapped,
+  expectFlushAtRest,
+  markPlaces,
+  seedEveryMark,
+} from './support/row-marks.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -47,7 +53,9 @@ test('a row shows Archive on hover, archives the open agent in one click and Und
   expect(await light(page, id).boundingBox(), 'the status light stays where it was').toEqual(before)
   expect((await row(page, id).boundingBox())?.height).toBe(height)
   const [button, status] = [await archive.boundingBox(), await light(page, id).boundingBox()]
-  expect(button?.x ?? 0, 'Archive sits after the light').toBeGreaterThanOrEqual((status?.x ?? 0) + (status?.width ?? 0))
+  expect(button?.x, "Archive takes the light's place").toBeCloseTo(status?.x ?? 0, 0)
+  expect(button?.width, "Archive takes the light's width").toBeCloseTo(status?.width ?? 0, 0)
+  await expect(light(page, id)).toHaveCSS('opacity', '0')
   await archive.hover()
   await expect(page.getByRole('tooltip')).toContainText('Archive: leaves the list until you restore it')
 
@@ -136,26 +144,28 @@ test('Archive agents in the list menu keeps Archive on every row until Done', as
   await expect(archiveOf(page, titles[1] ?? '')).toHaveCSS('opacity', '0')
 })
 
+const archiveIn = (page: Page, id: string) =>
+  row(page, id)
+    .locator('..')
+    .getByRole('button', { name: /^Archive / })
+
 for (const blobs of [false, true]) {
-  test(`Archive covers none of a row's marks and moves none, Blobs ${blobs ? 'on' : 'off'}`, async ({
+  test(`Archive takes the last mark's place, covers nothing and moves nothing, Blobs ${blobs ? 'on' : 'off'}`, async ({
     page,
     request,
   }) => {
     await setModEnabled(request, 'blobs', blobs)
     try {
-      const id = await seedEveryMark()
+      const { id, plain } = await seedEveryMark()
       await page.goto('/#agents')
       await expect(row(page, id).getByTestId('agent-todo-count')).toBeVisible()
       await page.mouse.move(0, 0)
+      await expectFlushAtRest(page, id, 'rest')
       const resting = await markPlaces(page, id)
 
       await row(page, id).hover()
-      await expect(
-        row(page, id)
-          .locator('..')
-          .getByRole('button', { name: /^Archive / }),
-      ).toHaveCSS('opacity', '1')
-      await expectArchiveClear(page, id, 'hover')
+      await expect(archiveIn(page, id)).toHaveCSS('opacity', '1')
+      await expectArchiveSwapped(page, id, 'hover')
       expect(await markPlaces(page, id), 'hovering moves no mark').toEqual(resting)
 
       await page.mouse.move(0, 0)
@@ -164,21 +174,36 @@ for (const blobs of [false, true]) {
       await page.keyboard.press('Shift+Tab')
       await page.keyboard.press('Tab')
       await expect(open).toBeFocused()
-      await expectArchiveClear(page, id, 'keyboard focus')
+      await expect(archiveIn(page, id)).toHaveCSS('opacity', '1')
+      await expectArchiveSwapped(page, id, 'keyboard focus on the row')
+      await page.keyboard.press('Tab')
+      await expect(archiveIn(page, id)).toBeFocused()
+      await expectArchiveSwapped(page, id, 'keyboard focus on Archive')
+      expect(await markPlaces(page, id), 'focus moves no mark').toEqual(resting)
+      await archiveIn(page, id).blur()
+
+      await page.mouse.move(0, 0)
+      await row(page, plain).hover()
+      await expect(archiveIn(page, plain)).toHaveCSS('opacity', '1')
+      await (blobs ? expectArchiveClear(page, plain, 'a row with no mark') : expectArchiveSwapped(page, plain, 'plain'))
 
       await main(page).getByRole('button', { name: 'More list actions' }).click()
       await page.getByRole('menuitemcheckbox', { name: 'Archive agents' }).click()
       await page.mouse.move(0, 0)
       await expectArchiveClear(page, id, 'on every row')
-      expect(await markPlaces(page, id), 'Archive on every row moves no mark').toEqual(resting)
 
       const handle = page.getByRole('separator', { name: 'Resize agent list' })
       await handle.focus()
       await page.keyboard.press('Home')
       await page.mouse.move(0, 0)
-      await expectArchiveClear(page, id, 'narrowest list')
+      await expectArchiveClear(page, id, 'on every row, narrowest list')
       await expect(row(page, id).getByText(/^Every mark/)).toHaveCSS('text-overflow', 'ellipsis')
       await main(page).getByRole('button', { name: 'Done', exact: true }).click()
+      await page.mouse.move(0, 0)
+      await expectFlushAtRest(page, id, 'narrowest list at rest')
+      await row(page, id).hover()
+      await expect(archiveIn(page, id)).toHaveCSS('opacity', '1')
+      await expectArchiveSwapped(page, id, 'narrowest list on hover')
     } finally {
       await setModEnabled(request, 'blobs', false)
     }
