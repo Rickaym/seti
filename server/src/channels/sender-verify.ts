@@ -111,7 +111,8 @@ function ageVerdict(text: string, maxAgeS: number, nowMs: number): Verdict {
   return ageS < -maxAgeS ? refused(`timestamp is ${String(-ageS)} s in the future`) : { ok: true }
 }
 
-function verifyToken(header: string, prefix: string, secret: string): Verdict {
+/** A header holding the secret itself after `prefix`, for a sender that cannot sign. */
+export function verifyToken(header: string, prefix: string, secret: string): Verdict {
   if (!startsWith(header, prefix)) {
     return refused('token mismatch')
   }

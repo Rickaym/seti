@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { RESERVED_COMMAND_NAMES } from './agent-settings.js'
+import { modChannelSource } from './mod-channel-sources.js'
 import { eaReason } from './mod-ea-reach.js'
 import { localName, title } from './mod-names.js'
 import { AGENT_VIEW_PLACES, agentPlaceIssues } from './mod-places.js'
@@ -8,6 +9,7 @@ import { fenceRenderer, fileViewer } from './mod-viewers.js'
 import { capabilityNeeds as needs } from './runtimes/capabilities.js'
 
 export { MOD_LOCAL_NAME } from './mod-names.js'
+export type { ModChannelSource, ModWebhookSource } from './mod-channel-sources.js'
 export { MOD_VIEWER_KINDS, VIEWER_BYTES_MAX, type ModFileViewer } from './mod-viewers.js'
 
 const description = z.string().trim().max(300)
@@ -123,47 +125,6 @@ const slashCommand = z.strictObject({
   /** The mod command it runs, by its local id. */
   command: localName.optional(),
 })
-
-const headerName = z
-  .string()
-  .max(60)
-  .regex(/^[A-Za-z][A-Za-z0-9-]*$/, 'A header name is letters, digits and -, such as X-Hub-Signature-256')
-
-/**
- * A sender a webhook can take. Seti checks its HMAC-SHA256 signature before any of the mod's code
- * reads the body, so a mod can neither skip the check nor see the channel's secret.
- */
-const webhookSource = z.strictObject({
-  id: localName,
-  kind: z.literal('webhook'),
-  title,
-  description,
-  /** The header holding the hex HMAC-SHA256 of the body, after `prefix`, such as sha256=. */
-  signature: z.strictObject({
-    header: headerName,
-    prefix: z
-      .string()
-      .max(20)
-      .regex(/^[\w=:-]*$/)
-      .default(''),
-  }),
-  /** The header with the sender's own id for each delivery; Seti hashes the body without one. */
-  delivery: headerName.optional(),
-  /** generated: Seti makes the secret; sender: the sender issues it and the user pastes it in. */
-  secret: z.enum(['generated', 'sender']),
-  /** Also take a form body whose payload field holds the JSON, as GitHub can send. */
-  formPayload: z.boolean().default(false),
-  kinds: z.array(z.string().max(80)).max(40).default([]),
-  /** How to point the sender at the webhook. */
-  setup: description,
-})
-
-/** A script a new poller can start from; the mod's server half gives the script. */
-const pollerSource = z.strictObject({ id: localName, kind: z.literal('poller'), title, description })
-
-const channelSource = z.discriminatedUnion('kind', [webhookSource, pollerSource])
-export type ModChannelSource = z.output<typeof channelSource>
-export type ModWebhookSource = z.output<typeof webhookSource>
 
 const view = z
   .strictObject({
@@ -335,7 +296,7 @@ export const modContributions = z
       .max(20)
       .default([])
       .superRefine(unique((entry: { name: string }) => entry.name, 'Slash command')),
-    channelSources: byId(channelSource, 'Channel source'),
+    channelSources: byId(modChannelSource, 'Channel source'),
     fileViewers: byId(fileViewer, 'File viewer'),
     fenceRenderers: z
       .array(fenceRenderer)
