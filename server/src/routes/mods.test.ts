@@ -62,6 +62,7 @@ describe('Settings, Mods', () => {
       'vim',
       'weather',
       'whats-new',
+      'whatsapp-bridge',
       'sample',
       'view-test',
     ])

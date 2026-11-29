@@ -47,6 +47,7 @@
     "@seti/mod-vim": "workspace:*",
     "@seti/mod-weather": "workspace:*",
     "@seti/mod-whats-new": "workspace:*",
+    "@seti/mod-whatsapp-bridge": "workspace:*",
     "@seti/shared": "workspace:*",
     "@simplewebauthn/server": "^14.1.0",
     "acorn": "^8.19.0",

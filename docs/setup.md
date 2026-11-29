@@ -822,7 +822,8 @@ as data, of how it signs a delivery and where its event name, title and link are
 - The catalog in `shared/src/webhook-sender-catalog.ts`: Linear, Bitbucket, Cloudflare, GitLab,
   Grafana, Jira, Make, PagerDuty, Shopify, Slack, Standard Webhooks, Stripe, Svix, Vercel and
   Zapier.
-- Senders a mod adds with its own code, such as GitHub and Sentry, which also track states.
+- Senders a mod adds with its own code, such as GitHub and Sentry, which also track states, and
+  the WhatsApp bridge.
 - Seti signature, for a sender that can sign with `X-Seti-Signature` or send a bearer secret.
 - Custom, at the foot of the picker, for an app the catalog does not list, with the fields below.
 
@@ -875,6 +876,41 @@ need a mod instead: Twilio (signs the URL and form fields), Discord (Ed25519 and
 Zoom (a computed reply to its URL check), Notion (an unsigned token request), Intercom (a HEAD URL
 check), Twitch EventSub (no separators in the signed text) and Supabase Auth hooks (a reply body).
 [Mods](mods.md#channel-sources) shows how to write one.
+
+### WhatsApp messages into a channel
+
+The WhatsApp bridge sender takes the messages the open-source WhatsApp MCP bridge forwards, one
+item per incoming message, as they arrive. The bridge cannot sign: it sends its own token in the
+`X-Bridge-Token` header, the same token that authorizes its REST API. Seti compares that header
+with the webhook's secret, so the secret is the bridge's token, pasted in rather than made by
+Seti.
+
+1. Turn on the WhatsApp bridge mod in Settings, Mods if it is off.
+2. In Settings, Channels choose New, Webhook, pick WhatsApp bridge and create it.
+3. Paste the bridge's token as the secret: the `WHATSAPP_BRIDGE_TOKEN` value in the bridge's
+   environment, or, when that is unset, the `.bridge-token` file the bridge writes in its store
+   folder (beside `WHATSMEOW_DB_PATH`).
+4. In the bridge's environment, set `WEBHOOK_URL` to the webhook's URL: the local one when the
+   bridge runs on the Seti host, else the public one. Leave `WEBHOOK_ENABLED` unset or `true`.
+5. Restart the bridge. It sends the token only to a `WEBHOOK_URL` you set, and never follows a
+   redirect.
+6. Subscribe the agents that should hear about messages.
+
+Each item names the sender (their display name, else their number), the group when there is one
+and the text, at most 2000 characters, with media as `[image]` or `[audio]` before any caption;
+Seti never downloads the media. Its kind is `message.direct` or `message.group`, so a
+subscription can take only direct messages. Your own messages (the bridge's `FORWARD_SELF`),
+reactions, status updates and empty messages are ignored, and the webhook's filter can drop more,
+such as every group but one. The bridge sends each message's id, and Seti takes each id once a
+day, so a resent message does not arrive twice.
+
+The bridge puts an image's bytes into the delivery when it downloads media, and a delivery over
+256 KB is refused. Set the bridge's `WHATSAPP_AUTO_DOWNLOAD_MEDIA=false` to send images without
+their bytes, at the cost of the bridge's own automatic downloads.
+
+A webhook keeps the sender it was created with. A webhook made earlier with Seti signature cannot
+take the bridge's deliveries, since the bridge sends no `X-Seti-Signature`: create a new one with
+the WhatsApp bridge sender, subscribe the same agents, and delete the old one.
 
 ### Slack thread replies
 

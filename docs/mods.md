@@ -465,7 +465,9 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.27.0, which drops the panel a `navBottom` rail view could open beside
+This Seti offers mod API 1.28.0, which lets a webhook source take a token in place of a signature
+(`signature.scheme: token`), read its delivery id from a body field (`deliveryField`) and list
+`steps` and a `secretLabel`; 1.27.0 drops the panel a `navBottom` rail view could open beside
 the rail (`panel` and the `panel` layout), as a rail view floats its own window instead; 1.26.0
 added the `navBottom` view place under the sidebar's sections (see The UI half); 1.25.0 added `eaReason` to commands and routes and `command` to
 routes, so each says how the EA does the same or why it cannot (see Reaching the EA); 1.24.0 added
@@ -668,7 +670,11 @@ A mod adds a sender a webhook can take, or a script a new poller can start from,
 declares how its sender signs (`signature.header` and `prefix`), the header with the sender's
 delivery id, whether Seti issues the secret or the sender does, and the event kinds it reports.
 Seti verifies the HMAC-SHA256 signature itself before the mod's `parse` runs, and signs the
-mod's `sample` for the Test button, so the mod never sees a secret.
+mod's `sample` for the Test button, so the mod never sees a secret. A sender that cannot sign
+declares `"scheme": "token"`: Seti compares the header with the secret in constant time and
+removes the header before `parse`. A sender with no delivery id header names a body field as
+`deliveryField`, and Seti sets it to a fresh id in each test sample. `steps` lists the setup on
+the channel card, and `secretLabel` names the secret the user pastes in.
 
 ```ts
 api.registerWebhookSource('github', {
@@ -684,7 +690,8 @@ data and need no mod ([Webhook senders](setup.md#webhook-senders)). Write a mod 
 sender that needs code, such as one that tracks states or signs something the definition cannot
 describe. While the mod is off its sources leave the New menus, and its webhooks refuse every
 delivery with "The <mod> mod is off" until it is on again. `mods/github-webhooks/`,
-`mods/sentry-webhooks/` and `mods/poller-templates/` are the examples.
+`mods/sentry-webhooks/`, `mods/whatsapp-bridge/` (a token sender) and `mods/poller-templates/` are
+the examples.
 
 ### The UI half
 
