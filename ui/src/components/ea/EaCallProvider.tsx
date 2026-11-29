@@ -19,6 +19,7 @@ import { callActive } from './call-state'
 import { EaCallStore } from './call-store'
 import { browserClock } from './clock'
 import { EaHistoryStore } from './history-store'
+import { holdCallInApp } from './hold-call'
 import { loadIceServers } from './ice'
 import { mediaIssue, micError, probeMicrophone } from './media'
 
@@ -45,6 +46,7 @@ function createStores() {
     requestData: () => browserClock(),
     now: Date.now,
     hidden: pageHidden,
+    holdMic: holdCallInApp,
   })
   const autoJoin = new AutoJoin({
     call,

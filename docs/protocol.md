@@ -1393,7 +1393,15 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   screen. On devices that silence a backgrounded browser's microphone (Android, iOS) the call
   shows "The EA cannot hear you while Seti is in the background on this device". On return the
   page reopens a microphone the system muted or ended, and when the EA heard nothing for 5 s or
-  more it says "You were away for <time>; the EA could not hear you".
+  more it says "You were away for <time>; the EA could not hear you". On Android, with
+  notifications allowed, a live call shows the notification "Call with the EA" with Mute and Hang
+  up for exactly as long as it is live; the Android app holds that notification as a microphone
+  foreground service. The app starts the service in the tap that starts the call, while Seti is in
+  front, and stops it when the call ends or, when no call follows, after a minute. The notification
+  says "Microphone on" only while that service holds the microphone. Settings, EA shows "Background
+  mic": Kept or Silenced for the last call, measured when the user returned to Seti during it, and
+  "Mic chain": whether notifications were allowed, the call notice showed, the app can hold a call,
+  and the page asked it to at call start.
   Why: a call must survive a glance at another app, and a silenced microphone must never pass for
   a live one.
 - EA-23: A live call MUST show "Listening" only on evidence that the user's audio reaches the EA:
