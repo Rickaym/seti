@@ -89,6 +89,7 @@ test('a phone call says the EA cannot hear it in the background, and reopens a d
   await page.screenshot({ path: test.info().outputPath('away-note.png') })
   await page.goto('/#settings/ea')
   await expect(page.getByTestId('ea-background-mic')).toHaveText('Silenced')
+  await page.getByTestId('ea-background-mic').scrollIntoViewIfNeeded()
   await page.screenshot({ path: test.info().outputPath('background-mic.png') })
 })
 

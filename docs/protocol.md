@@ -1396,7 +1396,10 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   more it says "You were away for <time>; the EA could not hear you". On Android, with
   notifications allowed, a live call shows the notification "Call with the EA" with Mute and Hang
   up for exactly as long as it is live; the Android app holds that notification as a microphone
-  foreground service, which runs only then.
+  foreground service. The app starts the service in the tap that starts the call, while Seti is in
+  front, and stops it when the call ends or, when no call follows, after a minute. The notification
+  says "Microphone on" only while that service holds the microphone. Settings, EA shows "Background
+  mic": Kept or Silenced for the last call, measured when the user returned to Seti during it.
   Why: a call must survive a glance at another app, and a silenced microphone must never pass for
   a live one.
 
