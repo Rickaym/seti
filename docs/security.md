@@ -294,6 +294,29 @@ that server's host. Codex asks Seti about every call to these servers, even a to
 only reads. Codex's own config file stays empty and read-only, and a server defined in the agent's
 folder is never read.
 
+## MCP servers that run on the host
+
+A stdio MCP server normally runs inside each agent's sandbox, where it cannot reach the host's
+loopback or your files. A server that needs your machine, such as one that talks to a local
+bridge or reads a database under your home, can run on the host instead. Turn on Host beside it
+under Settings, MCP servers. Only you can turn this on: the EA, agents and mods are refused, and
+an agent's request for an MCP server never carries the switch.
+
+Seti then starts the server for each agent session with the command from the user scope of your
+Claude Code config, never a project's `.mcp.json`. The switch is pinned to a hash of that
+command, its arguments, its variable names and its folder. If any of those change, the server
+goes back into the sandbox until you turn Host on again. The process gets your basic variables
+and the entry's own, never Seti's tokens or connection placeholders, and it runs in its own
+capped systemd scope where the host has one.
+
+Agents get the server's tools, not its files or network. Seti decides each call on the
+arguments it received before the server sees it, with your rules and a request you can edit. A
+process the agent starts in its sandbox reaches the server only through that decision, whether
+it goes through the runtime or past it. What you trust is the server's tools: a server whose
+tools read or write files or run commands hands that reach to every agent you give it, with your
+account's permissions. A path a tool answers with stays text in the transcript, and Seti does not
+mount it into the sandbox.
+
 ## Settings in an agent's folders
 
 A folder's Claude Code settings (`.claude/settings.json`, `.claude/settings.local.json`,

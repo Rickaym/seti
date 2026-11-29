@@ -29,7 +29,7 @@ const TASKS_MAX = 64
 const START_TIMEOUT_MS = 30_000
 const CALL_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000
 /** How often one session starts a server, the first time included, before it gives up. */
-export const MAX_STARTS = 3
+const MAX_STARTS = 3
 
 /** The program and arguments that start the entry, in a capped scope of its own when the host can. */
 export function launchOf(
