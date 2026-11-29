@@ -920,6 +920,12 @@ interrupted only for that.
   sandboxed agent, its prompt names them, at most eight hosts and the rest as a count, and tells it
   to say in its message which one it needs and why, for the user to turn on. The line is absent
   when nothing is off.
+- CHG-15: A request MUST be named for what it wants from the user, in one place every surface
+  reads: an `api_key` request whose variable no connection holds a value for wants a secret value
+  ("a new secret"); one whose variable a connection already holds (a value, or tokens it mints)
+  wants that connection's use and carries `existing {name, hosts, replaceable}`, never the value;
+  every other kind is a proposed change. The card, the reason line, the update, the audit, the
+  Requests list (`label`, `summary`) and the EA's list and announcements all use these words.
 
 ### 7.7 Hostile repositories
 

@@ -259,15 +259,9 @@ def _call(request: Mapping[str, Any]) -> tuple[Kind, str, Asks]:
     return "call", f"wants to {gist}{again}", "yes" if plain else "word"
 
 
-def _change(change: Mapping[str, Any]) -> str:
-    kind = change.get("kind")
-    if kind == "allow_host":
-        return f"access to {spoken(change.get('host'), 60).replace(' ', '')}"
-    if kind == "api_key":
-        return "an API key"
-    if kind == "shared_tool":
-        return "a shared tool for every agent"
-    return f"the {spoken(change.get('server'))} MCP server"
+def _change(request: Mapping[str, Any]) -> str:
+    """Seti's own words for the change, which say whether it wants a new secret or an existing one."""
+    return spoken(str(request.get("summary") or "a change to its access").replace(":443", ""), 160)
 
 
 def _prompt(text: object) -> str:
@@ -302,7 +296,7 @@ def parse_pending(data: object) -> list[Pending]:
         else:
             rows.append(_base(question, "question", f"asks: {_prompt(question.get('prompt'))}", "none"))
     for change in dicts(fields.get("access")):
-        thing = _change(change.get("change") or {})
+        thing = _change(change)
         rows.append(_base(change, "access", f"asks for {thing}; that one is yours, in Seti", "none"))
     return [row for row in rows if row.id]
 

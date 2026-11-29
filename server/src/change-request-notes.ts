@@ -72,7 +72,7 @@ function allowedText(request: ChangeRequest, key: KeyState): { title: string; bo
 }
 
 function textOf(request: ChangeRequest, outcome: Outcome, key: KeyState): { title: string; body: string } {
-  const what = describeChange(request.change)
+  const what = describeChange(request.change, request.existing)
   switch (outcome) {
     case 'allowed':
       return allowedText(request, key)
@@ -97,7 +97,7 @@ const AUDIT_KINDS = {
 
 /** Records the answer; a tool's publishing records itself, and its denial goes by name and hash. */
 async function auditOutcome(request: ChangeRequest, outcome: Outcome, title: string): Promise<void> {
-  const what = describeChange(request.change)
+  const what = describeChange(request.change, request.existing)
   const verbs = { allowed: 'Allowed', denied: 'Denied', expired: 'Expired' } as const
   const summary = `${verbs[outcome]} the request of task "${title}" for ${what}`
   if (request.change.kind === 'shared_tool' && outcome !== 'expired') {
@@ -133,7 +133,7 @@ async function auditOutcome(request: ChangeRequest, outcome: Outcome, title: str
 export async function closeRequest(request: ChangeRequest, outcome: Outcome, keySet = false): Promise<void> {
   const task = await tasks.get(request.task_id)
   const title = task?.title ?? request.task_id
-  const what = describeChange(request.change)
+  const what = describeChange(request.change, request.existing)
   await auditOutcome(request, outcome, title)
   const live =
     outcome === 'allowed' && request.change.kind === 'api_key' && task !== undefined && (await connectionsNow(task))
