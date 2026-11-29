@@ -1,4 +1,4 @@
-import type { ChangeRequest, KnowledgeNote, PendingRequests, PermissionRequest, Question } from '@seti/shared'
+import type { KnowledgeNote, ListedChange, PendingRequests, PermissionRequest, Question } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { kindCounts, kindsWaiting, requestGroups } from '@/panels/requests/groups'
 
@@ -8,9 +8,7 @@ const question = (id: string, taskId: string, minute: number) =>
   ({ id, task_id: taskId, task_title: `Agent ${taskId}`, created_at: at(minute) }) as Question
 
 const access = (id: string, taskId: string, minute: number) =>
-  ({ id, task_id: taskId, task_title: `Agent ${taskId}`, created_at: at(minute) }) as ChangeRequest & {
-    task_title: string
-  }
+  ({ id, task_id: taskId, task_title: `Agent ${taskId}`, created_at: at(minute) }) as ListedChange
 
 const permission = (id: string, taskId: string, minute: number, tool = 'Bash') =>
   ({

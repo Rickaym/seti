@@ -129,13 +129,28 @@ export type FileChangeRequest = z.output<typeof fileChangeInput>
 export const hostEntry = (change: Extract<RequestedChange, { kind: 'allow_host' }>) =>
   `${change.host}:${String(change.port)}`
 
-/** The change in a few words, for reason lines, notes and the audit log. */
-export function describeChange(change: RequestedChange): string {
+/**
+ * The connection that already holds the value a connection request names, so Allow lets the agent
+ * use it and asks for no value; `replaceable` when it holds one value the user may paste over.
+ */
+export interface ExistingConnection {
+  name: string
+  hosts: string[]
+  replaceable: boolean
+}
+
+const keyHosts = (change: Extract<RequestedChange, { kind: 'api_key' }>) =>
+  `${change.hosts.join(', ')}${change.body === true ? ', in request bodies too' : ''}`
+
+/** The change in a few words, for reason lines, notes, the audit log and the EA. */
+export function describeChange(change: RequestedChange, existing: ExistingConnection | null = null): string {
   switch (change.kind) {
     case 'allow_host':
       return `access to ${hostEntry(change)}`
     case 'api_key':
-      return `an API key ${change.env} for ${change.hosts.join(', ')}${change.body === true ? ', in request bodies too' : ''}`
+      return existing === null
+        ? `a new secret ${change.env} for ${keyHosts(change)}`
+        : `use of the existing connection ${existing.name} for ${keyHosts(change)}`
     case 'mcp_server':
       return `the MCP server ${change.server}`
     case 'shared_tool':
@@ -177,6 +192,8 @@ export interface ChangeRequest {
   flags: string[]
   /** Where an allowed host went; null for other kinds and unanswered requests. */
   scope: HostScope | null
+  /** For a connection request, the connection that already holds its value; otherwise null. */
+  existing: ExistingConnection | null
   created_at: string
   expires_at: string
   answered_at: string | null
@@ -217,6 +234,11 @@ export const changeRequestSchema = z.object({
   state: orDefault<ChangeState>('state', z.enum(CHANGE_STATES), 'expired'),
   flags: orDefault('flags', z.array(z.string()), []),
   scope: orDefault<HostScope | null>('scope', z.enum(HOST_SCOPES).nullable(), null),
+  existing: orDefault<ExistingConnection | null>(
+    'existing',
+    z.object({ name: z.string(), hosts: z.array(z.string()), replaceable: z.boolean() }).nullable(),
+    null,
+  ),
   created_at: z.string(),
   expires_at: z.string(),
   answered_at: orDefault('answered_at', z.string().nullable(), null),

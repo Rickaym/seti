@@ -1,8 +1,10 @@
 import {
   answerChangeInput,
+  changeAsk,
   changeRequestsSchema,
   commandLineOf,
   hostEntry,
+  REQUEST_ASK_LABELS,
   type AnswerChangeInput,
   type ChangeRequest,
   type HostScope,
@@ -49,7 +51,9 @@ function title(request: ChangeRequest, scope: HostScope): string {
     case 'allow_host':
       return `Let ${scope === 'all' ? 'every agent' : 'this agent'} reach ${hostEntry(change)}?`
     case 'api_key':
-      return `Add the connection ${change.env}?`
+      return request.existing === null
+        ? `Add the secret ${change.env}?`
+        : `Let this agent use ${request.existing.name}?`
     case 'mcp_server':
       return `Turn on the MCP server ${change.server}?`
     case 'shared_tool':
@@ -186,6 +190,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
   const [key, setKey] = useState('')
   const sending = useRef(false)
   const Icon = KIND_ICONS[request.change.kind]
+  const label = REQUEST_ASK_LABELS[changeAsk(request)]
 
   const answer = async (input: AnswerChangeInput) => {
     const parsed = answerChangeInput.safeParse(input)
@@ -222,7 +227,9 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
       className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', className)}
     >
       <div className="flex items-start gap-2">
-        <Icon className="mt-px size-3.5 shrink-0 text-warning-text" aria-hidden />
+        <Icon role="img" aria-label={label} className="mt-px size-3.5 shrink-0 text-warning-text">
+          <title>{label}</title>
+        </Icon>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="font-medium text-foreground">{title(request, scope)}</p>
           <p className="text-muted-foreground">{request.reason}</p>

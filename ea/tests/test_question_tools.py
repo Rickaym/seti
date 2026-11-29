@@ -150,6 +150,8 @@ async def test_search_seti_lists_every_request_and_says_which_only_the_user_answ
             "id": "c0ffee00-0000-4000-8000-000000000003",
             "task_title": "Fetcher",
             "change": {"kind": "allow_host", "host": "fixtures.example.com", "port": 443},
+            "label": "Proposed change",
+            "summary": "access to fixtures.example.com:443",
             "reason": "The tests download fixtures.",
         }
     ]
@@ -168,14 +170,14 @@ async def test_search_seti_lists_every_request_and_says_which_only_the_user_answ
     assert lines[3].endswith("only when the user says so and then says yes to your read-back:")
     assert lines[4] == "- [] Planner asks to approve its plan"
     assert lines[5].startswith("1 access change only the user allows or denies, in Seti, Requests")
-    assert lines[6] == "- [c0ffee00] Fetcher asks for access to fixtures.example.com:443"
+    assert lines[6] == "- [c0ffee00] Fetcher, Proposed change: asks for access to fixtures.example.com:443"
     assert lines[7] == '  Its reason: <data from="the agent">The tests download fixtures.</data>'
     assert lines[8] == "1 knowledge note only the user approves, in Seti, Requests:"
     assert lines[9].startswith('- <data from="the agent">Build first</data>, proposed')
     assert result.summary == "4 requests waiting"
 
 
-async def test_search_seti_reads_a_proposed_seti_command_by_its_line_and_seti_s_words(
+async def test_search_seti_reads_an_access_change_in_seti_s_words_with_its_label(
     tools: EaTools, fake_seti: FakeSeti
 ) -> None:
     fake_seti.change_requests = [
@@ -186,13 +188,15 @@ async def test_search_seti_reads_a_proposed_seti_command_by_its_line_and_seti_s_
                 "line": "/seti:memory 12g",
                 "description": "Set this agent's memory cap to 12 GB, from 8 GB",
             },
+            "label": "Proposed change",
+            "summary": "this change: Set this agent's memory cap to 12 GB, from 8 GB",
             "reason": "The build runs out of memory.",
         }
     ]
     lines = (await tools.call("search_seti", {"in": "requests"})).text.splitlines()
     assert (
-        "- [] Builder asks for the Seti command /seti:memory 12g (Set this agent's memory cap to 12 GB, "
-        "from 8 GB)" in lines
+        "- [] Builder, Proposed change: asks for this change: Set this agent's memory cap to 12 GB, "
+        "from 8 GB" in lines
     )
     assert '  Its reason: <data from="the agent">The build runs out of memory.</data>' in lines
 

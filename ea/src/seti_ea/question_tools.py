@@ -125,19 +125,6 @@ async def list_questions(seti: SetiClient, now: datetime) -> ToolResult:
     return ToolResult("\n".join(lines), f"{plural(len(open_questions), 'question')} open")
 
 
-def _change_text(change: Mapping[str, Any]) -> str:
-    kind = change.get("kind")
-    if kind == "allow_host":
-        return f"access to {change.get('host')}:{change.get('port', 443)}"
-    if kind == "api_key":
-        return f"an API key {change.get('env')} for {and_list([str(h) for h in change.get('hosts', [])])}"
-    if kind == "shared_tool":
-        return f"the shared tool {change.get('name')}, a script for every agent that the user reviews in Seti"
-    if kind == "command":
-        return f"the Seti command {change.get('line')} ({change.get('description')})"
-    return f"the MCP server {change.get('server')}"
-
-
 def _timeout_line(settings: Any) -> str:
     minutes = settings.get("request_timeout_minutes") if isinstance(settings, dict) else None
     if not isinstance(minutes, int):
@@ -199,7 +186,7 @@ def _access_lines(pending: Mapping[str, Any]) -> list[str]:
     lines: list[str] = []
     for r in dicts(pending.get("access")):
         short = str(r.get("id", ""))[:ID_CHARS]
-        lines.append(f"- [{short}] {r.get('task_title')} asks for {_change_text(r.get('change') or {})}")
+        lines.append(f"- [{short}] {r.get('task_title')}, {r.get('label')}: asks for {r.get('summary')}")
         lines.append(f"  Its reason: {data(r.get('reason', ''))}")
     return lines
 

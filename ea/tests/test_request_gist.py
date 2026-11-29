@@ -93,6 +93,7 @@ def test_a_secret_and_an_access_change_are_left_to_seti() -> None:
         "task_id": "t4",
         "task_title": "Atlas",
         "change": {"kind": "allow_host", "host": "api.stripe.com", "port": 443},
+        "summary": "access to api.stripe.com:443",
     }
     assert said(questions=[secret], access=[access]) == [
         "Voicemail needs a secret, which you enter in Seti.",
@@ -100,6 +101,19 @@ def test_a_secret_and_an_access_change_are_left_to_seti() -> None:
     ]
     [pending] = parse_pending({"questions": [secret]})
     assert not pending.answerable
+
+
+def test_a_request_to_use_an_existing_connection_is_not_called_an_api_key() -> None:
+    access = {
+        "id": "a2",
+        "task_id": "t5",
+        "task_title": "Tester",
+        "change": {"kind": "api_key", "env": "APP_PASSWORD", "hosts": ["app.example.com"], "body": True},
+        "summary": "use of the existing connection app_password for app.example.com, in request bodies too",
+    }
+    [line] = said(access=[access])
+    assert "API key" not in line
+    assert line.startswith("Tester asks for use of the existing connection app password for app.example.com")
 
 
 def test_a_long_or_compound_command_offers_to_read_it_and_one_too_long_waits_in_seti() -> None:

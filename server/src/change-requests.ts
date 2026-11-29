@@ -128,7 +128,7 @@ export async function fileChangeRequest(task: Task, input: FileChangeRequest): P
 
 /** Records the request; a proposed tool by its name and hash, never its code. */
 async function auditFiled(task: Task, request: ChangeRequest): Promise<void> {
-  const summary = `Task "${task.title}" asked for ${describeChange(request.change)}`
+  const summary = `Task "${task.title}" asked for ${describeChange(request.change, request.existing)}`
   if (request.change.kind === 'shared_tool') {
     const tool = { name: request.change.name, sha256: request.change.snapshot.sha256 }
     await auditTool({ kind: 'shared_tool.proposed', tool, summary, taskId: task.id, requestId: request.id })
@@ -144,7 +144,7 @@ async function auditFiled(task: Task, request: ChangeRequest): Promise<void> {
       title: task.title,
       request_id: request.id,
       kind: request.change.kind,
-      change: describeChange(request.change),
+      change: describeChange(request.change, request.existing),
       ...(request.change.kind === 'command' ? { command: request.change.line } : {}),
       reason: request.reason,
     },
@@ -207,7 +207,8 @@ export async function answerChangeRequest(task: Task, id: string, answer: Answer
   if (settled === undefined) {
     throw new HttpError(409, 'This request was already answered or expired')
   }
-  await closeRequest(settled, answer.decision === 'allow' ? 'allowed' : 'denied', value !== undefined)
+  const answered = { ...settled, existing: request.existing }
+  await closeRequest(answered, answer.decision === 'allow' ? 'allowed' : 'denied', value !== undefined)
   return settled
 }
 

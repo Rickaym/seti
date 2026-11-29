@@ -3,14 +3,16 @@ import {
   sharedToolFlags,
   type ChangeRequest,
   type ChangeState,
+  type ExistingConnection,
   type HostScope,
   type RequestedChange,
 } from '@seti/shared'
 import { now, sql } from '../db.js'
+import { connectionRows, type ConnectionRow } from './connections.js'
 import { credentialHosts } from './credential-access.js'
 import { sandboxPolicy } from './sandbox.js'
 
-type RequestRecord = Omit<ChangeRequest, 'change' | 'flags'> & { change: string; change_key: string }
+type RequestRecord = Omit<ChangeRequest, 'change' | 'flags' | 'existing'> & { change: string; change_key: string }
 
 function flagsOf(change: RequestedChange): string[] {
   if (change.kind === 'shared_tool') {
@@ -19,12 +21,23 @@ function flagsOf(change: RequestedChange): string[] {
   return change.kind === 'allow_host' ? hostFlags(change.host) : []
 }
 
-function toRequest({ change: text, change_key: _key, ...row }: RequestRecord): ChangeRequest {
-  const change = JSON.parse(text) as RequestedChange
-  return { ...row, change, flags: flagsOf(change) }
+/** The connection that already holds the value a connection request names; never the value. */
+function existingOf(change: RequestedChange, connections: readonly ConnectionRow[]): ExistingConnection | null {
+  const row = change.kind === 'api_key' ? connections.find((entry) => entry.env === change.env) : undefined
+  if (row === undefined || (row.kind === 'key' && row.slots.value === undefined)) {
+    return null
+  }
+  return { name: row.name, hosts: row.hosts, replaceable: row.kind === 'key' }
 }
 
-const requests = (rows: readonly RequestRecord[]) => rows.map(toRequest)
+async function requests(rows: readonly RequestRecord[]): Promise<ChangeRequest[]> {
+  const parsed = rows.map(({ change, change_key: _key, ...row }) => ({
+    ...row,
+    change: JSON.parse(change) as RequestedChange,
+  }))
+  const connections = parsed.some((row) => row.change.kind === 'api_key') ? await connectionRows.list() : []
+  return parsed.map((row) => ({ ...row, flags: flagsOf(row.change), existing: existingOf(row.change, connections) }))
+}
 
 /** One string per distinct change, so the same change asked twice while pending is one request. */
 const changeKey = (change: RequestedChange) =>
@@ -44,20 +57,24 @@ export interface NewChangeRequest {
 export const changeRequests = {
   /** Records the request; undefined when the same change already waits for this agent. */
   open: async (request: NewChangeRequest): Promise<ChangeRequest | undefined> =>
-    requests(
-      await sql<RequestRecord[]>`INSERT INTO change_request
-        (id, task_id, change, change_key, reason, profile_id, state, created_at, expires_at)
-        VALUES (${request.id}, ${request.task_id}, ${JSON.stringify(request.change)}, ${changeKey(request.change)},
-          ${request.reason}, ${request.profile_id}, 'pending', ${now()}, ${request.expires_at})
-        ON CONFLICT DO NOTHING RETURNING *`,
+    (
+      await requests(
+        await sql<RequestRecord[]>`INSERT INTO change_request
+          (id, task_id, change, change_key, reason, profile_id, state, created_at, expires_at)
+          VALUES (${request.id}, ${request.task_id}, ${JSON.stringify(request.change)}, ${changeKey(request.change)},
+            ${request.reason}, ${request.profile_id}, 'pending', ${now()}, ${request.expires_at})
+          ON CONFLICT DO NOTHING RETURNING *`,
+      )
     ).at(0),
   get: async (id: string): Promise<ChangeRequest | undefined> =>
-    requests(await sql<RequestRecord[]>`SELECT * FROM change_request WHERE id = ${id}`).at(0),
+    (await requests(await sql<RequestRecord[]>`SELECT * FROM change_request WHERE id = ${id}`)).at(0),
   /** The pending request of this agent for the same change, if any. */
   pendingSame: async (taskId: string, change: RequestedChange): Promise<ChangeRequest | undefined> =>
-    requests(
-      await sql<RequestRecord[]>`SELECT * FROM change_request
-        WHERE task_id = ${taskId} AND change_key = ${changeKey(change)} AND state = 'pending'`,
+    (
+      await requests(
+        await sql<RequestRecord[]>`SELECT * FROM change_request
+          WHERE task_id = ${taskId} AND change_key = ${changeKey(change)} AND state = 'pending'`,
+      )
     ).at(0),
   /** The agent's pending requests, oldest first. */
   pending: async (taskId: string): Promise<ChangeRequest[]> =>
@@ -87,10 +104,12 @@ export const changeRequests = {
   },
   /** Settles a pending request; undefined when it was not pending any more. */
   settle: async (id: string, state: Exclude<ChangeState, 'pending'>, scope: HostScope | null = null) =>
-    requests(
-      await sql<RequestRecord[]>`UPDATE change_request
-        SET state = ${state}, scope = ${scope}, answered_at = ${now()}
-        WHERE id = ${id} AND state = 'pending' RETURNING *`,
+    (
+      await requests(
+        await sql<RequestRecord[]>`UPDATE change_request
+          SET state = ${state}, scope = ${scope}, answered_at = ${now()}
+          WHERE id = ${id} AND state = 'pending' RETURNING *`,
+      )
     ).at(0),
   /** Marks every pending request past its expiry expired and returns them. */
   expireDue: async (at: string): Promise<ChangeRequest[]> =>

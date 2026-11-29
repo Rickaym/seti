@@ -8,6 +8,7 @@ import { answerChangeRequest, expireChangeRequests, PENDING_MAX } from './change
 import { connectionValue } from './connection-values.js'
 import { setConnectionValue } from './connections.js'
 import { messages, sql, tasks } from './db.js'
+import { pendingRequests } from './pending-requests.js'
 import { REQUEST_TOOLS } from './seti-tools/requests.js'
 import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
@@ -305,6 +306,26 @@ describe('answering a request', () => {
     expect(await res.text()).toContain('already has its key')
     const made = (await connectionRows.list()).find((row) => row.env === 'SHARED_PASTE_KEY')
     expect(made === undefined ? null : await connectionValue(made)).toBe(before)
+  })
+
+  it('names a request for a connection that holds a value as its use, not as a new secret', async () => {
+    const first = await newTask()
+    const change = { kind: 'api_key', env: 'NAMED_LOGIN', hosts: ['app.named.example.com'] }
+    const fresh = (await ask(first, change)).json().request
+    expect(fresh.existing).toBeNull()
+    expect((await lastAudit('task.change_requested'))?.summary).toContain('a new secret NAMED_LOGIN')
+    expect((await answer(first, fresh.id, { decision: 'allow', value: `v-${randomUUID()}` })).status).toBe(200)
+    const other = await profiles.create(`Named ${randomUUID().slice(0, 8)}`)
+    const second = { ...(await newTask()), profile_id: other.id }
+    await sql`UPDATE task SET profile_id = ${other.id} WHERE id = ${second.id}`
+    const { request } = (await ask(second, { ...change, body: true })).json()
+    expect(request.existing).toEqual({ name: 'named_login', hosts: ['app.named.example.com'], replaceable: true })
+    expect((await pendingRequests(second.id)).access).toEqual([
+      expect.objectContaining({
+        label: 'Use connection',
+        summary: 'use of the existing connection named_login for app.named.example.com, in request bodies too',
+      }),
+    ])
   })
 
   it('expires a request nobody answered and tells the agent', async () => {

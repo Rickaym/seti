@@ -50,7 +50,7 @@ function changeLine(pending: readonly ChangeRequest[]): string | null {
   if (first === undefined) {
     return null
   }
-  const line = clip(`Asks for ${describeChange(first.change)}`, LINE_CHARS)
+  const line = clip(`Asks for ${describeChange(first.change, first.existing)}`, LINE_CHARS)
   const more = pending.length > 1 ? ` (+${String(pending.length - 1)} more)` : ''
   return `${line}${more}`
 }
