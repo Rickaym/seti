@@ -28,6 +28,7 @@
     "check:ea": "cd ea && uv sync --locked --quiet && uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest -q",
     "banner": "node scripts/banner.mjs",
     "android:release": "node scripts/android-release.mjs",
+    "pilot:call": "node scripts/pilot-call.mjs",
     "test": "pnpm -r run test",
     "e2e": "pnpm --filter @seti/e2e e2e",
     "screenshots": "pnpm build && pnpm --filter @seti/e2e screenshots",
