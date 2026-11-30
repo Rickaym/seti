@@ -127,14 +127,20 @@ export async function backgroundable(page: Page): Promise<void> {
   await page.addInitScript(installHold)
 }
 
-/** Sends the page to the background as switching apps does, with its interval timers held. */
-export async function toBackground(page: Page, hidden = true): Promise<void> {
-  await page.evaluate((away) => {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (away ? 'hidden' : 'visible') })
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => away })
-    ;(window as HeldWindow).timersHeld = away
-    document.dispatchEvent(new Event('visibilitychange'))
-  }, hidden)
+/** Sends the page to the background as switching apps does; `hold` stops its interval timers. */
+export async function toBackground(page: Page, hidden = true, { hold = true } = {}): Promise<void> {
+  await page.evaluate(
+    ([away, held]) => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => (away ? 'hidden' : 'visible'),
+      })
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => away })
+      ;(window as HeldWindow).timersHeld = away && held
+      document.dispatchEvent(new Event('visibilitychange'))
+    },
+    [hidden, hold] as const,
+  )
 }
 
 /** Presses a media control, as the lock screen or a headset button would. */

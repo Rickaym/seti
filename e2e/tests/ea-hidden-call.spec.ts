@@ -30,10 +30,10 @@ async function call(page: Page, { zeros = false } = {}) {
   return { rebuilds, seen: await recordStatus(page) }
 }
 
-/** Keeps the page in the background for `ms` of its own clock, as another window in front does. */
+/** Keeps the page in the background for `ms`, as another window in front does: timers still run. */
 async function away(page: Page, ms: number) {
   const from = await page.evaluate(() => Date.now())
-  await toBackground(page)
+  await toBackground(page, true, { hold: false })
   await expect.poll(async () => page.evaluate(() => Date.now()), { timeout: ms + 10_000 }).toBeGreaterThan(from + ms)
   await toBackground(page, false)
 }
@@ -64,7 +64,7 @@ test('a call on a computer keeps hearing the user while Seti is in the backgroun
   await away(page, 30_000)
   const after = await botHeard(page)
   expect(after.packets).toBeGreaterThan(before.packets + 1000)
-  expect(after.energy).toBeGreaterThan(before.energy)
+  expect(after.energy).toBeGreaterThan(before.energy + 1)
   await settle(page)
   expect(await seen()).toEqual(['Listening'])
   expect(rebuilds()).toBe(0)
