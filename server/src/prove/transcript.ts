@@ -1,4 +1,4 @@
-import type { AuditPage, RuntimeEvent, Task } from '@seti/shared'
+import type { AuditPage, PermissionRequest, RuntimeEvent, Task } from '@seti/shared'
 import { Looped, NoAccess, UsageLimit, waitFor, type Api } from './api.js'
 
 const PAGE = 200
@@ -94,6 +94,9 @@ export async function lastWords(client: Api, taskId: string): Promise<string> {
     })
   })
   const task = await client.get<Task>(`/api/tasks/${taskId}`)
+  const held = (await client.get<PermissionRequest[]>(`/api/tasks/${taskId}/permission-requests`))
+    .filter((each) => each.state === 'pending')
+    .map((each) => each.tool_name)
   const error = task.last_error === null ? '' : `, ${task.last_error}`
   const called = [
     ...new Set(
@@ -102,7 +105,7 @@ export async function lastWords(client: Api, taskId: string): Promise<string> {
         .flatMap((event) => (event.type === 'tool.started' ? [event.call.name] : [])),
     ),
   ]
-  return `status ${task.status}${error}; calls: ${called.length === 0 ? 'none' : called.join(', ')}; last: ${said.at(-1) ?? 'nothing'}`
+  return `status ${task.status}${error}; held: ${held.length === 0 ? 'none' : held.join(', ')}; calls: ${called.length === 0 ? 'none' : called.join(', ')}; last: ${said.at(-1) ?? 'nothing'}`
 }
 
 export async function nextTurn(client: Api, taskId: string, before: number, ms: number): Promise<Turn> {

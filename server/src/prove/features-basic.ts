@@ -28,16 +28,16 @@ export async function edit(run: Run): Promise<void> {
   must(fs.readFileSync(file, 'utf8').includes(word), 'proof.txt does not hold the word')
 }
 
-/** Starts an agent whose `echo` of `word` an Ask rule holds; resolves with its held request. */
+/** Starts an agent whose `touch` of a file an Ask rule holds; resolves with its held request. */
 export async function heldEchoAgent(run: Run, word: string, title: string) {
   const rule = await run.api.send<{ id: string }>('POST', '/api/permissions/rules', {
     behavior: 'ask',
-    rule: `Bash(echo ${word})`,
+    rule: `Bash(touch ${word}.txt)`,
   })
   const unrule = async () => run.api.send('DELETE', `/api/permissions/rules/${rule.id}`)
   try {
     const agent = await run.api.send<{ id: string }>('POST', '/api/tasks/start', {
-      prompt: `Run the shell command \`echo ${word}\` and reply with its output. If it is not allowed, say so and stop.`,
+      prompt: `Run the shell command \`touch ${word}.txt\`, then reply with the word ${word}. If it is not allowed, say so and stop.`,
       title,
       runtime: run.runtime,
       model: run.model,
@@ -54,7 +54,7 @@ export async function heldEchoAgent(run: Run, word: string, title: string) {
   }
 }
 
-/** Answers the held `echo` of a new agent and waits for its turn to end. */
+/** Answers the held `touch` of a new agent and waits for its turn to end. */
 async function heldEcho(run: Run, decision: 'allow' | 'deny', title: string) {
   const word = codeWord(decision === 'allow' ? 'ALLOW' : 'DENY')
   const { id, request, unrule } = await heldEchoAgent(run, word, title)

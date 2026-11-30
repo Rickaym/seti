@@ -562,15 +562,6 @@
       "runtime": "codex",
       "model": "gpt-5.5",
       "feature": "stop_resume",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a tool call to start or be held (status idle; calls: none; last: said \"I did not run that foreground wait because this Seti workspace forbids long foreground waits. DONE\")",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-5.5",
-      "feature": "update",
       "outcome": "pass",
       "reason": "",
       "date": "2026-11-30",
@@ -579,6 +570,15 @@
     {
       "runtime": "codex",
       "model": "gpt-5.5",
+      "feature": "update",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
       "feature": "usage",
       "outcome": "pass",
       "reason": "",
@@ -679,8 +679,8 @@
       "runtime": "codex",
       "model": "gpt-6-luna",
       "feature": "stop_resume",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a tool call to start or be held (status idle; calls: none; last: said \"I can't run that 120-second foreground wait: the Seti workspace rules prohibit waiting on foreground\")",
+      "outcome": "pass",
+      "reason": "",
       "date": "2026-11-30",
       "version": "0.171.0"
     },
@@ -796,8 +796,8 @@
       "runtime": "codex",
       "model": "gpt-6.1-terra",
       "feature": "stop_resume",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a tool call to start or be held (status idle; calls: none; last: said \"I can't run that command in the foreground because Seti prohibits foreground waits and polling loops\")",
+      "outcome": "pass",
+      "reason": "",
       "date": "2026-11-30",
       "version": "0.171.0"
     },
@@ -840,1270 +840,1270 @@
     {
       "runtime": "codex",
       "model": "gpt-6.2-astra",
-      "date": "2026-11-30",
-      "version": "0.171.0",
       "feature": "connection",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "continue_on",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "deny",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "edit",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "no_ask",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "question",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "restart",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "seti_tool",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "stop_resume",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "update",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "usage",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "allow",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "chat",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "connection",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "continue_on",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "deny",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "edit",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "no_ask",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "question",
+      "outcome": "fail",
+      "reason": "timed out after 180 s waiting for a question (status idle; calls: none; last: said \"\")",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "restart",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "seti_tool",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "stop_resume",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "update",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "usage",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "allow",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "chat",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "connection",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "continue_on",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "deny",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "edit",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "no_ask",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "question",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "restart",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "seti_tool",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "stop_resume",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "update",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "usage",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "allow",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "chat",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "connection",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "continue_on",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "deny",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "edit",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "no_ask",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "question",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "restart",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "seti_tool",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "stop_resume",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "update",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "feature": "usage",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "allow",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "chat",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "connection",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "continue_on",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "deny",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "edit",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "no_ask",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "question",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "restart",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "seti_tool",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "stop_resume",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "update",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "usage",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "allow",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "chat",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "connection",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "continue_on",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "deny",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "edit",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "no_ask",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "question",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "restart",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "seti_tool",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "stop_resume",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "update",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "usage",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
+      "feature": "allow",
       "outcome": "pass",
       "reason": ""
     },
     {
-      "runtime": "codex",
-      "model": "gpt-6.2-astra",
-      "feature": "continue_on",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-astra",
-      "feature": "deny",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-astra",
-      "feature": "edit",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-astra",
-      "feature": "no_ask",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-astra",
-      "date": "2026-11-30",
-      "version": "0.171.0",
-      "feature": "question",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a question (status idle; calls: none; last: said \"The colour picker is open.\")"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-astra",
-      "feature": "restart",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-astra",
-      "feature": "seti_tool",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-astra",
-      "feature": "stop_resume",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a tool call to start or be held (status idle; calls: none; last: said \"Seti blocks foreground waits, so I didn't run `timeout 120 tail -f /dev/null`.\")",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-astra",
-      "feature": "update",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-astra",
-      "feature": "usage",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
-      "feature": "allow",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
       "feature": "chat",
       "outcome": "pass",
       "reason": "",
       "date": "2026-11-30",
-      "version": "0.171.0"
+      "version": "0.71.1"
     },
     {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
-      "date": "2026-11-30",
-      "version": "0.171.0",
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
       "feature": "connection",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "feature": "continue_on",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
+      "feature": "deny",
       "outcome": "pass",
       "reason": ""
     },
     {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
-      "feature": "continue_on",
-      "outcome": "pass",
-      "reason": "",
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
       "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
-      "feature": "deny",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
+      "version": "0.71.1",
       "feature": "edit",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "outcome": "fail",
+      "reason": "timed out after 180 s waiting for the turn to end (status running; held: write_file; calls: write_file; last: write_file started)"
     },
     {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
       "feature": "no_ask",
-      "outcome": "pass",
-      "reason": "",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
       "date": "2026-11-30",
-      "version": "0.171.0"
+      "version": "0.71.1"
     },
     {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
-      "date": "2026-11-30",
-      "version": "0.171.0",
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
       "feature": "question",
       "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a question (status idle; calls: none; last: said \"\")"
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
+      "version": "0.71.1"
     },
     {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
       "feature": "restart",
-      "outcome": "pass",
-      "reason": "",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
       "date": "2026-11-30",
-      "version": "0.171.0"
+      "version": "0.71.1"
     },
     {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
       "feature": "seti_tool",
-      "outcome": "pass",
-      "reason": "",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
       "date": "2026-11-30",
-      "version": "0.171.0"
+      "version": "0.71.1"
     },
     {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
       "feature": "stop_resume",
       "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a tool call to start or be held (status idle; calls: none; last: said \"Seti's house rules prohibit foreground waits, so `timeout 120 tail -f /dev/null` was not run.\")",
+      "reason": "runner error: fetch failed",
       "date": "2026-11-30",
-      "version": "0.171.0"
+      "version": "0.71.1"
     },
     {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
       "feature": "update",
-      "outcome": "pass",
-      "reason": "",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
       "date": "2026-11-30",
-      "version": "0.171.0"
+      "version": "0.71.1"
     },
     {
-      "runtime": "codex",
-      "model": "gpt-6.2-sol",
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
       "feature": "usage",
-      "outcome": "pass",
-      "reason": "",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
       "date": "2026-11-30",
-      "version": "0.171.0"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "allow",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "chat",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "connection",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "continue_on",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "deny",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "edit",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "no_ask",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "question",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "restart",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "seti_tool",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "stop_resume",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "update",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "usage",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "allow",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "chat",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "connection",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "continue_on",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "deny",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "edit",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "no_ask",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "question",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "restart",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "seti_tool",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "stop_resume",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "update",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-pro-preview",
-      "feature": "usage",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "allow",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "chat",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "connection",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "continue_on",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "deny",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "edit",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "no_ask",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "question",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "restart",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "seti_tool",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "stop_resume",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "update",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "usage",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "allow",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "chat",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "connection",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "continue_on",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "deny",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "edit",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "no_ask",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "question",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "restart",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "seti_tool",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "stop_resume",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "update",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
-      "feature": "usage",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "allow",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "chat",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "connection",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "continue_on",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "deny",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "edit",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "no_ask",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "question",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "restart",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "seti_tool",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "stop_resume",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "update",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.8-flash",
-      "feature": "usage",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "allow",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "chat",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "connection",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "continue_on",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "deny",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "edit",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "no_ask",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "question",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "restart",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "seti_tool",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "stop_resume",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "update",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
       "feature": "usage",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "allow",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "chat",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "connection",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "continue_on",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "deny",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "edit",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "no_ask",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "question",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "restart",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "seti_tool",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "stop_resume",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "update",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
       "feature": "usage",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "allow",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "chat",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "connection",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "continue_on",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "deny",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "edit",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "no_ask",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "question",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "restart",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "seti_tool",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "stop_resume",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "update",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
       "feature": "usage",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "allow",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "chat",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "connection",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "continue_on",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "deny",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "edit",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "no_ask",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "question",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "restart",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "seti_tool",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "stop_resume",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "update",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "usage",
-      "outcome": "skip",
-      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
-      "date": "2026-11-29",
+      "outcome": "fail",
+      "reason": "runner error: fetch failed",
+      "date": "2026-11-30",
       "version": "0.71.1"
     }
   ]

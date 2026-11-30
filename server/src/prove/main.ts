@@ -121,6 +121,11 @@ async function main(): Promise<void> {
   const instance = await startInstance({ root: values.root, keep: values.keep, port: Number(values.port ?? 0), keys })
   const echo = testConnection()
   const rows: ProofRow[] = []
+  const interrupted = () => {
+    void instance.close().finally(() => process.exit(1))
+  }
+  process.once('SIGINT', interrupted)
+  process.once('SIGTERM', interrupted)
   try {
     process.stdout.write(`Private Seti at ${instance.origin} (data in ${instance.root})\n`)
     const client = api(instance.origin, instance.token)
