@@ -24,7 +24,7 @@ export type QuickAnswers =
   | { weight: 'light'; kind: 'question'; options: readonly string[] }
 
 /** The most options a question may have and still be answered from its notification. */
-export const QUICK_OPTIONS_MAX = 3
+const QUICK_OPTIONS_MAX = 3
 
 const SERIOUS: QuickAnswers = { weight: 'serious' }
 

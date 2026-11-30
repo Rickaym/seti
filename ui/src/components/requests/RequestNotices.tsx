@@ -16,7 +16,7 @@ import { NOTICE_BUTTON, type Settled } from './NoticeActions'
 import { RequestNoticeCard } from './RequestNoticeCard'
 
 /** How long a notification shows what its answer did before it goes. */
-export const OUTCOME_MS = 2500
+const OUTCOME_MS = 2500
 
 /** A notification answered from here, kept on screen with its outcome after the request went. */
 interface Answered {
