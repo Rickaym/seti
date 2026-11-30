@@ -58,6 +58,7 @@ test('a quiet call on a computer stays connected through 30 s and 3 min in the b
 })
 
 test('a call on a computer keeps hearing the user while Seti is in the background', async ({ page }) => {
+  test.setTimeout(90_000)
   const { rebuilds, seen } = await call(page)
   const before = await botHeard(page)
   await away(page, 30_000)
