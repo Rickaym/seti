@@ -320,3 +320,15 @@ async def test_without_a_token_the_ea_answers_only_health() -> None:
     async with client_for(app, "") as client:
         assert (await client.get("/ice")).status_code == 503
         assert (await client.get("/health")).status_code == 200
+
+
+async def test_call_says_whether_a_call_is_live_and_ends_it() -> None:
+    app = server.create_app(settings(**KEYS), bot=idle_bot)
+    async with client_for(app) as client:
+        assert (await client.get("/call")).json() == {"live": False}
+        peer, _ = await _connect(client, {})
+        assert (await client.get("/call")).json() == {"live": True}
+        assert (await client.delete("/call")).json() == {"live": False, "ended": True}
+        assert (await client.get("/call")).json() == {"live": False}
+        assert (await client.delete("/call")).json() == {"live": False, "ended": False}
+        await peer.close()

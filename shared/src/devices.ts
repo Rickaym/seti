@@ -10,8 +10,8 @@ export const DEVICE_PROOF_TYPE = 'seti-device+jwt'
 export const DEVICE_PROOF_MAX_AGE_S = 60
 export const PAIRING_CODE_TTL_S = 5 * 60
 
-/** What a device may reach; `widget` is the read-only home screen summary. */
-export const DEVICE_SCOPES = ['widget'] as const
+/** What a device may reach: `widget` reads the home screen summary, `call` holds an EA call. */
+export const DEVICE_SCOPES = ['widget', 'call'] as const
 export type DeviceScope = (typeof DEVICE_SCOPES)[number]
 
 export const DEVICE_PLATFORMS = ['android', 'ios', 'other'] as const
