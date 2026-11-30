@@ -1,20 +1,20 @@
-import { modelProof, PROOF_FEATURE_NAMES, type StoredRuntime } from '@seti/shared'
+import { noProvenModel, PROOF_FEATURE_NAMES, type ModelStanding, type StoredRuntime } from '@seti/shared'
 import { ShieldAlert, ShieldCheck, ShieldQuestion, type LucideIcon } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { useModelProof } from '@/hooks/useModelProof'
 import { SettingRow } from './layout'
 
 function standing(proven: boolean, failed: number, names: string): [LucideIcon, string, string] {
   if (proven) {
-    return [ShieldCheck, 'Proven', "Passed every Seti feature against the provider's own API"]
+    return [ShieldCheck, 'Offered', "Passed every Seti check against the provider's own API"]
   }
   if (failed > 0) {
-    return [ShieldAlert, `${String(failed)} failed`, `Failed: ${names}`]
+    return [ShieldAlert, `${String(failed)} failed`, `Not offered. Failed: ${names}`]
   }
-  return [ShieldQuestion, 'Unproven', "Not yet run through every Seti feature against the provider's own API"]
+  return [ShieldQuestion, 'Not run', "Not offered until it passes every Seti check against the provider's own API"]
 }
 
-function ProofLine({ runtime, model }: { runtime: StoredRuntime; model: string }) {
-  const { proven, failed } = modelProof(runtime, model)
+function ProofLine({ model, proven, failed }: ModelStanding) {
   const names = failed.map((feature) => PROOF_FEATURE_NAMES[feature]).join(', ')
   const [Icon, label, hint] = standing(proven, failed.length, names)
   return (
@@ -34,20 +34,34 @@ function ProofLine({ runtime, model }: { runtime: StoredRuntime; model: string }
   )
 }
 
-/** Where each model a runtime offers stands in the model proof (docs/model-proof.md). */
-export function ModelProofRow({ runtime, models }: { runtime: StoredRuntime; models: readonly string[] }) {
-  if (models.length === 0) {
+/** Says a runtime starts no agent while none of its models passed the proof; nothing otherwise. */
+export function NoProvenModelRow({ runtime }: { runtime: StoredRuntime }) {
+  const standings = useModelProof(runtime)
+  if (standings.length === 0 || standings.some((each) => each.proven)) {
+    return null
+  }
+  return (
+    <SettingRow label="Models" stack description={<span data-testid="no-proven-model">{noProvenModel(runtime)}</span>}>
+      {null}
+    </SettingRow>
+  )
+}
+
+/** Where each model a runtime knows stands in the model proof (docs/model-proof.md). */
+export function ModelProofRow({ runtime }: { runtime: StoredRuntime }) {
+  const standings = useModelProof(runtime)
+  if (standings.length === 0) {
     return null
   }
   return (
     <SettingRow
-      label="Proof"
+      label="Checks"
       stack
-      description="Unproven models have not passed every Seti feature against their provider's own API yet."
+      description="Seti offers a model only once it passes every check against its provider's own API."
     >
       <ul className="w-full">
-        {models.map((model) => (
-          <ProofLine key={model} runtime={runtime} model={model} />
+        {standings.map((each) => (
+          <ProofLine key={each.model} {...each} />
         ))}
       </ul>
     </SettingRow>

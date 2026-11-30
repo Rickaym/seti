@@ -207,7 +207,7 @@ const runtimes = settingsSection({
           enabled: 'Codex is offered as a runtime for new agents',
           program: 'The codex program agents start; null for the one Seti installs',
           evaluator_decides: 'Rules decide: an allow rule or the read-only list answers a call without you',
-          default_model: "The model a new Codex agent starts with; null is Codex's own",
+          default_model: 'The model a new Codex agent starts with; null is the first model Seti offers',
           default_effort: "Its reasoning effort; null is Codex's own",
         },
       ),
@@ -220,7 +220,7 @@ const runtimes = settingsSection({
         {
           enabled: 'Gemini CLI is offered as a runtime for new agents',
           evaluator_decides: 'Rules decide: an allow rule or the read-only list answers a call without you',
-          default_model: "The model a new Gemini agent starts with; null is Seti's default",
+          default_model: 'The model a new Gemini agent starts with; null is the first model Seti offers',
         },
       ),
     },

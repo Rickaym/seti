@@ -20,6 +20,7 @@ import {
 } from '@seti/shared'
 import { PROBE_DELAY_MS } from './config.js'
 import { cache } from './redis.js'
+import { loadsSamePlugins, pluginPaths, probePlugins } from './runtimes/claude/probe-plugins.js'
 import { openFolderProbe } from './runtimes/claude/probes.js'
 
 /** The slice of an SDK Query the probe uses, so tests can inject a fake. */
@@ -29,7 +30,11 @@ export interface ProbeSession {
   close: () => void
 }
 
-export type StartProbe = (cwd: string, signal: AbortSignal) => ProbeSession | Promise<ProbeSession>
+export type StartProbe = (
+  cwd: string,
+  signal: AbortSignal,
+  plugins: readonly SdkPluginConfig[],
+) => ProbeSession | Promise<ProbeSession>
 
 export interface ProbeTiming {
   pollMs: number
@@ -127,10 +132,11 @@ function buildSnapshot(
   cwd: string,
   init: SDKControlInitializeResponse,
   servers: McpServerStatus[],
-  timing: { startedAt: number; pendingTimedOut: boolean },
+  timing: { startedAt: number; pendingTimedOut: boolean; plugins: readonly SdkPluginConfig[] },
 ): CapabilitiesSnapshot {
   return {
     cwd,
+    plugins: pluginPaths(timing.plugins),
     probed_at: new Date().toISOString(),
     duration_ms: Date.now() - timing.startedAt,
     pending_timed_out: timing.pendingTimedOut,
@@ -180,10 +186,11 @@ export async function probe(
   cwd: string,
   start: StartProbe,
   timing: ProbeTiming = DEFAULT_TIMING,
+  plugins: readonly SdkPluginConfig[] = [],
 ): Promise<CapabilitiesSnapshot> {
   const startedAt = Date.now()
   const abort = new AbortController()
-  const session = await start(cwd, abort.signal)
+  const session = await start(cwd, abort.signal, plugins)
   try {
     const init = await withTimeout(session.initializationResult(), timing.callTimeoutMs, 'Claude Code to start')
     const status = async () => withTimeout(session.mcpServerStatus(), timing.callTimeoutMs, 'MCP server status')
@@ -193,7 +200,7 @@ export async function probe(
       await sleep(timing.pollMs)
       servers = await status()
     }
-    return buildSnapshot(cwd, init, servers, { startedAt, pendingTimedOut: hasPending(servers) })
+    return buildSnapshot(cwd, init, servers, { startedAt, pendingTimedOut: hasPending(servers), plugins })
   } finally {
     abort.abort()
     session.close()
@@ -219,15 +226,6 @@ export function probeEnv(): Record<string, string> {
   return env
 }
 
-let probePlugins: () => Promise<SdkPluginConfig[]> = async () => Promise.resolve([])
-/** Read before each probe, since starting a probe cannot wait. */
-let loadedPlugins: SdkPluginConfig[] = []
-
-/** Sets the local plugins every probe loads, so Capabilities matches what a new task gets. */
-export function setProbePlugins(provider: () => Promise<SdkPluginConfig[]>): void {
-  probePlugins = provider
-}
-
 let afterProbe: () => void = () => undefined
 
 /** Runs after every probe that finishes, which is when Seti rereads the MCP config. */
@@ -242,7 +240,6 @@ export function setAfterProbe(listener: () => void): void {
 export interface ProbeLaunch {
   settingSources: SettingSource[]
   env?: Record<string, string | undefined>
-  plugins?: SdkPluginConfig[]
   spawnClaudeCodeProcess?: Options['spawnClaudeCodeProcess']
 }
 
@@ -255,13 +252,13 @@ export function setProbeLauncher(launcher: ProbeLauncher): void {
   probeLaunch = launcher
 }
 
-const startSdkProbe: StartProbe = async (cwd, signal) => {
+const startSdkProbe: StartProbe = async (cwd, signal, plugins) => {
   const launch = (await probeLaunch(cwd)) ?? { settingSources: ['user', 'project', 'local'] }
-  const { env = probeEnv(), plugins = loadedPlugins, spawnClaudeCodeProcess, settingSources } = launch
+  const { env = probeEnv(), spawnClaudeCodeProcess, settingSources } = launch
   return openFolderProbe(cwd, idlePrompt(signal), {
     settingSources,
     env,
-    plugins,
+    plugins: [...plugins],
     ...(spawnClaudeCodeProcess === undefined ? {} : { spawnClaudeCodeProcess }),
   })
 }
@@ -284,7 +281,7 @@ export interface CapabilityLookup {
   snapshot: CapabilitiesSnapshot
   /** The snapshot is of the directory asked about, not a stand-in from a nearby one. */
   exact: boolean
-  /** Exact and younger than FRESH_MS; otherwise a probe for the directory is on its way. */
+  /** Exact, under FRESH_MS old and of the current plugins; else a probe is on its way. */
   fresh: boolean
 }
 
@@ -301,13 +298,12 @@ export function createCapabilityCache(start: StartProbe = startSdkProbe, timing:
     if (running) {
       return running
     }
-    const next = probePlugins()
+    const next = probePlugins(cwd)
       .then(async (plugins) => {
-        loadedPlugins = plugins
         if (PROBE_DELAY_MS > 0) {
           await sleep(PROBE_DELAY_MS)
         }
-        return probe(cwd, start, timing)
+        return probe(cwd, start, timing, plugins)
       })
       .then(async (snapshot) => {
         snapshots.set(cwd, snapshot)
@@ -441,7 +437,7 @@ export function createCapabilityCache(start: StartProbe = startSdkProbe, timing:
     lookup: async (cwd: string, nearby: readonly string[]): Promise<CapabilityLookup> => {
       const own = await stored(cwd)
       if (own !== undefined) {
-        const fresh = isFresh(own)
+        const fresh = isFresh(own) && (await loadsSamePlugins(own))
         if (!fresh) {
           revalidate(cwd)
         }

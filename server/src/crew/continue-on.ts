@@ -5,6 +5,7 @@ import { tasks } from '../db.js'
 import { fromDelegate } from '../ea-guard.js'
 import { HttpError } from '../http.js'
 import { appendMessage, type TurnPreface } from '../runner.js'
+import { pickedRuntime } from '../runtime-offers.js'
 import { runsUnsandboxed } from '../runtimes/capabilities.js'
 import { approvalCeilings } from '../store/approval-ceilings.js'
 import { bypass } from '../store/permissions.js'
@@ -31,17 +32,19 @@ const ENDED =
 
 /**
  * Refuses a move to the agent's own runtime, to one that runs only sandboxed while the agent runs
- * unsandboxed, or to one that cannot start an agent on its credential now.
+ * unsandboxed, to a model Seti does not offer, or to one that cannot start an agent on its
+ * credential now.
  */
-export async function refuseMove(task: Task, to: StoredRuntime): Promise<void> {
-  const name = RUNTIME_NAMES[to]
-  if (to === task.runtime) {
+export async function refuseMove(task: Task, to: Move): Promise<void> {
+  const name = RUNTIME_NAMES[to.runtime]
+  if (to.runtime === task.runtime) {
     throw new HttpError(409, `${task.title} already runs on ${name}.`)
   }
-  if (!task.sandbox && !runsUnsandboxed(to)) {
+  if (!task.sandbox && !runsUnsandboxed(to.runtime)) {
     throw new HttpError(409, `${name} runs only in Seti's sandbox; turn the sandbox on for ${task.title} first.`)
   }
-  await requireRuntime(to, task.profile_id)
+  pickedRuntime({ runtime: to.runtime, model: to.model ?? undefined })
+  await requireRuntime(to.runtime, task.profile_id)
 }
 
 /**

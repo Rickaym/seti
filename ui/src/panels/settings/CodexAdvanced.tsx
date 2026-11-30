@@ -1,4 +1,4 @@
-import { CODEX_EFFORTS, CODEX_MODELS, codexModelLabel, type CodexSettingsInput, type CodexStatus } from '@seti/shared'
+import { CODEX_EFFORTS, CODEX_MODELS, type CodexSettingsInput, type CodexStatus } from '@seti/shared'
 import { ChevronRight, Save } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -6,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
+import { useOfferedModels } from '@/hooks/useModelProof'
 import { SettingRow } from './layout'
 
 export interface CodexRowProps {
@@ -56,6 +57,7 @@ function OwnProgramRow({ status, busy, put }: CodexRowProps) {
 
 function DefaultsRow({ status, busy, put }: CodexRowProps) {
   const { default_model: model, default_effort: effort } = status.settings
+  const offered = useOfferedModels('codex')
   return (
     <SettingRow
       label="Defaults"
@@ -70,9 +72,9 @@ function DefaultsRow({ status, busy, put }: CodexRowProps) {
           onChange={(e) => void put({ default_model: pick(CODEX_MODELS, e.target.value) })}
         >
           <NativeSelectOption value={DEFAULT}>Default model</NativeSelectOption>
-          {CODEX_MODELS.map((id) => (
+          {offered.map((id) => (
             <NativeSelectOption key={id} value={id}>
-              {codexModelLabel(id)}
+              {id}
             </NativeSelectOption>
           ))}
         </NativeSelect>

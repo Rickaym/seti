@@ -1,14 +1,16 @@
 import path from 'node:path'
-import type { SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk'
+import type { SdkPluginConfig, SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk'
 import { extraDirs, type Task } from '@seti/shared'
 import type { ProbeLaunch } from '../../capabilities.js'
 import { tasks } from '../../db.js'
 import { sandboxFor } from '../../launch-plan.js'
 import { spawnInSandbox } from '../../launcher.js'
-import { taskPluginConfigs } from '../../plugins.js'
+import { defaultPluginConfigs, taskPluginConfigs } from '../../plugins.js'
 import { sandboxPolicy } from '../../store/sandbox.js'
 
 const within = (dir: string, root: string) => dir === root || dir.startsWith(root + path.sep)
+
+const isWorker = (task: Task, cwd: string) => task.cwd === cwd && task.archived_at === null
 
 const USER_ONLY: ProbeLaunch = { settingSources: ['user'] }
 
@@ -51,7 +53,7 @@ export async function stopTaskProbes(taskId: string): Promise<void> {
   )
 }
 
-/** The probe as the agent's own session starts: inside its sandbox, with its plugins. */
+/** The probe as the agent's own session starts: inside its sandbox. */
 async function inSandbox(task: Task): Promise<ProbeLaunch> {
   try {
     const sandbox = await sandboxFor(task)
@@ -61,7 +63,6 @@ async function inSandbox(task: Task): Promise<ProbeLaunch> {
     return {
       settingSources: ['user', 'project', 'local'],
       env: sandbox.env,
-      plugins: await taskPluginConfigs(task.id),
       spawnClaudeCodeProcess: tracked(task.id, spawnInSandbox(sandbox, task.id)),
     }
   } catch (e) {
@@ -84,10 +85,21 @@ export async function sandboxedProbeLaunch(cwd: string): Promise<ProbeLaunch | n
     return null
   }
   const sandboxed = (await tasks.listAll()).filter((task) => task.sandbox)
-  const worker = sandboxed.find((task) => task.cwd === cwd && task.archived_at === null)
+  const worker = sandboxed.find((task) => isWorker(task, cwd))
   if (worker !== undefined) {
     return inSandbox(worker)
   }
   const reachable = sandboxed.some((task) => [task.cwd, ...extraDirs(task)].some((dir) => within(cwd, dir)))
   return reachable ? USER_ONLY : null
+}
+
+/**
+ * The plugins a directory's probe loads: those of the agent working there, the one whose sandbox
+ * runs the probe first, so its menu lists what its session loads; else what a new task gets.
+ */
+export async function probePluginsFor(cwd: string): Promise<SdkPluginConfig[]> {
+  const workers = (await tasks.listAll()).filter((task) => isWorker(task, cwd))
+  const sandboxOn = (await sandboxPolicy.get()).enabled
+  const owner = (sandboxOn ? workers.find((task) => task.sandbox) : undefined) ?? workers[0]
+  return owner === undefined ? defaultPluginConfigs() : taskPluginConfigs(owner.id)
 }

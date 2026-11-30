@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { evidenceOf, faultOf, HearingWatch, sentPackets, type Evidence, type HearingState } from './hearing'
+import {
+  evidenceOf,
+  faultOf,
+  HearingWatch,
+  sentPackets,
+  watchFreezes,
+  type Evidence,
+  type HearingState,
+} from './hearing'
 
 const report = (stats: object[]) => new Map(stats.map((s, i) => [String(i), s])) as unknown as RTCStatsReport
 
@@ -9,12 +17,13 @@ class FakePeer {
   packets = 0
   energy = 0
   sending = true
-  sound = true
+  /** Speech, the noise floor of a quiet room's open microphone, or a silenced one's exact zeros. */
+  sound: 'speech' | 'quiet' | 'zeros' = 'speech'
 
   advance(): void {
     if (this.sending) {
       this.packets += 25
-      this.energy += this.sound ? 1e-5 : 0
+      this.energy += { speech: 1e-5, quiet: 1e-12, zeros: 0 }[this.sound]
     }
   }
 
@@ -44,7 +53,7 @@ function rig({ reopens = true }: { reopens?: boolean } = {}) {
       calls.reopen += 1
       if (reopens) {
         mic = track('live')
-        peer.sound = true
+        peer.sound = 'speech'
         peer.sending = true
       }
       return Promise.resolve(reopens)
@@ -116,6 +125,7 @@ describe('faultOf', () => {
     expect(faultOf(look({}), look({ mic: 'muted', packets: 150 }), true)).toBe('mic')
     expect(faultOf(look({}), look({ packets: 100, energy: 2 }), true)).toBe('path')
     expect(faultOf(look({}), look({ packets: 150, energy: 1 }), true)).toBe('silent')
+    expect(faultOf(look({}), look({ packets: 150, energy: 1 + 1e-12 }), true)).toBeNull()
   })
 
   it('waits on a path that is connecting or only just disconnected, and on a muted call', () => {
@@ -146,30 +156,58 @@ describe('HearingWatch', () => {
     call.setMic(track('ended'))
     call.setVisible(true)
     await vi.advanceTimersByTimeAsync(600)
-    expect(call.calls.reopen).toBe(1)
-    expect(call.states).toEqual(['recovering'])
+    expect(call.calls).toEqual({ reopen: 1, rebuild: 0 })
     await vi.advanceTimersByTimeAsync(4000)
-    expect(call.states).toEqual(['recovering', 'heard'])
+    expect(call.states).toEqual([])
     call.stop()
   })
 
-  it('reopens a live microphone that sends only digital silence after the return', async () => {
+  it('quietly reopens a live microphone that sends exact zeros after the page was frozen', async () => {
     const call = rig()
     call.setVisible(false)
+    call.watch.froze()
     await vi.advanceTimersByTimeAsync(60_000)
-    call.peer.sound = false
+    call.peer.sound = 'zeros'
     call.setVisible(true)
     await vi.advanceTimersByTimeAsync(2500)
-    expect(call.calls.reopen).toBe(1)
+    expect(call.calls).toEqual({ reopen: 1, rebuild: 0 })
     await vi.advanceTimersByTimeAsync(4000)
-    expect(call.states).toEqual(['recovering', 'heard'])
+    expect(call.states).toEqual([])
     call.stop()
   })
+
+  it('reopens the silent microphone of a frozen page once, and never rebuilds for silence', async () => {
+    const call = rig({ reopens: false })
+    call.setVisible(false)
+    call.watch.froze()
+    call.peer.sound = 'zeros'
+    await vi.advanceTimersByTimeAsync(60_000)
+    call.setVisible(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(call.calls).toEqual({ reopen: 1, rebuild: 0 })
+    expect(call.states).toEqual([])
+    call.stop()
+  })
+
+  for (const sound of ['quiet', 'zeros'] as const) {
+    it(`leaves a ${sound} call alone after a hidden but unfrozen page comes back`, async () => {
+      const call = rig()
+      await vi.advanceTimersByTimeAsync(2000)
+      call.setVisible(false)
+      call.peer.sound = sound
+      await vi.advanceTimersByTimeAsync(180_000)
+      call.setVisible(true)
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(call.calls).toEqual({ reopen: 0, rebuild: 0 })
+      expect(call.states).toEqual([])
+      call.stop()
+    })
+  }
 
   it('leaves a quiet microphone alone while the page was never hidden', async () => {
     const call = rig()
     await vi.advanceTimersByTimeAsync(2000)
-    call.peer.sound = false
+    call.peer.sound = 'zeros'
     await vi.advanceTimersByTimeAsync(30_000)
     expect(call.states).toEqual([])
     expect(call.calls).toEqual({ reopen: 0, rebuild: 0 })
@@ -243,5 +281,38 @@ describe('HearingWatch', () => {
     await vi.advanceTimersByTimeAsync(6000)
     expect(call.calls.rebuild).toBe(1)
     call.stop()
+  })
+})
+
+describe('watchFreezes', () => {
+  it('counts a late worker tick or a resume as a freeze, not a throttled one-second tick', () => {
+    let tick: () => void = () => undefined
+    let now = 0
+    let froze = 0
+    const page = new EventTarget()
+    const stop = watchFreezes(
+      () => {
+        froze += 1
+      },
+      (next) => {
+        tick = next
+        return () => undefined
+      },
+      () => now,
+      page,
+    )
+    for (let i = 0; i < 300; i += 1) {
+      now += 1000
+      tick()
+    }
+    expect(froze).toBe(0)
+    now += 30_000
+    tick()
+    expect(froze).toBe(1)
+    page.dispatchEvent(new Event('resume'))
+    expect(froze).toBe(2)
+    stop()
+    page.dispatchEvent(new Event('resume'))
+    expect(froze).toBe(2)
   })
 })
