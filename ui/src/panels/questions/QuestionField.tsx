@@ -6,6 +6,8 @@ import { Markdown } from '@/components/Markdown'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { useSeenCard } from '@/hooks/useSeenCard'
+import { questionCardKey } from '@/lib/request-notices'
 import { cn } from '@/lib/utils'
 import {
   asksForSecret,
@@ -142,8 +144,9 @@ export function QuestionField({ question, draft, onDraft, onDismiss }: FieldProp
   const choice = question.multi ? MultiChoice : SingleChoice
   const Control = question.kind === 'yes_no' ? YesNo : choice
   const heading = useId()
+  const seen = useSeenCard<HTMLElement>(questionCardKey(question.id))
   return (
-    <section aria-labelledby={heading} data-question-id={question.id} className="space-y-2 py-3">
+    <section ref={seen} aria-labelledby={heading} data-question-id={question.id} className="space-y-2 py-3">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 space-y-1">
           <h3 id={heading} className="text-xs font-semibold text-muted-foreground">

@@ -251,6 +251,7 @@ export const Composer = memo(function ComposerView({
   return (
     <div
       ref={box}
+      data-composer
       className="agent-focus @container/composer shrink-0 space-y-1 border-t border-border p-3 max-md:px-2 max-md:py-1 in-data-agent-frame:p-2"
     >
       <SettingCommandCard command={setting} dialog={settingDialog} />

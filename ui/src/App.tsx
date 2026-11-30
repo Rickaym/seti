@@ -16,6 +16,7 @@ import { ModAskToasts } from '@/components/mods/ModAskToasts'
 import { CommandPalette } from '@/components/palette/CommandPalette'
 import { openPalette } from '@/components/palette/palette-store'
 import { useCommands } from '@/components/palette/useCommands'
+import { RequestNotices } from '@/components/requests/RequestNotices'
 import { ShortcutGuideSheet } from '@/components/shortcuts/ShortcutGuide'
 import { chordLabel, CHORDS, sectionChord, useChords } from '@/components/shortcuts/chords'
 import { openGuide } from '@/components/shortcuts/guide-store'
@@ -311,6 +312,7 @@ export function App() {
         </main>
         <TeamChatPanel overlay={chatOverLayout} />
       </div>
+      <RequestNotices route={route} narrow={narrow} />
       <StatusBar />
       <CommandPalette route={route} />
       <WorkspaceCommands />
