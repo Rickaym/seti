@@ -104,11 +104,10 @@ export async function pairApp(stack: Stack, origin: string): Promise<void> {
   }
 }
 
-export const topActivity = () =>
-  /topResumedActivity=\S+ \S+ (\S+)/.exec(shell('dumpsys', 'activity', 'activities'))?.[1] ?? ''
+const topActivity = () => /topResumedActivity=\S+ \S+ (\S+)/.exec(shell('dumpsys', 'activity', 'activities'))?.[1] ?? ''
 
 /** Every text and description on screen, for errors and the timeline. */
-export function screenTexts(): string[] {
+function screenTexts(): string[] {
   shell('uiautomator', 'dump', UI_DUMP)
   return [...shell('cat', UI_DUMP).matchAll(/(?:text|content-desc)="([^"]+)"/g)].map((found) => found[1] ?? '')
 }

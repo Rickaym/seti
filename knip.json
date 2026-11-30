@@ -38,5 +38,5 @@
       "ignore": ["template/**"]
     }
   },
-  "ignoreBinaries": ["nvm", "uv", "openssl"]
+  "ignoreBinaries": ["nvm", "uv", "openssl", "openbox"]
 }

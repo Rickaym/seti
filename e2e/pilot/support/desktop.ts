@@ -58,8 +58,6 @@ export interface Call {
 
 const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 
-export const statusOf = (page: Page) => eaItem(page).getByTestId('ea-bar-status')
-
 const DEVTOOLS = /DevTools listening on (ws:\/\/\S+)/
 
 /** Chrome as a user runs it, without Playwright's flags that keep background tabs awake. */
@@ -117,7 +115,7 @@ function startWindowManager(): void {
   process.once('exit', () => windowManager?.kill())
 }
 
-export async function openBrowser(stack: Stack, wav: string): Promise<Opened> {
+async function openBrowser(stack: Stack, wav: string): Promise<Opened> {
   startWindowManager()
   const { chrome, endpoint } = await launchChrome(wav, path.join(path.dirname(wav), 'chrome-profile'))
   const options: Record<string, unknown> = { noDefaults: true }
