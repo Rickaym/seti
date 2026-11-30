@@ -627,8 +627,9 @@ and only you change that.
    The agent holds a placeholder; the egress proxy puts the key on requests to OpenAI's API only.
 3. On the start page, pick a Codex model in the Model selector beside the message box, and an
    effort if you want one, then start the agent. The selector lists Codex models only while the
-   status reads Ready. A model marked unproven has not yet passed every Seti feature against
-   OpenAI's own API; the Codex card's Proof row says which features failed, if any
+   status reads Ready, and only the models that passed Seti's checks against OpenAI's own API.
+   Until one has, Codex starts no agent: the Codex card and the start page say so, and the
+   card's Checks row shows where each model stands and which features failed
    ([model proof](model-proof.md)).
 
 When an upgrade moves the pinned version, Seti installs the new one at its start and removes the
@@ -714,10 +715,10 @@ only you change that.
 3. In Settings, Runtimes, turn Gemini on. Seti downloads the Gemini CLI version it is built for
    into `~/.seti/gemini/<version>/`, checks the package's sha512 and the bundle's sha256 first
    (RT-11), and the status reads Ready once the key is there. Turning Gemini off removes the copy.
-4. On the start page, pick a Gemini model in the Model selector. A model reads "(unproven)"
-   until it has passed every Seti feature against Google's own API; the Gemini card's Proof row
-   says which features failed, if any ([model proof](model-proof.md)). The Gemini card sets the
-   model new Gemini agents start with.
+4. On the start page, pick a Gemini model in the Model selector. It lists only the models that
+   passed Seti's checks against Google's own API; until one has, Gemini starts no agent, and the
+   Gemini card's Checks row shows where each model stands and which features failed
+   ([model proof](model-proof.md)). The Gemini card sets the model new Gemini agents start with.
 
 A Gemini agent runs only in the sandbox, and Seti's rules answer its calls as they answer a Codex
 agent's, with Rules decide in the Gemini card. Gemini CLI itself runs a few read-only commands,

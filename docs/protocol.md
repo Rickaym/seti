@@ -221,14 +221,22 @@ between two steps; an interrupt; a hook at subagent start.
   audited as `task.runtime_changed` with the runtimes, the model and who moved it.
 - RT-16: A runtime that runs some calls without asking, before the control room's gate sees them,
   MUST say so where the user turns it on and under the start box when it is picked: which calls,
-  and that the sandbox is what limits them. A model the control room offers MUST read
-  "(unproven)" in every list until a run against the provider's own API has passed each feature
-  of the model proof through the control room (chat, edit, allow, deny, the runtime's no-ask
-  mode, question, control-room tool, connection, stop and resume, update, restart, Continue on and
+  and that the sandbox is what limits them. The control room MUST offer a model for new agents
+  only once it is proven: a run against the provider's own API has passed each feature of the
+  model proof through the control room (chat, edit, allow, deny, the runtime's no-ask mode,
+  question, control-room tool, connection, stop and resume, update, restart, Continue on and
   usage), or the feature does not apply: to its runtime, or Continue on while one runtime is set
   up. The results are tracked with the code, one row per runtime, model and feature with its
-  outcome, reason, date and runtime version, and the mark is computed from them; a model with a
-  failed feature names the failed features where its runtime's settings list its models.
+  outcome, reason, date and runtime version, and one function decides from them what is offered,
+  for every list, picker and default the user, the EA or an agent sees. The server MUST refuse a
+  start, a role's model, a second opinion, a move (RT-15) or a default model on a model that is
+  not offered, with a plain reason. A runtime with no proven model starts no agent; where the user
+  turns it on and where it would be picked it says that no model has passed the checks yet and
+  that `pnpm prove --runtime <runtime>` records them, and its settings list each model it knows
+  with its standing and failed features. An agent already on a model no longer offered keeps
+  running on it and its settings say, without alarm, that the model is not offered for new
+  agents; a stored default model no longer offered falls back to the runtime's first offered
+  model, or none, audited once.
 
 ### 3.6 What an agent is given
 

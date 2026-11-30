@@ -53,6 +53,7 @@ function instanceEnv(root: string, database: string, port: number): NodeJS.Proce
     SETI_EA_URL: 'http://127.0.0.1:1',
     SETI_WEATHER_URL: 'off',
     SETI_DEV_CREDENTIALS_DIR: path.join(root, 'credentials'),
+    SETI_PROVING: '1',
     NODE_ENV: 'development',
   }
 }

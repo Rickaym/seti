@@ -54,16 +54,22 @@ export type ProofRow = z.infer<typeof proofRow>
 
 export const proofFile = z.strictObject({ rows: z.array(proofRow) })
 
-const TRACKED: readonly ProofRow[] = proofFile.parse(tracked).rows
+/** The proof rows tracked with the code, which a server reads unless a test names its own. */
+export const TRACKED_PROOF: readonly ProofRow[] = proofFile.parse(tracked).rows
 
 /** Where a model stands: proven once every feature passed or does not apply, and what failed. */
-interface ModelProof {
+export interface ModelStanding {
+  model: string
   proven: boolean
   failed: ProofFeature[]
 }
 
-/** A model's standing in the proof rows, the tracked file's by default. */
-export function modelProof(runtime: StoredRuntime, model: string, rows: readonly ProofRow[] = TRACKED): ModelProof {
+/** A model's standing in the proof rows. */
+export function modelProof(
+  runtime: StoredRuntime,
+  model: string,
+  rows: readonly ProofRow[],
+): Omit<ModelStanding, 'model'> {
   const own = rows.filter((row) => row.runtime === runtime && row.model === model)
   const outcome = (feature: ProofFeature) => own.find((row) => row.feature === feature)?.outcome
   return {
@@ -72,6 +78,10 @@ export function modelProof(runtime: StoredRuntime, model: string, rows: readonly
   }
 }
 
-/** A model as lists show it: marked "(unproven)" until the proof shows it working (RT-16). */
-export const provenLabel = (runtime: StoredRuntime, model: string, label: string): string =>
-  modelProof(runtime, model).proven ? label : `${label} (unproven)`
+/** Whether Seti offers a model for new agents: only once the proof shows it working (RT-16). */
+export const modelOffered = (runtime: StoredRuntime, model: string, rows: readonly ProofRow[]): boolean =>
+  modelProof(runtime, model, rows).proven
+
+/** The rows of a model that passed every feature, as a test's own proof file declares it proven. */
+export const passingRows = (runtime: StoredRuntime, model: string): ProofRow[] =>
+  PROOF_FEATURES.map((feature) => ({ runtime, model, feature, outcome: 'pass', reason: '', date: '', version: '' }))

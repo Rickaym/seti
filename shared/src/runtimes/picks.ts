@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { provenLabel } from './proof.js'
-import { CODEX_EFFORTS, CODEX_MODELS, codexModelLabel, GEMINI_MODELS, geminiModelLabel } from './settings.js'
+import { modelOffered, type ProofRow } from './proof.js'
+import { CODEX_EFFORTS, CODEX_MODELS, GEMINI_MODELS } from './settings.js'
 import { STORED_RUNTIMES, type StoredRuntime } from './stored.js'
 
 /** Each runtime as people call it. */
@@ -49,7 +49,7 @@ const DEFAULT_MODEL = 'default'
 
 const aliasModel = (id: string): OfferedModel => ({
   id,
-  label: provenLabel('claude', id, `${id.charAt(0).toUpperCase()}${id.slice(1)}`),
+  label: `${id.charAt(0).toUpperCase()}${id.slice(1)}`,
   efforts: [],
 })
 
@@ -64,26 +64,36 @@ export function claudeOffer(reported: readonly ReportedModel[] | null): RuntimeO
       .filter((model) => model.value !== DEFAULT_MODEL)
       .map((model) => ({
         id: model.value,
-        label: provenLabel('claude', model.value, model.display_name),
+        label: model.display_name,
         efforts: model.efforts ?? [],
       })),
     default_efforts: reported.find((model) => model.value === DEFAULT_MODEL)?.efforts ?? [],
   }
 }
 
-/** Codex's offer: the models Seti proves it with, each with every effort. */
+/** Codex's models, each with every effort, before the proof decides which Seti offers. */
 export const codexOffer = (): RuntimeOffer => ({
   runtime: 'codex',
-  models: CODEX_MODELS.map((id) => ({ id, label: codexModelLabel(id), efforts: [...CODEX_EFFORTS] })),
+  models: CODEX_MODELS.map((id) => ({ id, label: id, efforts: [...CODEX_EFFORTS] })),
   default_efforts: [...CODEX_EFFORTS],
 })
 
-/** Gemini CLI's offer: its models by explicit id; Seti sets no effort on them. */
+/** Gemini CLI's models by explicit id, with no effort, before the proof decides which Seti offers. */
 export const geminiOffer = (): RuntimeOffer => ({
   runtime: 'gemini',
-  models: GEMINI_MODELS.map((id) => ({ id, label: geminiModelLabel(id), efforts: [] })),
+  models: GEMINI_MODELS.map((id) => ({ id, label: id, efforts: [] })),
   default_efforts: [],
 })
+
+/** A runtime's offer cut to the models that passed the proof, the only ones a new agent may pick. */
+export const provenOffer = (offer: RuntimeOffer, rows: readonly ProofRow[]): RuntimeOffer => ({
+  ...offer,
+  models: offer.models.filter((model) => modelOffered(offer.runtime, model.id, rows)),
+})
+
+/** What Seti says where a runtime with no proven model would be turned on or picked. */
+export const noProvenModel = (runtime: StoredRuntime): string =>
+  `No ${RUNTIME_NAMES[runtime]} model has passed Seti's checks yet; pnpm prove --runtime ${runtime} records it.`
 
 /** The runtimes that offer a model, in the order they are offered. */
 export const runtimesOfModel = (model: string, offers: readonly RuntimeOffer[]): StoredRuntime[] =>

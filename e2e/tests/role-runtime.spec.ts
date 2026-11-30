@@ -1,4 +1,4 @@
-import { provenLabel, type ContextPack, type ContextPackSummary, type Task } from '@seti/shared'
+import type { ContextPack, ContextPackSummary, Task } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { newRole, openRole, removePacks, roleNow } from './support/roles.js'
@@ -16,7 +16,7 @@ test('a role takes a model, which agents started in it run on, and goes back to 
   made.push(role)
   const picker = await openRole(page, role.name)
   await expect(picker).toHaveValue('')
-  await picker.selectOption({ label: provenLabel('claude', 'opus', 'Opus') })
+  await picker.selectOption({ label: 'Opus' })
   await expect.poll(async () => (await roleNow(request, role.id)).model).toBe('opus')
   expect((await roleNow(request, role.id)).runtime).toBe('claude')
   await page.reload()

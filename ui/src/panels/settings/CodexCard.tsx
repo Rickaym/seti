@@ -1,4 +1,4 @@
-import { CODEX_MODELS, type CodexSettingsInput, type CodexStatus } from '@seti/shared'
+import { type CodexSettingsInput, type CodexStatus } from '@seti/shared'
 import { Scale, TerminalSquare } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -7,7 +7,7 @@ import { ToggleButton } from '@/components/ToggleButton'
 import { useInstallPoll } from '@/hooks/useInstallPoll'
 import { refreshRuntimes, useRuntimes } from '@/hooks/useRuntimes'
 import { CodexAdvanced, type CodexRowProps } from './CodexAdvanced'
-import { ModelProofRow } from './ModelProofRow'
+import { ModelProofRow, NoProvenModelRow } from './ModelProofRow'
 import { InstallRow, KeyRow, StateWord, type RuntimeWords } from './RuntimeParts'
 import { SettingRow, SettingsCard } from './layout'
 
@@ -51,6 +51,7 @@ function CodexForm({ status }: { status: CodexStatus }) {
           }
         />
       </SettingRow>
+      <NoProvenModelRow runtime="codex" />
       <InstallRow status={status} words={WORDS} busy={busy} retry={retry} />
       {enabled && <KeyRow status={status} words={WORDS} />}
       <SettingRow
@@ -67,7 +68,7 @@ function CodexForm({ status }: { status: CodexStatus }) {
           hint={rulesDecide ? 'Ask me about every Codex call again' : 'Let allow rules answer Codex calls'}
         />
       </SettingRow>
-      <ModelProofRow runtime="codex" models={CODEX_MODELS} />
+      <ModelProofRow runtime="codex" />
       <CodexAdvanced {...rows} />
     </SettingsCard>
   )

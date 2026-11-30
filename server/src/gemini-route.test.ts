@@ -1,10 +1,4 @@
-import {
-  DEFAULT_PROFILE_ID,
-  GEMINI_SETTINGS_DEFAULTS,
-  geminiModelLabel,
-  type GeminiStatus,
-  type RuntimesStatus,
-} from '@seti/shared'
+import { DEFAULT_PROFILE_ID, GEMINI_SETTINGS_DEFAULTS, type GeminiStatus, type RuntimesStatus } from '@seti/shared'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
@@ -70,7 +64,7 @@ describe('the Gemini runtime in Settings', () => {
     expect((await runtimes()).offers.map((offer) => offer.runtime)).not.toContain('gemini')
   })
 
-  it('installs on enable, waits for a key, then offers its models marked by the proof', async () => {
+  it('installs on enable, waits for a key, then offers the models that passed the proof', async () => {
     expect((await call('PUT', '', { enabled: true })).status).toBe(200)
     await installGemini('user')
     expect(vi.mocked(fetchGemini)).toHaveBeenCalled()
@@ -82,10 +76,7 @@ describe('the Gemini runtime in Settings', () => {
     })
     expect(await status()).toMatchObject({ state: 'ready', keyed: [DEFAULT_PROFILE_ID] })
     const offer = (await runtimes()).offers.find((each) => each.runtime === 'gemini')
-    expect(offer?.models.find((model) => model.id === 'gemini-3.8-flash')?.label).toBe(
-      geminiModelLabel('gemini-3.8-flash'),
-    )
-    expect(offer?.models.find((model) => model.id === 'gemini-4-carbon')?.label).toBe('gemini-4-carbon (unproven)')
+    expect(offer?.models.find((model) => model.id === 'gemini-4-carbon')?.label).toBe('gemini-4-carbon')
     const recorded = await auditEvents.latest('system.runtime_changed')
     expect(recorded?.detail).toMatchObject({ runtime: 'gemini', changed: ['enabled'] })
   })
