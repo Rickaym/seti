@@ -113,6 +113,19 @@ export async function fakeEa(page: Page): Promise<{ offers: Request[]; endSessio
   }
 }
 
+/** The microphone audio the fake bot has received so far: packets and total energy. */
+export async function botHeard(page: Page): Promise<{ packets: number; energy: number }> {
+  return page.evaluate(async () => {
+    const stats = (await (window as FakeWindow).fakeEa?.pc?.getStats()) ?? new Map()
+    for (const stat of stats.values() as IterableIterator<Record<string, unknown>>) {
+      if (stat.type === 'inbound-rtp' && stat.kind === 'audio') {
+        return { packets: Number(stat.packetsReceived ?? 0), energy: Number(stat.totalAudioEnergy ?? 0) }
+      }
+    }
+    return { packets: 0, energy: 0 }
+  })
+}
+
 /** Closes the fake bot's peer connection, as the EA does when a call's path or session ends. */
 export async function botDrops(page: Page): Promise<void> {
   await page.evaluate(() => {

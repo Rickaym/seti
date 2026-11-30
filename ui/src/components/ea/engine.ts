@@ -13,7 +13,7 @@ import { listen } from './call-events'
 import { QualityMeter } from './call-quality'
 import type { CallHandlers, LiveCall } from './call-store'
 import { inputKind } from './device-kind'
-import { evidenceOf, HearingWatch, type HearingDeps } from './hearing'
+import { evidenceOf, HearingWatch, watchFreezes, type HearingDeps } from './hearing'
 import { responseError } from './ice'
 import { LinkMonitor } from './link-monitor'
 import { describeBotError } from './media'
@@ -353,7 +353,12 @@ export function createCall(
       await client.connect({ webrtcRequestParams: { endpoint: OFFER_PATH, requestData } })
       if (!stopping) {
         stopWatching = watchDevices(navigator.mediaDevices, rerouter.devicesChanged)
-        stopEars = ears.start()
+        const stopLooks = ears.start()
+        const stopFreezes = watchFreezes(ears.froze)
+        stopEars = () => {
+          stopLooks()
+          stopFreezes()
+        }
       }
     },
     stop: async () => {
