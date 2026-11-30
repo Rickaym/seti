@@ -13,11 +13,13 @@ import sys
 import threading
 import time
 import wave
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
 import grpc
 import numpy as np
+from google.protobuf import empty_pb2
 from grpc_tools import protoc
 from speech import cache_root, dbfs, from_pcm16, to_pcm16
 
@@ -28,7 +30,7 @@ PROTO = Path(os.environ.get("ANDROID_HOME", Path.home() / "android-sdk")) / "emu
 
 
 def stubs() -> tuple[Any, Any]:
-    out = cache_root() / "emulator-grpc"
+    out = cache_root() / f"emulator-grpc-{version('grpcio-tools')}"
     out.mkdir(parents=True, exist_ok=True)
     if not (out / "emulator_controller_pb2_grpc.py").is_file():
         include = Path(protoc.__file__).parent / "_proto"
@@ -126,6 +128,8 @@ def main() -> None:
     pb, pb_grpc = stubs()
     log = Log(events)
     stub = pb_grpc.EmulatorControllerStub(grpc.insecure_channel(target))
+    stub.setMicrophoneState(pb.MicrophoneState(realAudioEnabled=True))
+    log.add("mic-state", real=bool(stub.getMicrophoneState(empty_pb2.Empty()).realAudioEnabled))
     mic = Microphone(pb, log)
     threading.Thread(target=inject, args=(stub, mic, log), daemon=True).start()
     threading.Thread(target=listen, args=(stub, pb, log), daemon=True).start()

@@ -1,7 +1,8 @@
 """Runs the real EA for the call pilot, with local speech services and a switch to drop its UDP.
 
 Usage: uv run --project ea python ea/pilot/pilot_ea.py
-Reads PILOT_FAKE_PORT and PILOT_EVENTS, plus the EA's own settings (EA_PORT, SETI_API, ...).
+Reads PILOT_FAKE_PORT, PILOT_EVENTS and optionally PILOT_ICE_ADDRESS, plus the EA's own settings
+(EA_PORT, SETI_API, ...).
 """
 
 import asyncio
@@ -95,8 +96,12 @@ def patch_services(fake: str) -> None:
     tts.__init__ = tts_local
 
 
-def patch_sessions(held: Held, log: EventLog) -> None:
-    """Keeps the session list for /pilot/end and logs each offer and session the EA takes."""
+def patch_sessions(held: Held, log: EventLog, advertise: str) -> None:
+    """Keeps the session list for /pilot/end and logs each offer and session the EA takes.
+
+    With `advertise`, the answer names that address for the EA's loopback candidates, as an
+    emulator reaches this host's loopback at 10.0.2.2.
+    """
     sessions: Any = ea_server.Sessions
     offer = sessions.offer
     start = sessions._start
@@ -111,6 +116,8 @@ def patch_sessions(held: Held, log: EventLog) -> None:
             log.add("ea-offer", pc_id=request.pc_id, renegotiating=again, refused=getattr(e, "status", 500))
             raise
         log.add("ea-offer", pc_id=request.pc_id, renegotiating=again, refused=None)
+        if advertise:
+            answer = {**answer, "sdp": answer["sdp"].replace(" 127.0.0.1 ", f" {advertise} ")}
         return answer
 
     async def remembered(self: Any, connection: Any, call: Any) -> None:
@@ -149,7 +156,7 @@ def main() -> None:
     held = Held()
     patch_udp(udp)
     patch_services(f"ws://127.0.0.1:{port}")
-    patch_sessions(held, log)
+    patch_sessions(held, log, os.environ.get("PILOT_ICE_ADDRESS", ""))
     serve_fakes(port, log, held, udp)
     print(f"pilot speech services listening on 127.0.0.1:{port}", flush=True)
     ea_main.main()

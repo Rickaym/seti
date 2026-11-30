@@ -39,7 +39,12 @@ export async function tapText(match: RegExp, timeoutMs = 20_000): Promise<boolea
   while (Date.now() < until) {
     shell('uiautomator', 'dump', UI_DUMP)
     const xml = shell('cat', UI_DUMP)
-    for (const node of xml.match(NODE) ?? []) {
+    const nodes = xml.match(NODE) ?? []
+    if (!match.test('Wait') && nodes.some((node) => node.includes("isn't responding"))) {
+      await tapText(/^Wait$/, 5000)
+      continue
+    }
+    for (const node of nodes) {
       const label = /(?:text|content-desc)="([^"]*)"/g
       const labels = [...node.matchAll(label)].map((found) => found[1] ?? '')
       const box = BOUNDS.exec(node)
@@ -77,14 +82,35 @@ export function installApp(apk: string): void {
 export async function pairApp(stack: Stack, origin: string): Promise<void> {
   const answer = await fetch(`${stack.origin}/api/devices/pairing`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${stack.userToken}`, host: new URL(origin).host },
+    headers: { authorization: `Bearer ${stack.userToken}`, 'content-type': 'application/json' },
+    body: '{}',
   })
-  const { data } = (await answer.json()) as { data: { code: string } }
-  const link = `${origin}/pair#code=${data.code}`
-  shell('am', 'start', '-a', 'android.intent.action.VIEW', '-d', `'${link}'`, APP_ID)
-  if (!(await tapText(/^Pair$/))) {
-    throw new Error('the app showed no Pair button for the pairing link')
+  const body = await answer.text()
+  if (!answer.ok) {
+    throw new Error(`Seti refused a pairing code: ${String(answer.status)} ${body}`)
   }
+  const { data } = JSON.parse(body) as { data: { code: string } }
+  const link = `${origin}/pair#code=${data.code}`
+  shell('am', 'start', '-a', 'android.intent.action.VIEW', '-d', `'${link}'`, '-n', `${APP_ID}/.MainActivity`)
+  if (!(await tapText(/^Pair$/))) {
+    throw new Error(`the app showed no Pair button: ${screenTexts().join(' | ')}`)
+  }
+  const until = Date.now() + 30_000
+  while (topActivity().includes(`${APP_ID}/`)) {
+    if (Date.now() > until) {
+      throw new Error(`the app did not open Seti after pairing: ${screenTexts().join(' | ')}`)
+    }
+    await delay(1000)
+  }
+}
+
+export const topActivity = () =>
+  /topResumedActivity=\S+ \S+ (\S+)/.exec(shell('dumpsys', 'activity', 'activities'))?.[1] ?? ''
+
+/** Every text and description on screen, for errors and the timeline. */
+export function screenTexts(): string[] {
+  shell('uiautomator', 'dump', UI_DUMP)
+  return [...shell('cat', UI_DUMP).matchAll(/(?:text|content-desc)="([^"]+)"/g)].map((found) => found[1] ?? '')
 }
 
 /** Opens the app as its launcher icon does. */
@@ -95,8 +121,21 @@ export function openApp(): void {
 /** Attaches to the Seti page in Chrome over its DevTools socket, signed in with the local token. */
 export async function attachSeti(stack: Stack, origin: string): Promise<{ browser: Browser; page: Page }> {
   adb('forward', `tcp:${String(DEVTOOLS_PORT)}`, 'localabstract:chrome_devtools_remote')
+  const devtools = `http://127.0.0.1:${String(DEVTOOLS_PORT)}`
+  const ready = Date.now() + 60_000
+  while (
+    !(await fetch(`${devtools}/json/version`).then(
+      (answer) => answer.ok,
+      () => false,
+    ))
+  ) {
+    if (Date.now() > ready) {
+      throw new Error('Chrome on the device opened no DevTools socket')
+    }
+    await delay(1000)
+  }
   const options: Record<string, unknown> = { noDefaults: true }
-  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${String(DEVTOOLS_PORT)}`, options)
+  const browser = await chromium.connectOverCDP(devtools, options)
   const context = browser.contexts()[0]
   if (context === undefined) {
     throw new Error('Chrome on the device has no context')

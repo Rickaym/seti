@@ -116,6 +116,7 @@ function eaEnv(root: string, ports: Ports, eaToken: string): NodeJS.ProcessEnv {
     EA_PORT: String(ports.ea),
     PILOT_FAKE_PORT: String(ports.fakes),
     PILOT_EVENTS: path.join(root, 'ea-events.jsonl'),
+    PILOT_ICE_ADDRESS: process.env.SETI_PILOT_ICE_ADDRESS ?? '',
     DEEPGRAM_API_KEY: 'pilot-local',
     ELEVENLABS_API_KEY: 'pilot-local',
     EA_LLM_BASE_URL: `http://127.0.0.1:${String(ports.fakes)}/v1`,

@@ -81,6 +81,11 @@ async function startPhoneCall(stack: Stack, origin: string, name: string): Promi
   }
   await page.getByRole('main').getByRole('button', { name: 'Call', exact: true }).click({ timeout: 60_000 })
   timeline.mark('call-pressed')
+  for (const prompt of ['site', 'app']) {
+    if (await tapText(/^(Allow|While using the app)$/, 8000)) {
+      timeline.mark('allowed', { prompt })
+    }
+  }
   await expect.poll(() => timeline.samples().at(-1)?.status, { timeout: 60_000 }).toBe('Listening')
   return { stack, origin, browser, page, timeline, mic, say, state }
 }

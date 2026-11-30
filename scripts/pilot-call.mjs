@@ -15,6 +15,8 @@ and text to speech, and checks each scenario from evidence. Results go to
 `
 
 const REPO = path.join(import.meta.dirname, '..')
+// eslint-disable-next-line sonarjs/no-hardcoded-ip -- the Android emulator's fixed alias for this host
+const EMULATOR_HOST = '10.0.2.2'
 const { values } = parseArgs({
   options: {
     target: { type: 'string', default: 'desktop' },
@@ -52,6 +54,10 @@ if (!onScreen && !hasXvfb) {
 const run = spawnSync(command, argv, {
   cwd: path.join(REPO, 'e2e'),
   stdio: 'inherit',
-  env: { ...process.env, SETI_PILOT_APP: app },
+  env: {
+    ...process.env,
+    SETI_PILOT_APP: app,
+    ...(values.target === 'android' ? { SETI_PILOT_ICE_ADDRESS: EMULATOR_HOST } : {}),
+  },
 })
 process.exit(run.status ?? 1)
