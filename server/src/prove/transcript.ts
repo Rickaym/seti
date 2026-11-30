@@ -1,5 +1,5 @@
 import type { AuditPage, RuntimeEvent, Task } from '@seti/shared'
-import { Looped, NoAccess, ProofFailure, UsageLimit, waitFor, type Api } from './api.js'
+import { Looped, NoAccess, UsageLimit, waitFor, type Api } from './api.js'
 
 const PAGE = 200
 /** More tool calls than any feature's one-line prompt needs: the model is looping. */
@@ -75,7 +75,7 @@ const calls = (events: RuntimeEvent[]) => events.filter((event) => event.type ==
 
 /** Waits for the agent's turn after its `before`th to end; stops an agent that loops. */
 /** The agent's last notice, Seti error or call, to explain a turn that never ended. */
-async function lastWords(client: Api, taskId: string): Promise<string> {
+export async function lastWords(client: Api, taskId: string): Promise<string> {
   const { rows } = await transcript(client, taskId)
   const said = rows.flatMap((row) => {
     const payload = row.payload as { error?: unknown } | RuntimeEvent[]
@@ -87,17 +87,27 @@ async function lastWords(client: Api, taskId: string): Promise<string> {
       if (event.type === 'notice' || event.type === 'policy.denied') {
         return [JSON.stringify(event)]
       }
+      if (event.type === 'message' && event.role === 'agent') {
+        return [`said "${event.text.replace(/\s+/g, ' ').slice(0, 100)}"`]
+      }
       return event.type === 'tool.started' ? [`${event.call.name} started`] : []
     })
   })
   const task = await client.get<Task>(`/api/tasks/${taskId}`)
   const error = task.last_error === null ? '' : `, ${task.last_error}`
-  return `status ${task.status}${error}; last: ${said.at(-1) ?? 'nothing'}`
+  const called = [
+    ...new Set(
+      rows
+        .flatMap((row) => (Array.isArray(row.payload) ? (row.payload as RuntimeEvent[]) : []))
+        .flatMap((event) => (event.type === 'tool.started' ? [event.call.name] : [])),
+    ),
+  ]
+  return `status ${task.status}${error}; calls: ${called.length === 0 ? 'none' : called.join(', ')}; last: ${said.at(-1) ?? 'nothing'}`
 }
 
 export async function nextTurn(client: Api, taskId: string, before: number, ms: number): Promise<Turn> {
   const startCalls = calls((await transcript(client, taskId)).events)
-  return waitForTurn(client, taskId, ms, async () => {
+  return waitFor('the turn to end', ms, async () => {
     const { events } = await transcript(client, taskId)
     if (calls(events) - startCalls > MAX_CALLS) {
       await client.send('POST', `/api/tasks/${taskId}/stop`)
@@ -113,17 +123,6 @@ export async function nextTurn(client: Api, taskId: string, before: number, ms: 
     }
     return turn
   })
-}
-
-async function waitForTurn(client: Api, taskId: string, ms: number, probe: () => Promise<Turn | null>): Promise<Turn> {
-  try {
-    return await waitFor('the turn to end', ms, probe)
-  } catch (e) {
-    if (e instanceof ProofFailure && !(e instanceof Looped)) {
-      throw new ProofFailure(`${e.message} (${await lastWords(client, taskId)})`)
-    }
-    throw e
-  }
 }
 
 export const task = async (client: Api, taskId: string) => client.get<Task>(`/api/tasks/${taskId}`)

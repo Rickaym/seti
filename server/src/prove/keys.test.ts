@@ -8,7 +8,7 @@ describe('proof keys', () => {
       key: 'OPENAI_API_KEY',
       path: '/srv/creds/openai-api-key',
     })
-    expect(credentialSource('gemini-api-key:/k').key).toBe('GEMINI_API_KEY')
+    expect(credentialSource('gemini-api-key:/k')).toMatchObject({ key: 'GEMINI_API_KEY' })
   })
 
   it('refuses a credential that is no provider key, or no path', () => {

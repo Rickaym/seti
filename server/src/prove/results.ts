@@ -9,9 +9,18 @@ const KEY_SHAPE = /\b(sk-[\w-]{8,}|AIza[\w-]{20,})/g
 /** How many strings shaped like provider keys a text holds. */
 export const keyShapes = (text: string): number => text.match(KEY_SHAPE)?.length ?? 0
 
+/** A text with anything shaped like a provider key masked. */
+export const cleanText = (text: string): string => text.replace(KEY_SHAPE, '[key]')
+
 /** A reason fit for a tracked file: one line, short, with anything key-shaped masked. */
 export function cleanReason(text: string): string {
-  const line = text.replace(/\s+/g, ' ').trim().replace(KEY_SHAPE, '[key]')
+  const line = text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(KEY_SHAPE, '[key]')
+    .replaceAll(/[\u2018\u2019]/g, "'")
+    .replaceAll(/[\u201c\u201d]/g, '"')
+    .replaceAll(/[^\x20-\x7e]/g, '?')
   return line.length > REASON_MAX ? `${line.slice(0, REASON_MAX - 3)}...` : line
 }
 
