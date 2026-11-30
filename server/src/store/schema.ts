@@ -63,6 +63,7 @@ import {
   PERMISSION_REQUEST_DESCRIPTION,
   PERMISSION_REQUEST_EDITED,
   PERMISSION_REQUEST_PRS,
+  PERMISSION_REQUEST_REACH,
   PERMISSION_REVIEW,
   PERMISSION_TIMEOUT,
   PERMISSIONS,
@@ -287,4 +288,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 152, name: 'permission_request_call', sql: PERMISSION_REQUEST_CALL },
   { version: 153, name: 'source_item_branches', sql: SOURCE_ITEM_BRANCHES },
   { version: 154, name: 'mcp_host_servers', sql: MCP_HOST_SERVERS },
+  { version: 155, name: 'permission_request_reach', sql: PERMISSION_REQUEST_REACH },
 ]

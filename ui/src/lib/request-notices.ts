@@ -1,0 +1,129 @@
+import { isPlanRequest, type PendingRequests, type Question } from '@seti/shared'
+import { createDismissals } from '@/lib/dismissals'
+import type { RequestNotice } from '@/lib/request-weight'
+import { toolLabel } from '@/lib/tool-label'
+
+/** One pending request as its notification shows it. */
+export interface NoticeItem {
+  key: string
+  taskId: string
+  agent: string
+  at: string
+  notice: RequestNotice
+  /** The cards that show the request; one seen in view counts as the notification seen. */
+  cards: readonly string[]
+}
+
+/** The most notifications shown at once; the rest are counted in a "+N more" line. */
+export const NOTICES_SHOWN = 3
+
+/** The longest one-line summary before its middle gives way to an ellipsis. */
+const SUMMARY_MAX = 90
+
+export const permissionCardKey = (id: string) => `permission:${id}`
+export const changeCardKey = (id: string) => `change:${id}`
+export const questionCardKey = (id: string) => `question:${id}`
+
+/** Notifications this browser dismissed and request cards it showed in view, kept for good. */
+export const noticeDismissals = createDismissals('seti.requests.dismissed')
+
+function questionGroups(questions: readonly Question[]): Question[][] {
+  const groups = new Map<string, Question[]>()
+  for (const question of questions) {
+    groups.set(question.group_id, [...(groups.get(question.group_id) ?? []), question])
+  }
+  return [...groups.values()].map((group) => group.toSorted((a, b) => a.position - b.position))
+}
+
+/** Every request that holds an agent, one notification per tool call, change or question call. */
+export function noticeItems(pending: PendingRequests): NoticeItem[] {
+  const permissions = pending.permissions.map((request) => ({
+    key: permissionCardKey(request.id),
+    taskId: request.task_id,
+    agent: request.task_title,
+    at: request.created_at,
+    notice: { kind: 'permission' as const, request },
+    cards: [permissionCardKey(request.id)],
+  }))
+  const changes = pending.access.map((request) => ({
+    key: changeCardKey(request.id),
+    taskId: request.task_id,
+    agent: request.task_title,
+    at: request.created_at,
+    notice: { kind: 'change' as const, request },
+    cards: [changeCardKey(request.id)],
+  }))
+  const questions = questionGroups(pending.questions).flatMap(([first, ...rest]) =>
+    first === undefined
+      ? []
+      : [
+          {
+            key: `questions:${first.group_id}`,
+            taskId: first.task_id,
+            agent: first.task_title,
+            at: first.created_at,
+            notice: { kind: 'question' as const, questions: [first, ...rest] },
+            cards: [first, ...rest].map((question) => questionCardKey(question.id)),
+          },
+        ],
+  )
+  return [...permissions, ...changes, ...questions]
+}
+
+export interface NoticeFilter {
+  /** Requests older than this were there before this browser watched, and stay in Needs you. */
+  since: string
+  dismissed: ReadonlySet<string>
+  /** Agents on screen now, whose own cards show their requests. */
+  shown: ReadonlySet<string>
+  /** Whether this device hears about the agent: its workspace, and notifications not muted. */
+  hears: (taskId: string) => boolean
+}
+
+/** The requests to notify about, oldest first. */
+export function wantedNotices(items: readonly NoticeItem[], filter: NoticeFilter): NoticeItem[] {
+  const since = Date.parse(filter.since)
+  return items
+    .filter(
+      (item) =>
+        Date.parse(item.at) > since &&
+        !filter.shown.has(item.taskId) &&
+        !filter.dismissed.has(item.key) &&
+        !item.cards.some((card) => filter.dismissed.has(card)) &&
+        filter.hears(item.taskId),
+    )
+    .toSorted((a, b) => a.at.localeCompare(b.at))
+}
+
+/** The text with its middle cut to fit `max` characters, so both its start and end stay. */
+export function middleTruncate(text: string, max: number = SUMMARY_MAX): string {
+  const line = text.replace(/\s+/g, ' ').trim()
+  if (line.length <= max) {
+    return line
+  }
+  const head = Math.ceil((max - 1) / 2)
+  return `${line.slice(0, head)}\u2026${line.slice(line.length - (max - 1 - head))}`
+}
+
+/** What the request asks, in one line, before truncation. */
+export function noticeText(notice: RequestNotice): string {
+  switch (notice.kind) {
+    case 'permission': {
+      const { request } = notice
+      if (isPlanRequest(request)) {
+        return 'Approve the plan'
+      }
+      return request.summary === ''
+        ? toolLabel(request.tool_name)
+        : `${toolLabel(request.tool_name)}: ${request.summary}`
+    }
+    case 'question': {
+      const [first] = notice.questions
+      const more = notice.questions.length - 1
+      const prompt = first?.prompt ?? ''
+      return more > 0 ? `${prompt} (+${String(more)} more)` : prompt
+    }
+    case 'change':
+      return notice.request.summary
+  }
+}

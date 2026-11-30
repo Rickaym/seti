@@ -32,7 +32,9 @@ import { apiGetValid, apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { refreshRequests } from '@/hooks/useRequests'
+import { useSeenCard } from '@/hooks/useSeenCard'
 import { refreshTasks } from '@/hooks/useTasks'
+import { changeCardKey } from '@/lib/request-notices'
 import { cn } from '@/lib/utils'
 import { SharedToolProposal } from './SharedToolProposal'
 
@@ -200,6 +202,7 @@ interface CardProps {
 
 /** One change an agent asked for, with the exact change, its reason, and Allow or Deny. */
 export function ChangeCard({ request, onAnswered, className }: CardProps) {
+  const seen = useSeenCard<HTMLElement>(changeCardKey(request.id))
   const [busy, setBusy] = useState(false)
   const [scope, setScope] = useState<HostScope>('agent')
   const [key, setKey] = useState('')
@@ -240,6 +243,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
     keyed && key !== '' ? { decision: 'allow', scope, value: key } : { decision: 'allow', scope }
   return (
     <section
+      ref={seen}
       aria-label={`Change request: ${title(request, scope)}`}
       className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', className)}
     >

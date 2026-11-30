@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { refreshRequests } from '@/hooks/useRequests'
 import { sentSummary } from '@/panels/questions/drafts'
+import { answerQuestions } from '@/panels/requests/answer'
 
 /** A secret the user entered, which goes only to its question's own route. */
 export interface SecretEntry {
@@ -45,8 +46,7 @@ export function useSend(onSent: (ids: readonly string[]) => void) {
     const sent: string[] = []
     try {
       const resumed = await sendSecrets(secrets, sent)
-      const answers =
-        items.length === 0 ? NOTHING : await apiPost<AnswerQuestionsResult>('/questions/answers', { items })
+      const answers = items.length === 0 ? NOTHING : await answerQuestions(items)
       sent.push(...items.map((item) => item.id))
       setSummary(sentSummary(merged(answers, resumed.length, resumed)))
     } catch (e) {

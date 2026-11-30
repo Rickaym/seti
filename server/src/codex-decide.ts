@@ -1,10 +1,17 @@
-import { RUNTIME_NAMES, type NodeAnswer, type PolicyShadowCount, type Task, type ToolCall } from '@seti/shared'
+import {
+  RUNTIME_NAMES,
+  type NodeAnswer,
+  type PermissionReach,
+  type PolicyShadowCount,
+  type Task,
+  type ToolCall,
+} from '@seti/shared'
 import { regimeOfTask } from './approval-ceiling.js'
 import { reasonForRef } from './ask-rule-held.js'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { heldFolderSettings } from './folder-settings-trust.js'
-import { outsidePushes } from './outward-push.js'
+import { outsidePushes, type OutsidePush } from './outward-push.js'
 import { guardCommand } from './permission-guard.js'
 import { answerByRules, askCodexUser, type UserAnswer } from './permission-requests.js'
 import { compareOutcomes } from './policy/compare.js'
@@ -23,6 +30,12 @@ import { countShadow } from './shadow-counts.js'
 type Verdict = NodeAnswer<'call.decide'>
 
 /** Why Seti asks about a call of a server it runs on the host that no rule decides. */
+const OUTWARD: PermissionReach = 'outward'
+
+/** The push check's reason and reach for a call that pushes outside, else the rules' reason. */
+const pushShown = (pushes: readonly OutsidePush[], ruled: string): { reason: string; reach?: PermissionReach } =>
+  pushes.length > 0 ? { reason: pushReason(pushes), reach: OUTWARD } : { reason: ruled }
+
 const HOST_ASKS = 'Seti asks before each call of a server on this machine that no rule allows'
 
 /** The context Seti's evaluator reads a Codex agent's call in; Codex runs only sandboxed. */
@@ -199,8 +212,8 @@ export async function decideCodexCall(
   const review = decision.verdict === 'review'
   const unruled = host ? HOST_ASKS : userAnswers(task)
   const ruled = ruleReason(decision, ctx) ?? (review ? decision.reason : unruled)
-  const reason = pushes.length > 0 ? pushReason(pushes) : ruled
-  return askAbout(task, { call, read, decision, slow }, { review, reason, rewrites: origin !== 'runtime' }, signal)
+  const shown = { review, rewrites: origin !== 'runtime', ...pushShown(pushes, ruled) }
+  return askAbout(task, { call, read, decision, slow }, shown, signal)
 }
 
 /** The call as Seti read and decided it, and whether deciding it was slow. */
@@ -215,7 +228,7 @@ interface Read {
 async function askAbout(
   task: Task,
   { call, read, decision, slow }: Read,
-  shown: { review: boolean; reason: string; rewrites: boolean },
+  shown: { review: boolean; reason: string; rewrites: boolean; reach?: PermissionReach },
   signal: AbortSignal,
 ): Promise<Verdict> {
   const waits: WaitingCall = { taskId: task.id, call }

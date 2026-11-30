@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { CanUseTool, PermissionMode, PermissionResult, PermissionUpdate } from '@anthropic-ai/claude-agent-sdk'
-import type { PermissionRequest, PermissionRequestKind } from '@seti/shared'
+import type { PermissionReach, PermissionRequest, PermissionRequestKind } from '@seti/shared'
 import { askRuleHolds } from './ask-rule-held.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { tasks } from './db.js'
@@ -142,6 +142,8 @@ interface Ask {
   input: Record<string, unknown>
   kind: PermissionRequestKind
   reason: string | null
+  /** What the call reaches beyond the agent, where Seti found it does. */
+  reach?: PermissionReach
   suggestions: string[]
   /** Whether the agent's runtime would run the call with input the user edited. */
   rewrites?: boolean
@@ -204,6 +206,7 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
       description: describe(ask),
       input: inputText(ask.input),
       reason: ask.reason,
+      reach: ask.reach ?? null,
       suggestions: ask.suggestions,
       editable: ask.kind !== 'repeat' && (ask.rewrites ?? rewritesInput()) && isEditable(ask.tool, ask.input),
       input_hash: hash,
@@ -270,6 +273,7 @@ export const canUseToolFor =
       input,
       kind: 'tool',
       reason: held ?? reasonOf(options, input),
+      ...(options.blockedPath === undefined ? {} : { reach: 'folder' as const }),
       suggestions: held === null ? alwaysRules(tool, input, options) : [],
       ...(command === undefined || cwd === undefined ? {} : { shell: { command, cwd } }),
     }
@@ -292,7 +296,7 @@ export const askAboutPush = async (
   signals: readonly AbortSignal[],
 ): Promise<PermissionResult> => {
   const owners = [...new Set(call.owners)].map((owner) => `PushTo(${owner})`)
-  return (await askUser(taskId, { ...call, kind: 'tool', suggestions: owners }, signals)).result
+  return (await askUser(taskId, { ...call, kind: 'tool', reach: 'outward', suggestions: owners }, signals)).result
 }
 
 const REVIEW_REASON = 'A review rule holds this call for you to check, and edit, before it runs'
@@ -315,7 +319,7 @@ export type UserAnswer =
  */
 export async function askCodexUser(
   taskId: string,
-  call: Pick<Ask, 'tool' | 'callId' | 'input' | 'reason' | 'opened' | 'shell' | 'description'> & {
+  call: Pick<Ask, 'tool' | 'callId' | 'input' | 'reason' | 'reach' | 'opened' | 'shell' | 'description'> & {
     review: boolean
     rewrites?: boolean
   },

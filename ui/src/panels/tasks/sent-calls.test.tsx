@@ -19,6 +19,7 @@ const request = (over: Partial<PermissionRequest>): PermissionRequest => ({
   description: null,
   input: JSON.stringify({ channel: 'C1', text: 'Deploy is done' }, null, 2),
   reason: null,
+  reach: null,
   suggestions: [],
   editable: true,
   prs: [],

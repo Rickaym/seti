@@ -8,16 +8,18 @@ import {
 import { Check, CheckCheck, Hand, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { apiGetValid, apiPost, errorText } from '@/api'
+import { apiGetValid, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useCapabilities } from '@/hooks/useCapabilities'
-import { refreshRequests } from '@/hooks/useRequests'
-import { refreshTasks, useTasks } from '@/hooks/useTasks'
+import { useSeenCard } from '@/hooks/useSeenCard'
+import { useTasks } from '@/hooks/useTasks'
+import { permissionCardKey } from '@/lib/request-notices'
 import { toolLabel } from '@/lib/tool-label'
 import { cn } from '@/lib/utils'
+import { answerPermission } from '@/panels/requests/answer'
 import { CallFields, EditButton, EditedNote } from '@/panels/tasks/CallFields'
 import { PermissionCountdown } from '@/panels/tasks/PermissionCountdown'
 import { RequestPrs } from '@/panels/tasks/RequestPrs'
@@ -148,6 +150,7 @@ function usePlainAnswers(taskId: string): Plain {
 
 /** One tool call the agent waits on, with Allow, Always and Deny. */
 export function PermissionCard({ request, onAnswered, className }: CardProps) {
+  const seen = useSeenCard<HTMLElement>(permissionCardKey(request.id))
   const [busy, setBusy] = useState(false)
   const [everyAgent, setEveryAgent] = useState(false)
   const [note, setNote] = useState('')
@@ -176,10 +179,8 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
       ...(edited.length > 0 ? { fields: fields.changed } : {}),
     }
     try {
-      await apiPost(`/tasks/${request.task_id}/permission-requests/${request.id}`, body)
+      await answerPermission(request, body)
       onAnswered()
-      refreshTasks()
-      refreshRequests()
     } catch (e) {
       toast.error(errorText(e))
     } finally {
@@ -190,6 +191,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
 
   return (
     <section
+      ref={seen}
       aria-label={plan ? 'Plan approval' : `Permission request for ${toolLabel(request.tool_name)}`}
       className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', className)}
     >
