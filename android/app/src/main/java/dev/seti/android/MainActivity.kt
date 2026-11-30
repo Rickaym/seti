@@ -41,7 +41,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (ResumeSeti.isPlainLaunch(intent) && ResumeSeti.bringBack(this)) {
-            finish()
             return
         }
         crash = crashLog.read()

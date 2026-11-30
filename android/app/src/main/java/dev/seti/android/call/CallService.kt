@@ -41,15 +41,17 @@ class CallService : Service() {
         return START_NOT_STICKY
     }
 
-    /** Swiping Seti away ends the call, so the service and its notification go with it. */
+    /** Swiping Seti away ends the call; the browser stays bound a moment to close it with the EA. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        handler.postDelayed({
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }, TASK_GONE_MS)
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(unclaimed)
+        handler.removeCallbacksAndMessages(null)
         browser?.let(::unbindService)
         browser = null
         held = false
@@ -138,6 +140,7 @@ class CallService : Service() {
         const val EXTRA_ID = "dev.seti.android.call.ID"
         const val FOREGROUND_ID = 7301
         const val UNCLAIMED_MS = 60_000L
+        const val TASK_GONE_MS = 5_000L
         private const val CHANNEL = "seti-call"
         private const val LOG_TAG = "SetiCall"
 

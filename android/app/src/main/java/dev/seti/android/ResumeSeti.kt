@@ -17,12 +17,13 @@ object ResumeSeti {
     fun pick(tasks: List<Task>, ownTask: Int, ownPackage: String): Int? =
         tasks.firstOrNull { it.id != ownTask && it.topPackage != null && it.topPackage != ownPackage }?.id
 
-    /** True when Seti came back to the front; the caller then finishes without opening it again. */
+    /** Brings Seti back and closes the launch; false when Seti must be opened instead. */
     fun bringBack(activity: Activity): Boolean {
         if (!HoldCall.pageIsCurrent(activity)) {
             return false
         }
         if (!activity.isTaskRoot) {
+            activity.finish()
             return true
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -33,6 +34,7 @@ object ResumeSeti {
         val id = pick(tasks.map { it.first }, activity.taskId, activity.packageName) ?: return false
         val running = tasks.firstOrNull { it.first.id == id }?.second ?: return false
         running.moveToFront()
+        activity.finishAndRemoveTask()
         return true
     }
 }

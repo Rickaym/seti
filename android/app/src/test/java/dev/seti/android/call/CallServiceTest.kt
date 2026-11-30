@@ -132,6 +132,8 @@ class CallServiceTest {
     fun endsWithTheTaskTheUserSwipedAway() {
         val service = hold()
         service.onTaskRemoved(Intent())
+        assertFalse(shadowOf(service).isStoppedBySelf)
+        ShadowLooper.idleMainLooper(CallService.TASK_GONE_MS, TimeUnit.MILLISECONDS)
         assertTrue(shadowOf(service).isStoppedBySelf)
         assertTrue(shadowOf(service).isForegroundStopped)
     }
