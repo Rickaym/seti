@@ -1,11 +1,14 @@
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import fs from 'node:fs'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { probe } from './probe.js'
-import { REPO, type Stack } from './stack.js'
+import { signInWithSetupCode } from './sign-in.js'
+import { PUBLIC_HOST, REPO, type Stack } from './stack.js'
+import { pilotTls, tlsFront } from './tls.js'
 
 const SDK = process.env.ANDROID_HOME ?? path.join(os.homedir(), 'android-sdk')
 const ADB = path.join(SDK, 'platform-tools', 'adb')
@@ -59,19 +62,70 @@ export async function tapText(match: RegExp, timeoutMs = 20_000): Promise<boolea
   return false
 }
 
-/** Starts Chrome with flags that skip its first run and trust the private Seti as the app's site. */
-export function prepareChrome(origin: string): void {
+/** Chrome as the debug app reads flags: no first run, the test key, no asset links for the origin. */
+export function prepareChrome(origin: string, spki: string | null): void {
   shell('am', 'set-debug-app', '--persistent', CHROME)
-  const flags = `_ --disable-fre --no-first-run --no-default-browser-check --disable-digital-asset-link-verification-for-url=${origin}`
+  const offline =
+    spki === null
+      ? []
+      : [`--ignore-certificate-errors-spki-list=${spki}`, `--disable-digital-asset-link-verification-for-url=${origin}`]
+  const flags = ['_', '--disable-fre', '--no-first-run', '--no-default-browser-check', ...offline].join(' ')
   shell(`echo '${flags}' > /data/local/tmp/chrome-command-line`)
   shell('am', 'force-stop', CHROME)
 }
 
-/** The private Seti as the emulator reaches it: its own localhost, forwarded to this host's. */
-export function phoneOrigin(stack: Stack): string {
-  const port = new URL(stack.origin).port
-  adb('reverse', `tcp:${port}`, `tcp:${port}`)
-  return `http://localhost:${port}`
+/** The loopback port the operator's public HTTPS name forwards to, from the run's options. */
+const PUBLIC_PORT = Number(process.env.SETI_PILOT_PUBLIC_PORT ?? '0')
+
+/** Forwards `port` on loopback to the private Seti for this run only. */
+async function loopbackFront(port: number, target: number): Promise<() => void> {
+  const server = net.createServer((socket) => {
+    const upstream = net.connect(target, '127.0.0.1')
+    socket.pipe(upstream).pipe(socket)
+    socket.on('error', () => upstream.destroy())
+    upstream.on('error', () => socket.destroy())
+  })
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
+  return () => server.close()
+}
+
+/** The emulator's port for the private Seti over HTTPS, so the origin stays the same every run. */
+const PHONE_PORT = 8443
+
+/** The private Seti over HTTPS at the emulator's localhost, forwarded to this host's TLS front. */
+export async function phoneOrigin(stack: Stack): Promise<{ origin: string; spki: string | null; close: () => void }> {
+  const seti = Number(new URL(stack.origin).port)
+  if (PUBLIC_HOST !== '' && PUBLIC_PORT > 0) {
+    return { origin: `https://${PUBLIC_HOST}`, spki: null, close: await loopbackFront(PUBLIC_PORT, seti) }
+  }
+  const keys = pilotTls()
+  const front = await tlsFront(seti, keys)
+  adb('reverse', `tcp:${String(PHONE_PORT)}`, `tcp:${String(front.port)}`)
+  return { origin: `https://localhost:${String(PHONE_PORT)}`, spki: keys.spki, close: front.close }
+}
+
+/** Names the debug app and its signing key in the private Seti's asset links, as a self-built app. */
+export async function trustApp(stack: Stack, apk: string): Promise<void> {
+  const apksigner = path.join(
+    SDK,
+    'build-tools',
+    fs
+      .readdirSync(path.join(SDK, 'build-tools'))
+      .sort((a, b) => a.localeCompare(b))
+      .at(-1) ?? '',
+    'apksigner',
+  )
+  const printed = execFileSync(apksigner, ['verify', '--print-certs', apk], { encoding: 'utf8' })
+  const hex = /SHA-256 digest: ([0-9a-f]{64})/.exec(printed)?.[1] ?? ''
+  const print = (hex.toUpperCase().match(/../g) ?? []).join(':')
+  const answer = await fetch(`${stack.origin}/api/devices/android`, {
+    method: 'PUT',
+    headers: { authorization: `Bearer ${stack.userToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ override: { package_name: APP_ID, cert_sha256: [print] }, replace_official: false }),
+  })
+  if (!answer.ok) {
+    throw new Error(`Seti refused the debug app: ${String(answer.status)} ${await answer.text()}`)
+  }
 }
 
 export function installApp(apk: string): void {
@@ -112,13 +166,38 @@ function screenTexts(): string[] {
   return [...shell('cat', UI_DUMP).matchAll(/(?:text|content-desc)="([^"]+)"/g)].map((found) => found[1] ?? '')
 }
 
+/** Whether Chrome shows its custom tab toolbar, as it does when the app's asset links fail. */
+export function urlBarShown(): boolean {
+  shell('uiautomator', 'dump', UI_DUMP)
+  return /resource-id="com\.android\.chrome:id\/(url_bar|title_bar|toolbar)"/.test(shell('cat', UI_DUMP))
+}
+
 /** Opens the app as its launcher icon does. */
 export function openApp(): void {
   shell('monkey', '-p', APP_ID, '-c', 'android.intent.category.LAUNCHER', '1')
 }
 
-/** Attaches to the Seti page in Chrome over its DevTools socket, signed in with the local token. */
-export async function attachSeti(stack: Stack, origin: string): Promise<{ browser: Browser; page: Page }> {
+/** On the public host a passkey signs in, as on a phone; on localhost the local token. */
+async function signIn(page: Page, stack: Stack): Promise<void> {
+  if (PUBLIC_HOST !== '') {
+    await signInWithSetupCode(page, stack)
+    return
+  }
+  await page.evaluate(async (token) => {
+    await fetch('/api/local-session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token }),
+    })
+  }, stack.userToken)
+}
+
+/** Attaches to the Seti page in Chrome over its DevTools socket; with reload, signs it in first. */
+export async function attachSeti(
+  stack: Stack,
+  origin: string,
+  { reload = true }: { reload?: boolean } = {},
+): Promise<{ browser: Browser; page: Page }> {
   adb('forward', `tcp:${String(DEVTOOLS_PORT)}`, 'localabstract:chrome_devtools_remote')
   const devtools = `http://127.0.0.1:${String(DEVTOOLS_PORT)}`
   const ready = Date.now() + 60_000
@@ -143,14 +222,11 @@ export async function attachSeti(stack: Stack, origin: string): Promise<{ browse
   const until = Date.now() + 60_000
   while (Date.now() < until) {
     const page = context.pages().find((each) => each.url().startsWith(origin))
+    if (page !== undefined && !reload) {
+      return { browser, page }
+    }
     if (page !== undefined) {
-      await page.evaluate(async (token) => {
-        await fetch('/api/local-session', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ token }),
-        })
-      }, stack.userToken)
+      await signIn(page, stack)
       await page.reload()
       return { browser, page }
     }

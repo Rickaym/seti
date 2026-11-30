@@ -123,10 +123,11 @@ export class Timeline {
     return energies.length < 2 ? 0 : (energies.at(-1) ?? 0) - (energies[0] ?? 0)
   }
 
-  write(checks: Check[], name: string): string {
+  write(checks: Check[], name: string, notes: string[] = []): string {
     const failed = checks.filter((check) => !check.ok)
     const reasons = failed.map((each) => `${each.name} (${each.detail})`).join('; ')
-    const verdict = failed.length === 0 ? `PASS ${name}` : `FAIL ${name}: ${reasons}`
+    const outcome = failed.length === 0 ? `PASS ${name}` : `FAIL ${name}: ${reasons}`
+    const verdict = notes.length === 0 ? outcome : `${outcome} | ${notes.join('; ')}`
     const lines = this.rows.map((row) =>
       JSON.stringify({ ...row, s: Number(((row.t - (this.rows[0]?.t ?? 0)) / 1000).toFixed(1)) }),
     )
