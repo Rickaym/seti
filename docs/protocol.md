@@ -1424,19 +1424,22 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   Why: a call must survive a glance at another app, and a silenced microphone must never pass for
   a live one.
 - EA-23: A live call MUST show "Listening" only on evidence that the user's audio reaches the EA:
-  the microphone track is live and unmuted, the peer connection is connected, its sent audio
-  packets keep increasing, and after the page was in the background its audio is not digital
-  silence. The page checks this every half second while it is shown, and within 1.5 s of being
-  shown again; it does not judge while the microphone is being switched or reopened, and silence
-  on a live, unmuted microphone of a page that stayed shown is the user being quiet. A
-  stopped or silenced microphone is reopened and handed to the call; a path that failed, closed,
-  stays disconnected or sends nothing is rebuilt in the same EA session; the call shows
-  "Reconnecting" meanwhile. When two tries fail it shows "Cannot hear" and "The EA cannot hear
-  you" with a Reconnect button that tries again. The EA refuses with 410 "The call ended" an
-  offer for a call it no longer holds, so a rebuild after the EA ended the session ends the call
-  on the page, recorded as ended by the EA rather than as a network failure, instead of starting
-  a new session. A closed ICE socket sends nothing more.
-  Why: after the phone slept, a call showed Listening while the EA heard silence.
+  the microphone track is live and unmuted, the peer connection is connected and its sent audio
+  packets keep increasing. The page checks this every half second while it is shown, and within
+  1.5 s of being shown again; while hidden it does nothing, and it does not judge while the
+  microphone is being switched or reopened. Silence alone MUST NOT reconnect a call or show
+  "Reconnecting" on any platform: it is the user being quiet. Only after the page was frozen
+  (Chrome's resume event, or a worker's one-second tick more than 5 s late; a desktop page in
+  the background is throttled, not frozen) do exact zeros from a live microphone count, and they
+  get one quiet reopen of it. A stopped or muted microphone is first reopened quietly and handed
+  to the call; a path that failed, closed, stays disconnected or sends nothing is rebuilt in the
+  same EA session and the call shows "Reconnecting" meanwhile. When the tries fail it shows
+  "Cannot hear" and "The EA cannot hear you" with a Reconnect button that tries again. The EA
+  refuses with 410 "The call ended" an offer for a call it no longer holds, so a rebuild after
+  the EA ended the session ends the call on the page, recorded as ended by the EA rather than as
+  a network failure, instead of starting a new session. A closed ICE socket sends nothing more.
+  Why: after the phone slept, a call showed Listening while the EA heard silence, and a quiet
+  call on a computer must never be reconnected for being quiet.
 
 ## 15. Resilience
 
