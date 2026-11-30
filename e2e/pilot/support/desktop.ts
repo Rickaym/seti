@@ -104,7 +104,21 @@ async function launchChrome(wav: string, profile: string): Promise<{ chrome: Chi
  * Opens the scenario's Chrome and takes its own default context over CDP, where Playwright adds
  * no focus emulation: a tab behind another is hidden and throttled as for a user.
  */
+let windowManager: ChildProcess | undefined
+
+/** Openbox on the run's own display, if installed, so minimising a window hides it as for a user. */
+function startWindowManager(): void {
+  if (windowManager !== undefined || process.env.DISPLAY === undefined) {
+    return
+  }
+  // eslint-disable-next-line sonarjs/no-os-command-from-path -- openbox is optional and found on PATH
+  windowManager = spawn('openbox', [], { stdio: 'ignore' })
+  windowManager.on('error', () => undefined)
+  process.once('exit', () => windowManager?.kill())
+}
+
 export async function openBrowser(stack: Stack, wav: string): Promise<Opened> {
+  startWindowManager()
   const { chrome, endpoint } = await launchChrome(wav, path.join(path.dirname(wav), 'chrome-profile'))
   const options: Record<string, unknown> = { noDefaults: true }
   const browser = await chromium.connectOverCDP(endpoint, options)

@@ -58,21 +58,28 @@ Chrome runs headed under Xvfb and is driven over the DevTools protocol in its ow
 context, so a tab behind another is hidden and throttled as for a user; Playwright's own launch
 keeps every tab visible, which hides exactly the faults these scenarios look for.
 
-| Scenario         | What it does                                                       |
-| ---------------- | ------------------------------------------------------------------ |
-| `answer`         | Speak, be heard, get an answer back                                |
-| `hidden-30s`     | Another tab in front for 30 s while silent, then speak             |
-| `hidden-3min`    | The same for 3 minutes                                             |
-| `speak-hidden`   | Speak while another tab is in front                                |
-| `minimised`      | Speak while the window is minimised, then again after restoring it |
-| `drop-5s`        | Drop the network for 5 s, then speak                               |
-| `drop-40s`       | Drop the network for 40 s, then speak                              |
-| `mic-switch`     | Pick another microphone in Settings, EA mid-call                   |
-| `ea-ends-hidden` | The EA ends the call while the page is hidden                      |
-| `deploy`         | A new build reaches the service worker and Seti restarts mid-call  |
+| Scenario             | What it does                                                           |
+| -------------------- | ---------------------------------------------------------------------- |
+| `answer`             | Speak, be heard, get an answer back                                    |
+| `hidden-30s`         | Another tab in front for 30 s while silent, back and quiet 60 s, speak |
+| `hidden-3min`        | The same, hidden for 3 minutes                                         |
+| `return-quiet-room`  | Hidden 30 s, then back and quiet for 60 s in a -70 dBFS room           |
+| `return-quiet-zeros` | The same with exact zeros, as noise suppression gives a quiet room     |
+| `speak-hidden`       | Speak while another tab is in front                                    |
+| `minimised`          | Speak while the window is minimised, then again after restoring it     |
+| `drop-5s`            | Drop the network for 5 s, then speak                                   |
+| `drop-40s`           | Drop the network for 40 s, then speak                                  |
+| `mic-switch`         | Pick another microphone in Settings, EA mid-call                       |
+| `ea-ends-hidden`     | The EA ends the call while the page is hidden                          |
+| `deploy`             | A new build reaches the service worker and Seti restarts mid-call      |
 
-Without a window manager, minimising may not hide the page; the `minimised` scenario then fails
-its "page was hidden" check rather than pass on a visible page.
+The quiet parts of the caller's audio carry a room's noise floor, or exact zeros in
+`return-quiet-zeros`: a real microphone in a quiet room reads as exact zeros through Chrome's noise
+suppression, and a call must not take that for a silenced microphone.
+
+The rig starts Openbox on its display when it is installed (`apt install openbox`). Without a
+window manager, minimising does not hide the page, and the `minimised` scenario fails its "page
+was hidden" check rather than pass on a visible page.
 
 ## Android
 
