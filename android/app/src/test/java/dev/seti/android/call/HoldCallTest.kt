@@ -43,9 +43,9 @@ class HoldCallTest {
         assertNull(shadowOf(context).nextStartedService)
         assertFalse(activity.isFinishing)
         val asked = shadowOf(activity).lastRequestedPermission
-        assertEquals(listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS), asked?.permissions?.toList())
+        assertEquals(listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS), asked?.requestedPermissions?.toList())
         shadowOf(context).grantPermissions(Manifest.permission.RECORD_AUDIO)
-        activity.onRequestPermissionsResult(asked?.requestCode ?: 0, asked?.permissions ?: emptyArray(), intArrayOf(0, -1))
+        activity.onRequestPermissionsResult(asked?.requestCode ?: 0, asked?.requestedPermissions ?: emptyArray(), intArrayOf(0, -1))
         assertEquals(HoldCall.ACTION, shadowOf(context).nextStartedService?.action)
         assertTrue(activity.isFinishing)
     }
@@ -55,7 +55,7 @@ class HoldCallTest {
         shadowOf(context).grantPermissions(Manifest.permission.RECORD_AUDIO)
         val activity = Robolectric.buildActivity(HoldCallActivity::class.java).setup().get()
         assertEquals(HoldCall.ACTION, shadowOf(context).nextStartedService?.action)
-        assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), shadowOf(activity).lastRequestedPermission?.permissions?.toList())
+        assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), shadowOf(activity).lastRequestedPermission?.requestedPermissions?.toList())
     }
 
     @Test

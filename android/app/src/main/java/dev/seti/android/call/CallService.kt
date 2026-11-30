@@ -20,11 +20,6 @@ import androidx.core.app.ServiceCompat
 import com.google.androidbrowserhelper.trusted.TwaProviderPicker
 import dev.seti.android.R
 import dev.seti.android.ResumeSeti
-import dev.seti.android.api.Pairing
-import dev.seti.android.api.SetiApi
-import dev.seti.android.auth.DeviceKey
-import dev.seti.android.data.SetiStore
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,7 +27,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 /**
  * Holds a live EA call as a microphone foreground service and lends the browser its capability.
@@ -102,9 +96,9 @@ class CallService : Service() {
         watching = scope.launch {
             while (true) {
                 val notifies = HoldCall.notifies(this@CallService)
-                val live = ask { api, pairing, key -> api.callLive(pairing, key, notifies) }
+                val live = CallRequests.ask(this@CallService) { api, pairing, key -> api.callLive(pairing, key, notifies) }
                 if (calls.answer(live, System.currentTimeMillis())) {
-                    ask { api, pairing, key -> api.callAction(pairing, key, "release") }
+                    CallRequests.send(this@CallService, "release")
                     end()
                     return@launch
                 }
@@ -113,25 +107,10 @@ class CallService : Service() {
         }
     }
 
-    /** One device request to Seti; null when the app is not paired or Seti did not answer. */
-    private suspend fun <T> ask(request: suspend (SetiApi, Pairing, DeviceKey) -> T): T? {
-        val pairing = SetiStore(this).current().pairing ?: return null
-        return try {
-            request(SetiApi(), pairing, DeviceKey(pairing.keyAlias))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            Log.w(LOG_TAG, "Seti did not answer about the call: ${e.message}")
-            null
-        }
-    }
-
-    /** Hang up on the notification, or Seti swiped away: the EA ends the call, then the service. */
+    /** Hang up on the notification, or Seti swiped away: Seti ends the EA's call, and the hold ends. */
     private fun hangUp() {
-        scope.launch {
-            ask { api, pairing, key -> api.callAction(pairing, key, "hangup") }
-            end()
-        }
+        CallRequests.send(this, "hangup")
+        end()
     }
 
     private fun end() {

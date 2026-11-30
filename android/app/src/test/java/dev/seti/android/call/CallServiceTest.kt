@@ -134,12 +134,6 @@ class CallServiceTest {
         service.onTaskRemoved(Intent())
         assertFalse(shadowOf(service).isStoppedBySelf)
         ShadowLooper.idleMainLooper(CallService.TASK_GONE_MS, TimeUnit.MILLISECONDS)
-        repeat(100) {
-            if (!shadowOf(service).isStoppedBySelf) {
-                Thread.sleep(20)
-                ShadowLooper.idleMainLooper()
-            }
-        }
         assertTrue(shadowOf(service).isStoppedBySelf)
         assertTrue(shadowOf(service).isForegroundStopped)
     }
