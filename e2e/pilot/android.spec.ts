@@ -258,6 +258,7 @@ test('hangup-notification: Hang up on the notification ends the call', async ({ 
 
 test('notifications-denied: the app says so', async ({ stack, phone }) => {
   shell('pm', 'revoke', APP_ID, 'android.permission.POST_NOTIFICATIONS')
+  shell('pm', 'set-permission-flags', APP_ID, 'android.permission.POST_NOTIFICATIONS', 'user-fixed')
   try {
     const call = await startPhoneCall(stack, phone, 'notifications-denied')
     await delay(5000)
@@ -270,6 +271,7 @@ test('notifications-denied: the app says so', async ({ stack, phone }) => {
       check('no notice shown', state.notice === null, `notice ${String(state.notice)}`),
     ])
   } finally {
+    shell('pm', 'clear-permission-flags', APP_ID, 'android.permission.POST_NOTIFICATIONS', 'user-fixed')
     shell('pm', 'grant', APP_ID, 'android.permission.POST_NOTIFICATIONS')
   }
 })
