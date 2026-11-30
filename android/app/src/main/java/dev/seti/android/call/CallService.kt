@@ -18,6 +18,7 @@ import androidx.browser.customtabs.CustomTabsService
 import androidx.core.app.ServiceCompat
 import com.google.androidbrowserhelper.trusted.TwaProviderPicker
 import dev.seti.android.R
+import dev.seti.android.ResumeSeti
 
 /**
  * Holds a live EA call as a microphone foreground service and lends the browser its capability.
@@ -43,6 +44,10 @@ class CallService : Service() {
 
     /** Swiping Seti away ends the call; the browser stays bound a moment to close it with the EA. */
     override fun onTaskRemoved(rootIntent: Intent?) {
+        if (ResumeSeti.showing(this)) {
+            super.onTaskRemoved(rootIntent)
+            return
+        }
         handler.postDelayed({
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
