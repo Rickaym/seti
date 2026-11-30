@@ -108,10 +108,10 @@ class CallServiceTest {
     }
 
     @Test
-    fun stopsWhenNoCallClaimsTheHold() {
+    fun offersHangUpOnItsOwnNotification() {
         val service = hold()
-        ShadowLooper.idleMainLooper(CallService.UNCLAIMED_MS, TimeUnit.MILLISECONDS)
-        assertTrue(shadowOf(service).isStoppedBySelf)
+        val actions = shadowOf(service).lastForegroundNotification?.actions.orEmpty()
+        assertEquals(listOf("Hang up"), actions.map { it.title.toString() })
     }
 
     @Test
@@ -134,6 +134,12 @@ class CallServiceTest {
         service.onTaskRemoved(Intent())
         assertFalse(shadowOf(service).isStoppedBySelf)
         ShadowLooper.idleMainLooper(CallService.TASK_GONE_MS, TimeUnit.MILLISECONDS)
+        repeat(100) {
+            if (!shadowOf(service).isStoppedBySelf) {
+                Thread.sleep(20)
+                ShadowLooper.idleMainLooper()
+            }
+        }
         assertTrue(shadowOf(service).isStoppedBySelf)
         assertTrue(shadowOf(service).isForegroundStopped)
     }

@@ -45,8 +45,17 @@ object HoldCall {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    /** The service needs the microphone, and the page's notification is how the call ends it. */
+    /** The service needs the microphone; without notifications it still runs, unseen. */
     fun allowed(context: Context): Boolean =
-        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
-            notifies(context)
+        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    /** What a call still needs the user to allow: the microphone, and the call's notification. */
+    fun missing(context: Context, sdk: Int = Build.VERSION.SDK_INT): List<String> = buildList {
+        if (!allowed(context)) {
+            add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (sdk >= Build.VERSION_CODES.TIRAMISU && !notifies(context)) {
+            add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 }

@@ -38,11 +38,24 @@ class HoldCallTest {
     }
 
     @Test
-    fun startsNothingWithoutTheMicrophone() {
-        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    fun asksForTheMicrophoneAtTheCallAndHoldsOnceAllowed() {
         val activity = Robolectric.buildActivity(HoldCallActivity::class.java).setup().get()
         assertNull(shadowOf(context).nextStartedService)
+        assertFalse(activity.isFinishing)
+        val asked = shadowOf(activity).lastRequestedPermission
+        assertEquals(listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS), asked?.permissions?.toList())
+        shadowOf(context).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        activity.onRequestPermissionsResult(asked?.requestCode ?: 0, asked?.permissions ?: emptyArray(), intArrayOf(0, -1))
+        assertEquals(HoldCall.ACTION, shadowOf(context).nextStartedService?.action)
         assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun holdsWithoutNotificationsAndAsksForThem() {
+        shadowOf(context).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        val activity = Robolectric.buildActivity(HoldCallActivity::class.java).setup().get()
+        assertEquals(HoldCall.ACTION, shadowOf(context).nextStartedService?.action)
+        assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), shadowOf(activity).lastRequestedPermission?.permissions?.toList())
     }
 
     @Test
