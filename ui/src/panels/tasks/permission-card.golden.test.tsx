@@ -19,7 +19,7 @@ const REQUEST: PermissionRequest = {
   description: null,
   input: JSON.stringify({ command: COMMAND, description: 'Merge the lease fix' }, null, 2),
   reason: 'Merge the lease fix',
-  reach: null,
+  caution: null,
   suggestions: [`Bash(${COMMAND})`],
   editable: false,
   prs: [],

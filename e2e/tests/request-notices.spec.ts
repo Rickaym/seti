@@ -1,37 +1,52 @@
 import type { PermissionRequest, Question, Task } from '@seti/shared'
-import { PERMISSION_DONE } from './support/fake-permission.js'
+import { PERMISSION_COMMAND } from './support/fake-permission.js'
 import { PUSH_PROMPT, PUSH_QUESTION } from './support/fake-question.js'
-import { apiData, expect, test } from './support/fixtures.js'
+import { apiData, expect, test, unique } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { askingAgent, lastReply } from './support/questions.js'
-import { notice, notices } from './support/request-notices.js'
+import { BENIGN_COMMAND, commandAgent, expectClearOfComposers, notice, notices } from './support/request-notices.js'
+import { addAskRule } from './support/request-prs.js'
 import { deployingAgent, planningAgent } from './support/requests.js'
+import { startIdleAgent } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 
-test('Allow on a light tool call notification lets the agent go on', async ({ page, request }) => {
+test('Allow acts only once the notification is armed, and lets the agent go on', async ({ page, request }) => {
   await page.goto('/#settings')
-  const agent = await deployingAgent(request, 'Notified deploy')
+  const agent = await commandAgent(request, 'Notified tester', BENIGN_COMMAND)
   const card = notice(page, 'Permission', agent.title)
-  await expect(card).toContainText('Bash: make deploy')
-  await expect(card.getByRole('button', { name: `Deny: ${agent.title}` })).toBeVisible()
-  await card.getByRole('button', { name: `Allow: ${agent.title}` }).click()
+  await expect(card).toContainText(`Bash: ${BENIGN_COMMAND}`)
+  const allow = card.getByRole('button', { name: `Allow: ${agent.title}` })
+  await allow.focus()
+  await page.keyboard.press('Enter')
+  await expect(card.getByRole('status')).toHaveCount(0)
+  expect((await apiData<Task>(request, `/tasks/${agent.id}`)).blocked).not.toBeNull()
+  await expect(allow).toHaveAttribute('aria-disabled', 'false')
+  await page.keyboard.press('Enter')
   await expect(card.getByRole('status')).toHaveText('Allowed')
   await expect(card).toHaveCount(0)
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${agent.id}`)).status).toBe('idle')
-  expect(await lastReply(request, agent.id)).toBe(PERMISSION_DONE)
 })
 
-test('a plan approval notification offers only Open, which opens the agent', async ({ page, request }) => {
-  await page.goto('/#settings')
-  const agent = await planningAgent(request, 'Notified planner')
-  const card = notice(page, 'Permission', agent.title)
-  await expect(card).toContainText('Approve the plan')
-  await expect(card.getByRole('button', { name: /^(Allow|Deny)/ })).toHaveCount(0)
-  await card.getByRole('button', { name: `Open: ${agent.title}` }).click()
-  await expect(page).toHaveURL(new RegExp(`#agents/${agent.id}$`))
-  await expect(card).toHaveCount(0)
-  await expect(page.getByRole('main').getByRole('region', { name: 'Plan approval' })).toBeVisible()
+test("a plan, and a command one of the user's Ask rules holds, offer only Open", async ({ page, request }) => {
+  const removeRule = await addAskRule(request, `Bash(${PERMISSION_COMMAND}:*)`)
+  try {
+    await page.goto('/#settings')
+    const planner = await planningAgent(request, 'Notified planner')
+    const deployer = await deployingAgent(request, 'Notified deployer')
+    const deploy = notice(page, 'Permission', deployer.title)
+    await expect(deploy).toContainText(`Bash: ${PERMISSION_COMMAND}`)
+    await expect(deploy.getByRole('button', { name: /^(Allow|Deny)/ })).toHaveCount(0)
+    const plan = notice(page, 'Permission', planner.title)
+    await expect(plan).toContainText('Approve the plan')
+    await expect(plan.getByRole('button', { name: /^(Allow|Deny)/ })).toHaveCount(0)
+    await plan.getByRole('button', { name: `Open: ${planner.title}` }).click()
+    await expect(page).toHaveURL(new RegExp(`#agents/${planner.id}$`))
+    await expect(plan).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('region', { name: 'Plan approval' })).toBeVisible()
+  } finally {
+    await removeRule()
+  }
 })
 
 test('a question with two options is answered from its notification', async ({ page, request }) => {
@@ -45,10 +60,25 @@ test('a question with two options is answered from its notification', async ({ p
   expect(asked.map((question) => question.answer?.selected)).toEqual([['Yes']])
 })
 
+test('notifications stand clear of the composer in view and of the status bar', async ({ page, request }) => {
+  await page.goto('/#agents')
+  await commandAgent(request, 'Clear of start', BENIGN_COMMAND)
+  await expect(notices(page).locator('[data-notice-key]')).toHaveCount(1)
+  await expect.poll(async () => expectClearOfComposers(page).then(() => true)).toBe(true)
+
+  const open = await startIdleAgent(request, unique('Clear reader'))
+  await page.goto(`/#agents/${open}`)
+  await expect(page.getByRole('combobox', { name: 'Reply' })).toBeVisible()
+  await commandAgent(request, 'Clear of chat', BENIGN_COMMAND)
+  await planningAgent(request, 'Clear planner')
+  await expect(notices(page).locator('[data-notice-key]')).toHaveCount(3)
+  await expect.poll(async () => expectClearOfComposers(page).then(() => true)).toBe(true)
+})
+
 test('an answer given elsewhere removes the notification, and Esc dismisses one', async ({ page, request }) => {
   await page.goto('/#settings')
-  const first = await deployingAgent(request, 'Answered elsewhere')
-  const second = await deployingAgent(request, 'Dismissed here')
+  const first = await commandAgent(request, 'Answered elsewhere', BENIGN_COMMAND)
+  const second = await commandAgent(request, 'Dismissed here', BENIGN_COMMAND)
   const card = notice(page, 'Permission', first.title)
   await expect(card).toBeVisible()
   const [held] = await apiData<PermissionRequest[]>(request, `/tasks/${first.id}/permission-requests`)

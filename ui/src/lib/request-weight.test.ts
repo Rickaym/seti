@@ -14,7 +14,7 @@ const call = (over: Partial<PermissionRequest> = {}): RequestNotice => ({
     description: null,
     input: '{}',
     reason: 'No rule allows this command',
-    reach: null,
+    caution: null,
     suggestions: ['Bash(pnpm test:*)'],
     editable: false,
     prs: [],
@@ -94,15 +94,16 @@ describe('quickAnswers', () => {
   })
 
   it('sends a push or other outward write the push check found to Open only', () => {
-    expect(quickAnswers(call({ reach: 'outward', suggestions: ['PushTo(acme)'] }))).toEqual({ weight: 'serious' })
-    expect(quickAnswers(call({ reach: 'outward', suggestions: [] }))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(call({ caution: 'outward', suggestions: ['PushTo(acme)'] }))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(call({ caution: 'outward', suggestions: [] }))).toEqual({ weight: 'serious' })
   })
 
-  it('sends a call a review rule holds, and a path outside the agent, to Open only', () => {
+  it("sends a call a review rule or one of the user's Ask rules holds, or a path outside the agent, to Open only", () => {
     expect(quickAnswers(call({ kind: 'review', tool_name: 'mcp__slack__send_message' }))).toEqual({
       weight: 'serious',
     })
-    expect(quickAnswers(call({ reach: 'folder', tool_name: 'Read' }))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(call({ caution: 'folder', tool_name: 'Read' }))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(call({ caution: 'ask_rule', suggestions: [] }))).toEqual({ weight: 'serious' })
   })
 
   it('sends plan approvals and permission mode changes to Open only', () => {

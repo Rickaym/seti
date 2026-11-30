@@ -1,7 +1,7 @@
 import {
   RUNTIME_NAMES,
   type NodeAnswer,
-  type PermissionReach,
+  type PermissionCaution,
   type PolicyShadowCount,
   type Task,
   type ToolCall,
@@ -30,11 +30,15 @@ import { countShadow } from './shadow-counts.js'
 type Verdict = NodeAnswer<'call.decide'>
 
 /** Why Seti asks about a call of a server it runs on the host that no rule decides. */
-const OUTWARD: PermissionReach = 'outward'
+const OUTWARD: PermissionCaution = 'outward'
+const ASK_RULE: PermissionCaution = 'ask_rule'
 
-/** The push check's reason and reach for a call that pushes outside, else the rules' reason. */
-const pushShown = (pushes: readonly OutsidePush[], ruled: string): { reason: string; reach?: PermissionReach } =>
-  pushes.length > 0 ? { reason: pushReason(pushes), reach: OUTWARD } : { reason: ruled }
+/** The reason and mark of a call: the push check's first, then an Ask rule's, else the rules'. */
+function shownOf(pushes: readonly OutsidePush[], decision: Decision, ruled: string) {
+  const shown: { reason: string; caution?: PermissionCaution } =
+    pushes.length > 0 ? { reason: pushReason(pushes), caution: OUTWARD } : { reason: ruled }
+  return decision.step === 'ask-rule' && shown.caution === undefined ? { ...shown, caution: ASK_RULE } : shown
+}
 
 const HOST_ASKS = 'Seti asks before each call of a server on this machine that no rule allows'
 
@@ -212,7 +216,7 @@ export async function decideCodexCall(
   const review = decision.verdict === 'review'
   const unruled = host ? HOST_ASKS : userAnswers(task)
   const ruled = ruleReason(decision, ctx) ?? (review ? decision.reason : unruled)
-  const shown = { review, rewrites: origin !== 'runtime', ...pushShown(pushes, ruled) }
+  const shown = { review, rewrites: origin !== 'runtime', ...shownOf(pushes, decision, ruled) }
   return askAbout(task, { call, read, decision, slow }, shown, signal)
 }
 
@@ -228,7 +232,7 @@ interface Read {
 async function askAbout(
   task: Task,
   { call, read, decision, slow }: Read,
-  shown: { review: boolean; reason: string; rewrites: boolean; reach?: PermissionReach },
+  shown: { review: boolean; reason: string; rewrites: boolean; caution?: PermissionCaution },
   signal: AbortSignal,
 ): Promise<Verdict> {
   const waits: WaitingCall = { taskId: task.id, call }

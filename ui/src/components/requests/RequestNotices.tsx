@@ -7,13 +7,13 @@ import { useRequests } from '@/hooks/useRequests'
 import { useShownAgents } from '@/hooks/useShownAgents'
 import { useTasks } from '@/hooks/useTasks'
 import { failuresSince } from '@/lib/failure-toasts'
-import { setNoticeHeight } from '@/lib/notice-height'
 import { noticeDismissals, noticeItems, NOTICES_SHOWN, wantedNotices, type NoticeItem } from '@/lib/request-notices'
 import { noticeAsk } from '@/lib/request-weight'
 import { navigate, type Route } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { NOTICE_BUTTON, type Settled } from './NoticeActions'
 import { RequestNoticeCard } from './RequestNoticeCard'
+import { useStack } from './use-stack'
 
 /** How long a notification shows what its answer did before it goes. */
 const OUTCOME_MS = 2500
@@ -58,42 +58,6 @@ function useAnswered() {
   return { answered, settle, drop }
 }
 
-/**
- * Gives the stack's height to the toaster, so other toasts stack above the notifications, and
- * lets Esc dismiss the notification that holds the focus.
- */
-function useStack(dismiss: (key: string) => void) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = ref.current
-    if (el === null) {
-      return undefined
-    }
-    const observer =
-      typeof ResizeObserver === 'undefined'
-        ? null
-        : new ResizeObserver(() => {
-            setNoticeHeight(el.offsetHeight)
-          })
-    observer?.observe(el)
-    const onKey = (event: KeyboardEvent) => {
-      const notice = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-notice-key]') : null
-      const key = notice?.dataset.noticeKey
-      if (event.key === 'Escape' && !event.defaultPrevented && key !== undefined) {
-        event.preventDefault()
-        dismiss(key)
-      }
-    }
-    el.addEventListener('keydown', onKey)
-    return () => {
-      observer?.disconnect()
-      el.removeEventListener('keydown', onKey)
-      setNoticeHeight(0)
-    }
-  }, [dismiss])
-  return ref
-}
-
 /** The requests this page notifies about now, with what was answered from here kept in place. */
 function useNotices(route: Route) {
   const { requests } = useRequests()
@@ -135,13 +99,13 @@ export function RequestNotices({ route, narrow }: { route: Route; narrow: boolea
     },
     [drop],
   )
-  const ref = useStack(dismiss)
+  const { ref, bottom, layout } = useStack(dismiss, !narrow)
   const shown = items.slice(-NOTICES_SHOWN)
   const more = items.length - shown.length
   const latest = items.at(-1)
   const frame = narrow
     ? 'flex shrink-0 flex-col gap-1.5 px-4 pb-1.5 typing:hidden'
-    : 'pointer-events-none fixed right-4 bottom-11 z-40 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2'
+    : 'pointer-events-none fixed right-4 z-40 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2'
   return (
     <>
       <div
@@ -149,6 +113,7 @@ export function RequestNotices({ route, narrow }: { route: Route; narrow: boolea
         role="region"
         aria-label="Request notifications"
         className={cn(frame, shown.length === 0 && 'hidden')}
+        style={bottom === null ? undefined : { bottom }}
       >
         {more > 0 && (
           <Button
@@ -164,6 +129,7 @@ export function RequestNotices({ route, narrow }: { route: Route; narrow: boolea
           <RequestNoticeCard
             key={item.key}
             item={item}
+            layout={layout}
             settled={answered.get(item.key)?.settled ?? null}
             onSettled={(settled) => {
               settle(item, settled)

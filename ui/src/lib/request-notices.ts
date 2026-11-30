@@ -17,8 +17,8 @@ export interface NoticeItem {
 /** The most notifications shown at once; the rest are counted in a "+N more" line. */
 export const NOTICES_SHOWN = 3
 
-/** The longest one-line summary before its middle gives way to an ellipsis. */
-const SUMMARY_MAX = 90
+/** The longest summary, two lines of a notification, before its middle is cut. */
+const SUMMARY_MAX = 80
 
 export const permissionCardKey = (id: string) => `permission:${id}`
 export const changeCardKey = (id: string) => `change:${id}`

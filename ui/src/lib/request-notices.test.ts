@@ -22,7 +22,7 @@ const permission = (id: string, taskId: string, at: string = AT): DigestedReques
   description: null,
   input: '{}',
   reason: null,
-  reach: null,
+  caution: null,
   suggestions: [],
   editable: false,
   prs: [],

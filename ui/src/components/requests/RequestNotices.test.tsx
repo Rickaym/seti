@@ -38,7 +38,7 @@ const call = (n: number, over: Partial<PermissionRequest> = {}): DigestedRequest
   description: null,
   input: '{}',
   reason: null,
-  reach: null,
+  caution: null,
   suggestions: [],
   editable: false,
   prs: [],
@@ -86,7 +86,7 @@ describe('request notifications', () => {
     expect(light).toContain('aria-label="Deny: Agent 1"')
     expect(light).toContain('aria-label="Open: Agent 1"')
 
-    const serious = show([call(1, { reach: 'outward', reason: 'Push to acme/tool, outside your organisations' })])
+    const serious = show([call(1, { caution: 'outward', reason: 'Push to acme/tool, outside your organisations' })])
     expect(serious).toContain('aria-label="Open: Agent 1"')
     expect(serious).not.toContain('Allow')
     expect(serious).not.toContain('Deny')

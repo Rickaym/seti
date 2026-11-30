@@ -15,6 +15,7 @@ import {
 import { useId, useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { useArming } from '@/hooks/useArming'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { ageLabel } from '@/lib/time'
@@ -31,6 +32,8 @@ const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
 
 interface CardProps {
   item: NoticeItem
+  /** Changes each time the stack moves, which arms the answer buttons again. */
+  layout: number
   /** How an answer from this notification ended; null while none was sent. */
   settled: Settled | null
   onSettled: (settled: Settled) => void
@@ -52,7 +55,8 @@ function Outcome({ settled }: { settled: Settled }) {
 }
 
 /** One request as a calm notification: who asks, what, when, and the buttons its weight allows. */
-export function RequestNoticeCard({ item, settled, onSettled, onOpen, onDismiss }: CardProps) {
+export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, onDismiss }: CardProps) {
+  const gate = useArming(layout)
   const [expanded, setExpanded] = useState(false)
   const textId = useId()
   const ask = noticeAsk(item.notice)
@@ -95,7 +99,7 @@ export function RequestNoticeCard({ item, settled, onSettled, onOpen, onDismiss 
           aria-label={`Open ${item.agent}: ${full}`}
           className={cn(
             'text-left text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
-            expanded ? 'break-all whitespace-pre-wrap' : 'truncate',
+            expanded ? 'break-all whitespace-pre-wrap' : 'line-clamp-2 break-all',
           )}
           onClick={onOpen}
         >
@@ -123,6 +127,7 @@ export function RequestNoticeCard({ item, settled, onSettled, onOpen, onDismiss 
           agent={item.agent}
           permission={item.notice.kind === 'permission' ? item.notice.request : null}
           question={item.notice.kind === 'question' ? (item.notice.questions[0] ?? null) : null}
+          gate={gate}
           onOpen={onOpen}
           onSettled={onSettled}
         />

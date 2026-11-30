@@ -33,7 +33,7 @@ const MODE_TOOLS = new Set(['ExitPlanMode', 'EnterPlanMode'])
 
 function permissionAnswers(request: PermissionRequest): QuickAnswers {
   const changesMode = isPlanRequest(request) || MODE_TOOLS.has(request.tool_name)
-  if (changesMode || request.kind === 'review' || request.reach !== null) {
+  if (changesMode || request.kind === 'review' || request.caution !== null) {
     return SERIOUS
   }
   const always = request.kind === 'repeat' || request.suggestions.length > 0

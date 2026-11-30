@@ -5,8 +5,8 @@ import { apiData, expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { askingAgent } from './support/questions.js'
-import { notice, notices } from './support/request-notices.js'
-import { deployingAgent, planningAgent } from './support/requests.js'
+import { BENIGN_COMMAND, commandAgent, notice, notices } from './support/request-notices.js'
+import { planningAgent } from './support/requests.js'
 import { startIdleAgent } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
@@ -25,9 +25,9 @@ test('on a phone a request banner sits under the composer and Allow lets the age
   await page.goto(`/#agents/${open}`)
   const send = page.getByRole('button', { name: 'Send', exact: true })
   await expect(send).toBeVisible()
-  const agent = await deployingAgent(request, 'Phone notified deploy')
+  const agent = await commandAgent(request, 'Phone notified tester', BENIGN_COMMAND)
   const card = notice(page, 'Permission', agent.title)
-  await expect(card).toContainText('Bash: make deploy')
+  await expect(card).toContainText(`Bash: ${BENIGN_COMMAND}`)
   expect(await below(send, notices(page)), 'the banner leaves the send button clear').toBe(true)
   await expectFitsPhone(page, 'request banner')
   const allow = card.getByRole('button', { name: `Allow: ${agent.title}` })

@@ -560,21 +560,26 @@ interrupted only for that.
   tool call gets Allow (once) and Deny, plus Always allow behind a menu where the card offers it in
   one step; a single question with one to three fixed options and one pick gets those options.
   Every other request is serious and gets only Open: a change request, a secret, a plan approval
-  or a permission mode change, a call a review rule holds, a call the push check found writing
-  outside the user's organisations or a call on a path outside the agent's directories (`reach`
-  `outward` or `folder`, recorded when Seti asks), and a question that wants free text, several
-  picks, more than three options, or comes with other questions. A serious notification is not
-  styled as an error.
+  or a permission mode change, a call a review rule holds, and a call Seti marked with a
+  `caution` when it asked: a write outside the user's organisations (the push check), a path
+  outside the agent's directories, or a call one of the user's Ask rules holds. A question that
+  wants free text, several picks or more than three options, or comes with other questions, is
+  serious too. A serious notification is not styled as an error. The summary wraps to two lines
+  before its middle is cut, so a command's start and end both show.
 - ATT-31: A notification answers through the same route and function as the request's card, so
   the answer is audited the same. It leaves as soon as the request is settled anywhere. After an
   answer from it, it shows the outcome briefly; a failed answer stays, with the reason, until
   dismissed. Dismissing it does not answer the request, which stays in Needs you.
 - ATT-32: At most three notifications show, newest last, with a "+N more" that opens Needs you.
-  Beside a mouse they stack in the bottom right corner and other toasts stack above them; on a
-  phone they are a banner stack above the status bar that takes its own room, so it covers no
-  composer, call control or send button, and gives way to the keyboard. Each is reachable by Tab,
+  Beside a mouse they stack in the bottom right corner, above the status bar and any composer in
+  that column, and other toasts stack above them; on a phone they are a banner stack above the
+  status bar that takes its own room, so it covers no composer, call control or send button, and
+  gives way to the keyboard. Each is reachable by Tab,
   Esc dismisses the one holding the focus, buttons are named with the action and the agent, and a
   polite live region announces a new one. No single-key shortcut acts on them.
+- ATT-33: An answer button on a notification acts only once the notification has stood still on
+  screen for 700 ms, and again 700 ms after the stack moved or resized; a click or key press before
+  then does nothing. Until then the buttons show quietly dimmed. Open and dismiss act at once.
 
 ## 7. Trust and permissions
 

@@ -138,11 +138,12 @@ export const PERMISSION_REQUEST_KINDS = ['tool', 'repeat', 'review'] as const
 export type PermissionRequestKind = (typeof PERMISSION_REQUEST_KINDS)[number]
 
 /**
- * What a call reaches beyond the agent, as Seti found when it asked: a write outside the user's
- * organisations (the push check), or a path outside the agent's directories.
+ * Why a call wants a careful read, as Seti found when it asked: a write outside the user's
+ * organisations (the push check), a path outside the agent's directories, or one of the user's
+ * own Ask rules.
  */
-export const PERMISSION_REACHES = ['outward', 'folder'] as const
-export type PermissionReach = (typeof PERMISSION_REACHES)[number]
+export const PERMISSION_CAUTIONS = ['outward', 'folder', 'ask_rule'] as const
+export type PermissionCaution = (typeof PERMISSION_CAUTIONS)[number]
 
 export const REQUEST_PR_STATES = ['open', 'merged', 'closed'] as const
 export type RequestPrState = (typeof REQUEST_PR_STATES)[number]
@@ -176,8 +177,8 @@ export interface PermissionRequest {
   input: string
   /** Why Claude Code asked, such as a path outside the agent's directories. */
   reason: string | null
-  /** What the call reaches beyond the agent; null for a call that stays within it. */
-  reach: PermissionReach | null
+  /** Why the call wants a careful read; null when no check marked it. */
+  caution: PermissionCaution | null
   /** The rules Always allow adds; empty when the call has none or must not get one, as a repeat. */
   suggestions: string[]
   /** Whether the user may edit the call's text fields before allowing it: unredacted MCP calls. */
@@ -250,7 +251,7 @@ export const permissionRequestSchema = z.object({
   description: maybeText('description'),
   input: orDefault('input', z.string(), ''),
   reason: maybeText('reason'),
-  reach: orDefault<PermissionReach | null>('reach', z.enum(PERMISSION_REACHES).nullable(), null),
+  caution: orDefault<PermissionCaution | null>('caution', z.enum(PERMISSION_CAUTIONS).nullable(), null),
   suggestions: orDefault('suggestions', z.array(z.string()), []),
   editable: orDefault('editable', z.boolean(), false),
   prs: orDefault('prs', requestPrsSchema, []),

@@ -62,7 +62,7 @@ const PERMISSION: PermissionRequest = {
   description: null,
   input: JSON.stringify({ command: INFRA_COMMAND, description: 'Apply the upgrade' }, null, 2),
   reason: 'No rule allows terraform apply',
-  reach: null,
+  caution: null,
   suggestions: ['Bash(terraform apply:*)'],
   editable: false,
   prs: [],
