@@ -35,6 +35,10 @@ const sdk = await vi.hoisted(async () => {
     if (text === 'pick') {
       return canUseTool('AskUserQuestion', { questions: [] }, options)
     }
+    if (text.startsWith('read ')) {
+      const path = text.slice('read '.length)
+      return canUseTool('Read', { file_path: path }, { ...options, blockedPath: path, decisionReason: 'Outside' })
+    }
     const command = text.replace(/^permit /, '')
     return canUseTool(
       'Bash',
@@ -194,6 +198,7 @@ describe('permission requests', () => {
       call_id: 'toolu_1',
       summary: 'make deploy',
       reason: 'Not allowed',
+      reach: null,
     })
     expect(request.suggestions).toEqual(['Bash(make deploy:*)'])
 
@@ -217,6 +222,15 @@ describe('permission requests', () => {
 
     await auditEvents.settled()
     expect((await auditEvents.latest('task.permission_allowed'))?.subject_id).toBe(task.id)
+  })
+
+  it('records a call on a path outside the agent as reaching a folder', async () => {
+    const task = await newTask()
+    await runTurn(task.id, 'read /etc/hosts')
+    const request = await pending(task.id)
+    expect(request).toMatchObject({ tool_name: 'Read', reach: 'folder', reason: 'Outside. Path: /etc/hosts' })
+    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'deny' })
+    await waitIdle(task.id)
   })
 
   it('keeps the rule of Always allow for the agent and hands it to the open session', async () => {

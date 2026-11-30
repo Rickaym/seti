@@ -547,6 +547,35 @@ interrupted only for that.
   waiting brief grows across absences, is held in memory only, and closes on every device when
   dismissed or when a call takes it.
 
+### 6.5 Request notifications
+
+- ATT-29: A page MUST show a notification for each request that holds an agent (ENT-20, one per
+  tool call, plan, change request or question call) that arrived after the browser first watched,
+  unless its agent is on screen, a card of the request was in view, the notification was
+  dismissed, the agent is muted, or the device does not hear about the agent (ATT-16). It names the
+  agent, the request's shared label, one line of what it asks with its middle cut to fit (in full
+  on hover and on expand) and its age. Opening it opens the agent. No setting turns it off, as
+  `urgent` is never below `toast` (ATT-13).
+- ATT-30: One function decides each request's weight. Light requests get their own answers: a
+  tool call gets Allow (once) and Deny, plus Always allow behind a menu where the card offers it in
+  one step; a single question with one to three fixed options and one pick gets those options.
+  Every other request is serious and gets only Open: a change request, a secret, a plan approval
+  or a permission mode change, a call a review rule holds, a call the push check found writing
+  outside the user's organisations or a call on a path outside the agent's directories (`reach`
+  `outward` or `folder`, recorded when Seti asks), and a question that wants free text, several
+  picks, more than three options, or comes with other questions. A serious notification is not
+  styled as an error.
+- ATT-31: A notification answers through the same route and function as the request's card, so
+  the answer is audited the same. It leaves as soon as the request is settled anywhere. After an
+  answer from it, it shows the outcome briefly; a failed answer stays, with the reason, until
+  dismissed. Dismissing it does not answer the request, which stays in Needs you.
+- ATT-32: At most three notifications show, newest last, with a "+N more" that opens Needs you.
+  Beside a mouse they stack in the bottom right corner and other toasts stack above them; on a
+  phone they are a banner stack above the status bar that takes its own room, so it covers no
+  composer, call control or send button, and gives way to the keyboard. Each is reachable by Tab,
+  Esc dismisses the one holding the focus, buttons are named with the action and the agent, and a
+  polite live region announces a new one. No single-key shortcut acts on them.
+
 ## 7. Trust and permissions
 
 ### 7.1 Actors
