@@ -1,4 +1,5 @@
 import { micHealth, sourceEnergy, type MicHealth } from './away'
+import { everySecond } from './ticker'
 
 /** What the page can see of its microphone reaching the EA, from one look at the call. */
 export interface Evidence {
@@ -30,8 +31,8 @@ const AUTO_TRIES = 2
 /** Looks in a row that find the path still connecting before it counts as down. */
 const PENDING_LOOKS = 2
 
-/** A room is never this quiet; only a microphone the system silenced sends exact zeros. */
-const DIGITAL_SILENCE = 1e-10
+/** A worker's one-second tick this late means the page was frozen, not merely throttled. */
+const FROZEN_GAP_MS = 5000
 
 const DOWN = new Set<RTCPeerConnectionState | null>([null, 'failed', 'closed'])
 
@@ -80,7 +81,7 @@ export function faultOf(before: Evidence, now: Evidence, micOn: boolean): Verdic
   if (!grew(before.packets, now.packets, 0)) {
     return 'path'
   }
-  return micOn && !grew(before.energy, now.energy, DIGITAL_SILENCE) ? 'silent' : null
+  return micOn && !grew(before.energy, now.energy, 0) ? 'silent' : null
 }
 
 export interface HearingDeps {
@@ -105,17 +106,44 @@ interface Baseline {
 }
 
 /**
- * Checks while the page is shown that the call's audio reaches the EA, from evidence rather
- * than the call's phase: the microphone is live, packets leave, and after the page was away they
- * carry sound. It waits out a deliberate microphone switch. A fault reopens the microphone or
- * rebuilds the path, and once that fails the call says it cannot hear.
+ * Calls `froze` after the page was frozen, as a phone freezes a page in the background: on
+ * Chrome's resume event, or when a worker's one-second tick comes late. A desktop page in the
+ * background is only throttled, and its worker keeps time, so it never counts as frozen.
+ */
+export function watchFreezes(
+  froze: () => void,
+  every: (tick: () => void) => () => void = everySecond,
+  now: () => number = () => performance.now(),
+  page: EventTarget = document,
+): () => void {
+  let last = now()
+  const stopTicks = every(() => {
+    const at = now()
+    if (at - last > FROZEN_GAP_MS) {
+      froze()
+    }
+    last = at
+  })
+  page.addEventListener('resume', froze)
+  return () => {
+    stopTicks()
+    page.removeEventListener('resume', froze)
+  }
+}
+
+/**
+ * Checks while the page is shown that the call's audio reaches the EA, from evidence rather than
+ * the call's phase: the microphone track is live, the path is up and packets leave. Silence alone
+ * is the user being quiet; only after the page was frozen do exact zeros count, and then they get
+ * one quiet reopen of the microphone. A dropped microphone is reopened quietly first; a path
+ * that is down is rebuilt and the call says "Reconnecting"; once that fails it cannot hear.
  */
 export class HearingWatch {
   private readonly deps: HearingDeps
   private baseline: Baseline | null = null
   private away = false
-  /** The page was hidden since the watch last heard sound, so silence may be the system's. */
-  private slept = false
+  /** The page was frozen since the watch last heard sound, so exact zeros may be the system's. */
+  private frozen = false
   private busy = false
   private tries = 0
   private pending = 0
@@ -133,6 +161,11 @@ export class HearingWatch {
     }
   }
 
+  /** The page was frozen: the next silent look on return may be a silenced microphone. */
+  readonly froze = (): void => {
+    this.frozen = true
+  }
+
   /** The user asked to reconnect: one more round of recovery, whatever the count. */
   readonly recover = async (): Promise<void> => {
     this.tries = AUTO_TRIES - 1
@@ -145,7 +178,6 @@ export class HearingWatch {
     }
     if (!this.deps.visible()) {
       this.away = true
-      this.slept = true
       this.baseline = null
       return
     }
@@ -177,12 +209,13 @@ export class HearingWatch {
       return
     }
     this.baseline = { at: now, evidence, window: WINDOW_MS }
-    const found = faultOf(base.evidence, evidence, this.deps.micOn())
-    const verdict = found === 'silent' && !this.slept ? null : found
+    const verdict = faultOf(base.evidence, evidence, this.deps.micOn())
     this.pending = verdict === 'pending' ? this.pending + 1 : 0
-    if (verdict === null) {
+    if (verdict === 'silent') {
+      await this.unsilence()
+    } else if (verdict === null) {
       this.tries = 0
-      this.slept = false
+      this.frozen = false
       this.set('heard')
     } else if (verdict !== 'pending') {
       await this.mend(verdict, evidence)
@@ -203,18 +236,31 @@ export class HearingWatch {
     }
   }
 
-  /** Reopens the microphone, then rebuilds the path when the fault is the path's. */
-  private async mend(fault: Fault, evidence: Evidence | null): Promise<void> {
+  /** Exact zeros after a freeze get one quiet reopen; otherwise silence is the user being quiet. */
+  private async unsilence(): Promise<void> {
+    if (!this.frozen) {
+      return
+    }
+    this.frozen = false
+    await this.deps.reopenMic()
+    this.baseline = null
+  }
+
+  /** A dropped mic is first reopened quietly; then the path is rebuilt and the call says so. */
+  private async mend(fault: Exclude<Fault, 'silent'>, evidence: Evidence | null): Promise<void> {
     if (this.tries >= AUTO_TRIES) {
       this.set('deaf')
       return
     }
     this.tries += 1
-    this.set('recovering')
-    if (fault !== 'path' || evidence?.mic !== 'live') {
+    const quiet = fault === 'mic' && this.tries === 1
+    if (!quiet) {
+      this.set('recovering')
+    }
+    if (fault === 'mic' || evidence?.mic !== 'live') {
       await this.deps.reopenMic()
     }
-    if (fault === 'path' || this.tries > 1) {
+    if (!quiet) {
       this.deps.rebuild()
     }
     this.baseline = null
