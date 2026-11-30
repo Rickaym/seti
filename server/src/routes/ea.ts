@@ -28,7 +28,7 @@ class EaUnreachable extends Error {}
 
 class EaTimeout extends Error {}
 
-type Method = 'GET' | 'POST' | 'PATCH'
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 
 function errorCode(e: unknown): string {
   if (e instanceof Error && 'code' in e && typeof e.code === 'string') {
@@ -92,9 +92,23 @@ type Unreachable = (c: Context, reason: string) => Response
 
 const notRunning: Unreachable = (c, reason) => fail(c, 503, 'EA is not running', reason)
 
-interface EaTarget {
+export interface EaTarget {
   url: string
   token: string | null
+}
+
+/** Asks the bot about its live call, or ends it; null when it cannot answer. */
+export async function eaCall(target: EaTarget, method: 'GET' | 'DELETE'): Promise<unknown> {
+  try {
+    const res = await request(target.url, target.token, { method, path: '/call', body: null })
+    const chunks: Buffer[] = []
+    for await (const chunk of res) {
+      chunks.push(Buffer.from(chunk as Uint8Array))
+    }
+    return res.statusCode === 200 ? (JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown) : null
+  } catch {
+    return null
+  }
 }
 
 /** Streams the bot's answer back with its status; only the content type crosses over. */

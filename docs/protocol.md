@@ -1422,18 +1422,25 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - EA-22: Leaving Seti MUST NOT end a voice call: nothing in Seti hangs up, reloads or navigates
   the page while a call connects or is live, and opening Seti again from its icon, a shortcut or a
   widget routes inside the running page. The call stays media with Mute and Hang up on the lock
-  screen. On devices that silence a backgrounded browser's microphone (Android, iOS) the call
-  shows "The EA cannot hear you while Seti is in the background on this device". On return the
-  page reopens a microphone the system muted or ended, and when the EA heard nothing for 5 s or
-  more it says "You were away for <time>; the EA could not hear you". On Android, with
-  notifications allowed, a live call shows the notification "Call with the EA" with Mute and Hang
-  up for exactly as long as it is live; the Android app holds that notification as a microphone
-  foreground service. The app starts the service in the tap that starts the call, while Seti is in
-  front, and stops it when the call ends or, when no call follows, after a minute. The notification
-  says "Microphone on" only while that service holds the microphone. Settings, EA shows "Background
-  mic": Kept or Silenced for the last call, measured when the user returned to Seti during it, and
-  "Mic chain": whether notifications were allowed, the call notice showed, the app can hold a call,
-  and the page asked it to at call start.
+  screen. On devices that silence a backgrounded browser's microphone (Android, iOS) the call shows
+  "The EA cannot hear you while Seti is in the background on this device" unless the Seti app holds
+  the call. On return the page reopens a microphone the system muted or ended, and when the EA heard
+  nothing for 5 s or more it says "You were away for <time>; the EA could not hear you". On Android,
+  when the Seti app opened the page (the app marks every launch URL; the page keeps the mark for its
+  tab and also reads it from each launch it routes), the tap that starts a call asks the app to hold
+  it, and a call that starts without a tap asks on the user's next tap in Seti. The app then runs a
+  microphone foreground service, started while Seti is in front, with its own notification "Call
+  with the EA" and Hang up, which says "Microphone on" only while the service holds the microphone.
+  The hold needs neither verified app links nor the browser's notification permission: the service
+  asks Seti whether the EA call is live (API-22) every 10 s and stops when the call ended, when the
+  user hangs up on its notification or swipes Seti away, or after 3 minutes without an answer. With
+  the app's notifications off the service still holds the call and the page says the call cannot
+  show its notification. When the browser also hands the page's notifications to the app, the page's
+  own call notification with Mute and Hang up replaces the app's. Opening the app from its icon
+  brings a running Seti back instead of loading it again. Settings, EA shows "Background mic": Kept
+  or Silenced for the last call, measured when the user returned to Seti during it, and "Mic chain":
+  the notifications, the call notice, whether the app can hold a call, whether the page asked it to,
+  and whether the app holds it now.
   Why: a call must survive a glance at another app, and a silenced microphone must never pass for
   a live one.
 - EA-23: A live call MUST show "Listening" only on evidence that the user's audio reaches the EA:
@@ -1834,6 +1841,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   claims `{htm, htu, iat, jti}`, `iat` within 60 s, `jti` single use. A refused proof answers 401
   and MUST NOT fall back to another credential. Scope `widget` reads one redacted summary: agents
   that need the user with reason lines, a few agents with status, counts and today's cost.
+- API-22: Scope `call`, granted at pairing, lets the Android app hold an EA call (EA-22).
+  `GET /api/devices/call?notifies=on|off` answers `{live}` from the EA and records the poll;
+  `POST /api/devices/call/hangup` ends the EA's call; `POST /api/devices/call/release` says the app
+  stopped holding it. Each is rate limited per device and refused to every caller but a paired
+  device's proof, and the start, stop and hang-up of a hold are audited as `ea.call_hold` with the
+  device. The page reads `GET /api/devices/call/hold`: `{held, device, notifies}`, held while the
+  app polled within 30 s. A device paired before scope `call` existed pairs again to hold calls.
+  Why: a self-hosted Seti is often reachable only on a private network, where neither Android's
+  app links nor the browser's notification delegation can be verified.
 - API-15: A client that cannot reach the server keeps its data and shows no error until it
   answers. After a deploy, a view that fails to load reloads once per build if the server answers
   and no form is unsaved, else offers Update (API-20). A failure toast stays until dismissed.
@@ -1946,7 +1962,7 @@ An implementation is SETI-compatible when it meets all of:
 | Separate node | all NODE                                                                               |
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10                                                                   |
-| Devices       | API-11                                                                                 |
+| Devices       | API-11, API-22                                                                         |
 | Storage       | RES-16 to RES-19                                                                       |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
@@ -1996,7 +2012,7 @@ treat every agent as holding the user's access.
   on the agent and repository tools at `full` will go. PR-1 already needs no registry.
 - Public paths for mods: declared, not available.
 - Third-party mod install stays behind a developer switch until its runtime is reviewed.
-- Native device clients beyond the `widget` scope.
+- Native device clients beyond the `widget` and `call` scopes.
 
 ## Appendix A. Reference constants
 

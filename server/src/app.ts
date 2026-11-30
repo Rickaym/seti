@@ -7,8 +7,6 @@ import {
   SETI_HOSTNAMES,
   SHARE_HASH,
   SHARE_TARGET_PATH,
-  WIDGET_SUMMARY_PATH,
-  type DeviceScope,
   type SystemInfo,
 } from '@seti/shared'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
@@ -34,6 +32,7 @@ import { EA_URL, PERMISSION_MODE, PUBLIC_ACCESS, UI_DIST } from './config.js'
 import { connectionContext } from './connection-egress.js'
 import { cpuPrompt } from './cpu-cap.js'
 import { continuedPreface } from './crew/continue-on.js'
+import { deviceRefused } from './device-scopes.js'
 import { assetLinks } from './devices.js'
 import { dreamPreface } from './dreams/preface.js'
 import { watchDroppedPrompts } from './dropped-prompt.js'
@@ -77,6 +76,7 @@ import { commandRoutes, taskComposerRoutes } from './routes/composer.js'
 import { connectionRoutes } from './routes/connections.js'
 import { contextRoutes, eaContextPackRoutes, taskContextRoutes } from './routes/context.js'
 import { credentialRoutes, profileSummaryRoutes } from './routes/credentials.js'
+import { deviceCallRoutes } from './routes/device-call.js'
 import { auditRefusedProof, deviceRoutes } from './routes/devices.js'
 import { dreamRoutes, taskDreamRoutes, trashRoutes, workspaceDreamRoutes } from './routes/dreams.js'
 import { eaContextRoutes } from './routes/ea-context.js'
@@ -185,15 +185,6 @@ const needsOrigin = (requestPath: string) => {
   return source === null ? requestPath !== DEVICE_PAIR_PATH : source.via === 'session'
 }
 
-/** The routes each device scope reaches; a device reaches nothing else. */
-const DEVICE_ROUTES: Record<DeviceScope, readonly string[]> = { widget: [`GET ${WIDGET_SUMMARY_PATH}`] }
-
-const deviceRefused = (c: Context) => {
-  const source = currentRequestSource()
-  const route = `${c.req.method} ${c.req.path}`
-  return source?.via === 'device' && !source.scopes.some((scope) => DEVICE_ROUTES[scope].includes(route))
-}
-
 /**
  * Loopback or the public Host, a local token, passkey session or Access identity, and
  * same-origin JSON writes, so neither a web page nor another local process can drive the API.
@@ -207,7 +198,7 @@ const localOnly: MiddlewareHandler = async (c, next) => {
     return fail(c, 401, 'Sign in', signInHint())
   }
   if (deviceRefused(c)) {
-    return fail(c, 403, 'Forbidden', 'A paired device reaches only its widget summary')
+    return fail(c, 403, 'Forbidden', 'A paired device reaches only its widget summary and call')
   }
   if (c.req.method !== 'GET') {
     const origin = c.req.header('origin')
@@ -345,6 +336,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/local-session', localSessionRoutes(local))
   app.route('/api/auth/step-up', stepUpRoutes)
   app.route('/api/auth', authRoutes(access.access))
+  app.route('/api/devices/call', deviceCallRoutes(eaUrl))
   app.route('/api/devices', deviceRoutes(access.access))
   app.route('/api/widget', widgetRoutes)
   app.route('/api/sandbox', sandboxRoutes)
