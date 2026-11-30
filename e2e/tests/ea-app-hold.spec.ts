@@ -5,7 +5,7 @@ test.use({ permissions: ['microphone'] })
 
 test('a browser without the Seti app never asks an app to hold the call', async ({ page }) => {
   await holdReady(page, { held: false, device: null, notifies: null })
-  const asks = holdAsks(page)
+  const asks = await holdAsks(page)
   await page.goto('/#ea')
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Call', exact: true }).click()

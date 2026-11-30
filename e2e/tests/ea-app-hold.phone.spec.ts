@@ -8,7 +8,7 @@ const HELD = { held: true, device: 'Pixel', notifies: true }
 
 test('in the Seti app the Call tap asks the app to hold the call, with no background warning', async ({ page }) => {
   await holdReady(page, HELD)
-  const asks = holdAsks(page)
+  const asks = await holdAsks(page)
   await page.goto('/?app=call&app-notify=on#ea')
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Call', exact: true }).tap()
@@ -22,7 +22,7 @@ test('in the Seti app the Call tap asks the app to hold the call, with no backgr
 
 test('with the app notifications off the app still holds the call, and the card says so', async ({ page }) => {
   await holdReady(page, { ...HELD, notifies: false })
-  const asks = holdAsks(page)
+  const asks = await holdAsks(page)
   await page.goto('/?app=call&app-notify=off#ea')
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Call', exact: true }).tap()
@@ -34,7 +34,7 @@ test('with the app notifications off the app still holds the call, and the card 
 test('a page the app reopens with its mark holds the call although it loaded without one', async ({ page }) => {
   await phoneHooks(page)
   await holdReady(page, HELD)
-  const asks = holdAsks(page)
+  const asks = await holdAsks(page)
   await page.goto('/#ea')
   await launch(page, `${new URL(page.url()).origin}/?app=call&app-notify=on`)
   await expect(page).toHaveURL(/#ea$/)
