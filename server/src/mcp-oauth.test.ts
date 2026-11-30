@@ -4,13 +4,14 @@ import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMcpTokens, loginFor, readMcpLogins, writeRefreshed } from './mcp-oauth.js'
+import { clientSecretServers, createMcpTokens, loginFor, readMcpLogins, writeRefreshed } from './mcp-oauth.js'
 
 const OLD_ACCESS = ['old', 'access', 'value'].join('-')
 const OLD_REFRESH = ['old', 'refresh', 'value'].join('-')
 const NEW_ACCESS = ['new', 'access', 'value'].join('-')
 const NEW_REFRESH = ['new', 'refresh', 'value'].join('-')
 const LOGIN_TOKEN = ['claude', 'login', 'value'].join('-')
+const CLIENT_SECRET = ['client', 'secret', 'value'].join('-')
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-mcp-oauth-'))
 const file = path.join(dir, '.credentials.json')
@@ -35,8 +36,8 @@ function entry(patch: Json = {}): Json {
   }
 }
 
-function writeFile(logins: Record<string, Json>): void {
-  const data = { mcpOAuth: logins, claudeAiOauth: { accessToken: LOGIN_TOKEN, scopes: ['user:inference'] } }
+function writeFile(logins: Record<string, Json>, rest: Json = {}): void {
+  const data = { mcpOAuth: logins, claudeAiOauth: { accessToken: LOGIN_TOKEN, scopes: ['user:inference'] }, ...rest }
   fs.writeFileSync(file, JSON.stringify(data), { mode: 0o600 })
 }
 
@@ -177,6 +178,27 @@ describe('createMcpTokens', () => {
     expect(fs.readdirSync(dir)).toEqual(['.credentials.json'])
     expect(await tokens.tokenFor(mcpUrl)).toBe(NEW_ACCESS)
     expect(grants).toHaveLength(1)
+  })
+
+  it("sends the secret Claude Code stored for the server's own OAuth client with the refresh", async () => {
+    const clientConfig = { 'tracker|1': { clientSecret: CLIENT_SECRET }, 'other|2': { clientSecret: 'x' } }
+    writeFile({ 'tracker|1': entry() }, { mcpOAuthClientConfig: clientConfig })
+    expect(await createMcpTokens(file).tokenFor(mcpUrl)).toBe(NEW_ACCESS)
+    expect(Object.fromEntries(grants[0] ?? [])).toEqual({
+      grant_type: 'refresh_token',
+      refresh_token: OLD_REFRESH,
+      client_id: 'client-1',
+      client_secret: CLIENT_SECRET,
+      resource: 'https://mcp.tracker.test/mcp',
+    })
+    expect(stored().mcpOAuth['tracker|1']).not.toHaveProperty('clientSecret')
+  })
+
+  it('names the servers whose OAuth client has a stored secret', () => {
+    const clientConfig = { 'tracker|1': { clientSecret: CLIENT_SECRET }, 'mail|9': { clientSecret: '' }, 'x|3': 5 }
+    writeFile({}, { mcpOAuthClientConfig: clientConfig })
+    expect([...clientSecretServers(file)]).toEqual(['tracker'])
+    expect([...clientSecretServers(path.join(dir, 'missing.json'))]).toEqual([])
   })
 
   it('stops at a refused grant, says the server needs a new sign-in, and logs no token', async () => {

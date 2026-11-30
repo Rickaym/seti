@@ -29,7 +29,9 @@
         "tests/support/fake-gh.ts",
         "tests/support/fake-claude-cli.ts",
         "screenshots/*.shot.ts",
-        "screenshots/server-clock.ts"
+        "screenshots/server-clock.ts",
+        "pilot/pilot.config.ts",
+        "pilot/*.spec.ts"
       ],
       "ignore": ["fixtures/**"]
     },
@@ -37,5 +39,5 @@
       "ignore": ["template/**"]
     }
   },
-  "ignoreBinaries": ["nvm", "uv", "openssl"]
+  "ignoreBinaries": ["nvm", "uv", "openssl", "openbox"]
 }

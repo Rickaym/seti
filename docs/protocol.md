@@ -980,6 +980,11 @@ interrupted only for that.
   EA never key or env files.
 - HST-10: Attachments are staged outside every sandbox and land in the agent's workspace under a
   new name; a link planted at the target is replaced, never followed.
+- HST-11: A tool server whose own OAuth client signs in with a secret that the runtime does not
+  hold MUST show as missing its client secret, and its sign-in MUST be refused, naming the fix,
+  before the user is sent to the provider. Only the user MAY store that secret; the runtime keeps
+  it, the control room never shows it again, and the audit records that it changed, never its
+  value. A host-side token refresh MUST send the client's stored secret.
 
 ### 7.8 Resource caps
 
