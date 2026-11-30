@@ -1,3 +1,4 @@
+import { noteLaunch } from '@/components/ea/hold-call'
 import { launchMove, type LaunchMove } from '@/lib/launch-move'
 import { mayLeave } from '@/lib/leave-guard'
 import { revealNeedsYou } from '@/lib/needs-you'
@@ -39,6 +40,9 @@ export function routeLaunches(): void {
   queue?.setConsumer(({ targetURL }) => {
     const opening = first && targetURL === loadedWith
     first = false
+    if (targetURL !== undefined) {
+      noteLaunch(new URL(targetURL))
+    }
     if (targetURL !== undefined && !opening) {
       apply(launchMove(targetURL, new URL(window.location.href)))
     }

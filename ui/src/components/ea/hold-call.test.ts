@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BACKGROUND_LINE } from './away'
-import { APP_NOTIFY_OFF_LINE, appHold, backgroundLine, notifications } from './hold-call'
+import { APP_NOTIFY_OFF_LINE, appHold, backgroundLine, mayHold, notifications } from './hold-call'
 
 function marks() {
   const kept = new Map<string, string>()
@@ -33,7 +33,14 @@ describe('in the app', () => {
     expect(notifications({ notifies: true })).toBe('granted')
   })
 
-  it('says how to let the EA hear in the background, and nothing once the app holds the call', () => {
+  it('holds a call in an app that reports its permission, either way, and in an older app only with it', () => {
+    expect(mayHold({ notifies: true })).toBe(true)
+    expect(mayHold({ notifies: false })).toBe(true)
+    expect(mayHold({ notifies: null })).toBe(false)
+    expect(mayHold(null)).toBe(false)
+  })
+
+  it('says the call cannot show its notification, and nothing once the app holds the call', () => {
     expect(backgroundLine(true, { notifies: false })).toBe(APP_NOTIFY_OFF_LINE)
     expect(backgroundLine(true, { notifies: true })).toBeNull()
     expect(backgroundLine(true, { notifies: null })).toBe(BACKGROUND_LINE)

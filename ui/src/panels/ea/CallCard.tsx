@@ -13,7 +13,7 @@ import { useNarrow } from '@/hooks/useMedia'
 import { cn } from '@/lib/utils'
 import { inFlight, settledCount, type FeedItem } from './call-feed'
 
-const BACKGROUND = backgroundLine(backgroundSilences(navigator.userAgent, navigator.maxTouchPoints))
+const SILENCES = backgroundSilences(navigator.userAgent, navigator.maxTouchPoints)
 
 /** Time for the bot to store a finished line before the conversation is fetched again. */
 const LAND_MS = 800
@@ -113,6 +113,7 @@ export function CallCard({ call, touch }: { call: CallState; touch: boolean }) {
   const feed = useMemo(() => inFlight(call.captions.items, entries), [call.captions.items, entries])
   const status = statusOf(call)
   const { signals } = call
+  const background = backgroundLine(SILENCES)
   useLanding(call)
   return (
     <section
@@ -142,10 +143,10 @@ export function CallCard({ call, touch }: { call: CallState; touch: boolean }) {
         {!narrow && <CallControls call={call} canStart touch={touch} className="ml-auto p-0" />}
       </div>
       <DeafLine call={call} touch={touch} className="border-t border-border" />
-      {BACKGROUND !== null && call.phase === 'connected' && (
+      {background !== null && call.phase === 'connected' && (
         <p className="flex items-start gap-1.5 border-t border-border px-3 py-1.5 text-muted-foreground">
           <EarOff className="mt-px size-3.5 shrink-0" aria-hidden="true" />
-          {BACKGROUND}
+          {background}
         </p>
       )}
       {feed.length > 0 && <Feed items={feed} />}

@@ -13,6 +13,14 @@ describe('launchMove', () => {
     expect(launchMove('https://seti.example/#ea', here)).toBeNull()
   })
 
+  it("stays in the running page when only the app's launch marks differ", () => {
+    expect(launchMove('https://seti.example/?app=call&app-notify=on', here)).toBeNull()
+    expect(launchMove('https://seti.example/?app=call&app-notify=off#agents/abc', here)).toEqual({
+      kind: 'hash',
+      hash: '#agents/abc',
+    })
+  })
+
   it('opens Needs you from the shortcut without loading the page again', () => {
     expect(launchMove('https://seti.example/?view=needs-you', here)).toEqual({ kind: 'needs-you' })
   })

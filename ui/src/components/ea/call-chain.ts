@@ -1,3 +1,4 @@
+import type { CallHold } from '@seti/shared'
 import { useSyncExternalStore } from 'react'
 
 /** What each link that keeps the microphone in the background did on the last call. */
@@ -28,6 +29,13 @@ export function startChain(start: Omit<CallChain, 'notice'>): void {
   publish({ ...start, notice: false })
 }
 
+/** The page asked the app to hold the call on the user's first tap after Seti joined it. */
+export function holdAsked(): void {
+  if (chain !== null && !chain.holdAsked) {
+    publish({ ...chain, holdAsked: true })
+  }
+}
+
 export function noticeShown(): void {
   if (chain !== null && !chain.notice) {
     publish({ ...chain, notice: true })
@@ -52,23 +60,27 @@ const PERMISSION_TEXT = {
 
 function holdText(link: CallChain): string {
   if (link.holdAsked) {
-    return 'asked at call start'
+    return link.userStarted ? 'asked at call start' : 'asked on the next tap'
   }
   if (!link.appHolds) {
     return 'not asked'
   }
-  return link.userStarted ? 'not asked (notifications off)' : 'not asked (Seti joined on its own)'
+  return link.userStarted ? 'not asked (notifications off)' : 'waiting for a tap (Seti joined on its own)'
 }
 
 /** One line per link, for Settings; empty before the first call in this tab. */
-export function chainLines(link: CallChain | null): string[] {
+export function chainLines(link: CallChain | null, hold: CallHold | null = null): string[] {
   if (link === null) {
     return []
   }
-  return [
+  const lines = [
     `${link.appHolds ? 'App notifications' : 'Notifications'}: ${PERMISSION_TEXT[link.notifications]}`,
     `Call notice: ${link.notice ? 'shown' : 'not shown'}`,
     `App hold: ${link.appHolds ? 'supported' : 'not in this app'}`,
     `Mic service: ${holdText(link)}`,
   ]
+  if (link.appHolds && hold !== null) {
+    lines.push(`App holds it now: ${hold.held ? (hold.device ?? 'yes') : 'no'}`)
+  }
+  return lines
 }

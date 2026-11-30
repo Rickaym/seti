@@ -24,7 +24,7 @@ describe('chainLines', () => {
       holdAsked: false,
       userStarted: false,
     } as const
-    expect(chainLines(auto)[3]).toBe('Mic service: not asked (Seti joined on its own)')
+    expect(chainLines(auto)[3]).toBe('Mic service: waiting for a tap (Seti joined on its own)')
     const blocked = { ...auto, notifications: 'denied', notice: false, userStarted: true } as const
     expect(chainLines(blocked)).toEqual([
       'App notifications: blocked',

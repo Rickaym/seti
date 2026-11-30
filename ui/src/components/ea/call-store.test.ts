@@ -76,6 +76,7 @@ function setup(overrides: Partial<CallDeps> = {}) {
     hidden: () => false,
     mic: () => ({ echoCancellation: false }),
     holdMic: () => undefined,
+    endHold: () => undefined,
     ...overrides,
   }
   const store = new EaCallStore(deps)

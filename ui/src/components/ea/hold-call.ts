@@ -1,6 +1,6 @@
 import { ANDROID_HOLD_PARAM, ANDROID_HOLD_URL, ANDROID_HOLD_VALUE, ANDROID_NOTIFY_PARAM } from '@seti/shared'
 import { BACKGROUND_LINE } from './away'
-import { startChain } from './call-chain'
+import { holdAsked, startChain } from './call-chain'
 
 const KEY = 'seti.android-holds-call'
 const NOTIFY_KEY = 'seti.android-notify'
@@ -38,36 +38,65 @@ function tabStorage(): Storage | null {
   }
 }
 
-const app = typeof window === 'undefined' ? null : appHold(new URL(window.location.href), tabStorage())
+let app = typeof window === 'undefined' ? null : appHold(new URL(window.location.href), tabStorage())
+
+/** A launch the app routes into the running page carries the mark again, as after a restore. */
+export function noteLaunch(url: URL): void {
+  app = appHold(url, tabStorage()) ?? app
+}
 
 /** Notifications as they really are: in the app, its own permission, which the page cannot see. */
 export function notifications(hold: AppHold | null = app): NotificationPermission | 'unsupported' {
   if (hold !== null && hold.notifies !== null) {
     return hold.notifies ? 'granted' : 'denied'
   }
-  return 'Notification' in window ? Notification.permission : 'unsupported'
+  return typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
 }
 
 export const APP_NOTIFY_OFF_LINE =
-  'The EA cannot hear you in the background until you allow notifications for the Seti app: Android Settings, Apps, Seti, Notifications'
+  'The call cannot show its notification until you allow notifications for the Seti app: Android Settings, Apps, Seti, Notifications'
+
+/** An app that reports its permission holds a call without it; an older one needs the site's. */
+export const mayHold = (hold: AppHold | null = app): boolean =>
+  hold !== null && (hold.notifies !== null || notifications(hold) === 'granted')
 
 /** The call card's line about the background, or null when the app holds the microphone. */
 export function backgroundLine(silences: boolean, hold: AppHold | null = app): string | null {
-  if (hold?.notifies === true) {
-    return null
-  }
-  if (hold?.notifies === false) {
-    return APP_NOTIFY_OFF_LINE
+  if (hold !== null && hold.notifies !== null) {
+    return hold.notifies ? null : APP_NOTIFY_OFF_LINE
   }
   return silences ? BACKGROUND_LINE : null
 }
 
-/** Opens the app's call holder in the tap that starts a call; it needs Seti in front. */
-export function holdCallInApp(userStarted: boolean): void {
-  const allowed = notifications()
-  const holdAsked = app !== null && userStarted && allowed === 'granted'
-  startChain({ notifications: allowed, appHolds: app !== null, holdAsked, userStarted })
-  if (holdAsked) {
-    window.location.href = ANDROID_HOLD_URL
+let pending: (() => void) | null = null
+
+export function dropHoldAsk(): void {
+  if (pending !== null) {
+    document.removeEventListener('pointerup', pending, true)
+    pending = null
   }
+}
+
+function askApp(): void {
+  window.location.href = ANDROID_HOLD_URL
+}
+
+/** Opens the app's call holder in a tap: the one that starts the call, or the next one after. */
+export function holdCallInApp(userStarted: boolean): void {
+  const holds = mayHold()
+  startChain({ notifications: notifications(), appHolds: app !== null, holdAsked: holds && userStarted, userStarted })
+  dropHoldAsk()
+  if (!holds) {
+    return
+  }
+  if (userStarted) {
+    askApp()
+    return
+  }
+  pending = () => {
+    pending = null
+    holdAsked()
+    askApp()
+  }
+  document.addEventListener('pointerup', pending, { capture: true, once: true })
 }

@@ -50,6 +50,8 @@ export interface CallDeps {
   hidden: () => boolean
   /** Asks the Android app to hold the microphone; it runs within the tap that starts a call. */
   holdMic: (userStarted: boolean) => void
+  /** Drops a hold request still waiting for the user's next tap. */
+  endHold: () => void
 }
 
 const errorText = (e: unknown) => (e instanceof Error && e.message.trim() !== '' ? e.message : 'Could not connect.')
@@ -89,6 +91,7 @@ export class EaCallStore {
   }
 
   private end(error: string | null, reason: EaCallEndReason, quality: EaCallQuality | null): void {
+    this.deps.endHold()
     this.dispatch({ type: 'ended', at: this.deps.now(), error, reason, hidden: this.deps.hidden(), quality })
   }
 

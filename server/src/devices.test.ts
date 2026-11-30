@@ -124,14 +124,14 @@ const summary = async (headers: Headers, path = '/api/widget/summary') =>
   call(app, `GET ${path}`, { ...PUBLIC, ...headers })
 
 describe('device pairing', () => {
-  it('pairs with a one-time code, without Access or an Origin, and gives the widget scope', async () => {
+  it('pairs with a one-time code, without Access or an Origin, and gives the widget and call scopes', async () => {
     const { code, url } = await pairingCode()
     expect(code).toMatch(/^[\w-]{22}$/)
     expect(url).toBe(`${ORIGIN}/pair#code=${code}`)
     const keys = p256()
     const body = { code, name: 'Pixel', platform: 'android', public_key: spki(keys.publicKey) }
     const paired = await data<DevicePaired>(await call(app, 'POST /api/devices/pair', client(), body))
-    expect(paired.scopes).toEqual(['widget'])
+    expect(paired.scopes).toEqual(['widget', 'call'])
     const again = { ...body, public_key: spki(p256().publicKey) }
     expect((await call(app, 'POST /api/devices/pair', client(), again)).status).toBe(401)
     expect(await auditEvents.latest('system.device_paired')).toMatchObject({
@@ -139,7 +139,10 @@ describe('device pairing', () => {
       detail: { name: 'Pixel', platform: 'android' },
     })
     const listed = await data<DeviceInfo[]>(await call(app, 'GET /api/devices', LOCAL))
-    expect(listed.find((device) => device.id === paired.device_id)).toMatchObject({ name: 'Pixel', scopes: ['widget'] })
+    expect(listed.find((device) => device.id === paired.device_id)).toMatchObject({
+      name: 'Pixel',
+      scopes: ['widget', 'call'],
+    })
   })
 
   it('audits a wrong pairing code as anonymous', async () => {
