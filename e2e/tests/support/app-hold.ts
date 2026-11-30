@@ -13,11 +13,13 @@ export async function holdReady(page: Page, hold: CallHold): Promise<void> {
 }
 
 /** Each time the page asks the Android app to hold the call; Chromium has no app to open. */
-export function holdAsks(page: Page): string[] {
+export async function holdAsks(page: Page): Promise<string[]> {
   const asks: string[] = []
-  page.on('console', (message) => {
-    if (message.text().includes("Failed to launch 'intent://hold")) {
-      asks.push(message.text())
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Page.enable')
+  cdp.on('Page.frameRequestedNavigation', ({ url }) => {
+    if (url.startsWith('intent://hold')) {
+      asks.push(url)
     }
   })
   return asks
