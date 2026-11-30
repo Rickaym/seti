@@ -31,7 +31,7 @@ test('a call says Reconnecting while no audio comes from the EA, and Listening o
 })
 
 test.describe('while the network is down', () => {
-  test.use({ allowedConsoleErrors: [/ERR_INTERNET_DISCONNECTED/, /Error fetching: TypeError: Failed to fetch/] })
+  test.use({ allowedConsoleErrors: [/ERR_INTERNET_DISCONNECTED|Error fetching: TypeError: Failed to fetch/] })
 
   test('a call whose rebuilds fail stays on screen as Cannot hear, and Reconnect brings it back', async ({ page }) => {
     test.setTimeout(90_000)
