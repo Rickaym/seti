@@ -25,6 +25,7 @@ import { chainLines, useCallChain } from '@/components/ea/call-chain'
 import { useEaCall, useEaCallStore } from '@/components/ea/call-context'
 import { lastEndText } from '@/components/ea/call-end'
 import { useCallHold } from '@/components/ea/call-hold'
+import { pageNotices } from '@/components/ea/call-notice'
 import type { Latency } from '@/components/ea/call-state'
 import { CALL_SHORTCUT } from '@/components/ea/call-status'
 import { setupNeed, useEaHealth } from '@/components/ea/useEaHealth'
@@ -56,7 +57,7 @@ export function EaPage() {
   const call = useEaCall()
   const callAudio = call.lastEnd?.quality ?? null
   const link = useCallChain()
-  const chain = chainLines(link, useCallHold(link?.appHolds === true))
+  const chain = chainLines(link, useCallHold(link?.appHolds === true), pageNotices())
   const { state, refresh } = useEaHealth()
   const need = setupNeed(state)
   const health = state.status === 'up' ? state.health : null

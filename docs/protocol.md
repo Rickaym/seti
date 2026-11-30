@@ -1439,8 +1439,10 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   own call notification with Mute and Hang up replaces the app's. Opening the app from its icon
   brings a running Seti back instead of loading it again. Settings, EA shows "Background mic": Kept
   or Silenced for the last call, measured when the user returned to Seti during it, and "Mic chain":
-  the notifications, the call notice, whether the app can hold a call, whether the page asked it to,
-  and whether the app holds it now.
+  the notifications, the call notice and who showed it (the page, or the app while it holds the
+  call), whether the app can hold a call, whether the page asked it to, and whether the app holds it
+  now. Without the app the chain names only the page's own steps, and "not shown" appears only when
+  neither showed a notice, with the reason when the notifications are not allowed.
   Why: a call must survive a glance at another app, and a silenced microphone must never pass for
   a live one.
 - EA-23: A live call MUST show "Listening" only on evidence that the user's audio reaches the EA:
