@@ -23,12 +23,7 @@ export async function seedUnofferedAgent(title: string): Promise<string> {
   const id = randomUUID()
   try {
     await db.idleTask(id, title, paths.checkout, new Date().toISOString())
-    await db.run(
-      `UPDATE task SET requested_model = ?, model = ?, sandbox = false WHERE id = ?`,
-      UNOFFERED,
-      UNOFFERED,
-      id,
-    )
+    await db.run(`UPDATE task SET requested_model = ?, model = ?, sandbox = 0 WHERE id = ?`, UNOFFERED, UNOFFERED, id)
   } finally {
     await db.close()
   }

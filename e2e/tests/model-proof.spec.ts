@@ -20,7 +20,7 @@ test('the start box lists only the models that passed the checks, and the API re
   try {
     await page.goto('/#agents/new')
     const model = page.getByRole('main').getByRole('combobox', { name: 'Model' })
-    expect(await groupsOf(model)).toEqual(['Claude Code', 'Codex'])
+    await expect.poll(async () => groupsOf(model)).toEqual(['Claude Code', 'Codex'])
     await expect(model.locator('optgroup').first().locator('option')).toHaveText(['Default', 'Opus', 'Haiku'])
     await expect(model.locator('optgroup').last().locator('option')).toHaveText(['gpt-5.5'])
     await expect(page.getByRole('main')).not.toContainText('unproven')
