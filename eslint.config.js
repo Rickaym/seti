@@ -177,6 +177,7 @@ export default defineConfig(
       '**/vitest.config.ts',
       '**/playwright.config.ts',
       'e2e/screenshots.config.ts',
+      'e2e/pilot/pilot.config.ts',
       'e2e/tests/support/global-setup.ts',
       'knip.config.ts',
       'commitlint.config.js',

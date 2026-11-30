@@ -1,0 +1,247 @@
+import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { chromium, type Browser, type Page } from '@playwright/test'
+import { probe } from './probe.js'
+import { REPO, type Stack } from './stack.js'
+
+const SDK = process.env.ANDROID_HOME ?? path.join(os.homedir(), 'android-sdk')
+const ADB = path.join(SDK, 'platform-tools', 'adb')
+/** The emulator's gRPC port, as `emulator -grpc <port>` opened it. */
+const GRPC = process.env.SETI_PILOT_EMULATOR_GRPC ?? '127.0.0.1:8554'
+const DEVTOOLS_PORT = 9333
+export const APP_ID = 'dev.seti.android'
+const CHROME = 'com.android.chrome'
+const UI_DUMP = '/sdcard/seti-pilot-ui.xml'
+const NODE = /<node [^>]*>/g
+const BOUNDS = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/
+
+export function adb(...args: string[]): string {
+  return execFileSync(ADB, args, { encoding: 'utf8', timeout: 60_000 })
+}
+
+export const shell = (...args: string[]) => adb('shell', ...args)
+
+/** A booted emulator or device on adb, else why not. */
+export function deviceProblem(): string | null {
+  try {
+    return shell('getprop', 'sys.boot_completed').trim() === '1' ? null : 'the device has not finished booting'
+  } catch (e) {
+    return `no Android device on adb (${String(e).split('\n')[0] ?? ''})`
+  }
+}
+
+/** Taps the first on-screen element whose text or description matches. */
+export async function tapText(match: RegExp, timeoutMs = 20_000): Promise<boolean> {
+  const until = Date.now() + timeoutMs
+  while (Date.now() < until) {
+    shell('uiautomator', 'dump', UI_DUMP)
+    const xml = shell('cat', UI_DUMP)
+    const nodes = xml.match(NODE) ?? []
+    if (!match.test('Wait') && nodes.some((node) => node.includes("isn't responding"))) {
+      await tapText(/^Wait$/, 5000)
+      continue
+    }
+    for (const node of nodes) {
+      const label = /(?:text|content-desc)="([^"]*)"/g
+      const labels = [...node.matchAll(label)].map((found) => found[1] ?? '')
+      const box = BOUNDS.exec(node)
+      if (box !== null && labels.some((text) => match.test(text))) {
+        const [, x1, y1, x2, y2] = box.map(Number)
+        shell('input', 'tap', String(((x1 ?? 0) + (x2 ?? 0)) / 2), String(((y1 ?? 0) + (y2 ?? 0)) / 2))
+        return true
+      }
+    }
+    await delay(1000)
+  }
+  return false
+}
+
+/** Starts Chrome with flags that skip its first run and trust the private Seti as the app's site. */
+export function prepareChrome(origin: string): void {
+  shell('am', 'set-debug-app', '--persistent', CHROME)
+  const flags = `_ --disable-fre --no-first-run --no-default-browser-check --disable-digital-asset-link-verification-for-url=${origin}`
+  shell(`echo '${flags}' > /data/local/tmp/chrome-command-line`)
+  shell('am', 'force-stop', CHROME)
+}
+
+/** The private Seti as the emulator reaches it: its own localhost, forwarded to this host's. */
+export function phoneOrigin(stack: Stack): string {
+  const port = new URL(stack.origin).port
+  adb('reverse', `tcp:${port}`, `tcp:${port}`)
+  return `http://localhost:${port}`
+}
+
+export function installApp(apk: string): void {
+  adb('install', '-r', '-g', apk)
+}
+
+/** Pairs the app with the private Seti through a pairing link, as a scanned code does. */
+export async function pairApp(stack: Stack, origin: string): Promise<void> {
+  const answer = await fetch(`${stack.origin}/api/devices/pairing`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${stack.userToken}`, 'content-type': 'application/json' },
+    body: '{}',
+  })
+  const body = await answer.text()
+  if (!answer.ok) {
+    throw new Error(`Seti refused a pairing code: ${String(answer.status)} ${body}`)
+  }
+  const { data } = JSON.parse(body) as { data: { code: string } }
+  const link = `${origin}/pair#code=${data.code}`
+  shell('am', 'start', '-a', 'android.intent.action.VIEW', '-d', `'${link}'`, '-n', `${APP_ID}/.MainActivity`)
+  if (!(await tapText(/^Pair$/))) {
+    throw new Error(`the app showed no Pair button: ${screenTexts().join(' | ')}`)
+  }
+  const until = Date.now() + 30_000
+  while (topActivity().includes(`${APP_ID}/`)) {
+    if (Date.now() > until) {
+      throw new Error(`the app did not open Seti after pairing: ${screenTexts().join(' | ')}`)
+    }
+    await delay(1000)
+  }
+}
+
+const topActivity = () => /topResumedActivity=\S+ \S+ (\S+)/.exec(shell('dumpsys', 'activity', 'activities'))?.[1] ?? ''
+
+/** Every text and description on screen, for errors and the timeline. */
+function screenTexts(): string[] {
+  shell('uiautomator', 'dump', UI_DUMP)
+  return [...shell('cat', UI_DUMP).matchAll(/(?:text|content-desc)="([^"]+)"/g)].map((found) => found[1] ?? '')
+}
+
+/** Opens the app as its launcher icon does. */
+export function openApp(): void {
+  shell('monkey', '-p', APP_ID, '-c', 'android.intent.category.LAUNCHER', '1')
+}
+
+/** Attaches to the Seti page in Chrome over its DevTools socket, signed in with the local token. */
+export async function attachSeti(stack: Stack, origin: string): Promise<{ browser: Browser; page: Page }> {
+  adb('forward', `tcp:${String(DEVTOOLS_PORT)}`, 'localabstract:chrome_devtools_remote')
+  const devtools = `http://127.0.0.1:${String(DEVTOOLS_PORT)}`
+  const ready = Date.now() + 60_000
+  while (
+    !(await fetch(`${devtools}/json/version`).then(
+      (answer) => answer.ok,
+      () => false,
+    ))
+  ) {
+    if (Date.now() > ready) {
+      throw new Error('Chrome on the device opened no DevTools socket')
+    }
+    await delay(1000)
+  }
+  const options: Record<string, unknown> = { noDefaults: true }
+  const browser = await chromium.connectOverCDP(devtools, options)
+  const context = browser.contexts()[0]
+  if (context === undefined) {
+    throw new Error('Chrome on the device has no context')
+  }
+  await probe(context)
+  const until = Date.now() + 60_000
+  while (Date.now() < until) {
+    const page = context.pages().find((each) => each.url().startsWith(origin))
+    if (page !== undefined) {
+      await page.evaluate(async (token) => {
+        await fetch('/api/local-session', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ token }),
+        })
+      }, stack.userToken)
+      await page.reload()
+      return { browser, page }
+    }
+    await delay(1000)
+  }
+  throw new Error(`no page of ${origin} in Chrome on the device`)
+}
+
+/** What the system says about the call: the app's service, its notification and the microphone. */
+export interface PhoneState {
+  service: boolean
+  foreground: boolean
+  micType: boolean
+  notice: string | null
+  recording: string[]
+  chromeMicOp: string
+}
+
+const FGS_MICROPHONE = 0x80
+
+export function phoneState(): PhoneState {
+  const services = shell('dumpsys', 'activity', 'services', APP_ID)
+  const record = services.split('ServiceRecord{').find((block) => block.includes('CallService')) ?? ''
+  const type = Number.parseInt(/\btypes=0x([0-9a-f]+)/i.exec(record)?.[1] ?? '0', 16)
+  const notices = shell('dumpsys', 'notification', '--noredact')
+  const notice = notices.split('NotificationRecord(').find((block) => block.includes('Call with the EA'))
+  const text = notice === undefined ? null : (/android\.text=String \(([^)]*)\)/.exec(notice)?.[1] ?? '')
+  const audio = shell('dumpsys', 'audio')
+  const recording = audio
+    .split('\n')
+    .filter((line) => /AudioRecordingConfiguration|session:\d+ .*(silenced|source)/i.test(line))
+    .map((line) => line.trim())
+  return {
+    service: record !== '',
+    foreground: record.includes('isForeground=true'),
+    micType: (type & FGS_MICROPHONE) !== 0,
+    notice: text,
+    recording,
+    chromeMicOp: shell('cmd', 'appops', 'get', CHROME, 'RECORD_AUDIO').trim(),
+  }
+}
+
+export const home = () => shell('input', 'keyevent', 'KEYCODE_HOME')
+export const screenOff = () => shell('input', 'keyevent', 'KEYCODE_SLEEP')
+
+export function screenOn(): void {
+  shell('input', 'keyevent', 'KEYCODE_WAKEUP')
+  shell('wm', 'dismiss-keyguard')
+}
+
+/** Feeds the emulator's microphone with room noise and plays caller lines into it on cue. */
+export class EmulatorMic {
+  private readonly child: ChildProcessWithoutNullStreams
+  readonly events: string
+
+  constructor(events: string) {
+    this.events = events
+    // eslint-disable-next-line sonarjs/no-os-command-from-path -- uv runs the EA project's Python
+    this.child = spawn('uv', ['run', '--locked', 'python', 'pilot/emu_audio.py', GRPC, events], {
+      cwd: path.join(REPO, 'ea'),
+      env: { ...process.env, ANDROID_HOME: SDK },
+    })
+  }
+
+  async ready(): Promise<void> {
+    let output = ''
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`the emulator microphone did not start: ${output}`))
+      }, 120_000)
+      const read = (chunk: Buffer) => {
+        output += chunk.toString('utf8')
+        if (output.includes('emulator audio ready')) {
+          clearTimeout(timer)
+          resolve()
+        }
+      }
+      this.child.stdout.on('data', read)
+      this.child.stderr.on('data', read)
+    })
+  }
+
+  say(wav: string): void {
+    this.child.stdin.write(`say ${wav}\n`)
+  }
+
+  stop(): void {
+    this.child.stdin.end('quit\n')
+  }
+
+  lines(): string[] {
+    return fs.existsSync(this.events) ? fs.readFileSync(this.events, 'utf8').split('\n').filter(Boolean) : []
+  }
+}
