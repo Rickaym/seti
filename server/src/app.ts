@@ -28,7 +28,7 @@ import { cancelWaitsOnArchive, deliverAgentWaits } from './agent-waits.js'
 import { remindWhenAsking } from './asking-reminder.js'
 import { briefOnReturn } from './attention-brief.js'
 import { inBackground } from './background.js'
-import { setAfterProbe, setProbeLauncher, setProbePlugins } from './capabilities.js'
+import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
 import { EA_URL, PERMISSION_MODE, PUBLIC_ACCESS, UI_DIST } from './config.js'
 import { connectionContext } from './connection-egress.js'
@@ -58,7 +58,6 @@ import { startModTaskEvents } from './mods/task-events.js'
 import { notifyStatusEvent, notifyTurnEnd } from './notifications.js'
 import { PAIR_PAGE } from './pair-page.js'
 import { watchPermissionTimeouts } from './permission-timeout.js'
-import { defaultPluginConfigs } from './plugins.js'
 import { prDiscovery } from './pr-discovery.js'
 import { stoppedPreface } from './process-stop.js'
 import { questionsContext } from './questions.js'
@@ -130,7 +129,8 @@ import { userRoutes } from './routes/user.js'
 import { widgetRoutes } from './routes/widget.js'
 import { workspaceRoutes } from './routes/workspaces.js'
 import { onTurnEnd, registerContextProvider, registerSessionMcpServers, registerTurnPreface } from './runner.js'
-import { sandboxedProbeLaunch } from './runtimes/claude/probe-launch.js'
+import { probePluginsFor, sandboxedProbeLaunch } from './runtimes/claude/probe-launch.js'
+import { setProbePlugins } from './runtimes/claude/probe-plugins.js'
 import { sandboxPrompt } from './sandbox-prompt.js'
 import { securityHeaders } from './security-headers.js'
 import { logServerErrors } from './server-errors.js'
@@ -365,7 +365,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   registerContextProvider(contextPackPrompt)
   registerContextProvider(taskFolderContext)
   registerContextProvider(importedContext)
-  setProbePlugins(defaultPluginConfigs)
+  setProbePlugins(probePluginsFor)
   setProbeLauncher(sandboxedProbeLaunch)
   setAfterProbe(forgetGoneServersLater)
   registerContextProvider(sandboxPrompt)

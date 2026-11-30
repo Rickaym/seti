@@ -11,6 +11,7 @@ import { audit } from './audit.js'
 import { redecideWaitingCodexCalls } from './codex-decide.js'
 import { copyState, followSettings, installCodex, type CodexInstallFailure } from './codex-install.js'
 import { CODEX_PIN } from './codex-pin.js'
+import { refuseUnprovenDefault } from './default-models.js'
 import { refuseAgent } from './ea-guard.js'
 import { geminiEntry, requireGemini } from './gemini-status.js'
 import { HttpError } from './http.js'
@@ -147,6 +148,7 @@ const changedKeys = (before: CodexSettings, after: CodexSettings) =>
  */
 export async function updateCodexSettings(input: CodexSettingsInput): Promise<CodexStatus> {
   refuseAgent('change the Codex runtime settings')
+  refuseUnprovenDefault('codex', input.default_model)
   const before = await codexSettings.get()
   const given = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
   const after: CodexSettings = { ...before, ...given }

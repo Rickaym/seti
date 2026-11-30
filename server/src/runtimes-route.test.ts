@@ -1,6 +1,6 @@
 import { chmodSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { CODEX_SETTINGS_DEFAULTS, codexModelLabel, DEFAULT_PROFILE_ID, type RuntimesStatus } from '@seti/shared'
+import { CODEX_SETTINGS_DEFAULTS, DEFAULT_PROFILE_ID, type RuntimesStatus } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
@@ -96,7 +96,7 @@ describe('the Codex runtime in Settings', () => {
     expect((await runtimes()).offers[1]?.models).toEqual([
       ...['gpt-5.5', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'].map((id) => ({
         id,
-        label: codexModelLabel(id),
+        label: id,
         efforts,
       })),
     ])

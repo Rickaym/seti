@@ -78,6 +78,8 @@ export interface AccountSummary {
 
 export interface CapabilitiesSnapshot {
   cwd: string
+  /** Local plugin folders the probe loaded, sorted; missing from older snapshots. */
+  plugins?: string[]
   probed_at: string
   duration_ms: number
   pending_timed_out: boolean

@@ -221,14 +221,22 @@ between two steps; an interrupt; a hook at subagent start.
   audited as `task.runtime_changed` with the runtimes, the model and who moved it.
 - RT-16: A runtime that runs some calls without asking, before the control room's gate sees them,
   MUST say so where the user turns it on and under the start box when it is picked: which calls,
-  and that the sandbox is what limits them. A model the control room offers MUST read
-  "(unproven)" in every list until a run against the provider's own API has passed each feature
-  of the model proof through the control room (chat, edit, allow, deny, the runtime's no-ask
-  mode, question, control-room tool, connection, stop and resume, update, restart, Continue on and
+  and that the sandbox is what limits them. The control room MUST offer a model for new agents
+  only once it is proven: a run against the provider's own API has passed each feature of the
+  model proof through the control room (chat, edit, allow, deny, the runtime's no-ask mode,
+  question, control-room tool, connection, stop and resume, update, restart, Continue on and
   usage), or the feature does not apply: to its runtime, or Continue on while one runtime is set
   up. The results are tracked with the code, one row per runtime, model and feature with its
-  outcome, reason, date and runtime version, and the mark is computed from them; a model with a
-  failed feature names the failed features where its runtime's settings list its models.
+  outcome, reason, date and runtime version, and one function decides from them what is offered,
+  for every list, picker and default the user, the EA or an agent sees. The server MUST refuse a
+  start, a role's model, a second opinion, a move (RT-15) or a default model on a model that is
+  not offered, with a plain reason. A runtime with no proven model starts no agent; where the user
+  turns it on and where it would be picked it says that no model has passed the checks yet and
+  that `pnpm prove --runtime <runtime>` records them, and its settings list each model it knows
+  with its standing and failed features. An agent already on a model no longer offered keeps
+  running on it and its settings say, without alarm, that the model is not offered for new
+  agents; a stored default model no longer offered falls back to the runtime's first offered
+  model, or none, audited once.
 
 ### 3.6 What an agent is given
 
@@ -1424,19 +1432,22 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   Why: a call must survive a glance at another app, and a silenced microphone must never pass for
   a live one.
 - EA-23: A live call MUST show "Listening" only on evidence that the user's audio reaches the EA:
-  the microphone track is live and unmuted, the peer connection is connected, its sent audio
-  packets keep increasing, and after the page was in the background its audio is not digital
-  silence. The page checks this every half second while it is shown, and within 1.5 s of being
-  shown again; it does not judge while the microphone is being switched or reopened, and silence
-  on a live, unmuted microphone of a page that stayed shown is the user being quiet. A
-  stopped or silenced microphone is reopened and handed to the call; a path that failed, closed,
-  stays disconnected or sends nothing is rebuilt in the same EA session; the call shows
-  "Reconnecting" meanwhile. When two tries fail it shows "Cannot hear" and "The EA cannot hear
-  you" with a Reconnect button that tries again. The EA refuses with 410 "The call ended" an
-  offer for a call it no longer holds, so a rebuild after the EA ended the session ends the call
-  on the page, recorded as ended by the EA rather than as a network failure, instead of starting
-  a new session. A closed ICE socket sends nothing more.
-  Why: after the phone slept, a call showed Listening while the EA heard silence.
+  the microphone track is live and unmuted, the peer connection is connected and its sent audio
+  packets keep increasing. The page checks this every half second while it is shown, and within
+  1.5 s of being shown again; while hidden it does nothing, and it does not judge while the
+  microphone is being switched or reopened. Silence alone MUST NOT reconnect a call or show
+  "Reconnecting" on any platform: it is the user being quiet. Only after the page was frozen
+  (Chrome's resume event, or a worker's one-second tick more than 5 s late; a desktop page in
+  the background is throttled, not frozen) do exact zeros from a live microphone count, and they
+  get one quiet reopen of it. A stopped or muted microphone is first reopened quietly and handed
+  to the call; a path that failed, closed, stays disconnected or sends nothing is rebuilt in the
+  same EA session and the call shows "Reconnecting" meanwhile. When the tries fail it shows
+  "Cannot hear" and "The EA cannot hear you" with a Reconnect button that tries again. The EA
+  refuses with 410 "The call ended" an offer for a call it no longer holds, so a rebuild after
+  the EA ended the session ends the call on the page, recorded as ended by the EA rather than as
+  a network failure, instead of starting a new session. A closed ICE socket sends nothing more.
+  Why: after the phone slept, a call showed Listening while the EA heard silence, and a quiet
+  call on a computer must never be reconnected for being quiet.
 
 ## 15. Resilience
 
@@ -1882,6 +1893,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   it (409 until then). Only the user runs one: the EA, agents and mods MUST be refused (403). It
   runs through the functions the agent's settings use, so it is refused, applied and audited as
   there, and the control room MUST refuse a `/seti:` line sent to an agent as a prompt (400).
+- CMD-5: An agent's reply box MUST list the commands and skills of the plugins that agent loads,
+  under the names its runtime reports: its folder is probed with the plugins of the agent working
+  there, and a list probed with other plugins MUST be probed again on the next request, so turning
+  a plugin on or off for an agent changes its list without a restart.
 
 ## 20. Conformance
 

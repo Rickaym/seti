@@ -2,17 +2,26 @@ import os from 'node:os'
 import {
   claudeOffer,
   codexOffer,
+  DEFAULT_RUNTIME,
   geminiOffer,
+  modelOffered,
+  modelProof,
+  noProvenModel,
   pickRefusal,
+  provenOffer,
+  runtimesOfModel,
   startRuntime,
   type CapabilitiesSnapshot,
   type CodexStatus,
   type GeminiStatus,
+  type ModelStanding,
   type RuntimeOffer,
   type StoredRuntime,
 } from '@seti/shared'
 import { capabilityCache } from './capabilities.js'
+import { PROVING } from './config.js'
 import { HttpError } from './http.js'
+import { proofRows } from './proof-rows.js'
 
 const newest = (snapshots: readonly CapabilitiesSnapshot[]) =>
   snapshots.toSorted((a, b) => b.probed_at.localeCompare(a.probed_at))[0]
@@ -23,15 +32,52 @@ function reportedClaudeModels() {
   return snapshot?.models ?? null
 }
 
-/** Claude Code always, and Codex and Gemini CLI only while a new agent may start on them. */
-export const runtimeOffers = (codex: CodexStatus, gemini: GeminiStatus): RuntimeOffer[] => [
-  claudeOffer(reportedClaudeModels()),
-  ...(codex.state === 'ready' ? [codexOffer()] : []),
-  ...(gemini.state === 'ready' ? [geminiOffer()] : []),
-]
+/** Every model each runtime knows, proven or not. */
+const knownOffers = (): RuntimeOffer[] => [claudeOffer(reportedClaudeModels()), codexOffer(), geminiOffer()]
 
-/** Every runtime's offer, whether or not it can start an agent now, in the order Seti offers them. */
-export const everyOffer = (): RuntimeOffer[] => [claudeOffer(reportedClaudeModels()), codexOffer(), geminiOffer()]
+/** Whether Seti offers a runtime's model for new agents, by the proof (RT-16). */
+export const offersModel = (runtime: StoredRuntime, model: string): boolean =>
+  PROVING || modelOffered(runtime, model, proofRows())
+
+const offered = (offer: RuntimeOffer): RuntimeOffer => (PROVING ? offer : provenOffer(offer, proofRows()))
+
+/** Every runtime's proven models, whether or not it can start an agent now, in Seti's order. */
+export const everyOffer = (): RuntimeOffer[] => knownOffers().map(offered)
+
+/** The first model Seti offers on a runtime, or null while none has passed the proof. */
+export const firstOffered = (runtime: StoredRuntime): string | null =>
+  everyOffer().find((offer) => offer.runtime === runtime)?.models[0]?.id ?? null
+
+const startsAgents = (offer: RuntimeOffer) => offer.runtime === DEFAULT_RUNTIME || offer.models.length > 0
+
+const readyNow = (codex: CodexStatus, gemini: GeminiStatus): Record<StoredRuntime, boolean> => ({
+  claude: true,
+  codex: codex.state === 'ready',
+  gemini: gemini.state === 'ready',
+})
+
+/** Claude Code always, and Codex and Gemini CLI only while ready with a proven model. */
+export function runtimeOffers(codex: CodexStatus, gemini: GeminiStatus): RuntimeOffer[] {
+  const ready = readyNow(codex, gemini)
+  return everyOffer().filter((offer) => ready[offer.runtime] && startsAgents(offer))
+}
+
+/** The runtimes that are ready but start no agent, since none of their models passed the proof. */
+export function unprovenRuntimes(codex: CodexStatus, gemini: GeminiStatus): StoredRuntime[] {
+  const ready = readyNow(codex, gemini)
+  return everyOffer()
+    .filter((offer) => ready[offer.runtime] && !startsAgents(offer))
+    .map((offer) => offer.runtime)
+}
+
+/** Where every model each runtime knows stands in the proof, so Settings shows why. */
+export function runtimeProof(): Record<StoredRuntime, ModelStanding[]> {
+  const proof: Record<StoredRuntime, ModelStanding[]> = { claude: [], codex: [], gemini: [] }
+  for (const offer of knownOffers()) {
+    proof[offer.runtime] = offer.models.map(({ id }) => ({ model: id, ...modelProof(offer.runtime, id, proofRows()) }))
+  }
+  return proof
+}
 
 interface Picks {
   runtime?: StoredRuntime | undefined
@@ -39,13 +85,28 @@ interface Picks {
   effort?: string | undefined
 }
 
+/** Why a start names a model or runtime the proof has not cleared, or null when it does not. */
+function unprovenRefusal(picks: Picks, offers: readonly RuntimeOffer[]): string | null {
+  const { model, runtime } = picks
+  if (model !== undefined) {
+    const known = runtimesOfModel(model, knownOffers()).filter((each) => runtime === undefined || each === runtime)
+    const proven = runtimesOfModel(model, offers)
+    return known.length > 0 && !known.some((each) => proven.includes(each))
+      ? `${model} has not passed Seti's checks, so no new agent starts on it.`
+      : null
+  }
+  const picked = startRuntime(picks, offers)
+  const offer = offers.find((each) => each.runtime === picked)
+  return offer === undefined || startsAgents(offer) ? null : noProvenModel(picked)
+}
+
 /**
- * The runtime a start runs on, from what it names and every runtime's models whether or not it
- * can start now; a model, runtime or effort that does not fit is refused with the reason.
+ * The runtime a start runs on, from what it names and every runtime's proven models whether or
+ * not it can start now; a model, runtime or effort that does not fit is refused with the reason.
  */
 export function pickedRuntime(picks: Picks): StoredRuntime {
   const offers = everyOffer()
-  const refusal = pickRefusal(picks, offers)
+  const refusal = unprovenRefusal(picks, offers) ?? pickRefusal(picks, offers)
   if (refusal !== null) {
     throw new HttpError(400, refusal)
   }

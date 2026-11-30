@@ -8,6 +8,7 @@ import {
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { redecideWaitingCodexCalls } from './codex-decide.js'
+import { refuseUnprovenDefault } from './default-models.js'
 import { refuseAgent } from './ea-guard.js'
 import { followGeminiSettings, geminiCopy, installGemini, type GeminiCopy } from './gemini-install.js'
 import { GEMINI_PIN } from './gemini-pin.js'
@@ -94,6 +95,7 @@ const changedKeys = (before: GeminiSettings, after: GeminiSettings) =>
  */
 export async function updateGeminiSettings(input: GeminiSettingsInput): Promise<GeminiStatus> {
   refuseAgent('change the Gemini runtime settings')
+  refuseUnprovenDefault('gemini', input.default_model)
   const before = await geminiSettings.get()
   const given = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
   const after: GeminiSettings = { ...before, ...given }

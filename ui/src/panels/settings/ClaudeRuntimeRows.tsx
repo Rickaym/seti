@@ -21,12 +21,10 @@ function modelLine({ default_model: model, default_effort: effort }: ClaudeStatu
 
 /** Claude Code's token, program and default model: read here, changed where they live. */
 export function ClaudeRuntimeRows() {
-  const data = useRuntimes().data
-  const claude = data?.claude
+  const claude = useRuntimes().data?.claude
   if (claude === undefined) {
     return null
   }
-  const claudeModels = data?.offers.find((offer) => offer.runtime === 'claude')?.models.map((model) => model.id) ?? []
   return (
     <>
       <SettingRow label="Token" stack description={SIGN_IN[claude.sign_in]}>
@@ -49,7 +47,7 @@ export function ClaudeRuntimeRows() {
       <SettingRow label="Model" description={modelLine(claude)}>
         <span className="font-mono">{claude.default_model ?? 'Default'}</span>
       </SettingRow>
-      <ModelProofRow runtime="claude" models={claudeModels} />
+      <ModelProofRow runtime="claude" />
     </>
   )
 }
