@@ -39,6 +39,11 @@ if (values.target !== 'desktop' && values.target !== 'android') {
   process.exit(2)
 }
 
+if ((values['public-host'] === undefined) !== (values['public-port'] === undefined)) {
+  process.stderr.write('--public-host and --public-port go together.\n')
+  process.exit(2)
+}
+
 const app = path.resolve(values.app ?? REPO)
 if (!fs.existsSync(path.join(app, 'ui', 'dist', 'index.html'))) {
   process.stderr.write(`No UI build in ${app}; run pnpm build there first.\n`)
