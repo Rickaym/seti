@@ -108,14 +108,19 @@ export async function lastWords(client: Api, taskId: string): Promise<string> {
   return `status ${task.status}${error}; held: ${held.length === 0 ? 'none' : held.join(', ')}; calls: ${called.length === 0 ? 'none' : called.join(', ')}; last: ${said.at(-1) ?? 'nothing'}`
 }
 
+/** Stops an agent that made more calls since `from` than a one-line prompt needs. */
+export async function stopLoop(client: Api, taskId: string, events: RuntimeEvent[], from = 0): Promise<void> {
+  if (calls(events) - from > MAX_CALLS) {
+    await client.send('POST', `/api/tasks/${taskId}/stop`)
+    throw new Looped(`stopped after more than ${String(MAX_CALLS)} tool calls in one turn (loop)`)
+  }
+}
+
 export async function nextTurn(client: Api, taskId: string, before: number, ms: number): Promise<Turn> {
   const startCalls = calls((await transcript(client, taskId)).events)
   return waitFor('the turn to end', ms, async () => {
     const { events } = await transcript(client, taskId)
-    if (calls(events) - startCalls > MAX_CALLS) {
-      await client.send('POST', `/api/tasks/${taskId}/stop`)
-      throw new Looped(`stopped after more than ${String(MAX_CALLS)} tool calls in one turn (loop)`)
-    }
+    await stopLoop(client, taskId, events, startCalls)
     const turn = endedTurns(events).length > before ? lastTurn(events) : null
     const failed = turn?.ended.status === 'error' ? `${turn.ended.error ?? ''} ${turn.ended.result}` : ''
     if (turn !== null && (turn.ended.apiStatus === 403 || turn.ended.apiStatus === 404 || NO_ACCESS.test(failed))) {

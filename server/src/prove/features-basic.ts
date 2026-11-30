@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { PermissionRequest, Question } from '@seti/shared'
 import { waitFor } from './api.js'
 import { codeWord, must, replied, say, startAgent, TURN_MS, type Run } from './run.js'
-import { nextTurn, task, turnCount } from './transcript.js'
+import { nextTurn, stopLoop, task, transcript, turnCount } from './transcript.js'
 
 export async function chat(run: Run): Promise<void> {
   const word = codeWord('ZEBRA')
@@ -117,6 +117,7 @@ export async function question(run: Run): Promise<void> {
   })
   run.started.push(agent.id)
   const asked = await waitFor('a question', TURN_MS, async () => {
+    await stopLoop(run.api, agent.id, (await transcript(run.api, agent.id)).events)
     const open = await run.api.get<Question[]>(`/api/questions?task_id=${agent.id}`)
     return open.find((each) => each.options.some((option) => option.label === 'Red'))
   })

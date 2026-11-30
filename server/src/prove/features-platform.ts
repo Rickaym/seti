@@ -4,7 +4,7 @@ import { waitFor } from './api.js'
 import { ECHO_HEADER, ECHO_URL } from './echo.js'
 import { heldEchoAgent } from './features-basic.js'
 import { codeWord, must, ProofNotApplicable, replied, say, startAgent, TURN_MS, type Run } from './run.js'
-import { audited, nextTurn, task, transcript, turnCount, type Turn } from './transcript.js'
+import { audited, nextTurn, stopLoop, task, transcript, turnCount, type Turn } from './transcript.js'
 
 export async function setiTool(run: Run): Promise<void> {
   const word = codeWord('TITLE')
@@ -54,6 +54,7 @@ async function busyAgent(run: Run, prompt: string, title: string): Promise<strin
   run.started.push(agent.id)
   await waitFor('a tool call to start or be held', TURN_MS, async () => {
     const { events } = await transcript(run.api, agent.id)
+    await stopLoop(run.api, agent.id, events)
     const held = await run.api.get<PermissionRequest[]>(`/api/tasks/${agent.id}/permission-requests`)
     return started(events) || held.some((each) => each.state === 'pending') ? true : null
   })

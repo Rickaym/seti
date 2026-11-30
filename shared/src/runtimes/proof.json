@@ -1056,470 +1056,470 @@
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "allow",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "chat",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "connection",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "continue_on",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "deny",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "edit",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "no_ask",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "question",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "restart",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "seti_tool",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "stop_resume",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "update",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "usage",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "allow",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "chat",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "connection",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "continue_on",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "deny",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "edit",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "no_ask",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "question",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "restart",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "seti_tool",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "stop_resume",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "update",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "usage",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "allow",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "chat",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "connection",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "continue_on",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "deny",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "edit",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "no_ask",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "question",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "restart",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "seti_tool",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "stop_resume",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "update",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "usage",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "allow",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "chat",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "connection",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "continue_on",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "deny",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "edit",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "no_ask",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "question",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "timed out after 180 s waiting for a question (status idle; held: none; calls: list_directory; last: said \"Which colour do you prefer? 1. Blue 2. Red\")"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "restart",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "seti_tool",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "stop_resume",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "update",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "usage",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
@@ -1533,29 +1533,29 @@
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "chat",
       "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "connection",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
-      "feature": "continue_on",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
       "date": "2026-11-30",
-      "version": "0.71.1"
+      "version": "0.71.1",
+      "feature": "continue_on",
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
@@ -1572,539 +1572,539 @@
       "date": "2026-11-30",
       "version": "0.71.1",
       "feature": "edit",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for the turn to end (status running; held: write_file; calls: write_file; last: write_file started)"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
-      "feature": "no_ask",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
       "date": "2026-11-30",
-      "version": "0.71.1"
+      "version": "0.71.1",
+      "feature": "no_ask",
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "question",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "timed out after 180 s waiting for a question (status running; held: none; calls: run_shell_command; last: run_shell_command started)"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "restart",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "seti_tool",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "stop_resume",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "update",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
-      "feature": "usage",
-      "outcome": "fail",
-      "reason": "runner error: fetch failed",
       "date": "2026-11-30",
-      "version": "0.71.1"
+      "version": "0.71.1",
+      "feature": "usage",
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "allow",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "chat",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "connection",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "continue_on",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "deny",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "edit",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "no_ask",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "question",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "restart",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "seti_tool",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "stop_resume",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "update",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "usage",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "allow",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "chat",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "connection",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "continue_on",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "deny",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "edit",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "no_ask",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "question",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "restart",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "seti_tool",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "stop_resume",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "update",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "usage",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "allow",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "chat",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "connection",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "continue_on",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "deny",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "edit",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "no_ask",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "question",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "restart",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "seti_tool",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "stop_resume",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "update",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "usage",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "allow",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "chat",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "connection",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "continue_on",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "deny",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "edit",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "no_ask",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "question",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "restart",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "seti_tool",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "stop_resume",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "update",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
+      "date": "2026-11-30",
+      "version": "0.71.1",
       "feature": "usage",
       "outcome": "fail",
-      "reason": "runner error: fetch failed",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "reason": "runner error: fetch failed"
     }
   ]
 }
