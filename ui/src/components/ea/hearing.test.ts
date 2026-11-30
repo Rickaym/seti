@@ -15,12 +15,18 @@ const report = (stats: object[]) => new Map(stats.map((s, i) => [String(i), s]))
 class FakePeer {
   connectionState: RTCPeerConnectionState = 'connected'
   packets = 0
+  received = 0
   energy = 0
   sending = true
+  /** The EA's audio arrives, as it does all call long while the path is up. */
+  arriving = true
   /** Speech, the noise floor of a quiet room's open microphone, or a silenced one's exact zeros. */
   sound: 'speech' | 'quiet' | 'zeros' = 'speech'
 
   advance(): void {
+    if (this.arriving) {
+      this.received += 25
+    }
     if (this.sending) {
       this.packets += 25
       this.energy += { speech: 1e-5, quiet: 1e-12, zeros: 0 }[this.sound]
@@ -30,6 +36,7 @@ class FakePeer {
   getStats(): RTCStatsReport {
     return report([
       { type: 'outbound-rtp', kind: 'audio', packetsSent: this.packets },
+      { type: 'inbound-rtp', kind: 'audio', packetsReceived: this.received },
       { type: 'media-source', kind: 'audio', totalAudioEnergy: this.energy },
     ])
   }
@@ -102,9 +109,15 @@ afterEach(() => {
 describe('evidence from stats', () => {
   it('reads the audio packets sent and the microphone energy', () => {
     const seen = evidenceOf('connected', new FakePeer().getStats(), track('live', true))
-    expect(seen).toEqual({ mic: 'muted', path: 'connected', packets: 0, energy: 0 })
+    expect(seen).toEqual({ mic: 'muted', path: 'connected', packets: 0, received: 0, energy: 0 })
     expect(sentPackets(report([{ type: 'outbound-rtp', kind: 'video', packetsSent: 3 }]))).toBeNull()
-    expect(evidenceOf(null, undefined, null)).toEqual({ mic: 'none', path: null, packets: null, energy: null })
+    expect(evidenceOf(null, undefined, null)).toEqual({
+      mic: 'none',
+      path: null,
+      packets: null,
+      received: null,
+      energy: null,
+    })
   })
 })
 
@@ -113,6 +126,7 @@ describe('faultOf', () => {
     mic: 'live',
     path: 'connected',
     packets: 100,
+    received: 100,
     energy: 1,
     ...over,
   })
@@ -268,6 +282,39 @@ describe('HearingWatch', () => {
     call.setMic(track('live'))
     await vi.advanceTimersByTimeAsync(4000)
     expect(call.states.at(-1)).toBe('heard')
+    call.stop()
+  })
+
+  it('says Reconnecting while no audio arrives from the EA, and Listening once it flows', async () => {
+    const call = rig()
+    await vi.advanceTimersByTimeAsync(4000)
+    call.peer.arriving = false
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(call.states).toEqual([])
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(call.states).toEqual(['recovering'])
+    call.peer.arriving = true
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(call.states).toEqual(['recovering', 'heard'])
+    call.stop()
+  })
+
+  it('says Reconnecting at once on a disconnected path', async () => {
+    const call = rig()
+    await vi.advanceTimersByTimeAsync(2000)
+    call.peer.connectionState = 'disconnected'
+    await vi.advanceTimersByTimeAsync(600)
+    expect(call.states).toEqual(['recovering'])
+    call.stop()
+  })
+
+  it('says it cannot hear once the call spent its rebuilds, until audio flows again', async () => {
+    const call = rig()
+    await vi.advanceTimersByTimeAsync(2000)
+    call.watch.giveUp()
+    expect(call.states).toEqual(['deaf'])
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(call.states).toEqual(['deaf', 'heard'])
     call.stop()
   })
 

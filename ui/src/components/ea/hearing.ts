@@ -8,6 +8,8 @@ export interface Evidence {
   path: RTCPeerConnectionState | null
   /** Audio packets sent so far; null when the browser reports none. */
   packets: number | null
+  /** Audio packets received from the EA so far, which it sends all call long; null when none. */
+  received: number | null
   /** The microphone's total audio energy so far; null when the browser reports none. */
   energy: number | null
 }
@@ -31,6 +33,9 @@ const AUTO_TRIES = 2
 /** Looks in a row that find the path still connecting before it counts as down. */
 const PENDING_LOOKS = 2
 
+/** The EA sends audio all call long; none for this long means the path is down. */
+const STALL_MS = 2000
+
 /** A worker's one-second tick this late means the page was frozen, not merely throttled. */
 const FROZEN_GAP_MS = 5000
 
@@ -40,15 +45,20 @@ interface StatsLike {
   values: () => IterableIterator<unknown>
 }
 
-/** Audio packets the call has sent, from the peer connection's outbound stats. */
-export function sentPackets(report: StatsLike): number | null {
+function audioCount(report: StatsLike, type: string, field: string): number | null {
   for (const stat of report.values() as IterableIterator<Record<string, unknown>>) {
-    if (stat.type === 'outbound-rtp' && stat.kind === 'audio' && typeof stat.packetsSent === 'number') {
-      return stat.packetsSent
+    const value = stat[field]
+    if (stat.type === type && stat.kind === 'audio' && typeof value === 'number') {
+      return value
     }
   }
   return null
 }
+
+/** Audio packets the call has sent, from the peer connection's outbound stats. */
+export const sentPackets = (report: StatsLike): number | null => audioCount(report, 'outbound-rtp', 'packetsSent')
+
+const receivedPackets = (report: StatsLike): number | null => audioCount(report, 'inbound-rtp', 'packetsReceived')
 
 /** One look at the call from its peer connection, stats and microphone track. */
 export function evidenceOf(
@@ -60,6 +70,7 @@ export function evidenceOf(
     mic: micHealth(track),
     path,
     packets: report === undefined ? null : sentPackets(report),
+    received: report === undefined ? null : receivedPackets(report),
     energy: report === undefined ? null : sourceEnergy(report),
   }
 }
@@ -147,7 +158,12 @@ export class HearingWatch {
   private busy = false
   private tries = 0
   private pending = 0
-  private state: HearingState = 'heard'
+  /** What mending found: heard, recovering or deaf; the shown state adds a stalled path. */
+  private mended: HearingState = 'heard'
+  private shown: HearingState = 'heard'
+  /** The EA's audio packets last seen, and when their count last grew. */
+  private flow: { received: number; at: number } | null = null
+  private stalled = false
 
   constructor(deps: HearingDeps) {
     this.deps = deps
@@ -166,6 +182,12 @@ export class HearingWatch {
     this.frozen = true
   }
 
+  /** The call spent its rebuilds: it says it cannot hear and offers Reconnect. */
+  readonly giveUp = (): void => {
+    this.tries = AUTO_TRIES
+    this.set('deaf')
+  }
+
   /** The user asked to reconnect: one more round of recovery, whatever the count. */
   readonly recover = async (): Promise<void> => {
     this.tries = AUTO_TRIES - 1
@@ -179,6 +201,7 @@ export class HearingWatch {
     if (!this.deps.visible()) {
       this.away = true
       this.baseline = null
+      this.flow = null
       return
     }
     if (this.deps.settling()) {
@@ -200,6 +223,7 @@ export class HearingWatch {
       return
     }
     const now = this.deps.now()
+    this.follow(evidence, now)
     const base = this.baseline
     if (base === null) {
       await this.begin(evidence, now)
@@ -266,9 +290,26 @@ export class HearingWatch {
     this.baseline = null
   }
 
+  /** A path that is down or brings no audio from the EA shows "Reconnecting" until audio flows. */
+  private follow({ received, path }: Evidence, now: number): void {
+    const flow = this.flow
+    if (received !== null && (flow === null || received > flow.received)) {
+      this.flow = { received, at: now }
+    }
+    const silentPath = flow !== null && received !== null && received <= flow.received && now - flow.at > STALL_MS
+    this.stalled = path === 'disconnected' || path === 'failed' || silentPath
+    this.show()
+  }
+
   private set(state: HearingState): void {
-    if (state !== this.state) {
-      this.state = state
+    this.mended = state
+    this.show()
+  }
+
+  private show(): void {
+    const state = this.mended === 'heard' && this.stalled ? 'recovering' : this.mended
+    if (state !== this.shown) {
+      this.shown = state
       this.deps.report(state)
     }
   }

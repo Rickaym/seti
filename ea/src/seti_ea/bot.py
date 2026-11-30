@@ -93,6 +93,7 @@ from seti_ea.prompt import (
     with_act,
 )
 from seti_ea.redact import scrub_value, secrets_of
+from seti_ea.rejoin import HANG_UP, Rejoin
 from seti_ea.spotter import LOCAL_SPOTTER
 from seti_ea.think import THINK_TOOL, Thinker, responses_ask
 from seti_ea.think_speech import QUIET_SECS, SpokenProgress
@@ -435,6 +436,8 @@ async def run_bot(
         if speaking.change(language):
             await worker.queue_frames(language_frames(language))
 
+    rejoin = Rejoin(worker.cancel)
+
     @worker.event_handler("on_idle_timeout")
     async def on_idle_timeout(_worker: PipelineWorker) -> None:
         # Asleep, a call costs nothing and waits for its phrase; awake and idle, it sleeps or ends.
@@ -476,6 +479,8 @@ async def run_bot(
             await fall_asleep()
         elif message.type == WAKE_REQUESTED:
             await wake_up(wake, announce_wake)
+        elif message.type == HANG_UP:
+            rejoin.hung_up()
 
     @wake.event_handler("on_wake_phrase_detected")
     async def on_wake_phrase_detected(_wake: WakeStrategy, _phrase: str) -> None:
@@ -524,7 +529,11 @@ async def run_bot(
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(_transport: CallTransport, _client: Any) -> None:
         logger.info("EA client disconnected")
-        await worker.cancel()
+        await rejoin.dropped()
+
+    @transport.event_handler("on_client_connected")
+    async def on_client_connected(_transport: CallTransport, _client: Any) -> None:
+        rejoin.joined()
 
     async def report_inbox(delivered: Delivered, woke: bool) -> None:
         await history.merge(delivered.entries)
@@ -594,6 +603,7 @@ async def run_bot(
     try:
         await runner.run()
     finally:
+        rejoin.close()
         for task in background:
             task.cancel()
         await progress.stop()

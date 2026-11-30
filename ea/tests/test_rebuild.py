@@ -101,6 +101,23 @@ async def test_a_rebuilt_connection_keeps_the_session_and_feeds_its_new_audio(
             await reconnected.wait()
         assert connects[-1] == second_id
 
+        dropped = asyncio.Event()
+
+        @session.connection.pc.on("connectionstatechange")
+        def on_state() -> None:
+            if session.connection.pc.connectionState == "closed":
+                dropped.set()
+
+        await second.close()
+        async with asyncio.timeout(10):
+            await dropped.wait()
+        third, rejoined = await _offer(client, {"pc_id": second_id, "restart_pc": True})
+        assert rejoined.status_code == 200, rejoined.text
+        assert sessions.current is session
+        assert len(runs) == 1
+        await _heard(session.connection)
+        second_id = rejoined.json()["pc_id"]
+
         stale, refused = await _offer(client, {"pc_id": first_id, "restart_pc": True})
         assert refused.status_code == 410
         assert refused.json()["error"]["title"] == "The call ended"
@@ -112,5 +129,5 @@ async def test_a_rebuilt_connection_keeps_the_session_and_feeds_its_new_audio(
         assert sessions.current is None
 
         await sessions.close()
-        for pc in (first, second, stale, ended):
+        for pc in (first, second, third, stale, ended):
             await pc.close()
