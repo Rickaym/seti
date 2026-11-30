@@ -118,8 +118,8 @@ export const TaskSettings = memo(function TaskSettingsView({
     general: (
       <Fields>
         <SettingRows tab="general" context={context} />
-        <Row label="Folder">
-          <TaskLocation task={task} />
+        <Row label="Folders">
+          <TaskLocation task={task} onChanged={onChanged} />
         </Row>
       </Fields>
     ),

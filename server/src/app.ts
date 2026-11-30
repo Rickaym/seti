@@ -121,6 +121,7 @@ import { taskSourceRoutes } from './routes/sources.js'
 import { sshRoutes } from './routes/ssh.js'
 import { stepUpRoutes } from './routes/step-up.js'
 import { storageRoutes } from './routes/storage.js'
+import { taskFolderRoutes } from './routes/task-folders.js'
 import { taskRoutes } from './routes/tasks.js'
 import { teamRoutes } from './routes/team.js'
 import { terminalRoutes } from './routes/terminal.js'
@@ -129,8 +130,8 @@ import { userRoutes } from './routes/user.js'
 import { widgetRoutes } from './routes/widget.js'
 import { workspaceRoutes } from './routes/workspaces.js'
 import { onTurnEnd, registerContextProvider, registerSessionMcpServers, registerTurnPreface } from './runner.js'
-import { probePluginsFor, sandboxedProbeLaunch } from './runtimes/claude/probe-launch.js'
-import { setProbePlugins } from './runtimes/claude/probe-plugins.js'
+import { probeDirsFor, probePluginsFor, sandboxedProbeLaunch } from './runtimes/claude/probe-launch.js'
+import { setProbeDirs, setProbePlugins } from './runtimes/claude/probe-plugins.js'
 import { sandboxPrompt } from './sandbox-prompt.js'
 import { securityHeaders } from './security-headers.js'
 import { logServerErrors } from './server-errors.js'
@@ -306,6 +307,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/storage', storageRoutes)
   app.route('/api/tasks', taskArchiveRoutes)
   app.route('/api/tasks', taskRoutes)
+  app.route('/api/tasks', taskFolderRoutes)
   app.route('/api/tasks', taskFileRoutes)
   app.route('/api/tasks', taskProcessRoutes)
   app.route('/api/tasks', taskCompactRoutes)
@@ -366,6 +368,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   registerContextProvider(taskFolderContext)
   registerContextProvider(importedContext)
   setProbePlugins(probePluginsFor)
+  setProbeDirs(probeDirsFor)
   setProbeLauncher(sandboxedProbeLaunch)
   setAfterProbe(forgetGoneServersLater)
   registerContextProvider(sandboxPrompt)

@@ -17,7 +17,7 @@ import {
   type ProbeSession,
   type ProbeTiming,
 } from './capabilities.js'
-import { setProbePlugins } from './runtimes/claude/probe-plugins.js'
+import { setProbeDirs, setProbePlugins } from './runtimes/claude/probe-plugins.js'
 
 const FAST: ProbeTiming = { pollMs: 1, pendingCapMs: 200, callTimeoutMs: 200 }
 
@@ -263,6 +263,7 @@ describe('answering without waiting for a probe', () => {
   afterEach(() => {
     vi.useRealTimers()
     setProbePlugins(async () => Promise.resolve([]))
+    setProbeDirs(async () => Promise.resolve([]))
   })
 
   /** A probe per directory that lists one command named after it. */
@@ -322,6 +323,34 @@ describe('answering without waiting for a probe', () => {
       expect(names((await cache.lookup('/agent', [])).snapshot)).toEqual(['freya:skill'])
     })
     expect(await cache.lookup('/agent', [])).toMatchObject({ fresh: true })
+    expect(start).toHaveBeenCalledTimes(2)
+  })
+
+  it("probes again at once when the agent's folders change, listing their skills", async () => {
+    let given: string[] = []
+    setProbeDirs(async () => Promise.resolve(given))
+    const start = vi.fn((_cwd: string, _signal: AbortSignal, _plugins: unknown, dirs: readonly string[] = []) =>
+      fakeSession(
+        [[]],
+        Promise.resolve({
+          ...INIT,
+          commands: dirs.map((dir) => ({
+            name: `${dir.split('/').at(-1) ?? ''}-skill`,
+            description: '',
+            argumentHint: '',
+          })),
+        }),
+      ),
+    )
+    const cache = createCapabilityCache(start, FAST)
+    expect(names((await cache.lookup('/agent', [])).snapshot)).toEqual([])
+
+    given = ['/srv/hiring']
+    expect(await cache.lookup('/agent', [])).toMatchObject({ exact: true, fresh: false })
+    await vi.waitFor(async () => {
+      expect(names((await cache.lookup('/agent', [])).snapshot)).toEqual(['hiring-skill'])
+    })
+    expect(await cache.lookup('/agent', [])).toMatchObject({ fresh: true, snapshot: { dirs: ['/srv/hiring'] } })
     expect(start).toHaveBeenCalledTimes(2)
   })
 

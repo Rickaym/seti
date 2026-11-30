@@ -93,13 +93,24 @@ export async function sandboxedProbeLaunch(cwd: string): Promise<ProbeLaunch | n
   return reachable ? USER_ONLY : null
 }
 
+/** The agent working in a directory whose sandbox runs its probe: a sandboxed one first. */
+async function ownerOf(cwd: string): Promise<Task | undefined> {
+  const workers = (await tasks.listAll()).filter((task) => isWorker(task, cwd))
+  const sandboxOn = (await sandboxPolicy.get()).enabled
+  return (sandboxOn ? workers.find((task) => task.sandbox) : undefined) ?? workers[0]
+}
+
 /**
  * The plugins a directory's probe loads: those of the agent working there, the one whose sandbox
  * runs the probe first, so its menu lists what its session loads; else what a new task gets.
  */
 export async function probePluginsFor(cwd: string): Promise<SdkPluginConfig[]> {
-  const workers = (await tasks.listAll()).filter((task) => isWorker(task, cwd))
-  const sandboxOn = (await sandboxPolicy.get()).enabled
-  const owner = (sandboxOn ? workers.find((task) => task.sandbox) : undefined) ?? workers[0]
+  const owner = await ownerOf(cwd)
   return owner === undefined ? defaultPluginConfigs() : taskPluginConfigs(owner.id)
+}
+
+/** The further folders of a directory's probe: its agent's, as its session gets them. */
+export async function probeDirsFor(cwd: string): Promise<string[]> {
+  const owner = await ownerOf(cwd)
+  return owner === undefined ? [] : [...extraDirs(owner), ...owner.read_dirs]
 }
