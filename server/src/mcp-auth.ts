@@ -199,7 +199,14 @@ interface Live {
   login: ReturnType<typeof startLogin>
 }
 
-const message = (e: unknown) => scrubOutput(e instanceof Error ? e.message : String(e))
+const MISSING_SECRET = /client_secret is missing/i
+const SECRET_FIX = "Enter the client secret on the server's card in Settings, MCP servers, then sign in again."
+
+/** The scrubbed failure; names the fix when the provider asked for a client secret. */
+const message = (e: unknown) => {
+  const text = scrubOutput(e instanceof Error ? e.message : String(e))
+  return MISSING_SECRET.test(text) ? `${text} ${SECRET_FIX}` : text
+}
 
 const refreshCapabilities = (cwd: string) => {
   capabilityCache.refresh(cwd).catch((e: unknown) => {

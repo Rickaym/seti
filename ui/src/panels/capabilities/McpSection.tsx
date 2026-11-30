@@ -6,6 +6,7 @@ import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { DefaultSwitch } from '@/panels/access/DefaultSwitch'
 import { useMcpSelection } from '@/panels/mcp/selection'
+import { ClientSecretNote } from './ClientSecretNote'
 import { ConnectorCatalogDialog } from './ConnectorCatalogDialog'
 import { HostSwitch } from './HostSwitch'
 import { McpAuthDialog } from './McpAuthDialog'
@@ -72,6 +73,7 @@ export function McpSection({
             expanded={expanded}
             onToggle={toggle}
             onAuthenticate={setSigningIn}
+            secretNote={(server) => <ClientSecretNote server={server} repoId={repoId} onSaved={onRefresh} />}
             actions={(server) => {
               const entry = entries.get(server.name)
               const localTo = entry?.local_to ?? []

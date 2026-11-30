@@ -84,6 +84,7 @@ const mcpLogins: McpTokens = {
   ],
   tokenFor: async (url) => mcpToken(url),
   state: () => 'ok',
+  secretServers: () => new Set(),
 }
 
 /** The token the control plane answers for a signed-in server the task did not turn off. */

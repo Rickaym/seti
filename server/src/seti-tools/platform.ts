@@ -44,6 +44,7 @@ const serverLine = (server: McpServer) => ({
   transport: server.transport?.type ?? null,
   tools: toolCount(server),
   sign_in: server.sign_in,
+  ...(server.client_secret_missing === true ? { client_secret_missing: true } : {}),
   ...(server.error === null ? {} : { error: server.error }),
 })
 

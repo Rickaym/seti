@@ -4,7 +4,7 @@ import path from 'node:path'
 import { mcpSignIn, summarizeCapabilities, type CapabilitiesSnapshot, type McpServer } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import type { McpLogin, McpTokens } from './mcp-oauth.js'
-import { clientIdServers, tokenServers, withSignIn } from './mcp-sign-in.js'
+import { clientIdServers, secretMissingServers, tokenServers, withSignIn } from './mcp-sign-in.js'
 
 const facts = { status: 'connected' as const, transport: 'http', clientId: false, tokenStored: false }
 
@@ -116,6 +116,7 @@ describe('tokenServers', () => {
       ],
       tokenFor: async () => Promise.resolve(null),
       state: () => 'ok',
+      secretServers: () => new Set(),
     }
     expect([...tokenServers(tokens)].toSorted((a, b) => a.localeCompare(b, 'en'))).toEqual(['access', 'refresh'])
   })
@@ -148,14 +149,41 @@ describe('withSignIn', () => {
       subagents: [],
       models: [],
     }
-    const served = withSignIn(snapshot, new Set(['fresh', 'signed', 'local']), new Set(['signed']))
+    const served = withSignIn(snapshot, {
+      clientIds: new Set(['fresh', 'signed', 'local']),
+      tokens: new Set(['signed']),
+      secretsMissing: new Set(['fresh']),
+    })
     expect(served.servers.map((s) => [s.name, s.status, s.sign_in])).toEqual([
       ['fresh', 'needs-auth', 'required'],
       ['signed', 'connected', 'again'],
       ['plain', 'connected', 'none'],
       ['local', 'connected', 'none'],
     ])
+    expect(served.servers.map((s) => s.client_secret_missing ?? false)).toEqual([true, false, false, false])
     expect(snapshot.servers[0]?.status).toBe('connected')
     expect(summarizeCapabilities(served).servers).toMatchObject({ connected: 3, 'needs-auth': 1 })
+  })
+})
+
+describe('secretMissingServers', () => {
+  const gmail = 'https://gmailmcp.googleapis.com/mcp/v1'
+  const host = {
+    mcpServers: {
+      gmail: { type: 'http', url: gmail, oauth: { clientId: 'id-1', callbackPort: 8765 } },
+      drive: { type: 'http', url: 'https://drivemcp.googleapis.com/mcp/v1/', oauth: { clientId: 'id-2' } },
+      tracker: { type: 'http', url: 'https://tracker.example/mcp', oauth: { clientId: 'id-3' } },
+      calendar: { type: 'http', url: 'https://calendarmcp.googleapis.com/mcp/v1' },
+    },
+  }
+
+  it("names a Google connector whose own client's secret Claude Code does not hold", () => {
+    expect([...secretMissingServers('/nowhere', host, new Set())].toSorted((a, b) => a.localeCompare(b, 'en'))).toEqual(
+      ['drive', 'gmail'],
+    )
+  })
+
+  it('leaves a server alone once its secret is stored, and a client that needs none', () => {
+    expect([...secretMissingServers('/nowhere', host, new Set(['gmail', 'drive']))]).toEqual([])
   })
 })
