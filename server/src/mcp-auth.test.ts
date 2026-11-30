@@ -206,6 +206,21 @@ describe('createMcpAuth', () => {
     expect(onClosed).toHaveBeenCalledWith('/home/me')
   })
 
+  it('names the fix when the provider refused the code for want of a client secret', async () => {
+    const fake = new FakeLogin()
+    fake.onWrite = () => {
+      fake.emit(`Couldn't complete authentication for "gmail": client_secret is missing.\r\n`)
+      fake.exit(1)
+    }
+    const { auth } = setup(fake)
+    const { session_id } = await auth.start('gmail', '/home/me')
+    const error = await rejection(auth.complete(session_id, CALLBACK))
+    expect(error.message).toBe(
+      'Couldn\'t complete authentication for "gmail": client_secret is missing. Enter the client secret on the ' +
+        "server's card in Settings, MCP servers, then sign in again.",
+    )
+  })
+
   it('returns 404 for an unknown session', async () => {
     const { auth } = setup()
     expect((await rejection(auth.complete('missing', CALLBACK))).status).toBe(404)

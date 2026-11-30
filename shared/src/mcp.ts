@@ -92,6 +92,18 @@ export const mcpOAuthClient = z.object({
 })
 export type McpOAuthClient = z.infer<typeof mcpOAuthClient>
 
+/** The client secret of a server's own OAuth client, for a server added without one. */
+export const mcpClientSecretInput = z.object({
+  ...withRepo,
+  client_secret: z
+    .string()
+    .trim()
+    .min(1, 'client secret is required')
+    .max(1000)
+    .refine((value) => !LINE_BREAK.test(value), 'client secret cannot contain line breaks'),
+})
+export type McpClientSecretInput = z.infer<typeof mcpClientSecretInput>
+
 const remote = z.object({
   ...common,
   transport: z.enum(['http', 'sse']),

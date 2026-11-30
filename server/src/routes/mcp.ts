@@ -1,5 +1,6 @@
 import {
   mcpAuthCompleteInput,
+  mcpClientSecretInput,
   mcpConnectorQuery,
   mcpDefaultInput,
   mcpDefaultParams,
@@ -19,6 +20,7 @@ import {
   cancelMcpSignIn,
   reconnectMcpServer,
   removeMcpServer,
+  setMcpClientSecret,
   startMcpSignIn,
 } from '../mcp-actions.js'
 import { mcpAuth } from '../mcp-auth.js'
@@ -81,6 +83,15 @@ export const mcpRoutes = new Hono()
     const { repo_id, task_id } = c.req.valid('json')
     return ok(c, await startMcpSignIn(c.req.param('server'), repo_id, task_id))
   })
+  .put(
+    '/:server/client-secret',
+    notEa("set an MCP server's client secret"),
+    validJson(mcpClientSecretInput),
+    async (c) => {
+      const { client_secret, repo_id } = c.req.valid('json')
+      return ok(c, await setMcpClientSecret(c.req.param('server'), client_secret, repo_id))
+    },
+  )
   .post('/:server/reconnect', validJson(mcpScopeInput), async (c) =>
     ok(c, await reconnectMcpServer(c.req.param('server'), c.req.valid('json').repo_id)),
   )

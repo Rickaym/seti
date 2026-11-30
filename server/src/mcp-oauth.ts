@@ -28,7 +28,9 @@ export interface McpLogin {
   metadataUrl: string | undefined
 }
 
-function parseLogin(key: string, entry: unknown): McpLogin | null {
+const keyName = (key: string) => key.split('|')[0] ?? key
+
+function parseLogin(key: string, entry: unknown, clientSecret: string | undefined): McpLogin | null {
   if (!isObject(entry)) {
     return null
   }
@@ -43,13 +45,13 @@ function parseLogin(key: string, entry: unknown): McpLogin | null {
   const discovery = isObject(entry.discoveryState) ? entry.discoveryState : {}
   return {
     key,
-    name: text(entry.serverName) ?? key.split('|')[0] ?? key,
+    name: text(entry.serverName) ?? keyName(key),
     url,
     accessToken: text(entry.accessToken),
     refreshToken: text(entry.refreshToken),
     expiresAt: typeof entry.expiresAt === 'number' ? entry.expiresAt : undefined,
     clientId: text(entry.clientId),
-    clientSecret: text(entry.clientSecret),
+    clientSecret: text(entry.clientSecret) ?? clientSecret,
     authorizationServer: text(discovery.authorizationServerUrl),
     metadataUrl: text(discovery.authServerMetadataUrl),
   }
@@ -66,16 +68,35 @@ function readFile(file: string): Json | null {
   }
 }
 
-/** The MCP logins in a Claude Code credentials file; never throws. */
+/** The secrets `claude mcp add --client-secret` stored for servers' own OAuth clients, by key. */
+function clientSecrets(data: Json | null): Map<string, string> {
+  const config = data?.mcpOAuthClientConfig
+  const entries = isObject(config) ? Object.entries(config) : []
+  return new Map(
+    entries.flatMap(([key, entry]) => {
+      const secret = isObject(entry) ? text(entry.clientSecret) : undefined
+      return secret === undefined ? [] : [[key, secret] as const]
+    }),
+  )
+}
+
+/** The MCP logins in a Claude Code credentials file, with their clients' secrets; never throws. */
 export function readMcpLogins(file: string): McpLogin[] {
-  const logins = readFile(file)?.mcpOAuth
+  const data = readFile(file)
+  const logins = data?.mcpOAuth
   if (!isObject(logins)) {
     return []
   }
+  const secrets = clientSecrets(data)
   return Object.entries(logins).flatMap(([key, entry]) => {
-    const login = parseLogin(key, entry)
+    const login = parseLogin(key, entry, secrets.get(key))
     return login === null ? [] : [login]
   })
+}
+
+/** Names of the servers whose own OAuth client has a secret in a Claude Code credentials file. */
+export function clientSecretServers(file: string): Set<string> {
+  return new Set([...clientSecrets(readFile(file)).keys()].map(keyName))
 }
 
 function trimSlash(value: string): string {
@@ -261,6 +282,8 @@ export interface McpTokens {
   tokenFor: (request: URL, allowed?: (login: McpLogin) => boolean) => Promise<string | null>
   /** Whether the sandbox can use a login: ok, or needs a new sign-in on the host. */
   state: (login: McpLogin) => SandboxMcpState
+  /** Names of the servers whose own OAuth client has a stored secret, read fresh. */
+  secretServers: () => Set<string>
 }
 
 interface Failure {
@@ -360,5 +383,5 @@ export function createMcpTokens(file: string, fetcher: Fetch = fetch, now: () =>
     return login.refreshToken !== undefined && failed(login)?.dead !== true ? 'ok' : 'needs_login'
   }
 
-  return { logins: () => readMcpLogins(file), tokenFor, state }
+  return { logins: () => readMcpLogins(file), tokenFor, state, secretServers: () => clientSecretServers(file) }
 }

@@ -230,6 +230,14 @@ const matches = (connector: McpConnector, words: string[]) => {
   return words.every((word) => text.includes(word))
 }
 
+const trimSlash = (url: string) => (url.endsWith('/') ? url.slice(0, -1) : url)
+const SECRET_URLS = new Set(
+  COMMON.flatMap((entry) => (entry.google === true && entry.url !== undefined ? [entry.url] : [])),
+)
+
+/** Whether a server URL is a common connector whose own OAuth client signs in with a secret. */
+export const needsClientSecret = (url: unknown): boolean => typeof url === 'string' && SECRET_URLS.has(trimSlash(url))
+
 /** The common connectors whose title, name or description hold every word of the query. */
 export function commonConnectors(query: string): McpConnector[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
