@@ -142,12 +142,27 @@ function setiEnv(root: string, ports: Ports, database: string): NodeJS.ProcessEn
   }
 }
 
+/** Starts a process group that ends with this process, even when the run is cut short. */
 function launch(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): Child {
-  return spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  const { pid } = child
+  const orphaned = () => {
+    if (pid !== undefined && child.exitCode === null && child.signalCode === null) {
+      process.kill(-pid, 'SIGTERM')
+    }
+  }
+  process.once('exit', orphaned)
+  child.once('exit', () => process.off('exit', orphaned))
+  return child
 }
 
 /** Starts a private EA with local speech services and a private Seti, in a folder under `runs`. */
 export async function startStack(runs: string): Promise<Stack> {
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    if (process.listenerCount(signal) === 0) {
+      process.once(signal, () => process.exit(1))
+    }
+  }
   const root = fs.mkdtempSync(path.join(runs, 'stack-'))
   const credentials = path.join(root, 'credentials')
   fs.mkdirSync(credentials, { recursive: true, mode: 0o700 })

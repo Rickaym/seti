@@ -28,14 +28,19 @@ export type Script = [secs: number, text: string][]
 interface WavOptions {
   name?: string
   rate?: number
-  /** False renders speech alone, for mixing into a microphone that carries its own noise. */
-  noise?: boolean
+  /** The noise floor between lines in dBFS; null gives digital zeros. */
+  noiseDbfs?: number | null
 }
 
 /** Renders the caller's audio with the local voice into the scenario's folder. */
 export function callerWav(dir: string, secs: number, lines: Script, options: WavOptions = {}): string {
   const out = path.join(dir, options.name ?? 'caller.wav')
-  const script = JSON.stringify({ secs, lines, rate: options.rate ?? 48_000, noise: options.noise ?? true })
+  const script = JSON.stringify({
+    secs,
+    lines,
+    rate: options.rate ?? 48_000,
+    noise_dbfs: options.noiseDbfs === undefined ? -60 : options.noiseDbfs,
+  })
   // eslint-disable-next-line sonarjs/no-os-command-from-path -- uv runs the EA project's Python
   execFileSync('uv', ['run', '--locked', 'python', 'pilot/caller.py', out, script], { cwd: path.join(REPO, 'ea') })
   return out
@@ -66,6 +71,7 @@ async function launchChrome(wav: string, profile: string): Promise<{ chrome: Chi
       ...headless,
       `--user-data-dir=${profile}`,
       '--remote-debugging-port=0',
+      '--no-sandbox',
       '--no-first-run',
       '--no-default-browser-check',
       '--password-store=basic',

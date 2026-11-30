@@ -23,6 +23,7 @@ const OPENING: Script[number] = [12, 'What is the weather in London?']
 const BAD = ['Reconnecting', 'Cannot hear']
 /** The page renegotiates once as the call connects; a rebuild is an offer after that. */
 const SETTLE_MS = 3000
+const QUIET_SECS = 60
 
 function scenario(stack: Stack, name: string, secs: number, lines: Script) {
   const timeline = new Timeline(stack.fakes, path.join(RESULTS, name))
@@ -94,16 +95,18 @@ test('answer: speak, be heard, get an answer', async ({ stack }) => {
   ])
 })
 
-for (const [name, awaySecs] of [
-  ['hidden-30s', 30],
-  ['hidden-3min', 180],
+/** Hidden, then back and quiet for a minute, as when the owner's calls rebuilt again and again. */
+for (const [name, awaySecs, noiseDbfs] of [
+  ['hidden-30s', 30, -60],
+  ['hidden-3min', 180, -60],
+  ['return-quiet-room', 30, -70],
+  ['return-quiet-zeros', 30, null],
 ] as const) {
-  test(`${name}: hidden and silent, then speak`, async ({ stack }) => {
+  test(`${name}: hidden, then back and quiet for 60 s, then speak`, async ({ stack }) => {
     const back = 15 + awaySecs
-    const { timeline, wav } = scenario(stack, name, back + 40, [
-      OPENING,
-      [back + 6, 'Are you still there? Tell me about the garden.'],
-    ])
+    const timeline = new Timeline(stack.fakes, path.join(RESULTS, name))
+    const lines: Script = [OPENING, [back + QUIET_SECS, 'Are you still there? Tell me about the garden.']]
+    const wav = callerWav(timeline.dir, back + QUIET_SECS + 30, lines, { noiseDbfs })
     const call = await startCall(stack, timeline, wav)
     await until(call, 15)
     const other = await hide(call)
@@ -111,7 +114,7 @@ for (const [name, awaySecs] of [
     await until(call, back)
     const to = Date.now()
     await show(call, other)
-    await until(call, back + 25)
+    await until(call, back + QUIET_SECS + 20)
     await verdict(call, name, () => [
       wasHidden(timeline, from, to),
       deafness(timeline, from, to),

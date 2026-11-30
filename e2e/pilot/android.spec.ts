@@ -69,7 +69,9 @@ async function startPhoneCall(stack: Stack, origin: string, name: string): Promi
   let lines = 0
   const say = (text: string) => {
     lines += 1
-    mic.say(callerWav(timeline.dir, 6, [[0, text]], { name: `line-${String(lines)}.wav`, rate: 16_000, noise: false }))
+    mic.say(
+      callerWav(timeline.dir, 6, [[0, text]], { name: `line-${String(lines)}.wav`, rate: 16_000, noiseDbfs: null }),
+    )
     timeline.mark('say', { text })
   }
   const state = (label: string) => {

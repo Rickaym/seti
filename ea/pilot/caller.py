@@ -2,8 +2,8 @@
 
 Usage: uv run --project ea python ea/pilot/caller.py <out.wav> '<json script>'
 The script is {"secs": total, "lines": [[offset_secs, "text"], ...]}, with optional "rate" (48000)
-and "noise" (true). Quiet parts carry a room's noise floor, never digital silence, as a real
-microphone does; without noise the file is speech alone, for mixing into a live signal.
+and "noise_dbfs" (-60): the room's noise floor in the quiet parts, or null for digital zeros, as a
+microphone gives through noise suppression in a quiet room or as speech alone for mixing.
 """
 
 import json
@@ -21,7 +21,8 @@ SPEECH_PEAK = 0.5
 
 def render(script: dict[str, Any], voice: Voice, rate: int) -> np.ndarray:
     size = int(float(script["secs"]) * rate)
-    level = 10 ** (NOISE_DBFS / 20) if script.get("noise", True) else 0.0
+    noise = script.get("noise_dbfs", NOISE_DBFS)
+    level = 0.0 if noise is None else 10 ** (float(noise) / 20)
     track = np.random.default_rng(7).normal(0.0, level, size).astype(np.float32)
     for offset, text in script["lines"]:
         samples, source = voice.speak(str(text))
