@@ -5,7 +5,7 @@ import { codexStatus, retryCodex, updateCodexSettings } from '../codex-status.js
 import { eaReadOnly } from '../ea-guard.js'
 import { geminiStatus, retryGemini, updateGeminiSettings } from '../gemini-status.js'
 import { ok, validJson } from '../http.js'
-import { runtimeOffers } from '../runtime-offers.js'
+import { runtimeOffers, runtimeProof, unprovenRuntimes } from '../runtime-offers.js'
 import { runtimeCapabilities } from '../runtimes/capabilities.js'
 
 /** The EA and mods may read where each runtime stands, never change it. */
@@ -20,6 +20,8 @@ export const runtimeRoutes = new Hono()
       codex,
       gemini,
       offers: runtimeOffers(codex, gemini),
+      unproven: unprovenRuntimes(codex, gemini),
+      proof: runtimeProof(),
     } satisfies RuntimesStatus)
   })
   .get('/capabilities', (c) => ok(c, runtimeCapabilities()))

@@ -21,6 +21,7 @@ import { ToolsCard } from '@/components/ea/ToolsCard'
 import { UsageCard } from '@/components/ea/UsageCard'
 import { WakeSetting } from '@/components/ea/WakeSetting'
 import { backgroundMicText } from '@/components/ea/away'
+import { chainLines, useCallChain } from '@/components/ea/call-chain'
 import { useEaCall, useEaCallStore } from '@/components/ea/call-context'
 import { lastEndText } from '@/components/ea/call-end'
 import type { Latency } from '@/components/ea/call-state'
@@ -53,6 +54,7 @@ export function EaPage() {
   const store = useEaCallStore()
   const call = useEaCall()
   const callAudio = call.lastEnd?.quality ?? null
+  const chain = chainLines(useCallChain())
   const { state, refresh } = useEaHealth()
   const need = setupNeed(state)
   const health = state.status === 'up' ? state.health : null
@@ -187,6 +189,19 @@ export function EaPage() {
           >
             <span data-testid="ea-background-mic">{backgroundMicText(call.background)}</span>
           </SettingRow>
+          {chain.length > 0 && (
+            <SettingRow
+              label="Mic chain"
+              stack
+              description="What kept the microphone in the background on the last call. The notification says Microphone on once the app holds it."
+            >
+              <ul data-testid="ea-mic-chain">
+                {chain.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </SettingRow>
+          )}
           {callAudio !== null && (
             <SettingRow label="Call audio" stack description="How the EA's voice reached you on the last call.">
               <span data-testid="ea-call-audio">{callQualityText(callAudio)}</span>

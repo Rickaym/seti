@@ -15,6 +15,7 @@ import { tokenServers } from './mcp-sign-in.js'
 import type { PermissionSettings } from './permission-policy.js'
 import { taskPluginConfigs } from './plugins.js'
 import { proxyGrant } from './proxy-grant.js'
+import { firstOffered } from './runtime-offers.js'
 import type { AcpShapes } from './runtimes/acp/session.js'
 import type { RuntimeId } from './runtimes/adapter.js'
 import { folderSettingsOf, holdsNothing, type FolderSettings } from './runtimes/claude/folder-settings.js'
@@ -90,15 +91,15 @@ async function liveSpec(task: Task) {
 
 /**
  * What a Codex agent's process starts: Seti's copy of the pinned Codex or the program the user
- * named, and the agent's model and effort, else the runtime's defaults. A runtime that is off,
- * installing or failed starts nothing.
+ * named, and the agent's model and effort, else the stored defaults, with the first model Seti
+ * offers in place of none. A runtime that is off, installing or failed starts nothing.
  */
 async function codexVendor(task: Task): Promise<CodexShapes['vendor']> {
   const settings = await codexSettings.get()
   const { grant, denied } = await proxyGrant(task, 'codex')
   return {
     binary: await requireCodexProgram(settings),
-    model: task.requested_model ?? settings.default_model,
+    model: task.requested_model ?? settings.default_model ?? firstOffered('codex'),
     effort: task.requested_effort ?? settings.default_effort,
     skills: userSkills(),
     servers: (await codexToolServers(task, grant, new Set([...denied, ...(await hostedNames())]))).servers,
@@ -106,12 +107,12 @@ async function codexVendor(task: Task): Promise<CodexShapes['vendor']> {
 }
 
 /**
- * What a Gemini agent's process starts: the agent's model, else the runtime's default. A runtime
- * that is off or not installed starts nothing.
+ * What a Gemini agent's process starts: the agent's model, else the stored default, else the
+ * first model Seti offers. A runtime that is off or not installed starts nothing.
  */
 async function geminiVendor(task: Task): Promise<AcpShapes['vendor']> {
   await requireGeminiEntry()
-  return { model: task.requested_model ?? (await geminiSettings.get()).default_model }
+  return { model: task.requested_model ?? (await geminiSettings.get()).default_model ?? firstOffered('gemini') }
 }
 
 /** A Claude Code agent's plugins, and the model and effort it was started with, if any. */

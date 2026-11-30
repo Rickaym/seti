@@ -21,6 +21,8 @@ dev = [
     "pytest-asyncio>=0.25,<2",
     "ruff>=0.12,<1",
     "pyright>=1.1.400,<2",
+    "grpcio>=1.70,<2",
+    "grpcio-tools>=1.70,<2",
 ]
 
 [build-system]
@@ -38,8 +40,8 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PT", "N", "C4", "PIE", "RET", "TID"]
 
 [tool.pyright]
-include = ["src", "tests"]
-extraPaths = ["tests"]
+include = ["src", "tests", "pilot"]
+extraPaths = ["tests", "pilot"]
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"

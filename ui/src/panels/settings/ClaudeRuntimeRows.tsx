@@ -4,6 +4,7 @@ import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useRuntimes } from '@/hooks/useRuntimes'
 import { openSettingsCard } from '@/lib/route'
+import { ModelProofRow } from './ModelProofRow'
 import { SettingRow } from './layout'
 
 const SIGN_IN: Record<ClaudeCredentialMode, string> = {
@@ -46,6 +47,7 @@ export function ClaudeRuntimeRows() {
       <SettingRow label="Model" description={modelLine(claude)}>
         <span className="font-mono">{claude.default_model ?? 'Default'}</span>
       </SettingRow>
+      <ModelProofRow runtime="claude" />
     </>
   )
 }

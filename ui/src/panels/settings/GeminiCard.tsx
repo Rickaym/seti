@@ -1,4 +1,4 @@
-import { GEMINI_MODELS, geminiModelLabel, type GeminiSettingsInput, type GeminiStatus } from '@seti/shared'
+import { GEMINI_MODELS, type GeminiSettingsInput, type GeminiStatus } from '@seti/shared'
 import { Gem, Scale } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -6,7 +6,9 @@ import { apiPost, apiPut, errorText } from '@/api'
 import { ToggleButton } from '@/components/ToggleButton'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useInstallPoll } from '@/hooks/useInstallPoll'
+import { useOfferedModels } from '@/hooks/useModelProof'
 import { refreshRuntimes, useRuntimes } from '@/hooks/useRuntimes'
+import { ModelProofRow, NoProvenModelRow } from './ModelProofRow'
 import { InstallRow, KeyRow, StateWord, type RuntimeWords } from './RuntimeParts'
 import { SettingRow, SettingsCard } from './layout'
 
@@ -21,6 +23,7 @@ interface RowProps {
 }
 
 function DefaultModelRow({ status, busy, put }: RowProps) {
+  const offered = useOfferedModels('gemini')
   return (
     <SettingRow
       label="Default model"
@@ -34,9 +37,9 @@ function DefaultModelRow({ status, busy, put }: RowProps) {
         onChange={(e) => void put({ default_model: GEMINI_MODELS.find((id) => id === e.target.value) ?? null })}
       >
         <NativeSelectOption value={DEFAULT}>Default model</NativeSelectOption>
-        {GEMINI_MODELS.map((id) => (
+        {offered.map((id) => (
           <NativeSelectOption key={id} value={id}>
-            {geminiModelLabel(id)}
+            {id}
           </NativeSelectOption>
         ))}
       </NativeSelect>
@@ -81,6 +84,7 @@ function GeminiForm({ status }: { status: GeminiStatus }) {
           }
         />
       </SettingRow>
+      <NoProvenModelRow runtime="gemini" />
       <InstallRow status={status} words={WORDS} busy={busy} retry={retry} />
       {enabled && <KeyRow status={status} words={WORDS} />}
       <SettingRow
@@ -105,6 +109,7 @@ function GeminiForm({ status }: { status: GeminiStatus }) {
         {null}
       </SettingRow>
       <DefaultModelRow status={status} busy={busy} put={put} />
+      <ModelProofRow runtime="gemini" />
     </SettingsCard>
   )
 }

@@ -105,16 +105,15 @@ describe('EaCallStore', () => {
   })
 
   it('asks the app to hold the microphone for a call the user starts, not one Seti joins', async () => {
-    let holds = 0
+    const holds: boolean[] = []
     const { store } = setup({
-      holdMic: () => {
-        holds += 1
+      holdMic: (userStarted) => {
+        holds.push(userStarted)
       },
     })
     void store.connect({ auto: true })
-    expect(holds).toBe(0)
     void store.connect()
-    expect(holds).toBe(1)
+    expect(holds).toEqual([false, true])
     await store.hangUp()
   })
 

@@ -109,6 +109,12 @@ export const TERMINAL_SHELL = DEV_MODE ? env('SETI_TERMINAL_SHELL', '') : ''
 /** A module whose `query` replaces the Agent SDK's for sessions, as the e2e suite's fake does. */
 export const SDK_MODULE = DEV_MODE ? env('SETI_SDK_MODULE', '') : ''
 
+/** A proof file that replaces the tracked one, so tests declare which models are proven. */
+export const PROOF_FILE = DEV_MODE ? env('SETI_PROOF_FILE', '') : ''
+
+/** A private Seti `pnpm prove` starts offers every model, since its run is what proves one. */
+export const PROVING = DEV_MODE && process.env.SETI_PROVING === '1'
+
 /** A pin file that replaces Codex's, so tests install from a registry on this machine. */
 export const CODEX_PIN_FILE = DEV_MODE ? env('SETI_CODEX_PIN', '') : ''
 /** A pin file that replaces Gemini CLI's, likewise. */

@@ -14,12 +14,22 @@ import { UnseenDot } from '@/panels/tasks/UnseenDot'
 import { AGENT_DRAG_TYPE, ROW, rowHint, type AgentRow } from '@/panels/tasks/agent-list'
 import { reasonLine } from '@/panels/tasks/status-label'
 import { archiveWithUndo } from '@/panels/tasks/useArchive'
+import { useArchiveSwap, type ArchiveSwap } from '@/panels/tasks/useArchiveSwap'
 
 /** A mod's accent: inside the row near its left edge, over the padding so rows keep their height. */
 const ACCENT = '-my-2 -ml-1.5 items-center'
 
-/** The gap in the row that Archive takes, open while the pointer or the keyboard's focus is there. */
-const GAP_ON_ROW = 'hidden group-hover/row:block group-has-focus-visible/row:block'
+/** A row with no mark at its end opens a slot for Archive while the pointer or focus is there. */
+const SLOT_ON_ROW = 'hidden group-hover/row:block [@media(hover:hover)]:group-has-focus-visible/row:block'
+
+/** The mark Archive stands in for fades while Archive shows, and stays for screen readers. */
+const SWAPPED = 'group-hover/row:opacity-0 [@media(hover:hover)]:group-has-focus-visible/row:opacity-0'
+
+/** A trailing mark's own box, which collapses when the mark draws nothing. */
+const MARK = 'flex shrink-0 items-center empty:hidden'
+
+/** Archive over a narrow mark still takes a pointer across a comfortable width. */
+const WIDE_HIT = 'after:absolute after:inset-y-0 after:left-1/2 after:w-6 after:-translate-x-1/2'
 
 /** Archive where a pointer hovers: unseen but in the tab order until the row has it or focus. */
 const ON_ROW =
@@ -56,8 +66,30 @@ function TodoCount({ todos }: { todos: readonly AgentTodo[] }) {
   )
 }
 
-/** Archive beside the row's status light, in the gap the row opens for it. */
-function ArchiveButton({ row, pinned }: { row: AgentRow; pinned: boolean }) {
+interface ArchiveButtonProps {
+  row: AgentRow
+  /** Archive agents is on: Archive keeps a slot of its own at the row's end. */
+  pinned: boolean
+  swap: ArchiveSwap
+}
+
+function placeClass(pinned: boolean, swap: ArchiveSwap): string {
+  if (pinned) {
+    return 'flex pointer-coarse:size-11'
+  }
+  return cn(ON_ROW, swap.mark === null ? 'pointer-coarse:size-11' : WIDE_HIT)
+}
+
+/** Archive agents gives Archive a slot; else a row opens one only with no mark to cover. */
+function slotClass(archiving: boolean, swap: ArchiveSwap): string {
+  if (archiving) {
+    return 'block'
+  }
+  return swap.mark === null ? SLOT_ON_ROW : 'hidden'
+}
+
+/** Archive at the row's end: over its last mark while shown, or in a slot of its own. */
+function ArchiveButton({ row, pinned, swap }: ArchiveButtonProps) {
   const { task, status } = row
   const [pending, setPending] = useState(false)
   const busy = status === 'running' || task.status === 'running'
@@ -66,6 +98,7 @@ function ArchiveButton({ row, pinned }: { row: AgentRow; pinned: boolean }) {
     await archiveWithUndo(task)
     setPending(false)
   }
+  const over = !pinned && swap.mark !== null
   return (
     <Hint text={busy ? BUSY_HINT : 'Archive: leaves the list until you restore it'}>
       <Button
@@ -73,10 +106,11 @@ function ArchiveButton({ row, pinned }: { row: AgentRow; pinned: boolean }) {
         size="icon-xs"
         aria-label={`Archive ${task.title}`}
         aria-disabled={busy || pending}
+        style={over ? { width: swap.width } : undefined}
         className={cn(
-          'absolute inset-y-0 right-7.5 my-auto text-muted-foreground hover:bg-background pointer-coarse:size-11 dark:hover:bg-background',
+          'absolute inset-y-0 right-3 my-auto text-muted-foreground hover:bg-background dark:hover:bg-background',
           'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:hover:text-muted-foreground',
-          pinned ? 'flex' : ON_ROW,
+          placeClass(pinned, swap),
         )}
         onClick={() => {
           if (!busy && !pending) {
@@ -96,11 +130,16 @@ export function AgentListRow({ row, selected, draggable, place, archiving, onOpe
   const reason = reasonLine(task, status)
   const under = row.under ?? null
   const startedBy = under === null ? null : `Started by ${under}`
+  const { rowRef, swap, measure } = useArchiveSwap()
+  const swapped = (mark: string) => (!archiving && swap.mark === mark ? SWAPPED : undefined)
   return (
     <div className="group/row relative">
       <div data-task-id={task.id}>
         <button
+          ref={rowRef}
           type="button"
+          onPointerEnter={measure}
+          onFocus={measure}
           {...agentColorAttr(task.color)}
           title={[rowHint(task, task.updated_at), status, reason, startedBy].filter((line) => line !== null).join('\n')}
           draggable={draggable}
@@ -127,17 +166,27 @@ export function AgentListRow({ row, selected, draggable, place, archiving, onOpe
             />
           )}
           {task.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
-          <span className={cn('min-w-0 truncate text-sm font-medium', reason === null && 'flex-1')}>{task.title}</span>
-          <StatusLine text={reason} hint={false} className="min-w-[10ch] flex-1" />
-          <UnsandboxedBadge task={task} />
-          <RuntimeBadge task={task} />
-          <TodoCount todos={task.todos} />
-          {task.unseen && <UnseenDot />}
-          <span aria-hidden className={cn('w-6 shrink-0 pointer-coarse:w-11', archiving ? 'block' : GAP_ON_ROW)} />
-          <StatusLight status={status} place={place} subagents={running} agent={task} />
+          <span className={cn('min-w-0 truncate text-sm font-medium', reason === null ? 'flex-1' : 'shrink-[100]')}>
+            {task.title}
+          </span>
+          <StatusLine text={reason} hint={false} className="flex-[1_1_10ch]" />
+          <span data-row-mark="sandbox" className={cn(MARK, swapped('sandbox'))}>
+            <UnsandboxedBadge task={task} />
+          </span>
+          <span data-row-mark="runtime" className={cn(MARK, swapped('runtime'))}>
+            <RuntimeBadge task={task} />
+          </span>
+          <span data-row-mark="todo" className={cn(MARK, swapped('todo'))}>
+            <TodoCount todos={task.todos} />
+          </span>
+          <span data-row-mark="unseen" className={cn(MARK, swapped('unseen'))}>
+            {task.unseen && <UnseenDot />}
+          </span>
+          <StatusLight status={status} place={place} subagents={running} agent={task} className={swapped('light')} />
+          <span aria-hidden className={cn('w-6 shrink-0 pointer-coarse:w-11', slotClass(archiving, swap))} />
         </button>
       </div>
-      <ArchiveButton row={row} pinned={archiving} />
+      <ArchiveButton row={row} pinned={archiving} swap={swap} />
     </div>
   )
 }

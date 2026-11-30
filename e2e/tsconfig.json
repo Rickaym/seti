@@ -6,5 +6,5 @@
     "moduleResolution": "NodeNext",
     "types": ["node"]
   },
-  "include": ["tests", "screenshots", "playwright.config.ts", "screenshots.config.ts"]
+  "include": ["tests", "screenshots", "pilot", "playwright.config.ts", "screenshots.config.ts"]
 }

@@ -1,4 +1,14 @@
-import type { DigestedRequest, PendingRequests, PermissionRequest, TitledRequest } from '@seti/shared'
+import {
+  changeAsk,
+  describeChange,
+  REQUEST_ASK_LABELS,
+  type ChangeRequest,
+  type DigestedRequest,
+  type ListedChange,
+  type PendingRequests,
+  type PermissionRequest,
+  type TitledRequest,
+} from '@seti/shared'
 import { tasks } from './db.js'
 import { requestDigest } from './ea-authority.js'
 import { changeRequests } from './store/change-requests.js'
@@ -17,6 +27,13 @@ const digested = async (
 ): Promise<DigestedRequest<PermissionRequest>[]> =>
   Promise.all(rows.map(async (row) => ({ ...row, digest: await requestDigest(row) })))
 
+const listed = (rows: readonly TitledRequest<ChangeRequest>[]): ListedChange[] =>
+  rows.map((row) => ({
+    ...row,
+    label: REQUEST_ASK_LABELS[changeAsk(row)],
+    summary: describeChange(row.change, row.existing),
+  }))
+
 /**
  * Every formal request that waits on the user, of all agents or of one: open questions, access
  * changes, tool calls and plans, and the knowledge notes the agent proposed.
@@ -31,7 +48,7 @@ export async function pendingRequests(taskId?: string): Promise<PendingRequests>
   const mine = (id: string | null) => taskId === undefined || id === taskId
   return {
     questions: open,
-    access: await titled(access.filter((request) => mine(request.task_id))),
+    access: listed(await titled(access.filter((request) => mine(request.task_id)))),
     permissions: await digested(await titled(permissions.filter((request) => mine(request.task_id)))),
     notes: notes.filter((note) => mine(note.proposer_task_id)).toReversed(),
   }

@@ -1,5 +1,6 @@
 import { EA_CALL_NOTICE_TAG, eaCallActionMessage, type EaCallAction } from '@seti/shared'
 import { useEffect } from 'react'
+import { noticeShown } from './call-chain'
 import type { EaCallStore } from './call-store'
 
 /** Chrome takes notification buttons, which the DOM types no longer list. */
@@ -34,7 +35,12 @@ const shows = () =>
 const registration = async () => navigator.serviceWorker.getRegistration().catch(() => undefined)
 
 async function show(micOn: boolean): Promise<void> {
-  await (await registration())?.showNotification(CALL_NOTICE_TITLE, callNotice(micOn)).catch(() => undefined)
+  const sw = await registration()
+  await sw?.showNotification(CALL_NOTICE_TITLE, callNotice(micOn)).catch(() => undefined)
+  const shown = (await sw?.getNotifications({ tag: EA_CALL_NOTICE_TAG }).catch(() => [])) ?? []
+  if (shown.length > 0) {
+    noticeShown()
+  }
 }
 
 async function close(): Promise<void> {

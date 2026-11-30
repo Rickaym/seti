@@ -49,7 +49,7 @@ export interface CallDeps {
   /** Whether the page is in the background, recorded with each call end. */
   hidden: () => boolean
   /** Asks the Android app to hold the microphone; it runs within the tap that starts a call. */
-  holdMic: () => void
+  holdMic: (userStarted: boolean) => void
 }
 
 const errorText = (e: unknown) => (e instanceof Error && e.message.trim() !== '' ? e.message : 'Could not connect.')
@@ -109,9 +109,7 @@ export class EaCallStore {
       return
     }
     this.unlockAudio?.()
-    if (!auto) {
-      this.deps.holdMic()
-    }
+    this.deps.holdMic(!auto)
     const microphone = this.deps.probeMicrophone()
     this.dispatch({ type: 'connecting', auto })
     await this.release()

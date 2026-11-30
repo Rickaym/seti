@@ -221,8 +221,22 @@ between two steps; an interrupt; a hook at subagent start.
   audited as `task.runtime_changed` with the runtimes, the model and who moved it.
 - RT-16: A runtime that runs some calls without asking, before the control room's gate sees them,
   MUST say so where the user turns it on and under the start box when it is picked: which calls,
-  and that the sandbox is what limits them. A model the control room offers that no run against
-  the provider's own API has shown working MUST read "(unproven)" in every list.
+  and that the sandbox is what limits them. The control room MUST offer a model for new agents
+  only once it is proven: a run against the provider's own API has passed each feature of the
+  model proof through the control room (chat, edit, allow, deny, the runtime's no-ask mode,
+  question, control-room tool, connection, stop and resume, update, restart, Continue on and
+  usage), or the feature does not apply: to its runtime, or Continue on while one runtime is set
+  up. The results are tracked with the code, one row per runtime, model and feature with its
+  outcome, reason, date and runtime version, and one function decides from them what is offered,
+  for every list, picker and default the user, the EA or an agent sees. The server MUST refuse a
+  start, a role's model, a second opinion, a move (RT-15) or a default model on a model that is
+  not offered, with a plain reason. A runtime with no proven model starts no agent; where the user
+  turns it on and where it would be picked it says that no model has passed the checks yet and
+  that `pnpm prove --runtime <runtime>` records them, and its settings list each model it knows
+  with its standing and failed features. An agent already on a model no longer offered keeps
+  running on it and its settings say, without alarm, that the model is not offered for new
+  agents; a stored default model no longer offered falls back to the runtime's first offered
+  model, or none, audited once.
 
 ### 3.6 What an agent is given
 
@@ -886,11 +900,18 @@ interrupted only for that.
 - CHG-3: Per agent: one pending request per identical change, at most `chg_pending` pending and
   `chg_hourly` an hour. A request expires after `chg_expiry`.
 - CHG-5: Allow applies as the user: the host to the agent's or the shared allowlist; the server on
-  for the agent; the connection into the asking agent's credential on those hosts, joining an
-  existing one with that variable only on the same hosts and only filling an empty value, and
-  turning on its Body (EGR-15) when the request asked for `body`. The
-  agent gets one `seti` update with the outcome and whether a value is set; an allowed connection
-  reaches the agent's running proxy and shells first (EGR-5).
+  for the agent; the connection into the asking agent's credential on those hosts, and turning on
+  its Body (EGR-15) when the request asked for `body`. A connection that already holds the
+  variable (CHG-15) joins the credential on its own hosts, as turning it on in Connections does,
+  and a value pasted with Allow replaces its value in the same step (audited without the value);
+  one that mints its own tokens takes no value (409), and an empty one joins only on the same
+  hosts. The agent gets one `seti` update with the outcome and whether a value is set; an allowed
+  connection reaches the agent's running proxy and shells first (EGR-5).
+- CHG-16: The card of a request for an existing connection MUST show no value input: it names the
+  connection and its hosts, flags asked hosts beyond them, and offers Allow and Deny, with a
+  Replace value toggle that reveals the input for one that holds a single value. A request for a
+  variable no connection holds keeps the input. Only the user answers (CHG-7, ea-guard); no EA
+  tool grants a connection or sets a value.
 - CHG-7: The pasted value MUST travel only in the user's Allow and MUST NOT enter the request, the
   update, the transcript, events, errors or the audit.
 - CHG-10: An agent at `self` or `full` is told: when a task needs access it lacks, file
@@ -920,6 +941,12 @@ interrupted only for that.
   sandboxed agent, its prompt names them, at most eight hosts and the rest as a count, and tells it
   to say in its message which one it needs and why, for the user to turn on. The line is absent
   when nothing is off.
+- CHG-15: A request MUST be named for what it wants from the user, in one place every surface
+  reads: an `api_key` request whose variable no connection holds a value for wants a secret value
+  ("a new secret"); one whose variable a connection already holds (a value, or tokens it mints)
+  wants that connection's use and carries `existing {name, hosts, replaceable}`, never the value;
+  every other kind is a proposed change. The card, the reason line, the update, the audit, the
+  Requests list (`label`, `summary`) and the EA's list and announcements all use these words.
 
 ### 7.7 Hostile repositories
 
@@ -1399,20 +1426,28 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   foreground service. The app starts the service in the tap that starts the call, while Seti is in
   front, and stops it when the call ends or, when no call follows, after a minute. The notification
   says "Microphone on" only while that service holds the microphone. Settings, EA shows "Background
-  mic": Kept or Silenced for the last call, measured when the user returned to Seti during it.
+  mic": Kept or Silenced for the last call, measured when the user returned to Seti during it, and
+  "Mic chain": whether notifications were allowed, the call notice showed, the app can hold a call,
+  and the page asked it to at call start.
   Why: a call must survive a glance at another app, and a silenced microphone must never pass for
   a live one.
 - EA-23: A live call MUST show "Listening" only on evidence that the user's audio reaches the EA:
-  the microphone track is live and unmuted, the peer connection is connected, its sent audio
-  packets keep increasing, and with the microphone on its audio is not digital silence. The page
-  checks this every half second while it is shown, and within 1.5 s of being shown again. A
-  stopped or silenced microphone is reopened and handed to the call; a path that failed, closed,
-  stays disconnected or sends nothing is rebuilt in the same EA session; the call shows
-  "Reconnecting" meanwhile. When two tries fail it shows "Cannot hear" and "The EA cannot hear
-  you" with a Reconnect button that tries again. The EA refuses with 410 "The call ended" an
-  offer for a call it no longer holds, so a rebuild after the EA ended the session ends the call
-  on the page instead of starting a new session. A closed ICE socket sends nothing more.
-  Why: after the phone slept, a call showed Listening while the EA heard silence.
+  the microphone track is live and unmuted, the peer connection is connected and its sent audio
+  packets keep increasing. The page checks this every half second while it is shown, and within
+  1.5 s of being shown again; while hidden it does nothing, and it does not judge while the
+  microphone is being switched or reopened. Silence alone MUST NOT reconnect a call or show
+  "Reconnecting" on any platform: it is the user being quiet. Only after the page was frozen
+  (Chrome's resume event, or a worker's one-second tick more than 5 s late; a desktop page in
+  the background is throttled, not frozen) do exact zeros from a live microphone count, and they
+  get one quiet reopen of it. A stopped or muted microphone is first reopened quietly and handed
+  to the call; a path that failed, closed, stays disconnected or sends nothing is rebuilt in the
+  same EA session and the call shows "Reconnecting" meanwhile. When the tries fail it shows
+  "Cannot hear" and "The EA cannot hear you" with a Reconnect button that tries again. The EA
+  refuses with 410 "The call ended" an offer for a call it no longer holds, so a rebuild after
+  the EA ended the session ends the call on the page, recorded as ended by the EA rather than as
+  a network failure, instead of starting a new session. A closed ICE socket sends nothing more.
+  Why: after the phone slept, a call showed Listening while the EA heard silence, and a quiet
+  call on a computer must never be reconnected for being quiet.
 
 ## 15. Resilience
 
@@ -1858,6 +1893,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   it (409 until then). Only the user runs one: the EA, agents and mods MUST be refused (403). It
   runs through the functions the agent's settings use, so it is refused, applied and audited as
   there, and the control room MUST refuse a `/seti:` line sent to an agent as a prompt (400).
+- CMD-5: An agent's reply box MUST list the commands and skills of the plugins that agent loads,
+  under the names its runtime reports: its folder is probed with the plugins of the agent working
+  there, and a list probed with other plugins MUST be probed again on the next request, so turning
+  a plugin on or off for an agent changes its list without a restart.
 
 ## 20. Conformance
 

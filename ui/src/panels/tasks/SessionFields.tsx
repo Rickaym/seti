@@ -16,6 +16,7 @@ import { PlannerFallback, WarmCaches } from '@/panels/tasks/StartFacts'
 import { TaskCompact } from '@/panels/tasks/TaskCompact'
 import { TaskCost } from '@/panels/tasks/TaskCost'
 import { TaskModel } from '@/panels/tasks/TaskModel'
+import { UnofferedModel } from '@/panels/tasks/UnofferedModel'
 
 /** The runtime and what the agent started with, off the default runtime or with a picked model. */
 function runtimeLine(task: Task): string | null {
@@ -47,6 +48,7 @@ export function SessionFields({ task, running, children }: { task: Task; running
       {task.model !== null && (
         <Row label="Model">
           <TaskModel task={task} running={running} />
+          <UnofferedModel task={task} />
         </Row>
       )}
       {runtimeLine(task) !== null && <Row label="Runtime">{runtimeLine(task)}</Row>}

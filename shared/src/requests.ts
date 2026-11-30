@@ -14,6 +14,30 @@ export type RequestKind = (typeof REQUEST_KINDS)[number]
 /** A request that holds an agent, with the agent's title. */
 export type TitledRequest<T> = T & { task_title: string }
 
+/** What a request wants from the user, whichever list it is in. */
+export const REQUEST_ASKS = ['secret', 'connection', 'permission', 'question', 'change'] as const
+export type RequestAsk = (typeof REQUEST_ASKS)[number]
+
+/** Each ask in a word or two, the same on the cards, in the EA's list and in its announcements. */
+export const REQUEST_ASK_LABELS: Record<RequestAsk, string> = {
+  secret: 'Secret value',
+  connection: 'Use connection',
+  permission: 'Permission',
+  question: 'Question',
+  change: 'Proposed change',
+}
+
+/** A connection request wants a value only while no connection holds one for its variable. */
+export function changeAsk(request: Pick<ChangeRequest, 'change' | 'existing'>): RequestAsk {
+  if (request.change.kind !== 'api_key') {
+    return 'change'
+  }
+  return request.existing === null ? 'secret' : 'connection'
+}
+
+/** An access change as the Requests list gives it: its label and its change in a few words. */
+export type ListedChange = TitledRequest<ChangeRequest> & { label: string; summary: string }
+
 /**
  * A held request with its digest: Seti's fingerprint of what it asks, which the EA binds the
  * user's yes to, so a request that changed after the EA read it back is refused.
@@ -23,7 +47,7 @@ export type DigestedRequest<T> = TitledRequest<T> & { digest: string }
 /** Every pending request by kind; the EA answers tool calls and plans only on the user's word. */
 export interface PendingRequests {
   questions: Question[]
-  access: TitledRequest<ChangeRequest>[]
+  access: ListedChange[]
   /** Tool calls and plans the agents wait on the user to allow, oldest first. */
   permissions: DigestedRequest<PermissionRequest>[]
   /** Knowledge notes waiting for approval, which never hold an agent up. */

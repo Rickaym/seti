@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type { ClaudeCredentialMode } from '../sandbox.js'
 import type { RuntimeOffer } from './picks.js'
+import type { ModelStanding } from './proof.js'
+import type { StoredRuntime } from './stored.js'
 
 /**
  * Codex as Seti runs it, which only the user changes: off until they turn it on, a program of
@@ -55,9 +57,6 @@ export const GEMINI_MODELS = [
   'gemini-4-hydrogen',
 ] as const
 
-/** A Gemini model as lists show it; no run against Google's own API has shown Gemini 4 yet. */
-export const geminiModelLabel = (id: string): string => (id.startsWith('gemini-4-') ? `${id} (unproven)` : id)
-
 /** A change to the Gemini settings, which only the user makes; a field left out stays. */
 export const geminiSettingsInput = z.strictObject({
   enabled: z.boolean().optional(),
@@ -71,12 +70,6 @@ export type GeminiSettingsInput = z.input<typeof geminiSettingsInput>
  * from scripts Codex's code mode host runs, and CI proves both shapes against a scripted model.
  */
 export const CODEX_MODELS = ['gpt-5.5', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'] as const
-
-/** Models no run against OpenAI's own API has shown working yet, marked so in every list. */
-const UNPROVEN: ReadonlySet<string> = new Set(['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'])
-
-/** A Codex model as lists show it. */
-export const codexModelLabel = (id: string): string => (UNPROVEN.has(id) ? `${id} (unproven)` : id)
 
 /** Reasoning efforts of those models, without `ultra`, which hands work to subagents. */
 export const CODEX_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
@@ -164,12 +157,15 @@ export interface ClaudeStatus {
 }
 
 /**
- * Each runtime as `GET /api/runtimes` answers, and the runtimes a new agent may start on now:
- * Claude Code always, Codex only while it is ready.
+ * Each runtime as `GET /api/runtimes` answers; the runtimes a new agent may start on now with
+ * their proven models (Claude Code always, another only while it is ready and has one); the
+ * runtimes that are ready but have no proven model; and where every model stands in the proof.
  */
 export interface RuntimesStatus {
   claude: ClaudeStatus
   codex: CodexStatus
   gemini: GeminiStatus
   offers: RuntimeOffer[]
+  unproven: StoredRuntime[]
+  proof: Record<StoredRuntime, ModelStanding[]>
 }

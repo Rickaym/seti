@@ -94,10 +94,9 @@ describe('the Codex runtime in Settings', () => {
     expect(await offered()).toEqual(['claude', 'codex'])
     const efforts = ['low', 'medium', 'high', 'xhigh', 'max']
     expect((await runtimes()).offers[1]?.models).toEqual([
-      { id: 'gpt-5.5', label: 'gpt-5.5', efforts },
-      ...['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'].map((id) => ({
+      ...['gpt-5.5', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'].map((id) => ({
         id,
-        label: `${id} (unproven)`,
+        label: id,
         efforts,
       })),
     ])

@@ -1,0 +1,2110 @@
+{
+  "rows": [
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "allow",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "chat",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "connection",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "continue_on",
+      "outcome": "na",
+      "reason": "only one runtime is set up here, so Continue on has nowhere to come from",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "deny",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "edit",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "no_ask",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "question",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "restart",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "seti_tool",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "stop_resume",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "update",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "fable",
+      "feature": "usage",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "allow",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "chat",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "connection",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "continue_on",
+      "outcome": "na",
+      "reason": "only one runtime is set up here, so Continue on has nowhere to come from",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "deny",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "edit",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "no_ask",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "question",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "restart",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "seti_tool",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "stop_resume",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "update",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "haiku",
+      "feature": "usage",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "allow",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "chat",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "connection",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "continue_on",
+      "outcome": "na",
+      "reason": "only one runtime is set up here, so Continue on has nowhere to come from",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "deny",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "edit",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "no_ask",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "question",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "restart",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "seti_tool",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "stop_resume",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "update",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "opus",
+      "feature": "usage",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "allow",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "chat",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "connection",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "continue_on",
+      "outcome": "na",
+      "reason": "only one runtime is set up here, so Continue on has nowhere to come from",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "deny",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "edit",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "no_ask",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "question",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "restart",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "seti_tool",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "stop_resume",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "update",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "claude",
+      "model": "sonnet",
+      "feature": "usage",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-29",
+      "version": "2.1.332"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-5.5",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6-luna",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.1-terra",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-astra",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.2-sol",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)",
+      "date": "2026-11-29",
+      "version": "0.171.0"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-pro-preview",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.8-flash",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-argon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-carbon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "allow",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "chat",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "connection",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "continue_on",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "deny",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "edit",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "no_ask",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "question",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "restart",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "seti_tool",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "stop_resume",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "update",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-neon",
+      "date": "2026-11-29",
+      "version": "0.71.1",
+      "feature": "usage",
+      "outcome": "skip",
+      "reason": "no key connection on this machine; add one in Settings, Connections (docs/model-proof.md)"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { CLAUDE_ALIASES, CODEX_MODELS, GEMINI_MODELS, passingRows } from '@seti/shared'
 import { afterAll, vi } from 'vitest'
 import { dropDatabase } from './pg.js'
 import { cloneTestDatabase } from './test-db.js'
@@ -17,6 +18,15 @@ delete process.env.GITHUB_TOKEN
 process.env.AWS_EC2_METADATA_DISABLED = 'true'
 /** Agents run without systemd scopes; the scope tests start their own. */
 process.env.SETI_MEMORY_SCOPES = 'off'
+/** Unit tests run scripted models, so their proof file proves every model those stand in for. */
+const proof = path.join(root, 'proof.json')
+const proven = [
+  ...CLAUDE_ALIASES.map((model) => passingRows('claude', model)),
+  ...CODEX_MODELS.map((model) => passingRows('codex', model)),
+  ...GEMINI_MODELS.map((model) => passingRows('gemini', model)),
+]
+fs.writeFileSync(proof, JSON.stringify({ rows: proven.flat() }))
+process.env.SETI_PROOF_FILE ??= proof
 /** The sample mod joins the mod host, off until a test turns it on. */
 process.env.SETI_TEST_MODS ??= '1'
 

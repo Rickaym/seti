@@ -17,6 +17,8 @@ interface FakeBot {
   received: string[]
   /** When each keep-alive ping arrived, in ms since the epoch. */
   pings: number[]
+  /** The energy of the microphone audio the bot has played so far. */
+  heard: number
 }
 
 type FakeWindow = Window & { fakeEa?: FakeBot }
@@ -25,7 +27,7 @@ type FakeWindow = Window & { fakeEa?: FakeBot }
 async function answerInPage(page: Page, offer: string): Promise<Answer> {
   return page.evaluate(async (sdp) => {
     const pc = new RTCPeerConnection()
-    const bot: FakeBot = { pc, channel: null, closed: false, received: [], pings: [] }
+    const bot: FakeBot = { pc, channel: null, closed: false, received: [], pings: [], heard: 0 }
     ;(window as FakeWindow).fakeEa = bot
     pc.ondatachannel = ({ channel }) => {
       bot.channel = channel
@@ -49,6 +51,26 @@ async function answerInPage(page: Page, offer: string): Promise<Answer> {
           channel.send(JSON.stringify(ready))
         }
       })
+    }
+    pc.ontrack = ({ track }) => {
+      if (track.kind !== 'audio') {
+        return
+      }
+      const stream = new MediaStream([track])
+      const sink = new Audio()
+      sink.srcObject = stream
+      sink.muted = true
+      void sink.play().catch(() => undefined)
+      const listening = new AudioContext()
+      const analyser = listening.createAnalyser()
+      listening.createMediaStreamSource(stream).connect(analyser)
+      const samples = new Float32Array(analyser.fftSize)
+      setInterval(() => {
+        analyser.getFloatTimeDomainData(samples)
+        for (const sample of samples) {
+          bot.heard += sample * sample
+        }
+      }, 100)
     }
     await pc.setRemoteDescription({ type: 'offer', sdp })
     const context = new AudioContext()
@@ -111,6 +133,19 @@ export async function fakeEa(page: Page): Promise<{ offers: Request[]; endSessio
       ended = true
     },
   }
+}
+
+/** The microphone audio the fake bot has received so far: packets and total energy. */
+export async function botHeard(page: Page): Promise<{ packets: number; energy: number }> {
+  return page.evaluate(async () => {
+    const stats = (await (window as FakeWindow).fakeEa?.pc?.getStats()) ?? new Map()
+    for (const stat of stats.values() as IterableIterator<Record<string, unknown>>) {
+      if (stat.type === 'inbound-rtp' && stat.kind === 'audio') {
+        return { packets: Number(stat.packetsReceived ?? 0), energy: (window as FakeWindow).fakeEa?.heard ?? 0 }
+      }
+    }
+    return { packets: 0, energy: 0 }
+  })
 }
 
 /** Closes the fake bot's peer connection, as the EA does when a call's path or session ends. */

@@ -32,6 +32,7 @@ import {
   TASK_RETENTION_DAYS,
 } from './config.js'
 import { openDatabase, sql, tasks } from './db.js'
+import { settleDefaultModels } from './default-models.js'
 import { cutDreamsAtStart } from './dreams/start.js'
 import { startDreamTicker } from './dreams/ticker.js'
 import { startTrashSweep } from './dreams/trash.js'
@@ -230,6 +231,7 @@ startKnowledgeSweep()
 const interrupted = NODE_SPLIT ? { notify: [], resume: [] } : await markRestartCut()
 await cutDreamsAtStart()
 await retireBundledPlugins()
+await settleDefaultModels()
 await syncSharedTools()
 audit.startRetention()
 await pollerScheduler.start()

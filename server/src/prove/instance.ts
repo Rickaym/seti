@@ -1,0 +1,143 @@
+import { execFileSync, spawn, type ChildProcessByStdio } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import type { Readable } from 'node:stream'
+import { dropDatabase, socketUrl } from '../pg.js'
+
+const SERVER_DIR = path.join(import.meta.dirname, '../..')
+const START_MS = 120_000
+const STOP_MS = 10_000
+const LISTENING = /seti listening on (http:\/\/\S+)/
+
+/** A private Seti: its own port, data folder and database, which a run removes unless kept. */
+export interface Instance {
+  origin: string
+  token: string
+  root: string
+  /** The local token file the owner signs in with to add a key connection. */
+  tokenFile: string
+  close: () => Promise<void>
+}
+
+/** The Claude Code program on this host's PATH, which a private Seti runs as the user's would. */
+function claudeProgram(): string | undefined {
+  try {
+    // eslint-disable-next-line sonarjs/no-os-command-from-path -- looks the program up on the user's PATH
+    const found = execFileSync('which', ['claude'], { encoding: 'utf8' }).trim()
+    return found === '' ? undefined : found
+  } catch {
+    return undefined
+  }
+}
+
+const DROPPED_ENV = /^(ANTHROPIC_|AWS_|CLAUDE|GH_|GITHUB_TOKEN$|SETI_|CREDENTIALS_DIRECTORY$|NODE_ENV$|OPENAI_|GEMINI_)/
+
+/** The private Seti's environment: the host's Claude Code login, nothing else of the user's. */
+function instanceEnv(root: string, database: string, port: number): NodeJS.ProcessEnv {
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !DROPPED_ENV.test(key)))
+  const home = path.join(root, 'home')
+  const program = claudeProgram()
+  return {
+    ...inherited,
+    HOME: home,
+    XDG_CONFIG_HOME: path.join(home, '.config'),
+    SETI_HOME: path.join(root, 'seti'),
+    SETI_CLAUDE_HOME: path.join(os.homedir(), '.claude'),
+    ...(program === undefined ? {} : { SETI_CLAUDE_BIN: program }),
+    SETI_DATABASE_URL: socketUrl(database),
+    SETI_HOST: '127.0.0.1',
+    SETI_PORT: String(port),
+    SETI_EA_URL: 'http://127.0.0.1:1',
+    SETI_WEATHER_URL: 'off',
+    SETI_DEV_CREDENTIALS_DIR: path.join(root, 'credentials'),
+    SETI_PROVING: '1',
+    NODE_ENV: 'development',
+  }
+}
+
+function seedToken(root: string): { token: string; file: string } {
+  const dir = path.join(root, 'credentials')
+  const file = path.join(dir, 'local-token-user')
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  if (!fs.existsSync(file)) {
+    fs.writeFileSync(file, `${randomBytes(32).toString('base64url')}\n`, { mode: 0o600 })
+  }
+  return { token: fs.readFileSync(file, 'utf8').trim(), file }
+}
+
+type Server = ChildProcessByStdio<null, Readable, Readable>
+
+async function listening(child: Server, log: fs.WriteStream): Promise<string> {
+  let output = ''
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`the private Seti did not start within ${String(START_MS / 1000)} s`))
+    }, START_MS)
+    child.stdout.on('data', (chunk: Buffer) => {
+      log.write(chunk)
+      output += chunk.toString('utf8')
+      const origin = LISTENING.exec(output)?.[1]
+      if (origin !== undefined) {
+        clearTimeout(timer)
+        resolve(origin)
+      }
+    })
+    child.stderr.pipe(log)
+    child.once('exit', (code) => {
+      clearTimeout(timer)
+      reject(new Error(`the private Seti exited with ${String(code)}; see ${log.path.toString()}`))
+    })
+  })
+}
+
+async function stop(child: Server, pid: number): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return
+  }
+  const exited = once(child, 'exit')
+  process.kill(-pid, 'SIGTERM')
+  const timer = setTimeout(() => {
+    process.kill(-pid, 'SIGKILL')
+  }, STOP_MS)
+  await exited
+  clearTimeout(timer)
+}
+
+/**
+ * Starts a private Seti in a new scratch folder, removed with its database at the end unless
+ * kept; a named folder is always kept, so a key connection the owner added there stays.
+ */
+export async function startInstance(given: string | undefined, keep: boolean, port = 0): Promise<Instance> {
+  const root = given ?? fs.mkdtempSync(path.join(process.env.SETI_PROVE_ROOT ?? os.tmpdir(), 'seti-prove-'))
+  fs.mkdirSync(path.join(root, 'home'), { recursive: true })
+  const database = `seti_prove_${createHash('sha256').update(root).digest('hex').slice(0, 12)}`
+  const { token, file } = seedToken(root)
+  const log = fs.createWriteStream(path.join(root, 'server.log'), { flags: 'a' })
+  const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], {
+    cwd: SERVER_DIR,
+    env: instanceEnv(root, database, port),
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const { pid } = child
+  if (pid === undefined) {
+    throw new Error('the private Seti started without a process id')
+  }
+  const remove = async () => {
+    await stop(child, pid)
+    log.end()
+    if (!keep && given === undefined) {
+      await dropDatabase(socketUrl(database))
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+    }
+  }
+  try {
+    return { origin: await listening(child, log), token, root, tokenFile: file, close: remove }
+  } catch (e) {
+    await remove()
+    throw e
+  }
+}

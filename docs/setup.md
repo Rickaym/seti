@@ -433,9 +433,10 @@ hears nothing until you return; the call says so, and on return Seti reopens the
 tells you how long the EA could not hear you. Opening the Android app again from its icon or a
 widget returns to the running call instead of reloading it, once the app is updated.
 
-The Android app asks once for its own microphone permission. It never opens the microphone itself:
-from the moment you start a call it holds a microphone foreground service, so the call can keep
-hearing you in the background, and it shows Seti's notifications as its own. After a call, Settings,
+At launch the Android app asks once each for the microphone and for notifications. It never opens
+the microphone itself: from the moment you start a call it holds a microphone foreground service,
+so the call can keep hearing you in the background. It shows Seti's notifications as its own, so
+they need the app's notification permission. After a call, Settings,
 EA, Background mic says whether the call still heard you while you were away.
 
 On Android, Chrome sends call audio to a Bluetooth headset only when Chrome may use Nearby devices
@@ -627,8 +628,10 @@ and only you change that.
    The agent holds a placeholder; the egress proxy puts the key on requests to OpenAI's API only.
 3. On the start page, pick a Codex model in the Model selector beside the message box, and an
    effort if you want one, then start the agent. The selector lists Codex models only while the
-   status reads Ready. A model marked unproven has passed Seti's tests against a scripted model
-   but no run against OpenAI's own API yet.
+   status reads Ready, and only the models that passed Seti's checks against OpenAI's own API.
+   Until one has, Codex starts no agent: the Codex card and the start page say so, and the
+   card's Checks row shows where each model stands and which features failed
+   ([model proof](model-proof.md)).
 
 When an upgrade moves the pinned version, Seti installs the new one at its start and removes the
 old one once no agent runs it. With a separate node (`SETI_NODE=split`), `seti.service` installs
@@ -713,9 +716,10 @@ only you change that.
 3. In Settings, Runtimes, turn Gemini on. Seti downloads the Gemini CLI version it is built for
    into `~/.seti/gemini/<version>/`, checks the package's sha512 and the bundle's sha256 first
    (RT-11), and the status reads Ready once the key is there. Turning Gemini off removes the copy.
-4. On the start page, pick a Gemini model in the Model selector. Gemini 4 models read
-   "(unproven)": Seti reaches them by their model id, and no run against Google's own API has
-   shown them working yet. The Gemini card sets the model new Gemini agents start with.
+4. On the start page, pick a Gemini model in the Model selector. It lists only the models that
+   passed Seti's checks against Google's own API; until one has, Gemini starts no agent, and the
+   Gemini card's Checks row shows where each model stands and which features failed
+   ([model proof](model-proof.md)). The Gemini card sets the model new Gemini agents start with.
 
 A Gemini agent runs only in the sandbox, and Seti's rules answer its calls as they answer a Codex
 agent's, with Rules decide in the Gemini card. Gemini CLI itself runs a few read-only commands,
