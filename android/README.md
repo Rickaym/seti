@@ -36,15 +36,17 @@ cd android
 `bundleRelease` writes the App Bundle for Google Play to
 `app/build/outputs/bundle/release/app-release.aab`. Optional build settings:
 
-| Setting                                    | Effect                                                                    |
-| ------------------------------------------ | ------------------------------------------------------------------------- |
-| `-Pseti.host=seti.example.com`             | Verified app links: that host's `/pair` and `/agent/<id>` open the app.   |
-| `~/.seti/android/signing.properties`       | Release signing: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. |
-| `SETI_ANDROID_SIGNING=<path>`              | Reads the signing properties from another file.                           |
-| `-Pseti.versionCode`, `-Pseti.versionName` | The version; plain builds use 1 and 0.1.0.                                |
+| Setting                                    | Effect                                                                       |
+| ------------------------------------------ | ---------------------------------------------------------------------------- |
+| `-Pseti.host=seti.example.com`             | Verified app links: that host's `/`, `/pair` and `/agent/<id>` open the app. |
+| `~/.seti/android/signing.properties`       | Release signing: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.    |
+| `SETI_ANDROID_SIGNING=<path>`              | Reads the signing properties from another file.                              |
+| `-Pseti.versionCode`, `-Pseti.versionName` | The version; plain builds use 1 and 0.1.0.                                   |
 
 Without `seti.host` the app claims no links: a tapped Seti link opens in Chrome, and pairing goes
 through the app's scanner or a pasted pairing link. Build with `seti.host` only for your own server.
+Chrome hands Seti's notifications to the app only when the app opens the site root, so the call
+notification and the background microphone of an EA call need a build with `seti.host`.
 
 `storeFile` is relative to the properties file. CI can instead set `SETI_ANDROID_KEYSTORE`,
 `SETI_ANDROID_KEYSTORE_PASSWORD`, `SETI_ANDROID_KEY_ALIAS` and `SETI_ANDROID_KEY_PASSWORD`. Without
