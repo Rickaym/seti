@@ -145,15 +145,15 @@ Not yet faithful on an emulator:
   whether capture and transport go on. Injecting audio inside Chrome would bypass Android's audio
   policy, which is what the background scenarios test, so the rig does not do it.
 
-| Scenario               | What it checks                                                           |
-| ---------------------- | ------------------------------------------------------------------------ |
-| `call-start`           | No URL bar, notifications delegated, microphone service, "Microphone on" |
-| `home-60s`             | Home for 60 s: service, notice, capture not silenced, audio; live after  |
-| `screen-off-60s`       | The same with the screen off                                             |
-| `screen-off-5min`      | The same for 5 minutes                                                   |
-| `hangup-notification`  | Hang up on the notification ends the call, the service and the notice    |
-| `notifications-denied` | With notifications denied, the page says so and shows no notice          |
-| `swiped-away`          | Swiping from recents ends the call; reopening from the icon is noted     |
+| Scenario               | What it checks                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| `call-start`           | No URL bar, notifications delegated, microphone service, "Microphone on"                  |
+| `home-60s`             | Home for 60 s: service, notice, capture not silenced, audio; back from the app icon, live |
+| `screen-off-60s`       | The same with the screen off; back by turning the screen on                               |
+| `screen-off-5min`      | The same for 5 minutes                                                                    |
+| `hangup-notification`  | Hang up on the notification ends the call, the service and the notice                     |
+| `notifications-denied` | With notifications denied, the page says so and shows no notice                           |
+| `swiped-away`          | Swiping from recents ends the call; reopening from the icon is noted                      |
 
 Each verdict line ends with what Settings, EA says about the call: its Background mic and Mic chain
 lines. Since the emulator's microphone carries zeros, "heard" is not judged on Android; the checks

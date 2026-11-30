@@ -27,6 +27,21 @@ export function adb(...args: string[]): string {
 
 export const shell = (...args: string[]) => adb('shell', ...args)
 
+/** The screen's view tree; uiautomator now and then finds no window mid-transition, so try again. */
+function dumpUi(): string {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      shell('uiautomator', 'dump', UI_DUMP)
+      return shell('cat', UI_DUMP)
+    } catch (e) {
+      if (attempt >= 5) {
+        throw e
+      }
+      shell('sleep', '1')
+    }
+  }
+}
+
 /** A booted emulator or device on adb, else why not. */
 export function deviceProblem(): string | null {
   try {
@@ -40,8 +55,7 @@ export function deviceProblem(): string | null {
 export async function tapText(match: RegExp, timeoutMs = 20_000): Promise<boolean> {
   const until = Date.now() + timeoutMs
   while (Date.now() < until) {
-    shell('uiautomator', 'dump', UI_DUMP)
-    const xml = shell('cat', UI_DUMP)
+    const xml = dumpUi()
     const nodes = xml.match(NODE) ?? []
     if (!match.test('Wait') && nodes.some((node) => node.includes("isn't responding"))) {
       await tapText(/^Wait$/, 5000)
@@ -162,14 +176,12 @@ const topActivity = () => /topResumedActivity=\S+ \S+ (\S+)/.exec(shell('dumpsys
 
 /** Every text and description on screen, for errors and the timeline. */
 function screenTexts(): string[] {
-  shell('uiautomator', 'dump', UI_DUMP)
-  return [...shell('cat', UI_DUMP).matchAll(/(?:text|content-desc)="([^"]+)"/g)].map((found) => found[1] ?? '')
+  return [...dumpUi().matchAll(/(?:text|content-desc)="([^"]+)"/g)].map((found) => found[1] ?? '')
 }
 
 /** Whether Chrome shows its custom tab toolbar, as it does when the app's asset links fail. */
 export function urlBarShown(): boolean {
-  shell('uiautomator', 'dump', UI_DUMP)
-  return /resource-id="com\.android\.chrome:id\/(url_bar|title_bar|toolbar)"/.test(shell('cat', UI_DUMP))
+  return /resource-id="com\.android\.chrome:id\/(url_bar|title_bar|toolbar)"/.test(dumpUi())
 }
 
 /** Opens the app as its launcher icon does. */

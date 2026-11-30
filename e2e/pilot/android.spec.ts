@@ -196,9 +196,6 @@ for (const [name, away, back, secs] of [
     await delay((secs - 25) * 1000)
     const late = call.state(`away ${String(secs - 5)} s`)
     back()
-    if (name !== 'home-60s') {
-      openApp()
-    }
     const to = call.timeline.mark('back')
     await delay(8000)
     call.say('What changed in the kitchen today?')
