@@ -2,6 +2,7 @@ import type {
   McpServerStatus,
   McpServerStatusConfig,
   SDKControlInitializeResponse,
+  SdkPluginConfig,
   SlashCommand,
 } from '@anthropic-ai/claude-agent-sdk'
 import { summarizeCapabilities, type CapabilitiesSnapshot } from '@seti/shared'
@@ -16,6 +17,7 @@ import {
   type ProbeSession,
   type ProbeTiming,
 } from './capabilities.js'
+import { setProbePlugins } from './runtimes/claude/probe-plugins.js'
 
 const FAST: ProbeTiming = { pollMs: 1, pendingCapMs: 200, callTimeoutMs: 200 }
 
@@ -260,6 +262,7 @@ describe('answering without waiting for a probe', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    setProbePlugins(async () => Promise.resolve([]))
   })
 
   /** A probe per directory that lists one command named after it. */
@@ -288,6 +291,37 @@ describe('answering without waiting for a probe', () => {
     expect(start).toHaveBeenCalledTimes(2)
     expect(await cache.lookup('/repo', [])).toMatchObject({ exact: true, fresh: true })
     expect(await cache.get('/repo')).toBe(cache.cached('/repo'))
+    expect(start).toHaveBeenCalledTimes(2)
+  })
+
+  it('probes again at once when the plugins a directory loads change', async () => {
+    let loaded: string[] = []
+    setProbePlugins(async () => Promise.resolve(loaded.map((path) => ({ type: 'local' as const, path }))))
+    const start = vi.fn((_cwd: string, _signal: AbortSignal, plugins: readonly SdkPluginConfig[]) =>
+      fakeSession(
+        [[]],
+        Promise.resolve({
+          ...INIT,
+          commands: plugins.map((plugin) => ({
+            name: `${plugin.path.slice(1)}:skill`,
+            description: '',
+            argumentHint: '',
+          })),
+        }),
+      ),
+    )
+    const cache = createCapabilityCache(start, FAST)
+    expect(names((await cache.lookup('/agent', [])).snapshot)).toEqual([])
+
+    loaded = ['/freya']
+    expect(await cache.lookup('/agent', [])).toMatchObject({ exact: true, fresh: false })
+    await vi.waitFor(() => {
+      expect(start).toHaveBeenCalledTimes(2)
+    })
+    await vi.waitFor(async () => {
+      expect(names((await cache.lookup('/agent', [])).snapshot)).toEqual(['freya:skill'])
+    })
+    expect(await cache.lookup('/agent', [])).toMatchObject({ fresh: true })
     expect(start).toHaveBeenCalledTimes(2)
   })
 

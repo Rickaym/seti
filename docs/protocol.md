@@ -1885,6 +1885,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   it (409 until then). Only the user runs one: the EA, agents and mods MUST be refused (403). It
   runs through the functions the agent's settings use, so it is refused, applied and audited as
   there, and the control room MUST refuse a `/seti:` line sent to an agent as a prompt (400).
+- CMD-5: An agent's reply box MUST list the commands and skills of the plugins that agent loads,
+  under the names its runtime reports: its folder is probed with the plugins of the agent working
+  there, and a list probed with other plugins MUST be probed again on the next request, so turning
+  a plugin on or off for an agent changes its list without a restart.
 
 ## 20. Conformance
 
