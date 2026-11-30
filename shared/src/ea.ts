@@ -307,4 +307,6 @@ export const EA_CLIENT_MESSAGES = {
   sleep: 'ea-sleep',
   /** Wake the EA as if its phrase was said. */
   wake: 'ea-wake-up',
+  /** The user hangs up; a connection that closes without it is a drop the EA waits out. */
+  hangUp: 'ea-hang-up',
 } as const

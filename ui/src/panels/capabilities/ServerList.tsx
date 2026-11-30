@@ -109,8 +109,22 @@ function ErrorNote({ error }: { error: string }) {
   )
 }
 
-function StatusNote({ server, onAuthenticate }: { server: McpServer; onAuthenticate: () => void }) {
+interface NoteProps {
+  server: McpServer
+  onAuthenticate: () => void
+  secretNote: ReactNode
+}
+
+function StatusNote({ server, onAuthenticate, secretNote }: NoteProps) {
   const error = server.status !== 'needs-auth' && server.error !== null ? <ErrorNote error={server.error} /> : null
+  if (server.client_secret_missing === true) {
+    return (
+      <>
+        {secretNote}
+        {error}
+      </>
+    )
+  }
   if (server.sign_in === 'required') {
     return (
       <>
@@ -137,9 +151,10 @@ interface RowProps {
   onToggle: () => void
   onAuthenticate: () => void
   actions: ReactNode
+  secretNote: ReactNode
 }
 
-function ServerRow({ view, open, onToggle, onAuthenticate, actions }: RowProps) {
+function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }: RowProps) {
   const { server, tools } = view
   const Chevron = open ? ChevronDown : ChevronRight
   const expandable = server.tools.length > 0
@@ -186,7 +201,7 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions }: RowProps) 
         </button>
         <div className="flex shrink-0 items-center max-md:ml-auto">{actions}</div>
       </div>
-      <StatusNote server={server} onAuthenticate={onAuthenticate} />
+      <StatusNote server={server} onAuthenticate={onAuthenticate} secretNote={secretNote} />
       {open && <ToolList tools={tools} />}
     </li>
   )
@@ -198,12 +213,14 @@ export function ServerList({
   onToggle,
   onAuthenticate,
   actions,
+  secretNote,
 }: {
   views: ServerView[]
   expanded: ReadonlySet<string>
   onToggle: (name: string) => void
   onAuthenticate: (server: McpServer) => void
   actions: (server: McpServer) => ReactNode
+  secretNote: (server: McpServer) => ReactNode
 }) {
   return (
     <ul>
@@ -219,6 +236,7 @@ export function ServerList({
             onAuthenticate(view.server)
           }}
           actions={actions(view.server)}
+          secretNote={view.server.client_secret_missing === true ? secretNote(view.server) : null}
         />
       ))}
     </ul>

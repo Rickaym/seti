@@ -9,6 +9,7 @@ import { CallEndRecorder, pageHidden, sessionTabStorage } from './call-end'
 import { useCallNotice } from './call-notice'
 import type { CallEnd, CallRoute } from './call-state'
 import type { EaCallStore } from './call-store'
+import { endNotice } from './end-notice'
 import { useCallMediaSession } from './media-session'
 
 const sendEnd = (report: EaCallEndInput) => {
@@ -40,6 +41,16 @@ function useCallEnds(connected: boolean, auto: boolean, lastEnd: CallEnd | null,
       recorder.ended(lastEnd.reason, lastEnd.quality)
     }
   }, [recorder, lastEnd])
+}
+
+/** Says when the EA ended the call, in the background too, until the user dismisses it. */
+function useEndNotice(lastEnd: CallEnd | null): void {
+  useEffect(() => {
+    const notice = endNotice(lastEnd)
+    if (notice !== null) {
+      toast(notice.title, { description: notice.description, duration: Infinity, closeButton: true })
+    }
+  }, [lastEnd])
 }
 
 /** Says when the EA heard nothing while the page was away. */
@@ -77,6 +88,7 @@ export function CallSession({ store }: { store: EaCallStore }) {
   useCallMediaSession(store, connected, micOn)
   useCallNotice(store, connected, micOn)
   useCallEnds(connected, auto, lastEnd, route)
+  useEndNotice(lastEnd)
   useAwayWatch(store, connected)
   return null
 }

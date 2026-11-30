@@ -46,6 +46,26 @@ export function addArgs(input: McpServerRequest): string[] {
 
 export const removeArgs = (name: string, scope: McpConfigScope) => ['mcp', 'remove', '--scope', scope, '--', name]
 
+/** A configured server and its config entry, as Claude Code stores it. */
+export interface SecretTarget {
+  name: string
+  scope: McpConfigScope
+  entry: Record<string, unknown>
+}
+
+/** `claude mcp add-json` arguments; with a secret, the CLI reads it from SECRET_ENV. */
+export const addJsonArgs = (name: string, scope: McpConfigScope, entry: string, secret: boolean) => [
+  ...['mcp', 'add-json', '--scope', scope, ...(secret ? ['--client-secret'] : [])],
+  ...['--', name, entry],
+]
+
+const headerValues = (entry: Record<string, unknown>): string[] => {
+  const headers = entry.headers
+  return typeof headers === 'object' && headers !== null
+    ? Object.values(headers).filter((value): value is string => typeof value === 'string')
+    : []
+}
+
 const secretsOf = (input: McpServerRequest) =>
   (input.transport === 'stdio'
     ? [...input.env.map((p) => p.value), ...input.args]
@@ -88,7 +108,31 @@ export function createMcpConfig(run: RunCli = runClaudeCli) {
     return { name, scope }
   }
 
-  return { add, remove }
+  /**
+   * Gives a server's own OAuth client its secret as `claude mcp add --client-secret` does: the CLI
+   * stores it with its credentials. The entry goes back unchanged if the add fails.
+   */
+  const setSecret = async (target: SecretTarget, secret: string, cwd: string): Promise<McpServerChange> => {
+    const { name, scope, entry } = target
+    const json = JSON.stringify(entry)
+    const secrets = [secret, ...headerValues(entry)].filter((value) => value.length >= 3)
+    try {
+      await run(removeArgs(name, scope), cwd)
+    } catch (e) {
+      throw cliFailure(e, secrets)
+    }
+    try {
+      await run(addJsonArgs(name, scope, json, true), cwd, { [SECRET_ENV]: secret })
+    } catch (e) {
+      await run(addJsonArgs(name, scope, json, false), cwd).catch((restore: unknown) => {
+        process.stderr.write(`mcp: putting ${name} back failed: ${cliFailure(restore, secrets).message}\n`)
+      })
+      throw cliFailure(e, secrets)
+    }
+    return { name, scope }
+  }
+
+  return { add, remove, setSecret }
 }
 
 export const mcpConfig = createMcpConfig()

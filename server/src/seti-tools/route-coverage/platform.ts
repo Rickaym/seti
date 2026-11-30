@@ -108,6 +108,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'GET /api/knowledge/summary': same('GET /api/knowledge'),
   'POST /api/mcp/:server/auth/start': ea('start_mcp_sign_in'),
   'POST /api/mcp/:server/reconnect': ea('reconnect_mcp_server'),
+  'PUT /api/mcp/:server/client-secret': user('security', "Store an MCP server's OAuth client secret. Credential"),
   'DELETE /api/mcp/auth/:session_id': ea('start_mcp_sign_in'),
   'POST /api/mcp/auth/:session_id/complete': user('security', 'Finish an MCP OAuth sign-in. Token lands in Seti'),
   'GET /api/mcp/connectors': ea('list_mcp_servers'),

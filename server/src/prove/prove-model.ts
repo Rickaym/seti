@@ -1,11 +1,14 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import type { AgentCapabilities, ProofFeature, ProofRow, RuntimesStatus, StoredRuntime, Task } from '@seti/shared'
-import { ProofFailure, UsageLimit, type Api } from './api.js'
+import { Looped, NoAccess, ProofFailure, UsageLimit, type Api } from './api.js'
 import type { Echo } from './echo.js'
 import { allow, chat, deny, edit, noAsk, question } from './features-basic.js'
 import { connection, continueOn, restart, setiTool, stopResume, update, usage } from './features-platform.js'
-import { outcomeOf, type Budget } from './results.js'
+import { cleanText, outcomeOf, type Budget } from './results.js'
 import { ProofNotApplicable, ProofSkip, type Features, type Run } from './run.js'
 import { runtimeVersion } from './runtimes.js'
+import { lastWords, transcript } from './transcript.js'
 
 /** The longest one feature may take, its few turns included. */
 const FEATURE_MS = 420_000
@@ -68,6 +71,17 @@ async function settle(client: Api, ids: readonly string[], budget: Budget): Prom
   }
 }
 
+/** With SETI_PROVE_DUMP set, keeps a failed feature's transcript there, key-shaped strings masked. */
+async function dumpTranscript(run: Run, feature: ProofFeature, taskId: string): Promise<void> {
+  const dir = process.env.SETI_PROVE_DUMP
+  if (dir === undefined || dir === '') {
+    return
+  }
+  const { raw } = await transcript(run.api, taskId)
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  fs.writeFileSync(path.join(dir, `${run.runtime}-${run.model}-${feature}.json`), cleanText(raw), { mode: 0o600 })
+}
+
 async function attempt(run: Run, feature: ProofFeature, budget: Budget): Promise<unknown> {
   if (budget.stopped !== null) {
     return new ProofSkip(budget.stopped)
@@ -81,6 +95,14 @@ async function attempt(run: Run, feature: ProofFeature, budget: Budget): Promise
       budget.halt(e.message)
       return new ProofSkip(e.message)
     }
+    const last = run.started.slice(before).at(-1)
+    if (last !== undefined) {
+      await dumpTranscript(run, feature, last).catch(() => undefined)
+    }
+    if (e instanceof ProofFailure && !(e instanceof Looped) && last !== undefined) {
+      const words = await lastWords(run.api, last).catch(() => 'transcript unreadable')
+      return new ProofFailure(`${e.message} (${words})`)
+    }
     return e
   } finally {
     await settle(run.api, run.started.slice(before), budget).catch(() => undefined)
@@ -88,10 +110,18 @@ async function attempt(run: Run, feature: ProofFeature, budget: Budget): Promise
 }
 
 const kindOf = (e: unknown): 'skip' | 'na' | null => {
-  if (e instanceof ProofSkip) {
+  if (e instanceof ProofSkip || e instanceof NoAccess) {
     return 'skip'
   }
   return e instanceof ProofNotApplicable ? 'na' : null
+}
+
+/** Why the rest of a model's features do not run after `error`: a loop, or a key without access. */
+function modelStop(error: unknown, feature: ProofFeature): string | null {
+  if (error instanceof Looped) {
+    return `the model looped in ${feature}, so its run stopped`
+  }
+  return error instanceof NoAccess ? error.message : null
 }
 
 /** Runs each planned feature for one model and returns a row for each. */
@@ -107,8 +137,10 @@ export async function proveModel(client: Api, plan: ModelPlan, echo: Echo, budge
   }
   const run: Run = { api: client, ...plan, other: otherRuntime(plan), echo, started: [] }
   const rows: ProofRow[] = []
+  let halted: string | null = null
   for (const feature of plan.features) {
-    const error = await attempt(run, feature, budget)
+    const error = halted === null ? await attempt(run, feature, budget) : new ProofSkip(halted)
+    halted ??= modelStop(error, feature)
     const { outcome, reason } = outcomeOf(error, kindOf)
     process.stdout.write(`${plan.runtime} ${plan.model} ${feature}: ${outcome} ${reason}\n`)
     rows.push({ ...base, feature, outcome, reason })

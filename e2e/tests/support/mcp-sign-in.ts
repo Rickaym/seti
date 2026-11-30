@@ -52,3 +52,21 @@ export const serverRow = (page: Page, name: string): Locator =>
     .getByRole('main')
     .getByRole('listitem')
     .filter({ has: page.getByText(name, { exact: true }) })
+
+/** Gmail with its own OAuth client and no secret until a PUT stores one; returns the PUT bodies. */
+export async function mockMissingSecret(page: Page): Promise<unknown[]> {
+  const bodies: unknown[] = []
+  const gmail = (missing: boolean): McpServer => ({
+    ...server('gmail', 'needs-auth', 'required'),
+    transport: { type: 'http', target: 'https://gmailmcp.googleapis.com/mcp/v1' },
+    ...(missing ? { client_secret_missing: true } : {}),
+  })
+  await page.route(/\/api\/capabilities(\/refresh)?(\?.*)?$/, async (route) =>
+    route.fulfill({ json: { data: { ...SNAPSHOT, servers: [gmail(bodies.length === 0)] }, meta: {} } }),
+  )
+  await page.route(/\/api\/mcp\/gmail\/client-secret$/, async (route) => {
+    bodies.push(route.request().postDataJSON())
+    await route.fulfill({ json: { data: { name: 'gmail', scope: 'user' }, meta: {} } })
+  })
+  return bodies
+}

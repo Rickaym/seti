@@ -1,7 +1,7 @@
 import { isRemovableScope, mcpServerInput, mcpServerRemoveQuery, type McpServerInput } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import type { HttpError } from './http.js'
-import { addArgs, createMcpConfig, removeArgs, type RunCli } from './mcp-config.js'
+import { addArgs, addJsonArgs, createMcpConfig, removeArgs, type RunCli } from './mcp-config.js'
 
 await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -227,5 +227,36 @@ describe('createMcpConfig', () => {
     const run = vi.fn<RunCli>(async () => Promise.resolve())
     await expect(createMcpConfig(run).remove('x', 'local', '/repo')).resolves.toEqual({ name: 'x', scope: 'local' })
     expect(run).toHaveBeenCalledWith(removeArgs('x', 'local'), '/repo')
+  })
+
+  describe('setSecret', () => {
+    const entry = { type: 'http', url: 'https://mail.example/mcp', oauth: { clientId: 'id-1', callbackPort: 8765 } }
+    const json = JSON.stringify(entry)
+    const target = { name: 'mail', scope: 'user' as const, entry }
+    const clientSecret = ['client', 'secret', 'value'].join('-')
+
+    it('re-adds the entry unchanged with the secret in the environment, never in the arguments', async () => {
+      const run = vi.fn<RunCli>(async () => Promise.resolve())
+      const change = await createMcpConfig(run).setSecret(target, clientSecret, '/home/me')
+      expect(change).toEqual({ name: 'mail', scope: 'user' })
+      expect(run.mock.calls).toEqual([
+        [removeArgs('mail', 'user'), '/home/me'],
+        [addJsonArgs('mail', 'user', json, true), '/home/me', { MCP_CLIENT_SECRET: clientSecret }],
+      ])
+      expect(addJsonArgs('mail', 'user', json, true)).toEqual([
+        ...['mcp', 'add-json', '--scope', 'user', '--client-secret', '--', 'mail', json],
+      ])
+      expect(JSON.stringify(run.mock.calls.map(([args]) => args))).not.toContain(clientSecret)
+    })
+
+    it('puts the entry back without the secret when the add fails, and redacts the failure', async () => {
+      const failure = Object.assign(new Error('Command failed'), { stderr: `bad ${clientSecret}`, code: 1 })
+      const run = vi.fn<RunCli>(async (args) =>
+        args.includes('--client-secret') ? Promise.reject(failure) : undefined,
+      )
+      const error = await rejection(createMcpConfig(run).setSecret(target, clientSecret, '/home/me'))
+      expect(error.message).toBe('bad [redacted]')
+      expect(run.mock.calls.at(-1)).toEqual([addJsonArgs('mail', 'user', json, false), '/home/me'])
+    })
   })
 })

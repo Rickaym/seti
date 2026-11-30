@@ -14,13 +14,13 @@ interface CompactAgentHeaderProps {
   frame: AgentFrame
   title: ReactNode
   pill: ReactNode
-  /** The subagents button, which hides itself while there are none. */
+  /** Requests, subagents and Link PR, each hidden while it has nothing to offer. */
   subagents: ReactNode
   settings: ReactNode
   running: Running
   on: ActionHandlers
-  /** The line under the title: where the agent works and its PRs, then any notes. */
-  children: ReactNode
+  /** The line under the title with the agent's PRs and status; none keeps the header one row. */
+  children?: ReactNode
 }
 
 /** The agent header in a frame: one row of title, status and actions, then the frame's own rows. */
@@ -50,7 +50,7 @@ export function CompactAgentHeader(props: CompactAgentHeaderProps) {
         {settings}
         <AgentMenu actions={agentActions(task, running, on, mods)} more={frame.menu} dot={running.processes > 0} />
       </div>
-      <div className="pl-5">{children}</div>
+      {children !== undefined && <div className="pl-5">{children}</div>}
     </div>
   )
 }

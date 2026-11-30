@@ -97,36 +97,67 @@ The Android scenarios run the real debug build of the app and Chrome on an emula
 3. The app: `cd android && ./gradlew assembleDebug` in the checkout under test, and that
    checkout's UI built. `SETI_PILOT_APK` names another APK.
 
-The rig forwards the private Seti to the emulator's own `localhost` with `adb reverse`, so the
-origin is `http://localhost:<port>`, and the EA's answer names `10.0.2.2`, the emulator's alias for
-this host, so WebRTC runs over the emulator's UDP to the EA. The rig pairs the app with a pairing
-link, accepts Chrome's microphone prompt, signs Chrome in with the local token over its DevTools
-socket, and taps through the app with UI Automator. Chrome runs as the debug app with
-`--disable-fre`. The emulator's speaker is recorded with gRPC `streamAudio`, and system state
-comes from `dumpsys activity services`, `dumpsys notification`, `dumpsys audio` and `appops`.
+The rig serves the private Seti over HTTPS at the emulator's own `https://localhost:8443`: a TLS
+front on this host with a certificate from the rig's test CA (`~/.cache/seti-pilot/tls`), forwarded
+with `adb reverse`. The app is a debug build made with `-Pseti.debugCa=<ca.pem>`, which adds that
+CA to the debug build's trust only; `NetworkConfigTest` holds the release configuration to system
+certificates. Chrome runs as the debug app so it reads `/data/local/tmp/chrome-command-line`:
+`--disable-fre`, `--ignore-certificate-errors-spki-list=<test key>` (Chrome does not use the app's
+trust) and `--disable-digital-asset-link-verification-for-url=https://localhost:8443` (Chrome
+checks asset links through Google's verifier, which cannot reach the emulator's localhost). Seti
+then opens as a Trusted Web Activity with no URL bar. The EA's answer names `10.0.2.2`, the
+emulator's alias for this host, so WebRTC runs over the emulator's UDP to the EA. The rig pairs the
+app with a pairing link, accepts Chrome's prompts, signs Chrome in with the local token over its
+DevTools socket, and reads system state from `dumpsys` and `appops`.
 
-Two parts are not yet faithful on an emulator:
+With `--public-host <name> --public-port <port>`, the rig serves the private Seti at the operator's
+own public HTTPS name instead: a tunnel of theirs (Cloudflare Tunnel or similar) must map that name
+to `http://localhost:<port>`. The name is the operator's value, passed on the command line only.
+The rig forwards the loopback port to the private Seti for the run only, and starts that Seti with
+the name as its public host and no Cloudflare Access, so the tunnel admits nothing but Seti's own
+sign-in, the app's pairing and the asset links. The private Seti holds no real data, keys or agents.
 
-- Chrome opens a Trusted Web Activity only for an HTTPS origin that Digital Asset Links verify, so
-  over `http://localhost` it falls back to a Custom Tab: the page has no notification permission
-  of the app and does not ask the app to hold the call. The rig then opens the app's call holder
-  itself (`seti-call://hold`, marked `rig-held-call` in the timeline), as the page does in a
-  verified TWA, so the microphone service and its notice are still tested. A faithful TWA needs an
-  HTTPS origin the app trusts: a debug build that trusts user certificates and a test CA installed
-  on the emulator, or a real HTTPS host.
-- The emulator's microphone carries exact zeros: its audio needs a host audio backend, and
-  `injectAudio` (`ea/pilot/emu_audio.py`) delivers nothing without one here. Checks of what the EA
-  heard fail for that reason; the EA's per-second audio counters and `dumpsys audio` (whether
-  Chrome's recording is `silenced`) still show whether capture and transport go on.
+```sh
+pnpm pilot:call --target android --app ../checkout --public-host pilot.example.com --public-port 3207
+```
 
-| Scenario               | What it checks                                                         |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `call-start`           | Microphone service in front, notice "Microphone on", speech heard      |
-| `home-60s`             | Home for 60 s: service, notice, capture not silenced, heard; on return |
-| `screen-off-60s`       | The same with the screen off                                           |
-| `hangup-notification`  | Hang up on the notification ends the call, the service and the notice  |
-| `notifications-denied` | With notifications denied, the page says so and shows no notice        |
-| `swiped-away`          | Swiping the app from recents ends the call and leaves no live notice   |
+On this route nothing is skipped: Chrome verifies the asset links through Google's verifier, the
+trusted web activity opens without a URL bar, and the site's notification permission is the app's.
+The rig names the debug build's signing key in the asset links before it installs the app, since
+installing starts Android's own link check and Google keeps the answer it fetched for up to an
+hour. The app pairs as a phone does, from a pairing link to the app's Pair button. Chrome signs in
+as a fresh install's owner does: the rig makes a setup code with the server's `pnpm setup-code`
+script on the run's own database, enters it on the sign-in page and adds a passkey. Chrome on
+Android has no DevTools WebAuthn domain, so a small software authenticator that the rig adds to the
+page answers the passkey request; Seti's setup, passkey check and session are the real ones, and
+Android's own passkey sheet is the one part not exercised. The code is never printed and ends with
+the run's database.
+
+Not yet faithful on an emulator:
+
+- On the test-CA route, with asset links skipped by the flag, Chrome does not delegate the site's
+  notification permission to the app, so the app never holds the call. The public-host route
+  verifies and delegates as a phone does.
+- The emulator's microphone carries exact zeros: the Linux emulator here has no working host audio
+  backend (its PulseAudio driver never connects, `-audio wav` is not honoured, and gRPC
+  `injectAudio` delivers zeros). Checks of what the EA heard fail for that reason; `dumpsys audio`
+  (whether Chrome's recording is `silenced`) and the EA's per-second audio counters still show
+  whether capture and transport go on. Injecting audio inside Chrome would bypass Android's audio
+  policy, which is what the background scenarios test, so the rig does not do it.
+
+| Scenario               | What it checks                                                           |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `call-start`           | No URL bar, notifications delegated, microphone service, "Microphone on" |
+| `home-60s`             | Home for 60 s: service, notice, capture not silenced, audio; live after  |
+| `screen-off-60s`       | The same with the screen off                                             |
+| `screen-off-5min`      | The same for 5 minutes                                                   |
+| `hangup-notification`  | Hang up on the notification ends the call, the service and the notice    |
+| `notifications-denied` | With notifications denied, the page says so and shows no notice          |
+| `swiped-away`          | Swiping from recents ends the call; reopening from the icon is noted     |
+
+Each verdict line ends with what Settings, EA says about the call: its Background mic and Mic chain
+lines. Since the emulator's microphone carries zeros, "heard" is not judged on Android; the checks
+read whether capture stays unsilenced and the EA's audio counters keep rising.
 
 What the emulator does not show: vendor battery managers and app standby rules of real phones
 (Samsung, Xiaomi and others kill or freeze background apps beyond stock Android), the phone's

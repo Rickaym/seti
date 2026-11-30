@@ -978,6 +978,11 @@ interrupted only for that.
   EA never key or env files.
 - HST-10: Attachments are staged outside every sandbox and land in the agent's workspace under a
   new name; a link planted at the target is replaced, never followed.
+- HST-11: A tool server whose own OAuth client signs in with a secret that the runtime does not
+  hold MUST show as missing its client secret, and its sign-in MUST be refused, naming the fix,
+  before the user is sent to the provider. Only the user MAY store that secret; the runtime keeps
+  it, the control room never shows it again, and the audit records that it changed, never its
+  value. A host-side token refresh MUST send the client's stored secret.
 
 ### 7.8 Resource caps
 
@@ -1448,6 +1453,19 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   a network failure, instead of starting a new session. A closed ICE socket sends nothing more.
   Why: after the phone slept, a call showed Listening while the EA heard silence, and a quiet
   call on a computer must never be reconnected for being quiet.
+
+- EA-24: A dropped call MUST say so and come back without a new session. While no audio has
+  arrived from the EA for 2 s, or the peer connection is disconnected or failed, the call shows
+  "Reconnecting", and "Listening" again once the EA's audio flows; the EA sends audio all call
+  long, so this is a fault of the path and never of a quiet user. The page rebuilds a dropped path
+  at most three times in a row; then the call stays on screen as "Cannot hear" with Reconnect, and
+  tries again by itself when the browser goes back online. A hang-up tells the EA before the page
+  closes the connection; a connection that closes without it is a drop, and the EA keeps the
+  session for 120 s so that a rebuild continues the same conversation. When the EA ends a call
+  (its idle end, or a rebuild it refuses with 410), the page says "The EA call ended" and why,
+  in the background too, until the user dismisses it.
+  Why: a call showed "Listening" while a network drop cut it off, ended itself after three quick
+  rebuilds, and disappeared without a word when the EA ended it.
 
 ## 15. Resilience
 

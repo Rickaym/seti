@@ -1,16 +1,24 @@
 import os from 'node:os'
-import type { AuditDetail, AuditKind, McpConfigScope, McpServer, McpServerChange, McpServerRequest } from '@seti/shared'
+import {
+  isRemovableScope,
+  type AuditDetail,
+  type AuditKind,
+  type McpConfigScope,
+  type McpServer,
+  type McpServerChange,
+  type McpServerRequest,
+} from '@seti/shared'
 import { audit } from './audit.js'
 import { capabilityCache } from './capabilities.js'
 import { repos, tasks } from './db.js'
-import { refuseAgent } from './ea-guard.js'
+import { refuseAgent, refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { taskMcpSession } from './mcp-access.js'
 import { mcpAuth } from './mcp-auth.js'
 import { serverDir } from './mcp-borrowed.js'
 import { mcpConfig } from './mcp-config.js'
 import { forgetRemovedMcpServer } from './mcp-presence.js'
-import { withSignIn } from './mcp-sign-in.js'
+import { configEntry, withSignIn } from './mcp-sign-in.js'
 
 /** The directory a scope's MCP config lives in: a registered repo's checkout, else the home. */
 export async function scopeCwd(repoId: string | undefined): Promise<string> {
@@ -49,7 +57,12 @@ async function locate(name: string, repoId: string | undefined): Promise<{ serve
   }
 }
 
+const ADD_SECRET = "enter it on the server's card in Settings, MCP servers"
+
 function assertCanSignIn(server: McpServer): void {
+  if (server.client_secret_missing === true) {
+    throw new HttpError(409, `${server.name} needs its OAuth client secret before sign-in: ${ADD_SECRET}`)
+  }
   if (server.status === 'connected' && server.sign_in === 'none') {
     throw new HttpError(409, `${server.name} is already connected`)
   }
@@ -140,6 +153,23 @@ export async function startMcpSignIn(name: string, repoId: string | undefined, t
     await auditMcp('mcp.signin_failed', target.name, summary, target.detail)
     throw e
   }
+}
+
+/** Stores the secret of a server's own OAuth client with Claude Code; only the user does this. */
+export async function setMcpClientSecret(name: string, secret: string, repoId: string | undefined) {
+  refuseDelegates("set an MCP server's client secret")
+  const { server, cwd } = await locate(name, repoId)
+  const scope = server.scope
+  const entry = isRemovableScope(scope) ? configEntry(server.name, scope, cwd) : null
+  if (!isRemovableScope(scope) || entry === null) {
+    throw new HttpError(409, `${server.name} is not in a Claude Code config file Seti can change`)
+  }
+  const change = await mcpConfig.setSecret({ name: server.name, scope, entry }, secret, cwd)
+  await auditMcp('mcp.client_secret_set', server.name, `Set the OAuth client secret of MCP server ${server.name}`, {
+    scope,
+  })
+  await capabilityCache.refresh(cwd)
+  return change
 }
 
 /** Cancels a sign-in that waits for its callback. */

@@ -6,6 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Readable } from 'node:stream'
 import { dropDatabase, socketUrl } from '../pg.js'
+import { KEY_SOURCES_ENV, type KeySource } from './keys.js'
+import { keyShapes } from './results.js'
 
 const SERVER_DIR = path.join(import.meta.dirname, '../..')
 const START_MS = 120_000
@@ -106,19 +108,64 @@ async function stop(child: Server, pid: number): Promise<void> {
   clearTimeout(timer)
 }
 
+/** An agent's proxy socket below the run folder, and the longest path a Unix socket takes. */
+const SOCKET_TAIL = 'seti/sandbox/00000000-0000-0000-0000-000000000000/run/proxy.sock'
+const SOCKET_MAX = 107
+
+/** Where a run's own folders live; each run's folder sits one level below it. */
+const proveBase = () => path.resolve(process.env.SETI_PROVE_ROOT ?? path.join(os.tmpdir(), 'seti-prove'))
+
+/** Makes the read-only program folders Codex and Gemini install writable again, so they can go. */
+function writablePrograms(root: string): void {
+  for (const runtime of ['codex', 'gemini']) {
+    const dir = path.join(root, 'seti', runtime)
+    for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+      fs.chmodSync(path.join(dir, name), 0o700)
+    }
+  }
+}
+
+/** Removes a run's folder through Seti's own guarded removal, and says whether it is gone. */
+async function removeRun(root: string): Promise<string> {
+  process.env.SETI_SCRATCH_ROOT = proveBase()
+  process.env.SETI_HOME = path.join(proveBase(), '.runner')
+  const { removeOwnedDir } = await import('../owned-dirs.js')
+  writablePrograms(root)
+  const refusal = await removeOwnedDir(root, 'scratch', [])
+  return refusal ?? (fs.existsSync(root) ? `${root} is still there` : `${root} removed`)
+}
+
+export interface InstanceOptions {
+  /** A folder to keep between runs, so a key connection added there by hand stays. */
+  root?: string | undefined
+  keep: boolean
+  port: number
+  /** Key files the private Seti reads itself and stores as connections. */
+  keys: readonly KeySource[]
+}
+
 /**
- * Starts a private Seti in a new scratch folder, removed with its database at the end unless
- * kept; a named folder is always kept, so a key connection the owner added there stays.
+ * Starts a private Seti in a new folder of the run's own, removed with its database at the end
+ * unless kept; a named folder is always kept. A run handed keys is never kept.
  */
-export async function startInstance(given: string | undefined, keep: boolean, port = 0): Promise<Instance> {
-  const root = given ?? fs.mkdtempSync(path.join(process.env.SETI_PROVE_ROOT ?? os.tmpdir(), 'seti-prove-'))
+export async function startInstance(options: InstanceOptions): Promise<Instance> {
+  if (options.keys.length > 0 && (options.root !== undefined || options.keep)) {
+    throw new Error('A run with keys always removes its private Seti; leave out --root and --keep')
+  }
+  fs.mkdirSync(proveBase(), { recursive: true, mode: 0o700 })
+  const root = options.root ?? path.join(proveBase(), `p-${randomBytes(4).toString('hex')}`)
+  if (path.join(root, SOCKET_TAIL).length > SOCKET_MAX) {
+    throw new Error(`${root} is too long a folder for the sandbox's proxy socket; set SETI_PROVE_ROOT shorter`)
+  }
   fs.mkdirSync(path.join(root, 'home'), { recursive: true })
   const database = `seti_prove_${createHash('sha256').update(root).digest('hex').slice(0, 12)}`
   const { token, file } = seedToken(root)
   const log = fs.createWriteStream(path.join(root, 'server.log'), { flags: 'a' })
-  const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], {
+  const preload = options.keys.length > 0 ? ['--import', './src/prove/key-preload.ts'] : []
+  const keyEnv = options.keys.length > 0 ? { [KEY_SOURCES_ENV]: JSON.stringify(options.keys) } : {}
+  const child = spawn(process.execPath, ['--import', 'tsx', ...preload, 'src/index.ts'], {
     cwd: SERVER_DIR,
-    env: instanceEnv(root, database, port),
+    env: { ...instanceEnv(root, database, options.port), ...keyEnv },
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -129,9 +176,11 @@ export async function startInstance(given: string | undefined, keep: boolean, po
   const remove = async () => {
     await stop(child, pid)
     log.end()
-    if (!keep && given === undefined) {
+    const logged = fs.readFileSync(path.join(root, 'server.log'), 'utf8')
+    process.stdout.write(`Private Seti: ${String(keyShapes(logged))} key-shaped strings in its log\n`)
+    if (!options.keep && options.root === undefined) {
       await dropDatabase(socketUrl(database))
-      fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 })
+      process.stdout.write(`Private Seti: database ${database} dropped; ${await removeRun(root)}\n`)
     }
   }
   try {

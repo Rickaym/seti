@@ -1,4 +1,4 @@
-import { spawn, type ChildProcessByStdio } from 'node:child_process'
+import { execFileSync, spawn, type ChildProcessByStdio } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import fs from 'node:fs'
@@ -23,6 +23,8 @@ const DROPPED_ENV =
 
 /** Where models and run folders live: outside the checkout, on the user's cache. */
 export const CACHE = process.env.SETI_PILOT_CACHE ?? path.join(os.homedir(), '.cache', 'seti-pilot')
+/** The operator's public HTTPS name for the private Seti in this run, from `--public-host`. */
+export const PUBLIC_HOST = process.env.SETI_PILOT_PUBLIC_HOST ?? ''
 
 type Child = ChildProcessByStdio<null, Readable, Readable>
 
@@ -33,6 +35,8 @@ export interface Stack {
   root: string
   /** The pilot's own speech services and switches, inside the EA's process. */
   fakes: string
+  /** A one-time passkey setup code from the private Seti's own CLI, as an operator makes one. */
+  setupCode: () => string
   /** Stops Seti and starts it again on the same port and database, as a deploy does. */
   restartSeti: () => Promise<void>
   close: () => Promise<void>
@@ -139,8 +143,26 @@ function setiEnv(root: string, ports: Ports, database: string): NodeJS.ProcessEn
     SETI_EA_URL: `http://127.0.0.1:${String(ports.ea)}`,
     SETI_WEATHER_URL: 'off',
     SETI_DEV_CREDENTIALS_DIR: path.join(root, 'credentials'),
+    ...(PUBLIC_HOST === '' ? {} : { SETI_PUBLIC_URL: `https://${PUBLIC_HOST}` }),
     NODE_ENV: 'development',
   }
+}
+
+const SETUP_CODE = /Setup code: (\S+)/
+
+/** Runs `pnpm setup-code`'s script on the run's database; the code stays in this process. */
+function setupCodeOf(root: string, ports: Ports, database: string): string {
+  const printed = execFileSync(process.execPath, ['--import', 'tsx', 'src/setup-code-cli.ts'], {
+    cwd: SERVER_DIR,
+    env: setiEnv(root, ports, database),
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
+  const code = SETUP_CODE.exec(printed)?.[1]
+  if (code === undefined) {
+    throw new Error('the private Seti printed no setup code')
+  }
+  return code
 }
 
 /** Starts a process group that ends with this process, even when the run is cut short. */
@@ -205,7 +227,9 @@ export async function startStack(runs: string): Promise<Stack> {
       }
       await startSeti()
     }
-    return { origin, userToken, root, fakes: `http://127.0.0.1:${String(ports.fakes)}`, restartSeti, close }
+    const setupCode = () => setupCodeOf(root, ports, database)
+    const fakes = `http://127.0.0.1:${String(ports.fakes)}`
+    return { origin, userToken, root, fakes, setupCode, restartSeti, close }
   } catch (e) {
     await close()
     throw e

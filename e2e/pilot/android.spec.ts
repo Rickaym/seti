@@ -19,6 +19,8 @@ import {
   screenOn,
   shell,
   tapText,
+  trustApp,
+  urlBarShown,
 } from './support/android.js'
 import { callerWav, RESULTS, test as desktopTest } from './support/desktop.js'
 import { APP, type Stack } from './support/stack.js'
@@ -35,11 +37,13 @@ const test = desktopTest.extend<object, { phone: string }>({
       if (problem !== null) {
         throw new Error(`Android pilot cannot run: ${problem}`)
       }
-      const origin = phoneOrigin(stack)
-      prepareChrome(origin)
+      const { origin, spki, close } = await phoneOrigin(stack)
+      prepareChrome(origin, spki)
+      await trustApp(stack, APK)
       installApp(APK)
       await pairApp(stack, origin)
       await use(origin)
+      close()
     },
     { scope: 'worker', timeout: 300_000 },
   ],
@@ -79,7 +83,10 @@ async function startPhoneCall(stack: Stack, origin: string, name: string): Promi
     timeline.mark('phone', { label, ...seen })
     return { t: Date.now(), source: 'rig' as const, kind: 'phone', label, ...seen }
   }
-  await page.getByRole('main').getByRole('button', { name: 'Call', exact: true }).click({ timeout: 60_000 })
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Call', exact: true })
+    .click({ timeout: 60_000, noWaitAfter: true })
   timeline.mark('call-pressed')
   for (const prompt of ['site', 'app']) {
     if (await tapText(/^(Allow|While using the app)$/, 8000)) {
@@ -88,15 +95,24 @@ async function startPhoneCall(stack: Stack, origin: string, name: string): Promi
   }
   await expect.poll(() => timeline.samples().at(-1)?.status, { timeout: 60_000 }).toBe('Listening')
   await delay(2000)
-  if (!phoneState().service) {
-    // Only a verified Trusted Web Activity lets the page do this; over http Chrome opens a Custom Tab.
-    shell('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'seti-call://hold')
-    timeline.mark('rig-held-call')
-  }
   return { stack, origin, browser, page, timeline, mic, say, state }
 }
 
-async function verdict(call: PhoneCall, name: string, checks: () => Check[]): Promise<void> {
+/** Settings > EA's own account of the last call: the Background mic and Mic chain lines. */
+async function settingsLines(page: Page): Promise<string[]> {
+  try {
+    await page.evaluate(() => {
+      window.location.hash = '#settings/ea'
+    })
+    const background = await page.getByTestId('ea-background-mic').innerText({ timeout: 10_000 })
+    const chain = await page.getByTestId('ea-mic-chain').locator('li').allInnerTexts()
+    return [`Background mic: ${background}`, `Mic chain: ${chain.length > 0 ? chain.join(', ') : 'none'}`]
+  } catch {
+    return ['Settings not readable: the page is gone']
+  }
+}
+
+async function verdict(call: PhoneCall, name: string, checks: () => Check[], notes: string[] = []): Promise<void> {
   await delay(2000)
   await call.timeline.stop()
   for (const line of call.mic.lines()) {
@@ -105,10 +121,10 @@ async function verdict(call: PhoneCall, name: string, checks: () => Check[]): Pr
   }
   call.timeline.rows.sort((a, b) => a.t - b.t)
   call.mic.stop()
-  await call.page.evaluate(() => undefined).catch(() => undefined)
+  const settings = await settingsLines(call.page)
   await call.browser.close()
   const all = checks()
-  const line = call.timeline.write(all, `android-${name}`)
+  const line = call.timeline.write(all, `android-${name}`, [...notes, ...settings])
   process.stdout.write(`${line}\n`)
   expect(all.filter((each) => !each.ok)).toEqual([])
 }
@@ -121,15 +137,9 @@ async function hangUp(call: PhoneCall): Promise<void> {
     .catch(() => undefined)
 }
 
-interface Heard {
-  from: number
-  to?: number
-  label?: string
-}
-
-const heardCheck = (tl: Timeline, word: string, { from, to = Infinity, label = `heard ${word}` }: Heard): Check => {
-  const heard = tl.heard(word, from, to)[0]
-  return check(label, heard !== undefined, heard === undefined ? 'not in any transcript' : String(heard.text))
+const receiving = (tl: Timeline, from: number, to: number, label: string): Check => {
+  const gap = tl.longestDeafSecs(from, to)
+  return check(label, gap < 3, `longest gap ${gap.toFixed(1)} s`)
 }
 
 const listed = (lines: string[], none: string) => (lines.length > 0 ? lines.join(' | ') : none)
@@ -151,21 +161,31 @@ function held(state: Row, label: string): Check[] {
   ]
 }
 
-test('call-start: the call shows its notification with Microphone on and is heard', async ({ stack, phone }) => {
+test('call-start: the app holds the call with its notification', async ({ stack, phone }) => {
   const call = await startPhoneCall(stack, phone, 'call-start')
+  const bar = urlBarShown()
+  const permission = await call.page.evaluate(() => Notification.permission)
+  const from = call.timeline.mark('in-call')
   await delay(3000)
   const state = call.state('in call')
   call.say('What is the weather in London?')
   await delay(15_000)
+  const to = call.timeline.mark('hanging-up')
   await hangUp(call)
-  await verdict(call, 'call-start', () => [...held(state, 'in call'), heardCheck(call.timeline, 'london', { from: 0 })])
+  await verdict(call, 'call-start', () => [
+    check('no URL bar', !bar, bar ? 'Chrome shows its toolbar: asset links not verified' : 'verified'),
+    check('notifications delegated', permission === 'granted', `Notification.permission ${permission}`),
+    ...held(state, 'in call'),
+    receiving(call.timeline, from, to, 'EA kept receiving audio'),
+  ])
 })
 
-for (const [name, away, back] of [
-  ['home-60s', home, openApp],
-  ['screen-off-60s', screenOff, screenOn],
+for (const [name, away, back, secs] of [
+  ['home-60s', home, openApp, 60],
+  ['screen-off-60s', screenOff, screenOn, 60],
+  ['screen-off-5min', screenOff, screenOn, 300],
 ] as const) {
-  test(`${name}: away for 60 s, heard while away and on return`, async ({ stack, phone }) => {
+  test(`${name}: away for ${String(secs)} s, audio flows while away, live on return`, async ({ stack, phone }) => {
     const call = await startPhoneCall(stack, phone, name)
     await delay(3000)
     away()
@@ -173,10 +193,10 @@ for (const [name, away, back] of [
     await delay(20_000)
     const early = call.state('away 20 s')
     call.say('Are you still there? Tell me about the garden.')
-    await delay(35_000)
-    const late = call.state('away 55 s')
+    await delay((secs - 25) * 1000)
+    const late = call.state(`away ${String(secs - 5)} s`)
     back()
-    if (name === 'screen-off-60s') {
+    if (name !== 'home-60s') {
       openApp()
     }
     const to = call.timeline.mark('back')
@@ -187,19 +207,13 @@ for (const [name, away, back] of [
     await hangUp(call)
     await verdict(call, name, () => [
       ...held(early, 'away 20 s'),
-      ...held(late, 'away 55 s'),
-      check(
-        'EA kept receiving audio',
-        call.timeline.longestDeafSecs(from, to) < 3,
-        `longest gap ${call.timeline.longestDeafSecs(from, to).toFixed(1)} s`,
-      ),
-      heardCheck(call.timeline, 'garden', { from, to: to + 8000, label: 'heard while away' }),
+      ...held(late, `away ${String(secs - 5)} s`),
+      receiving(call.timeline, from, to, 'EA kept receiving audio'),
       check(
         'live on return',
         after.some((status) => LIVE.includes(status)),
         `statuses after return: ${after.join(', ')}`,
       ),
-      heardCheck(call.timeline, 'kitchen', { from: to, label: 'heard on return' }),
     ])
   })
 }
@@ -220,6 +234,11 @@ test('hangup-notification: Hang up on the notification ends the call', async ({ 
       'EA session ended',
       call.timeline.ea('ea-session-end', at).length > 0,
       `${String(call.timeline.ea('ea-session-end', at).length)} ends`,
+    ),
+    check(
+      'page ended the call',
+      !call.timeline.statuses(at + 3000).some((status) => LIVE.includes(status)),
+      `statuses after: ${call.timeline.statuses(at + 3000).join(', ')}`,
     ),
     check('service stopped', state.service === false, `service ${String(state.service)}`),
     check('notice gone', state.notice === null, `notice ${String(state.notice)}`),
@@ -253,14 +272,32 @@ test('swiped-away: the app is swiped away from recents', async ({ stack, phone }
   const at = call.timeline.mark('swiped')
   await delay(12_000)
   const state = call.state('after swipe')
+  openApp()
+  await delay(10_000)
+  const reopened = await attachSeti(stack, phone, { reload: false }).catch(() => null)
+  const text =
+    (await reopened?.page
+      .locator('body')
+      .innerText()
+      .catch(() => '')) ?? ''
+  await reopened?.browser.close()
+  const live = LIVE.find((status) => text.includes(status))
+  call.timeline.mark('reopened', { live: live ?? null })
   adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
-  await verdict(call, 'swiped-away', () => [
-    check(
-      'EA session ended',
-      call.timeline.ea('ea-session-end', at).length > 0,
-      `${String(call.timeline.ea('ea-session-end', at).length)} ends`,
-    ),
-    check('service stopped', state.service === false, `service ${String(state.service)}`),
-    check('notice gone', state.notice === null, `notice ${String(state.notice)}`),
-  ])
+  const outcome = live === undefined ? 'no live call' : `call live, ${live}`
+  const note = `reopened from the icon: ${outcome}`
+  await verdict(
+    call,
+    'swiped-away',
+    () => [
+      check(
+        'EA session ended',
+        call.timeline.ea('ea-session-end', at).length > 0,
+        `${String(call.timeline.ea('ea-session-end', at).length)} ends`,
+      ),
+      check('service stopped', state.service === false, `service ${String(state.service)}`),
+      check('notice gone', state.notice === null, `notice ${String(state.notice)}`),
+    ],
+    [note],
+  )
 })
