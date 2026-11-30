@@ -11,6 +11,8 @@ interface Answer {
 
 interface FakeBot {
   pc: RTCPeerConnection | null
+  /** The bot's voice, sent all call long as the EA sends audio even while quiet. */
+  voice: MediaStreamTrack | null
   channel: RTCDataChannel | null
   closed: boolean
   /** Types of the RTVI client messages the page sent. */
@@ -27,7 +29,7 @@ type FakeWindow = Window & { fakeEa?: FakeBot }
 async function answerInPage(page: Page, offer: string): Promise<Answer> {
   return page.evaluate(async (sdp) => {
     const pc = new RTCPeerConnection()
-    const bot: FakeBot = { pc, channel: null, closed: false, received: [], pings: [], heard: 0 }
+    const bot: FakeBot = { pc, voice: null, channel: null, closed: false, received: [], pings: [], heard: 0 }
     ;(window as FakeWindow).fakeEa = bot
     pc.ondatachannel = ({ channel }) => {
       bot.channel = channel
@@ -81,6 +83,7 @@ async function answerInPage(page: Page, offer: string): Promise<Answer> {
     const [audio] = out.stream.getAudioTracks()
     const [transceiver] = pc.getTransceivers()
     if (audio !== undefined && transceiver !== undefined) {
+      bot.voice = audio
       transceiver.direction = 'sendrecv'
       await transceiver.sender.replaceTrack(audio)
     }
@@ -146,6 +149,14 @@ export async function botHeard(page: Page): Promise<{ packets: number; energy: n
     }
     return { packets: 0, energy: 0 }
   })
+}
+
+/** Stops or resumes the bot's audio, as a network path that carries nothing does. */
+export async function botSends(page: Page, on: boolean): Promise<void> {
+  await page.evaluate(async (send) => {
+    const bot = (window as FakeWindow).fakeEa
+    await bot?.pc?.getTransceivers()[0]?.sender.replaceTrack(send ? (bot.voice ?? null) : null)
+  }, on)
 }
 
 /** Closes the fake bot's peer connection, as the EA does when a call's path or session ends. */
