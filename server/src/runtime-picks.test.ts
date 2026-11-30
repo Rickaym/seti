@@ -3,7 +3,6 @@ import {
   codexOffer,
   effortLevel,
   pickRefusal,
-  provenLabel,
   runtimesOfModel,
   startAgentInput,
   startRuntime,
@@ -22,12 +21,8 @@ describe("Claude Code's offer", () => {
     expect(claudeOffer(REPORTED)).toEqual({
       runtime: 'claude',
       models: [
-        {
-          id: 'opus',
-          label: provenLabel('claude', 'opus', 'Opus'),
-          efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-        },
-        { id: 'haiku', label: provenLabel('claude', 'haiku', 'Haiku'), efforts: [] },
+        { id: 'opus', label: 'Opus', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },
+        { id: 'haiku', label: 'Haiku', efforts: [] },
       ],
       default_efforts: ['low', 'high'],
     })
@@ -36,9 +31,9 @@ describe("Claude Code's offer", () => {
   it('falls back to the stable aliases until a probe reports the models', () => {
     for (const reported of [null, []]) {
       expect(claudeOffer(reported).models).toEqual([
-        { id: 'opus', label: provenLabel('claude', 'opus', 'Opus'), efforts: [] },
-        { id: 'sonnet', label: provenLabel('claude', 'sonnet', 'Sonnet'), efforts: [] },
-        { id: 'haiku', label: provenLabel('claude', 'haiku', 'Haiku'), efforts: [] },
+        { id: 'opus', label: 'Opus', efforts: [] },
+        { id: 'sonnet', label: 'Sonnet', efforts: [] },
+        { id: 'haiku', label: 'Haiku', efforts: [] },
       ])
     }
   })

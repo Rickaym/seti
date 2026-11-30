@@ -1,4 +1,3 @@
-import { codexModelLabel } from '@seti/shared'
 import { codexOff, codexReady } from './support/codex.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -19,7 +18,7 @@ test('a phone picks a Codex model for a new agent with touch-sized selects', asy
     await expectTouchTarget(model, 'model select')
     await expectFitsPhone(page, 'start page with the model selector')
 
-    await model.selectOption({ label: codexModelLabel('gpt-5.5') })
+    await model.selectOption({ label: 'gpt-5.5' })
     const effort = main.getByRole('combobox', { name: 'Effort' })
     await expectTouchTarget(effort, 'effort select')
     await expect(main.getByRole('button', { name: 'Sandbox', exact: true })).toHaveCount(0)

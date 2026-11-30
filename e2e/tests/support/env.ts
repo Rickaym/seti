@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { EVERY_MODEL, proofFile } from './proof-file.js'
 
 /** Port 1 never listens here, so the EA proxy always meets a bot that is down. */
 const EA_URL = 'http://127.0.0.1:1'
@@ -81,7 +82,10 @@ export const PLUGIN = { name: 'e2e-plugin', skill: 'hello-seti' } as const
 
 const DROPPED_ENV = /^(ANTHROPIC_|AWS_|CLAUDE|GH_|GITHUB_TOKEN$|SETI_|CREDENTIALS_DIRECTORY$|NODE_ENV$)/
 
-/** The server runs as a machine with no Claude login, GitHub access or AWS identity, like CI. */
+/**
+ * The server runs as a machine with no Claude login, GitHub access or AWS identity, like CI, and
+ * offers every model its scripted runtimes stand in for.
+ */
 export function serverEnv(): NodeJS.ProcessEnv {
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !DROPPED_ENV.test(key)))
   return {
@@ -101,6 +105,7 @@ export function serverEnv(): NodeJS.ProcessEnv {
     SETI_TEST_MODS: '1',
     SETI_PLANNER_MODULE: path.join(import.meta.dirname, 'fake-planner.ts'),
     SETI_TERMINAL_SHELL: '/bin/bash',
+    SETI_PROOF_FILE: proofFile(SUITE_ROOT, 'every', EVERY_MODEL),
     NODE_ENV: 'test',
     SETI_DEV_CREDENTIALS_DIR: paths.credentials,
     AWS_EC2_METADATA_DISABLED: 'true',

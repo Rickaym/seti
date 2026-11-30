@@ -60,7 +60,7 @@ export async function restartSession(task: Task, input: RestartSessionRequest): 
   refuseOnSelf(task.id, input.runtime === undefined ? 'restart' : 'move to another runtime')
   const to = input.runtime === undefined ? null : { runtime: input.runtime, model: input.model ?? null }
   if (to !== null) {
-    await refuseMove(task, to.runtime)
+    await refuseMove(task, to)
   }
   const interrupted = isRunning(task.id)
   if (interrupted && !input.interrupt) {

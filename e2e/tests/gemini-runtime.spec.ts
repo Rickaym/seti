@@ -37,7 +37,7 @@ test('turning Gemini on installs Gemini CLI, shows a failure with Retry, and rea
     await expect(card(page).getByRole('status')).toHaveText('Ready')
     await expect(card(page).getByRole('button', { name: 'Rules' })).toHaveAttribute('aria-pressed', 'true')
     const model = card(page).getByRole('combobox', { name: 'Default model' })
-    await expect(model.locator('option', { hasText: 'gemini-4-carbon (unproven)' })).toHaveCount(1)
+    await expect(model.locator('option', { hasText: 'gemini-4-carbon' })).toHaveCount(1)
     await model.selectOption('gemini-3.8-flash')
     await expect(model).toHaveValue('gemini-3.8-flash')
     await expect(card(page)).toContainText(/prices as of \d{4}-\d{2}-\d{2}/)
@@ -46,7 +46,7 @@ test('turning Gemini on installs Gemini CLI, shows a failure with Retry, and rea
     await page.reload()
     const picker = page.getByRole('main').getByRole('combobox', { name: 'Model' })
     await expect(picker.locator('optgroup[label="Gemini"]')).toHaveCount(1)
-    await picker.selectOption({ label: 'gemini-4-neon (unproven)' })
+    await picker.selectOption({ label: 'gemini-4-neon' })
     await expect(page.getByRole('main')).toContainText('Gemini: sandboxed; cat, ls, grep run unasked.')
   } finally {
     await geminiOff(request)

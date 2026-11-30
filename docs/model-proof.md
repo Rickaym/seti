@@ -1,10 +1,13 @@
 # Model proof
 
-A model Seti offers reads "(unproven)" in every list until a run against the provider's own API has
-passed each feature below through Seti (RT-16 in [the protocol](protocol.md#35-runtime)). The
-results live in `shared/src/runtimes/proof.json`, one row per runtime, model and feature, and the
-mark is computed from that file. CI proves each runtime only against scripted models; this proof
-needs real sign-ins, so it runs by hand with `pnpm prove` and never in CI.
+Seti offers a model for new agents only once a run against the provider's own API has passed each
+feature below through Seti (RT-16 in [the protocol](protocol.md#35-runtime)). The results live in
+`shared/src/runtimes/proof.json`, one row per runtime, model and feature, and every list, picker,
+default and start check reads them through one function. A runtime with no proven model starts no
+agent, and its card in Settings, Runtimes lists each model it knows with its standing and failed
+features. An agent already on a model that is no longer offered keeps running on it. CI proves
+each runtime only against scripted models; this proof needs real sign-ins, so it runs by hand with
+`pnpm prove` and never in CI.
 
 ## Features
 
@@ -29,9 +32,9 @@ protocol says a runtime lacks the feature, and for `continue_on` while one runti
 | `usage`       | The turns' tokens and cost are recorded on the agent                                                                                                         | yes              | yes                             | yes                           |
 
 `continue_on` needs a second runtime that can start an agent; with only one set up, the row reads
-not applicable and does not hold the mark. Seti offers no model change within one runtime (RT-15
-refuses a move to the agent's own runtime), so `restart` checks what it does promise there: a
-restarted session keeps the agent's conversation and model.
+not applicable and does not keep the model from being offered. Seti offers no model change within
+one runtime (RT-15 refuses a move to the agent's own runtime), so `restart` checks what it does
+promise there: a restarted session keeps the agent's conversation and model.
 
 `connection` uses `postman-echo.com` because the egress proxy adds a connection's value on HTTPS
 port 443 only, which a local test server cannot take without root. The value is random and
@@ -60,3 +63,14 @@ Each feature has a short timeout and stops an agent that makes more than eight t
 turn. One model runs at a time, and the run stops once the agents' reported cost passes the budget
 (default 5 USD). Each row records pass, fail or skip with the reason, the date and the runtime's
 version.
+
+The private Seti offers every model it knows, proven or not, since its run is what proves one.
+Only a development or test server takes that, and only from `pnpm prove`.
+
+## Tests
+
+The unit tests and the end-to-end suite run scripted runtimes, so they read a proof file of their
+own in place of the tracked one, through `SETI_PROOF_FILE`, which only a development or test server
+reads. Each suite's default file proves every model its scripted runtimes stand in for; a spec that
+needs a model left unproven starts its server with a file of its own
+(`e2e/tests/support/proven-models.ts`).

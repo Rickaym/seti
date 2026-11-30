@@ -1,14 +1,31 @@
+import { noProvenModel } from '@seti/shared'
+import { openAgentSettings } from './support/agent-settings.js'
 import { expect, test } from './support/fixtures.js'
-import { proofWord } from './support/model-proof.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
+import { SOME_PROVEN_ENV, seedUnofferedAgent } from './support/proven-models.js'
 
-test("a phone reads each Codex model's proof on Runtimes", async ({ page }) => {
+test.use({ serverEnv: SOME_PROVEN_ENV })
+
+test('a phone reads why a runtime offers no model, and each model check', async ({ page }) => {
   await page.goto('/#settings/runtimes')
-  const codex = page.getByRole('main').getByRole('region', { name: 'Codex' })
-  const line = codex.getByTestId('proof-gpt-6.2-sol')
+  const gemini = page.getByRole('main').getByRole('region', { name: 'Gemini' })
+  const line = gemini.getByTestId('no-proven-model')
   await line.scrollIntoViewIfNeeded()
-  const word = line.getByText(proofWord('codex', 'gpt-6.2-sol'))
-  await expect(word).toBeVisible()
+  await expect(line).toHaveText(noProvenModel('gemini'))
+  const word = gemini.getByTestId('proof-gemini-3.8-flash').getByText('Not run')
+  await word.scrollIntoViewIfNeeded()
   await expectTouchTarget(word)
-  await expectFitsPhone(page, 'Runtimes with the Proof rows')
+  await expectFitsPhone(page, 'Runtimes with a runtime that offers no model')
+})
+
+test("a phone shows an agent's model that is no longer offered as a quiet note", async ({ page, request }) => {
+  const id = await seedUnofferedAgent('Older model on a phone')
+  await page.goto(`/#agents/${id}`)
+  const session = await openAgentSettings(page, 'Session')
+  const note = session.getByTestId('unoffered-model')
+  await expect(note).toHaveText('Not offered for new agents')
+  await expectTouchTarget(note)
+  await expectFitsPhone(page, 'Agent settings with a model no longer offered')
+  await page.keyboard.press('Escape')
+  expect((await request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
 })

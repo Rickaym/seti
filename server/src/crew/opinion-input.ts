@@ -32,7 +32,10 @@ export interface Answerer {
 }
 
 /** Why a runtime cannot answer for the agent now, or null when it can. */
-async function unready(runtime: StoredRuntime, caller: Task): Promise<string | null> {
+async function unready({ runtime, models }: RuntimeOffer, caller: Task): Promise<string | null> {
+  if (models.length === 0) {
+    return `no ${RUNTIME_NAMES[runtime]} model has passed Seti's checks yet`
+  }
   try {
     await requireRuntime(runtime, caller.profile_id)
     return null
@@ -61,7 +64,7 @@ export async function answererFor(caller: Task, input: SecondOpinionInput): Prom
   const offers = everyOffer()
   if (input.runtime !== undefined) {
     const named = offers.find((offer) => offer.runtime === input.runtime)
-    const why = named === undefined ? 'it is not set up' : await unready(named.runtime, caller)
+    const why = named === undefined ? 'it is not set up' : await unready(named, caller)
     if (named === undefined || why !== null) {
       throw refuse(`${RUNTIME_NAMES[input.runtime]} cannot give a second opinion now: ${String(why)}.`)
     }
@@ -69,7 +72,7 @@ export async function answererFor(caller: Task, input: SecondOpinionInput): Prom
   }
   const reasons: string[] = []
   for (const offer of offers.filter((each) => each.runtime !== caller.runtime)) {
-    const why = await unready(offer.runtime, caller)
+    const why = await unready(offer, caller)
     if (why === null) {
       return { runtime: offer.runtime, model: modelOf(offer, input.model) }
     }

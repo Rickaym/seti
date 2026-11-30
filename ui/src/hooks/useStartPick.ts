@@ -1,4 +1,4 @@
-import type { RuntimesStatus, StoredRuntime } from '@seti/shared'
+import { noProvenModel, type RuntimesStatus, type StoredRuntime } from '@seti/shared'
 import { useState } from 'react'
 import { useRuntimes } from '@/hooks/useRuntimes'
 import { DEFAULT_PICK, offeredPick, startHint, type RuntimePick } from '@/lib/runtime-pick'
@@ -9,13 +9,20 @@ function rulesDecide(runtimes: RuntimesStatus | undefined, runtime: StoredRuntim
   return status === undefined || !('settings' in status) || status.settings.evaluator_decides
 }
 
+/** Why a runtime that is on is missing from the model list: none of its models passed. */
+function unprovenHint(runtimes: RuntimesStatus | undefined): string | null {
+  const runtime = runtimes?.unproven[0]
+  return runtime === undefined ? null : noProvenModel(runtime)
+}
+
 /**
  * The start page's pick, back to the default once its model is no longer offered, and the hint a
- * start on its runtime shows under the box, or null where it shows none.
+ * start on its runtime shows under the box, else why a runtime that is on offers no model.
  */
 export function useStartPick() {
   const [picked, setPick] = useState<RuntimePick>(DEFAULT_PICK)
   const runtimes = useRuntimes().data
   const pick = offeredPick(picked, runtimes?.offers ?? [])
-  return { pick, setPick, runtimeHint: startHint(pick.runtime, rulesDecide(runtimes, pick.runtime)) }
+  const hint = startHint(pick.runtime, rulesDecide(runtimes, pick.runtime)) ?? unprovenHint(runtimes)
+  return { pick, setPick, runtimeHint: hint }
 }
