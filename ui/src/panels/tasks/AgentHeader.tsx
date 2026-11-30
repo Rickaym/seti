@@ -17,7 +17,7 @@ import { CompactAgentHeader } from '@/panels/tasks/CompactAgentHeader'
 import { PhoneHeader } from '@/panels/tasks/PhoneHeader'
 import { StatusLine } from '@/panels/tasks/StatusLine'
 import { SubagentsButton } from '@/panels/tasks/SubagentStrip'
-import { TaskPrs } from '@/panels/tasks/TaskPrs'
+import { LinkPrButton, TaskPrs } from '@/panels/tasks/TaskPrs'
 import { TaskTitle } from '@/panels/tasks/TaskTitle'
 import type { ActionHandlers, Running } from '@/panels/tasks/agent-actions'
 import type { AgentFrame } from '@/panels/tasks/agent-frame'
@@ -26,6 +26,16 @@ import { usePin } from '@/panels/tasks/usePin'
 /** Most PRs the header row shows, fewer when they do not fit one line; the rest open from a list. */
 const SHOWN_PRS = 4
 const COMPACT_SHOWN_PRS = 2
+
+const statusOf = (task: TaskListEntry) => task.blocked ?? task.status_line
+
+/** The header's second row shows only for PRs or a status, never for Link PR alone. */
+const hasMeta = (task: TaskListEntry) => task.pr_urls.length > 0 || statusOf(task) !== null
+
+/** Link PR in the first row while the agent has no PRs; with some it ends their row instead. */
+function HeaderLinkPr({ task, compact = false }: TaskMetaProps) {
+  return task.pr_urls.length === 0 ? <LinkPrButton task={task} compact={compact} /> : null
+}
 
 interface TaskMetaProps {
   task: TaskListEntry
@@ -38,7 +48,7 @@ function TaskMeta({ task, compact = false }: TaskMetaProps) {
   return (
     <div className="flex min-w-0 items-center gap-x-3 text-xs text-muted-foreground">
       <TaskPrs task={task} limit={compact ? COMPACT_SHOWN_PRS : SHOWN_PRS} />
-      <StatusLine text={task.blocked ?? task.status_line} className="min-w-[10ch] flex-1" />
+      <StatusLine text={statusOf(task)} className="min-w-[10ch] flex-1" />
     </div>
   )
 }
@@ -104,13 +114,14 @@ export function AgentHeader(props: AgentHeaderProps) {
           <>
             <AgentRequestsButton taskId={task.id} onToggle={on.requests} compact />
             <SubagentsButton taskId={task.id} subtasks={subtasks} compact />
+            <HeaderLinkPr task={task} compact />
           </>
         }
         settings={settings(true)}
         running={running}
         on={on}
       >
-        <TaskMeta task={task} compact />
+        {hasMeta(task) ? <TaskMeta task={task} compact /> : undefined}
       </CompactAgentHeader>
     )
   }
@@ -151,12 +162,13 @@ export function AgentHeader(props: AgentHeaderProps) {
           <ProcessesButton processes={props.processes} />
           <AgentModTabs taskId={task.id} />
           <FilesToggle pane={props.filesPane} variant="ghost" />
+          <HeaderLinkPr task={task} />
           <PinToggle task={task} onChanged={onChanged} />
           <ModHeaderActions agent={task.id} />
           {settings()}
         </>
       }
-      below={<TaskMeta task={task} />}
+      below={hasMeta(task) ? <TaskMeta task={task} /> : undefined}
     >
       <div className="flex items-center gap-2">
         <TaskTitle task={task} onChanged={onChanged} draft={titleDraft} onDraftChange={onTitleDraft} />
