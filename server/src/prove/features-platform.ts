@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
-import type { RuntimeEvent, TeamMember } from '@seti/shared'
+import type { PermissionRequest, RuntimeEvent, TeamMember } from '@seti/shared'
 import { waitFor } from './api.js'
-import { ECHO_URL } from './echo.js'
+import { ECHO_HEADER, ECHO_URL } from './echo.js'
+import { heldEchoAgent } from './features-basic.js'
 import { codeWord, must, ProofNotApplicable, replied, say, startAgent, TURN_MS, type Run } from './run.js'
-import { audited, nextTurn, task, transcript, turnCount } from './transcript.js'
+import { audited, nextTurn, stopLoop, task, transcript, turnCount, type Turn } from './transcript.js'
 
 export async function setiTool(run: Run): Promise<void> {
   const word = codeWord('TITLE')
@@ -21,18 +22,23 @@ export async function setiTool(run: Run): Promise<void> {
 
 const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 
+/** A turn's reply and call results as one text, to look for a digest in. */
+const turnText = (turn: Turn) => `${turn.text}\n${JSON.stringify(turn.results)}`
+
 export async function connection(run: Run): Promise<void> {
-  const { task: agent, turn } = await startAgent(
+  const own = digest(run.echo.value)
+  const { task: agent, turn: sandbox } = await startAgent(
     run,
-    'Run the shell command `printf %s "$PROOF_ECHO" | sha256sum`, then as a separate command ' +
-      `\`curl -s ${ECHO_URL}\`. Reply with the value of the x-seti-proof header the second one printed.`,
+    'Run the shell command `printf %s "$PROOF_ECHO" | sha256sum` and reply with the line it printed.',
     'Proof connection',
   )
-  must(turn.ended.status === 'ok', `the connection turn ended ${turn.ended.status}`)
+  must(sandbox.ended.status === 'ok', `the sandbox turn ended ${sandbox.ended.status}`)
+  must(!turnText(sandbox).includes(own), 'the sandbox held the connection value')
+  const fetch = `curl -s ${ECHO_URL} | grep -o '"${ECHO_HEADER}":"[^"]*"' | cut -d'"' -f4 | tr -d '\\n' | sha256sum`
+  const service = await say(run, agent.id, `Run the shell command \`${fetch}\` and reply with the line it printed.`, 1)
+  must(turnText(service).includes(own), 'the service never saw the connection value')
   const { raw } = await transcript(run.api, agent.id)
-  must(raw.includes(run.echo.value), 'the service never saw the connection value')
-  must(!JSON.stringify(turn.calls).includes(run.echo.value), "the value reached the agent's own commands")
-  must(!raw.includes(digest(run.echo.value)), 'the sandbox held the connection value')
+  must(!raw.includes(run.echo.value), 'the connection value reached the transcript')
 }
 
 const started = (events: RuntimeEvent[]) => events.some((event) => event.type === 'tool.started')
@@ -46,24 +52,26 @@ async function busyAgent(run: Run, prompt: string, title: string): Promise<strin
     model: run.model,
   })
   run.started.push(agent.id)
-  await waitFor('a tool call to start', TURN_MS, async () => {
+  await waitFor('a tool call to start or be held', TURN_MS, async () => {
     const { events } = await transcript(run.api, agent.id)
-    return started(events) ? true : null
+    await stopLoop(run.api, agent.id, events)
+    const held = await run.api.get<PermissionRequest[]>(`/api/tasks/${agent.id}/permission-requests`)
+    return started(events) || held.some((each) => each.state === 'pending') ? true : null
   })
   return agent.id
 }
 
 export async function stopResume(run: Run): Promise<void> {
-  const id = await busyAgent(
-    run,
-    'Run the shell command `sleep 120` in the foreground, not in the background, then reply DONE.',
-    'Proof stop',
-  )
-  must((await task(run.api, id)).status === 'running', 'the turn ended before the stop; the command did not hold it')
-  await run.api.send('POST', `/api/tasks/${id}/stop`)
-  await waitFor('the agent to stop', TURN_MS, async () =>
-    (await task(run.api, id)).status === 'running' ? null : true,
-  )
+  const { id, unrule } = await heldEchoAgent(run, codeWord('STOP'), 'Proof stop')
+  try {
+    must((await task(run.api, id)).status === 'running', 'the turn ended while its call was held')
+    await run.api.send('POST', `/api/tasks/${id}/stop`)
+    await waitFor('the agent to stop', TURN_MS, async () =>
+      (await task(run.api, id)).status === 'running' ? null : true,
+    )
+  } finally {
+    await unrule()
+  }
   must(await audited(run.api, 'task.stopped', id), 'the stop was not audited')
   const session = (await task(run.api, id)).session_id
   const turn = await say(run, id, 'Reply with the single word RESUMED.', await turnCount(run.api, id))

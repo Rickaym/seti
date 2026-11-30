@@ -12,12 +12,14 @@ import {
 import { api, waitFor, type Api } from './api.js'
 import { ECHO_HEADER, ECHO_HOST, testConnection, type Echo } from './echo.js'
 import { startInstance } from './instance.js'
+import { credentialSource, type KeySource } from './keys.js'
 import { proveModel, type ModelPlan } from './prove-model.js'
 import { Budget, writeRows } from './results.js'
-import { keyState, waitForKey } from './runtimes.js'
+import { keyedWait, keyState, waitForKey } from './runtimes.js'
 
 const USAGE = `Usage: pnpm prove [--runtime claude|codex|gemini] [--model <id>] [--feature <id>]
-                  [--budget <usd>] [--root <dir>] [--port <n>] [--keep] [--wait-key]
+                  [--budget <usd>] [--key-from-credential <name>:<path>] [--key-env-file <path>]
+                  [--root <dir>] [--port <n>] [--keep] [--wait-key]
 
 Runs each offered model through Seti's features against its provider's own API on a private Seti,
 and records one row per runtime, model and feature in shared/src/runtimes/proof.json. It needs
@@ -100,6 +102,8 @@ async function main(): Promise<void> {
       port: { type: 'string' },
       keep: { type: 'boolean', default: false },
       'wait-key': { type: 'boolean', default: false },
+      'key-from-credential': { type: 'string', multiple: true },
+      'key-env-file': { type: 'string', multiple: true },
       help: { type: 'boolean', default: false },
     },
   })
@@ -110,16 +114,26 @@ async function main(): Promise<void> {
   const runtimes = pick(STORED_RUNTIMES, values.runtime, 'runtime')
   const features: ProofFeature[] = pick(PROOF_FEATURES, values.feature, 'feature')
   const budget = new Budget(values.budget === undefined ? DEFAULT_BUDGET_USD : Number(values.budget))
-  const instance = await startInstance(values.root, values.keep, Number(values.port ?? 0))
+  const keys = [
+    ...(values['key-from-credential'] ?? []).map(credentialSource),
+    ...(values['key-env-file'] ?? []).map((file): KeySource => ({ from: 'env-file', path: path.resolve(file) })),
+  ]
+  const instance = await startInstance({ root: values.root, keep: values.keep, port: Number(values.port ?? 0), keys })
   const echo = testConnection()
   const rows: ProofRow[] = []
+  const interrupted = () => {
+    void instance.close().finally(() => process.exit(1))
+  }
+  process.once('SIGINT', interrupted)
+  process.once('SIGTERM', interrupted)
   try {
     process.stdout.write(`Private Seti at ${instance.origin} (data in ${instance.root})\n`)
     const client = api(instance.origin, instance.token)
     await addEchoConnection(client, echo)
     const caps = await client.get<RuntimeCapabilities>('/api/runtimes/capabilities')
     for (const runtime of runtimes) {
-      const state = await keyState(client, runtime, values['wait-key'] ? waitForKey(instance) : null)
+      const wait = values['wait-key'] ? waitForKey(instance) : keyedWait(keys, runtime)
+      const state = await keyState(client, runtime, wait)
       const status = state.ready
         ? await probed(client, runtime, values.model)
         : await client.get<RuntimesStatus>('/api/runtimes')
