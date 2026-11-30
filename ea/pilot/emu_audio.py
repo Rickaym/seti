@@ -89,7 +89,10 @@ class Microphone:
 
     def packets(self) -> Any:
         fmt = self._pb.AudioFormat(
-            samplingRate=RATE, channels=self._pb.AudioFormat.Mono, format=self._pb.AudioFormat.AUD_FMT_S16
+            samplingRate=RATE,
+            channels=self._pb.AudioFormat.Mono,
+            format=self._pb.AudioFormat.AUD_FMT_S16,
+            mode=self._pb.AudioFormat.MODE_REAL_TIME,
         )
         due = time.monotonic()
         while self.running:

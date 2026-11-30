@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { probe } from './probe.js'
 import { REPO, type Stack } from './stack.js'
+import { pilotTls, tlsFront } from './tls.js'
 
 const SDK = process.env.ANDROID_HOME ?? path.join(os.homedir(), 'android-sdk')
 const ADB = path.join(SDK, 'platform-tools', 'adb')
@@ -59,19 +60,30 @@ export async function tapText(match: RegExp, timeoutMs = 20_000): Promise<boolea
   return false
 }
 
-/** Starts Chrome with flags that skip its first run and trust the private Seti as the app's site. */
-export function prepareChrome(origin: string): void {
+/** Chrome as the debug app reads flags: no first run, the test key, no asset links for the origin. */
+export function prepareChrome(origin: string, spki: string): void {
   shell('am', 'set-debug-app', '--persistent', CHROME)
-  const flags = `_ --disable-fre --no-first-run --no-default-browser-check --disable-digital-asset-link-verification-for-url=${origin}`
+  const flags = [
+    '_',
+    '--disable-fre',
+    '--no-first-run',
+    '--no-default-browser-check',
+    `--ignore-certificate-errors-spki-list=${spki}`,
+    `--disable-digital-asset-link-verification-for-url=${origin}`,
+  ].join(' ')
   shell(`echo '${flags}' > /data/local/tmp/chrome-command-line`)
   shell('am', 'force-stop', CHROME)
 }
 
-/** The private Seti as the emulator reaches it: its own localhost, forwarded to this host's. */
-export function phoneOrigin(stack: Stack): string {
-  const port = new URL(stack.origin).port
-  adb('reverse', `tcp:${port}`, `tcp:${port}`)
-  return `http://localhost:${port}`
+/** The emulator's port for the private Seti over HTTPS, so the origin stays the same every run. */
+const PHONE_PORT = 8443
+
+/** The private Seti over HTTPS at the emulator's localhost, forwarded to this host's TLS front. */
+export async function phoneOrigin(stack: Stack): Promise<{ origin: string; spki: string; close: () => void }> {
+  const keys = pilotTls()
+  const front = await tlsFront(Number(new URL(stack.origin).port), keys)
+  adb('reverse', `tcp:${String(PHONE_PORT)}`, `tcp:${String(front.port)}`)
+  return { origin: `https://localhost:${String(PHONE_PORT)}`, spki: keys.spki, close: front.close }
 }
 
 export function installApp(apk: string): void {

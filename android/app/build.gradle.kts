@@ -126,3 +126,49 @@ val widgetPreviews: String? = providers.gradleProperty("seti.widgetPreviews").or
 tasks.withType<Test>().configureEach {
     widgetPreviews?.let { systemProperty("seti.widgetPreviews", it) }
 }
+
+/** Adds a test CA to a debug build's trust, for the call pilot's HTTPS origin; release is untouched. */
+abstract class DebugTrust : DefaultTask() {
+    @get:InputFile
+    abstract val ca: RegularFileProperty
+
+    @get:InputFile
+    abstract val config: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val out = outputDir.get().asFile
+        out.resolve("raw").mkdirs()
+        out.resolve("xml").mkdirs()
+        ca.get().asFile.copyTo(out.resolve("raw/seti_debug_ca.pem"), overwrite = true)
+        val trust =
+            """
+            |    <debug-overrides>
+            |        <trust-anchors>
+            |            <certificates src="system" />
+            |            <certificates src="@raw/seti_debug_ca" />
+            |        </trust-anchors>
+            |    </debug-overrides>
+            |</network-security-config>
+            """.trimMargin()
+        val base = config.get().asFile.readText()
+        out.resolve("xml/network_security_config.xml").writeText(base.replace("</network-security-config>", trust))
+    }
+}
+
+val debugCa: String? = providers.gradleProperty("seti.debugCa").orNull?.takeIf { it.isNotBlank() }
+
+if (debugCa != null) {
+    val debugTrust = tasks.register<DebugTrust>("debugTrust") {
+        ca.set(file(debugCa))
+        config.set(file("src/main/res/xml/network_security_config.xml"))
+    }
+    androidComponents {
+        onVariants(selector().withBuildType("debug")) { variant ->
+            variant.sources.res?.addGeneratedSourceDirectory(debugTrust, DebugTrust::outputDir)
+        }
+    }
+}
