@@ -166,8 +166,10 @@ export function screenOn(): void {
 /** Feeds the emulator's microphone with room noise and plays caller lines into it on cue. */
 export class EmulatorMic {
   private readonly child: ChildProcessWithoutNullStreams
+  readonly events: string
 
-  constructor(readonly events: string) {
+  constructor(events: string) {
+    this.events = events
     // eslint-disable-next-line sonarjs/no-os-command-from-path -- uv runs the EA project's Python
     this.child = spawn('uv', ['run', '--locked', 'python', 'pilot/emu_audio.py', GRPC, events], {
       cwd: path.join(REPO, 'ea'),

@@ -28,10 +28,12 @@ export class Timeline {
   private eaSeen = 0
   private sampling = false
 
-  constructor(
-    private readonly fakes: string,
-    readonly dir: string,
-  ) {
+  readonly dir: string
+  private readonly fakes: string
+
+  constructor(fakes: string, dir: string) {
+    this.fakes = fakes
+    this.dir = dir
     fs.mkdirSync(dir, { recursive: true })
   }
 
