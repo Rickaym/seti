@@ -5,6 +5,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,9 +22,11 @@ class HoldCallTest {
 
     @Test
     fun marksTheLaunchOnce() {
-        val marked = HoldCall.mark(Uri.parse("https://seti.example/?view=needs-you#ea"))
-        assertEquals("https://seti.example/?view=needs-you&app=call#ea", marked.toString())
-        assertEquals(marked, HoldCall.mark(marked))
+        val marked = HoldCall.mark(Uri.parse("https://seti.example/?view=needs-you#ea"), notifies = true)
+        assertEquals("https://seti.example/?view=needs-you&app=call&app-notify=on#ea", marked.toString())
+        assertEquals(marked, HoldCall.mark(marked, notifies = true))
+        val off = HoldCall.mark(marked, notifies = false)
+        assertEquals("https://seti.example/?view=needs-you&app=call&app-notify=off#ea", off.toString())
     }
 
     @Test
@@ -40,5 +43,14 @@ class HoldCallTest {
         val activity = Robolectric.buildActivity(HoldCallActivity::class.java).setup().get()
         assertNull(shadowOf(context).nextStartedService)
         assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun knowsWhenThePageHasAStalePermission() {
+        assertFalse(HoldCall.pageIsCurrent(context))
+        HoldCall.launchUrl(context, Uri.parse("https://seti.example/"))
+        assertTrue(HoldCall.pageIsCurrent(context))
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        assertFalse(HoldCall.pageIsCurrent(context))
     }
 }

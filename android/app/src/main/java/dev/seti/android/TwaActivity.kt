@@ -27,7 +27,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  */
 class TwaActivity : LauncherActivity() {
 
-    override fun getLaunchingUrl(): Uri = HoldCall.mark(intent.data ?: error("TwaActivity needs a URL"))
+    override fun getLaunchingUrl(): Uri =
+        HoldCall.launchUrl(this, intent.data ?: error("TwaActivity needs a URL"))
 
     override fun createTwaLauncher(): TwaLauncher = ShareLauncher(this, sharedPost())
 

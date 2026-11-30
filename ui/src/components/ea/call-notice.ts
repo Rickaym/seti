@@ -2,6 +2,7 @@ import { EA_CALL_NOTICE_TAG, eaCallActionMessage, type EaCallAction } from '@set
 import { useEffect } from 'react'
 import { noticeShown } from './call-chain'
 import type { EaCallStore } from './call-store'
+import { notifications } from './hold-call'
 
 /** Chrome takes notification buttons, which the DOM types no longer list. */
 type CallNoticeOptions = NotificationOptions & { actions: { action: EaCallAction; title: string }[] }
@@ -27,10 +28,7 @@ export function callNotice(micOn: boolean): CallNoticeOptions {
 
 /** Android shows the call as a notification, which its Seti app holds as a call service. */
 const shows = () =>
-  navigator.userAgent.includes('Android') &&
-  'Notification' in window &&
-  Notification.permission === 'granted' &&
-  'serviceWorker' in navigator
+  navigator.userAgent.includes('Android') && notifications() === 'granted' && 'serviceWorker' in navigator
 
 const registration = async () => navigator.serviceWorker.getRegistration().catch(() => undefined)
 

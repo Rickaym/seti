@@ -127,4 +127,12 @@ class CallServiceTest {
         assertFalse(CallService.heldAfterStart(Build.VERSION_CODES.TIRAMISU, visible = false))
         assertTrue(CallService.heldAfterStart(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, visible = false))
     }
+
+    @Test
+    fun endsWithTheTaskTheUserSwipedAway() {
+        val service = hold()
+        service.onTaskRemoved(Intent())
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertTrue(shadowOf(service).isForegroundStopped)
+    }
 }

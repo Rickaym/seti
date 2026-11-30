@@ -4,6 +4,8 @@ export const EA_CALL_NOTICE_TAG = 'seti-ea-call'
 /** The query value the Android app opens Seti with when it can hold a call's microphone. */
 export const ANDROID_HOLD_PARAM = 'app'
 export const ANDROID_HOLD_VALUE = 'call'
+/** The app's own notification permission, `on` or `off`, which Seti's notifications need there. */
+export const ANDROID_NOTIFY_PARAM = 'app-notify'
 
 /** Opens the Android app's call holder, which starts its microphone service while in front. */
 export const ANDROID_HOLD_URL = 'intent://hold#Intent;scheme=seti-call;package=dev.seti.android;end'

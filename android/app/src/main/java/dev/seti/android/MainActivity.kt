@@ -40,6 +40,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (ResumeSeti.isPlainLaunch(intent) && ResumeSeti.bringBack(this)) {
+            finish()
+            return
+        }
         crash = crashLog.read()
         lifecycleScope.launch {
             val state = SetiStore(this@MainActivity).current()

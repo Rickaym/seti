@@ -41,6 +41,13 @@ class CallService : Service() {
         return START_NOT_STICKY
     }
 
+    /** Swiping Seti away ends the call, so the service and its notification go with it. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         handler.removeCallbacks(unclaimed)
         browser?.let(::unbindService)

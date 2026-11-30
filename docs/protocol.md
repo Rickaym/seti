@@ -1429,7 +1429,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   notifications allowed, a live call shows the notification "Call with the EA" with Mute and Hang
   up for exactly as long as it is live; the Android app holds that notification as a microphone
   foreground service. The app starts the service in the tap that starts the call, while Seti is in
-  front, and stops it when the call ends or, when no call follows, after a minute. The notification
+  front, and stops it when the call ends, when the user swipes Seti away, or, when no call
+  follows, after a minute. The app tells the page its own notification permission at launch; with
+  it off, the call says the EA cannot hear in the background until the user allows notifications
+  for the app, and with it on the call does not claim the background silences it. Opening the app
+  from its icon brings a running Seti back instead of loading it again. The notification
   says "Microphone on" only while that service holds the microphone. Settings, EA shows "Background
   mic": Kept or Silenced for the last call, measured when the user returned to Seti during it, and
   "Mic chain": whether notifications were allowed, the call notice showed, the app can hold a call,
