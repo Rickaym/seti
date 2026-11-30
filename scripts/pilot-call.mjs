@@ -14,6 +14,8 @@ and text to speech, and checks each scenario from evidence. Results go to
   --app       the checkout whose Seti, EA and UI build to run (default: this one)
   --public-host, --public-port
               android: a public HTTPS hostname of yours that forwards to this loopback port
+  --unverified
+              android: the asset links do not name the app, as on a server Google cannot reach
 `
 
 const REPO = path.join(import.meta.dirname, '..')
@@ -26,6 +28,7 @@ const { values } = parseArgs({
     app: { type: 'string' },
     'public-host': { type: 'string' },
     'public-port': { type: 'string' },
+    unverified: { type: 'boolean', default: false },
     help: { type: 'boolean', default: false },
   },
 })
@@ -69,6 +72,7 @@ const run = spawnSync(command, argv, {
     ...(values.target === 'android' ? { SETI_PILOT_ICE_ADDRESS: EMULATOR_HOST } : {}),
     ...(values['public-host'] === undefined ? {} : { SETI_PILOT_PUBLIC_HOST: values['public-host'] }),
     ...(values['public-port'] === undefined ? {} : { SETI_PILOT_PUBLIC_PORT: values['public-port'] }),
+    ...(values.unverified ? { SETI_PILOT_UNVERIFIED: '1' } : {}),
   },
 })
 process.exit(run.status ?? 1)

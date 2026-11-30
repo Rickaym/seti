@@ -2,6 +2,7 @@ package dev.seti.android
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -11,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.androidbrowserhelper.trusted.SharingUtils
 import dev.seti.android.api.ApiException
 import dev.seti.android.api.UnauthorizedException
+import dev.seti.android.call.MicAsk
 import dev.seti.android.data.SetiStore
 import dev.seti.android.pairing.Pairer
 import dev.seti.android.pairing.QrScanner
@@ -31,15 +33,22 @@ import java.security.GeneralSecurityException
 class MainActivity : ComponentActivity() {
     private val crashLog by lazy { CrashLog(this) }
     private var crash by mutableStateOf<String?>(null)
+    private var afterMicAsk: HttpUrl? = null
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        afterMicAsk?.let(::open)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (ResumeSeti.isPlainLaunch(intent) && ResumeSeti.bringBack(this)) {
+            return
+        }
         crash = crashLog.read()
         lifecycleScope.launch {
             val state = SetiStore(this@MainActivity).current()
             val data = intent.data?.toString()?.toHttpUrlOrNull()
             when (val launch = LaunchRouter.decide(intent.action, data, state)) {
-                is Launch.Open -> crash?.let { showCrash(it, launch.url) } ?: open(launch.url)
+                is Launch.Open -> crash?.let { showCrash(it, launch.url) } ?: openAfterAsking(launch.url)
                 is Launch.Pair -> showPairing(launch, state.pairing?.baseUrl)
             }
         }
@@ -60,6 +69,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Asks once for what a call needs to hold the microphone in the background, then opens Seti. */
+    private fun openAfterAsking(url: HttpUrl) {
+        val due = MicAsk.due(this)
+        if (due.isEmpty()) {
+            open(url)
+            return
+        }
+        MicAsk.mark(this, due)
+        afterMicAsk = url
+        askMic.launch(due.toTypedArray())
     }
 
     private fun open(url: HttpUrl) {

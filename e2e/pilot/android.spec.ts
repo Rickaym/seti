@@ -29,6 +29,8 @@ import { check, Timeline, type Check, type Row } from './support/timeline.js'
 const APK =
   process.env.SETI_PILOT_APK ?? path.join(APP, 'android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk')
 const LIVE = ['Listening', 'Hearing you', 'EA speaking', 'Thinking']
+const UNVERIFIED = process.env.SETI_PILOT_UNVERIFIED === '1'
+const BACKGROUND_LINE = /cannot hear you while Seti is in the background/
 
 const test = desktopTest.extend<object, { phone: string }>({
   phone: [
@@ -39,7 +41,9 @@ const test = desktopTest.extend<object, { phone: string }>({
       }
       const { origin, spki, close } = await phoneOrigin(stack)
       prepareChrome(origin, spki)
-      await trustApp(stack, APK)
+      if (!UNVERIFIED) {
+        await trustApp(stack, APK)
+      }
       installApp(APK)
       await pairApp(stack, origin)
       await use(origin)
@@ -165,6 +169,7 @@ test('call-start: the app holds the call with its notification', async ({ stack,
   const call = await startPhoneCall(stack, phone, 'call-start')
   const bar = urlBarShown()
   const permission = await call.page.evaluate(() => Notification.permission)
+  const deafLine = await call.page.getByText(BACKGROUND_LINE).count()
   const from = call.timeline.mark('in-call')
   await delay(3000)
   const state = call.state('in call')
@@ -172,9 +177,15 @@ test('call-start: the app holds the call with its notification', async ({ stack,
   await delay(15_000)
   const to = call.timeline.mark('hanging-up')
   await hangUp(call)
+  const links = UNVERIFIED
+    ? []
+    : [
+        check('no URL bar', !bar, bar ? 'Chrome shows its toolbar: asset links not verified' : 'verified'),
+        check('notifications delegated', permission === 'granted', `Notification.permission ${permission}`),
+      ]
   await verdict(call, 'call-start', () => [
-    check('no URL bar', !bar, bar ? 'Chrome shows its toolbar: asset links not verified' : 'verified'),
-    check('notifications delegated', permission === 'granted', `Notification.permission ${permission}`),
+    ...links,
+    check('no background line', deafLine === 0, deafLine === 0 ? 'not shown' : 'says the EA cannot hear you'),
     ...held(state, 'in call'),
     receiving(call.timeline, from, to, 'EA kept receiving audio'),
   ])
@@ -247,6 +258,7 @@ test('hangup-notification: Hang up on the notification ends the call', async ({ 
 
 test('notifications-denied: the app says so', async ({ stack, phone }) => {
   shell('pm', 'revoke', APP_ID, 'android.permission.POST_NOTIFICATIONS')
+  shell('pm', 'set-permission-flags', APP_ID, 'android.permission.POST_NOTIFICATIONS', 'user-fixed')
   try {
     const call = await startPhoneCall(stack, phone, 'notifications-denied')
     await delay(5000)
@@ -259,6 +271,7 @@ test('notifications-denied: the app says so', async ({ stack, phone }) => {
       check('no notice shown', state.notice === null, `notice ${String(state.notice)}`),
     ])
   } finally {
+    shell('pm', 'clear-permission-flags', APP_ID, 'android.permission.POST_NOTIFICATIONS', 'user-fixed')
     shell('pm', 'grant', APP_ID, 'android.permission.POST_NOTIFICATIONS')
   }
 })

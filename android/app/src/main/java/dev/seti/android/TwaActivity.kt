@@ -16,6 +16,7 @@ import com.google.androidbrowserhelper.trusted.SharedPreferencesTokenStore
 import com.google.androidbrowserhelper.trusted.SharingUtils
 import com.google.androidbrowserhelper.trusted.TwaLauncher
 import com.google.androidbrowserhelper.trusted.splashscreens.SplashScreenStrategy
+import dev.seti.android.call.HoldCall
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -26,7 +27,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  */
 class TwaActivity : LauncherActivity() {
 
-    override fun getLaunchingUrl(): Uri = intent.data ?: error("TwaActivity needs a URL")
+    override fun getLaunchingUrl(): Uri =
+        HoldCall.launchUrl(this, intent.data ?: error("TwaActivity needs a URL"))
 
     override fun createTwaLauncher(): TwaLauncher = ShareLauncher(this, sharedPost())
 
