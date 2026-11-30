@@ -433,10 +433,12 @@ hears nothing until you return; the call says so, and on return Seti reopens the
 tells you how long the EA could not hear you. Opening the Android app again from its icon or a
 widget returns to the running call instead of reloading it, once the app is updated.
 
-At launch the Android app asks once each for the microphone and for notifications. It never opens
-the microphone itself: from the moment you start a call it holds a microphone foreground service,
-so the call can keep hearing you in the background. It shows Seti's notifications as its own, so
-they need the app's notification permission. After a call, Settings,
+The Android app never opens the microphone itself: from the moment you start a call it holds a
+microphone foreground service, so the call keeps hearing you in the background, and it asks for
+the microphone and notifications at that call if they are missing. The service asks Seti whether
+the call is still live and ends with it; it needs neither verified app links nor Chrome's
+notification permission, so it works on a Seti reachable only on a VPN. A phone paired before
+this needs pairing again (Settings, Devices) to hold calls. After a call, Settings,
 EA, Background mic says whether the call still heard you while you were away.
 
 On Android, Chrome sends call audio to a Bluetooth headset only when Chrome may use Nearby devices
