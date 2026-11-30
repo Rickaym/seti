@@ -45,8 +45,10 @@ cd android
 
 Without `seti.host` the app claims no links: a tapped Seti link opens in Chrome, and pairing goes
 through the app's scanner or a pasted pairing link. Build with `seti.host` only for your own server.
-Chrome hands Seti's notifications to the app only when the app opens the site root, so the call
-notification and the background microphone of an EA call need a build with `seti.host`.
+An EA call keeps its background microphone in any build: the app holds the call as a foreground
+service and asks Seti whether it is live, which needs neither verified links nor Chrome's
+notifications. Pair again after updating from a build older than this, so the device gets the
+`call` scope.
 
 `storeFile` is relative to the properties file. CI can instead set `SETI_ANDROID_KEYSTORE`,
 `SETI_ANDROID_KEYSTORE_PASSWORD`, `SETI_ANDROID_KEY_ALIAS` and `SETI_ANDROID_KEY_PASSWORD`. Without
