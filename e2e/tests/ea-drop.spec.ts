@@ -30,24 +30,28 @@ test('a call says Reconnecting while no audio comes from the EA, and Listening o
   await expect(status(page)).toHaveText('Listening', { timeout: 5000 })
 })
 
-test('a call whose rebuilds fail stays on screen as Cannot hear, and Reconnect brings it back', async ({ page }) => {
-  test.setTimeout(90_000)
-  const { offers } = await call(page)
-  let refuse = true
-  await page.route('**/api/ea/offer', async (route) => {
-    const restart = (route.request().postDataJSON() as { restart_pc?: boolean } | null)?.restart_pc === true
-    await (refuse && restart ? route.abort('internetdisconnected') : route.fallback())
+test.describe('while the network is down', () => {
+  test.use({ allowedConsoleErrors: [/ERR_INTERNET_DISCONNECTED/, /Error fetching: TypeError: Failed to fetch/] })
+
+  test('a call whose rebuilds fail stays on screen as Cannot hear, and Reconnect brings it back', async ({ page }) => {
+    test.setTimeout(90_000)
+    const { offers } = await call(page)
+    let refuse = true
+    await page.route('**/api/ea/offer', async (route) => {
+      const restart = (route.request().postDataJSON() as { restart_pc?: boolean } | null)?.restart_pc === true
+      await (refuse && restart ? route.abort('internetdisconnected') : route.fallback())
+    })
+    await botDrops(page)
+    const card = page.getByRole('main').getByRole('region', { name: 'Live call' })
+    await expect(card.getByTestId('ea-call-status')).toHaveText('Cannot hear', { timeout: 60_000 })
+    await expect(card.getByRole('status')).toContainText('The EA cannot hear you')
+    await page.screenshot({ path: test.info().outputPath('cannot-hear-after-drop.png') })
+    const before = offers.length
+    refuse = false
+    await card.getByRole('button', { name: 'Reconnect' }).click()
+    await expect(card.getByTestId('ea-call-status')).toHaveText('Listening', { timeout: 20_000 })
+    expect(offers.length).toBeGreaterThan(before)
   })
-  await botDrops(page)
-  const card = page.getByRole('main').getByRole('region', { name: 'Live call' })
-  await expect(card.getByTestId('ea-call-status')).toHaveText('Cannot hear', { timeout: 60_000 })
-  await expect(card.getByRole('status')).toContainText('The EA cannot hear you')
-  await page.screenshot({ path: test.info().outputPath('cannot-hear-after-drop.png') })
-  const before = offers.length
-  refuse = false
-  await card.getByRole('button', { name: 'Reconnect' }).click()
-  await expect(card.getByTestId('ea-call-status')).toHaveText('Listening', { timeout: 20_000 })
-  expect(offers.length).toBeGreaterThan(before)
 })
 
 test('the EA ending a call while Seti is in the background says so on return', async ({ page }) => {
