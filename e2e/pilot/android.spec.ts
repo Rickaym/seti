@@ -19,6 +19,7 @@ import {
   screenOn,
   shell,
   tapText,
+  trustApp,
 } from './support/android.js'
 import { callerWav, RESULTS, test as desktopTest } from './support/desktop.js'
 import { APP, type Stack } from './support/stack.js'
@@ -38,6 +39,7 @@ const test = desktopTest.extend<object, { phone: string }>({
       const { origin, spki, close } = await phoneOrigin(stack)
       prepareChrome(origin, spki)
       installApp(APK)
+      await trustApp(stack, APK)
       await pairApp(stack, origin)
       await use(origin)
       close()

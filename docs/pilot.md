@@ -110,6 +110,13 @@ emulator's alias for this host, so WebRTC runs over the emulator's UDP to the EA
 app with a pairing link, accepts Chrome's prompts, signs Chrome in with the local token over its
 DevTools socket, and reads system state from `dumpsys` and `appops`.
 
+With `--public-host <name> --public-port <port>`, the rig instead forwards that loopback port to
+the private Seti for the run only, where the operator's own tunnel serves the name over HTTPS with
+a real certificate; Chrome then verifies asset links itself and the rig names the debug app's
+signing key as the self-built app. Requests through a tunnel reach Seti as its public host, which
+needs a passkey session or Cloudflare Access, so this route still needs a way to sign the
+emulator's Chrome in. The test-CA route above is the offline fallback.
+
 Not yet faithful on an emulator:
 
 - With asset links skipped by the flag, Chrome does not delegate the site's notification

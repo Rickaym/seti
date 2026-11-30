@@ -1,5 +1,6 @@
 import { execFileSync, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import fs from 'node:fs'
+import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -61,29 +62,70 @@ export async function tapText(match: RegExp, timeoutMs = 20_000): Promise<boolea
 }
 
 /** Chrome as the debug app reads flags: no first run, the test key, no asset links for the origin. */
-export function prepareChrome(origin: string, spki: string): void {
+export function prepareChrome(origin: string, spki: string | null): void {
   shell('am', 'set-debug-app', '--persistent', CHROME)
-  const flags = [
-    '_',
-    '--disable-fre',
-    '--no-first-run',
-    '--no-default-browser-check',
-    `--ignore-certificate-errors-spki-list=${spki}`,
-    `--disable-digital-asset-link-verification-for-url=${origin}`,
-  ].join(' ')
+  const offline =
+    spki === null
+      ? []
+      : [`--ignore-certificate-errors-spki-list=${spki}`, `--disable-digital-asset-link-verification-for-url=${origin}`]
+  const flags = ['_', '--disable-fre', '--no-first-run', '--no-default-browser-check', ...offline].join(' ')
   shell(`echo '${flags}' > /data/local/tmp/chrome-command-line`)
   shell('am', 'force-stop', CHROME)
+}
+
+/** A public HTTPS name of the operator's that forwards to a loopback port, from the run's options. */
+const PUBLIC_HOST = process.env.SETI_PILOT_PUBLIC_HOST
+const PUBLIC_PORT = Number(process.env.SETI_PILOT_PUBLIC_PORT ?? '0')
+
+/** Forwards `port` on loopback to the private Seti for this run only. */
+async function loopbackFront(port: number, target: number): Promise<() => void> {
+  const server = net.createServer((socket) => {
+    const upstream = net.connect(target, '127.0.0.1')
+    socket.pipe(upstream).pipe(socket)
+    socket.on('error', () => upstream.destroy())
+    upstream.on('error', () => socket.destroy())
+  })
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
+  return () => server.close()
 }
 
 /** The emulator's port for the private Seti over HTTPS, so the origin stays the same every run. */
 const PHONE_PORT = 8443
 
 /** The private Seti over HTTPS at the emulator's localhost, forwarded to this host's TLS front. */
-export async function phoneOrigin(stack: Stack): Promise<{ origin: string; spki: string; close: () => void }> {
+export async function phoneOrigin(stack: Stack): Promise<{ origin: string; spki: string | null; close: () => void }> {
+  const seti = Number(new URL(stack.origin).port)
+  if (PUBLIC_HOST !== undefined && PUBLIC_PORT > 0) {
+    return { origin: `https://${PUBLIC_HOST}`, spki: null, close: await loopbackFront(PUBLIC_PORT, seti) }
+  }
   const keys = pilotTls()
-  const front = await tlsFront(Number(new URL(stack.origin).port), keys)
+  const front = await tlsFront(seti, keys)
   adb('reverse', `tcp:${String(PHONE_PORT)}`, `tcp:${String(front.port)}`)
   return { origin: `https://localhost:${String(PHONE_PORT)}`, spki: keys.spki, close: front.close }
+}
+
+/** Names the debug app and its signing key in the private Seti's asset links, as a self-built app. */
+export async function trustApp(stack: Stack, apk: string): Promise<void> {
+  const apksigner = path.join(
+    SDK,
+    'build-tools',
+    fs
+      .readdirSync(path.join(SDK, 'build-tools'))
+      .sort((a, b) => a.localeCompare(b))
+      .at(-1) ?? '',
+    'apksigner',
+  )
+  const printed = execFileSync(apksigner, ['verify', '--print-certs', apk], { encoding: 'utf8' })
+  const hex = /SHA-256 digest: ([0-9a-f]{64})/.exec(printed)?.[1] ?? ''
+  const print = (hex.toUpperCase().match(/../g) ?? []).join(':')
+  const answer = await fetch(`${stack.origin}/api/devices/android`, {
+    method: 'PUT',
+    headers: { authorization: `Bearer ${stack.userToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ override: { package_name: APP_ID, cert_sha256: [print] }, replace_official: false }),
+  })
+  if (!answer.ok) {
+    throw new Error(`Seti refused the debug app: ${String(answer.status)} ${await answer.text()}`)
+  }
 }
 
 export function installApp(apk: string): void {

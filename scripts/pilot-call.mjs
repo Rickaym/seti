@@ -12,6 +12,8 @@ and text to speech, and checks each scenario from evidence. Results go to
   --target    desktop (default) or android (needs a running emulator, see docs/pilot.md)
   --scenario  one scenario by name, such as answer, hidden-30s or drop-40s
   --app       the checkout whose Seti, EA and UI build to run (default: this one)
+  --public-host, --public-port
+              android: a public HTTPS hostname of yours that forwards to this loopback port
 `
 
 const REPO = path.join(import.meta.dirname, '..')
@@ -22,6 +24,8 @@ const { values } = parseArgs({
     target: { type: 'string', default: 'desktop' },
     scenario: { type: 'string' },
     app: { type: 'string' },
+    'public-host': { type: 'string' },
+    'public-port': { type: 'string' },
     help: { type: 'boolean', default: false },
   },
 })
@@ -58,6 +62,8 @@ const run = spawnSync(command, argv, {
     ...process.env,
     SETI_PILOT_APP: app,
     ...(values.target === 'android' ? { SETI_PILOT_ICE_ADDRESS: EMULATOR_HOST } : {}),
+    ...(values['public-host'] === undefined ? {} : { SETI_PILOT_PUBLIC_HOST: values['public-host'] }),
+    ...(values['public-port'] === undefined ? {} : { SETI_PILOT_PUBLIC_PORT: values['public-port'] }),
   },
 })
 process.exit(run.status ?? 1)
