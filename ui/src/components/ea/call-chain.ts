@@ -68,19 +68,47 @@ function holdText(link: CallChain): string {
   return link.userStarted ? 'not asked (notifications off)' : 'waiting for a tap (Seti joined on its own)'
 }
 
-/** One line per link, for Settings; empty before the first call in this tab. */
-export function chainLines(link: CallChain | null, hold: CallHold | null = null): string[] {
-  if (link === null) {
-    return []
+const BLOCKED = 'not shown (notifications blocked)'
+
+/** The call's notification; null when Seti cannot know or none is due. */
+function noticeText(link: CallChain, hold: CallHold | null, pageNotices: boolean): string | null {
+  if (link.notice) {
+    return 'shown'
   }
-  const lines = [
-    `${link.appHolds ? 'App notifications' : 'Notifications'}: ${PERMISSION_TEXT[link.notifications]}`,
-    `Call notice: ${link.notice ? 'shown' : 'not shown'}`,
-    `App hold: ${link.appHolds ? 'supported' : 'not in this app'}`,
-    `Mic service: ${holdText(link)}`,
-  ]
-  if (link.appHolds && hold !== null) {
+  if (link.appHolds) {
+    if (hold?.held === true && hold.notifies !== null) {
+      return hold.notifies ? 'shown by the app' : BLOCKED
+    }
+    return link.notifications === 'denied' ? BLOCKED : null
+  }
+  if (!pageNotices) {
+    return null
+  }
+  return link.notifications === 'granted'
+    ? 'not shown'
+    : `not shown (notifications ${PERMISSION_TEXT[link.notifications]})`
+}
+
+function appLines(link: CallChain, hold: CallHold | null): string[] {
+  const lines = ['App hold: supported', `Mic service: ${holdText(link)}`]
+  if (hold !== null) {
     lines.push(`App holds it now: ${hold.held ? (hold.device ?? 'yes') : 'no'}`)
   }
   return lines
+}
+
+/** One line per link, for Settings; without the app, only what this page itself does. */
+export function chainLines(link: CallChain | null, hold: CallHold | null = null, pageNotices = false): string[] {
+  if (link === null) {
+    return []
+  }
+  const notice = noticeText(link, hold, pageNotices)
+  const lines =
+    link.appHolds || pageNotices
+      ? [`${link.appHolds ? 'App notifications' : 'Notifications'}: ${PERMISSION_TEXT[link.notifications]}`]
+      : []
+  if (notice !== null) {
+    lines.push(`Call notice: ${notice}`)
+  }
+  return [...lines, ...(link.appHolds ? appLines(link, hold) : ['App hold: no Seti app'])]
 }

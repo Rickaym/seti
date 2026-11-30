@@ -25,12 +25,11 @@ export function callNotice(micOn: boolean): CallNoticeOptions {
   }
 }
 
-/** Android shows the call as a notification, which its Seti app holds as a call service. */
+/** Only on Android does the page post the call's notification, which a Seti app may hold. */
+export const pageNotices = (): boolean => navigator.userAgent.includes('Android')
+
 const shows = () =>
-  navigator.userAgent.includes('Android') &&
-  'Notification' in window &&
-  Notification.permission === 'granted' &&
-  'serviceWorker' in navigator
+  pageNotices() && 'Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator
 
 const registration = async () => navigator.serviceWorker.getRegistration().catch(() => undefined)
 

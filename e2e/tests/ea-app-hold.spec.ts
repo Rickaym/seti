@@ -10,7 +10,7 @@ test('a browser without the Seti app never asks an app to hold the call', async 
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Call', exact: true }).click()
   await expect(main.getByRole('region', { name: 'Live call' }).getByTestId('ea-call-status')).toHaveText('Listening')
-  await expect.poll(async () => micChain(page)).toContain('App hold: not in this app')
+  await expect.poll(async () => micChain(page)).toContain('App hold: no Seti app')
   expect(await micChain(page)).not.toContain('App holds it now: no')
   expect(asks).toEqual([])
 })
