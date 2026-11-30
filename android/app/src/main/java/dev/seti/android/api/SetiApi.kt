@@ -52,6 +52,27 @@ class SetiApi(private val http: OkHttpClient = defaultClient) {
         return call(request) { SetiJson.decodeFromString(Envelope.serializer(WidgetSummary.serializer()), it).data }
     }
 
+    /** Whether the EA call is live; each poll also tells Seti the app holds it. */
+    suspend fun callLive(pairing: Pairing, signer: DerSigner, notifies: Boolean): Boolean {
+        val url = (pairing.baseUrl.resolve(CALL_PATH) ?: error("Bad base URL")).newBuilder()
+            .addQueryParameter("notifies", if (notifies) "on" else "off")
+            .build()
+        val request = signed(pairing, signer, "GET", url).build()
+        return call(request) { SetiJson.decodeFromString(Envelope.serializer(DeviceCall.serializer()), it).data.live }
+    }
+
+    /** Hangs up the EA call (`hangup`) or says the app stopped holding it (`release`). */
+    suspend fun callAction(pairing: Pairing, signer: DerSigner, action: String) {
+        val url = pairing.baseUrl.resolve("$CALL_PATH/$action") ?: error("Bad base URL")
+        call(signed(pairing, signer, "POST", url).post("{}".toRequestBody(JSON)).build()) { }
+    }
+
+    private fun signed(pairing: Pairing, signer: DerSigner, method: String, url: HttpUrl): Request.Builder =
+        Request.Builder()
+            .url(url)
+            .header("Authorization", DeviceProof.authorization(pairing.deviceId, method, url, signer))
+            .header("Accept", "application/json")
+
     private suspend fun <T> call(request: Request, parse: (String) -> T): T = withContext(Dispatchers.IO) {
         http.newCall(request).execute().use { response ->
             val text = response.body.string()
@@ -73,6 +94,7 @@ class SetiApi(private val http: OkHttpClient = defaultClient) {
 
     companion object {
         private val JSON = "application/json".toMediaType()
+        private const val CALL_PATH = "/api/devices/call"
 
         val defaultClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
