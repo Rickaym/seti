@@ -1454,6 +1454,19 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   Why: after the phone slept, a call showed Listening while the EA heard silence, and a quiet
   call on a computer must never be reconnected for being quiet.
 
+- EA-24: A dropped call MUST say so and come back without a new session. While no audio has
+  arrived from the EA for 2 s, or the peer connection is disconnected or failed, the call shows
+  "Reconnecting", and "Listening" again once the EA's audio flows; the EA sends audio all call
+  long, so this is a fault of the path and never of a quiet user. The page rebuilds a dropped path
+  at most three times in a row; then the call stays on screen as "Cannot hear" with Reconnect, and
+  tries again by itself when the browser goes back online. A hang-up tells the EA before the page
+  closes the connection; a connection that closes without it is a drop, and the EA keeps the
+  session for 120 s so that a rebuild continues the same conversation. When the EA ends a call
+  (its idle end, or a rebuild it refuses with 410), the page says "The EA call ended" and why,
+  in the background too, until the user dismisses it.
+  Why: a call showed "Listening" while a network drop cut it off, ended itself after three quick
+  rebuilds, and disappeared without a word when the EA ended it.
+
 ## 15. Resilience
 
 - RES-1: On a stop signal the control room MUST, within `stop_grace`, record each running turn

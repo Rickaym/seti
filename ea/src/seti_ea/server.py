@@ -17,7 +17,6 @@ from pipecat.transports.smallwebrtc.request_handler import (
     IceCandidate,
     SmallWebRTCPatchRequest,
     SmallWebRTCRequest,
-    SmallWebRTCRequestHandler,
 )
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -28,6 +27,7 @@ from seti_ea.conversation import Conversation
 from seti_ea.ice import IceProvider, IceServerDict, peer_servers
 from seti_ea.inbox import InboxPump
 from seti_ea.prompt_view import PromptAnswer, PromptView
+from seti_ea.rejoin import RejoinHandler
 from seti_ea.seti import SetiClient
 from seti_ea.spotter import LOCAL_SPOTTER
 from seti_ea.tool_list import tool_list
@@ -127,6 +127,11 @@ class Session:
     task: asyncio.Task[None]
 
 
+def _live(session: Session) -> bool:
+    """A session held after a drop does not keep a window from joining on open."""
+    return session.connection.pc.connectionState not in ("closed", "failed")
+
+
 class Sessions:
     """Signalling with at most one live session; a new offer replaces the current one."""
 
@@ -143,7 +148,7 @@ class Sessions:
         self._tools = tools
         self._bot = bot
         self._conversation = conversation
-        self._handler = SmallWebRTCRequestHandler()
+        self._handler = RejoinHandler()
         self._lock = asyncio.Lock()
         self.current: Session | None = None
 
@@ -154,7 +159,9 @@ class Sessions:
             if request.pc_id is not None and not renegotiating:
                 raise ApiError(410, "The call ended", "The EA ended this call; call again")
             call = parse_call_request(request.request_data)
-            if call.auto and current is not None and not renegotiating:
+            if renegotiating and current is not None:
+                self._handler.hold(current.connection)
+            if call.auto and current is not None and not renegotiating and _live(current):
                 raise ApiError(
                     409, "The EA is on a call", "Another window holds the call; Seti joins after it"
                 )

@@ -5,8 +5,8 @@ import {
   type Participant,
   type RTVIMessage,
 } from '@pipecat-ai/client-js'
-import { SmallWebRTCTransport, WavMediaManager } from '@pipecat-ai/small-webrtc-transport'
-import { eaCallEndMessage, type EaCallEndReason, type EaRequestData } from '@seti/shared'
+import { type SmallWebRTCTransport, WavMediaManager } from '@pipecat-ai/small-webrtc-transport'
+import { EA_CLIENT_MESSAGES, eaCallEndMessage, type EaCallEndReason, type EaRequestData } from '@seti/shared'
 import { withMicDefaults } from './audio-prefs'
 import { micHealth, sourceEnergy, type Hearing } from './away'
 import { listen } from './call-events'
@@ -19,6 +19,15 @@ import { LinkMonitor } from './link-monitor'
 import { describeBotError } from './media'
 import { handOver, Rerouter, watchDevices } from './reroute'
 import { everySecond } from './ticker'
+import {
+  announceHangUp,
+  buildTransport,
+  RebuildBudget,
+  refusedStatus,
+  sendLocalAudio,
+  type MicManager,
+  type TransportInternals,
+} from './transport'
 
 const OFFER_PATH = '/api/ea/offer'
 
@@ -28,12 +37,6 @@ const BOT_ERROR_TTL_MS = 10_000
 /** The EA answers a rebuild of a call it no longer holds with 410: it ended the call. */
 const GONE = 410
 const STATS_EVERY_TICKS = 2
-
-interface MicManager {
-  updateMic: (micId: string) => Promise<void>
-  readonly isMicEnabled: boolean
-  tracks: () => { local: { audio?: MediaStreamTrack } }
-}
 
 /** The package types this class against an unpublished module, so it reads as unresolved. */
 const WavManager = WavMediaManager as unknown as new () => MicManager
@@ -76,65 +79,6 @@ function installMicDefaults(defaults: () => MediaTrackConstraints): void {
   const media = navigator.mediaDevices
   const getUserMedia = media.getUserMedia.bind(media)
   media.getUserMedia = async (request) => getUserMedia(withMicDefaults(request, micDefaults()))
-}
-
-interface TransportInternals {
-  attemptReconnection: (recreate?: boolean) => Promise<void>
-  isReconnecting: boolean
-  addUserMedia: () => Promise<void>
-  getAudioTransceiver: () => RTCRtpTransceiver | undefined
-  pc: RTCPeerConnection | null
-  dc: RTCDataChannel | null
-  _lastNegotiationError: unknown
-  stop: (error?: unknown) => Promise<void>
-}
-
-interface TransportHooks {
-  /** The transport builds a new peer connection; `negotiated` when the last offer was answered. */
-  rebuilt: (negotiated: boolean) => void
-  /** The transport stops, with the error that stopped it, if any. */
-  stopped: (error: unknown) => void
-}
-
-/** The status of a refused offer behind a transport error, or null. */
-function refusedStatus(error: unknown): number | null {
-  const cause: unknown = error instanceof Error ? error.cause : undefined
-  return cause instanceof Response ? cause.status : null
-}
-
-/** A switched microphone is a new track, which the peer connection only sends once handed it. */
-function sendLocalAudio(transport: SmallWebRTCTransport): void {
-  const internals = transport as unknown as TransportInternals
-  if (internals.pc !== null && internals.pc.signalingState !== 'closed') {
-    internals.addUserMedia().catch(() => undefined)
-  }
-}
-
-/** A dropped path is rebuilt with the same id; the EA keeps its session and the reply goes on. */
-function buildTransport(
-  iceServers: RTCIceServer[],
-  mediaManager: MicManager,
-  hooks: TransportHooks,
-): SmallWebRTCTransport {
-  const transport = new SmallWebRTCTransport({
-    iceServers,
-    waitForICEGathering: true,
-    mediaManager,
-  })
-  const internals = transport as unknown as TransportInternals
-  const reconnect = internals.attemptReconnection.bind(transport)
-  internals.attemptReconnection = async (recreate = false) => {
-    if (recreate) {
-      hooks.rebuilt(internals._lastNegotiationError === null)
-    }
-    await reconnect(recreate)
-  }
-  const stop = internals.stop.bind(transport)
-  internals.stop = async (error) => {
-    hooks.stopped(error)
-    await stop(error)
-  }
-  return transport
 }
 
 /** The offer request answers with the raw Response when it is refused, sometimes as the cause. */
@@ -258,8 +202,13 @@ export function createCall(
   const recent = () => (note !== null && Date.now() - note.at < BOT_ERROR_TTL_MS ? note : null)
   const recentReason = () => recent()?.text ?? null
   const manager = micManager()
+  const budget = new RebuildBudget()
+  let spent: () => void = () => undefined
   const link = new LinkMonitor((reconnecting) => {
     dispatch({ type: 'link', reconnecting, at: Date.now() })
+    if (!reconnecting) {
+      budget.refill()
+    }
     if (!reconnecting && note?.reason === 'ice-failed') {
       note = null
     }
@@ -280,12 +229,25 @@ export function createCall(
         note = { text: null, reason: 'server-closed', at: Date.now() }
       }
     },
+    mayRebuild: () => {
+      const may = budget.take()
+      if (!may) {
+        spent()
+      }
+      return may
+    },
   })
+  const internals = transport as unknown as TransportInternals
+  const online = () => {
+    if (budget.spentOut()) {
+      budget.refill()
+      void internals.attemptReconnection(true)
+    }
+  }
   const rerouter = routeCall(manager, transport, handlers)
   const ears = watchHearing(transport, manager, {
     reopenMic: rerouter.reroute,
     rebuild: () => {
-      const internals = transport as unknown as TransportInternals
       if (!internals.isReconnecting) {
         mending = true
         void internals.attemptReconnection(true)
@@ -295,6 +257,7 @@ export function createCall(
       dispatch({ type: 'hearing', hearing })
     },
   })
+  spent = ears.giveUp
   let choseDevice = false
   let stopPings: () => void = () => undefined
   let stopWatching: () => void = () => undefined
@@ -355,15 +318,20 @@ export function createCall(
         stopWatching = watchDevices(navigator.mediaDevices, rerouter.devicesChanged)
         const stopLooks = ears.start()
         const stopFreezes = watchFreezes(ears.froze)
+        window.addEventListener('online', online)
         stopEars = () => {
           stopLooks()
           stopFreezes()
+          window.removeEventListener('online', online)
         }
       }
     },
     stop: async () => {
       stopping = true
       release()
+      await announceHangUp(internals.dc, () => {
+        client.sendClientMessage(EA_CLIENT_MESSAGES.hangUp)
+      })
       client.tracks().local.audio?.stop()
       await client.disconnect().catch(() => undefined)
     },
@@ -377,7 +345,10 @@ export function createCall(
       client.updateMic(deviceId ?? '')
     },
     reroute: rerouter.reroute,
-    recover: ears.recover,
+    recover: async () => {
+      budget.refill()
+      await ears.recover()
+    },
     send: (type: string) => {
       client.sendClientMessage(type)
     },
