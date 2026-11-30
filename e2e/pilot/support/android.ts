@@ -175,7 +175,7 @@ const FGS_MICROPHONE = 0x80
 export function phoneState(): PhoneState {
   const services = shell('dumpsys', 'activity', 'services', APP_ID)
   const record = services.split('ServiceRecord{').find((block) => block.includes('CallService')) ?? ''
-  const type = Number(/foregroundServiceType=0x([0-9a-f]+)/i.exec(record)?.[1] ?? '0')
+  const type = Number.parseInt(/\btypes=0x([0-9a-f]+)/i.exec(record)?.[1] ?? '0', 16)
   const notices = shell('dumpsys', 'notification', '--noredact')
   const notice = notices.split('NotificationRecord(').find((block) => block.includes('Call with the EA'))
   const text = notice === undefined ? null : (/android\.text=String \(([^)]*)\)/.exec(notice)?.[1] ?? '')

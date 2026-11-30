@@ -87,6 +87,12 @@ async function startPhoneCall(stack: Stack, origin: string, name: string): Promi
     }
   }
   await expect.poll(() => timeline.samples().at(-1)?.status, { timeout: 60_000 }).toBe('Listening')
+  await delay(2000)
+  if (!phoneState().service) {
+    // Only a verified Trusted Web Activity lets the page do this; over http Chrome opens a Custom Tab.
+    shell('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'seti-call://hold')
+    timeline.mark('rig-held-call')
+  }
   return { stack, origin, browser, page, timeline, mic, say, state }
 }
 

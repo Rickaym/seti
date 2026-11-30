@@ -98,14 +98,26 @@ The Android scenarios run the real debug build of the app and Chrome on an emula
    checkout's UI built. `SETI_PILOT_APK` names another APK.
 
 The rig forwards the private Seti to the emulator's own `localhost` with `adb reverse`, so the
-origin is `http://localhost:<port>`, which Chrome treats as secure. Chrome runs with
-`--disable-digital-asset-link-verification-for-url=<origin>` (set as the debug app, so it reads
-its command-line file), so the app opens Seti as a verified Trusted Web Activity without HTTPS.
-The rig pairs the app with a pairing link, signs Chrome in with the local token over its DevTools
-socket, and taps through the app with UI Automator. The emulator's microphone is fed through its
-gRPC `injectAudio` (`ea/pilot/emu_audio.py`), and its speaker is recorded with `streamAudio`.
-System state comes from `dumpsys activity services`, `dumpsys notification`, `dumpsys audio` and
-`appops`.
+origin is `http://localhost:<port>`, and the EA's answer names `10.0.2.2`, the emulator's alias for
+this host, so WebRTC runs over the emulator's UDP to the EA. The rig pairs the app with a pairing
+link, accepts Chrome's microphone prompt, signs Chrome in with the local token over its DevTools
+socket, and taps through the app with UI Automator. Chrome runs as the debug app with
+`--disable-fre`. The emulator's speaker is recorded with gRPC `streamAudio`, and system state
+comes from `dumpsys activity services`, `dumpsys notification`, `dumpsys audio` and `appops`.
+
+Two parts are not yet faithful on an emulator:
+
+- Chrome opens a Trusted Web Activity only for an HTTPS origin that Digital Asset Links verify, so
+  over `http://localhost` it falls back to a Custom Tab: the page has no notification permission
+  of the app and does not ask the app to hold the call. The rig then opens the app's call holder
+  itself (`seti-call://hold`, marked `rig-held-call` in the timeline), as the page does in a
+  verified TWA, so the microphone service and its notice are still tested. A faithful TWA needs an
+  HTTPS origin the app trusts: a debug build that trusts user certificates and a test CA installed
+  on the emulator, or a real HTTPS host.
+- The emulator's microphone carries exact zeros: its audio needs a host audio backend, and
+  `injectAudio` (`ea/pilot/emu_audio.py`) delivers nothing without one here. Checks of what the EA
+  heard fail for that reason; the EA's per-second audio counters and `dumpsys audio` (whether
+  Chrome's recording is `silenced`) still show whether capture and transport go on.
 
 | Scenario               | What it checks                                                         |
 | ---------------------- | ---------------------------------------------------------------------- |
