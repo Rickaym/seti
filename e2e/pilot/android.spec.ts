@@ -83,7 +83,10 @@ async function startPhoneCall(stack: Stack, origin: string, name: string): Promi
     timeline.mark('phone', { label, ...seen })
     return { t: Date.now(), source: 'rig' as const, kind: 'phone', label, ...seen }
   }
-  await page.getByRole('main').getByRole('button', { name: 'Call', exact: true }).click({ timeout: 60_000 })
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Call', exact: true })
+    .click({ timeout: 60_000, noWaitAfter: true })
   timeline.mark('call-pressed')
   for (const prompt of ['site', 'app']) {
     if (await tapText(/^(Allow|While using the app)$/, 8000)) {
