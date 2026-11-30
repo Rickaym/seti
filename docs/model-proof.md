@@ -42,21 +42,29 @@ runtime version.
 
 ## Running it
 
-`pnpm prove [--runtime claude|codex|gemini] [--model <id>] [--feature <id>] [--budget <usd>]
-[--root <dir>] [--port <n>] [--keep] [--wait-key]` (comma-separated models and features) starts a private Seti with its own port, data
-folder and database (under `SETI_PROVE_ROOT`, default the system temporary folder), with the real
-runtime programs, and removes it at the end unless `--root` names a folder to keep. Claude Code
-uses the host's Claude Code login. Codex and Gemini need a key connection in the private Seti,
-which only you add:
+`pnpm prove [--runtime claude|codex|gemini] [--model <ids>] [--feature <ids>] [--budget <usd>]
+[--key-from-credential <name>:<path>] [--key-env-file <path>]` (comma-separated models and
+features) starts a private Seti with its own port, data folder and database, with the real runtime
+programs. Its folder sits under `SETI_PROVE_ROOT` (default the system temporary folder), which must
+be short: an agent's proxy socket path below it has to fit in 107 characters. At the end the run
+drops the database, removes the folder through Seti's own guarded removal, and prints that it is
+gone and how many key-shaped strings the private Seti's log held.
 
-1. `pnpm prove --runtime gemini --root ~/seti-prove --port 3107 --wait-key`
-2. Open `http://127.0.0.1:3107` (through `ssh -L 3107:127.0.0.1:3107` from another machine), sign
-   in with the token in `~/seti-prove/credentials/local-token-user`, and add the key in Settings,
-   Connections, in the default credential, as in [setup](setup.md#gemini-agents) or
-   [Codex](setup.md#codex-agents). The run goes on once the runtime reads Ready.
-3. Later runs with the same `--root` reuse that connection.
+Claude Code uses the host's Claude Code login. Codex and Gemini need a key, which the private Seti
+reads from a file itself and stores as the runtime's connection in its own database; the runner
+passes only the path, and nothing prints, logs or copies the value:
+
+- `--key-from-credential openai-api-key:~/.seti/credentials/openai-api-key` takes the key Seti's
+  service already loads as a credential (`gemini-api-key:<path>` for Gemini).
+- `--key-env-file ~/.config/seti-prove.env` takes `OPENAI_API_KEY=` and `GEMINI_API_KEY=` lines
+  from a file only its owner can read (mode 600).
+
+A run handed a key never keeps its folder. As a fallback, `--root <dir> --port <n> --wait-key`
+keeps a private Seti and waits while you sign in with the token in `<dir>/credentials/local-token-user`
+and add the key in Settings, Connections; later runs with the same `--root` reuse it.
 
 Each feature has a short timeout and stops an agent that makes more than eight tool calls in one
-turn. One model runs at a time, and the run stops once the agents' reported cost passes the budget
-(default 5 USD). Each row records pass, fail or skip with the reason, the date and the runtime's
-version.
+turn; a model that loops, or that the key cannot use, has its remaining features skipped with the
+reason. One model runs at a time, and the run stops once the agents' reported cost passes the
+budget (default 5 USD) or the provider reports a usage limit. Each row records pass, fail, skip or
+not applicable with the reason, the date and the runtime's version.

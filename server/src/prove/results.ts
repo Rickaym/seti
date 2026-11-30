@@ -6,6 +6,9 @@ const REASON_MAX = 300
 /** Strings shaped like provider keys, which no row may carry. */
 const KEY_SHAPE = /\b(sk-[\w-]{8,}|AIza[\w-]{20,})/g
 
+/** How many strings shaped like provider keys a text holds. */
+export const keyShapes = (text: string): number => text.match(KEY_SHAPE)?.length ?? 0
+
 /** A reason fit for a tracked file: one line, short, with anything key-shaped masked. */
 export function cleanReason(text: string): string {
   const line = text.replace(/\s+/g, ' ').trim().replace(KEY_SHAPE, '[key]')

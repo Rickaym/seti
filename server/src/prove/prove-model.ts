@@ -1,5 +1,5 @@
 import type { AgentCapabilities, ProofFeature, ProofRow, RuntimesStatus, StoredRuntime, Task } from '@seti/shared'
-import { ProofFailure, UsageLimit, type Api } from './api.js'
+import { Looped, NoAccess, ProofFailure, UsageLimit, type Api } from './api.js'
 import type { Echo } from './echo.js'
 import { allow, chat, deny, edit, noAsk, question } from './features-basic.js'
 import { connection, continueOn, restart, setiTool, stopResume, update, usage } from './features-platform.js'
@@ -88,10 +88,18 @@ async function attempt(run: Run, feature: ProofFeature, budget: Budget): Promise
 }
 
 const kindOf = (e: unknown): 'skip' | 'na' | null => {
-  if (e instanceof ProofSkip) {
+  if (e instanceof ProofSkip || e instanceof NoAccess) {
     return 'skip'
   }
   return e instanceof ProofNotApplicable ? 'na' : null
+}
+
+/** Why the rest of a model's features do not run after `error`: a loop, or a key without access. */
+function modelStop(error: unknown, feature: ProofFeature): string | null {
+  if (error instanceof Looped) {
+    return `the model looped in ${feature}, so its run stopped`
+  }
+  return error instanceof NoAccess ? error.message : null
 }
 
 /** Runs each planned feature for one model and returns a row for each. */
@@ -107,8 +115,10 @@ export async function proveModel(client: Api, plan: ModelPlan, echo: Echo, budge
   }
   const run: Run = { api: client, ...plan, other: otherRuntime(plan), echo, started: [] }
   const rows: ProofRow[] = []
+  let halted: string | null = null
   for (const feature of plan.features) {
-    const error = await attempt(run, feature, budget)
+    const error = halted === null ? await attempt(run, feature, budget) : new ProofSkip(halted)
+    halted ??= modelStop(error, feature)
     const { outcome, reason } = outcomeOf(error, kindOf)
     process.stdout.write(`${plan.runtime} ${plan.model} ${feature}: ${outcome} ${reason}\n`)
     rows.push({ ...base, feature, outcome, reason })
