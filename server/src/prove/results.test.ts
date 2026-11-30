@@ -40,6 +40,7 @@ describe('proof results', () => {
     expect(reason).toContain('[key]')
     expect(reason).not.toMatch(/[\n\t]/)
     expect(reason.length).toBeLessThanOrEqual(300)
+    expect(cleanReason('I can\u2019t run \u201csleep\u201d \u2014 ok')).toBe('I can\'t run "sleep" ? ok')
   })
 
   it('never lets a skip hide a pass on the same version', () => {

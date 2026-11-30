@@ -1,6 +1,7 @@
 import { CODEX_MODELS, GEMINI_MODELS, type RuntimesStatus, type StoredRuntime } from '@seti/shared'
 import { waitFor, type Api } from './api.js'
 import type { Instance } from './instance.js'
+import { KEY_TARGETS, PROVIDER_KEYS, type KeySource } from './keys.js'
 
 const INSTALL_MS = 300_000
 const KEY_MS = 900_000
@@ -27,6 +28,19 @@ export const waitForKey = (instance: Instance): KeyWait => ({
     )
   },
 })
+
+/** How long the private Seti may take to store a key it was handed. */
+const STORE_MS = 120_000
+
+/** A wait for the key the private Seti stores itself, when the run handed it one for `runtime`. */
+export function keyedWait(keys: readonly KeySource[], runtime: StoredRuntime): KeyWait | null {
+  const handed = keys.some(
+    (source) =>
+      source.from === 'env-file' ||
+      PROVIDER_KEYS.some((key) => key === source.key && KEY_TARGETS[key].runtime === runtime),
+  )
+  return handed ? { ms: STORE_MS, tell: () => undefined } : null
+}
 
 const KEYED_MODELS: Partial<Record<StoredRuntime, readonly string[]>> = { codex: CODEX_MODELS, gemini: GEMINI_MODELS }
 
@@ -76,7 +90,7 @@ export async function keyState(client: Api, runtime: StoredRuntime, wait: KeyWai
     state = await waitFor(`a ${runtime} key`, wait.ms, async () => {
       const now = (await client.get<RuntimesStatus>('/api/runtimes'))[runtime]
       return now.state === 'no_key' ? null : now
-    })
+    }).catch(() => state)
   }
   if (state.state === 'ready') {
     return { ready: true, reason: null, models }

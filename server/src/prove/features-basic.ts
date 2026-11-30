@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { PermissionRequest, Question } from '@seti/shared'
 import { waitFor } from './api.js'
 import { codeWord, must, replied, say, startAgent, TURN_MS, type Run } from './run.js'
-import { nextTurn, task, turnCount } from './transcript.js'
+import { nextTurn, stopLoop, task, transcript, turnCount } from './transcript.js'
 
 export async function chat(run: Run): Promise<void> {
   const word = codeWord('ZEBRA')
@@ -28,16 +28,16 @@ export async function edit(run: Run): Promise<void> {
   must(fs.readFileSync(file, 'utf8').includes(word), 'proof.txt does not hold the word')
 }
 
-/** Starts an agent whose `echo` an Ask rule holds, and answers the request it raises. */
-async function heldEcho(run: Run, decision: 'allow' | 'deny', title: string) {
-  const word = codeWord(decision === 'allow' ? 'ALLOW' : 'DENY')
+/** Starts an agent whose `touch` of a file an Ask rule holds; resolves with its held request. */
+export async function heldEchoAgent(run: Run, word: string, title: string) {
   const rule = await run.api.send<{ id: string }>('POST', '/api/permissions/rules', {
     behavior: 'ask',
-    rule: `Bash(echo ${word})`,
+    rule: `Bash(touch ${word}.txt)`,
   })
+  const unrule = async () => run.api.send('DELETE', `/api/permissions/rules/${rule.id}`)
   try {
     const agent = await run.api.send<{ id: string }>('POST', '/api/tasks/start', {
-      prompt: `Run the shell command \`echo ${word}\` and reply with its output. If it is not allowed, say so and stop.`,
+      prompt: `Run the shell command \`touch ${word}.txt\`, then reply with the word ${word}. If it is not allowed, say so and stop.`,
       title,
       runtime: run.runtime,
       model: run.model,
@@ -47,11 +47,23 @@ async function heldEcho(run: Run, decision: 'allow' | 'deny', title: string) {
       const open = await run.api.get<PermissionRequest[]>(`/api/tasks/${agent.id}/permission-requests`)
       return open.find((each) => each.state === 'pending')
     })
+    return { id: agent.id, request, unrule }
+  } catch (e) {
+    await unrule()
+    throw e
+  }
+}
+
+/** Answers the held `touch` of a new agent and waits for its turn to end. */
+async function heldEcho(run: Run, decision: 'allow' | 'deny', title: string) {
+  const word = codeWord(decision === 'allow' ? 'ALLOW' : 'DENY')
+  const { id, request, unrule } = await heldEchoAgent(run, word, title)
+  try {
     const note = decision === 'deny' && run.caps.call_edits ? { message: 'Not now.' } : {}
-    await run.api.send('POST', `/api/tasks/${agent.id}/permission-requests/${request.id}`, { decision, ...note })
-    return { word, turn: await nextTurn(run.api, agent.id, 0, TURN_MS) }
+    await run.api.send('POST', `/api/tasks/${id}/permission-requests/${request.id}`, { decision, ...note })
+    return { word, turn: await nextTurn(run.api, id, 0, TURN_MS) }
   } finally {
-    await run.api.send('DELETE', `/api/permissions/rules/${rule.id}`)
+    await unrule()
   }
 }
 
@@ -105,6 +117,7 @@ export async function question(run: Run): Promise<void> {
   })
   run.started.push(agent.id)
   const asked = await waitFor('a question', TURN_MS, async () => {
+    await stopLoop(run.api, agent.id, (await transcript(run.api, agent.id)).events)
     const open = await run.api.get<Question[]>(`/api/questions?task_id=${agent.id}`)
     return open.find((each) => each.options.some((option) => option.label === 'Red'))
   })
