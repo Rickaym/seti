@@ -287,8 +287,8 @@ const ASKING =
   'step that is reversible and inside the request, and name any other as a suggestion. If you ' +
   'recommend an option, put it first and end its label with (Recommended); Seti picks it for the ' +
   'user to confirm. To ask the ' +
-  'user for a secret, token or password, use ask_secret; never ask for one in your reply or with ' +
-  'ask_question.'
+  'user for a secret, token or password, or a new value of one the service refuses, use ask_secret; ' +
+  'never ask for one in your reply or with ask_question.'
 
 /** Tells every agent when a question is worth asking, and to ask it through ask_question. */
 export const questionsContext = (): string => ASKING

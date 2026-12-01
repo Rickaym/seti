@@ -1091,7 +1091,7 @@ interrupted only for that.
   pass credential redaction.
 - SEC-10: A free-text user answer that looks like a credential MUST be refused (422), with nothing
   in its batch stored.
-- SEC-11: Any agent MAY call `ask_secret {name, purpose, hosts}`. Only the user sends the value,
+- SEC-11: Any agent MAY call `ask_secret {name, purpose, hosts, reason?}`. Only the user sends the value,
   alone, on its own route. Sandboxed, it is sealed as a connection for those hosts in the agent's
   credential; unsandboxed, it is a 0600 file in the agent's workspace that no view, handoff, share
   or archive serves. The call returns where it went, never the value. A sandboxed agent's running
@@ -1099,6 +1099,19 @@ interrupted only for that.
   go on in the same turn; with none running, its next turn takes it. The question expires when
   its call is cancelled, its session closes or the control room restarts; later values are kept
   nowhere.
+- SEC-20: A sandboxed agent whose credential already has the variable MAY ask for a new value by
+  adding `reason` (1 to 200 characters) to `ask_secret`. Without one, the call is refused with how
+  to ask. A connection that mints its own tokens is refused. At most one such ask per variable and
+  agent is open, and one the user dismissed refuses the same ask for an hour (the `chg_hourly`
+  window). Every answer to the agent MUST read the same whether the connection holds a value or
+  none. The user's card for a connection that holds a value names the agent and the variable,
+  shows the reason (one line, More for the rest), the connection's hosts, how many other agents
+  use it, the value field at once, Save and Deny; one holding none shows the first-ask card.
+  Agents' own request listings never say which. The card and Save both resolve the connection in
+  the asking agent's credential; Save is refused (409) once that credential no longer has it.
+  Save replaces the connection's value for every agent using it, audited as `system.secret_set`
+  with the asking agent and without the value, and the call goes on in the same turn (SEC-11). It keeps the Secret value label (CHG-15); the reason
+  line and the EA's list say it asks for a new value, with the agent's reason.
 - SEC-14: Webhook secrets and tokens are sealed. Only the user pastes one an app issued, or reveals
   one the control room made, once.
 - SEC-15: A credential MAY hold an access set: on or off per SSH host, cloud access, MCP server,

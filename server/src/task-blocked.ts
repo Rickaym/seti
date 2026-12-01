@@ -40,8 +40,18 @@ function questionLine(open: readonly Question[]): string | null {
     return null
   }
   const count = open.length === 1 ? 'Asks a question' : `Asks ${String(open.length)} questions`
-  const what = first.kind === 'secret' ? `the secret ${first.header}, ${first.prompt}` : first.prompt
-  return clip(`${count}: ${what.replace(/\s+/g, ' ')}`, LINE_CHARS)
+  return clip(`${count}: ${questionWhat(first).replace(/\s+/g, ' ')}`, LINE_CHARS)
+}
+
+/** What a question asks in a few words: a secret by its name, and a new value with the reason. */
+function questionWhat(question: Question): string {
+  if (question.kind !== 'secret') {
+    return question.prompt
+  }
+  const again = question.secret?.reason
+  return again === undefined
+    ? `the secret ${question.header}, ${question.prompt}`
+    : `a new value of the secret ${question.header}, ${again}`
 }
 
 /** The reason line of the oldest change the agent asked for, with how many more wait. */

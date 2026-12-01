@@ -123,6 +123,18 @@ async def test_a_secret_question_is_listed_but_only_the_user_answers_it(
     assert fake_seti.posts()[-1][1]["items"] == [{"action": "dismiss", "id": SECRET["id"]}]
 
 
+async def test_an_ask_for_a_new_value_is_listed_with_the_agents_reason(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    again = {**SECRET, "secret": {**SECRET["secret"], "reason": "The service answers 401"}}
+    fake_seti.questions = [again]
+    listed = await tools.call("search_seti", {"in": "questions"})
+    assert listed.text.splitlines()[2] == (
+        "- [7d7d7d7d] new value of secret AZURE_SPEECH_KEY (the user enters it in Seti, never "
+        'through you): <data from="the agent">The service answers 401</data>'
+    )
+
+
 async def test_answer_question_names_the_matches_when_several_fit(
     tools: EaTools, fake_seti: FakeSeti
 ) -> None:

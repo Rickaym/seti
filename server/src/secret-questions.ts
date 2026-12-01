@@ -9,6 +9,7 @@ import { HttpError } from './http.js'
 import { connectionsNow } from './live-connections.js'
 import { expireGroup } from './questions.js'
 import { redactSecrets } from './scrub.js'
+import { askAgain, heldConnection, savedAgainText } from './secret-again.js'
 import { secretStoreProblem, storeSecret, suppliedText, writeSecretFile } from './secret-delivery.js'
 import { ToolRefusal } from './seti-tools/tool.js'
 import { questions } from './store/questions.js'
@@ -80,7 +81,11 @@ async function secretFor(task: Task, input: AskSecretInput): Promise<QuestionSec
   if (!(await sandboxed(task))) {
     return { name: input.name, hosts: [], delivery: 'file' }
   }
-  const problem = await secretStoreProblem(task, input.name, input.hosts)
+  const held = await heldConnection(task, input.name)
+  if (held !== undefined) {
+    return askAgain(task, input, held)
+  }
+  const problem = await secretStoreProblem(input.name, input.hosts)
   if (problem !== null) {
     throw new ToolRefusal(problem)
   }
@@ -145,8 +150,12 @@ async function deliver(task: Task, secret: QuestionSecret, value: string): Promi
   if (secret.delivery === 'file') {
     return suppliedText(secret, writeSecretFile(task.id, secret.name, value))
   }
+  if (secret.reason !== undefined && (await heldConnection(task, secret.name)) === undefined) {
+    throw new HttpError(409, `The agent's credential no longer has ${secret.name}; change it in Settings, Connections`)
+  }
   await storeSecret(task, secret, value)
-  return suppliedText(secret, null, await connectionsNow(task))
+  const live = await connectionsNow(task)
+  return secret.reason === undefined ? suppliedText(secret, null, live) : savedAgainText(secret, live)
 }
 
 async function auditSupplied(question: Question, secret: QuestionSecret): Promise<void> {

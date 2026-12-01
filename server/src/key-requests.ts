@@ -62,7 +62,7 @@ export async function placeKeyRequest(task: Task, change: KeyChange, value?: str
     await updateConnection(existing.id, { name: existing.name, kind, env, hosts, header, mint, body })
   }
   if (value !== undefined) {
-    await setConnectionValue(target.id, 'value', value)
+    await setConnectionValue(target.id, 'value', value, { task_id: task.id, title: task.title })
   }
   const carriers = (await connectionRows.profilesOf(target.id)).map((profile) => profile.id)
   await setConnectionProfiles(target.id, [...carriers, task.profile_id])
