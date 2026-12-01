@@ -1,13 +1,12 @@
 import {
   DEFAULT_RUNTIME,
-  permissionRequestsSchema,
   type AnswerPermissionInput,
   type PermissionDecision,
   type PermissionRequest,
 } from '@seti/shared'
 import { Check, CheckCheck, Hand, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
-import { apiGetValid, errorText } from '@/api'
+import { useId, useRef, useState } from 'react'
+import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -260,47 +259,4 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
       </div>
     </section>
   )
-}
-
-/**
- * The tool calls the agent waits on, read while the agent is blocked and again each time the
- * stream reports a request was made, answered or dropped.
- */
-export function PermissionRequests({
-  taskId,
-  blocked,
-  version,
-}: {
-  taskId: string
-  /** The agent's reason line; null means nothing waits, so nothing is read. */
-  blocked: string | null
-  version: number
-}) {
-  const [pending, setPending] = useState<readonly PermissionRequest[]>([])
-
-  useEffect(() => {
-    if (blocked === null) {
-      return undefined
-    }
-    const controller = new AbortController()
-    apiGetValid(`/tasks/${taskId}/permission-requests`, permissionRequestsSchema, controller.signal)
-      .then((requests) => {
-        setPending(requests.filter((request) => request.state === 'pending'))
-      })
-      .catch(() => undefined)
-    return () => {
-      controller.abort()
-    }
-  }, [taskId, blocked, version])
-
-  return (blocked === null ? [] : pending).map((request) => (
-    <PermissionCard
-      key={request.id}
-      request={request}
-      className="mt-3"
-      onAnswered={() => {
-        setPending((prev) => prev.filter((other) => other.id !== request.id))
-      }}
-    />
-  ))
 }
