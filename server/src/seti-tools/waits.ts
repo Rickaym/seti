@@ -5,6 +5,7 @@ import { done, notSelf, setiTool } from './tool.js'
 
 const awaitAgent = setiTool({
   name: 'await_agent',
+  alwaysLoad: true,
   description:
     "Hear back when another agent's current turn ends, or its next one while it is idle: Seti sends you " +
     'an update with its name, how the turn ended and its final message, as it does for PR updates. It ' +

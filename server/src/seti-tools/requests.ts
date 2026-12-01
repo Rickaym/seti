@@ -63,6 +63,7 @@ const requestChange = setiTool({
 
 const askSecretTool = setiTool({
   name: 'ask_secret',
+  alwaysLoad: true,
   description:
     'Ask the user for a secret, token or password you need, such as an API key. The call waits until the ' +
     'user enters it in Seti or dismisses it. The value never reaches you or your transcript: outside the ' +
@@ -81,6 +82,7 @@ const askSecretTool = setiTool({
 
 const askQuestionTool = setiTool({
   name: QUESTION_TOOL,
+  alwaysLoad: true,
   description:
     'Ask the user one to four questions when you need a decision or a fact from them before you can go on. ' +
     'Each question has a short header, the question, two to four options with a label and an optional ' +
