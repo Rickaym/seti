@@ -5,7 +5,8 @@ import { archiveSenders, askedFor, deploySend, sendCard, SLACK_SEND } from './su
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 
-test.afterEach(async ({ request }) => {
+test.afterEach(async ({ page, request }) => {
+  await page.goto('about:blank')
   await archiveSenders(request)
 })
 

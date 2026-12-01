@@ -572,13 +572,13 @@ interrupted only for that.
   compact menu past that, and a single question without options gets a one-line answer field
   with Send (Enter sends) beside Open. Every other request is serious and gets only Open: a
   change request, a secret, a plan approval or a permission mode change, a call a review rule
-  holds, and a call Seti marked with a `caution` when it asked: a write outside the user's
-  organisations (the push check), a path outside the agent's directories, or a call one of the
-  user's Ask rules holds, or a write to a code host on a line Seti could not put in plain words
+  holds without whole plain words (PERM-21), and a call Seti marked with a `caution` when it
+  asked: a write outside the user's organisations (the push check), a path outside the agent's
+  directories, or a call one of the user's Ask rules holds (PERM-21 again), or a write to a code host on a line Seti could not put in plain words
   (`write`). A call with plain words (PERM-19) gets Yes and No (Allow once and Deny) when Seti
   marked them quick, a write outside the user's organisations included, and only Open when it did
-  not; a path outside the agent's directories, an Ask rule or a review rule still makes it
-  serious. A question that wants several picks or comes with other questions is
+  not; a path outside the agent's directories still makes it serious, and an Ask rule or a review
+  rule holds it to PERM-21. A question that wants several picks or comes with other questions is
   serious too, and a secret is never typed into a notification. A serious notification is not
   styled as an error. The summary wraps to two lines before its middle is cut, so a command's
   start and end both show.
@@ -972,13 +972,23 @@ interrupted only for that.
   channel, attached files, mentions, a name last seen long ago and removed hidden characters. A
   send is `quick` only to a channel or person Seti knows by name with none of those; an upload,
   a file, a voice message, a WhatsApp number or group Seti has no name for or an unknown channel
-  gets only Open, and a review rule (PERM-1) still makes the notification serious. A notification
+  gets only Open, and a review rule (PERM-1) holds the notification to PERM-21. A notification
   never offers Always for a send, only its card does, beside the rule it adds; and when it cuts a
   long message short, Send stays disabled ("Read the whole message first") until More opens the
   whole message, which then stays open. The tool and its arguments stay
   one tap away under Details, and the card's Edit still changes the fields before the send.
   Why: half of all asks are Slack sends, and the owner reads where a message goes and what it
   says, not the tool's name and its JSON.
+- PERM-21: A call a review rule or one of the user's Ask rules holds MAY take its answers on the
+  notification only when its `plain` words state the whole call and Seti marked them `quick`: a
+  command worded in full (PERM-19) or a send whose destination is named and whose whole message
+  shows (PERM-20), with Send disabled until a message the notification cut short is opened.
+  Every standing reason for Open stays: a broadcast, an attachment or upload, a forced push, an
+  admin or draft merge, checks failing, running or unknown, an unnamed destination, a path
+  outside the agent's directories, a mode change. Such a notification never offers Always. A
+  held call without whole words gets only Open, and its card is unchanged.
+  Why: a review asks that the user read the call before it happens, which a notification
+  satisfies by showing all of it; nothing partial is ever answerable from a notification.
 
 ### 7.5 Guards
 

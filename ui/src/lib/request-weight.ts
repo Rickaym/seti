@@ -34,15 +34,23 @@ const SERIOUS: QuickAnswers = { weight: 'serious' }
 const MODE_TOOLS = new Set(['ExitPlanMode', 'EnterPlanMode'])
 
 /**
+ * Whether the plain words state the whole call and Seti found nothing that wants a careful read,
+ * so the notification shows everything a review or Ask rule wants the user to see.
+ */
+const wholeAndQuick = (plain: PermissionRequest['plain']) => plain?.quick === true
+
+/**
  * A request Seti put in plain words takes Yes and No when Seti found it quick, even a write
  * outward; one it did not (a forced push, a merge whose checks fail) gets only Open, as does a
- * write Seti could not put in plain words. A mode change, a review, the user's own Ask rule or a
- * path outside the agent always gets only Open. A send offers Always only on its card.
+ * write Seti could not put in plain words. A review or the user's own Ask rule asks to read the
+ * call first, which a notification satisfies only by showing all of it in plain words, so a
+ * call either holds gets its answers only then, and never Always there. A mode change or a path
+ * outside the agent always gets only Open, and a send offers Always only on its card.
  */
 function permissionAnswers(request: PermissionRequest): QuickAnswers {
   const changesMode = isPlanRequest(request) || MODE_TOOLS.has(request.tool_name)
-  const held = request.caution === 'ask_rule' || request.caution === 'folder'
-  if (changesMode || request.kind === 'review' || held) {
+  const held = request.kind === 'review' || request.caution === 'ask_rule'
+  if (changesMode || request.caution === 'folder' || (held && !wholeAndQuick(request.plain))) {
     return SERIOUS
   }
   const quick = request.plain === null ? request.caution === null : request.plain.quick
@@ -50,7 +58,7 @@ function permissionAnswers(request: PermissionRequest): QuickAnswers {
     return SERIOUS
   }
   const sends = request.plain?.sends === true
-  const always = !sends && (request.kind === 'repeat' || request.suggestions.length > 0)
+  const always = !sends && !held && (request.kind === 'repeat' || request.suggestions.length > 0)
   return { weight: 'light', kind: 'permission', always }
 }
 

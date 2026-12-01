@@ -204,10 +204,16 @@ describe('a call Seti says in plain words', () => {
     expect(quickAnswers(call({ caution: 'write' }))).toEqual({ weight: 'serious' })
   })
 
-  it("gets only Open when the user's Ask rule, a review rule or a path outside holds it", () => {
-    expect(quickAnswers(call({ plain: merge(true), caution: 'ask_rule' }))).toEqual({ weight: 'serious' })
+  it("takes answers without Always under the user's Ask or review rule only when its words are whole", () => {
+    const light = { weight: 'light', kind: 'permission', always: false }
+    expect(quickAnswers(call({ plain: merge(true), caution: 'ask_rule', suggestions: ['Bash(gh:*)'] }))).toEqual(light)
+    expect(quickAnswers(call({ plain: merge(true), kind: 'review' }))).toEqual(light)
+    expect(quickAnswers(call({ plain: merge(false), caution: 'ask_rule' }))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(call({ plain: null, caution: 'ask_rule' }))).toEqual({ weight: 'serious' })
+  })
+
+  it('gets only Open for a path outside the agent, whatever its words', () => {
     expect(quickAnswers(call({ plain: merge(true), caution: 'folder' }))).toEqual({ weight: 'serious' })
-    expect(quickAnswers(call({ plain: merge(true), kind: 'review' }))).toEqual({ weight: 'serious' })
   })
 })
 
@@ -228,15 +234,24 @@ describe('a send or read Seti says in plain words', () => {
     })
   })
 
-  it('a send Seti found quick gets answers without Always, unless a review rule holds it', () => {
-    const held = call({ tool_name: tool, plain: words(true, true), suggestions: [tool] })
-    expect(quickAnswers(held)).toEqual({ weight: 'light', kind: 'permission', always: false })
+  it('a send Seti found quick gets answers without Always, under a review rule too', () => {
+    const plainSend = call({ tool_name: tool, plain: words(true, true), suggestions: [tool] })
+    expect(quickAnswers(plainSend)).toEqual({ weight: 'light', kind: 'permission', always: false })
     expect(quickAnswers(call({ tool_name: tool, plain: words(true, true), kind: 'review' }))).toEqual({
+      weight: 'light',
+      kind: 'permission',
+      always: false,
+    })
+  })
+
+  it('a broadcast, an attachment or an unknown name gets only Open, reviewed or not', () => {
+    expect(quickAnswers(call({ tool_name: tool, plain: words(false, true) }))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(call({ tool_name: tool, plain: words(false, true), kind: 'review' }))).toEqual({
       weight: 'serious',
     })
   })
 
-  it('a broadcast, an attachment or an unknown name gets only Open', () => {
-    expect(quickAnswers(call({ tool_name: tool, plain: words(false, true) }))).toEqual({ weight: 'serious' })
+  it('a review-held call without plain words gets only Open', () => {
+    expect(quickAnswers(call({ tool_name: 'mcp__chat__send_message', kind: 'review' }))).toEqual({ weight: 'serious' })
   })
 })

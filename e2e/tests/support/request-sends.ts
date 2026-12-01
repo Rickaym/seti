@@ -51,3 +51,17 @@ export async function archiveSenders(request: APIRequestContext): Promise<void> 
 export const sendCard = (page: Page) => page.getByRole('main').getByRole('region', { name: /^Permission request for/ })
 
 export const deploySend = { channel_id: SLACK_CHANNEL, message: NOTE }
+
+/** Adds a global rule for the rest of the test; returns what removes it. */
+export async function addRule(
+  request: APIRequestContext,
+  behavior: 'review' | 'ask',
+  rule: string,
+): Promise<() => Promise<void>> {
+  const response = await request.post('/api/permissions/rules', { data: { behavior, rule } })
+  expect(response.ok(), 'POST /api/permissions/rules').toBe(true)
+  const { id } = ((await response.json()) as Envelope<{ id: number }>).data
+  return async () => {
+    expect((await request.delete(`/api/permissions/rules/${String(id)}`)).ok()).toBe(true)
+  }
+}
