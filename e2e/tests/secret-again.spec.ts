@@ -31,7 +31,7 @@ test('an agent asks for a new value of a key it has, and Save lets it go on', as
     await expect(more).toHaveAttribute('aria-expanded', 'false')
     await more.click()
     await expect(card.getByText(AGAIN_REASON)).toBeVisible()
-    const field = card.getByLabel(`Value of ${env}`)
+    const field = card.getByRole('textbox', { name: `Value of ${env}` })
     await expect(field).toHaveAttribute('type', 'password')
     const save = card.getByRole('button', { name: 'Save', exact: true })
     await expect(save).toBeDisabled()

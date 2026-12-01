@@ -24,7 +24,7 @@ test('on a phone the user saves a new value an agent asked for, and the agent go
     await expectTouchTarget(card.getByRole('button', { name: 'More' }), 'More')
 
     const value = fixtureValue()
-    await card.getByLabel(`Value of ${env}`).fill(value)
+    await card.getByRole('textbox', { name: `Value of ${env}` }).fill(value)
     await save.tap()
     await expect(card).toHaveCount(0)
     await expectSavedAndKeptOut(page, request, asker, value)

@@ -29,7 +29,7 @@ function ReasonLine({ reason }: { reason: string }) {
   const [open, setOpen] = useState(false)
   const long = reason.length > REASON_LINE
   return (
-    <div className="flex items-start gap-1.5">
+    <div className="flex items-center gap-1.5">
       <p className={open || !long ? 'min-w-0 flex-1 text-sm break-words' : 'min-w-0 flex-1 truncate text-sm'}>
         {reason}
       </p>
@@ -64,10 +64,9 @@ export function ReplaceSecretField({ question, value, onValue, onDeny, onSave }:
   const others = othersText(replaces.others, replaces.connection)
   return (
     <section aria-labelledby={heading} data-question-id={question.id} className="space-y-2 py-3">
-      <h3 id={heading} className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
-        <KeyRound aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="break-words">{question.task_title} asks for a new value of</span>
-        <span className="font-mono break-all">{name}</span>
+      <h3 id={heading} className="text-sm font-semibold break-words">
+        <KeyRound aria-hidden className="mr-1.5 inline size-3.5 align-[-2px] text-muted-foreground" />
+        {question.task_title} asks for a new value of <span className="font-mono break-all">{name}</span>
       </h3>
       {reason !== undefined && <ReasonLine reason={reason} />}
       <p className="text-xs text-muted-foreground">Seti adds it only on {hosts.join(', ')}; the agent never sees it.</p>
