@@ -85,7 +85,8 @@
       "simple-git-hooks"
     ],
     "overrides": {
-      "@modelcontextprotocol/sdk": ">=1.31.0"
+      "@modelcontextprotocol/sdk": ">=1.31.0",
+      "cross-spawn": "^7.1.2"
     },
     "auditConfig": {
       "ignoreGhsas": [
