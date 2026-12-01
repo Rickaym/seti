@@ -256,6 +256,16 @@ const sharing = settingsSection({
   security: 'all',
 })
 
+const publicAddresses = settingsSection({
+  page: 'sharing',
+  description: 'Hostnames of their own that serve share links and webhooks',
+  schema: documented(
+    { share: z.string().nullable(), hooks: z.string().nullable() },
+    { share: 'The https origin share links use, or null', hooks: 'The https origin webhooks arrive on, or null' },
+  ),
+  security: 'all',
+})
+
 /** The Capabilities and Security groups. */
 export const SECURITY_SECTIONS = {
   'capabilities.mcp_servers': mcpServers,
@@ -267,4 +277,5 @@ export const SECURITY_SECTIONS = {
   'security.credentials': credentials,
   'security.ssh': ssh,
   'security.sharing': sharing,
+  'security.public_addresses': publicAddresses,
 } as const

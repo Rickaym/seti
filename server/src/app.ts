@@ -59,6 +59,7 @@ import { PAIR_PAGE } from './pair-page.js'
 import { watchPermissionTimeouts } from './permission-timeout.js'
 import { prDiscovery } from './pr-discovery.js'
 import { stoppedPreface } from './process-stop.js'
+import { knownPublicHosts, surfaceHost } from './public-addresses.js'
 import { questionsContext } from './questions.js'
 import { noteTurnFinished } from './restart-resume.js'
 import { settleLeftoversOnTurnStart } from './restart-waits.js'
@@ -103,6 +104,7 @@ import { permissionRoutes, taskPermissionRoutes } from './routes/permissions.js'
 import { pluginRoutes } from './routes/plugins.js'
 import { taskProcessRoutes } from './routes/processes.js'
 import { prRoutes } from './routes/prs.js'
+import { publicAddressRoutes } from './routes/public-addresses.js'
 import { questionRoutes } from './routes/questions.js'
 import { repoRoutes } from './routes/repos.js'
 import { requestRoutes } from './routes/requests.js'
@@ -255,13 +257,13 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
     e instanceof HttpError ? fail(c, e.status, e.message) : fail(c, 500, 'Server error', e.message),
   )
   app.use('*', logServerErrors)
-  app.use('*', securityHeaders(access.access))
+  app.use('*', securityHeaders(access.access, knownPublicHosts))
   onProofRefused(auditRefusedProof)
   onAccessChanged(async (taskId, line) => noteSetting(taskId, 'access', line))
-  app.use('*', accessGuard({ ...access, local }))
+  app.use('*', accessGuard({ ...access, local, surface: access.surface ?? surfaceHost }))
   app.route('/hooks', hookRoutes)
   app.use('*', subdomainProxy)
-  const publicShares = publicShareHandler(access.access)
+  const publicShares = publicShareHandler()
   app.all('/share', publicShares)
   app.all('/share/*', publicShares)
   app.use('/api/*', localOnly)
@@ -309,6 +311,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/trash', trashRoutes)
   app.route('/api/tasks', taskShareRoutes(access.access))
   app.route('/api/shares', shareRoutes(access.access))
+  app.route('/api/public-addresses', publicAddressRoutes(access.access))
   app.route('/api/terminals', terminalRoutes)
   app.route('/api/team', teamRoutes)
   app.route('/api/files', workspaceFileRoutes)

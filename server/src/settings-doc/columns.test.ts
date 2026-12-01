@@ -65,6 +65,8 @@ const COLUMNS: Record<string, string | { state: string }> = {
   'sandbox_policy.allowed_domains': 'security.sandbox.allowed_domains',
   'sandbox_policy.hidden_paths': 'security.sandbox.hidden_paths',
   'share_settings.enabled': 'security.sharing.enabled',
+  'public_address.surface': 'security.public_addresses',
+  'public_address.origin': 'security.public_addresses',
   'auth_settings.enforced': 'security.sign_in.require_passkey',
   'auth_settings.user_handle': state('the WebAuthn user handle, made once'),
   'mcp_server_default.name': 'capabilities.mcp_servers.defaults',
@@ -91,7 +93,7 @@ describe('settings tables and the settings document', () => {
   it('give every column of every settings table a path or a reason', async () => {
     const rows = await sql<{ table_name: string; column_name: string }[]>`SELECT table_name, column_name
       FROM information_schema.columns WHERE table_schema = current_schema()
-        AND (table_name LIKE '%\\_settings' OR table_name IN ('sandbox_policy', 'mcp_server_default', 'access_default'))
+        AND (table_name LIKE '%\\_settings' OR table_name IN ('sandbox_policy', 'mcp_server_default', 'access_default', 'public_address'))
         AND column_name NOT IN ('id', 'updated_at')`
     const live = rows
       .filter((row) => !RETIRED.includes(row.table_name))

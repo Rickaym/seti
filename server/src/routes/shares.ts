@@ -13,6 +13,7 @@ import { currentPublicHost, currentRequestSource } from '../access.js'
 import type { PublicAccess } from '../config.js'
 import { refuseEa } from '../ea-guard.js'
 import { fail, ok, valid, validJson } from '../http.js'
+import { publicAddresses } from '../public-addresses.js'
 import {
   createShare,
   fileShare,
@@ -40,9 +41,12 @@ const userOnly: MiddlewareHandler = async (c, next) => {
   return undefined
 }
 
-/** Links point at the public host when Seti has one, so a link made on loopback still works. */
-const originOf = (c: Context, access: PublicAccess | null) =>
-  currentPublicHost()?.origin ?? access?.origin ?? `http://${c.req.header('host') ?? 'localhost'}`
+/** Links point at the share address, else the public host, so a link made on loopback still works. */
+const originOf = async (c: Context, access: PublicAccess | null) =>
+  (await publicAddresses()).share ??
+  currentPublicHost()?.origin ??
+  access?.origin ??
+  `http://${c.req.header('host') ?? 'localhost'}`
 
 async function scanRefused<T>(c: Context, work: () => Promise<T>): Promise<T | Response> {
   try {
@@ -68,7 +72,8 @@ export const taskShareRoutes = (access: PublicAccess | null) =>
     })
     .post('/:id/shares', validJson(createShareInput), async (c) => {
       const input = c.req.valid('json')
-      return reply(c, await scanRefused(c, async () => createShare(c.req.param('id'), input, originOf(c, access))))
+      const origin = await originOf(c, access)
+      return reply(c, await scanRefused(c, async () => createShare(c.req.param('id'), input, origin)))
     })
 
 /** Every share, the Sharing switch, and what changes a share, under /api/shares. */
@@ -89,7 +94,7 @@ export const shareRoutes = (access: PublicAccess | null) =>
       )
     })
     .post('/:id/rotate', validJson(emptyShareInput), async (c) =>
-      ok(c, await rotateShare(c.req.param('id'), originOf(c, access))),
+      ok(c, await rotateShare(c.req.param('id'), await originOf(c, access))),
     )
     .put('/:id/link-preview', validJson(shareLinkPreviewInput), async (c) =>
       ok(c, await setShareLinkPreview(c.req.param('id'), c.req.valid('json').link_preview)),

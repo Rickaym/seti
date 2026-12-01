@@ -54,13 +54,14 @@ export const underShare = (path: string): boolean => path === '/share' || path.s
 const PLAIN_HOST = /^[A-Za-z0-9.-]+(?::\d{1,5})?$/
 
 /**
- * The origin a browser loaded a share from: Seti's public origin on its public host, else the
- * loopback host it was asked for. Null for a Host header that is not a plain host.
+ * The origin a browser loaded a share from: the https origin of a public host it came through,
+ * else the loopback host it was asked for. Null for a Host header that is not a plain host.
  */
-export function shareOrigin(host: string, publicAccess: { hostname: string; origin: string } | null): string | null {
+export function shareOrigin(host: string, publicHosts: readonly { hostname: string; origin: string }[]): string | null {
   const hostname = host.replace(/:\d+$/, '').toLowerCase()
-  if (publicAccess !== null && hostname === publicAccess.hostname) {
-    return publicAccess.origin
+  const known = publicHosts.find((publicHost) => publicHost.hostname === hostname)
+  if (known !== undefined) {
+    return known.origin
   }
   return PLAIN_HOST.test(host) ? `http://${host}` : null
 }

@@ -266,18 +266,19 @@ export interface PublicAccess {
 const TEAM_DOMAIN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.cloudflareaccess\.com$/
 const AUD_TAG = /^[A-Za-z0-9]{16,128}$/
 
-function publicHostname(value: string): string {
+/** The lowercase hostname of a bare https origin on a public name; `label` names it in errors. */
+export function publicHostname(value: string, label = 'SETI_PUBLIC_URL'): string {
   if (!URL.canParse(value)) {
-    throw new Error(`SETI_PUBLIC_URL is not a URL: ${value}`)
+    throw new Error(`${label} is not a URL: ${value}`)
   }
   const url = new URL(value)
   const bare = url.pathname === '/' && url.search === '' && url.hash === ''
   if (url.protocol !== 'https:' || url.port !== '' || url.username !== '' || url.password !== '' || !bare) {
-    throw new Error('SETI_PUBLIC_URL must be a bare https origin such as https://seti.example.com')
+    throw new Error(`${label} must be a bare https origin such as https://seti.example.com`)
   }
   const hostname = url.hostname.toLowerCase()
   if (SETI_HOSTNAMES.has(hostname) || hostname.endsWith('.localhost') || !hostname.includes('.')) {
-    throw new Error('SETI_PUBLIC_URL must be a public hostname, not a loopback name')
+    throw new Error(`${label} must be a public hostname, not a loopback name`)
   }
   return hostname
 }

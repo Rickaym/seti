@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono'
 import type { PublicAccess } from './config.js'
+import type { PublicHost } from './public-surface.js'
 import { applyShareHeaders, shareOrigin, underShare } from './share-path.js'
 import { wasProxied } from './subdomain-proxy.js'
 
@@ -34,7 +35,11 @@ function keep(headers: Headers, name: string, value: string) {
 }
 
 /** Headers for every Seti response; a proxied response keeps the upstream's, /share gets its own. */
-export function securityHeaders(access: PublicAccess | null): MiddlewareHandler {
+export function securityHeaders(
+  access: PublicAccess | null,
+  publicHosts: (main: PublicHost | null) => Promise<PublicHost[]> = async (main) =>
+    Promise.resolve(main === null ? [] : [main]),
+): MiddlewareHandler {
   return async (c, next) => {
     const host = c.req.header('host') ?? ''
     const hostname = host.replace(/:\d+$/, '').toLowerCase()
@@ -53,11 +58,12 @@ export function securityHeaders(access: PublicAccess | null): MiddlewareHandler 
     if (c.req.path.startsWith('/api/') && !headers.has('Cache-Control')) {
       headers.set('Cache-Control', 'no-store')
     }
-    if (access !== null && hostname === access.hostname) {
+    const known = await publicHosts(access)
+    if (known.some((publicHost) => publicHost.hostname === hostname)) {
       headers.set('Strict-Transport-Security', HSTS)
     }
     if (underShare(c.req.path)) {
-      applyShareHeaders(headers, c.req.path, shareOrigin(host, access))
+      applyShareHeaders(headers, c.req.path, shareOrigin(host, known))
     }
   }
 }

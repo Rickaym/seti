@@ -87,3 +87,12 @@ export const SHARE_RENDER = `
 ALTER TABLE share RENAME COLUMN live TO render;
 UPDATE share SET render = true WHERE lower(name) ~ '\\.html?$';
 `
+
+/** The public addresses that serve share links and webhooks on hostnames of their own. */
+export const PUBLIC_ADDRESSES = `
+CREATE TABLE public_address (
+  surface TEXT PRIMARY KEY CHECK (surface IN ('share', 'hooks')),
+  origin TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`

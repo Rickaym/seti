@@ -1,11 +1,12 @@
 import type { ChannelInfo, ChannelSecret, PollerChannelInfo, ReminderChannelInfo } from '@seti/shared'
 import { AlarmClock, CalendarClock, Plus, Radar, RadioTower, Webhook } from 'lucide-react'
-import { useEffect, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import { apiGet, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { navigate } from '@/lib/route'
+import { PublicAddressRow } from './PublicAddressRow'
 import { NewWebhookDialog } from './channels/NewWebhookDialog'
 import { PollerCard } from './channels/PollerCard'
 import { PollerEditor } from './channels/PollerEditor'
@@ -14,7 +15,7 @@ import { ReminderEditor } from './channels/ReminderEditor'
 import { SchedulePanel } from './channels/SchedulePanel'
 import { SecretDialog } from './channels/SecretDialog'
 import { WebhookCard } from './channels/WebhookCard'
-import { SettingsBody, SettingsHeader } from './layout'
+import { SettingsBody, SettingsCard, SettingsHeader } from './layout'
 
 const SOURCES = [
   {
@@ -164,11 +165,12 @@ export function ChannelsPage({ detail }: { detail: string | null }) {
   const [editing, setEditing] = useState<PollerChannelInfo | null>(null)
   const [editingReminder, setEditingReminder] = useState<ReminderChannelInfo | null>(null)
   const [secret, setSecret] = useState<ChannelSecret | null>(null)
-  useEffect(() => {
+  const load = useCallback(() => {
     apiGet<ChannelInfo[]>('/channels').then(setChannels, (e: unknown) => {
       setError(errorText(e))
     })
   }, [])
+  useEffect(load, [load])
   useCardInView(channels !== null, detail)
   const replace = (next: ChannelInfo) => {
     setChannels((prev) => prev?.map((info) => (info.id === next.id ? next : info)) ?? null)
@@ -244,6 +246,11 @@ export function ChannelsPage({ detail }: { detail: string | null }) {
       }
     >
       <ChannelViews channels={channels} error={error} detail={detail} card={card} />
+      <div className="mt-4">
+        <SettingsCard title="Webhook address">
+          <PublicAddressRow surface="hooks" onSaved={load} />
+        </SettingsCard>
+      </div>
       <NewWebhookDialog
         open={creating === 'webhook'}
         onClose={() => {

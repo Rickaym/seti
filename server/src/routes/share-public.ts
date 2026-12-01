@@ -2,7 +2,6 @@ import { canRender } from '@seti/shared'
 import type { Context, Handler } from 'hono'
 import { currentPublicHost } from '../access.js'
 import { parseRange, type ByteRange } from '../byte-range.js'
-import type { PublicAccess } from '../config.js'
 import { now } from '../db.js'
 import { clientKey, rateLimiter } from '../rate-limit.js'
 import { renderedSharePage, sharePage, sizeLabel, type LinkPreview } from '../share-page.js'
@@ -126,7 +125,7 @@ function linkPreview(
   return { url, description, image: url === null || !stored.card ? null : `${url}/card.png` }
 }
 
-async function servePage(c: Context, share: PublicShareRow, target: ShareRequest, access: PublicAccess | null) {
+async function servePage(c: Context, share: PublicShareRow, target: ShareRequest) {
   const stored = await publicShares.page(share.id)
   if (stored === undefined) {
     return null
@@ -135,18 +134,20 @@ async function servePage(c: Context, share: PublicShareRow, target: ShareRequest
     await recordView(c, share.id)
   }
   const body = fillImages(stored.page, stored.image_key, target.token)
-  const link = linkPreview(share, stored, pageUrl(c, target, access))
+  const link = linkPreview(share, stored, pageUrl(c, target))
   const page = { name: share.name, size: stored.size, updatedAt: share.updated_at, body, link }
   return c.html(sharePage({ ...page, rawHref: `/share/${target.token}/raw` }))
 }
 
-function pageUrl(c: Context, target: ShareRequest, access: PublicAccess | null): string | null {
-  const origin = shareOrigin(c.req.header('host') ?? '', access)
+/** The link on the host the visitor came through, so its card and images load from there. */
+function pageUrl(c: Context, target: ShareRequest): string | null {
+  const publicHost = currentPublicHost()
+  const origin = shareOrigin(c.req.header('host') ?? '', publicHost === null ? [] : [publicHost])
   return origin === null ? null : `${origin}/share/${target.token}`
 }
 
 /** A rendered share's shell: the bar and a frame for the page; the frame's load is not a view. */
-async function serveShell(c: Context, share: PublicShareRow, target: ShareRequest, access: PublicAccess | null) {
+async function serveShell(c: Context, share: PublicShareRow, target: ShareRequest) {
   const stored = await publicShares.head(share.id)
   if (stored === undefined) {
     return null
@@ -155,7 +156,7 @@ async function serveShell(c: Context, share: PublicShareRow, target: ShareReques
     await recordView(c, share.id)
   }
   const base = `/share/${target.token}`
-  const link = linkPreview(share, stored, pageUrl(c, target, access))
+  const link = linkPreview(share, stored, pageUrl(c, target))
   const page = { name: share.name, size: stored.size, updatedAt: share.updated_at, link }
   return c.html(
     renderedSharePage({ ...page, rawHref: `${base}/raw`, codeHref: `${base}/code`, frameHref: `${base}/frame` }),
@@ -185,8 +186,8 @@ function renderMarked(response: Response | null): Response | null {
 const renders = (share: PublicShareRow) => share.render && canRender(share.name)
 
 /** The link's page: the shell of a rendered share, else the stored script-free page. */
-async function servePageOrShell(c: Context, share: PublicShareRow, target: ShareRequest, access: PublicAccess | null) {
-  return renders(share) ? renderMarked(await serveShell(c, share, target, access)) : servePage(c, share, target, access)
+async function servePageOrShell(c: Context, share: PublicShareRow, target: ShareRequest) {
+  return renders(share) ? renderMarked(await serveShell(c, share, target)) : servePage(c, share, target)
 }
 
 /** A stored preview image or the link card; the policy lets the page and link bots fetch them. */
@@ -219,14 +220,14 @@ function marked(response: Response | null, share: PublicShareRow): Response | nu
   return response
 }
 
-async function serve(c: Context, share: PublicShareRow, target: ShareRequest, access: PublicAccess | null) {
+async function serve(c: Context, share: PublicShareRow, target: ShareRequest) {
   switch (target.part) {
     case 'raw':
       return marked(await serveRaw(c, share), share)
     case 'page':
-      return marked(await servePageOrShell(c, share, target, access), share)
+      return marked(await servePageOrShell(c, share, target), share)
     case 'code':
-      return renders(share) ? servePage(c, share, target, access) : null
+      return renders(share) ? servePage(c, share, target) : null
     case 'frame':
       return renders(share) ? renderMarked(await serveFrame(c, share)) : null
     case 'image':
@@ -239,7 +240,7 @@ async function serve(c: Context, share: PublicShareRow, target: ShareRequest, ac
  * Every request under /share: a GET or HEAD of an open share's page or download, or the same
  * 404 for everything else. It reads only the share tables, never files or other Seti state.
  */
-export function publicShareHandler(access: PublicAccess | null): Handler {
+export function publicShareHandler(): Handler {
   const misses = rateLimiter(MISSES_PER_MINUTE, 60_000)
   const requests = rateLimiter(REQUESTS_PER_MINUTE, 60_000)
   const images = rateLimiter(IMAGES_PER_MINUTE, 60_000)
@@ -252,7 +253,7 @@ export function publicShareHandler(access: PublicAccess | null): Handler {
       return tooMany(c)
     }
     const share = await liveShare(target)
-    const response = share === null || target === null ? null : await serve(c, share, target, access)
+    const response = share === null || target === null ? null : await serve(c, share, target)
     if (response !== null) {
       return response
     }

@@ -304,6 +304,7 @@ export const AUDIT_KINDS = [
   'system.device_proof_refused',
   'system.sharing_changed',
   'system.shares_revoked',
+  'system.public_address_changed',
   'system.runtime_changed',
   'system.runtime_installed',
   'system.runtime_install_failed',

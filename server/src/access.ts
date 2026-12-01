@@ -17,6 +17,7 @@ import type { CloudflareAccess, PublicAccess } from './config.js'
 import { isDeviceProof, ProofFailure, verifyDeviceProof, type DeviceIdentity } from './devices.js'
 import { fail } from './http.js'
 import { defaultLocalAuth, type LocalAuth } from './local-auth.js'
+import { serveSurface, type PublicHost, type SurfaceLookup } from './public-surface.js'
 import { authEnforced, requestSession } from './seti-auth.js'
 import { isPublicShareRequest, redactSharePath } from './share-path.js'
 
@@ -183,12 +184,6 @@ export const asAsker = async <T>(fn: () => Promise<T>): Promise<T> => {
     return fn()
   }
   return asker === null ? outsideRequest(fn) : requestSources.run(asker, fn)
-}
-
-/** The public host a request arrived on, whether or not it carries a credential. */
-interface PublicHost {
-  hostname: string
-  origin: string
 }
 
 const publicHosts = new AsyncLocalStorage<PublicHost>()
@@ -359,6 +354,8 @@ export interface AccessGuardOptions {
   verify: AccessVerifier | null
   /** Local token checks; the server's credentials when left out. */
   local?: LocalAuth
+  /** Which public addresses a hostname is; none when left out. */
+  surface?: SurfaceLookup
 }
 
 /**
@@ -366,14 +363,19 @@ export interface AccessGuardOptions {
  * Access token. Cloudflare-forwarded requests must use the public host. Loopback requests are
  * tagged with the local caller their token names, or their passkey session; the API refuses
  * those with neither. Webhook deliveries under HOOKS_PREFIX are checked by their signature, and
- * a GET or HEAD of exactly a share's page or download by its token.
+ * a GET or HEAD of exactly a share's page or download by its token; a surface host serves only
+ * those.
  */
-export function accessGuard({ access, verify, local }: AccessGuardOptions): MiddlewareHandler {
+export function accessGuard({ access, verify, local, surface: lookup }: AccessGuardOptions): MiddlewareHandler {
   const guard = async (c: Context, next: Next) => {
     const hostname = (c.req.header('host') ?? '').replace(/:\d+$/, '').toLowerCase()
     if (access !== null && hostname === access.hostname) {
       const host = { hostname: access.hostname, origin: access.origin }
       return publicHosts.run(host, async () => servePublicHost(c, next, access, verify))
+    }
+    const surface = (await lookup?.(hostname)) ?? null
+    if (surface !== null) {
+      return publicHosts.run(surface, async () => serveSurface(c, next, surface))
     }
     if (viaCloudflare(c.req.raw.headers)) {
       return access === null
