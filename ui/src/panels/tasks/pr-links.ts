@@ -24,7 +24,7 @@ export async function unlinkWithUndo(path: string, url: string, label: string, o
   }
 }
 
-/** Keeps a PR popover open while the pointer is on a toast, so Undo does not close it. */
+/** Keeps a PR popover open while the pointer or focus is on a notice, so Undo does not close it. */
 export const keepForToasts = (e: Event) => {
   if (e.target instanceof Element && e.target.closest('[data-notice-stack]') !== null) {
     e.preventDefault()

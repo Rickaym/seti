@@ -71,10 +71,12 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
     : 'pointer-events-none fixed right-4 flex max-h-[calc(100dvh-4rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto'
   return (
     <>
+      {/* A live region stays reachable while a modal dialog hides the rest of the page. */}
       <div
         ref={ref}
         role="region"
         aria-label="Notifications"
+        aria-live="off"
         data-notice-stack
         className={cn(frame, visible.length === 0 && 'hidden')}
         style={{ bottom, zIndex: Z_NOTICES }}
