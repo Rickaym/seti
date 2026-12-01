@@ -107,4 +107,5 @@ export const SECTION_DEFAULTS: SectionDefaults = {
     default_access: each(current.default_access, () => false),
   }),
   'security.sharing': () => ({ enabled: false }),
+  'security.public_addresses': () => ({ share: null, hooks: null }),
 }

@@ -103,6 +103,7 @@ import { permissionRoutes, taskPermissionRoutes } from './routes/permissions.js'
 import { pluginRoutes } from './routes/plugins.js'
 import { taskProcessRoutes } from './routes/processes.js'
 import { prRoutes } from './routes/prs.js'
+import { publicAddressRoutes } from './routes/public-addresses.js'
 import { questionRoutes } from './routes/questions.js'
 import { repoRoutes } from './routes/repos.js'
 import { requestRoutes } from './routes/requests.js'
@@ -261,7 +262,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.use('*', accessGuard({ ...access, local }))
   app.route('/hooks', hookRoutes)
   app.use('*', subdomainProxy)
-  const publicShares = publicShareHandler(access.access)
+  const publicShares = publicShareHandler()
   app.all('/share', publicShares)
   app.all('/share/*', publicShares)
   app.use('/api/*', localOnly)
@@ -309,6 +310,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/trash', trashRoutes)
   app.route('/api/tasks', taskShareRoutes(access.access))
   app.route('/api/shares', shareRoutes(access.access))
+  app.route('/api/public-addresses', publicAddressRoutes(access.access))
   app.route('/api/terminals', terminalRoutes)
   app.route('/api/team', teamRoutes)
   app.route('/api/files', workspaceFileRoutes)

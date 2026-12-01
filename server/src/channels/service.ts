@@ -16,6 +16,7 @@ import type { z } from 'zod'
 import { PUBLIC_ACCESS } from '../config.js'
 import { now } from '../db.js'
 import { HttpError } from '../http.js'
+import { publicAddresses } from '../public-surface.js'
 import { channelSubscriptions } from '../store/channel-subscriptions.js'
 import { channelStore, type ChannelRecord } from '../store/channels.js'
 import { webhookFilterStore } from '../store/webhook-filters.js'
@@ -52,6 +53,12 @@ const threadsOf = (record: ChannelRecord): WebhookThreads | null =>
     ? null
     : { replies: record.thread_replies, dms: record.thread_dms, message_seen_at: record.message_seen_at }
 
+/** The URL senders post to: on the webhook address when one is set, else on Seti's public host. */
+async function hookUrl(path: string): Promise<string | null> {
+  const origin = (await publicAddresses()).hooks ?? PUBLIC_ACCESS?.origin ?? null
+  return origin === null ? null : `${origin}${path}`
+}
+
 async function info(record: ChannelRecord): Promise<WebhookChannelInfo> {
   const { id, name, preset, mapping, sender, created_at, updated_at, secret_rotated_at, secret_pending } = record
   const path = `${HOOKS_PREFIX}${id}`
@@ -68,7 +75,7 @@ async function info(record: ChannelRecord): Promise<WebhookChannelInfo> {
     secret_rotated_at,
     secret_pending,
     path,
-    public_url: PUBLIC_ACCESS === null ? null : `${PUBLIC_ACCESS.origin}${path}`,
+    public_url: await hookUrl(path),
     subscriptions: await channelSubscriptions.forChannel(id),
     recent: await channelStore.recent(id, CHANNEL_ACTIVITY_SHOWN),
     deliveries: await channelStore.deliveries(id, CHANNEL_ACTIVITY_SHOWN),

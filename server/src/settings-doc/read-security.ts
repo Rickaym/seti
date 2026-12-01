@@ -4,6 +4,7 @@ import { listConnections } from '../connections.js'
 import { credentialsOverview } from '../credential-profiles.js'
 import { now } from '../db.js'
 import { deviceInfo } from '../devices.js'
+import { publicAddresses } from '../public-surface.js'
 import { secrets } from '../secrets.js'
 import { authEnforced } from '../seti-auth.js'
 import { sshStatus } from '../ssh.js'
@@ -111,4 +112,5 @@ export const SECURITY_READERS: SectionReaders<
     }
   },
   'security.sharing': async () => ({ enabled: await shareSettings.enabled(now()) }),
+  'security.public_addresses': publicAddresses,
 }

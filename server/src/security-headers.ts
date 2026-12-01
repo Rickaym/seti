@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono'
 import type { PublicAccess } from './config.js'
+import { knownPublicHosts } from './public-surface.js'
 import { applyShareHeaders, shareOrigin, underShare } from './share-path.js'
 import { wasProxied } from './subdomain-proxy.js'
 
@@ -53,11 +54,12 @@ export function securityHeaders(access: PublicAccess | null): MiddlewareHandler 
     if (c.req.path.startsWith('/api/') && !headers.has('Cache-Control')) {
       headers.set('Cache-Control', 'no-store')
     }
-    if (access !== null && hostname === access.hostname) {
+    const publicHosts = await knownPublicHosts(access)
+    if (publicHosts.some((publicHost) => publicHost.hostname === hostname)) {
       headers.set('Strict-Transport-Security', HSTS)
     }
     if (underShare(c.req.path)) {
-      applyShareHeaders(headers, c.req.path, shareOrigin(host, access))
+      applyShareHeaders(headers, c.req.path, shareOrigin(host, publicHosts))
     }
   }
 }
