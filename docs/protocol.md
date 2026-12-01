@@ -477,7 +477,7 @@ interrupted only for that.
 
 | Cause                     | Reason line                                                                        | Clears when                    |
 | ------------------------- | ---------------------------------------------------------------------------------- | ------------------------------ |
-| Tool call no rule allows  | `Asks to use <tool>: <summary>`                                                    | answered, or the turn stops    |
+| Tool call no rule allows  | `Asks to use <tool>: <summary>`, or `Asks to <plain words>` (PERM-19)              | answered, or the turn stops    |
 | Plan approval             | `Asks to approve its plan`                                                         | answered                       |
 | Repeat guard              | `Runs the same <call> again after 2 identical results`                             | answered                       |
 | Questions                 | `Asks a question: <text>` / `Asks N questions: <first text>`                       | all settled                    |
@@ -574,7 +574,11 @@ interrupted only for that.
   change request, a secret, a plan approval or a permission mode change, a call a review rule
   holds, and a call Seti marked with a `caution` when it asked: a write outside the user's
   organisations (the push check), a path outside the agent's directories, or a call one of the
-  user's Ask rules holds. A question that wants several picks or comes with other questions is
+  user's Ask rules holds, or a write to a code host on a line Seti could not put in plain words
+  (`write`). A call with plain words (PERM-19) gets Yes and No (Allow once and Deny) when Seti
+  marked them quick, a write outside the user's organisations included, and only Open when it did
+  not; a path outside the agent's directories, an Ask rule or a review rule still makes it
+  serious. A question that wants several picks or comes with other questions is
   serious too, and a secret is never typed into a notification. A serious notification is not
   styled as an error. The summary wraps to two lines before its middle is cut, so a command's
   start and end both show.
@@ -802,7 +806,7 @@ interrupted only for that.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),
-  `input`, `reason`, `suggestions`, `editable`, `prs` (PERM-16), `state`, `edited` (field names,
+  `input`, `reason`, `suggestions`, `editable`, `prs` (PERM-16), `plain` (PERM-19), `state`, `edited` (field names,
   GRD-8), `created_at`, `timeout_at`, `timed_out`. Decisions:
   `allow` (this call), `always` (adds the suggested allow rules, scope `agent` or `global`),
   `deny` (optional message to the agent). A call an `ask` rule holds has no suggestions and
@@ -917,6 +921,37 @@ interrupted only for that.
   decided there MUST let the call through, so the user sees one request. A shared tool (TOOL-10)
   runs in the agent's sandbox and never reaches the control plane.
   Why: a process the agent starts in its sandbox can reach the runtime's tool channels past it.
+- PERM-19: A shell call's request carries `plain`, Seti's own words for what it does, decided by
+  the control plane from the parsed command and never from text the agent supplies: `actions`
+  (one line per write, at most two, each `text`, `title` and whether the title is `quoted`),
+  `note`, `warn` and `quick`. It is stored when the request is created, read again once after the
+  PRs' titles and checks arrive, and every surface (the notification, the chat card, the Requests
+  page, the reason line and the EA) shows the same words. Seti names these writes: `gh pr merge`
+  ("Merge acme/web#582 by squash, and delete its branch", with the PR's title from GitHub),
+  `gh pr create` ("Open a PR in acme/web", quoting the command's own `--title`), `gh pr close`,
+  `gh pr ready`, `gh pr review` with one of approve, request changes or comment, `gh pr comment`
+  (never its body), `git push` of at most one branch to a remote by name ("Push feat/x to
+  acme/web", "Force-push" when forced) and `gh release create` of one tag with no files. The
+  repository is `-R`, a pull request's URL, the one the push check of PERM-15 reads for a push,
+  or the one PERM-16 resolves for the folder; a PR is named by number or URL only. The `note`
+  states facts about the PR, such as "CI passing, approved", with `warn` when its checks fail.
+  The summary MUST replace the command as written only when the whole line is accounted for: it
+  is literal (no substitution, variable, glob, brace, escape, comment, history mark, control or
+  invisible character, and no non-ASCII character outside quotes; only a word's leading `~/`
+  reads as the agent's home folder, never `~user`, `~+` or `~-`), complete and flat (no subshell,
+  group, loop, branch, background job, heredoc or nested shell), joined only by `&&`, `||`, `;`,
+  newlines and pipes, its only redirections merge output or send it to `/dev/null`, and every
+  command is a write Seti names with every option one it reads, a read on the read-only lists
+  (PERM-4's own list and the built-in GitHub reads, never with a browser), or a leading `cd` to a
+  literal folder followed by `&&`. A line with an assignment or wrapper before a command, input
+  piped into a write, an option Seti does not read, a repository it cannot name, more than two
+  writes, or a write the push check finds that the summary does not name has no plain words and
+  shows as written; when the push check finds a write in it, the request carries the caution
+  `write`, so a notification offers only Open. The command as written stays one tap away under Command, in full. A
+  notification answers it with Yes and No only when `quick` holds: no forced push, no admin merge,
+  and a merge's PR open, not a draft, with passing checks.
+  Why: the owner reads a merge as its repository, number and title, and a summary that hides any
+  part of the line would let a chained command run on a yes to something else.
 
 ### 7.5 Guards
 

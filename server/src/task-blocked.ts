@@ -1,4 +1,11 @@
-import { describeChange, timesOutSoon, type ChangeRequest, type PermissionRequest, type Question } from '@seti/shared'
+import {
+  describeChange,
+  plainAsk,
+  timesOutSoon,
+  type ChangeRequest,
+  type PermissionRequest,
+  type Question,
+} from '@seti/shared'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
 import { changeRequests } from './store/change-requests.js'
@@ -26,7 +33,8 @@ function permissionLine(pending: readonly PermissionRequest[]): string | null {
   }
   const what = first.tool_name === 'ExitPlanMode' ? 'Asks to approve its plan' : `Asks to use ${first.tool_name}`
   const said = first.description ?? first.summary
-  const asked = said === '' || first.tool_name === 'ExitPlanMode' ? what : `${what}: ${said}`
+  const used = said === '' || first.tool_name === 'ExitPlanMode' ? what : `${what}: ${said}`
+  const asked = first.plain === null ? used : `Asks to ${plainAsk(first.plain)}`
   const line = first.kind === 'repeat' ? (first.reason ?? asked) : asked
   const more = pending.length > 1 ? ` (+${String(pending.length - 1)} more)` : ''
   const soon = timesOutSoon(first) ? ', times out soon' : ''

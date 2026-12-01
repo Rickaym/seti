@@ -66,6 +66,7 @@ const PERMISSION: PermissionRequest = {
   suggestions: ['Bash(terraform apply:*)'],
   editable: false,
   prs: [],
+  plain: null,
   state: 'pending',
   message: null,
   edited: [],

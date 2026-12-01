@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { lenientArray, orDefault, type ResponseSchema } from './lenient.js'
 import { CI_STATES, type CiState } from './prs.js'
+import { requestPlainSchema, type RequestPlain } from './request-plain.js'
 import { reviewGapSchema, type ReviewGap } from './review-tools.js'
 
 /**
@@ -139,10 +140,10 @@ export type PermissionRequestKind = (typeof PERMISSION_REQUEST_KINDS)[number]
 
 /**
  * Why a call wants a careful read, as Seti found when it asked: a write outside the user's
- * organisations (the push check), a path outside the agent's directories, or one of the user's
- * own Ask rules.
+ * organisations (the push check), a path outside the agent's directories, one of the user's own
+ * Ask rules, or a write to a code host on a line Seti could not put in plain words (PERM-19).
  */
-export const PERMISSION_CAUTIONS = ['outward', 'folder', 'ask_rule'] as const
+export const PERMISSION_CAUTIONS = ['outward', 'folder', 'ask_rule', 'write'] as const
 export type PermissionCaution = (typeof PERMISSION_CAUTIONS)[number]
 
 export const REQUEST_PR_STATES = ['open', 'merged', 'closed'] as const
@@ -185,6 +186,8 @@ export interface PermissionRequest {
   editable: boolean
   /** The pull requests the call's command names; empty for any other call. */
   prs: RequestPr[]
+  /** The command in plain words, where Seti accounts for all of it; null shows it as written. */
+  plain: RequestPlain | null
   state: PermissionRequestState
   /** What the user told the agent with a deny. */
   message: string | null
@@ -255,6 +258,7 @@ export const permissionRequestSchema = z.object({
   suggestions: orDefault('suggestions', z.array(z.string()), []),
   editable: orDefault('editable', z.boolean(), false),
   prs: orDefault('prs', requestPrsSchema, []),
+  plain: orDefault<RequestPlain | null>('plain', requestPlainSchema.nullable(), null),
   state: orDefault<PermissionRequestState>('state', z.enum(PERMISSION_REQUEST_STATES), 'cancelled'),
   message: maybeText('message'),
   edited: orDefault('edited', z.array(z.string()), []),

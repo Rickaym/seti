@@ -11,7 +11,7 @@ from typing import Any
 from seti_ea.consent import own_words
 from seti_ea.gate import ANSWER, Confirmations, Heard, ask_word, gate_key
 from seti_ea.question_tools import ID_CHARS, INPUT_CHARS, PROMPT_CHARS, data, pr_line
-from seti_ea.request_gist import body_of, call_gist
+from seti_ea.request_gist import body_of, call_gist, plain_words
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.toolkit import ToolError, ToolResult, arg_bool, arg_str, dicts
 
@@ -78,6 +78,8 @@ def _allow_text(request: Mapping[str, Any]) -> str:
     body = body_of(request) if outward else None
     if body is not None:
         lines = [f"That allows {title} to {gist}. The text: {data(body, limit=READ_BACK_CHARS)}."]
+    elif not outward and plain_words(request) is not None:
+        lines = [f"That allows {title} to {data(gist, 'Seti', READ_BACK_CHARS)}."]
     else:
         lines = [
             f"That allows {title} to run {request.get('tool_name')}: {data(flat, limit=READ_BACK_CHARS)}."

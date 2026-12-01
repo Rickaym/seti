@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { ARM_MS, createArming, type Arming } from '@/lib/arming'
 
 /** A notification's arming: unarmed for `ARM_MS` after it appears and after each `layout` change. */
-export function useArming(layout: number): { armed: boolean; guard: Arming['guard'] } {
+export function useArming(layout: number | string): { armed: boolean; guard: Arming['guard'] } {
   const [arming] = useState(() => createArming())
-  const [armedFor, setArmedFor] = useState<number | null>(null)
+  const [armedFor, setArmedFor] = useState<number | string | null>(null)
   useEffect(() => {
     arming.shift()
     const timer = window.setTimeout(() => {

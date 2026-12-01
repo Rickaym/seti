@@ -64,6 +64,7 @@ import {
   PERMISSION_REQUEST_EDITED,
   PERMISSION_REQUEST_PRS,
   PERMISSION_REQUEST_CAUTION,
+  PERMISSION_REQUEST_PLAIN,
   PERMISSION_REVIEW,
   PERMISSION_TIMEOUT,
   PERMISSIONS,
@@ -294,4 +295,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 156, name: 'task_dir_read_only', sql: TASK_DIR_READ_ONLY },
   { version: 157, name: 'public_addresses', sql: PUBLIC_ADDRESSES },
   { version: 158, name: 'tool_usage', sql: TOOL_USAGE },
+  { version: 159, name: 'permission_request_plain', sql: PERMISSION_REQUEST_PLAIN },
 ]
