@@ -5,6 +5,7 @@ import {
   Blocks,
   Braces,
   BotMessageSquare,
+  ChartColumn,
   Cpu,
   FolderGit2,
   Gauge,
@@ -39,6 +40,7 @@ export type SettingsPageKey =
   | 'agents'
   | 'repos'
   | 'resources'
+  | 'usage'
   | 'runtimes'
   | 'storage'
   | 'channels'
@@ -102,6 +104,12 @@ const CORE_GROUPS: { group: SettingsGroup; pages: (Omit<SettingsPage, 'group'> &
       },
       { key: 'repos', label: 'Repos', icon: FolderGit2, keywords: 'repositories checkouts warm caches' },
       { key: 'resources', label: 'Resources', icon: Gauge, keywords: 'memory cpu cap host usage' },
+      {
+        key: 'usage',
+        label: 'Usage',
+        icon: ChartColumn,
+        keywords: 'tools mcp skills telemetry statistics calls errors permission asks',
+      },
       {
         key: 'runtimes',
         label: 'Runtimes',

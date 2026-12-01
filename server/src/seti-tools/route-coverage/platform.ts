@@ -217,6 +217,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'POST /api/uploads': ui("Attach a file to the user's prompt. The user's prompt box"),
   'DELETE /api/uploads/:id': ui("Remove an attachment. The user's prompt box"),
   'GET /api/uploads/:id': ui('Show an attachment. View'),
+  'GET /api/usage': ea('seti_overview'),
   'GET /api/user': ea('seti_overview'),
   'PUT /api/user': ea('set_mod_enabled'),
   'GET /api/widget/summary': plumbing('Phone widget numbers. Read by a paired device'),

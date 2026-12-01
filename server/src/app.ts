@@ -128,6 +128,7 @@ import { taskRoutes } from './routes/tasks.js'
 import { teamRoutes } from './routes/team.js'
 import { terminalRoutes } from './routes/terminal.js'
 import { uploadRoutes } from './routes/uploads.js'
+import { usageRoutes } from './routes/usage.js'
 import { userRoutes } from './routes/user.js'
 import { widgetRoutes } from './routes/widget.js'
 import { workspaceRoutes } from './routes/workspaces.js'
@@ -352,6 +353,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/ssh', sshRoutes)
   app.route('/api/revisions', revisionRoutes)
   app.route('/api/uploads', uploadRoutes)
+  app.route('/api/usage', usageRoutes)
   app.route('/api/user', userRoutes)
   app.route('/api/workspaces', workspaceRoutes)
   app.route('/api/workspaces', workspaceDreamRoutes)
