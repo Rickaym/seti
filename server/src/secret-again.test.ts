@@ -3,6 +3,7 @@ import type { PendingRequests, Question, Task } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
+import { setConnectionProfiles } from './connections.js'
 import { sql, tasks } from './db.js'
 import { placeKeyRequest } from './key-requests.js'
 import { pendingRequests } from './pending-requests.js'
@@ -165,5 +166,36 @@ describe('ask_secret for a variable the agent already has', () => {
     ])
     expect(everything).not.toContain(value)
     expect(everything).not.toContain(before)
+  })
+
+  it("names and replaces only the connection in the asker's credential", async () => {
+    const before = fixtureValue()
+    const { task, env } = await holder(before)
+    const otherValue = fixtureValue()
+    const other = await holder(otherValue)
+    const valueOf = async (name: string) => {
+      const slot = (await connectionRows.list()).find((entry) => entry.env === name)?.slots.value
+      return slot === undefined ? null : secret(slot)
+    }
+    const twin = await request('/connections', {
+      body: { name: `twin_${env.toLowerCase()}`, kind: 'key', env, hosts: ['twin.example.com'] },
+    })
+    expect(twin.status).toBe(409)
+    const asked = call(task, { name: env, reason: 'The service answers 401 with this key' })
+    const question = await openQuestion(task.id)
+    expect(question.secret?.replaces?.connection).toBe(env.toLowerCase())
+    const held = (await connectionRows.list()).find((entry) => entry.env === env)
+    if (held === undefined) {
+      throw new Error('no held connection')
+    }
+    await setConnectionProfiles(held.id, [])
+    expect((await openQuestion(task.id)).secret?.replaces).toBeUndefined()
+    const saved = await request(`/questions/${question.id}/secret`, { body: { value: fixtureValue() } })
+    expect(saved.status).toBe(409)
+    expect(await valueOf(env)).toBe(before)
+    expect(await valueOf(other.env)).toBe(otherValue)
+    expect(await connectionRows.profilesOf(held.id)).toHaveLength(0)
+    await request('/questions/answers', { body: { items: [{ action: 'dismiss', id: question.id }] } })
+    expect(text(await asked)).toContain('dismissed')
   })
 })

@@ -1107,9 +1107,10 @@ interrupted only for that.
   none. The user's card for a connection that holds a value names the agent and the variable,
   shows the reason (one line, More for the rest), the connection's hosts, how many other agents
   use it, the value field at once, Save and Deny; one holding none shows the first-ask card.
-  Agents' own request listings never say which. Save replaces the connection's value for every
-  agent using it, audited as `system.secret_set` with the asking agent and without the value, and
-  the call goes on in the same turn (SEC-11). It keeps the Secret value label (CHG-15); the reason
+  Agents' own request listings never say which. The card and Save both resolve the connection in
+  the asking agent's credential; Save is refused (409) once that credential no longer has it.
+  Save replaces the connection's value for every agent using it, audited as `system.secret_set`
+  with the asking agent and without the value, and the call goes on in the same turn (SEC-11). It keeps the Secret value label (CHG-15); the reason
   line and the EA's list say it asks for a new value, with the agent's reason.
 - SEC-14: Webhook secrets and tokens are sealed. Only the user pastes one an app issued, or reveals
   one the control room made, once.

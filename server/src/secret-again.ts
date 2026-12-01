@@ -5,6 +5,7 @@ import {
   type QuestionSecret,
   type Task,
 } from '@seti/shared'
+import { tasks } from './db.js'
 import { redactSecrets } from './scrub.js'
 import { ToolRefusal } from './seti-tools/tool.js'
 import { connectionRows, type ConnectionRow } from './store/connections.js'
@@ -69,24 +70,27 @@ async function othersOn(connectionId: string): Promise<number> {
   return Math.max(0, all - 1)
 }
 
+/** The connection an open ask again would replace: the asker's own, while it holds a value. */
+async function replacedBy(question: Question): Promise<ConnectionRow | undefined> {
+  const name = question.secret?.reason === undefined ? undefined : question.secret.name
+  const task = question.status === 'open' && name !== undefined ? await tasks.get(question.task_id) : undefined
+  const row = task === undefined || name === undefined ? undefined : await heldConnection(task, name)
+  return row?.kind === 'key' && row.slots.value !== undefined ? row : undefined
+}
+
 /**
  * Adds, for the user's view, the connection an open ask again replaces while it holds a value;
  * one holding none reads as a first ask. Agents' own listings never get this.
  */
 export async function withReplacements(list: readonly Question[]): Promise<Question[]> {
-  const again = list.filter((question) => question.status === 'open' && question.secret?.reason !== undefined)
-  if (again.length === 0) {
-    return [...list]
-  }
-  const rows = await connectionRows.list()
   return Promise.all(
     list.map(async (question) => {
-      const secret = question.secret
-      const row = again.includes(question) ? rows.find((entry) => entry.env === secret?.name) : undefined
-      if (secret === null || row?.kind !== 'key' || row.slots.value === undefined) {
+      const row = await replacedBy(question)
+      if (question.secret === null || row === undefined) {
         return question
       }
-      return { ...question, secret: { ...secret, replaces: { connection: row.name, others: await othersOn(row.id) } } }
+      const replaces = { connection: row.name, others: await othersOn(row.id) }
+      return { ...question, secret: { ...question.secret, replaces } }
     }),
   )
 }

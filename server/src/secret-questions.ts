@@ -150,6 +150,9 @@ async function deliver(task: Task, secret: QuestionSecret, value: string): Promi
   if (secret.delivery === 'file') {
     return suppliedText(secret, writeSecretFile(task.id, secret.name, value))
   }
+  if (secret.reason !== undefined && (await heldConnection(task, secret.name)) === undefined) {
+    throw new HttpError(409, `The agent's credential no longer has ${secret.name}; change it in Settings, Connections`)
+  }
   await storeSecret(task, secret, value)
   const live = await connectionsNow(task)
   return secret.reason === undefined ? suppliedText(secret, null, live) : savedAgainText(secret, live)
