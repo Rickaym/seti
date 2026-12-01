@@ -1,6 +1,7 @@
 import { expect, test } from './support/fixtures.js'
 import { modToggle } from './support/mods.js'
 import { expectFitsPhone } from './support/phone-layout.js'
+import { tapOption } from './support/select.js'
 import { band, mockWeather, NOW, resetWeatherMod } from './support/weather.js'
 
 test.afterEach(async ({ request }) => {
@@ -17,7 +18,7 @@ test('on a phone the Weather mod draws the band, sets it up, and turns off and o
 
   await nav.getByRole('button', { name: 'Weather' }).click()
   await expect(main.getByRole('heading', { name: 'Weather', level: 2 })).toBeVisible()
-  await main.getByRole('combobox', { name: 'Units' }).selectOption('Fahrenheit')
+  await tapOption(main.getByRole('combobox', { name: 'Units' }), 'Fahrenheit')
   await expect(band(page)).toHaveAccessibleName(/Light rain, 56 F$/)
   await expectFitsPhone(page, 'the Weather settings')
 

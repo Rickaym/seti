@@ -1,5 +1,6 @@
 import type { AuditPage, Connection, CredentialsOverview } from '@seti/shared'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 
 const KEY = `xi-${'V01c'.repeat(8)}`
 const CLIENT_SECRET = `entra-${'S3cr'.repeat(6)}`
@@ -24,7 +25,7 @@ test.describe('connections', () => {
     await main.getByRole('button', { name: 'Connection', exact: true }).click()
     await page.getByRole('dialog', { name: 'Add connection' }).getByRole('button', { name: 'Custom' }).click()
     const dialog = page.getByRole('dialog', { name: 'New connection' })
-    await expect(dialog.getByLabel('Kind')).toHaveValue('API key')
+    await expect(dialog.getByLabel('Kind')).toHaveText('API key')
     await dialog.getByLabel('Name', { exact: true }).fill('e2e_voice')
     await expect(dialog.getByLabel('Variable')).toHaveValue('E2E_VOICE')
     await dialog.getByLabel('Hosts').fill('api.voice.example, *.voice-cdn.example')
@@ -63,7 +64,7 @@ test.describe('connections', () => {
     await main.getByRole('button', { name: 'Connection', exact: true }).click()
     await page.getByRole('dialog', { name: 'Add connection' }).getByRole('button', { name: 'Custom' }).click()
     const dialog = page.getByRole('dialog', { name: 'New connection' })
-    await dialog.getByLabel('Kind').selectOption('OAuth client')
+    await pickOption(dialog.getByLabel('Kind'), 'OAuth client')
     await dialog.getByLabel('Hosts').fill('graph.vendor.example')
     await expect(dialog.getByRole('switch', { name: 'Seti adds it' })).toBeChecked()
     await dialog.getByLabel('Name', { exact: true }).fill('e2e_graph')
@@ -104,7 +105,7 @@ test.describe('connections', () => {
     await main.getByRole('button', { name: 'Connection', exact: true }).click()
     await page.getByRole('dialog', { name: 'Add connection' }).getByRole('button', { name: 'Custom' }).click()
     const dialog = page.getByRole('dialog', { name: 'New connection' })
-    await dialog.getByLabel('Kind').selectOption('Signed JWT')
+    await pickOption(dialog.getByLabel('Kind'), 'Signed JWT')
     await expect(dialog.getByLabel('Key file')).toBeVisible()
     await expect(dialog.getByLabel('Private key')).toHaveCount(0)
     await dialog.getByLabel('Name', { exact: true }).fill('e2e_salesforce')

@@ -3,9 +3,9 @@ import { RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { OptionSelect } from '@/components/OptionSelect'
 import { SettingsLink } from '@/components/SettingsLink'
 import { Button } from '@/components/ui/button'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { toast } from '@/lib/toast'
 import { SourceMark } from '@/panels/access/SourceMark'
 import { useCredentialSwitch } from './useCredentialSwitch'
@@ -34,21 +34,17 @@ function ProfileSelect({
   onChange: (id: string) => void
 }) {
   return (
-    <NativeSelect
-      aria-label="Credentials"
+    <OptionSelect
+      label="Credentials"
       size="sm"
       value={value}
       disabled={profiles === null}
-      onChange={(event) => {
-        onChange(event.target.value)
-      }}
-    >
-      {(profiles ?? [{ id: value, name: value, builtin: true, agents: 0, access_items: 0 }]).map((profile) => (
-        <NativeSelectOption key={profile.id} value={profile.id}>
-          {profile.name}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+      choices={(profiles ?? [{ id: value, name: value }]).map((profile) => ({
+        value: profile.id,
+        label: profile.name,
+      }))}
+      onChange={onChange}
+    />
   )
 }
 

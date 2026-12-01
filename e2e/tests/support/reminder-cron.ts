@@ -3,6 +3,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { nextRunTimes, type Envelope, type ReminderChannelInfo } from '@seti/shared'
 import { apiData, expect, nextApiResponse } from './fixtures.js'
 import { expectFitsPhone } from './phone-layout.js'
+import { pickOption } from './select.js'
 
 /** A click on desktop, a tap on a phone. */
 type Press = (target: Locator) => Promise<void>
@@ -83,7 +84,7 @@ async function backToInterval(page: Page, name: string, press: Press): Promise<v
   await expect(dialog.getByRole('textbox', { name: 'Timezone' })).toHaveValue(TIMEZONE)
   await press(onCron)
   await dialog.getByRole('spinbutton', { name: 'Interval' }).fill('3')
-  await dialog.getByRole('combobox', { name: 'Interval unit' }).selectOption('hours')
+  await pickOption(dialog.getByRole('combobox', { name: 'Interval unit' }), 'hours')
   await press(dialog.getByRole('button', { name: 'Save' }))
   await expect(dialog).toBeHidden()
 }

@@ -12,6 +12,7 @@ import { openAgentSettings } from './support/agent-settings.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 
 const ROLE = 'arn:aws:iam::123456789012:role/seti-agent-readonly'
 const GITHUB = `github_pat_${'E2e0'.repeat(14)}`
@@ -223,24 +224,24 @@ test.describe('credentials', () => {
     await page.goto(`/#agents/${id}`)
     const details = await openAgentSettings(page, 'Access')
     const select = details.getByRole('combobox', { name: 'Credentials' })
-    await expect(select).toHaveValue('default')
+    await expect(select).toHaveText('Default')
     const inherited = details.getByText('Inherited', { exact: true })
     await inherited.hover()
     await expect(page.getByRole('tooltip')).toContainText('the Default set')
-    await select.selectOption({ label: 'E2E Client' })
+    await pickOption(select, 'E2E Client')
     await expect(toasts(page).filter({ hasText: 'Applies from the next turn' })).toBeVisible()
     await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).profile_id).toBe(client.id)
     await expect(details).toContainText('Custom')
     await expect(inherited).toHaveCount(0)
     await details.getByRole('button', { name: 'Reset credentials to Default' }).click()
     await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).profile_id).toBe('default')
-    await expect(select).toHaveValue('default')
+    await expect(select).toHaveText('Default')
 
     await details.getByRole('button', { name: 'Edit access' }).click()
     const access = page.getByRole('dialog', { name: /^Access of / })
     const region = access.getByRole('region', { name: 'Credentials' })
-    await expect(region.getByRole('combobox', { name: 'Credentials' })).toHaveValue('default')
-    await region.getByRole('combobox', { name: 'Credentials' }).selectOption({ label: 'E2E Client' })
+    await expect(region.getByRole('combobox', { name: 'Credentials' })).toHaveText('Default')
+    await pickOption(region.getByRole('combobox', { name: 'Credentials' }), 'E2E Client')
     await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).profile_id).toBe(client.id)
     await expect(region).toContainText('Custom')
 
@@ -270,7 +271,7 @@ test.describe('credentials', () => {
     const details = await openAgentSettings(page, 'Access')
     const select = details.getByRole('combobox', { name: 'Credentials' })
     await expect(select).toBeEnabled()
-    await select.selectOption({ label: 'E2E Running' })
+    await pickOption(select, 'E2E Running')
     await expect(toasts(page).filter({ hasText: 'Applies from the next turn' })).toBeVisible()
     await expect(details).toBeVisible()
     await expect(details).toContainText('Custom')
@@ -281,10 +282,10 @@ test.describe('credentials', () => {
       })
       .toEqual(['running', running.id])
 
-    await select.selectOption({ label: 'Default' })
+    await pickOption(select, 'Default')
     await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).profile_id).toBe('default')
     await expect(details).toBeVisible()
-    await expect(select).toHaveValue('default')
+    await expect(select).toHaveText('Default')
     const view = await apiData<TaskAccessView>(request, `/tasks/${id}/access`)
     expect(view.aws).toEqual({ state: 'no_role', profile: 'Default' })
     await page.keyboard.press('Escape')
@@ -310,7 +311,7 @@ test.describe('credentials', () => {
     await expect(details).not.toContainText('Gets')
     expect(await awsOf()).toEqual({ state: 'no_role', profile: 'Default' })
 
-    await details.getByRole('combobox', { name: 'Credentials' }).selectOption({ label: 'E2E Devops' })
+    await pickOption(details.getByRole('combobox', { name: 'Credentials' }), 'E2E Devops')
     await expect(toasts(page).filter({ hasText: 'AWS on: seti-agent-readonly' })).toBeVisible()
     const chip = page.getByRole('list', { name: 'Access' }).getByRole('listitem').filter({ hasText: 'AWS' })
     await expect(chip.locator('[data-state]')).toHaveAttribute('data-state', 'on')
@@ -324,7 +325,7 @@ test.describe('credentials', () => {
     await expect(aws).not.toBeChecked()
     await expect.poll(async () => (await awsOf()).state).toBe('off')
 
-    await access.getByRole('combobox', { name: 'Credentials' }).selectOption({ label: 'E2E No role' })
+    await pickOption(access.getByRole('combobox', { name: 'Credentials' }), 'E2E No role')
     await expect.poll(async () => (await awsOf()).state).toBe('no_role')
     await page.keyboard.press('Escape')
     expect((await request.delete(`/api/tasks/${id}`)).ok()).toBe(true)

@@ -21,6 +21,7 @@ import { fixtureCopy, installFolder, removeMod } from './support/mod-fixtures.js
 import { openModsInDevMode } from './support/mod-packages.js'
 import { VIEW_CONSOLE_ERRORS, VIEW_HTTP_STATUSES, VIEW_VIOLATIONS } from './support/mod-views.js'
 import { transcript } from './support/restart.js'
+import { pickOption } from './support/select.js'
 import { sinkTest as test } from './support/sink-upstream.js'
 import { openViewerFile } from './support/viewer-files.js'
 
@@ -52,7 +53,7 @@ test('installs the kitchen sink after consent in Seti words, and uninstalls it w
   page,
   request,
 }) => {
-  const connection = await sinkConnection(request)
+  await sinkConnection(request)
   await openModsInDevMode(page)
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Add', exact: true }).click()
@@ -78,7 +79,7 @@ test('installs the kitchen sink after consent in Seti words, and uninstalls it w
   await expect(warnings).toContainText('Its views run scripts, which can reach the internet through WebRTC')
   await expect(warnings).toContainText('Its file viewers read every file you open with them')
   await expect(check.getByRole('button', { name: 'Install' })).toBeDisabled()
-  await check.getByRole('combobox', { name: 'Connection for SINK_TOKEN' }).selectOption(connection)
+  await pickOption(check.getByRole('combobox', { name: 'Connection for SINK_TOKEN' }), 'sink_token')
   await check.getByRole('button', { name: 'Install' }).click()
   await expect(page).toHaveURL(/#settings\/mods\/kitchen-sink$/)
   await expect(main.getByRole('button', { name: 'On', exact: true })).toHaveAttribute('aria-pressed', 'true')

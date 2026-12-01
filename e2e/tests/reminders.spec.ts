@@ -3,6 +3,7 @@ import type { ChannelInfo, ReminderChannelInfo } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 
 /** An idle task that wakes on updates; nothing in its transcript and no agent running. */
 async function seedTask(title: string): Promise<string> {
@@ -56,7 +57,7 @@ test('creates a reminder, test runs it, and its message reaches a subscribed age
 
     await dialog.getByRole('textbox', { name: 'Name' }).fill(name)
     await dialog.getByRole('spinbutton', { name: 'Interval' }).fill('2')
-    await dialog.getByRole('combobox', { name: 'Interval unit' }).selectOption('hours')
+    await pickOption(dialog.getByRole('combobox', { name: 'Interval unit' }), 'hours')
     await dialog.getByRole('button', { name: 'Create' }).click()
     await expect(dialog).toBeHidden()
 

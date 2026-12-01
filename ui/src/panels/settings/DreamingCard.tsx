@@ -3,10 +3,10 @@ import { Moon, Save, Trash2 } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { apiGet, apiPut, errorText } from '@/api'
 import { ModelSelect } from '@/components/ModelSelect'
+import { OptionSelect } from '@/components/OptionSelect'
 import { ToggleButton } from '@/components/ToggleButton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
 import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from './layout'
@@ -143,7 +143,7 @@ function DreamingForm({ initial, night }: { initial: DreamSettings; night: Dream
           onChange={(e) => {
             set({ window_start: e.target.value })
           }}
-          className="w-28"
+          className="w-28 dark:scheme-dark"
         />
         <span className="text-muted-foreground">to</span>
         <Input
@@ -153,7 +153,7 @@ function DreamingForm({ initial, night }: { initial: DreamSettings; night: Dream
           onChange={(e) => {
             set({ window_end: e.target.value })
           }}
-          className="w-28"
+          className="w-28 dark:scheme-dark"
         />
       </Field>
       <Field label="Zone">
@@ -211,19 +211,14 @@ function DreamingForm({ initial, night }: { initial: DreamSettings; night: Dream
         <span className="text-muted-foreground">a night, in dollars</span>
       </Field>
       <Field label="At once">
-        <NativeSelect
-          aria-label="At once"
+        <OptionSelect
+          label="At once"
           value={String(form.at_once)}
-          onChange={(e) => {
-            set({ at_once: Number(e.target.value) })
+          choices={[1, 2, 3].map((count) => ({ value: String(count), label: String(count) }))}
+          onChange={(value) => {
+            set({ at_once: Number(value) })
           }}
-        >
-          {[1, 2, 3].map((count) => (
-            <NativeSelectOption key={count} value={String(count)}>
-              {count}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        />
       </Field>
       <SettingRow label="Last night" description={lastNightLine(night)}>
         {null}

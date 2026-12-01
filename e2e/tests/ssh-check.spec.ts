@@ -6,6 +6,7 @@ import type { SshStatus } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 import { addHost, addKey, clearSsh, SSHD, startSshd } from './support/ssh.js'
 
 test.describe('ssh host check', () => {
@@ -41,7 +42,7 @@ test.describe('ssh host check', () => {
     await expect(main.getByRole('heading', { name: 'bare', level: 2 })).toBeVisible()
     const facts = main.getByRole('region', { name: 'Connection', exact: true })
     const select = facts.getByLabel('SSH key', { exact: true })
-    await expect(select.locator('option:checked')).toHaveText('No key: choose one')
+    await expect(select).toHaveText('No key: choose one')
     await expect(main.getByRole('button', { name: 'Check host' })).toBeDisabled()
     await facts.getByLabel('Host name').fill('203.0.113.41')
     await expect(facts.getByRole('button', { name: 'Save' })).toBeDisabled()
@@ -50,7 +51,7 @@ test.describe('ssh host check', () => {
     expect(await refused.text()).toContain('Choose a key for bare before checking bare')
     expect(checks).toEqual([])
 
-    await select.selectOption({ label: 'e2e later' })
+    await pickOption(select, 'e2e later')
     const checked = page.waitForRequest((sent) => sent.url().endsWith('/api/ssh/hosts/bare/check'))
     await facts.getByRole('button', { name: 'Save' }).click()
     await expect(toasts(page).filter({ hasText: 'bare saved' })).toBeVisible()
@@ -83,7 +84,7 @@ test.describe('ssh host check', () => {
       await expect(keys.getByRole('list', { name: 'Trusted host keys' })).toContainText('ssh-ed25519 SHA256:')
 
       const facts = main.getByRole('region', { name: 'Connection', exact: true })
-      await facts.getByLabel('SSH key', { exact: true }).selectOption({ label: other.name })
+      await pickOption(facts.getByLabel('SSH key', { exact: true }), other.name)
       await facts.getByRole('button', { name: 'Save' }).click()
       await expect(keys.getByRole('status', { name: 'SSH login' })).toContainText('Login failed:')
       await expect(keys.getByRole('status', { name: 'SSH login' })).toContainText('Permission denied')

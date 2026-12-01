@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 import { fileRow, SETI_WRITTEN, seedNestedAgent } from './support/seti-files.js'
 import { filesPanel } from './support/viewer-files.js'
 
@@ -30,7 +31,7 @@ test('recent files hide what Seti writes until asked, remember it, and show each
 
   await toggle.click()
   await expect(list.getByRole('button', { name: fileRow('members.md') })).toHaveCount(0)
-  await panel.getByRole('combobox', { name: 'Root' }).selectOption({ label: 'Workspace' })
+  await pickOption(panel.getByRole('combobox', { name: 'Root' }), 'Workspace')
   await expect(list.getByRole('button', { name: fileRow('report.md') })).toBeVisible()
   await expect(list.getByRole('button', { name: fileRow('task.md') })).toHaveCount(0)
 })

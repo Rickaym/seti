@@ -17,6 +17,11 @@ import { modFences } from './eslint/mod-fence.js'
 import { noRawColour } from './eslint/no-raw-colour.js'
 import { sdkFence } from './eslint/sdk-fence.js'
 
+const RESTRICTED_SYNTAX = [
+  { selector: 'TSEnumDeclaration', message: 'Use a union of string literals instead of an enum.' },
+  { selector: 'ForInStatement', message: 'Use for...of over Object.keys/entries instead.' },
+]
+
 export default defineConfig(
   includeIgnoreFile(fileURLToPath(new URL('.gitignore', import.meta.url))),
   { ignores: ['packages/mod-api/template/**', 'e2e/fixtures/mods/**'] },
@@ -57,11 +62,7 @@ export default defineConfig(
       'no-param-reassign': ['error', { props: true, ignorePropertyModificationsFor: ['ctx'] }],
       'no-nested-ternary': 'error',
       'no-implicit-coercion': 'error',
-      'no-restricted-syntax': [
-        'error',
-        { selector: 'TSEnumDeclaration', message: 'Use a union of string literals instead of an enum.' },
-        { selector: 'ForInStatement', message: 'Use for...of over Object.keys/entries instead.' },
-      ],
+      'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
       'object-shorthand': 'error',
       'prefer-template': 'error',
       'no-else-return': ['error', { allowElseIf: false }],
@@ -135,6 +136,19 @@ export default defineConfig(
     rules: {
       'react-refresh/only-export-components': 'error',
       'seti/no-raw-colour': 'error',
+    },
+  },
+  {
+    files: ['ui/src/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...RESTRICTED_SYNTAX,
+        {
+          selector: "JSXOpeningElement[name.name='select']",
+          message: 'Use OptionSelect or ModelSelect: the browser select ignores the theme and the phone layout.',
+        },
+      ],
     },
   },
   {

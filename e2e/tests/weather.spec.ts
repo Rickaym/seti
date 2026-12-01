@@ -1,5 +1,6 @@
 import { expect, test } from './support/fixtures.js'
 import { modToggle } from './support/mods.js'
+import { pickOption } from './support/select.js'
 import { band, mockWeather, NOW, resetWeatherMod } from './support/weather.js'
 
 test.afterEach(async ({ request }) => {
@@ -38,7 +39,7 @@ test("the Weather mod's settings turn the lookups off, name Fahrenheit and move 
 
   await toggle.click()
   await expect(band(page)).toHaveAccessibleName(/Light rain, 14 C$/)
-  await main.getByRole('combobox', { name: 'Units' }).selectOption('Fahrenheit')
+  await pickOption(main.getByRole('combobox', { name: 'Units' }), 'Fahrenheit')
   await expect(band(page)).toHaveAccessibleName(/Light rain, 56 F$/)
 
   const location = main.getByRole('textbox', { name: 'Location' })

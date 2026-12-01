@@ -5,6 +5,7 @@ import { PERMISSION_COMMAND } from './support/fake-permission.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { deployingAgent } from './support/requests.js'
+import { pickOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -32,13 +33,13 @@ test.afterEach(async ({ request }) => {
 test('a request counts down on its card and is denied as timed out once its time is up', async ({ page, request }) => {
   await page.clock.install()
   await page.goto('/#settings/permissions')
-  await expect(timeout(page)).toHaveValue('60')
+  await expect(timeout(page)).toHaveText('1 h')
   await page.getByRole('button', { name: 'About the request timeout' }).click()
   await expect(page.getByRole('dialog').filter({ hasText: 'already waiting' })).toContainText(
     'Counts from when each request was raised. A new value applies to requests already waiting, so one older than it is denied at once.',
   )
   await page.keyboard.press('Escape')
-  await timeout(page).selectOption({ label: '4 h' })
+  await pickOption(timeout(page), '4 h')
   await expect.poll(async () => savedMinutes(request)).toBe(240)
 
   const task = await deployingAgent(request, 'Timeout agent')
@@ -52,7 +53,7 @@ test('a request counts down on its card and is denied as timed out once its time
 
   await ageRequest(request, task.id, 20)
   await page.goto('/#settings/permissions')
-  await timeout(page).selectOption({ label: '15 min' })
+  await pickOption(timeout(page), '15 min')
   await expect.poll(async () => savedMinutes(request)).toBe(15)
 
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${task.id}`)).blocked).toBeNull()

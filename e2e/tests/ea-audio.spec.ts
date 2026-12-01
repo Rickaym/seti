@@ -3,6 +3,7 @@ import type { EaHealth } from '@seti/shared'
 import { announceDeviceChange, audioSpy, deviceId, spyOnAudio, unplug } from './support/audio.js'
 import { fakeEa } from './support/fake-ea.js'
 import { expect, test, toasts } from './support/fixtures.js'
+import { closeList, openList, pickOption } from './support/select.js'
 
 test.use({ permissions: ['microphone'] })
 
@@ -38,8 +39,7 @@ async function hideLabelsUntilAllowed(page: Page) {
 const audioCard = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Audio' })
 const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 const details = (page: Page) => eaItem(page).getByRole('region', { name: 'EA call' })
-const chosen = (page: Page, name: string, scope = audioCard(page)) =>
-  scope.getByRole('combobox', { name }).locator('option:checked')
+const chosen = (page: Page, name: string, scope = audioCard(page)) => scope.getByRole('combobox', { name })
 
 async function startCall(page: Page) {
   await eaItem(page).getByRole('button', { name: 'Start an EA call' }).click()
@@ -51,12 +51,18 @@ test('settings list the devices, keep the choices across a reload and test the s
   await page.goto('/#settings/ea')
   const card = audioCard(page)
   const mic = card.getByRole('combobox', { name: 'Microphone' })
-  await expect(mic.locator('option')).toHaveText(['System default', 'Fake Audio Input 1', 'Fake Audio Input 2'])
-  await expect(card.getByRole('combobox', { name: 'Speaker' }).locator('option')).toHaveText([
+  await expect((await openList(mic)).getByRole('option')).toHaveText([
+    'System default',
+    'Fake Audio Input 1',
+    'Fake Audio Input 2',
+  ])
+  await closeList(page)
+  await expect((await openList(card.getByRole('combobox', { name: 'Speaker' }))).getByRole('option')).toHaveText([
     'System default',
     'Fake Audio Output 1',
     'Fake Audio Output 2',
   ])
+  await closeList(page)
   await expect(card.getByRole('combobox', { name: 'Speaker' })).toBeEnabled()
   await expect(card.getByTestId('ea-speaker-note')).toHaveCount(0)
   await expect(chosen(page, 'Microphone')).toHaveText('System default')
@@ -64,8 +70,8 @@ test('settings list the devices, keep the choices across a reload and test the s
     await expect(card.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
   }
 
-  await mic.selectOption({ label: 'Fake Audio Input 2' })
-  await card.getByRole('combobox', { name: 'Speaker' }).selectOption({ label: 'Fake Audio Output 2' })
+  await pickOption(mic, 'Fake Audio Input 2')
+  await pickOption(card.getByRole('combobox', { name: 'Speaker' }), 'Fake Audio Output 2')
   await card.getByRole('button', { name: 'Denoise' }).click()
   await page.reload()
   await expect(chosen(page, 'Microphone')).toHaveText('Fake Audio Input 2')
@@ -90,7 +96,7 @@ test('a call opens the chosen microphone and switches devices mid-call without r
   await spyOnAudio(page)
   const { offers } = await mockEa(page)
   await page.goto('/#settings/ea')
-  await audioCard(page).getByRole('combobox', { name: 'Microphone' }).selectOption({ label: 'Fake Audio Input 1' })
+  await pickOption(audioCard(page).getByRole('combobox', { name: 'Microphone' }), 'Fake Audio Input 1')
   const first = await deviceId(page, 'Fake Audio Input 1')
   const second = await deviceId(page, 'Fake Audio Input 2')
   const speaker = await deviceId(page, 'Fake Audio Output 1')
@@ -99,9 +105,9 @@ test('a call opens the chosen microphone and switches devices mid-call without r
   await expect.poll(async () => (await audioSpy(page)).sent).toEqual([first])
 
   const card = audioCard(page)
-  await card.getByRole('combobox', { name: 'Microphone' }).selectOption({ label: 'Fake Audio Input 2' })
+  await pickOption(card.getByRole('combobox', { name: 'Microphone' }), 'Fake Audio Input 2')
   await expect.poll(async () => (await audioSpy(page)).sent).toEqual([first, second])
-  await card.getByRole('combobox', { name: 'Speaker' }).selectOption({ label: 'Fake Audio Output 1' })
+  await pickOption(card.getByRole('combobox', { name: 'Speaker' }), 'Fake Audio Output 1')
   await expect
     .poll(async () => page.getByTestId('ea-audio').evaluate((el) => (el as HTMLAudioElement).sinkId))
     .toBe(speaker)
@@ -140,7 +146,7 @@ test('a microphone that will not open mid-call leaves the call on the system def
     }
   }, busy)
 
-  await audioCard(page).getByRole('combobox', { name: 'Microphone' }).selectOption({ label: 'Fake Audio Input 2' })
+  await pickOption(audioCard(page).getByRole('combobox', { name: 'Microphone' }), 'Fake Audio Input 2')
   await expect.poll(async () => (await audioSpy(page)).sent).toEqual(['default', 'default'])
   await expect(eaItem(page).getByTestId('ea-bar-status')).toHaveText('Listening')
 })
@@ -150,8 +156,8 @@ test('an unplugged device falls back to the system default with one toast', asyn
   await mockEa(page)
   await page.goto('/#settings/ea')
   const card = audioCard(page)
-  await card.getByRole('combobox', { name: 'Microphone' }).selectOption({ label: 'Fake Audio Input 2' })
-  await card.getByRole('combobox', { name: 'Speaker' }).selectOption({ label: 'Fake Audio Output 2' })
+  await pickOption(card.getByRole('combobox', { name: 'Microphone' }), 'Fake Audio Input 2')
+  await pickOption(card.getByRole('combobox', { name: 'Speaker' }), 'Fake Audio Output 2')
   const input = await deviceId(page, 'Fake Audio Input 2')
   await startCall(page)
   await expect.poll(async () => (await audioSpy(page)).sent).toEqual([input])
@@ -195,6 +201,7 @@ test('before the microphone is allowed, the settings ask for it to list devices'
   await expect(card.getByTestId('ea-mic-note')).toHaveText('Allow microphone to list devices.')
   await expect(card.getByRole('combobox', { name: 'Microphone' })).toHaveCount(0)
   await card.getByRole('button', { name: 'Allow mic' }).click()
-  await expect(card.getByRole('combobox', { name: 'Microphone' }).locator('option')).toHaveCount(3)
+  await expect((await openList(card.getByRole('combobox', { name: 'Microphone' }))).getByRole('option')).toHaveCount(3)
+  await closeList(page)
   await expect(card.getByTestId('ea-mic-note')).toHaveCount(0)
 })

@@ -26,7 +26,7 @@ test('Dreaming is configured in full on a phone, on a night the clocks change', 
   await tapOption(card.getByRole('combobox', { name: 'Model' }), 'Haiku 5.5')
   await card.getByLabel('Per dream').fill('0.50')
   await card.getByLabel('Per night').fill('3')
-  await card.getByLabel('At once').selectOption('2')
+  await tapOption(card.getByLabel('At once'), '2')
   await expectFitsPhone(page, 'the Dreaming card')
   await card.getByRole('button', { name: 'Save' }).tap()
   await expect
