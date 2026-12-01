@@ -84,8 +84,10 @@ interface AgentRequest {
   via: 'agent'
   taskId: string
   title: string
-  /** Full acts on Seti as the EA does; self reaches only the agent's own task. */
-  scope: 'self' | 'full'
+  /** Full acts on Seti as the EA does; self and workers reach only the agents in `reach`. */
+  scope: 'self' | 'workers' | 'full'
+  /** Below Full, the agents the call may act on: the caller, and at Workers the worker it names. */
+  reach: readonly string[]
 }
 
 /** A mod calling Seti through the mod API: a bundled mod's server code, or third-party logic. */
@@ -138,16 +140,25 @@ export const anonymousRequest = (): boolean => requests.getStore() === true && c
 /** Runs work that outlives the request, such as an agent's session, as no request's. */
 export const outsideRequest = <T>(fn: () => T): T => requests.exit(() => requestSources.exit(fn))
 
+const SCOPES = { off: 'self', self: 'self', workers: 'workers', full: 'full' } as const
+
 /**
- * Runs a seti tool as the agent that called it, so what it changes is audited as that agent and
- * reaches no further than its Seti control level.
+ * Runs a seti tool as the agent that called it, so what it changes is audited as that agent
+ * and reaches no further than its Seti control level: below Full, itself and checked workers.
  */
 export const asAgent = async <T>(
   agent: Pick<Task, 'id' | 'title' | 'seti_control'>,
   fn: () => Promise<T>,
+  workers: readonly string[] = [],
 ): Promise<T> =>
   requestSources.run(
-    { via: 'agent', taskId: agent.id, title: agent.title, scope: agent.seti_control === 'full' ? 'full' : 'self' },
+    {
+      via: 'agent',
+      taskId: agent.id,
+      title: agent.title,
+      scope: SCOPES[agent.seti_control],
+      reach: [agent.id, ...workers],
+    },
     fn,
   )
 

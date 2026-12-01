@@ -1,0 +1,22 @@
+{
+  "rows": [
+    {
+      "scenario": "workers",
+      "lead": "claude:haiku",
+      "worker": "gemini:gemini-3.1-flash-lite",
+      "outcome": "pass",
+      "reason": "",
+      "cost_usd": 0.0249,
+      "date": "2026-12-01"
+    },
+    {
+      "scenario": "workers",
+      "lead": "gemini:gemini-3.1-flash-lite",
+      "worker": "claude:haiku",
+      "outcome": "pass",
+      "reason": "",
+      "cost_usd": 0.0287,
+      "date": "2026-12-01"
+    }
+  ]
+}

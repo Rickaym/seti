@@ -9,6 +9,18 @@ export const delegates = {
         AND (${callerId}::text IS NULL OR delegated_by = ${callerId})`
     return row?.count ?? 0
   },
+  /** Unarchived agents the caller started, running or not. */
+  live: async (callerId: string): Promise<number> => {
+    const [row] = await sql<{ count: number }[]>`SELECT COUNT(*)::int AS count FROM task
+      WHERE delegated_by = ${callerId} AND archived_at IS NULL`
+    return row?.count ?? 0
+  },
+  /** Agents the caller started since `since`, archived or not. */
+  startedSince: async (callerId: string, since: string): Promise<number> => {
+    const [row] = await sql<{ count: number }[]>`SELECT COUNT(*)::int AS count FROM task
+      WHERE delegated_by = ${callerId} AND created_at >= ${since}`
+    return row?.count ?? 0
+  },
   /** What the agents the caller started since `since` have cost so far, in dollars. */
   costSince: async (callerId: string, since: string): Promise<number> => {
     const [row] = await sql<{ cost: number | null }[]>`SELECT SUM(cost_usd)::float8 AS cost FROM task

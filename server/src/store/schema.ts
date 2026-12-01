@@ -98,6 +98,7 @@ import {
   TASK_MODEL_FALLBACK,
   TASK_SETI_CONTROL,
   TASK_SETI_LEVEL,
+  TASK_SETI_LEVEL_WORKERS,
   TASK_DIR_READ_ONLY,
   TASK_WORKTREE_BACKFILL,
   TRIM_SESSION_INIT,
@@ -297,4 +298,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 158, name: 'tool_usage', sql: TOOL_USAGE },
   { version: 159, name: 'permission_request_plain', sql: PERMISSION_REQUEST_PLAIN },
   { version: 160, name: 'share_follow', sql: SHARE_FOLLOW },
+  { version: 161, name: 'task_seti_level_workers', sql: TASK_SETI_LEVEL_WORKERS },
 ]

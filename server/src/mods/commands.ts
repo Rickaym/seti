@@ -37,8 +37,11 @@ function callerFor(entry: ModCommandEntry): Caller {
       return { source: 'ea', agent: null }
     case 'agent':
       offered('agents')
-      if (source.scope === 'self' && command.level !== 'self') {
-        throw new HttpError(403, `${command.title} reaches past you, and your Seti control is Self`)
+      if (source.scope !== 'full' && command.level !== 'self') {
+        throw new HttpError(
+          403,
+          `${command.title} reaches past you, and your Seti control is ${source.scope === 'workers' ? 'Workers' : 'Self'}`,
+        )
       }
       return { source: 'agent', agent: source.taskId }
     case 'session':

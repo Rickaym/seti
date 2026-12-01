@@ -1,12 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type {
-  AuditPage,
-  SetiControlLevel,
-  ContextPackSummary,
-  CpuCapSettings,
-  TeamPosted,
-  TeamMember,
+import {
+  SETI_CONTROL_LEVELS,
+  type AuditPage,
+  type SetiControlLevel,
+  type ContextPackSummary,
+  type CpuCapSettings,
+  type TeamPosted,
+  type TeamMember,
 } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { tasks } from '../db.js'
@@ -73,7 +74,7 @@ const PR = 'https://github.com/acme/web/pull/42'
 describe('agent setup tools', () => {
   it('have no tool that gives an agent a repo or a directory, at any level', () => {
     const gone = ['add_agent_repo', 'add_agent_directory', 'remove_from_agent', 'set_agent_working_directory']
-    for (const level of ['off', 'self', 'full'] as const) {
+    for (const level of SETI_CONTROL_LEVELS) {
       const names = toolsFor(level).map((tool) => tool.name)
       expect(names.filter((name) => gone.includes(name))).toEqual([])
       expect(names).toContain('set_working_directory')

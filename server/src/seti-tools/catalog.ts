@@ -27,3 +27,12 @@ export const SETI_TOOLS: readonly SetiTool[] = [
   ...MOD_TOOLS,
   ...DREAM_TOOLS,
 ]
+
+/** The catalog's tool of this name; a missing one is a programming error. */
+export function setiToolNamed(name: string): SetiTool {
+  const found = SETI_TOOLS.find((entry) => entry.name === name)
+  if (found === undefined) {
+    throw new Error(`There is no seti tool named ${name}`)
+  }
+  return found
+}

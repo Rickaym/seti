@@ -43,6 +43,10 @@ KIND_WORDS = {
 # What the access summary adds by Seti control level; Self, the default, needs no word.
 SETI_CONTROL_NOTES = {
     "full": " It has Full Seti control, which only the user grants.",
+    "workers": (
+        " Its Seti control is Workers, which only the user grants: it starts agents and acts only on "
+        "the ones it started."
+    ),
     "off": " Its Seti control is off, so it has no seti tools beyond its status line and file handoffs.",
 }
 USER_ONLY = (

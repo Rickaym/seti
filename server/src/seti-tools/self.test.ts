@@ -1,4 +1,4 @@
-import type { Task } from '@seti/shared'
+import { SETI_CONTROL_LEVELS, type Task } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.js'
 import { tasks } from '../db.js'
@@ -125,7 +125,7 @@ describe('set_status', () => {
       'ask_secret',
       'await_agent',
     ]
-    for (const level of ['off', 'self', 'full'] as const) {
+    for (const level of SETI_CONTROL_LEVELS) {
       const loaded = toolsFor(level).filter((entry) => entry.alwaysLoad === true)
       const offered = always.filter((name) => toolsFor(level).some((entry) => entry.name === name))
       expect(new Set(loaded.map((entry) => entry.name))).toEqual(new Set(offered))

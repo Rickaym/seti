@@ -62,7 +62,7 @@ export const AGENT_SETTINGS = settingsSection({
       sandbox: 'It runs sandboxed',
       home_access: 'Its sandbox has your home folders',
       credential: 'The credential it carries, by name',
-      seti_control: 'How far its seti tools reach: off, self or full',
+      seti_control: 'How far its seti tools reach: off, self, workers or full',
       bypass_until: 'Until when it runs in bypass; null for never',
       allowed_hosts: 'Hosts it may reach besides the shared list',
       rules: 'Permission rules for it alone, by what they decide',

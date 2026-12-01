@@ -50,6 +50,8 @@ test('Seti control is Self by default; set to Full, the agent lists agents and m
   const access = page.getByRole('dialog', { name: /^Access of / })
   const levels = access.getByRole('region', { name: 'Seti control' }).getByRole('group', { name: 'Seti control level' })
   await expect(levels.getByRole('button', { name: 'Self' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(levels.getByRole('button')).toHaveText(['Off', 'Self', 'Workers', 'Full'])
+  await page.screenshot({ path: test.info().outputPath('seti-control-levels.png') })
   await levels.getByRole('button', { name: 'Full' }).click()
   await expect(toasts(page).filter({ hasText: 'Applies from the next turn' })).toBeVisible()
   await expect(levels.getByRole('button', { name: 'Full' })).toHaveAttribute('aria-pressed', 'true')

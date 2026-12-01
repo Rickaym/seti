@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { AnswerQuestionsResult, Question, Task } from '@seti/shared'
+import { SETI_CONTROL_LEVELS, type AnswerQuestionsResult, type Question, type Task } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { tasks } from './db.js'
@@ -99,7 +99,7 @@ const textOf = (result: { content: { text: string }[] }) => result.content[0]?.t
 
 describe('ask_question', () => {
   it('reaches every agent at every Seti control level', () => {
-    for (const level of ['off', 'self', 'full'] as const) {
+    for (const level of SETI_CONTROL_LEVELS) {
       expect(toolsFor(level).map((each) => each.name)).toContain('ask_question')
     }
   })

@@ -16,10 +16,12 @@ import { credentialSource, type KeySource } from './keys.js'
 import { proveModel, type ModelPlan } from './prove-model.js'
 import { Budget, writeRows } from './results.js'
 import { keyedWait, keyState, waitForKey } from './runtimes.js'
+import { sidesOf, workersScenario } from './scenario-workers.js'
 
 const USAGE = `Usage: pnpm prove [--runtime claude|codex|gemini] [--model <id>] [--feature <id>]
                   [--budget <usd>] [--key-from-credential <name>:<path>] [--key-env-file <path>]
                   [--root <dir>] [--port <n>] [--keep] [--wait-key]
+                  [--scenario workers --pair <runtime>:<model>,<runtime>:<model>]
 
 Runs each offered model through Seti's features against its provider's own API on a private Seti,
 and records one row per runtime, model and feature in shared/src/runtimes/proof.json. It needs
@@ -91,6 +93,28 @@ async function probed(client: Api, runtime: StoredRuntime, named: string | undef
   }).catch(async () => client.get<RuntimesStatus>('/api/runtimes'))
 }
 
+/** Runs a named scenario each way between the pair's two sides; its rows never decide offers. */
+async function scenarios(client: Api, scenario: string | undefined, pair: string | undefined, budget: Budget) {
+  if (scenario === undefined) {
+    return
+  }
+  if (scenario !== 'workers' || pair === undefined) {
+    throw new Error('--scenario workers needs --pair <runtime>:<model>,<runtime>:<model>')
+  }
+  const [a, b] = sidesOf(pair)
+  for (const [lead, worker] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    const row = budget.stopped === null ? await workersScenario(client, lead, worker, budget) : null
+    process.stdout.write(
+      row === null
+        ? `workers ${lead.runtime} lead: skipped, ${String(budget.stopped)}\n`
+        : `workers ${row.lead} lead, ${row.worker} worker: ${row.outcome} ${row.reason} (${String(row.cost_usd)} USD)\n`,
+    )
+  }
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -104,6 +128,8 @@ async function main(): Promise<void> {
       'wait-key': { type: 'boolean', default: false },
       'key-from-credential': { type: 'string', multiple: true },
       'key-env-file': { type: 'string', multiple: true },
+      scenario: { type: 'string' },
+      pair: { type: 'string' },
       help: { type: 'boolean', default: false },
     },
   })
@@ -138,12 +164,13 @@ async function main(): Promise<void> {
         ? await probed(client, runtime, values.model)
         : await client.get<RuntimesStatus>('/api/runtimes')
       const models = state.ready ? plans(status, runtime, values.model) : (values.model?.split(',') ?? state.models)
-      for (const model of models) {
+      for (const model of values.scenario === undefined ? models : []) {
         const plan: ModelPlan = { runtime, model, features, caps: caps[runtime], status, skip: state.reason }
         rows.push(...(await proveModel(client, plan, echo, budget)))
         writeRows(PROOF_FILE, rows)
       }
     }
+    await scenarios(client, values.scenario, values.pair, budget)
   } finally {
     await instance.close()
   }

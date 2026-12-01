@@ -238,3 +238,9 @@ CREATE TABLE task_session (
 INSERT INTO task_session (task_id, runtime, session_id, updated_at)
   SELECT id, runtime, session_id, updated_at FROM task WHERE session_id IS NOT NULL;
 `
+
+/** Seti control gains Workers, between Self and Full. */
+export const TASK_SETI_LEVEL_WORKERS = `
+ALTER TABLE task DROP CONSTRAINT task_seti_level_check;
+ALTER TABLE task ADD CONSTRAINT task_seti_level_check CHECK (seti_level IN ('off', 'self', 'workers', 'full'));
+`

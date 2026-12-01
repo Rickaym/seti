@@ -1,5 +1,5 @@
-import type { SetiControlLevel } from '@seti/shared'
-import { SETI_TOOLS } from './catalog.js'
+import type { SetiControlLevel, Task } from '@seti/shared'
+import { SETI_TOOLS, setiToolNamed as named } from './catalog.js'
 import { KNOWLEDGE_TOOLS } from './knowledge.js'
 import { modActionTools } from './mod-actions.js'
 import { ASK_TOOLS, REQUEST_TOOLS } from './requests.js'
@@ -7,6 +7,8 @@ import { OPINION_TOOLS } from './second-opinion.js'
 import { SELF_TOOLS } from './self.js'
 import { HANDOFF_TOOLS } from './team.js'
 import type { SetiTool } from './tool.js'
+import { MESSAGE_WORKER } from './worker-messages.js'
+import { ON_SELF_OR_WORKER, WORKER_READS, WORKER_TOOLS } from './workers.js'
 
 /** Tools every agent gets at any level: its own status line, file handoffs and questions. */
 export const EVERY_AGENT: readonly SetiTool[] = [...SELF_TOOLS, ...HANDOFF_TOOLS, ...ASK_TOOLS]
@@ -50,14 +52,6 @@ export const READS_SETI: readonly string[] = [
   'list_plugins',
 ]
 
-function named(name: string): SetiTool {
-  const found = SETI_TOOLS.find((entry) => entry.name === name)
-  if (found === undefined) {
-    throw new Error(`There is no seti tool named ${name}`)
-  }
-  return found
-}
-
 const argsOf = (args: unknown): Record<string, unknown> =>
   typeof args === 'object' && args !== null ? { ...(args as Record<string, unknown>) } : {}
 
@@ -82,6 +76,14 @@ const SELF_LEVEL: readonly SetiTool[] = [
   ...READS_SETI.map(named),
 ]
 
+/** Self's tools with its reads open to the caller's workers, and the tools that run workers. */
+const WORKERS_LEVEL: readonly SetiTool[] = [
+  ...SELF_LEVEL.filter((entry) => ON_SELF_OR_WORKER[entry.name] === undefined),
+  ...WORKER_READS,
+  ...WORKER_TOOLS,
+  MESSAGE_WORKER,
+]
+
 const FULL_LEVEL: readonly SetiTool[] = [
   ...EVERY_AGENT,
   ...REQUEST_TOOLS,
@@ -97,7 +99,15 @@ export function toolsFor(level: SetiControlLevel): readonly SetiTool[] {
       return EVERY_AGENT
     case 'self':
       return [...SELF_LEVEL, ...modActionTools(level)]
+    case 'workers':
+      return [...WORKERS_LEVEL, ...modActionTools(level)]
     case 'full':
       return [...FULL_LEVEL, ...modActionTools(level)]
   }
+}
+
+/** One agent's tools: its level's, and at Self a worker's message to the agent that started it. */
+export function toolsForAgent(task: Pick<Task, 'seti_control' | 'delegated_by'>): readonly SetiTool[] {
+  const tools = toolsFor(task.seti_control)
+  return task.seti_control === 'self' && task.delegated_by !== null ? [...tools, MESSAGE_WORKER] : tools
 }

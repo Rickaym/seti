@@ -5,7 +5,7 @@ import {
   type SetiControlLevel,
   type Task,
 } from '@seti/shared'
-import { CircleOff, Joystick, UserRound, type LucideIcon } from 'lucide-react'
+import { CircleOff, Joystick, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { apiPatch, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
@@ -16,13 +16,15 @@ import { cn } from '@/lib/utils'
 export const SETI_CONTROL_ICONS: Record<SetiControlLevel, LucideIcon> = {
   off: CircleOff,
   self: UserRound,
+  workers: UsersRound,
   full: Joystick,
 }
 
-/** Off is least privilege, so it reads muted when chosen; Self and Full read as chosen. */
+/** Off is least privilege, so it reads muted when chosen; the others read as chosen. */
 const PRESSED: Record<SetiControlLevel, string> = {
   off: 'aria-pressed:border-border aria-pressed:bg-muted aria-pressed:text-foreground',
   self: 'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary',
+  workers: 'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary',
   full: 'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary',
 }
 

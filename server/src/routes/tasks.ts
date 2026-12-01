@@ -107,7 +107,7 @@ export const taskRoutes = new Hono()
     if (fromEa() && !input.sandbox) {
       return refuseEa(c, 'start an agent outside the sandbox')
     }
-    if (fromEa() && input.seti_control === 'full') {
+    if (fromEa() && (input.seti_control === 'full' || input.seti_control === 'workers')) {
       return refuseEa(c, 'give an agent Seti control')
     }
     const refusal = eaSecurityAccessRefusal(

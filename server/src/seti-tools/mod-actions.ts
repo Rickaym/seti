@@ -37,7 +37,7 @@ function toolOf(entry: ModCommandEntry, self: boolean): SetiTool {
 }
 
 /**
- * The tools of the commands enabled mods offer agents: every one at Full, and at Self only those
+ * The tools of the commands enabled mods offer agents: every one at Full, and below it only those
  * that act on one agent, which is then the caller.
  */
 export function modActionTools(level: SetiControlLevel): SetiTool[] {
@@ -47,5 +47,5 @@ export function modActionTools(level: SetiControlLevel): SetiTool[] {
   return modCommands
     .list()
     .filter((entry) => entry.command.for.includes('agents') && (level === 'full' || entry.command.level === 'self'))
-    .map((entry) => toolOf(entry, level === 'self'))
+    .map((entry) => toolOf(entry, level !== 'full'))
 }

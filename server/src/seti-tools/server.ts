@@ -5,9 +5,10 @@ import { tasks } from '../db.js'
 import { describeIssues } from '../http.js'
 import type { HostTool } from '../runtimes/claude/tool-server.js'
 import { scrubValue } from '../scrub.js'
-import { toolsFor } from './levels.js'
+import { toolsForAgent } from './levels.js'
 import { noteProcessControl } from './process-control.js'
 import type { SetiTool } from './tool.js'
+import { workerReach } from './workers.js'
 
 /** The name agents see the server by; its tools reach them as mcp__seti__<tool>. */
 const SETI_SERVER = 'seti'
@@ -30,12 +31,15 @@ function textOf(result: unknown): string {
 const REFUSALS: Record<SetiControlLevel, (name: string) => string> = {
   off: () => 'Seti control is off for this agent; the user sets it in its access.',
   self: (name) => `${name} reaches past you, and your Seti control is Self; the user can give you Full in your access.`,
+  workers: (name) =>
+    `${name} reaches past you and your workers, and your Seti control is Workers; the user can give you Full.`,
   full: (name) => (name.startsWith('mod_') ? `The mod of ${name} is off now.` : `${name} is not a seti tool.`),
 }
 
 /**
  * Runs one tool as the calling agent, as the agent's Seti control level at the time of the call
- * has it: a tool beyond that level is refused, and at Self the agent it acts on is the caller.
+ * has it: a tool beyond that level is refused, at Self the agent it acts on is the caller, and at
+ * Workers it is the caller or a worker the caller started (`workerReach`).
  */
 export async function callSetiTool(
   entry: SetiTool,
@@ -48,12 +52,13 @@ export async function callSetiTool(
     if (caller === undefined) {
       throw new Error('This agent no longer exists in Seti.')
     }
-    const current = toolsFor(caller.seti_control).find((candidate) => candidate.name === entry.name)
+    const current = toolsForAgent(caller).find((candidate) => candidate.name === entry.name)
     if (current === undefined) {
       throw new Error(REFUSALS[caller.seti_control](entry.name))
     }
     const ctx = { caller, ...(signal === undefined ? {} : { signal }), ...(callId === undefined ? {} : { callId }) }
-    const result = await asAgent(caller, async () => current.call(args, ctx))
+    const workers = await workerReach(caller, entry.name, args)
+    const result = await asAgent(caller, async () => current.call(args, ctx), workers)
     return { content: [{ type: 'text' as const, text: textOf(result) }] }
   } catch (e) {
     return { content: [{ type: 'text' as const, text: errorText(e) }], isError: true }
@@ -61,7 +66,8 @@ export async function callSetiTool(
 }
 
 /** The seti tools a session gets at the agent's Seti control level. */
-export const sessionTools = (task: Pick<Task, 'seti_control'>): readonly SetiTool[] => toolsFor(task.seti_control)
+export const sessionTools = (task: Pick<Task, 'seti_control' | 'delegated_by'>): readonly SetiTool[] =>
+  toolsForAgent(task)
 
 /** The seti MCP server's tools of one agent's session; every call acts as that agent. */
 function setiMcpServer(task: Task): readonly HostTool[] {
@@ -95,8 +101,13 @@ const CONTEXT: Record<SetiControlLevel, string | null> = {
     'Your Seti control is Self: the seti MCP tools read Seti (context packs, channels, repos, MCP ' +
     'servers, plugins, the sandbox allowlist) and change only you (title, colour, repos, ' +
     'directories, PRs, packs, role, channel subscriptions). They never reach other agents or shared ' +
-    'settings. Starting other agents, on any runtime and model Seti offers, comes with Seti control Full, ' +
-    'which the user sets in your access: say so when asked, not that Seti lacks it.',
+    'settings. Starting other agents, on any runtime and model Seti offers, comes with Seti control ' +
+    'Workers or Full, which the user sets in your access: say so when asked, not that Seti lacks it.',
+  workers:
+    'Your Seti control is Workers: as at Self, and you can start workers on any runtime and model ' +
+    'Seti offers, wait for them with await_agent, message them with post_team_chat, read their ' +
+    'transcripts and stop, restart or archive them. You manage only the workers you started; they ' +
+    'run sandboxed with at most your access and cannot start agents themselves.',
   full:
     'You have Seti control: the seti MCP tools act on Seti as the EA does (agents, transcripts, ' +
     'group chat, PRs, packs, channels, plugins, MCP servers, settings). Use them for ' +
