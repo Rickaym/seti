@@ -64,7 +64,7 @@ test('an edited Slack send the user denies says on the phone that nothing was se
     .getByRole('group', { name: 'Call fields' })
     .getByRole('textbox', { name: 'message' })
     .fill('Deploy is green')
-  await card.getByRole('button', { name: 'Deny', exact: true }).tap()
+  await card.getByRole('button', { name: 'No', exact: true }).tap()
   await expect(main.getByText(/^Did not post/)).toBeVisible()
   await expect(main.getByTestId('edited-mark')).toHaveText('You edited the message, then denied it. Nothing was sent.')
   await expect(main.getByTestId('tool-edited')).toHaveCount(0)

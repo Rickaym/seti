@@ -159,6 +159,33 @@ async function askToStart(
   return { result: why, reply: `Not starting: ${why}` }
 }
 
+/** Asks for any tool call written after it as JSON `{"tool": ..., "input": {...}}`. */
+export const TOOL_CALL_PROMPT = 'make this tool call:'
+const toolCallOf = (prompt: string) =>
+  JSON.parse(prompt.slice(prompt.indexOf(TOOL_CALL_PROMPT) + TOOL_CALL_PROMPT.length)) as {
+    tool: string
+    input: Record<string, unknown>
+  }
+const TOOL_CALL_DONE = 'Made the call.'
+
+/** Asks Seti for the call the prompt names; on a yes, answers that it was made. */
+async function askToCall(
+  canUseTool: CanUseTool | undefined,
+  toolUseId: string,
+  input: Record<string, unknown>,
+  tool: string,
+): Promise<{ result: string; reply: string }> {
+  const answer = await canUseTool?.(tool, input, {
+    signal: new AbortController().signal,
+    toolUseID: toolUseId,
+    requestId: `req_${toolUseId}`,
+  })
+  if (answer?.behavior === 'allow') {
+    return { result: 'ok', reply: TOOL_CALL_DONE }
+  }
+  return { result: answer?.message ?? 'denied', reply: 'Did not make the call.' }
+}
+
 /** A permission the stand-in asks for: the prompt that asks it, the call, and how it goes on. */
 interface Ask {
   prompt: string
@@ -189,6 +216,16 @@ export async function actPermission(
   prompt: string,
 ): Promise<void> {
   const id = `toolu_perm_${randomUUID().slice(0, 8)}`
+  if (prompt.includes(TOOL_CALL_PROMPT)) {
+    const call = toolCallOf(prompt)
+    actor.assistant([{ type: 'tool_use', id, name: call.tool, input: call.input }])
+    const { result, reply } = await askToCall(canUseTool, id, call.input, call.tool)
+    if (!actor.ended()) {
+      actor.toolResult(id, result)
+      actor.assistant([{ type: 'text', text: reply }])
+    }
+    return
+  }
   const ask: Ask = asks.find((entry) => prompt.includes(entry.prompt)) ?? DEPLOY
   const input = ask.input(prompt)
   actor.assistant([{ type: 'tool_use', id, name: ask.tool, input }])
@@ -198,3 +235,13 @@ export async function actPermission(
     actor.assistant([{ type: 'text', text: reply }])
   }
 }
+
+/** Every prompt that makes the stand-in ask for a permission. */
+export const PERMISSION_PROMPTS = [
+  PERMISSION_PROMPT,
+  PLAN_APPROVAL_PROMPT,
+  SLACK_PROMPT,
+  SLACK_LOOKUP_PROMPT,
+  COMMAND_PROMPT,
+  TOOL_CALL_PROMPT,
+]

@@ -8,15 +8,7 @@ import { FallbackPlayer } from './fake-fallback.js'
 import { Inbox, Outbox, type Message, type UserMessage } from './fake-inbox.js'
 import { asksForServers, loadedServers, type FakeSettings } from './fake-mcp-servers.js'
 import { InProcessClient, type SdkServer } from './fake-mcp.js'
-import {
-  actPermission,
-  COMMAND_PROMPT,
-  PERMISSION_PROMPT,
-  PLAN_APPROVAL_PROMPT,
-  SLACK_LOOKUP_PROMPT,
-  SLACK_PROMPT,
-  type CanUseTool,
-} from './fake-permission.js'
+import { actPermission, PERMISSION_PROMPTS, type CanUseTool } from './fake-permission.js'
 import { actQuestions, QUESTION_PROMPT } from './fake-question.js'
 import type { FakeHooks } from './fake-repeat.js'
 import { ASK_REPLY, plainReply } from './fake-replies.js'
@@ -351,9 +343,7 @@ class FakeClaude {
         this.outbox.fail(new Error(`Claude Code process exited with code 1: ${reason}`))
         return
       }
-      await ([PERMISSION_PROMPT, PLAN_APPROVAL_PROMPT, SLACK_PROMPT, SLACK_LOOKUP_PROMPT, COMMAND_PROMPT].some((ask) =>
-        text(m).includes(ask),
-      )
+      await (PERMISSION_PROMPTS.some((ask) => text(m).includes(ask))
         ? actPermission(this.options.canUseTool, this.actor(), text(m))
         : (this.fallback.play(text(m), this.actor()) ?? this.answer(text(m))))
       this.result()

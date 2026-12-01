@@ -11,12 +11,13 @@ import {
   SLACK_UNNAMED_CHANNEL,
 } from './fake-permission.js'
 import { apiData, expect, unique } from './fixtures.js'
+import { declareSlack } from './slack-server.js'
 import { shot } from './thread-replies.js'
 
 const SECRET = ['e2e', 'slack', 'names', 'secret'].join('-')
 
 /** Seti has seen these Slack names before, as an agent's channel search would have shown them. */
-async function seedSlackNames(names: Record<string, string>): Promise<void> {
+export async function seedSlackNames(names: Record<string, string>): Promise<void> {
   const db = openSeedDb()
   for (const [id, name] of Object.entries(names)) {
     await db.run(
@@ -44,6 +45,7 @@ export async function startSlackPoster(
   channel = SLACK_UNNAMED_CHANNEL,
 ): Promise<string> {
   await seedSlackNames({ [SLACK_CHANNEL]: 'deploys' })
+  declareSlack()
   const where = named ? '' : `, in ${channel}`
   const id = await startAgent(request, 'Slack poster', `Please ${SLACK_PROMPT}${where}`)
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).blocked).not.toBeNull()
@@ -59,11 +61,12 @@ export async function expectSendRequestAndRow(page: Page, id: string, tap: boole
   await page.goto(`/#agents/${id}`)
   const main = page.getByRole('main')
   const card = main.getByRole('region', { name: /^Permission request for/ })
-  await expect(card).toContainText(`${shown(named)}: Deploy done`)
+  await expect(card).toContainText(shown(named))
+  await expect(card.getByTestId('plain-message')).toHaveText('Deploy done')
   await expect(card.getByRole('button', { name: 'Look up' })).toHaveCount(named ? 0 : 1)
   await card.scrollIntoViewIfNeeded()
   await shot(page, `slack-request-${named ? 'named' : 'unnamed'}`)
-  const allow = card.getByRole('button', { name: 'Allow', exact: true })
+  const allow = card.getByRole('button', { name: 'Send', exact: true })
   await (tap ? allow.tap() : allow.click())
   await expect(main.getByText(SLACK_POSTED, { exact: true })).toBeVisible()
   await expect(main.getByTestId('tool-summary').filter({ hasText: shown(named) })).toHaveText(
@@ -90,18 +93,18 @@ export async function expectNameArrivesLive(page: Page, request: APIRequestConte
   const main = page.getByRole('main')
   const card = main.getByRole('region', { name: /^Permission request for/ })
   const unnamed = `Send to channel ${channel}, name not known: Deploy done`
-  await expect(card).toContainText(unnamed)
+  await expect(card).toContainText(`Send to channel ${channel}, name not known`)
   await expect(main.getByTestId('tool-summary').filter({ hasText: channel })).toHaveText(unnamed)
   await expect(card.getByRole('button', { name: 'Look up' })).toBeVisible()
   await startAgent(request, 'Slack lookup', `Please ${SLACK_LOOKUP_PROMPT} ${channel} as #releases`)
-  await expect(card).toContainText('Send to #releases: Deploy done')
+  await expect(card).toContainText('Send to #releases')
   await expect(main.getByTestId('tool-summary').filter({ hasText: '#releases' })).toHaveText(
     'Send to #releases: Deploy done',
   )
   await expect(card.getByRole('button', { name: 'Look up' })).toHaveCount(0)
   await card.scrollIntoViewIfNeeded()
   await shot(page, 'slack-name-live')
-  const allow = card.getByRole('button', { name: 'Allow', exact: true })
+  const allow = card.getByRole('button', { name: 'Send', exact: true })
   await (tap ? allow.tap() : allow.click())
   await expect(main.getByText(SLACK_POSTED, { exact: true })).toBeVisible()
 }
@@ -116,7 +119,8 @@ export async function expectFieldNames(page: Page, request: APIRequestContext): 
   const poster = await startSlackPoster(request, false, `${channel} cc U0E2EDANA01`)
   await page.goto(`/#agents/${poster}`)
   const card = page.getByRole('main').getByRole('region', { name: /^Permission request for/ })
-  await expect(card).toContainText(`Send to channel ${channel}, name not known: Deploy done, cc @Dana`)
+  await expect(card).toContainText(`Send to channel ${channel}, name not known`)
+  await expect(card.getByTestId('plain-message')).toHaveText('Deploy done, cc @Dana')
   await card.getByRole('button', { name: 'Edit' }).click()
   const fields = card.getByRole('group', { name: 'Call fields' })
   const id = fields.getByRole('textbox', { name: 'channel_id' })
@@ -133,7 +137,7 @@ export async function expectFieldNames(page: Page, request: APIRequestContext): 
   await shot(page, 'slack-fields-dm')
   await id.fill('deploys')
   await expect(notes.first()).toHaveText('Not a Slack id')
-  await card.getByRole('button', { name: 'Deny', exact: true }).click()
+  await card.getByRole('button', { name: 'No', exact: true }).click()
   await expect(card).toHaveCount(0)
 }
 
