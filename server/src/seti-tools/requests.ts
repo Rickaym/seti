@@ -9,6 +9,7 @@ const HOURS = String(REQUEST_TTL_MS / 3_600_000)
 
 const requestChange = setiTool({
   name: 'request_change',
+  alwaysLoad: true,
   description:
     'Ask the user for access you lack, with the exact change and why, as soon as a task needs it and without ' +
     'searching for another way first; the user allows or denies it with one tap, and Seti tells you the ' +

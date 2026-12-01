@@ -40,7 +40,8 @@ const EXPIRY_SWEEP_MS = 60_000
 /** What filing a request came to: a new request, the same one still waiting, or nothing to ask. */
 export type Filed = { outcome: 'filed' | 'waiting'; request: ChangeRequest } | { outcome: 'already'; text: string }
 
-const SANDBOX_ONLY = 'You run unsandboxed, so the network allowlist and API key placeholders do not apply to you.'
+const SANDBOX_ONLY =
+  'You run unsandboxed, so you reach hosts directly and need no allowlist entry; ask for a key with ask_secret.'
 
 async function mcpItem(task: Task, server: string) {
   const items = (await effectiveAccess(task)).items.filter((item) => item.kind === 'mcp')

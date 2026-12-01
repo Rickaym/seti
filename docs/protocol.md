@@ -969,7 +969,8 @@ interrupted only for that.
   `{decision: allow, scope: agent | all, value?}` (`value` for `api_key` only) or
   `{decision: deny}`.
 - CHG-2: MUST be refused: hosts on the machine or its networks; wildcards over a public suffix;
-  `allow_host` and `api_key` from an unsandboxed agent (409). Sandbox, bypass, rules, secret
+  `allow_host` and `api_key` from an unsandboxed agent (409, telling it to reach the host directly
+  and ask for a key with `ask_secret`). Sandbox, bypass, rules, secret
   values and other agents are never requestable.
 - CHG-3: Per agent: one pending request per identical change, at most `chg_pending` pending and
   `chg_hourly` an hour. A request expires after `chg_expiry`.
@@ -1374,6 +1375,10 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - LVL-15: Agents at `self` or `full` propose knowledge notes, at most `notes_waiting` each, refused
   with credentials or private paths. Only a bounded index of approved titles reaches prompts,
   framed as reference, not instructions. Notes go stale by `note_stale`.
+- LVL-16: The tools agents call most (`set_status`, `link_pr`, `post_team_chat`, `send_file`,
+  `request_change`) MUST be listed as always loaded, so a runtime that defers tools behind a tool
+  search never has an agent call them without their input schema. `set_status` keeps the first
+  60 characters of a longer text instead of refusing it.
 - DLG-1: An agent's `start_task` MAY name `wait_minutes`, at most `delegate_wait`. The call MUST
   return the helper's first turn end framed as an `agent-turn` update with a preface that it is
   data, and that end MUST NOT also arrive as an update. At the limit, or when the call is

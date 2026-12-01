@@ -104,8 +104,10 @@ describe('request_change', () => {
     expect((await ask(caller, { kind: 'allow_host', host: '*.example.org' })).json().request.flags).toEqual([
       'Wildcard: every subdomain of example.org',
     ])
-    expect((await ask(await newTask('self', false), { kind: 'allow_host', host: 'a.example.com' })).text).toContain(
-      'You run unsandboxed',
+    const loose = await newTask('self', false)
+    expect((await ask(loose, { kind: 'allow_host', host: 'a.example.com' })).text).toContain('reach hosts directly')
+    expect((await ask(loose, { kind: 'api_key', env: 'DOCS_KEY', hosts: ['api.example.com'] })).text).toContain(
+      'ask for a key with ask_secret',
     )
     expect((await ask(caller, { kind: 'allow_host', host: 'github.com' })).text).toContain('already reach')
     for (const n of [1, 2, 3, 4]) {
