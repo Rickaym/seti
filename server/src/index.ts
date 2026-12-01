@@ -83,6 +83,7 @@ import { relayTaskEvents } from './task-events.js'
 import { relayTeamEvents } from './team-events.js'
 import { stopTerminals } from './terminal.js'
 import { startThreadRouting } from './threads/route.js'
+import { startToolUsage } from './usage/backfill.js'
 
 const CAPABILITY_REFRESH_MS = 15 * 60 * 1000
 const ACCOUNT_REFRESH_MS = 5 * 60 * 1000
@@ -234,6 +235,7 @@ await retireBundledPlugins()
 await settleDefaultModels()
 await syncSharedTools()
 audit.startRetention()
+startToolUsage()
 await pollerScheduler.start()
 reminderTicker.start()
 prInputs.start()

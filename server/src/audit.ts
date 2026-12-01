@@ -22,6 +22,7 @@ import { scrubDetail, scrubSummary } from './scrub.js'
 import { auditEvents, type NewAuditEvent } from './store/audit.js'
 import { slackNames } from './store/slack-names.js'
 import { openCommand } from './tool-calls.js'
+import { recordDecision } from './usage/decisions.js'
 
 interface AuditInput {
   actor: AuditActor
@@ -84,11 +85,16 @@ function stored(input: AuditInput): NewAuditEvent {
 
 /** Stores one scrubbed event; failures go to stderr and never reach the caller. */
 async function record(input: AuditInput): Promise<void> {
+  const event = stored(input)
   try {
-    await auditEvents.insert(stored(input))
+    await auditEvents.insert(event)
   } catch (e) {
     process.stderr.write(`audit: could not record ${input.kind}: ${errorText(e)}\n`)
+    return
   }
+  await recordDecision(event).catch((e: unknown) => {
+    process.stderr.write(`usage: could not count ${input.kind}: ${errorText(e)}\n`)
+  })
 }
 
 /**
