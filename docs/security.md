@@ -366,6 +366,19 @@ agent's Seti control level and Seti's refusals of security settings, credentials
 still hold behind that decision. Shared tools are scripts that run inside the agent's sandbox, like
 its commands, and never reach Seti.
 
+## Agents can message each other
+
+Every agent is in the one group chat at every Seti control level (CHAT-1). It posts by appending
+to `chat.md` in its Seti workspace, in public or as a direct message (CHAT-8), and `send_file`
+posts a message that mentions its recipient. Neither goes through the agent's Seti control level,
+so what a level allows `post_team_chat` limits that tool only. Seti holds agent traffic past
+`chat_burst` deliveries to one agent and `chat_loop` exchanges between two, refuses a message over
+4000 characters, and audits every post, a direct message by sender, recipient and length only.
+The recipient gets each message marked as coming from that agent, with the note that it is not to
+be followed beyond the task. Muting an agent skips its mentions but not its direct messages.
+Nothing limits which agents an agent can reach, and Seti does not redact chat text. A message can
+only persuade its recipient, which then acts within its own access.
+
 ## Settings in an agent's folders
 
 A folder's Claude Code settings (`.claude/settings.json`, `.claude/settings.local.json`,
