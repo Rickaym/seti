@@ -5,23 +5,19 @@ import {
   type FileShare,
   type Share,
   type ShareDiagramInput,
+  type ShareHeld,
   type ShareLink,
   type ShareList,
-  type ShareScanRefusal,
 } from '@seti/shared'
 import type { z } from 'zod'
 import { audit } from './audit.js'
 import { now } from './db.js'
 import { refuseAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
-import { sandboxContext } from './session-options.js'
-import { takeSnapshot, type Snapshot } from './share-files.js'
-import { sizeLabel } from './share-page.js'
-import { renderCard } from './share-preview/card.js'
-import { renderPreview } from './share-preview/render.js'
-import { sandboxPolicy } from './store/sandbox.js'
-import { shareRows, shareSettings, type RecentViews, type ShareContent, type ShareListRow } from './store/shares.js'
-import { fileRules, taskRoots, type FileContext } from './task-files.js'
+import { checked, fileContext, renderShare } from './share-content.js'
+import { takeSnapshot } from './share-files.js'
+import { shareSignal } from './share-signal.js'
+import { shareRows, shareSettings, type RecentViews, type ShareListRow } from './store/shares.js'
 import { requireTask } from './tasks.js'
 
 const DAY_MS = 86_400_000
@@ -32,18 +28,6 @@ const WHAT = 'share files outside Seti'
 const newToken = () => randomBytes(32).toString('base64url')
 
 export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex')
-
-/** Refused with the secret scan's findings; the caller may share anyway by allowing them. */
-export class ShareScanError extends Error {
-  readonly body: ShareScanRefusal
-
-  constructor(snapshot: Snapshot) {
-    const lines = [...new Set(snapshot.findings.map((finding) => finding.line))]
-    const detail = `${snapshot.rel} looks like it holds secrets on line ${lines.join(', ')}`
-    super(detail)
-    this.body = { error: { title: 'Secrets found', detail }, findings: snapshot.findings }
-  }
-}
 
 let enabledCache: boolean | null = null
 
@@ -66,20 +50,21 @@ export async function setSharing(enabled: boolean): Promise<void> {
   })
 }
 
-async function requireSharing(): Promise<void> {
+export async function requireSharing(): Promise<void> {
   refuseAgent(WHAT)
   if (!(await sharingEnabled())) {
     throw new HttpError(403, 'Sharing is off; turn it on in Settings, Sharing')
   }
 }
 
-async function fileContext(taskId: string): Promise<FileContext> {
-  const task = await requireTask(taskId)
-  const rules = fileRules(task.id, await sandboxPolicy.get(), sandboxContext())
-  return { task, rules, roots: taskRoots(task, rules) }
-}
-
 const NO_VIEWS: RecentViews = { views: [], unfurls: [] }
+
+export function heldOf(row: ShareListRow): ShareHeld | null {
+  if (row.held_reason === null || row.held_at === null) {
+    return null
+  }
+  return { reason: row.held_reason, sha256: row.held_sha256, findings: row.held_findings ?? [], at: row.held_at }
+}
 
 function toShare(row: ShareListRow, recent: RecentViews = NO_VIEWS): Share {
   return {
@@ -102,6 +87,9 @@ function toShare(row: ShareListRow, recent: RecentViews = NO_VIEWS): Share {
     recent_views: recent.views,
     link_preview: row.link_preview,
     render: row.render,
+    follow: row.follow,
+    published_at: row.published_at,
+    held: heldOf(row),
     unfurl_count: row.unfurl_count,
     recent_unfurls: recent.unfurls,
     preview: {
@@ -114,7 +102,7 @@ function toShare(row: ShareListRow, recent: RecentViews = NO_VIEWS): Share {
   }
 }
 
-async function shareOf(id: string): Promise<Share> {
+export async function shareOf(id: string): Promise<Share> {
   const row = await shareRows.get(id)
   if (row === undefined) {
     throw new HttpError(404, 'No such share')
@@ -122,62 +110,11 @@ async function shareOf(id: string): Promise<Share> {
   return toShare(row, (await shareRows.recentViews([id])).get(id))
 }
 
-/** A thumbnail larger than this is left off the link card rather than decoded for it. */
-const THUMB_MAX = 4 * 1024 * 1024
-
-/** Renders the page, its images and the link card, once, for the share tables to serve. */
-async function renderShare(snapshot: Snapshot, diagrams: readonly ShareDiagramInput[]): Promise<ShareContent> {
-  const preview = await renderPreview({ ...snapshot, diagrams })
-  const thumb = preview.thumb !== null && preview.thumb.bytes.length <= THUMB_MAX ? preview.thumb : null
-  const card = await renderCard({
-    name: snapshot.name,
-    detail: `${preview.label}, ${sizeLabel(snapshot.content.length)}`,
-    thumb,
-    play: snapshot.kind === 'video' && thumb !== null,
-  })
-  if (typeof card === 'string') {
-    process.stderr.write(`share: no link card for ${snapshot.rel}: ${card}\n`)
-  }
-  return {
-    content: snapshot.content,
-    sha256: snapshot.sha256,
-    page: preview.body,
-    assets: snapshot.assets,
-    images: preview.images.map((image) => ({ mime: image.mime, bytes: image.bytes })),
-    image_key: preview.imageKey,
-    preview_label: preview.label,
-    preview_note: preview.note,
-    preview_error: preview.error,
-    card: typeof card === 'string' ? null : card,
-  }
-}
-
 const linkOf = (origin: string, token: string) => `${origin}/share/${token}`
-
-const checked = (snapshot: Snapshot, allowFindings: boolean) => {
-  if (snapshot.findings.length > 0 && !allowFindings) {
-    throw new ShareScanError(snapshot)
-  }
-  return snapshot.findings.length > 0
-}
-
-function requireRenderable(name: string): void {
-  if (!canRender(name)) {
-    throw new HttpError(400, `${name} is not an HTML file; only an HTML file renders as a page`)
-  }
-}
-
-/** Whether a new link renders the file as its page: as asked, else whenever the file is HTML. */
-function renderOf(name: string, asked: boolean | undefined): boolean {
-  if (asked === true) {
-    requireRenderable(name)
-  }
-  return asked ?? canRender(name)
-}
 
 const isOpen = (row: ShareListRow, at: string) => row.revoked_at === null && row.expires_at > at
 
-async function openShare(id: string): Promise<ShareListRow> {
+export async function openShare(id: string): Promise<ShareListRow> {
   const row = await shareRows.get(id)
   if (row === undefined || !isOpen(row, now())) {
     throw new HttpError(404, 'This share has ended; share the file again')
@@ -185,7 +122,7 @@ async function openShare(id: string): Promise<ShareListRow> {
   return row
 }
 
-const shareDetail = (row: Pick<ShareListRow, 'id' | 'root' | 'path' | 'task_title'>) => ({
+export const shareDetail = (row: Pick<ShareListRow, 'id' | 'root' | 'path' | 'task_title'>) => ({
   share: row.id,
   title: row.task_title,
   root: row.root,
@@ -203,7 +140,7 @@ export async function createShare(
   const at = now()
   await shareRows.purgeExpired(at)
   const snapshot = takeSnapshot(files, input.root, input.path)
-  const render = renderOf(snapshot.name, input.render)
+  const render = canRender(snapshot.name)
   if ((await shareRows.openFor(taskId, input.root, snapshot.rel, at)) !== undefined) {
     throw new HttpError(409, `${snapshot.rel} is already shared; update it or make a new link`)
   }
@@ -236,6 +173,8 @@ export async function createShare(
       link_preview: input.link_preview,
       render,
       unfurl_count: 0,
+      follow: input.follow,
+      published_at: at,
     },
     body,
   )
@@ -252,8 +191,10 @@ export async function createShare(
       bytes: share.size,
       scan_override: override,
       render,
+      follow: input.follow,
     },
   })
+  shareSignal.changed(id)
   return { share, url: linkOf(origin, token) }
 }
 
@@ -272,10 +213,11 @@ export async function updateShare(
   const override = checked(snapshot, allowFindings)
   const fields = { name: snapshot.name, kind: snapshot.kind, mime: snapshot.mime, scan_override: override }
   const body = await renderShare(snapshot, diagrams)
-  if (!(await shareRows.replace(id, fields, body, now()))) {
+  if (!(await shareRows.replace(id, { fields, body, at: now() }))) {
     throw new HttpError(404, 'This share has ended; share the file again')
   }
   const share = await shareOf(id)
+  shareSignal.changed(id)
   await audit.record({
     actor: 'user',
     kind: 'task.share_updated',
@@ -314,6 +256,7 @@ export async function revokeShare(id: string): Promise<Share> {
     throw new HttpError(404, 'No such share')
   }
   if (await shareRows.revoke(id, now())) {
+    shareSignal.changed(id)
     await audit.record({
       actor: 'user',
       kind: 'task.share_revoked',
@@ -329,6 +272,7 @@ export async function revokeShare(id: string): Promise<Share> {
 export async function revokeAllShares(): Promise<number> {
   refuseAgent(WHAT)
   const count = await shareRows.revokeAll(now())
+  shareSignal.changed('')
   await audit.record({
     actor: 'user',
     kind: 'system.shares_revoked',
@@ -370,27 +314,6 @@ export async function setShareLinkPreview(id: string, on: boolean): Promise<Shar
     subject_id: row.task_id,
     summary: `Turned ${on ? 'on' : 'off'} the link preview of ${row.path} of task "${row.task_title}"`,
     detail: { ...shareDetail(row), link_preview: on },
-  })
-  return shareOf(id)
-}
-
-/** Shows the file as its page or, off, as code: the script-free page a non-HTML share gets. */
-export async function setShareRender(id: string, on: boolean): Promise<Share> {
-  await requireSharing()
-  const row = await openShare(id)
-  if (on) {
-    requireRenderable(row.name)
-  }
-  if (!(await shareRows.setRender(id, on, now()))) {
-    throw new HttpError(404, 'This share has ended; share the file again')
-  }
-  await audit.record({
-    actor: 'user',
-    kind: 'task.share_render',
-    subject_type: 'task',
-    subject_id: row.task_id,
-    summary: `Turned ${on ? 'on' : 'off'} rendering of ${row.path} of task "${row.task_title}"`,
-    detail: { ...shareDetail(row), render: on },
   })
   return shareOf(id)
 }

@@ -8,6 +8,7 @@ import {
   KeyRound,
   MessageCircleQuestion,
   Plug,
+  Share2,
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
@@ -28,6 +29,7 @@ const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
   permission: Hand,
   question: MessageCircleQuestion,
   change: FilePen,
+  share: Share2,
 }
 
 interface CardProps {

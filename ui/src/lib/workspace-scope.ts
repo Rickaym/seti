@@ -37,5 +37,6 @@ export function scopedRequests(requests: PendingRequests, scope: AttentionScope)
     access: requests.access.filter((request) => hearsTask(request.task_id)),
     permissions: requests.permissions.filter((request) => hearsTask(request.task_id)),
     notes: requests.notes.filter((note) => hearsTask(noteTaskId(note))),
+    shares: requests.shares.filter((share) => hearsTask(share.task_id)),
   }
 }

@@ -66,8 +66,8 @@ export const createShareInput = z
     allow_findings: z.boolean().default(false),
     /** Chat apps show a card with the file's name, kind, size and a thumbnail when the link is pasted. */
     link_preview: z.boolean().default(true),
-    /** Shows an HTML file as its page, scripts in an isolated frame; unset, every HTML file does. */
-    render: z.boolean().optional(),
+    /** The link serves each clean change of the file; off, it keeps this copy until Update. */
+    follow: z.boolean().default(true),
   })
   .strict()
 export type CreateShareInput = z.input<typeof createShareInput>
@@ -80,8 +80,12 @@ export type UpdateShareInput = z.input<typeof updateShareInput>
 export const shareLinkPreviewInput = z.object({ link_preview: z.boolean() }).strict()
 export type ShareLinkPreviewInput = z.input<typeof shareLinkPreviewInput>
 
-export const shareRenderInput = z.object({ render: z.boolean() }).strict()
-export type ShareRenderInput = z.input<typeof shareRenderInput>
+export const shareFollowInput = z.object({ follow: z.boolean() }).strict()
+export type ShareFollowInput = z.input<typeof shareFollowInput>
+
+/** Publishes the held change the user reviewed, named by its content hash. */
+export const sharePublishInput = z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/) }).strict()
+export type SharePublishInput = z.input<typeof sharePublishInput>
 
 /** Only an HTML file renders as a page; every other file shows as its preview. */
 export const canRender = (name: string): boolean => ['html', 'htm'].includes(extensionOf(name))
@@ -139,6 +143,12 @@ export interface Share {
   link_preview: boolean
   /** The link shows the HTML file as its page, its scripts isolated from Seti; off, as code. */
   render: boolean
+  /** The link serves each clean change of the file; off, it is a frozen copy. */
+  follow: boolean
+  /** When the content the link serves was last published. */
+  published_at: string
+  /** A change of the file the link did not publish, and why; null when none waits. */
+  held: ShareHeld | null
   /** Fetches by link preview bots, which are not counted as views. */
   unfurl_count: number
   recent_unfurls: ShareView[]
@@ -161,6 +171,26 @@ export interface ShareFinding {
 export interface ShareScanRefusal {
   error: { title: string; detail: string }
   findings: ShareFinding[]
+}
+
+/** A change of a followed file that was not published: the link keeps its last clean version. */
+export interface ShareHeld {
+  reason: string
+  /** The held version's content hash, which Publish this version must name; null when unreadable. */
+  sha256: string | null
+  /** The secret scan's findings; only a held version with findings can be published as it is. */
+  findings: ShareFinding[]
+  at: string
+}
+
+/** A held change as Requests lists it, with the share and its agent. */
+export interface HeldShare {
+  id: string
+  task_id: string
+  task_title: string
+  path: string
+  name: string
+  held: ShareHeld
 }
 
 export interface ShareList {

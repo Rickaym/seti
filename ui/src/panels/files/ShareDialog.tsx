@@ -1,5 +1,4 @@
 import {
-  canRender,
   SHARE_EXPIRY_DAYS,
   type FileShare,
   type Share,
@@ -22,8 +21,8 @@ import { Input } from '@/components/ui/input'
 import { useBusy } from '@/hooks/useBusy'
 import { useNow } from '@/hooks/useNow'
 import { durationLabel } from '@/lib/time'
+import { FollowState, FollowSwitch, HeldChange, ShareFollow } from './ShareFollow'
 import { LinkPreviewSwitch, PreviewFact, ShareLinkPreview, UnfurlFact } from './SharePreview'
-import { RenderSwitch, ShareRender } from './ShareRender'
 import { shareDiagrams } from './share-diagrams'
 
 interface ShareTarget {
@@ -133,9 +132,9 @@ function ShareFacts({ share }: { share: Share }) {
       </dd>
       <UnfurlFact share={share} />
       <PreviewFact share={share} />
-      <dt className="text-muted-foreground">Snapshot</dt>
-      <dd>
-        Version {share.version}, updated <RelativeTime iso={share.updated_at} />
+      <dt className="text-muted-foreground">Content</dt>
+      <dd data-testid="share-follow-state">
+        <FollowState share={share} />
       </dd>
     </dl>
   )
@@ -146,10 +145,12 @@ interface Shared {
   onChange: (share: Share | null, url?: string) => void
   /** A change that keeps the link on screen, such as the link preview switch. */
   onSettings: (share: Share) => void
+  /** Reads the share again from the server. */
+  onReload: () => void
 }
 
 /** What an open share offers: a fresh copy, a new link, or the end of it. */
-function SharedActions({ share, onChange, onSettings }: Shared) {
+function SharedActions({ share, onChange, onSettings, onReload }: Shared) {
   const confirm = useConfirm()
   const { busy, run } = useBusy()
   const [findings, setFindings] = useState<ShareFinding[] | null>(null)
@@ -190,8 +191,9 @@ function SharedActions({ share, onChange, onSettings }: Shared) {
   return (
     <div className="space-y-3">
       <ShareFacts share={share} />
+      <HeldChange share={share} onChange={onSettings} onReload={onReload} onStop={() => void revoke()} />
       <ShareLinkPreview share={share} onChange={onSettings} />
-      {canRender(share.name) && <ShareRender share={share} onChange={onSettings} />}
+      <ShareFollow share={share} onChange={onSettings} />
       {findings !== null && (
         <Findings findings={findings} busy={busy} onAnyway={() => void run(async () => update(true))} />
       )}
@@ -221,7 +223,7 @@ function SharedActions({ share, onChange, onSettings }: Shared) {
 function CreateShare({ target, onCreated }: { target: ShareTarget; onCreated: (made: ShareLink) => void }) {
   const [days, setDays] = useState<ShareExpiryDays>(7)
   const [linkPreview, setLinkPreview] = useState(true)
-  const [render, setRender] = useState(true)
+  const [follow, setFollow] = useState(true)
   const [findings, setFindings] = useState<ShareFinding[] | null>(null)
   const { busy, run } = useBusy()
   const create = async (anyway: boolean) => {
@@ -231,7 +233,7 @@ function CreateShare({ target, onCreated }: { target: ShareTarget; onCreated: (m
       expires_in_days: days,
       allow_findings: anyway,
       link_preview: linkPreview,
-      ...(canRender(target.name) ? { render } : {}),
+      follow,
       diagrams: await shareDiagrams(target, AbortSignal.timeout(DRAW_MS)),
     }
     try {
@@ -247,11 +249,11 @@ function CreateShare({ target, onCreated }: { target: ShareTarget; onCreated: (m
   return (
     <div className="space-y-3">
       <p className="text-muted-foreground">
-        Anyone with the link sees a frozen copy of this file. Seti checks it for secrets first.
+        Anyone with the link sees this file. Seti checks it for secrets first, and each change again.
       </p>
       <ExpiryChoice value={days} onChange={setDays} />
       <LinkPreviewSwitch checked={linkPreview} disabled={busy} onChange={setLinkPreview} />
-      {canRender(target.name) && <RenderSwitch checked={render} disabled={busy} onChange={setRender} />}
+      <FollowSwitch checked={follow} disabled={busy} onChange={setFollow} />
       {busy && (
         <p className="text-xs text-muted-foreground">
           Making the preview; a long PDF, Office file or video takes a while.
@@ -279,11 +281,11 @@ function useFileShare(target: ShareTarget) {
     })
   }, [target.taskId, target.root, target.path])
   useEffect(load, [load])
-  return { state, setState, error }
+  return { state, setState, error, load }
 }
 
 function ShareBody({ target }: { target: ShareTarget }) {
-  const { state, setState, error } = useFileShare(target)
+  const { state, setState, error, load } = useFileShare(target)
   const [url, setUrl] = useState<string | null>(null)
   if (state === null) {
     return (
@@ -320,6 +322,7 @@ function ShareBody({ target }: { target: ShareTarget }) {
           onSettings={(share) => {
             setState({ ...state, share })
           }}
+          onReload={load}
         />
       )}
     </div>
@@ -331,7 +334,7 @@ export function ShareButton({ target }: { target: ShareTarget }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Hint text="Share a public link to a frozen copy">
+      <Hint text="Share a public link to this file">
         <Button
           variant="outline"
           size="icon-sm"
