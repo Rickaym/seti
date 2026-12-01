@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { projectClaude, type ClaudeMessage, type TaskEvent } from '@seti/shared'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { audit } from '../audit.js'
 import { CLAUDE_HOME } from '../config.js'
 import { now } from '../db.js'
@@ -66,6 +66,10 @@ const read = (name: string, channel: string, body = 'Dana <dana@example.com>: hi
 const summary = async (channel: string) => slackSendSummary(SEND, { channel_id: channel, message: 'Logs' })
 
 describe('Slack names', () => {
+  beforeAll(() => {
+    declareSlackPlugin()
+  })
+
   it('learns the name a channel read states for the channel it asked for, and corrects a rename', async () => {
     const task = await quietTask()
     await slackCall(task, READ, { channel_id: 'C0LEARN001' }, read('release', 'C0LEARN001'))
@@ -109,7 +113,6 @@ describe('Slack names', () => {
   })
 
   it('renames a waiting send and tells open transcripts the moment a search states the name', async () => {
-    declareSlackPlugin()
     const task = await quietTask()
     const input = { channel_id: 'C0LIVE0001', message: 'Logs' }
     const request = await permissionRequests.open({

@@ -1,3 +1,4 @@
+import { messagingService } from './mcp-identity.js'
 import { redactSecrets } from './scrub.js'
 import { slackSendSummary } from './slack/destination.js'
 
@@ -19,14 +20,17 @@ const MESSAGE_KEYS = ['text', 'message', 'body', 'content', 'subject']
 
 /**
  * One line of what the call does, such as its command, file or URL, else its first text field. A
- * Slack send names where it goes, by name when Seti knows it, else saying the name is not known.
+ * send on a server Seti knows as Slack names where it goes, by name when Seti knows it, else
+ * saying the name is not known.
  */
 export async function summarize(tool: string, input: Record<string, unknown>): Promise<string> {
   if (tool === 'ExitPlanMode') {
     return 'Approve the plan and start on it'
   }
   const text = firstText(input, [...SUMMARY_KEYS, ...MESSAGE_KEYS, ...Object.keys(input)]) ?? ''
-  const shown = (await slackSendSummary(tool, input)) ?? text
+  const [, server = ''] = tool.split('__')
+  const slack = tool.startsWith('mcp__') && (await messagingService(server)) === 'slack'
+  const shown = (slack ? await slackSendSummary(tool, input) : null) ?? text
   return clip(redactSecrets(shown.replace(/\s+/g, ' ').trim()), SUMMARY_CHARS)
 }
 
