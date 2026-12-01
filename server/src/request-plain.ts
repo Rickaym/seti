@@ -123,7 +123,7 @@ async function described(writes: readonly Named[], lookup: Lookup): Promise<Requ
   const first = writes.find((one) => one.write.merges === true) ?? writes.find((one) => one.write.number !== null)
   const pr = first === undefined ? null : prOf(first)
   const quick = writes.every((one) => !one.write.careful && (one.write.merges !== true || mergeReady(prOf(one))))
-  const facts = { message: null, sends: false, others: 0, steps: null }
+  const facts = { message: null, sends: false, others: 0, steps: null, accounted: true }
   return { ...facts, actions, note: noteOf(pr), warn: pr?.ci === 'failure', quick }
 }
 
@@ -146,7 +146,8 @@ async function headlineNow(task: Task, line: string, ctx: PlainContext, lookup: 
   const note = [plain.note, unsaid ? UNSAID : null].filter((part) => part !== null).join('. ')
   const steps = partial.steps.map((step) => ({ ...step, write: step.write && all.length === found.length }))
   const others = partial.others + found.length - all.length
-  return { ...plain, note: note === '' ? null : note, warn: plain.warn || unsaid, quick: false, others, steps }
+  const shown = { note: note === '' ? null : note, warn: plain.warn || unsaid, quick: false, accounted: false }
+  return { ...plain, ...shown, others, steps }
 }
 
 async function plainNow(task: Task, source: PrSource, lookup: Lookup): Promise<RequestPlain | null> {

@@ -1,4 +1,4 @@
-import { isPlanRequest, type PendingRequests, type Question } from '@seti/shared'
+import { changeTitle, isPlanRequest, type PendingRequests, type Question } from '@seti/shared'
 import { createDismissals } from '@/lib/dismissals'
 import type { RequestNotice } from '@/lib/request-weight'
 import { toolLabel } from '@/lib/tool-label'
@@ -133,7 +133,7 @@ export function noticeText(notice: RequestNotice): string {
       return more > 0 ? `${prompt} (+${String(more)} more)` : prompt
     }
     case 'change':
-      return notice.request.summary
+      return changeTitle(notice.request)
     case 'share':
       return `${notice.share.name} changed and was not published: ${notice.share.held.reason}`
   }

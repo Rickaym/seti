@@ -53,7 +53,7 @@ test('a key request adds a connection to the agent credential, and its key is pa
 
   await page.goto(`/#agents/${taskId}`)
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })
-  await expect(card).toContainText('Add the secret FIXTURE_KEY?')
+  await expect(card).toContainText('Add the secret FIXTURE_KEY for ')
   await expect(card).toContainText("This agent's credential")
   await expect(card.getByLabel('Key for FIXTURE_KEY')).toHaveValue('')
   await card.getByRole('button', { name: 'Allow', exact: true }).click()
@@ -77,7 +77,7 @@ test('a key pasted on the card adds the connection with its key in one click, an
   await page.goto(`/#agents/${taskId}`)
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })
   const box = card.getByLabel('Key for PASTED_KEY')
-  await expect(card).toContainText('Add the secret PASTED_KEY?')
+  await expect(card).toContainText('Add the secret PASTED_KEY for ')
   await expect(card.getByRole('button', { name: 'Replace value' })).toHaveCount(0)
   await expect(box).toHaveAttribute('type', 'password')
   await expect(box).toHaveAttribute('autocomplete', 'off')

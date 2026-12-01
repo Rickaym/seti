@@ -188,6 +188,7 @@ describe('a call Seti says in plain words', () => {
     sends: false,
     others: 0,
     steps: null,
+    accounted: true,
   })
 
   it('gets Yes and No when quick, even when it writes outside the organisations', () => {
@@ -229,6 +230,7 @@ describe('a send or read Seti says in plain words', () => {
     sends,
     others: 0,
     steps: null,
+    accounted: true,
   })
   const tool = 'mcp__plugin_slack_slack__slack_send_message'
 
@@ -251,6 +253,13 @@ describe('a send or read Seti says in plain words', () => {
   it('a broadcast, an attachment or an unknown name gets only Open, reviewed or not', () => {
     expect(quickAnswers(call({ tool_name: tool, plain: words(false, true) }))).toEqual({ weight: 'serious' })
     expect(quickAnswers(call({ tool_name: tool, plain: words(false, true), kind: 'review' }))).toEqual({
+      weight: 'serious',
+    })
+  })
+
+  it('a review-held read in the generic form gets only Open, since its words are not whole', () => {
+    const generic = { ...words(true, false), accounted: false }
+    expect(quickAnswers(call({ tool_name: 'mcp__linear__list_issues', plain: generic, kind: 'review' }))).toEqual({
       weight: 'serious',
     })
   })

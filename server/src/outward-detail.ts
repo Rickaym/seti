@@ -81,9 +81,13 @@ export function toolDisplayName(call: ToolCall): string {
     return call.name
   }
   const { server: rawServer, tool } = call.mcp
+  return `${serverDisplayName(rawServer)} ${toolAction(rawServer, tool)}`
+}
+
+/** A server's tool without the server's own name in front: `slack_send_message` is `send_message`. */
+export function toolAction(rawServer: string, tool: string): string {
   const prefixed = `${shortServer(rawServer).toLowerCase()}_`
-  const action = tool.toLowerCase().startsWith(prefixed) ? tool.slice(prefixed.length) : tool
-  return `${serverDisplayName(rawServer)} ${action}`
+  return tool.toLowerCase().startsWith(prefixed) ? tool.slice(prefixed.length) : tool
 }
 
 const textOf = (value: unknown): string | null => {

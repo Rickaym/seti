@@ -70,6 +70,7 @@ const plainOf = (text: string, rest: Partial<RequestPlain>): RequestPlain => ({
   sends: false,
   others: 0,
   steps: null,
+  accounted: true,
   ...rest,
 })
 
@@ -150,6 +151,12 @@ function sendOf(name: string, keys: readonly string[], input: Record<string, unk
     message: message?.text ?? null,
     sends: true,
   })
+}
+
+/** Whether the WhatsApp entries know this tool, so its words come from them or it shows raw. */
+export function whatsappKnows(tool: string): boolean {
+  const name = whatsappTool(tool)
+  return name !== undefined && (name in READS || name in SENDS)
 }
 
 /**

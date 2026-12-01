@@ -162,6 +162,31 @@ export function describeChange(change: RequestedChange, existing: ExistingConnec
   }
 }
 
+/**
+ * What a change does, as a request's headline: a verb and its object, from the change and Seti's
+ * reading of a proposed command, never the agent's reason; `everyAgent` when a host reaches all.
+ */
+export function changeTitle(
+  request: { change: RequestedChange; existing: ExistingConnection | null },
+  everyAgent = false,
+): string {
+  const { change, existing } = request
+  switch (change.kind) {
+    case 'allow_host':
+      return `Let ${everyAgent ? 'every agent' : 'this agent'} reach ${hostEntry(change)}`
+    case 'api_key':
+      return existing === null
+        ? `Add the secret ${change.env} for ${keyHosts(change)}`
+        : `Let this agent use ${existing.name} for ${keyHosts(change)}`
+    case 'mcp_server':
+      return `Turn on the MCP server ${change.server}`
+    case 'shared_tool':
+      return `${change.snapshot.replaces === null ? 'Publish' : 'Update'} the shared tool ${change.name}`
+    case 'command':
+      return change.description
+  }
+}
+
 /** The Seti command a change is, as the request card shows it; null for one no command makes. */
 export function commandLineOf(change: RequestedChange): string | null {
   switch (change.kind) {

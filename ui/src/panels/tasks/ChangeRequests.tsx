@@ -1,4 +1,5 @@
 import {
+  changeTitle,
   answerChangeInput,
   changeAsk,
   commandLineOf,
@@ -49,23 +50,7 @@ const KIND_ICONS: Record<ChangeRequest['change']['kind'], LucideIcon> = {
   command: SlidersHorizontal,
 }
 
-function title(request: ChangeRequest, scope: HostScope): string {
-  const { change } = request
-  switch (change.kind) {
-    case 'allow_host':
-      return `Let ${scope === 'all' ? 'every agent' : 'this agent'} reach ${hostEntry(change)}?`
-    case 'api_key':
-      return request.existing === null
-        ? `Add the secret ${change.env}?`
-        : `Let this agent use ${request.existing.name}?`
-    case 'mcp_server':
-      return `Turn on the MCP server ${change.server}?`
-    case 'shared_tool':
-      return `${change.snapshot.replaces === null ? 'Publish' : 'Update'} the shared tool ${change.name}?`
-    case 'command':
-      return `${change.description}?`
-  }
-}
+const title = (request: ChangeRequest, scope: HostScope) => `${changeTitle(request, scope === 'all')}?`
 
 type ListChange = Exclude<ChangeRequest['change'], { kind: 'shared_tool' }>
 

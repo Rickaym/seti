@@ -218,3 +218,11 @@ def test_a_headline_counts_the_other_steps_and_is_read_first() -> None:
     assert said(merge) == [
         "Humbaba wants to merge acme/web#582 by squash, and 1 other step. Shall I read it, or allow it?"
     ]
+
+
+def test_the_generic_form_names_the_action_and_is_read_first_unless_it_only_reads() -> None:
+    words = {**plain({"text": "Save issue in Linear", "title": None}, note='title: "Fix login"', quick=False)}
+    save = call("mcp__linear__save_issue", {"title": "Fix login"}, plain={**words, "sends": False})
+    assert said(save) == [
+        "Humbaba wants to save issue in Linear (title Fix login). Shall I read it, or allow it?"
+    ]

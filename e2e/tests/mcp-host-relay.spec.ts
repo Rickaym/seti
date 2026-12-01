@@ -32,7 +32,7 @@ test("an agent's call of a host server waits for the user, and the server gets w
 
     await page.goto(`/#agents/${id}`)
     const card = page.getByRole('main').getByRole('region', { name: /^Permission request for / })
-    await expect(card).toContainText(`${server.name} echo`)
+    await expect(card).toContainText('Echo in E2e-host')
     await card.getByRole('button', { name: 'Edit' }).click()
     const text = card.getByRole('group', { name: 'Call fields' }).getByRole('textbox', { name: 'text' })
     await expect(text).toHaveValue('from the agent')

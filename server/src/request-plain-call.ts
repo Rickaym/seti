@@ -1,8 +1,9 @@
 import { idsIn, type RequestPlain } from '@seti/shared'
 import { now } from './db.js'
 import { messagingService, type MessagingService } from './mcp-identity.js'
+import { plainMcp } from './policy/plain-mcp.js'
 import { plainSlack, slackTool } from './policy/plain-slack.js'
-import { plainWhatsapp } from './policy/plain-whatsapp.js'
+import { plainWhatsapp, whatsappKnows } from './policy/plain-whatsapp.js'
 import { NAME_STALE_MS } from './slack/destination.js'
 import { uploadName } from './slack/uploads.js'
 import { slackNames } from './store/slack-names.js'
@@ -25,9 +26,10 @@ async function slackWords(taskId: string, tool: string, input: Record<string, un
 }
 
 /**
- * An MCP call in plain words where Seti knows the tool and, by where it connects, the server: a
- * Slack or WhatsApp send, upload or read. Null for any other call, a look-alike server whose name
- * only resembles one, or a call Seti cannot account for in full, which shows as written.
+ * An MCP call in plain words: a Slack or WhatsApp send, upload or read from their entries when
+ * Seti knows the server as that service by where it connects (null, so it shows as written,
+ * when an entry cannot account for it); any other call, a look-alike server's included, in the
+ * tidy generic form.
  */
 export async function plainCall(
   taskId: string,
@@ -38,10 +40,13 @@ export async function plainCall(
   try {
     const [prefix, server = ''] = tool.split('__')
     const service = prefix === 'mcp' ? await identify(server) : null
-    if (service === 'slack') {
-      return slackTool(tool) === undefined ? null : await slackWords(taskId, tool, input)
+    if (service === 'slack' && slackTool(tool) !== undefined) {
+      return await slackWords(taskId, tool, input)
     }
-    return service === 'whatsapp' ? plainWhatsapp(tool, input) : null
+    if (service === 'whatsapp' && whatsappKnows(tool)) {
+      return plainWhatsapp(tool, input)
+    }
+    return plainMcp(tool, input)
   } catch (e) {
     process.stderr.write(`permissions: no plain words for ${tool}: ${e instanceof Error ? e.name : 'error'}\n`)
     return null
