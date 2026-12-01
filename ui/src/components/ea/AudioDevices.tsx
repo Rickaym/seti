@@ -1,8 +1,8 @@
 import { AudioWaveform, Gauge, Mic, Volume2, Wind, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { OptionSelect } from '@/components/OptionSelect'
 import { ToggleButton } from '@/components/ToggleButton'
 import { Button } from '@/components/ui/button'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { toast } from '@/lib/toast'
 import { MeterBars } from './MeterBars'
 import {
@@ -37,23 +37,20 @@ function DeviceSelect({
   disabled?: boolean
 }) {
   return (
-    <NativeSelect
-      aria-label={label}
+    <OptionSelect
+      label={label}
       size="sm"
       disabled={disabled}
       value={value ?? SYSTEM_DEFAULT}
-      onChange={(e) => {
-        onChange(e.target.value === SYSTEM_DEFAULT ? null : e.target.value)
+      choices={[
+        { value: SYSTEM_DEFAULT, label: 'System default' },
+        ...options.map((device) => ({ value: device.id, label: device.label })),
+      ]}
+      onChange={(next) => {
+        onChange(next === SYSTEM_DEFAULT ? null : next)
       }}
       className="w-72 min-w-0 max-md:w-full"
-    >
-      <NativeSelectOption value={SYSTEM_DEFAULT}>System default</NativeSelectOption>
-      {options.map((device) => (
-        <NativeSelectOption key={device.id} value={device.id}>
-          {device.label}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+    />
   )
 }
 

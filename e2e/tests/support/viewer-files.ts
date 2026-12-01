@@ -75,11 +75,11 @@ export async function seedViewerAgent(rows = CSV_ROWS): Promise<{ id: string; di
 
 export const filesPanel = (page: Page) => page.getByRole('region', { name: 'Files', exact: true })
 
-/** How many elements outside the Root select show exactly this text; runs in the page. */
+/** How many elements outside the Root picker show exactly this text; runs in the page. */
 export const textOutsideSelect = (panel: Element, text: string) =>
   Array.from(panel.querySelectorAll('*')).filter(
     (el) =>
-      el.closest('select') === null &&
+      el.closest('select, [role=combobox]') === null &&
       Array.from(el.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() === text),
   ).length
 

@@ -5,6 +5,7 @@ import { openAgentSettings } from './support/agent-settings.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
+import { closeList, openList, pickOption } from './support/select.js'
 import { addHost, addKey, clearSsh, keyFile } from './support/ssh.js'
 
 test.describe('sandboxed ssh', () => {
@@ -35,7 +36,7 @@ test.describe('sandboxed ssh', () => {
 
     const pasted = fs.readFileSync(keyFile('pasted'), 'utf8')
     await keys.getByRole('button', { name: 'New SSH key' }).click()
-    await newKey.getByLabel('Key source').selectOption('paste')
+    await pickOption(newKey.getByLabel('Key source'), 'Paste a private key')
     await newKey.getByLabel('Key name').fill('e2e pasted')
     await newKey.getByLabel('Private key', { exact: true }).fill(pasted)
     await newKey.getByRole('button', { name: 'Import' }).click()
@@ -43,7 +44,7 @@ test.describe('sandboxed ssh', () => {
 
     const onDisk = keyFile('on-disk')
     await keys.getByRole('button', { name: 'New SSH key' }).click()
-    await newKey.getByLabel('Key source').selectOption('file')
+    await pickOption(newKey.getByLabel('Key source'), 'Key file on this machine')
     await expect(newKey.getByLabel('Key comment')).toHaveCount(0)
     await newKey.getByLabel('Key name').fill('e2e file')
     await newKey.getByLabel('Key file').fill(onDisk)
@@ -60,7 +61,7 @@ test.describe('sandboxed ssh', () => {
     await dialog.getByLabel('Host name').fill('203.0.113.9')
     await dialog.getByLabel('User').fill('ops')
     await dialog.getByLabel('Alias').fill('jump')
-    await dialog.getByLabel('SSH key', { exact: true }).selectOption({ label: 'e2e main' })
+    await pickOption(dialog.getByLabel('SSH key', { exact: true }), 'e2e main')
     await dialog.getByRole('button', { name: 'Add' }).click()
     await expect(page).toHaveURL(/#settings\/ssh\/jump$/)
     await expect(main.getByRole('heading', { name: 'jump', level: 2 })).toBeVisible()
@@ -68,11 +69,11 @@ test.describe('sandboxed ssh', () => {
 
     await main.getByRole('button', { name: 'New SSH host' }).click()
     dialog = page.getByRole('dialog', { name: 'New SSH host' })
-    await dialog.getByLabel('SSH key', { exact: true }).selectOption({ label: 'e2e main' })
+    await pickOption(dialog.getByLabel('SSH key', { exact: true }), 'e2e main')
     await dialog.getByLabel('Host name').fill('192.0.2.9')
     await dialog.getByLabel('User').fill('ubuntu')
     await dialog.getByLabel('Alias').fill('k8s')
-    await dialog.getByLabel('Jump host').selectOption('jump')
+    await pickOption(dialog.getByLabel('Jump host'), 'jump')
     await dialog.getByRole('button', { name: 'Add' }).click()
     await expect(main.getByRole('heading', { name: 'k8s', level: 2 })).toBeVisible()
     await expect(main).toContainText('192.0.2.9:22 via jump')
@@ -85,7 +86,7 @@ test.describe('sandboxed ssh', () => {
     await expect(toasts(page).filter({ hasText: 'ServerAliveInterval soon is not valid' })).toBeVisible()
     await host.getByLabel('Option 1 value').fill('30')
     await host.getByLabel('Port').fill('2222')
-    await host.getByLabel('SSH key', { exact: true }).selectOption({ label: 'e2e file' })
+    await pickOption(host.getByLabel('SSH key', { exact: true }), 'e2e file')
     await host.getByRole('button', { name: 'Save' }).click()
     await expect(toasts(page).filter({ hasText: 'k8s saved' })).toBeVisible()
     await expect(main).toContainText('192.0.2.9:2222 via jump')
@@ -164,7 +165,7 @@ test.describe('sandboxed ssh', () => {
     await expect(fields).toHaveText(['SSH key', 'Host name', 'User', 'Port', 'Alias', 'Jump host'])
     await expect(dialog).toContainText('One host logs in as one user with one key')
     const key = dialog.getByLabel('SSH key', { exact: true })
-    await expect(key).toHaveValue('new')
+    await expect(key).toHaveText('New key')
     await dialog.getByLabel('Host name').fill('203.0.113.31')
     await dialog.getByLabel('User').fill('ops')
     await dialog.getByLabel('Alias').fill('fresh')
@@ -186,8 +187,10 @@ test.describe('sandboxed ssh', () => {
     await page.goto(`/#settings/ssh/keys/${inline?.id ?? ''}`)
     await main.getByRole('button', { name: 'Add host with this key' }).click()
     const again = page.getByRole('dialog', { name: 'New SSH host' })
-    await expect(again.getByLabel('SSH key', { exact: true })).toHaveValue(inline?.id ?? 'none')
-    await expect(again.getByRole('option', { name: 'Choose a key' })).toHaveCount(0)
+    await expect(again.getByLabel('SSH key', { exact: true })).toHaveText('e2e inline')
+    const keys = await openList(again.getByLabel('SSH key', { exact: true }))
+    await expect(keys.getByRole('option', { name: 'Choose a key' })).toHaveCount(0)
+    await closeList(page)
     await again.getByLabel('Host name').fill('203.0.113.32')
     await again.getByLabel('User').fill('ops')
     await again.getByLabel('Alias').fill('second')
@@ -222,6 +225,13 @@ test.describe('sandboxed ssh', () => {
     await main.getByRole('button', { name: 'Swap' }).click()
     const dialog = page.getByRole('dialog', { name: 'Swap e2e rotated' })
     await expect(dialog).toContainText('one, two log in with it.')
+    const fromFile = dialog.getByRole('button', { name: 'Key file', exact: true })
+    await expect(fromFile).toHaveAttribute('aria-pressed', 'false')
+    await fromFile.click()
+    await expect(fromFile).toHaveAttribute('aria-pressed', 'true')
+    await expect(dialog.getByLabel('Private key', { exact: true })).toHaveCount(0)
+    await fromFile.click()
+    await expect(fromFile).toHaveAttribute('aria-pressed', 'false')
     await dialog.getByLabel('Private key', { exact: true }).fill(fs.readFileSync(keyFile('swap'), 'utf8'))
     await dialog.getByRole('button', { name: 'Swap' }).click()
     await expect(toasts(page).filter({ hasText: 'e2e rotated swapped' })).toBeVisible()

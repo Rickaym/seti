@@ -4,6 +4,7 @@ import { audioSpy, deviceId, spyOnAudio } from './support/audio.js'
 import { fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
 import { expectTouchTarget } from './support/phone-layout.js'
+import { tapOption } from './support/select.js'
 
 test.use({ permissions: ['microphone'] })
 
@@ -40,7 +41,7 @@ test('the call sheet holds only the call buttons, and the settings switch the mi
     .getByRole('main')
     .getByRole('region', { name: 'Audio' })
     .getByRole('combobox', { name: 'Microphone' })
-  await mic.selectOption({ label: 'Fake Audio Input 2' })
+  await tapOption(mic, 'Fake Audio Input 2')
   const second = await deviceId(page, 'Fake Audio Input 2')
   await expect.poll(async () => (await audioSpy(page)).sent.at(-1)).toBe(second)
   await expect(eaItem(page).getByTestId('ea-bar-status')).toHaveText('Listening')
@@ -105,7 +106,7 @@ test('the speaker row is greyed out with a hint where the phone picks the output
   await expect(card.getByRole('combobox', { name: 'Microphone' })).toBeVisible()
   const speaker = card.getByRole('combobox', { name: 'Speaker' })
   await expect(speaker).toBeDisabled()
-  await expect(speaker.locator('option:checked')).toHaveText('System default')
+  await expect(speaker).toHaveText('System default')
   await expect(card.getByTestId('ea-speaker-note')).toHaveText(hint)
   await expect(card.getByRole('button', { name: 'Test speaker' })).toBeEnabled()
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)

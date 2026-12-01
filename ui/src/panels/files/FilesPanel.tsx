@@ -3,10 +3,10 @@ import { ArrowDownAZ, Eye, FileCog, FilePlus, RefreshCw, Search, X } from 'lucid
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { OptionSelect } from '@/components/OptionSelect'
 import { ToggleButton } from '@/components/ToggleButton'
 import { FIND_SHORTCUT, isFindShortcut } from '@/components/shortcuts/find'
 import { Button } from '@/components/ui/button'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { mayLeave } from '@/lib/leave-guard'
 import { PANEL } from '@/lib/panels'
 import { startPolling } from '@/lib/poll-loop'
@@ -230,21 +230,18 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
         />
       )}
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-3 py-2">
-        <NativeSelect
+        <OptionSelect
           size="sm"
-          aria-label="Root"
+          label="Root"
           value={place.root}
-          onChange={(e) => void go({ root: e.target.value, dir: '' }, null)}
+          choices={[
+            { value: RECENT, label: 'Recent' },
+            ...roots.map((entry) => ({ value: entry.id, label: entry.label, disabled: !entry.exists })),
+            { value: FILES_TREE_ROOT, label: 'Tree' },
+          ]}
+          onChange={(next) => void go({ root: next, dir: '' }, null)}
           className="max-w-48 min-w-28 max-md:max-w-none max-md:basis-full"
-        >
-          <NativeSelectOption value={RECENT}>Recent</NativeSelectOption>
-          {roots.map((entry) => (
-            <NativeSelectOption key={entry.id} value={entry.id} disabled={!entry.exists}>
-              {entry.label}
-            </NativeSelectOption>
-          ))}
-          <NativeSelectOption value={FILES_TREE_ROOT}>Tree</NativeSelectOption>
-        </NativeSelect>
+        />
         <ToggleButton
           pressed={searching}
           onPressedChange={(show) => {

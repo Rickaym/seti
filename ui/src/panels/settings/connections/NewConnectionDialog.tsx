@@ -2,8 +2,8 @@ import type { Connection, ConnectionCreateInput, ConnectionSlot } from '@seti/sh
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorText } from '@/api'
+import { OptionSelect } from '@/components/OptionSelect'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { toast } from '@/lib/toast'
 import { ConnectionFields } from './ConnectionFields'
 import { CredentialSwitches } from './CredentialSwitches'
@@ -55,23 +55,18 @@ export function NewConnectionDialog({ onClose, onCreated }: { onClose: () => voi
       saveIcon={Plus}
     >
       <Field label="Kind" full>
-        <NativeSelect
-          aria-label="Kind"
+        <OptionSelect
+          label="Kind"
           className="w-full"
           value={preset.label}
-          onChange={(event) => {
-            const next = PRESETS.find((entry) => entry.label === event.target.value) ?? FIRST
+          choices={PRESETS.map((entry) => ({ value: entry.label, label: entry.label }))}
+          onChange={(label) => {
+            const next = PRESETS.find((entry) => entry.label === label) ?? FIRST
             setPreset(next)
             setForm({ ...presetForm(next), name: form.name, env: form.env, envEdited: form.envEdited })
             setValues({})
           }}
-        >
-          {PRESETS.map((entry) => (
-            <NativeSelectOption key={entry.label} value={entry.label}>
-              {entry.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        />
         <span className="text-xs text-muted-foreground">{preset.hint}</span>
       </Field>
       <ConnectionFields

@@ -1,6 +1,7 @@
 import type { SshKey, SshStatus } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
+import { tapOption } from './support/select.js'
 
 const ALIAS = 'phone-bastion-with-a-long-alias.example.internal'
 
@@ -46,7 +47,7 @@ test('the credentials and ssh pages, a host and a set with ssh hosts fit a phone
 
   await main.getByRole('button', { name: 'New SSH key' }).tap()
   const newKey = page.getByRole('dialog', { name: 'New SSH key' })
-  await newKey.getByLabel('Key source').selectOption('paste')
+  await tapOption(newKey.getByLabel('Key source'), 'Paste a private key')
   await expect(newKey.getByLabel('Private key', { exact: true })).toBeVisible()
   await expectFitsPhone(page, 'new ssh key')
   await newKey.getByRole('button', { name: 'Cancel' }).tap()
@@ -69,8 +70,8 @@ test('the credentials and ssh pages, a host and a set with ssh hosts fit a phone
   await expect(main.getByRole('heading', { name: 'phone key renamed', level: 2 })).toBeVisible()
   await main.getByRole('button', { name: 'Add host with this key' }).tap()
   const dialog = page.getByRole('dialog', { name: 'New SSH host' })
-  await expect(dialog.getByLabel('SSH key', { exact: true })).toHaveValue(key.id)
-  await dialog.getByLabel('SSH key', { exact: true }).selectOption({ label: 'New key' })
+  await expect(dialog.getByLabel('SSH key', { exact: true })).toHaveText('phone key renamed')
+  await tapOption(dialog.getByLabel('SSH key', { exact: true }), 'New key')
   await dialog.getByRole('switch', { name: 'Paste a private key' }).tap()
   await expect(dialog.getByLabel('Private key', { exact: true })).toBeVisible()
   await expectFitsPhone(page, 'new ssh host')

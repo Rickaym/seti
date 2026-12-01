@@ -2,8 +2,9 @@ import { GEMINI_MODELS, type GeminiSettingsInput, type GeminiStatus } from '@set
 import { Gem, Scale } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, apiPut, errorText } from '@/api'
+import { ModelSelect } from '@/components/ModelSelect'
+import { RuntimeIcon } from '@/components/RuntimeIcon'
 import { ToggleButton } from '@/components/ToggleButton'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useInstallPoll } from '@/hooks/useInstallPoll'
 import { useOfferedModels } from '@/hooks/useModelProof'
 import { refreshRuntimes, useRuntimes } from '@/hooks/useRuntimes'
@@ -14,7 +15,7 @@ import { SettingRow, SettingsCard } from './layout'
 
 const WORDS: RuntimeWords = { name: 'Gemini', program: 'Gemini CLI', key: 'Gemini API' }
 
-const DEFAULT = ''
+const DEFAULT = 'default'
 
 interface RowProps {
   status: GeminiStatus
@@ -30,19 +31,16 @@ function DefaultModelRow({ status, busy, put }: RowProps) {
       stack
       description={`The model a new Gemini agent starts with unless it picks its own. Cost is an estimate from Google's prices as of ${status.pricesAsOf}.`}
     >
-      <NativeSelect
-        aria-label="Default model"
+      <ModelSelect
+        label="Default model"
+        hint="The model a new Gemini agent starts with"
+        icon={<RuntimeIcon runtime="gemini" className="size-3.5" />}
         value={status.settings.default_model ?? DEFAULT}
+        lead={[{ value: DEFAULT, label: 'Default model' }, ...offered.map((id) => ({ value: id, label: id }))]}
         disabled={busy}
-        onChange={(e) => void put({ default_model: GEMINI_MODELS.find((id) => id === e.target.value) ?? null })}
-      >
-        <NativeSelectOption value={DEFAULT}>Default model</NativeSelectOption>
-        {offered.map((id) => (
-          <NativeSelectOption key={id} value={id}>
-            {id}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        size="default"
+        onChange={(value) => void put({ default_model: GEMINI_MODELS.find((id) => id === value) ?? null })}
+      />
     </SettingRow>
   )
 }

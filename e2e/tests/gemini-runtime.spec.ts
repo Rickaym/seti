@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
 import { geminiRegistry, PINNED_GEMINI } from './support/gemini-registry.js'
 import { geminiKey, geminiOff } from './support/gemini.js'
+import { closeList, openList, pickOption } from './support/select.js'
 
 const card = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Gemini' })
 
@@ -37,16 +38,18 @@ test('turning Gemini on installs Gemini CLI, shows a failure with Retry, and rea
     await expect(card(page).getByRole('status')).toHaveText('Ready')
     await expect(card(page).getByRole('button', { name: 'Rules' })).toHaveAttribute('aria-pressed', 'true')
     const model = card(page).getByRole('combobox', { name: 'Default model' })
-    await expect(model.locator('option', { hasText: 'gemini-4-carbon' })).toHaveCount(1)
-    await model.selectOption('gemini-3.8-flash')
-    await expect(model).toHaveValue('gemini-3.8-flash')
+    await expect((await openList(model)).getByRole('option', { name: 'gemini-4-carbon' })).toHaveCount(1)
+    await closeList(page)
+    await pickOption(model, 'gemini-3.8-flash')
+    await expect(model).toHaveText('gemini-3.8-flash')
     await expect(card(page)).toContainText(/prices as of \d{4}-\d{2}-\d{2}/)
 
     await page.goto('/#agents/new')
     await page.reload()
     const picker = page.getByRole('main').getByRole('combobox', { name: 'Model' })
-    await expect(picker.locator('optgroup[label="Gemini"]')).toHaveCount(1)
-    await picker.selectOption({ label: 'gemini-4-neon' })
+    await expect((await openList(picker)).getByRole('group', { name: 'Gemini' })).toHaveCount(1)
+    await closeList(page)
+    await pickOption(picker, 'gemini-4-neon')
     await expect(page.getByRole('main')).toContainText('Gemini: sandboxed; cat, ls, grep run unasked.')
   } finally {
     await geminiOff(request)

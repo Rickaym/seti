@@ -21,7 +21,7 @@ test('the Bypass switch fits a phone and turns on and off with a tap', async ({ 
   await expectFitsPhone(page, 'agent settings with Bypass')
   const toggle = bypass.getByRole('switch', { name: 'Bypass' })
   await expect(toggle).not.toBeChecked()
-  await expect(bypass.getByRole('combobox', { name: 'Bypass duration' })).toHaveValue('8')
+  await expect(bypass.getByRole('combobox', { name: 'Bypass duration' })).toHaveText('8 h')
   await toggle.tap()
   await expect(toggle).toBeChecked()
   await expect(bypass).toContainText(/until \d{1,2}:\d{2}/)

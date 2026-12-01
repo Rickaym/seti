@@ -4,6 +4,7 @@ import { audioSpy, plugHeadset, spyOnAudio } from './support/audio.js'
 import { fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
+import { tapOption } from './support/select.js'
 
 test.use({ permissions: ['microphone'] })
 
@@ -77,12 +78,12 @@ test('on Android a saved phone microphone gives way to a Bluetooth headset', asy
   await page.goto('/#settings/ea')
   const card = page.getByRole('main').getByRole('region', { name: 'Audio' })
   const mic = card.getByRole('combobox', { name: 'Microphone' })
-  await mic.selectOption({ label: 'Fake Audio Input 1' })
+  await tapOption(mic, 'Fake Audio Input 1')
   await plugHeadset(page)
   await expect(card.getByTestId('ea-mic-note')).toHaveText(
     'Fake Audio Input 1 gives way to the Bluetooth headset while it is connected.',
   )
-  await expect(mic.locator('option:checked')).toHaveText('System default')
+  await expect(mic).toHaveText('System default')
 
   await eaItem(page).getByRole('button', { name: 'EA', exact: true }).tap()
   await eaSheet(page).getByRole('button', { name: 'Call', exact: true }).tap()

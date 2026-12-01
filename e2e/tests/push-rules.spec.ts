@@ -3,6 +3,7 @@ import type { AgentPermissions, Envelope, PermissionPolicy, Task } from '@seti/s
 import { OUTSIDE_PUSH_PROMPT, PUSHED } from './support/fake-push.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { pickOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -11,12 +12,12 @@ const rules = (page: Page) => page.getByRole('region', { name: 'Global rules' })
 test('the user adds PushTo(owner) as an allow rule, and only as one', async ({ page, request }) => {
   const rule = `PushTo(${unique('acme')})`
   await page.goto('/#settings/permissions')
-  await rules(page).getByRole('combobox', { name: 'Rule action' }).selectOption('deny')
+  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'deny')
   await rules(page).getByRole('textbox', { name: 'New rule' }).fill(rule)
   await rules(page).getByRole('button', { name: 'Add' }).click()
   await expect(page.getByText('PushTo takes one owner and only allows', { exact: false })).toBeVisible()
 
-  await rules(page).getByRole('combobox', { name: 'Rule action' }).selectOption('allow')
+  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'allow')
   await rules(page).getByRole('button', { name: 'About pushes elsewhere' }).click()
   await expect(page.getByText('lets them do it on that owner', { exact: false })).toBeVisible()
   await page.keyboard.press('Escape')

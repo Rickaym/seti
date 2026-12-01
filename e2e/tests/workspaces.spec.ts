@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import type { Task, WorkspaceEntry } from '@seti/shared'
 import { openAgentSettings, settingsDialog } from './support/agent-settings.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 import {
   agentRow,
   createWorkspace,
@@ -72,7 +73,7 @@ test('the cog and the palette move an agent, and the list goes along with it', a
   await expect(workspaceSwitcher(page)).toHaveAccessibleName(`Workspace: ${MAIN}`)
 
   const dialog = await openAgentSettings(page)
-  await dialog.getByRole('combobox', { name: 'Workspace' }).selectOption({ label: target.name })
+  await pickOption(dialog.getByRole('combobox', { name: 'Workspace' }), target.name)
   await expect(toasts(page).filter({ hasText: `Moved to ${target.name}` })).toBeVisible()
   await expect(workspaceSwitcher(page)).toHaveAccessibleName(`Workspace: ${target.name}`)
   await expect(agentRow(page, id)).toBeVisible()
@@ -83,7 +84,7 @@ test('the cog and the palette move an agent, and the list goes along with it', a
   await runCommand(page, '>move to workspace', 'Move to workspace')
   const select = settingsDialog(page).getByRole('combobox', { name: 'Workspace' })
   await expect(select).toBeFocused()
-  await select.selectOption({ label: MAIN })
+  await pickOption(select, MAIN)
   await expect(workspaceSwitcher(page)).toHaveAccessibleName(`Workspace: ${MAIN}`)
   await expect(agentRow(page, id)).toBeVisible()
 })
@@ -189,7 +190,7 @@ test.describe('deleting a workspace', () => {
     await page.getByRole('button', { name: 'More list actions' }).click()
     await page.getByRole('menuitemcheckbox', { name: 'Archived' }).click()
     await page.getByRole('main').locator(`[data-task-id="${id}"]`).click()
-    await page.getByRole('main').getByRole('combobox', { name: 'Workspace' }).selectOption({ label: MAIN })
+    await pickOption(page.getByRole('main').getByRole('combobox', { name: 'Workspace' }), MAIN)
     await expect(workspaceSwitcher(page)).toHaveAccessibleName(`Workspace: ${MAIN}`)
     expect((await apiData<Task>(request, `/tasks/${id}`)).workspace_id).not.toBe(doomed.id)
 

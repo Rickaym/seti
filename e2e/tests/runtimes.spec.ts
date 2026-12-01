@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { codexRegistry } from './support/codex-registry.js'
 import { codexKey, codexOff, codexStandIn, PINNED_CODEX } from './support/codex.js'
 import { expect, test } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 
 const card = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Codex' })
 const SPARE_KEY = 'e2e_openai_spare'
@@ -66,8 +67,8 @@ test('turning Codex on installs it, shows a failure with Retry, and reads Ready 
     await card(page)
       .getByRole('button', { name: /Advanced/ })
       .click()
-    await card(page).getByRole('combobox', { name: 'Default effort' }).selectOption('high')
-    await expect(card(page).getByRole('combobox', { name: 'Default effort' })).toHaveValue('high')
+    await pickOption(card(page).getByRole('combobox', { name: 'Default effort' }), 'high')
+    await expect(card(page).getByRole('combobox', { name: 'Default effort' })).toHaveText('high')
     await expect(card(page)).toContainText(/prices as of \d{4}-\d{2}-\d{2}/)
   } finally {
     await spareKey(page, false)

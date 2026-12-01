@@ -2,17 +2,18 @@ import type { Page } from '@playwright/test'
 import { CODEX_MODELS, type StartAgentInput } from '@seti/shared'
 import { codexOff, codexReady, codexStandIn, PINNED_CODEX } from './support/codex.js'
 import { expect, test } from './support/fixtures.js'
+import { closeList, groupNames, openList, pickOption } from './support/select.js'
 
 test.use({ allowedHttpStatuses: [409], failureToasts: true })
 
 const CODEX_HINT = 'Codex: sandboxed; asks unless your rules allow.'
 
-const groupsOf = async (page: Page) =>
-  page
-    .getByRole('main')
-    .getByRole('combobox', { name: 'Model' })
-    .locator('optgroup')
-    .evaluateAll((all) => all.map((group) => group.getAttribute('label')))
+/** The runtime groups the model list shows, read with the list open and closed again after. */
+async function groupsOf(page: Page) {
+  const groups = await groupNames(await openList(page.getByRole('main').getByRole('combobox', { name: 'Model' })))
+  await closeList(page)
+  return groups
+}
 
 /** Holds the start request and answers it with a refusal, so no agent or Codex session starts. */
 async function catchStart(page: Page): Promise<() => StartAgentInput | null> {
@@ -37,22 +38,24 @@ test('the start page lists Codex models only while Codex is ready with a key', a
   await codexOff(request)
   try {
     let main = await startPage(page)
-    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveValue('claude:')
+    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default')
     expect(await groupsOf(page), 'Codex is off').toEqual(['Claude Code'])
     await expect(main.getByText(CODEX_HINT)).toHaveCount(0)
 
     await request.put('/api/runtimes/codex', { data: { enabled: true, program: codexStandIn(PINNED_CODEX) } })
     main = await startPage(page)
-    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveValue('claude:')
+    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default')
     expect(await groupsOf(page), 'no key in the default credential').toEqual(['Claude Code'])
 
     await codexReady(request)
     main = await startPage(page)
     const model = main.getByRole('combobox', { name: 'Model' })
-    await expect(model).toHaveValue('claude:')
+    await expect(model).toHaveText('Default')
     expect(await groupsOf(page)).toEqual(['Claude Code', 'Codex'])
-    await expect(model.locator('optgroup').first().locator('option').first()).toHaveText('Default')
-    await expect(model.locator('optgroup').last().locator('option')).toHaveText([...CODEX_MODELS])
+    const list = await openList(model)
+    await expect(list.getByRole('group', { name: 'Claude Code' }).getByRole('option').first()).toHaveText('Default')
+    await expect(list.getByRole('group', { name: 'Codex' }).getByRole('option')).toHaveText([...CODEX_MODELS])
+    await closeList(page)
     await expect(main.getByRole('combobox', { name: 'Effort' })).toHaveCount(0)
   } finally {
     await codexOff(request)
@@ -66,12 +69,21 @@ test('picking a Codex model hides the sandbox toggle and starts the agent on Cod
     const model = main.getByRole('combobox', { name: 'Model' })
     const sandbox = main.getByRole('button', { name: 'Sandbox', exact: true })
     await expect(sandbox).toBeVisible()
-    await model.selectOption({ label: 'gpt-5.5' })
+    await pickOption(model, 'gpt-5.5')
     await expect(sandbox).toHaveCount(0)
     await expect(main.getByText(CODEX_HINT)).toBeVisible()
     const effort = main.getByRole('combobox', { name: 'Effort' })
-    await expect(effort.locator('option')).toHaveText(['Default', 'low', 'medium', 'high', 'xhigh', 'max'])
-    await effort.selectOption('high')
+    await expect((await openList(effort)).getByRole('option')).toHaveText([
+      'Default',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+    ])
+    await closeList(page)
+    await pickOption(effort, 'high')
+    await expect(effort).toHaveText('high')
 
     const sent = await catchStart(page)
     await main.getByLabel('Message').fill('Run the tests')
@@ -79,14 +91,14 @@ test('picking a Codex model hides the sandbox toggle and starts the agent on Cod
     await expect.poll(sent).toMatchObject({ runtime: 'codex', model: 'gpt-5.5', effort: 'high' })
     expect(sent()?.sandbox).toBeUndefined()
 
-    await model.selectOption({ label: 'Default' })
+    await pickOption(model, 'Default')
     await expect(sandbox).toBeVisible()
     await expect(effort).toHaveCount(0)
     await expect(main.getByText(CODEX_HINT)).toHaveCount(0)
 
     await request.put('/api/runtimes/codex', { data: { evaluator_decides: false } })
     await startPage(page)
-    await model.selectOption({ label: 'gpt-5.5' })
+    await pickOption(model, 'gpt-5.5')
     await expect(main.getByText('Codex: sandboxed; asks before each call.')).toBeVisible()
   } finally {
     await codexOff(request)
@@ -97,7 +109,7 @@ test('the untouched selector starts on Claude Code with the same body as before'
   await codexReady(request)
   try {
     const main = await startPage(page)
-    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveValue('claude:')
+    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default')
     const sent = await catchStart(page)
     await main.getByLabel('Message').fill('Tidy the README')
     await main.getByRole('button', { name: 'Start agent' }).click()

@@ -1,7 +1,7 @@
 import { SCHEDULE_IDLE_DAYS, type StorageSchedule, type StorageScheduleInput } from '@seti/shared'
 import { useState } from 'react'
 import { apiPut, errorText } from '@/api'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Switch } from '@/components/ui/switch'
 import { refreshStorage } from '@/hooks/useStorage'
 import { relativeTime } from '@/lib/time'
@@ -46,19 +46,14 @@ export function StorageScheduleCard({ schedule }: { schedule: StorageSchedule })
             disabled={busy}
             onCheckedChange={(enabled) => void save({ enabled })}
           />
-          <NativeSelect
+          <OptionSelect
             size="sm"
-            aria-label="Idle days"
+            label="Idle days"
             value={String(schedule.idle_days)}
             disabled={busy}
-            onChange={(event) => void save({ idle_days: Number(event.target.value) })}
-          >
-            {SCHEDULE_IDLE_DAYS.map((days) => (
-              <NativeSelectOption key={days} value={String(days)}>
-                {days} days
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            choices={SCHEDULE_IDLE_DAYS.map((days) => ({ value: String(days), label: `${String(days)} days` }))}
+            onChange={(days) => void save({ idle_days: Number(days) })}
+          />
         </div>
       </SettingRow>
     </SettingsCard>

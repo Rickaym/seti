@@ -9,6 +9,7 @@ import { SESSION_PROMPT } from './support/fake-claude.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { transcript } from './support/restart.js'
+import { closeList, groupNames, openList, pickOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -21,9 +22,10 @@ test('a Codex agent continues on Claude Code from its settings, keeping its conv
   await page.goto(`/#agents/${id}`)
   await openAgentSettings(page)
   const picker = continueOnPicker(page)
-  await expect(picker.locator('optgroup')).toHaveCount(1)
-  await expect(picker.locator('optgroup')).toHaveAttribute('label', 'Claude Code')
-  await picker.selectOption({ label: 'Default' })
+  await expect(picker).toHaveText('Continue on')
+  expect(await groupNames(await openList(picker))).toEqual(['Claude Code'])
+  await closeList(page)
+  await pickOption(picker, 'Default')
 
   const dialog = page.getByRole('dialog', { name: 'Continue on Claude Code' })
   await expect(dialog).toContainText('The conversation stays here.')

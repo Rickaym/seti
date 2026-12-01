@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { seedCodeAgent } from './support/code-files.js'
 import { expect, test } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 import { filesPanel, textOutsideSelect } from './support/viewer-files.js'
 
 test('the folder row shows only folders below the root, and Up and each folder go back', async ({ page }) => {
@@ -18,8 +19,8 @@ test('the folder row shows only folders below the root, and Up and each folder g
 
   const select = panel.getByRole('combobox', { name: 'Root' })
   const label = path.basename(dir)
-  await select.selectOption({ label })
-  await expect(select.locator('option:checked')).toHaveText(label)
+  await pickOption(select, label)
+  await expect(select).toHaveText(label)
   await expect(files.getByRole('button', { name: /^docs/ })).toBeVisible()
   await expect(folder).toHaveCount(0)
   expect(await panel.evaluate(textOutsideSelect, label)).toBe(0)
@@ -45,7 +46,7 @@ test('the folder row shows only folders below the root, and Up and each folder g
   await expect(panel).toBeFocused()
   await expect(files.getByRole('button', { name: /^docs/ })).toBeVisible()
 
-  await select.selectOption({ label: 'Tree' })
+  await pickOption(select, 'Tree')
   await expect(panel.getByRole('list', { name: 'Folder tree' })).toBeVisible()
   await expect(folder).toHaveCount(0)
   await expect(panel.getByText('Every folder, with its size')).toHaveCount(0)

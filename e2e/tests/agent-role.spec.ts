@@ -5,6 +5,7 @@ import { SYSTEM_PROMPT_PROMPT } from './support/fake-claude.js'
 import { apiData, expect, test, toasts, unique, waitForToastsToClear } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { newRole, removePacks } from './support/roles.js'
+import { pickOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -69,16 +70,15 @@ test("a pinned agent takes one of the user's roles, switches to another, and its
   await page.goto(`/#agents/${task.id}`)
   const details = await settings(page)
   const picker = details.getByRole('combobox', { name: 'Role' })
-  await expect(picker).toHaveValue('')
-  await expect(picker.locator('optgroup')).toHaveCount(0)
-  await picker.selectOption({ label: lead.name })
+  await expect(picker).toHaveText('None')
+  await pickOption(picker, lead.name)
   await expect(toasts(page).filter({ hasText: 'Applies from the next turn' })).toBeVisible()
-  await expect(picker).toHaveValue(lead.id)
+  await expect(picker).toHaveText(lead.name)
   await expect(details.getByTestId('task-role')).toHaveText(lead.body.split('\n')[0] ?? '')
   await expect(details.getByRole('button', { name: 'Edit role' })).toBeVisible()
   expect((await roleOf(page, task.id))?.name).toBe(lead.name)
 
-  await picker.selectOption({ label: reviewer.name })
+  await pickOption(picker, reviewer.name)
   await expect.poll(async () => (await roleOf(page, task.id))?.name).toBe(reviewer.name)
   await page.keyboard.press('Escape')
 
@@ -93,7 +93,7 @@ test('a new role from the picker is a role pack linked to the agent, edited on t
   const task = await startAgent(page, false)
   await page.goto(`/#agents/${task.id}`)
   const details = await settings(page)
-  await details.getByRole('combobox', { name: 'Role' }).selectOption({ label: 'New role...' })
+  await pickOption(details.getByRole('combobox', { name: 'Role' }), 'New role...')
 
   const dialog = page.getByRole('dialog', { name: `New role for ${task.title}` })
   await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue(`${task.title} role`)
@@ -129,9 +129,9 @@ test('None removes the role and leaves the role pack for others', async ({ page 
   await page.request.put(`/api/tasks/${task.id}/role`, { data: { pack_id: lead.id } })
   await page.goto(`/#agents/${task.id}`)
   const picker = (await settings(page)).getByRole('combobox', { name: 'Role' })
-  await expect(picker).toHaveValue(lead.id)
+  await expect(picker).toHaveText(lead.name)
   await waitForToastsToClear(page)
-  await picker.selectOption({ label: 'None' })
+  await pickOption(picker, 'None')
   await expect(toasts(page).filter({ hasText: 'Applies from the next turn' })).toBeVisible()
   await expect.poll(async () => roleOf(page, task.id)).toBeNull()
   const packs = await apiData<ContextPack[]>(page.request, '/context/packs')
@@ -153,7 +153,7 @@ test('the palette opens the role picker, and the access dialog leaves roles out'
   await page.keyboard.press('Enter')
   const picker = page.getByRole('dialog').getByLabel('Agent details').getByRole('combobox', { name: 'Role' })
   await expect(picker).toBeFocused()
-  await picker.selectOption({ label: watcher.name })
+  await pickOption(picker, watcher.name)
   await expect.poll(async () => (await roleOf(page, task.id))?.name).toBe(watcher.name)
 
   await showSection(settingsDialog(page), 'Access')

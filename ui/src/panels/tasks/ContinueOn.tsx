@@ -2,12 +2,11 @@ import { RUNTIME_NAMES, type RestartSessionInput, type Task } from '@seti/shared
 import { ArrowRightLeft } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorText } from '@/api'
+import { ModelSelect } from '@/components/ModelSelect'
 import { useConfirm } from '@/components/ui/confirm-context'
-import { NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
 import { useRuntimes } from '@/hooks/useRuntimes'
 import { modelGroups, pickOf, type RuntimePick } from '@/lib/runtime-pick'
 import { toast } from '@/lib/toast'
-import { IconSelect } from '@/panels/tasks/ModelPicker'
 
 const CHOOSE = ''
 
@@ -63,27 +62,19 @@ export function ContinueOn({ task, running, onChanged }: { task: Task; running: 
   }
   return (
     <div className="grid content-start gap-1" data-testid="continue-on">
-      <IconSelect
-        icon={ArrowRightLeft}
+      <ModelSelect
+        icon={<ArrowRightLeft className="size-3.5" />}
         label="Continue on"
         hint={HINT}
         value={CHOOSE}
+        placeholder="Continue on"
+        groups={groups}
         disabled={busy}
+        size="default"
         onChange={(value) => {
           void move(value)
         }}
-      >
-        <NativeSelectOption value={CHOOSE}>Continue on</NativeSelectOption>
-        {groups.map((group) => (
-          <NativeSelectOptGroup key={group.runtime} label={group.label}>
-            {group.options.map((option) => (
-              <NativeSelectOption key={option.value} value={option.value}>
-                {option.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelectOptGroup>
-        ))}
-      </IconSelect>
+      />
       <p className="text-2xs text-muted-foreground">Another runtime, with a brief of the work</p>
     </div>
   )

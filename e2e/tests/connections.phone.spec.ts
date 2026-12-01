@@ -1,6 +1,7 @@
 import type { Connection, CredentialsOverview } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
+import { tapOption } from './support/select.js'
 
 const KEY = `pv-${'Ph0n'.repeat(8)}`
 
@@ -19,7 +20,7 @@ test('a connection is added, filled in and given to a credential on a phone', as
   await main.getByRole('button', { name: 'Connection', exact: true }).tap()
   await page.getByRole('dialog', { name: 'Add connection' }).getByRole('button', { name: 'Custom' }).tap()
   const dialog = page.getByRole('dialog', { name: 'New connection' })
-  await dialog.getByLabel('Kind').selectOption('Header key')
+  await tapOption(dialog.getByLabel('Kind'), 'Header key')
   await dialog.getByLabel('Name', { exact: true }).fill('phone_vendor_with_a_long_name')
   await dialog.getByLabel('Hosts').fill('api.vendor-with-a-long-host-name.example')
   await expectFitsPhone(page, 'new connection')

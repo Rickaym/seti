@@ -1,15 +1,15 @@
 import { sshKeyName, sshKeyUpdateInput, type SshKey, type SshKeyUpdateInput, type SshStatus } from '@seti/shared'
-import { ArrowLeft, ChevronRight, Plus, Replace, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, FileKey, Plus, Replace, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, apiPatch, errorText } from '@/api'
 import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
+import { ToggleButton } from '@/components/ToggleButton'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { PageHeader } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { navigate } from '@/lib/route'
 import { toast } from '@/lib/toast'
 import { SettingsBody, SettingsCard } from '../layout'
@@ -32,8 +32,6 @@ function ListBack() {
 }
 
 type Swap = 'paste' | 'file'
-
-const isSwap = (value: string): value is Swap => value === 'paste' || value === 'file'
 
 /** Swaps a key's private half for a pasted key or a file; every host that selects it follows. */
 function SwapKeyDialog({ sshKey, onClose, onSaved }: { sshKey: SshKey; onClose: () => void; onSaved: () => void }) {
@@ -74,18 +72,15 @@ function SwapKeyDialog({ sshKey, onClose, onSaved }: { sshKey: SshKey; onClose: 
       saveIcon={Replace}
     >
       <Field label="Source" full>
-        <NativeSelect
-          aria-label="Private key source"
-          className="w-full"
-          value={swap}
-          onChange={(event) => {
-            const next = event.target.value
-            setSwap(isSwap(next) ? next : 'paste')
+        <ToggleButton
+          pressed={swap === 'file'}
+          onPressedChange={(fromFile) => {
+            setSwap(fromFile ? 'file' : 'paste')
           }}
-        >
-          <NativeSelectOption value="paste">Paste a new private key</NativeSelectOption>
-          <NativeSelectOption value="file">Key file on this machine</NativeSelectOption>
-        </NativeSelect>
+          icon={FileKey}
+          label="Key file"
+          hint={swap === 'file' ? 'Paste a new private key instead' : 'Use a key file on this machine instead'}
+        />
       </Field>
       <div className="col-span-full">
         {swap === 'paste' ? (

@@ -2,9 +2,9 @@ import { sshKeyCreateInput, sshKeyFileInput, sshKeyImportInput, type SshKey } fr
 import { FileKey, Plus, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorText } from '@/api'
+import { OptionSelect } from '@/components/OptionSelect'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { toast } from '@/lib/toast'
 import { PathField, PrivateKeyField } from './key-fields'
 
@@ -81,21 +81,15 @@ export function NewKeyDialog({ onAdded, onClose }: { onAdded: () => void; onClos
       saveIcon={SUBMIT[source].icon}
     >
       <Field label="Source" full>
-        <NativeSelect
-          aria-label="Key source"
+        <OptionSelect
+          label="Key source"
           className="w-full"
           value={source}
-          onChange={(event) => {
-            const next = event.target.value
+          choices={SOURCES.map((entry) => ({ value: entry.id, label: entry.label }))}
+          onChange={(next) => {
             setSource(isSource(next) ? next : 'generate')
           }}
-        >
-          {SOURCES.map((entry) => (
-            <NativeSelectOption key={entry.id} value={entry.id}>
-              {entry.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        />
       </Field>
       <Field label="Name">
         <Input

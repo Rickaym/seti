@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { seedCodeAgent } from './support/code-files.js'
 import { expect, test } from './support/fixtures.js'
+import { pickIndex } from './support/select.js'
 import { filesPanel, openViewerFile } from './support/viewer-files.js'
 
 const clipboard = async (page: Page) => page.evaluate(async () => navigator.clipboard.readText())
@@ -66,7 +67,7 @@ test('a file or folder row copies its link from its menu, and a folder link open
   await page.getByRole('menuitem', { name: 'Copy link' }).click()
   await expect.poll(async () => clipboard(page)).toMatch(/\/files\/[^/]+\/docs\/tool\.py$/)
 
-  await panel.getByRole('combobox', { name: 'Root' }).selectOption({ index: 1 })
+  await pickIndex(panel.getByRole('combobox', { name: 'Root' }), 1)
   await panel.getByRole('button', { name: /^docs/ }).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Copy link' }).click()
   await expect.poll(async () => clipboard(page)).toMatch(/\/files\/[^/]+\/docs\/$/)

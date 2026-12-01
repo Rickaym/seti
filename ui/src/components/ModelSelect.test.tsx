@@ -1,0 +1,34 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { ModelSelect } from '@/components/ModelSelect'
+import { RuntimeIcon } from '@/components/RuntimeIcon'
+import { TooltipProvider } from '@/components/ui/tooltip'
+
+const noop = () => undefined
+
+describe('ModelSelect', () => {
+  it('is a themed combobox named by its label, showing its placeholder', () => {
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <ModelSelect label="Continue on" hint="Moves the agent" value="" placeholder="Continue on" onChange={noop} />
+      </TooltipProvider>,
+    )
+    expect(html).toContain('role="combobox"')
+    expect(html).toContain('aria-label="Continue on"')
+    expect(html).toContain('Continue on</span>')
+  })
+})
+
+describe('RuntimeIcon', () => {
+  it('draws the provider mark Seti ships, else a plain icon', () => {
+    expect(renderToStaticMarkup(<RuntimeIcon runtime="claude" className="size-3" />)).toContain(
+      'data-service-icon="claude"',
+    )
+    expect(renderToStaticMarkup(<RuntimeIcon runtime="gemini" className="size-3" />)).toContain(
+      'data-service-icon="google"',
+    )
+    const codex = renderToStaticMarkup(<RuntimeIcon runtime="codex" className="size-3" />)
+    expect(codex).not.toContain('data-service-icon')
+    expect(codex).toContain('lucide')
+  })
+})

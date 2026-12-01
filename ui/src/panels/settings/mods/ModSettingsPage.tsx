@@ -2,9 +2,9 @@ import type { ModDetail, ModSettingField } from '@seti/shared'
 import { Bell, ToggleRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, errorText } from '@/api'
+import { OptionSelect } from '@/components/OptionSelect'
 import { ToggleButton } from '@/components/ToggleButton'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from '../layout'
 import type { SettingsViewProps } from '../pages'
 import { modOfSettingsKey } from './mod-settings-key'
@@ -40,20 +40,15 @@ function FieldControl({
   }
   if (field.type === 'string' && field.options !== undefined) {
     return (
-      <NativeSelect
+      <OptionSelect
         size="sm"
-        aria-label={field.title}
+        label={field.title}
         value={String(value)}
-        onChange={(event) => {
-          save({ settings: { [name]: event.target.value } })
+        choices={field.options.map((option) => ({ value: option, label: option }))}
+        onChange={(next) => {
+          save({ settings: { [name]: next } })
         }}
-      >
-        {field.options.map((option) => (
-          <NativeSelectOption key={option} value={option}>
-            {option}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      />
     )
   }
   const numeric = field.type === 'number'

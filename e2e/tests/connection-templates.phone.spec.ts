@@ -52,5 +52,5 @@ test('Custom is one tap from the picker on a phone', async ({ page }) => {
   await page.goto('/#settings/connections')
   await page.getByRole('main').getByRole('button', { name: 'Connection', exact: true }).tap()
   await page.getByRole('dialog', { name: 'Add connection' }).getByRole('button', { name: 'Custom' }).tap()
-  await expect(page.getByRole('dialog', { name: 'New connection' }).getByLabel('Kind')).toHaveValue('API key')
+  await expect(page.getByRole('dialog', { name: 'New connection' }).getByLabel('Kind')).toHaveText('API key')
 })

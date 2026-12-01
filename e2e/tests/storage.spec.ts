@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, toasts, unique } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 import { seedOrphans, seedStorageAgent } from './support/storage.js'
 
 test('Clean shows what it frees and removes only the rebuildable folder', async ({ page }) => {
@@ -44,10 +45,10 @@ test('the automatic clean starts off and turns on with a choice of idle days', a
   const card = page.getByRole('main').getByRole('region', { name: 'Automatic clean' })
   const toggle = card.getByRole('switch', { name: 'Automatic clean' })
   await expect(toggle).not.toBeChecked()
-  await card.getByRole('combobox', { name: 'Idle days' }).selectOption('30')
+  await pickOption(card.getByRole('combobox', { name: 'Idle days' }), '30 days')
   await toggle.click()
   await expect(toggle).toBeChecked()
-  await expect(card.getByRole('combobox', { name: 'Idle days' })).toHaveValue('30')
+  await expect(card.getByRole('combobox', { name: 'Idle days' })).toHaveText('30 days')
   await toggle.click()
   await expect(toggle).not.toBeChecked()
 })
