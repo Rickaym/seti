@@ -4,6 +4,7 @@ import {
   type APIRequestContext,
   type APIResponse,
   type BrowserContext,
+  type Locator,
   type Page,
   type Response,
   type Route,
@@ -243,6 +244,12 @@ export async function removeRepos(request: APIRequestContext, repos: readonly Re
 }
 
 export const toasts = (page: Page) => page.locator('[data-notice="toast"]')
+
+/** A notice's acting button once it is armed; before then a press does nothing. */
+export async function armed(button: Locator): Promise<Locator> {
+  await expect(button).toHaveAttribute('aria-disabled', 'false')
+  return button
+}
 
 /** Toasts sit over the top-right header buttons until they time out. */
 export async function waitForToastsToClear(page: Page): Promise<void> {

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, test } from './support/fixtures.js'
+import { armed, expect, test } from './support/fixtures.js'
 import {
   boxOf,
   linkedCount,
@@ -85,7 +85,7 @@ test('an agent with 150 linked PRs keeps a one-line header and a working compose
   await expect(row).toBeHidden()
   await expect.poll(async () => linkedCount(request, many.id)).toBe(MANY_PRS - 1)
   await expect(list).toBeVisible()
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await (await armed(page.getByRole('button', { name: 'Undo' }))).click()
   await expect.poll(async () => linkedCount(request, many.id)).toBe(MANY_PRS)
   await expect(row).toBeVisible()
   await expect(list).toBeVisible()

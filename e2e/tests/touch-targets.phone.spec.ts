@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { PullRequest, Task } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
-import { apiData, expect, test, unique } from './support/fixtures.js'
+import { apiData, armed, expect, test, unique } from './support/fixtures.js'
 import { openAgentPrs } from './support/phone-agent.js'
 import { expectTouchTarget, TARGET_PX } from './support/phone-layout.js'
 import { BURST, seedToolBurst } from './support/tool-groups.js'
@@ -94,7 +94,7 @@ test('linked PR rows reach 44px and an unlink can be undone', async ({ page, req
   const relinked = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith(`/tasks/${id}/prs`),
   )
-  await toast.getByRole('button', { name: 'Undo' }).tap()
+  await (await armed(toast.getByRole('button', { name: 'Undo' }))).tap()
   expect((await relinked).ok()).toBe(true)
   await expect.poll(linked).toEqual([PR_URL])
   await request.delete(`/api/tasks/${id}`)
