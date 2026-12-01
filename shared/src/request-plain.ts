@@ -22,8 +22,10 @@ export interface RequestPlain {
   note: string | null
   /** Whether the note reads in the warning tone, as when the PR's checks fail. */
   warn: boolean
-  /** Whether a notification may answer it with Yes and No. */
+  /** Whether a notification may answer it with Yes and No, or Send and No for a message. */
   quick: boolean
+  /** For a message send, the text it posts as people will read it; null for a command. */
+  message: string | null
 }
 
 const plainActionSchema = z.object({
@@ -37,6 +39,7 @@ export const requestPlainSchema = z.object({
   note: orDefault('note', z.string().nullable(), null),
   warn: orDefault('warn', z.boolean(), false),
   quick: orDefault('quick', z.boolean(), false),
+  message: orDefault('message', z.string().nullable(), null),
 }) satisfies ResponseSchema<RequestPlain>
 
 /** One action as a line: its text, then GitHub's title or the agent's quoted one. */
@@ -56,6 +59,13 @@ export function plainAsk(plain: RequestPlain): string {
   return lines.join(', then ')
 }
 
-/** The answers a request with plain words offers: Yes and No for Allow once and Deny. */
-export const answerWords = (plain: RequestPlain | null) =>
-  plain === null ? { allow: 'Allow', deny: 'Deny' } : { allow: 'Yes', deny: 'No' }
+/** The answers a request with plain words offers for Allow once and Deny: Yes or Send, and No. */
+export function answerWords(plain: RequestPlain | null): { allow: string; deny: string } {
+  if (plain === null) {
+    return { allow: 'Allow', deny: 'Deny' }
+  }
+  return { allow: plain.message === null ? 'Yes' : 'Send', deny: 'No' }
+}
+
+/** What the call as written is called under the plain words: a command, or a send's details. */
+export const writtenLabel = (plain: RequestPlain) => (plain.message === null ? 'Command' : 'Details')

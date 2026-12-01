@@ -122,7 +122,7 @@ async function described(writes: readonly Named[], lookup: Lookup): Promise<Requ
   const first = writes.find((one) => one.write.merges === true) ?? writes.find((one) => one.write.number !== null)
   const pr = first === undefined ? null : prOf(first)
   const quick = writes.every((one) => !one.write.careful && (one.write.merges !== true || mergeReady(prOf(one))))
-  return { actions, note: noteOf(pr), warn: pr?.ci === 'failure', quick }
+  return { actions, note: noteOf(pr), warn: pr?.ci === 'failure', quick, message: null }
 }
 
 async function plainNow(task: Task, source: PrSource, lookup: Lookup): Promise<RequestPlain | null> {

@@ -184,6 +184,7 @@ describe('a call Seti says in plain words', () => {
     note: quick ? 'CI passing' : 'CI failing',
     warn: !quick,
     quick,
+    message: null,
   })
 
   it('gets Yes and No when quick, even when it writes outside the organisations', () => {

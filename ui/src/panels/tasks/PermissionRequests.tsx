@@ -1,6 +1,7 @@
 import {
   answerWords,
   DEFAULT_RUNTIME,
+  writtenLabel,
   type AnswerPermissionInput,
   type PermissionDecision,
   type PermissionRequest,
@@ -46,6 +47,9 @@ function titleOf(request: PermissionRequest): string {
   if (isPlan(request)) {
     return 'Approve the plan?'
   }
+  if ((request.plain?.message ?? null) !== null) {
+    return 'Send this message?'
+  }
   return request.kind === 'review' ? `Review ${toolLabel(request.tool_name)}` : `Allow ${toolLabel(request.tool_name)}?`
 }
 
@@ -76,7 +80,7 @@ function Command({ request }: { request: PermissionRequest }) {
   return (
     <details>
       <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
-        Command
+        {writtenLabel(request.plain)}
       </summary>
       <code className={cn('mt-1 block', COMMAND)}>{request.summary}</code>
     </details>

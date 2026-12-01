@@ -1,4 +1,4 @@
-import { plainLine, REQUEST_ASK_LABELS, type RequestAsk, type RequestPlain } from '@seti/shared'
+import { plainLine, REQUEST_ASK_LABELS, writtenLabel, type RequestAsk, type RequestPlain } from '@seti/shared'
 import {
   ChevronDown,
   ChevronUp,
@@ -100,10 +100,11 @@ function WrittenText({ id, agent, full, onOpen }: TextProps) {
   )
 }
 
-/** The request in Seti's plain words, with the command as written under Command. */
+/** The request in Seti's plain words, with the call as written under Command or Details. */
 function PlainText({ id, agent, full, onOpen, plain }: TextProps & { plain: RequestPlain }) {
   const [shown, setShown] = useState(false)
   const said = plain.actions.map(plainLine).join('; ')
+  const label = writtenLabel(plain)
   return (
     <>
       <button
@@ -113,20 +114,21 @@ function PlainText({ id, agent, full, onOpen, plain }: TextProps & { plain: Requ
         className="text-left text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onOpen}
       >
-        <PlainWords plain={plain} />
+        <PlainWords plain={{ ...plain, message: null }} />
       </button>
+      {plain.message !== null && <PlainWords plain={{ ...plain, actions: [], note: null }} fold />}
       <Button
         size="xs"
         variant="ghost"
         className="-ml-2 w-fit text-muted-foreground"
         aria-expanded={shown}
-        title="The command as the agent wrote it"
+        title="The call as the agent wrote it"
         onClick={() => {
           setShown((was) => !was)
         }}
       >
         {shown ? <ChevronUp /> : <ChevronDown />}
-        Command
+        {label}
       </Button>
       {shown && <code className="bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap">{full}</code>}
     </>

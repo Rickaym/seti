@@ -5,6 +5,7 @@ import { askRuleHolds } from './ask-rule-held.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { tasks } from './db.js'
 import { editedDenial, type EditedValues } from './edit-notes.js'
+import { messageWords } from './message-plain.js'
 import { askBeingAnswered } from './node-link.js'
 import { INPUT_CHARS, isEditable } from './permission-edits.js'
 import { callHash, takeGrant } from './permission-grants.js'
@@ -231,7 +232,8 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
 
 /** The call in plain words, and its caution: a code-host write without them asks for care too. */
 async function wordsOf(taskId: string, ask: Ask) {
-  const plain = await plainWords(taskId, shellOf(ask))
+  const said = await plainWords(taskId, shellOf(ask))
+  const plain = said ?? (await messageWords(ask.tool, ask.input).catch(() => null))
   const unsaid = plain === null && writesUnsaid(shellOf(ask))
   return { plain, caution: ask.caution ?? (unsaid ? 'write' : null) }
 }
