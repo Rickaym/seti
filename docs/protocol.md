@@ -1000,9 +1000,8 @@ interrupted only for that.
   headline does not name, the `note` says "Other steps also write to GitHub" in the warning tone.
   Such a request is never `quick` and keeps the caution `write`, so a notification offers only
   Open. The card lists the steps in place of the command; the notification keeps the command one
-  tap away under Command. A word-leading `~/` in a plain line reads as the home folder; `~user`,
-  `~+`, `~-` and a tilde anywhere else keep the line as written. Every agent's prompt asks it to
-  run an action that needs the user's yes as a call of its own.
+  tap away under Command. Every agent's prompt asks it to run an action that needs the user's yes
+  as a call of its own.
   Why: agents wrapped most merges and pushes in substitutions, heredocs and loops, so the
   whole-line rule worded 13 of 83 merges and 1 of 28 pushes.
 
