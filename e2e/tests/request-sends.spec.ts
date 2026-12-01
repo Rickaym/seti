@@ -17,7 +17,7 @@ test.afterEach(async ({ request }) => {
   await archiveSenders(request)
 })
 
-test('a Slack send says where it goes and quotes its message, with Send and No and the call under Details', async ({
+test('a Slack send says where it goes and quotes its message; Send waits until a long one is read', async ({
   page,
   request,
 }) => {
@@ -27,9 +27,14 @@ test('a Slack send says where it goes and quotes its message, with Send and No a
   await expect(card).not.toContainText('slack_send_message')
   const message = card.getByTestId('plain-message')
   await expect(message).toContainText('Deploy 482 is live on staging.')
+  const send = card.getByRole('button', { name: `Send: ${task.title}` })
+  await expect(send).toHaveAttribute('aria-disabled', 'true')
+  await expect(send).toHaveAttribute('title', 'Read the whole message first')
+  await expect(card.getByRole('button', { name: `More answers: ${task.title}` })).toHaveCount(0)
   await card.getByRole('button', { name: 'More', exact: true }).click()
   await expect(message).toContainText('release notes (https://notes.example/482)')
-  await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toBeVisible()
+  await expect(card.getByRole('button', { name: 'Less', exact: true })).toHaveCount(0)
+  await expect(send).toHaveAttribute('aria-disabled', 'false')
   await expect(card.getByRole('button', { name: `No: ${task.title}` })).toBeVisible()
   await card.getByRole('button', { name: 'Details' }).click()
   await expect(card.locator('code')).toContainText(SLACK_SEND)
@@ -64,6 +69,19 @@ test('a send that notifies everyone, and a file upload, get only Open with the f
   await expect(upload.card).not.toContainText('F0E2EFILE01')
   await expect(upload.card.getByRole('button', { name: `Open: ${upload.task.title}` })).toBeVisible()
   await upload.card.screenshot({ path: test.info().outputPath('upload-notice-desktop.png') })
+})
+
+test('a short send arms Send at once, and Send posts it from the notification', async ({ page, request }) => {
+  await page.goto('/#settings')
+  const { task, card } = await askedFor(page, request, SLACK_SEND, {
+    channel_id: SLACK_CHANNEL,
+    message: 'Deploy done',
+  })
+  await expect(card.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
+  const send = card.getByRole('button', { name: `Send: ${task.title}` })
+  await expect(send).toHaveAttribute('aria-disabled', 'false')
+  await send.click()
+  await expect(card).toHaveCount(0)
 })
 
 test('a WhatsApp chat list read says so and takes Yes and No', async ({ page, request }) => {

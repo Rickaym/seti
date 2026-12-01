@@ -228,8 +228,9 @@ describe('a send or read Seti says in plain words', () => {
     })
   })
 
-  it('a send Seti found quick gets answers unless a review rule holds it', () => {
-    expect(quickAnswers(call({ tool_name: tool, plain: words(true, true) }))).toMatchObject({ weight: 'light' })
+  it('a send Seti found quick gets answers without Always, unless a review rule holds it', () => {
+    const held = call({ tool_name: tool, plain: words(true, true), suggestions: [tool] })
+    expect(quickAnswers(held)).toEqual({ weight: 'light', kind: 'permission', always: false })
     expect(quickAnswers(call({ tool_name: tool, plain: words(true, true), kind: 'review' }))).toEqual({
       weight: 'serious',
     })

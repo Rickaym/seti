@@ -37,7 +37,7 @@ const MODE_TOOLS = new Set(['ExitPlanMode', 'EnterPlanMode'])
  * A request Seti put in plain words takes Yes and No when Seti found it quick, even a write
  * outward; one it did not (a forced push, a merge whose checks fail) gets only Open, as does a
  * write Seti could not put in plain words. A mode change, a review, the user's own Ask rule or a
- * path outside the agent always gets only Open.
+ * path outside the agent always gets only Open. A send offers Always only on its card.
  */
 function permissionAnswers(request: PermissionRequest): QuickAnswers {
   const changesMode = isPlanRequest(request) || MODE_TOOLS.has(request.tool_name)
@@ -49,7 +49,8 @@ function permissionAnswers(request: PermissionRequest): QuickAnswers {
   if (!quick) {
     return SERIOUS
   }
-  const always = request.kind === 'repeat' || request.suggestions.length > 0
+  const sends = request.plain?.sends === true
+  const always = !sends && (request.kind === 'repeat' || request.suggestions.length > 0)
   return { weight: 'light', kind: 'permission', always }
 }
 

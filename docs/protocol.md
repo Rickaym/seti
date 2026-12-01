@@ -971,8 +971,11 @@ interrupted only for that.
   user group, or the words `@here`, `@channel`, `@everyone`), a thread reply also posted to the
   channel, attached files, mentions, a name last seen long ago and removed hidden characters. A
   send is `quick` only to a channel or person Seti knows by name with none of those; an upload,
-  a file, a voice message, a group without a name or an unknown channel gets only Open, and a
-  review rule (PERM-1) still makes the notification serious. The tool and its arguments stay
+  a file, a voice message, a WhatsApp number or group Seti has no name for or an unknown channel
+  gets only Open, and a review rule (PERM-1) still makes the notification serious. A notification
+  never offers Always for a send, only its card does, beside the rule it adds; and when it cuts a
+  long message short, Send stays disabled ("Read the whole message first") until More opens the
+  whole message, which then stays open. The tool and its arguments stay
   one tap away under Details, and the card's Edit still changes the fields before the send.
   Why: half of all asks are Slack sends, and the owner reads where a message goes and what it
   says, not the tool's name and its JSON.

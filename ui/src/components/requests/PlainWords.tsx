@@ -1,40 +1,45 @@
 import { plainLine, type RequestPlain } from '@seti/shared'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { messageClamps } from '@/lib/plain-message'
 import { cn } from '@/lib/utils'
 
-/** The most a clamped message shows before More: three lines or about that many characters. */
-const CLAMP_LINES = 3
-const CLAMP_CHARS = 180
+interface MessageProps {
+  text: string
+  /** Cut a long message short with More, which opens it for good, as a notification does. */
+  clamp?: boolean
+  onRead?: () => void
+}
 
-/** A message the call sends, quoted with its line breaks; `clamp` cuts it short with More. */
-export function PlainMessage({ text, clamp = false }: { text: string; clamp?: boolean }) {
+/** A message the call sends, quoted with its line breaks, in full or cut short until More. */
+export function PlainMessage({ text, clamp = false, onRead }: MessageProps) {
   const [open, setOpen] = useState(false)
-  const long = clamp && (text.split('\n').length > CLAMP_LINES || text.length > CLAMP_CHARS)
+  const cut = clamp && !open && messageClamps(text)
   return (
     <div className="flex min-w-0 flex-col">
       <blockquote
         data-testid="plain-message"
         className={cn(
           'border-l-2 border-border pl-2 text-sm break-words whitespace-pre-wrap text-foreground',
-          long && !open && 'line-clamp-3',
+          cut && 'line-clamp-3',
         )}
       >
         {text}
       </blockquote>
-      {long && (
+      {cut && (
         <Button
           size="xs"
           variant="ghost"
           className="-ml-2 w-fit text-muted-foreground"
-          aria-expanded={open}
+          aria-expanded={false}
           onClick={() => {
-            setOpen((was) => !was)
+            setOpen(true)
+            onRead?.()
           }}
         >
-          {open ? <ChevronUp /> : <ChevronDown />}
-          {open ? 'Less' : 'More'}
+          <ChevronDown />
+          More
         </Button>
       )}
     </div>
