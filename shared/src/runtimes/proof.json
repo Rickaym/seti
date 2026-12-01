@@ -69,8 +69,8 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-29",
-      "version": "2.1.332"
+      "date": "2026-12-01",
+      "version": "2.1.333"
     },
     {
       "runtime": "claude",
@@ -186,8 +186,8 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-29",
-      "version": "2.1.332"
+      "date": "2026-12-01",
+      "version": "2.1.333"
     },
     {
       "runtime": "claude",
@@ -303,8 +303,8 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-29",
-      "version": "2.1.332"
+      "date": "2026-12-01",
+      "version": "2.1.333"
     },
     {
       "runtime": "claude",
@@ -420,8 +420,8 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-29",
-      "version": "2.1.332"
+      "date": "2026-12-01",
+      "version": "2.1.333"
     },
     {
       "runtime": "claude",
@@ -537,7 +537,7 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.171.0"
     },
     {
@@ -654,7 +654,7 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.171.0"
     },
     {
@@ -771,7 +771,7 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.171.0"
     },
     {
@@ -888,7 +888,7 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.171.0"
     },
     {
@@ -1003,9 +1003,9 @@
       "runtime": "codex",
       "model": "gpt-6.2-sol",
       "feature": "question",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a question (status idle; calls: none; last: said \"\")",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.171.0"
     },
     {
@@ -1119,11 +1119,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.71.1",
       "feature": "question",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a question (status idle; held: none; calls: none; last: said \"I don't have a dedicated question tool available in this environment. Which colour do you prefer, Bl\")"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
@@ -1236,11 +1236,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-3.1-pro-preview",
-      "date": "2026-11-30",
-      "version": "0.71.1",
       "feature": "question",
       "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a question (status error, This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.1-pro-preview for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.g..."
+      "reason": "timed out after 180 s waiting for a question (status error, This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.1-pro-preview for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.g...",
+      "date": "2026-11-30",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
@@ -1353,11 +1353,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.71.1",
       "feature": "question",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a question (status idle; held: none; calls: none; last: said \"I don't have a specialized question tool available, so I am asking you directly here. Which colour d\")"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
@@ -1470,11 +1470,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.71.1",
       "feature": "question",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a question (status idle; held: none; calls: list_directory; last: said \"Which colour do you prefer: Blue or Red?\")"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
@@ -1587,11 +1587,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.71.1",
       "feature": "question",
-      "outcome": "fail",
-      "reason": "stopped after more than 8 tool calls in one turn (loop)"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
@@ -1704,11 +1704,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.71.1",
       "feature": "question",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a question (status idle; held: none; calls: none; last: said \"I do not have an `AskUserQuestion` or question tool in my tool declarations for this Gemini CLI sess\")"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
@@ -1821,11 +1821,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.71.1",
       "feature": "question",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a question (status idle; held: none; calls: list_directory; last: said \"I cannot use a question tool because neither `ask_user` nor `AskUserQuestion` is registered in my to\")"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
@@ -1938,11 +1938,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.71.1",
       "feature": "question",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a question (status idle; held: none; calls: none; last: said \"I don't have a question tool available in this session, so I can't present an interactive Blue/Red p\")"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
@@ -2055,11 +2055,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
-      "date": "2026-11-30",
+      "date": "2026-12-01",
       "version": "0.71.1",
       "feature": "question",
-      "outcome": "fail",
-      "reason": "timed out after 180 s waiting for a question (status idle; held: none; calls: none; last: said \"I do not have an interactive question tool available in this session (only file, shell, search, and \")"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
