@@ -486,7 +486,12 @@ class SettingsFake(FakeSeti):
                 return ok({"policy": policy, "token_mode": "none"})
             case "GET", ["runtimes"]:
                 failure = {"reason": "network", "message": "Could not reach registry.npmjs.org"}
-                return ok({"codex": {"state": "failed", "failure": failure, "pinned": "0.171.0"}})
+                offers = [
+                    {"runtime": "claude", "models": [{"id": "opus"}, {"id": "sonnet"}]},
+                    {"runtime": "gemini", "models": [{"id": "gemini-4-neon"}]},
+                ]
+                codex = {"state": "failed", "failure": failure, "pinned": "0.171.0"}
+                return ok({"codex": codex, "gemini": {"state": "ready"}, "offers": offers})
             case _:
                 return None
 
@@ -1272,6 +1277,7 @@ async def test_refreshes_resources_ea_settings_schedule_and_security(
     security = await tools.call("get_security_settings", {})
     assert security.text.startswith("The sandbox is on")
     assert "Codex cannot start: Could not reach registry.npmjs.org; the user retries" in security.text
+    assert "New agents can start on: claude (opus, sonnet); gemini (gemini-4-neon)." in security.text
     assert "You cannot change them or see any secret." in security.text
 
 

@@ -1,7 +1,6 @@
 import {
   answerChangeInput,
   changeAsk,
-  changeRequestsSchema,
   commandLineOf,
   hostEntry,
   REQUEST_ASK_LABELS,
@@ -26,8 +25,8 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { apiGetValid, apiPost, errorText } from '@/api'
+import { useState } from 'react'
+import { apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { refreshRequests } from '@/hooks/useRequests'
@@ -309,46 +308,4 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
       </div>
     </section>
   )
-}
-
-/**
- * The changes the agent asked the user for, read while the agent is blocked and again each time
- * its reason line or permission requests change.
- */
-export function ChangeRequests({
-  taskId,
-  blocked,
-  version,
-}: {
-  taskId: string
-  blocked: string | null
-  version: number
-}) {
-  const [pending, setPending] = useState<readonly ChangeRequest[]>([])
-
-  useEffect(() => {
-    if (blocked === null) {
-      return undefined
-    }
-    const controller = new AbortController()
-    apiGetValid(`/tasks/${taskId}/change-requests`, changeRequestsSchema, controller.signal)
-      .then((requests) => {
-        setPending(requests.filter((request) => request.state === 'pending'))
-      })
-      .catch(() => undefined)
-    return () => {
-      controller.abort()
-    }
-  }, [taskId, blocked, version])
-
-  return (blocked === null ? [] : pending).map((request) => (
-    <ChangeCard
-      key={request.id}
-      request={request}
-      className="mt-3"
-      onAnswered={() => {
-        setPending((prev) => prev.filter((other) => other.id !== request.id))
-      }}
-    />
-  ))
 }

@@ -10,14 +10,17 @@ import {
 import { z } from 'zod'
 import { autoArchiveStatus, sweepAutoArchive, updateAutoArchive } from '../archive.js'
 import { capabilityCache } from '../capabilities.js'
+import { codexStatus } from '../codex-status.js'
 import { repos } from '../db.js'
 import { refuseOtherAgent } from '../ea-guard.js'
+import { geminiStatus } from '../gemini-status.js'
 import { cancelMcpSignIn, reconnectMcpServer, removeMcpServer, scopeCwd, startMcpSignIn } from '../mcp-actions.js'
 import { withoutGoneServers } from '../mcp-presence.js'
 import { withSignIn } from '../mcp-sign-in.js'
 import { changeNotificationSettings, notificationStatus } from '../notifications.js'
 import { agentPermissions, permissionPolicy } from '../permission-rules.js'
 import { pluginCatalog, removeDefaultPlugin } from '../plugins.js'
+import { runtimeOffers } from '../runtime-offers.js'
 import { sandboxStatus } from '../sandbox-status.js'
 import { sharedToolsFor } from '../shared-tools.js'
 import { sshStatus } from '../ssh.js'
@@ -237,10 +240,16 @@ const sshHosts = setiTool({
   run: async () => ({ ...(await sshStatus()), keys: [] }),
 })
 
+/** The runtimes a new agent can start on now, each with the models Seti offers there. */
+async function offeredRuntimes() {
+  const [codex, gemini] = await Promise.all([codexStatus(), geminiStatus()])
+  return runtimeOffers(codex, gemini).map(({ runtime, models }) => ({ runtime, models: models.map(({ id }) => id) }))
+}
+
 const getSecuritySettings = setiTool({
   name: 'get_security_settings',
   description:
-    "Read the sandbox setting, its network allowlist and hidden paths, and whether agents have a GitHub token. With rules, the permission rules instead: the user's, those from Claude Code's settings files, Seti's built-in rules, guards and review gaps, and with task that agent's own and its project's. Only the user changes these.",
+    "Read the sandbox setting, its network allowlist and hidden paths, whether agents have a GitHub token, and every runtime and model Seti offers new agents now. With rules, the permission rules instead: the user's, those from Claude Code's settings files, Seti's built-in rules, guards and review gaps, and with task that agent's own and its project's. Only the user changes these.",
   input: {
     rules: z.boolean().default(false).describe('Instead, the permission rules that decide which calls run or ask.'),
     task: taskRef.optional().describe("With rules, this agent's own rules and its project's too."),
@@ -259,6 +268,7 @@ const getSecuritySettings = setiTool({
       built_in_hidden: status.built_in_hidden,
       token_mode: status.token_mode,
       claude_credential: status.claude_credential,
+      runtimes: await offeredRuntimes(),
     }
   },
 })

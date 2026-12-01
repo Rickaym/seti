@@ -1,6 +1,7 @@
-import { NO_REQUESTS, noteTaskId, requestCount, type PendingRequests } from '@seti/shared'
+import { NO_REQUESTS, requestCount, type PendingRequests } from '@seti/shared'
 import { useMemo } from 'react'
 import { usePolled } from '@/hooks/usePolled'
+import { agentRequests } from '@/lib/agent-requests'
 import { createPolledResource } from '@/lib/polled'
 
 const pending = createPolledResource<PendingRequests>('/requests', 5_000)
@@ -11,18 +12,10 @@ export function useRequests(): { requests: PendingRequests; loaded: boolean } {
   return { requests: data ?? NO_REQUESTS, loaded: data !== undefined }
 }
 
-/** One agent's pending requests of every kind. */
+/** One agent's pending requests of every kind, unscoped by the open workspace. */
 export function useAgentRequests(taskId: string): { requests: PendingRequests; loaded: boolean } {
   const { requests, loaded } = useRequests()
-  const mine = useMemo(
-    () => ({
-      questions: requests.questions.filter((question) => question.task_id === taskId),
-      access: requests.access.filter((request) => request.task_id === taskId),
-      permissions: requests.permissions.filter((request) => request.task_id === taskId),
-      notes: requests.notes.filter((note) => noteTaskId(note) === taskId),
-    }),
-    [requests, taskId],
-  )
+  const mine = useMemo(() => agentRequests(requests, taskId), [requests, taskId])
   return { requests: mine, loaded }
 }
 

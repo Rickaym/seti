@@ -50,3 +50,15 @@ def test_area_reads_whole_words_of_the_name() -> None:
     assert area_of("watch_task") == "Follow-ups"
     assert area_of("set_update_mode") == "Agents"
     assert area_of("update_ea_settings") == OTHER_AREA
+
+
+def test_starting_an_agent_names_no_fixed_list_of_runtimes() -> None:
+    texts = [
+        text
+        for spec in TOOL_SPECS
+        if spec.name in {"start_task", "restart_agent_session"}
+        for text in [spec.description, *(str(p.get("description", "")) for p in spec.properties.values())]
+    ]
+    assert len(texts) > 4
+    stale = ("Codex", "Gemini", "Claude Code", "opus")
+    assert not [text for text in texts if any(word in text for word in stale)]
