@@ -29,7 +29,8 @@ const recorded = (input: AskQuestionInput) => ({
 export async function askThroughSeti(task: Task, input: AskQuestionInput, signal?: AbortSignal) {
   refuseArchived(task)
   const wait = signal ?? new AbortController().signal
-  const options = { signal: wait, toolUseID: `${QUESTION_TOOL}:${randomUUID()}`, suggestions: [] }
+  const id = `${QUESTION_TOOL}:${randomUUID()}`
+  const options = { signal: wait, toolUseID: id, requestId: id, suggestions: [] }
   const result = await askQuestions(task.id, recorded(input), options, wait)
   if (result.behavior !== 'allow') {
     throw new ToolRefusal(result.interrupt === true ? DROPPED : result.message)
