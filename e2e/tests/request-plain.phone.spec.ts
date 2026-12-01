@@ -44,10 +44,13 @@ test('on a phone a merge reads in plain words with Yes and No that fit, the comm
   await chat.screenshot({ path: test.info().outputPath('plain-card-phone.png') })
 })
 
-test('on a phone a chained line shows as written with only Open', async ({ page, request }) => {
+test('on a phone a chained line names only its merge, counts the rest and gets only Open', async ({
+  page,
+  request,
+}) => {
   await page.goto('/#settings')
   const { task, card } = await askedNotice(page, request, CHAINED)
-  await expect(card).toContainText('Bash: gh pr merge 2136')
+  await expect(card).toContainText('and 2 other steps')
   await expect(card.getByRole('button', { name: `Open: ${task.title}` })).toBeVisible()
   await expect(card.getByRole('button', { name: /^(Yes|No|Allow|Deny):/ })).toHaveCount(0)
   await expectFitsPhone(page, 'a chained request notification')
