@@ -328,8 +328,8 @@ describe('leftover questions', () => {
     await questions.expireGroup(kept?.group_id ?? '')
   })
 
-  it('tells agents to ask through AskUserQuestion rather than in prose', () => {
-    expect(questionsContext()).toMatch(/ask with the AskUserQuestion tool instead of writing the question/)
+  it('tells agents to ask through ask_question rather than in prose', () => {
+    expect(questionsContext()).toMatch(/ask with Seti's ask_question tool instead of writing the question/)
     expect(questionsContext()).toContain('Before an outward or irreversible action, ask one Yes or No question')
     expect(questionsContext()).toContain('Never end a turn with a question')
   })

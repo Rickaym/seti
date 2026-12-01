@@ -22,11 +22,11 @@ const PREFACES: Record<SetiControlLevel, { loaded: string; pending: string }> = 
   },
   off: {
     loaded:
-      'Seti control is now off: of the mcp__seti__* tools only set_status, set_working_directory, send_file ' +
-      'and ask_secret remain.',
+      'Seti control is now off: of the mcp__seti__* tools only set_status, set_working_directory, send_file, ' +
+      'ask_question and ask_secret remain.',
     pending:
-      'Seti control is now off: the mcp__seti__* tools beyond set_status, set_working_directory, send_file and ' +
-      'ask_secret refuse calls.',
+      'Seti control is now off: the mcp__seti__* tools beyond set_status, set_working_directory, send_file, ' +
+      'ask_question and ask_secret refuse calls.',
   },
 }
 

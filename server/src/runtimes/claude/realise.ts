@@ -52,6 +52,9 @@ export const compactSetup = (rule: CompactRule) => ({
   env: rule.threshold_pct === null ? {} : { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: String(rule.threshold_pct) },
 })
 
+/** Claude Code's own question tool is off: agents on every runtime ask with ask_question. */
+const NATIVE_ONLY = ['AskUserQuestion']
+
 /**
  * Everything a Claude Code process starts with that needs a new process when it changes. The mode
  * is left out: Seti switches a running process's mode without a restart.
@@ -65,6 +68,7 @@ const claudeSetup = (spec: SessionSpec<'claude'>) =>
     ...(spec.vendor.model === undefined ? {} : { model: spec.vendor.model }),
     ...(spec.vendor.effort === undefined ? {} : { effort: spec.vendor.effort }),
     systemPrompt: { type: 'preset', preset: 'claude_code', append: spec.instructions.append },
+    disallowedTools: NATIVE_ONLY,
   }) satisfies Options
 
 /**

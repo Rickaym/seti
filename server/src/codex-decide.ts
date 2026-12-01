@@ -21,6 +21,7 @@ import { sourcedRules } from './policy/sources.js'
 import { policyCall } from './policy/tool-call.js'
 import type { Decision, PolicyCall, PolicyContext } from './policy/types.js'
 import { pushReason } from './push-asks.js'
+import { QUESTION_TOOL } from './question-tool.js'
 import { askQuestions } from './questions.js'
 import { resolvePaths } from './resolve-paths.js'
 import { redactSecrets } from './scrub.js'
@@ -180,6 +181,18 @@ export const decideSetiCall = async (taskId: string, call: ToolCall, signal: Abo
   decideCodexCall(taskId, call, signal, 'seti')
 
 /**
+ * The answer to a call that asks the user by itself, or null for any other: a runtime's own
+ * question waits for the user, and Seti's ask_question runs at once, since it asks them itself.
+ */
+async function askedDirectly(task: Task, call: ToolCall, signal: AbortSignal, origin: Origin) {
+  if (call.kind === 'question') {
+    return askedUser(task, call, signal)
+  }
+  const seti = origin !== 'host' && call.mcp?.server === 'seti'
+  return seti && call.mcp?.tool === QUESTION_TOOL ? ({ allow: true } satisfies Verdict) : null
+}
+
+/**
  * Seti's answer to a Codex agent's call. Seti's guards and the user's deny rules refuse it at
  * once; a review or ask rule asks as it does for any agent; an allow runs the call unless the
  * user answers each of the agent's calls (Codex's "Rules decide" off); any other call goes to
@@ -196,8 +209,9 @@ export async function decideCodexCall(
   if (task === undefined) {
     return { allow: false, message: 'This agent was deleted.' }
   }
-  if (call.kind === 'question') {
-    return askedUser(task, call, signal)
+  const direct = await askedDirectly(task, call, signal, origin)
+  if (direct !== null) {
+    return direct
   }
   const ctx = await contextOf(task)
   const read = await readCall(call, ctx)
