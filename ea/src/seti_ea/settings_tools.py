@@ -554,11 +554,11 @@ SETTINGS_SPECS: list[ToolSpec] = [
     ToolSpec(
         "get_security_settings",
         "Read the sandbox setting, its network allowlist and hidden paths, whether agents have a "
-        "GitHub token, and whether Codex agents can start: off, installing, failed with why, no "
-        "OpenAI key, or ready. With rules, the permission rules instead: the user's, those from "
-        "Claude Code's settings files, Seti's built-in rules and guards, and with agent that "
-        "agent's own and its project's, to explain why a call asked or was refused. Only the user "
-        "changes these.",
+        "GitHub token, where each runtime beside Claude Code stands (off, installing, failed with why, "
+        "no key, or ready), and every runtime and model Seti offers new agents now. With rules, the "
+        "permission rules instead: the user's, those from Claude Code's settings files, Seti's "
+        "built-in rules and guards, and with agent that agent's own and its project's, to explain "
+        "why a call asked or was refused. Only the user changes these.",
         RULES_ARGS,
     ),
 ]
@@ -582,6 +582,16 @@ def runtime_words(name: str, key: str, status: Mapping[str, Any]) -> str:
         "ready": f"{name} is ready for new agents.",
     }
     return f"{words[state]} " if isinstance(state, str) and state in words else ""
+
+
+def offered_words(offers: object) -> str:
+    """The runtimes and models new agents can start on now, as one sentence and a space."""
+    parts = []
+    for offer in offers if isinstance(offers, list) else []:
+        if isinstance(offer, dict):
+            models = [str(m.get("id")) for m in offer.get("models") or [] if isinstance(m, dict)]
+            parts.append(f"{offer.get('runtime')} ({', '.join(models)})")
+    return f"New agents can start on: {'; '.join(parts)}. " if parts else ""
 
 
 def form_of_address(args: Mapping[str, Any]) -> str:
@@ -2165,8 +2175,10 @@ class SettingsTools:
         )
         runtimes = await self._seti.get("/runtimes")
         listed = runtimes if isinstance(runtimes, dict) else {}
-        runtime_lines = runtime_words("Codex", "OpenAI", field_dict(listed, "codex")) + runtime_words(
-            "Gemini", "Gemini API", field_dict(listed, "gemini")
+        runtime_lines = (
+            runtime_words("Codex", "OpenAI", field_dict(listed, "codex"))
+            + runtime_words("Gemini", "Gemini API", field_dict(listed, "gemini"))
+            + offered_words(listed.get("offers"))
         )
         return ToolResult(
             f"{sandbox}{hides} {token} {runtime_lines}These are the user's to change, in Settings under "

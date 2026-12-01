@@ -471,9 +471,9 @@ TOOL_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "start_task",
-        "Start a new task: an agent working on the prompt, on Claude Code unless the user asks for "
-        "Codex. It works in a fresh folder "
-        "of its own and clones the repos it needs, so name them in the prompt. Seti's planner titles "
+        "Start a new task: an agent working on the prompt, on any runtime and model Seti offers. It "
+        "works in a fresh folder of its own and clones the repos it needs, so name them in the "
+        "prompt. Seti's planner titles "
         "it and picks context packs and MCP servers from the prompt. Unclear permissions are not "
         "given: it runs sandboxed with SSH hosts and AWS only as their defaults say; only the user "
         "grants more. When the user asked for it and named the work, start it without asking first.",
@@ -497,16 +497,15 @@ TOOL_SPECS: list[ToolSpec] = [
             "runtime": {
                 "type": "string",
                 "enum": ["claude", "codex", "gemini"],
-                "description": "Only when the user asks for Codex or Gemini: the agent runs on OpenAI's "
-                "Codex or Google's Gemini CLI instead of Claude Code. Left out, the role's or the model's. "
-                "Seti refuses a runtime the user has off.",
+                "description": "Only when the user asks for one: any runtime get_security_settings lists. "
+                "Left out, the role's or the model's. Seti refuses a runtime the user has off.",
             },
             "model": {
                 "type": "string",
-                "description": "Only when the user names one: its model, which picks the runtime "
-                "that offers it: a Claude Code model such as opus, sonnet or haiku, or a Codex model. "
-                "Left out, it runs on the user's default model. Seti refuses a model no runtime offers, "
-                "naming the ones it offers, or one that does not run on the named runtime.",
+                "description": "Only when the user names one: any model get_security_settings lists, "
+                "which picks the runtime that offers it. Left out, it runs on the user's default "
+                "model. Seti refuses a model no runtime offers, naming the ones it offers, or one that "
+                "does not run on the named runtime.",
             },
             "effort": {
                 "type": "string",
