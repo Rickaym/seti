@@ -24,6 +24,7 @@ import { SharedToolsPage } from '@/panels/settings/SharedToolsPage'
 import { SharingPage } from '@/panels/settings/SharingPage'
 import { SignInPage } from '@/panels/settings/SignInPage'
 import { StoragePage } from '@/panels/settings/StoragePage'
+import { UsagePage } from '@/panels/settings/UsagePage'
 import { ConnectionsPage } from '@/panels/settings/connections/ConnectionsPage'
 import { CredentialSetsPage } from '@/panels/settings/credentials/CredentialSetsPage'
 import { SettingsJsonPage } from '@/panels/settings/json/SettingsJsonPage'
@@ -49,6 +50,7 @@ const PAGES: Record<Exclude<SettingsPageKey, ProbedPageKey>, (detail: string | n
   repos: () => <ReposPage />,
   ea: () => <EaPage />,
   resources: () => <ResourcesPage />,
+  usage: () => <UsagePage />,
   runtimes: () => <RuntimesPage />,
   tools: () => <SharedToolsPage />,
   storage: () => <StoragePage />,

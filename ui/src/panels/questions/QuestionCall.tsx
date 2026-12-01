@@ -2,10 +2,8 @@ import { answerText, type Question } from '@seti/shared'
 import { MessageCircleQuestion } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet } from '@/api'
-import { Button } from '@/components/ui/button'
 import { useAgentQuestionCount } from '@/hooks/useRequests'
 import type { ToolUseBlock } from '@/lib/transcript'
-import { openRequestsIn } from '@/panels/requests/open-requests'
 
 const STATUS_TEXT: Record<Question['status'], string> = {
   open: 'Waiting for you',
@@ -71,7 +69,6 @@ export function QuestionCall({ taskId, block, done }: { taskId: string; block: T
   const open = useAgentQuestionCount(taskId)
   const records = useCallQuestions(taskId, block.callId, `${String(done)}/${String(open)}`)
   const asked = askedOf(block.input)
-  const waiting = records.some((question) => question.status === 'open')
   return (
     <div className="space-y-1.5 border border-border px-3 py-2 text-xs" data-testid="question-call">
       <div className="flex items-center gap-1.5 font-semibold">
@@ -79,16 +76,6 @@ export function QuestionCall({ taskId, block, done }: { taskId: string; block: T
         <span className="flex-1">
           {asked.length === 1 ? 'Asked you' : `Asked you ${String(asked.length)} questions`}
         </span>
-        {waiting && (
-          <Button
-            size="xs"
-            onClick={() => {
-              openRequestsIn(taskId)
-            }}
-          >
-            Answer
-          </Button>
-        )}
       </div>
       <dl className="space-y-1">
         {asked.map((question, index) => {

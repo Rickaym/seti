@@ -1,7 +1,7 @@
 import { getDomain } from 'tldts'
 import { z } from 'zod'
 import { connectionEnv, connectionHost, connectionValue } from './connections.js'
-import { isRecord, lenientArray, orDefault, type ResponseSchema } from './lenient.js'
+import { isRecord, orDefault, type ResponseSchema } from './lenient.js'
 import { SETI_LINE_MAX } from './seti-commands/limits.js'
 import { sharedToolProposal, type SharedToolChange } from './shared-tools.js'
 
@@ -245,8 +245,6 @@ export const changeRequestSchema = z.object({
   expires_at: z.string(),
   answered_at: orDefault('answered_at', z.string().nullable(), null),
 }) satisfies ResponseSchema<ChangeRequest>
-
-export const changeRequestsSchema = lenientArray('change request', changeRequestSchema)
 
 /** A host the user allowed for one agent only, from a request or by hand. */
 export const taskHostParams = z.object({
