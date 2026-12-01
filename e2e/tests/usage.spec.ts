@@ -32,6 +32,7 @@ test('Usage shows tools, MCP servers, skills and asks, sorts, and narrows to one
   await expect(rows.nth(1)).toContainText('50%')
 
   await expect(main.getByText(seeded.elsewhere)).toHaveCount(0)
-  await main.getByRole('combobox', { name: 'Workspace' }).selectOption({ label: 'All workspaces' })
+  await main.getByRole('combobox', { name: 'Workspace' }).click()
+  await page.getByRole('option', { name: 'All workspaces' }).click()
   await expect(main.getByRole('region', { name: 'Top tools' }).getByText(seeded.elsewhere)).toBeVisible()
 })

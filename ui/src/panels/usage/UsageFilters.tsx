@@ -2,7 +2,7 @@ import type { WorkspaceEntry } from '@seti/shared'
 import { CalendarRange, Layers, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { UsageFilter, UsageRange } from './useUsage'
 
 export const ALL_WORKSPACES = 'all'
@@ -14,7 +14,7 @@ const RANGES: { value: UsageRange; label: string }[] = [
   { value: 'custom', label: 'Custom' },
 ]
 
-const SELECT = 'pointer-coarse:[&_select]:h-11'
+const TRIGGER = 'w-40 pointer-coarse:min-h-11'
 const isRange = (value: string): value is UsageRange => RANGES.some((range) => range.value === value)
 
 /** The range, the workspace (or all of them) and the one agent the page is narrowed to. */
@@ -30,22 +30,25 @@ export function UsageFilters({
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
       <CalendarRange className="size-4 text-muted-foreground" aria-hidden />
-      <NativeSelect
-        aria-label="Range"
-        className={SELECT}
+      <Select
         value={filter.range}
-        onChange={(e) => {
-          if (isRange(e.target.value)) {
-            onChange({ ...filter, range: e.target.value })
+        onValueChange={(value) => {
+          if (isRange(value)) {
+            onChange({ ...filter, range: value })
           }
         }}
       >
-        {RANGES.map((range) => (
-          <NativeSelectOption key={range.value} value={range.value}>
-            {range.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        <SelectTrigger aria-label="Range" size="sm" className={TRIGGER}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {RANGES.map((range) => (
+            <SelectItem key={range.value} value={range.value}>
+              {range.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       {filter.range === 'custom' && (
         <>
           <Input
@@ -69,21 +72,24 @@ export function UsageFilters({
         </>
       )}
       <Layers className="ml-1 size-4 text-muted-foreground" aria-hidden />
-      <NativeSelect
-        aria-label="Workspace"
-        className={SELECT}
+      <Select
         value={filter.workspace}
-        onChange={(e) => {
-          onChange({ ...filter, workspace: e.target.value, agent: null })
+        onValueChange={(value) => {
+          onChange({ ...filter, workspace: value, agent: null })
         }}
       >
-        {workspaces.map((workspace) => (
-          <NativeSelectOption key={workspace.id} value={workspace.id}>
-            {workspace.name}
-          </NativeSelectOption>
-        ))}
-        <NativeSelectOption value={ALL_WORKSPACES}>All workspaces</NativeSelectOption>
-      </NativeSelect>
+        <SelectTrigger aria-label="Workspace" size="sm" className={TRIGGER}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {workspaces.map((workspace) => (
+            <SelectItem key={workspace.id} value={workspace.id}>
+              {workspace.name}
+            </SelectItem>
+          ))}
+          <SelectItem value={ALL_WORKSPACES}>All workspaces</SelectItem>
+        </SelectContent>
+      </Select>
       {filter.agent !== null && (
         <Button
           variant="outline"
