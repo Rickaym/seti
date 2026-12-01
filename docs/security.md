@@ -337,6 +337,17 @@ agent's Seti control level and Seti's refusals of security settings, credentials
 still hold behind that decision. Shared tools are scripts that run inside the agent's sandbox, like
 its commands, and never reach Seti.
 
+## A lead at Seti control Workers
+
+An agent you set to Workers can start other agents on any runtime and model Seti offers, and wait
+for, read, stop, restart and archive the ones it started. It cannot reach any other agent, delete
+an agent, or change anything every agent shares. Each worker runs sandboxed on the lead's
+credential with at most the lead's SSH hosts, AWS, MCP servers, plugins and approvals, at Seti
+control Self, in the lead's workspace, and cannot start agents itself. A lead keeps at most six
+workers unarchived, starts at most eight an hour and four at a time, and the agents it starts in a
+day stop at the delegate budget; workers count toward the host's memory and CPU caps like any
+agent. The worst a lead at Workers can cause is that spend and that load, on work it chose.
+
 ## Settings in an agent's folders
 
 A folder's Claude Code settings (`.claude/settings.json`, `.claude/settings.local.json`,

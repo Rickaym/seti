@@ -53,6 +53,9 @@ function onOwnWorker(entry: SetiTool): SetiTool {
 function startInOwnWorkspace(entry: SetiTool): SetiTool {
   return {
     ...entry,
+    description:
+      `${entry.description} At Seti control Workers it joins your workspace, and you manage only the ` +
+      'workers you start: wait for, read, stop, restart and archive them.',
     input: without(entry.input, 'workspace'),
     call: async (args, ctx) => entry.call(without(argsOf(args), 'workspace'), ctx),
   }

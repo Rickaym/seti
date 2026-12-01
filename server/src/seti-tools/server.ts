@@ -98,9 +98,9 @@ const CONTEXT: Record<SetiControlLevel, string | null> = {
     'settings.',
   workers:
     'Your Seti control is Workers: as at Self, and you can start workers on any runtime and model ' +
-    'Seti offers (start_task), wait for them (await_agent), read their transcripts and stop, ' +
-    'restart or archive them. You manage only the workers you started; they run sandboxed with at ' +
-    'most your access and cannot start agents themselves.',
+    'Seti offers, wait for them with await_agent, read their transcripts and stop, restart or ' +
+    'archive them. You manage only the workers you started; they run sandboxed with at most your ' +
+    'access and cannot start agents themselves.',
   full:
     'You have Seti control: the seti MCP tools act on Seti as the EA does (agents, transcripts, ' +
     'group chat, PRs, packs, channels, plugins, MCP servers, settings). Use them for ' +

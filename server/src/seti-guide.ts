@@ -92,7 +92,7 @@ export interface GuideInput {
   sandboxed?: boolean
   /** Its runtime runs background subagents of its own. */
   subagents?: boolean
-  /** It may propose changes with request_change: its Seti control is Self or Full. */
+  /** It may propose changes with request_change: its Seti control is above Off. */
   requests?: boolean
 }
 
