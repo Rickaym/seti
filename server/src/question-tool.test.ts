@@ -141,6 +141,19 @@ describe('ask_question', () => {
     expect(textOf(done)).toContain('The user dismissed your questions without answering')
   })
 
+  it('needs no permission request when a runtime asks Seti about the call first', async () => {
+    const task = await newTask()
+    const decided = {
+      callId: 'call-ask',
+      kind: 'mcp',
+      name: 'mcp__seti__ask_question',
+      input: INPUT,
+      mcp: { server: 'seti', tool: 'ask_question' },
+    }
+    expect(await nodeLink.ask(task.id, 'call.decide', { call: decided })).toEqual({ allow: true })
+    expect(await permissionRequests.pending(task.id)).toEqual([])
+  })
+
   it('refuses a question with fewer than two options before recording it', async () => {
     const task = await newTask()
     const one = { questions: [{ question: 'Go?', header: 'Go', options: [{ label: 'Yes' }] }] }

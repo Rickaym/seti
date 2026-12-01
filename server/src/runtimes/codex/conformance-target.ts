@@ -18,6 +18,8 @@ const decideWith =
     return neutral.decide(call, signal)
   }
 
+const SETI_ASKS = "Seti turns Codex's own question tool off; an agent asks through Seti's ask_question"
+
 /** Cases the Codex adapter is known to fail, with the reason. */
 export const CODEX_GAPS: Partial<Record<string, string>> = {
   'EV-2': 'Codex answers a call of a tool it does not offer without an item, so the call has no start or end',
@@ -34,6 +36,8 @@ export const CODEX_GAPS: Partial<Record<string, string>> = {
     "only at its turn's end, after the interrupt this case sends",
   'PL-1': 'the tools this Codex version offers the model include no plan tool',
   'CP-1': 'the rig does not make Codex compact yet',
+  'Q-1': SETI_ASKS,
+  'Q-2': SETI_ASKS,
 }
 
 /**

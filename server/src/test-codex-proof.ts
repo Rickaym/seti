@@ -44,6 +44,9 @@ const pause = async (ms: number) =>
     setTimeout(resolve, ms)
   })
 
+/** The question the agent asks the user through Seti's ask_question. */
+const COLOUR = { question: 'Which colour?', header: 'Colour', options: [{ label: 'Blue' }, { label: 'Red' }] }
+
 /** The first turn: a command, an edit, a question, Seti's tools in and above the level, a denial. */
 function firstTurn(task: Task, binary: string): Step[] {
   const locked = [
@@ -53,7 +56,7 @@ function firstTurn(task: Task, binary: string): Step[] {
   return [
     { call: { tool: 'sh', args: { cmd: 'env > env.txt' } } },
     { call: { tool: 'add', args: { path: 'notes.txt', line: 'from codex' } } },
-    { call: { tool: 'ask', args: { questions: [{ text: 'Which colour?', options: ['Blue', 'Red'] }] } } },
+    { call: { tool: 'seti.ask_question', args: { questions: [COLOUR] } } },
     { call: { tool: 'seti.get_task', args: { task: task.id } } },
     { call: { tool: 'seti.list_tasks', args: {} } },
     { call: { tool: 'sh', args: { cmd: 'rm keep.txt' } } },

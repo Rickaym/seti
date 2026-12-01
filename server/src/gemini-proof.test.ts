@@ -2,10 +2,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { GEMINI_SETTINGS_DEFAULTS, type Task } from '@seti/shared'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
-import { endSession } from './session-control.js'
+import { answerQuestions } from './question-answers.js'
+import { endSession, runTurn } from './session-control.js'
+import { isRunning } from './session-mirror.js'
 import { geminiSettings } from './store/gemini-settings.js'
+import { permissionRequests } from './store/permissions.js'
+import { questions } from './store/questions.js'
 import { canSandbox } from './test-codex-proof.js'
 import { clearConnections } from './test-connections.js'
 import { GEMINI_HOST, geminiProofRun } from './test-gemini-proof.js'
@@ -71,4 +75,27 @@ describe.skipIf(!runs)("a Gemini agent's reads in Seti's sandbox", () => {
     // Gemini CLI 0.71.1 logs extension events to Clearcut whatever its usage statistics setting.
     expect(run.model.refused.filter((host) => host !== 'play.googleapis.com')).toEqual([])
   })
+
+  it("asks the user through Seti's ask_question with no permission request, and hears the answer", async () => {
+    const colour = { question: 'Which colour?', header: 'Colour', options: [{ label: 'Blue' }, { label: 'Red' }] }
+    run.model.play([[{ call: { tool: 'seti.ask_question', args: { questions: [colour] } } }, { say: 'noted' }]])
+    await runTurn(task.id, 'ask')
+    const [open] = await vi.waitFor(
+      async () => {
+        const asked = await questions.openList(task.id)
+        expect(asked).toHaveLength(1)
+        return asked
+      },
+      { timeout: 60_000, interval: 200 },
+    )
+    expect(await permissionRequests.pending(task.id)).toEqual([])
+    await answerQuestions({ items: [{ action: 'answer', id: open?.id ?? '', selected: ['Blue'], other: null }] })
+    await vi.waitFor(
+      () => {
+        expect(isRunning(task.id)).toBe(false)
+      },
+      { timeout: 60_000, interval: 200 },
+    )
+    expect(run.model.told()).toMatch(/Which colour\?\\*":\\*"Blue/)
+  }, 150_000)
 })
