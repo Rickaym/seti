@@ -11,7 +11,8 @@ test.beforeEach(() => {
   seedLeasePr()
 })
 
-test.afterEach(async ({ request }) => {
+test.afterEach(async ({ page, request }) => {
+  await page.goto('about:blank')
   await archiveStarted(request)
 })
 
