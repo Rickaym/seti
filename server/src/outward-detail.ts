@@ -1,4 +1,4 @@
-import type { AuditDetail, ToolCall } from '@seti/shared'
+import { serverDisplayName, shortServer, type AuditDetail, type ToolCall } from '@seti/shared'
 import { shellCommand } from './outward.js'
 import { redactSecrets, scrubInput } from './scrub.js'
 
@@ -73,21 +73,6 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 export function preview(text: string): string {
   const line = oneLine(text)
   return line.length > PREVIEW_LENGTH ? `${line.slice(0, PREVIEW_LENGTH - 3)}...` : line
-}
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
-
-/** `plugin_slack_slack` reads as `Slack`, and `claude_ai_Google_Drive` as `Google Drive`. */
-export function serverDisplayName(rawServer: string): string {
-  return capitalize(shortServer(rawServer).replace(/_/g, ' '))
-}
-
-function shortServer(rawServer: string): string {
-  const server = rawServer.replace(/^plugin_/, '').replace(/^claude_ai_/, '')
-  const halves = server.split('_')
-  const half = halves.length % 2 === 0 ? halves.length / 2 : 0
-  const doubled = half > 0 && halves.slice(0, half).join('_') === halves.slice(half).join('_')
-  return doubled ? halves.slice(0, half).join('_') : server
 }
 
 /** MCP server `plugin_slack_slack`'s `slack_send_message` reads as `Slack send_message`. */

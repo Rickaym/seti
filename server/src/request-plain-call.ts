@@ -1,5 +1,6 @@
 import { idsIn, type RequestPlain } from '@seti/shared'
 import { now } from './db.js'
+import { messagingService, type MessagingService } from './mcp-identity.js'
 import { plainSlack, slackTool } from './policy/plain-slack.js'
 import { plainWhatsapp } from './policy/plain-whatsapp.js'
 import { NAME_STALE_MS } from './slack/destination.js'
@@ -24,16 +25,23 @@ async function slackWords(taskId: string, tool: string, input: Record<string, un
 }
 
 /**
- * An MCP call in plain words where Seti knows the tool: a Slack or WhatsApp send, upload or read.
- * Null for any other call, or one Seti cannot account for in full, which shows as written.
+ * An MCP call in plain words where Seti knows the tool and, by where it connects, the server: a
+ * Slack or WhatsApp send, upload or read. Null for any other call, a look-alike server whose name
+ * only resembles one, or a call Seti cannot account for in full, which shows as written.
  */
 export async function plainCall(
   taskId: string,
   tool: string,
   input: Record<string, unknown>,
+  identify: (server: string) => Promise<MessagingService | null> = messagingService,
 ): Promise<RequestPlain | null> {
   try {
-    return slackTool(tool) === undefined ? plainWhatsapp(tool, input) : await slackWords(taskId, tool, input)
+    const [prefix, server = ''] = tool.split('__')
+    const service = prefix === 'mcp' ? await identify(server) : null
+    if (service === 'slack') {
+      return slackTool(tool) === undefined ? null : await slackWords(taskId, tool, input)
+    }
+    return service === 'whatsapp' ? plainWhatsapp(tool, input) : null
   } catch (e) {
     process.stderr.write(`permissions: no plain words for ${tool}: ${e instanceof Error ? e.name : 'error'}\n`)
     return null

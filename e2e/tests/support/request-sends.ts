@@ -4,6 +4,7 @@ import { SLACK_CHANNEL, TOOL_CALL_PROMPT } from './fake-permission.js'
 import { apiData, expect, unique } from './fixtures.js'
 import { notice } from './request-notices.js'
 import { seedSlackNames } from './slack-names.js'
+import { declareSlack } from './slack-server.js'
 
 export const SLACK_SEND = 'mcp__plugin_slack_slack__slack_send_message'
 export const SLACK_UPLOAD = 'mcp__plugin_slack_slack__slack_complete_file_upload'
@@ -27,6 +28,7 @@ export async function askedFor(
   input: Record<string, unknown>,
 ): Promise<{ task: Task; card: Locator }> {
   await seedSlackNames({ [SLACK_CHANNEL]: 'deploys' })
+  declareSlack()
   const prompt = `Please ${TOOL_CALL_PROMPT}${JSON.stringify({ tool, input })}`
   const response = await request.post('/api/tasks', { data: { title: unique('Sender'), prompt, sandbox: false } })
   expect(response.ok(), 'POST /api/tasks').toBe(true)

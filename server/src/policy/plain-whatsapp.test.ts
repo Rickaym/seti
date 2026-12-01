@@ -75,8 +75,7 @@ describe('plainWhatsapp sends', () => {
     expect(plain).toMatchObject({ message: 'ok go', note: 'Hidden characters removed here', warn: true, quick: false })
   })
 
-  it('leaves other servers and unknown WhatsApp tools alone', () => {
-    expect(plainWhatsapp('mcp__chat__send_message', { recipient: '905551112233', message: 'x' })).toBeNull()
+  it('leaves unknown WhatsApp tools alone', () => {
     expect(plainWhatsapp(WA('delete_chat'), { recipient: '905551112233' })).toBeNull()
   })
 })

@@ -1,4 +1,11 @@
-import { plainLine, REQUEST_ASK_LABELS, type PermissionRequest, type RequestAsk, type RequestPlain } from '@seti/shared'
+import {
+  mcpCallDetails,
+  plainLine,
+  REQUEST_ASK_LABELS,
+  type PermissionRequest,
+  type RequestAsk,
+  type RequestPlain,
+} from '@seti/shared'
 import {
   ChevronDown,
   ChevronUp,
@@ -154,12 +161,9 @@ interface Raw {
 }
 
 function rawOf(request: PermissionRequest): Raw {
-  if (request.tool_name.startsWith('mcp__')) {
-    return {
-      label: 'Details',
-      hint: 'The tool and its arguments as the agent sent them',
-      text: `${request.tool_name}\n${request.input}`,
-    }
+  const details = mcpCallDetails(request.tool_name, request.input)
+  if (details !== null) {
+    return { label: 'Details', hint: 'The server, the tool and its arguments as the agent sent them', text: details }
   }
   return { label: 'Command', hint: 'The command as the agent wrote it', text: null }
 }

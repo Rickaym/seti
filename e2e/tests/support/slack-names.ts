@@ -11,6 +11,7 @@ import {
   SLACK_UNNAMED_CHANNEL,
 } from './fake-permission.js'
 import { apiData, expect, unique } from './fixtures.js'
+import { declareSlack } from './slack-server.js'
 import { shot } from './thread-replies.js'
 
 const SECRET = ['e2e', 'slack', 'names', 'secret'].join('-')
@@ -44,6 +45,7 @@ export async function startSlackPoster(
   channel = SLACK_UNNAMED_CHANNEL,
 ): Promise<string> {
   await seedSlackNames({ [SLACK_CHANNEL]: 'deploys' })
+  declareSlack()
   const where = named ? '' : `, in ${channel}`
   const id = await startAgent(request, 'Slack poster', `Please ${SLACK_PROMPT}${where}`)
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).blocked).not.toBeNull()

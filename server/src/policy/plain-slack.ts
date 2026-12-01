@@ -68,11 +68,11 @@ const VALID: Readonly<Record<Field, (value: unknown) => boolean>> = {
   files: (value) => Array.isArray(value) && value.every((id) => typeof id === 'string' && FILE_ID.test(id)),
 }
 
-/** The Slack tool a call names, by its server and tool; undefined for any other call. */
+/** The Slack tool a call names; undefined for any other. Its server's identity is checked apart. */
 export function slackTool(tool: string): string | undefined {
   const [prefix, server, ...rest] = tool.split('__')
   const name = rest.join('__')
-  return prefix === 'mcp' && server !== undefined && /slack/i.test(server) && name in TOOLS ? name : undefined
+  return prefix === 'mcp' && server !== undefined && name in TOOLS ? name : undefined
 }
 
 /** Every argument is one the tool's entry accounts for, of the type it expects. */

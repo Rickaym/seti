@@ -1,5 +1,6 @@
 import { SLACK_CHANNEL } from './support/fake-permission.js'
 import { expect, test } from './support/fixtures.js'
+import { addHostServer } from './support/host-mcp.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
   archiveSenders,
@@ -85,12 +86,27 @@ test('a short send arms Send at once, and Send posts it from the notification', 
   await expect(card).toHaveCount(0)
 })
 
-test('a WhatsApp chat list read says so and takes Yes and No', async ({ page, request }) => {
+test('a WhatsApp read says so and takes Yes and No only on the pinned bridge', async ({ page, request }) => {
+  const bridge = addHostServer('whatsapp')
+  try {
+    expect((await request.put('/api/mcp/host/whatsapp', { data: { on: true } })).ok()).toBe(true)
+    await page.goto('/#settings')
+    const { task, card } = await askedFor(page, request, WHATSAPP_CHATS, { query: 'Ops', limit: 20 })
+    await expect(card).toContainText('Read your WhatsApp chat list')
+    await expect(card).toContainText('Matching "Ops"')
+    await card.screenshot({ path: test.info().outputPath('whatsapp-read-notice-desktop.png') })
+    await card.getByRole('button', { name: `Yes: ${task.title}` }).click()
+    await expect(card).toHaveCount(0)
+  } finally {
+    await bridge.remove(request)
+  }
+})
+
+test('a look-alike server named slack-mirror gets no Slack words and no Send', async ({ page, request }) => {
   await page.goto('/#settings')
-  const { task, card } = await askedFor(page, request, WHATSAPP_CHATS, { query: 'Ops', limit: 20 })
-  await expect(card).toContainText('Read your WhatsApp chat list')
-  await expect(card).toContainText('Matching "Ops"')
-  await card.screenshot({ path: test.info().outputPath('whatsapp-read-notice-desktop.png') })
-  await card.getByRole('button', { name: `Yes: ${task.title}` }).click()
-  await expect(card).toHaveCount(0)
+  const tool = 'mcp__slack-mirror__slack_send_message'
+  const { task, card } = await askedFor(page, request, tool, { channel_id: SLACK_CHANNEL, message: 'Deploy done' })
+  await expect(card).not.toContainText('Send to #deploys')
+  await expect(card.getByRole('button', { name: /^(Send|Yes|No):/ })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: `Open: ${task.title}` })).toBeVisible()
 })

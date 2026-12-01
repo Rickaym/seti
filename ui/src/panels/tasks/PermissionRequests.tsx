@@ -1,5 +1,6 @@
 import {
   answerWords,
+  mcpCallDetails,
   DEFAULT_RUNTIME,
   plainLine,
   type AnswerPermissionInput,
@@ -56,15 +57,15 @@ function titleOf(request: PermissionRequest): string {
 
 function Details({ request }: { request: PermissionRequest }) {
   const plan = isPlan(request) ? planText(request) : null
-  const worded = request.plain !== null && request.tool_name.startsWith('mcp__')
-  const label = worded ? 'Details' : 'Full input'
+  const mcp = mcpCallDetails(request.tool_name, request.input)
+  const label = request.plain !== null && mcp !== null ? 'Details' : 'Full input'
   return (
     <details open={plan !== null}>
       <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
         {plan === null ? label : 'Plan'}
       </summary>
       <pre className="mt-1 max-h-60 overflow-auto bg-muted p-2 font-mono text-2xs break-all whitespace-pre-wrap text-muted-foreground">
-        {plan ?? (worded ? `${request.tool_name}\n${request.input}` : request.input)}
+        {plan ?? mcp ?? request.input}
       </pre>
     </details>
   )

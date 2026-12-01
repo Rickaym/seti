@@ -82,9 +82,8 @@ describe('plainSlack holds anything it cannot account for', () => {
     expect(plainSlack(SEND, input, look())).toBeNull()
   })
 
-  it('leaves other tools and servers alone', () => {
+  it('leaves other tools alone', () => {
     expect(plainSlack('mcp__plugin_slack_slack__slack_read_channel', { channel_id: CHANNEL }, look())).toBeNull()
-    expect(plainSlack('mcp__other__slack_send_message', { channel_id: CHANNEL, message: 'x' }, look())).toBeNull()
     expect(plainSlack('slack_send_message', { channel_id: CHANNEL, message: 'x' }, look())).toBeNull()
   })
 

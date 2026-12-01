@@ -55,10 +55,10 @@ function typed(key: string, value: unknown): boolean {
   return key === 'from_me' ? typeof value === 'boolean' : typeof value === 'string'
 }
 
-/** The WhatsApp tool a call names, by its server; undefined for any other call. */
+/** The tool a call names on its server; its server's identity is checked apart. */
 function whatsappTool(tool: string): string | undefined {
   const [prefix, server, ...rest] = tool.split('__')
-  return prefix === 'mcp' && server !== undefined && /whatsapp/i.test(server) ? rest.join('__') : undefined
+  return prefix === 'mcp' && server !== undefined ? rest.join('__') : undefined
 }
 
 const plainOf = (text: string, rest: Partial<RequestPlain>): RequestPlain => ({

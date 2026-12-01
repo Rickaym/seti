@@ -1,6 +1,12 @@
-import type { CapabilitiesSnapshot, McpServer, ReviewCoverage, ReviewGap, ReviewTool } from '@seti/shared'
+import {
+  serverDisplayName,
+  type CapabilitiesSnapshot,
+  type McpServer,
+  type ReviewCoverage,
+  type ReviewGap,
+  type ReviewTool,
+} from '@seti/shared'
 import { capabilityCache } from './capabilities.js'
-import { serverDisplayName } from './outward-detail.js'
 import { mcpNameKind } from './outward.js'
 import { namesTool } from './review-hooks.js'
 
