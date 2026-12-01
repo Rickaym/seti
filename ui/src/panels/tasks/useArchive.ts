@@ -81,8 +81,6 @@ async function archiveTask(task: Task): Promise<boolean> {
 export function useArchive(task: Task): () => Promise<void> {
   const confirm = useConfirm()
   return async () => {
-    if (await confirm(archiveQuestion(task))) {
-      await archiveTask(task)
-    }
+    await confirm({ ...archiveQuestion(task), action: async () => archiveTask(task) })
   }
 }
