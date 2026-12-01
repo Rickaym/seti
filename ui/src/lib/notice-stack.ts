@@ -1,6 +1,4 @@
-import { REQUEST_ASK_LABELS } from '@seti/shared'
 import type { NoticeItem } from '@/lib/request-notices'
-import { noticeAsk } from '@/lib/request-weight'
 import type { NoticeTone, ToastNotice } from '@/lib/toast'
 import type { AttentionScope } from '@/lib/workspace-scope'
 
@@ -52,16 +50,6 @@ const TONE_LABELS: Record<NoticeTone, string> = {
 
 /** The kind a notice's header names. */
 export const toastLabel = (notice: ToastNotice): string => notice.label ?? TONE_LABELS[notice.tone]
-
-/** What the live region says when an entry arrives. */
-export function announce(item: StackItem): string {
-  if (item.type === 'request') {
-    return `${REQUEST_ASK_LABELS[noticeAsk(item.item.notice)]} from ${item.item.agent}`
-  }
-  const { title } = item.notice
-  const label = toastLabel(item.notice)
-  return typeof title === 'string' ? `${label}: ${title}` : label
-}
 
 /** Whether the entry is about an agent in Needs you: a request, or an agent's failure. */
 export const needsYouItem = (item: StackItem): boolean =>

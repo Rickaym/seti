@@ -5,7 +5,7 @@ import { ToastNoticeCard } from '@/components/notices/ToastNoticeCard'
 import { RequestNoticeCard } from '@/components/requests/RequestNoticeCard'
 import { Button } from '@/components/ui/button'
 import { useNeedsYou } from '@/hooks/useNeedsYou'
-import { announce, needsYouItem, stackItems } from '@/lib/notice-stack'
+import { needsYouItem, stackItems } from '@/lib/notice-stack'
 import { noticeDismissals, NOTICES_SHOWN } from '@/lib/request-notices'
 import { navigate, type Route } from '@/lib/route'
 import { Z_NOTICES } from '@/lib/stacking'
@@ -58,7 +58,6 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
   if (expanded && items.length <= NOTICES_SHOWN) {
     setExpanded(false)
   }
-  const latest = items.at(-1)
   const more = () => {
     if (hidden.some(needsYouItem)) {
       needsYou.open()
@@ -71,12 +70,12 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
     : 'pointer-events-none fixed right-4 flex max-h-[calc(100dvh-4rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto'
   return (
     <>
-      {/* A live region stays reachable while a modal dialog hides the rest of the page. */}
       <div
         ref={ref}
         role="region"
         aria-label="Notifications"
-        aria-live="off"
+        aria-live="polite"
+        aria-relevant="additions"
         data-notice-stack
         className={cn(frame, visible.length === 0 && 'hidden')}
         style={{ bottom, zIndex: Z_NOTICES }}
@@ -129,9 +128,6 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
           ),
         )}
       </div>
-      <p aria-live="polite" className="sr-only">
-        {latest === undefined ? '' : announce(latest)}
-      </p>
     </>
   )
 }

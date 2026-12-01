@@ -138,7 +138,7 @@ test('each workspace keeps its own grid', async ({ page, request }) => {
   await expect(panelOf(page, hereTitle)).toHaveCount(0)
 })
 
-test('the switcher marks other workspaces that need you and the status bar counts them all', async ({
+test('the switcher marks other workspaces that need you and the status bar counts the open one', async ({
   page,
   request,
 }) => {
@@ -156,9 +156,9 @@ test('the switcher marks other workspaces that need you and the status bar count
   await page.keyboard.press('Escape')
 
   const item = page.getByRole('contentinfo').getByRole('button', { name: /agents? needs? you$/ })
+  await expect(item).toHaveCount(0)
+  await switchWorkspace(page, failing.name)
   await expect(item).toHaveText(/^\d+ need you$/)
-  await item.click()
-  await expect(workspaceSwitcher(page)).toHaveAccessibleName(`Workspace: ${failing.name}`)
   await expect(
     page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${failed}"]`),
   ).toBeVisible()

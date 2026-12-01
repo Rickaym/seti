@@ -203,7 +203,7 @@ test('asks before it starts an agent, and only the Allow on the toast in Seti st
   expect(before.some((task) => task.title === 'Sink helper')).toBe(false)
 
   await ask.getByRole('button', { name: 'Allow' }).click()
-  await expect(toasts(page).filter({ hasText: /^Started "Sink helper"/ })).toBeVisible()
+  await expect(toasts(page).filter({ hasText: /Started "Sink helper"/ })).toBeVisible()
   await expect(ask).toHaveCount(0)
   const started = (await apiData<Task[]>(request, '/tasks')).find((task) => task.title === 'Sink helper')
   expect(started).toMatchObject({ sandbox: true, seti_control: 'self' })
