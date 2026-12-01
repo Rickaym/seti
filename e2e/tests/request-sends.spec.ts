@@ -106,7 +106,7 @@ test('a look-alike server named slack-mirror gets no Slack words and no Send', a
   await page.goto('/#settings')
   const tool = 'mcp__slack-mirror__slack_send_message'
   const { task, card } = await askedFor(page, request, tool, { channel_id: SLACK_CHANNEL, message: 'Deploy done' })
-  await expect(card).not.toContainText('Send to #deploys')
+  await expect(card).not.toContainText('#deploys')
   await expect(card.getByRole('button', { name: /^(Send|Yes|No):/ })).toHaveCount(0)
   await expect(card.getByRole('button', { name: `Open: ${task.title}` })).toBeVisible()
 })
