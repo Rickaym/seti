@@ -6,7 +6,8 @@ import { archiveSenders, askedFor } from './support/request-sends.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 
-test.afterEach(async ({ request }) => {
+test.afterEach(async ({ page, request }) => {
+  await page.goto('about:blank')
   await archiveSenders(request)
 })
 
