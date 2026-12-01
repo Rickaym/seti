@@ -1,4 +1,5 @@
 import {
+  answerWords,
   DEFAULT_RUNTIME,
   permissionRequestsSchema,
   type AnswerPermissionInput,
@@ -9,6 +10,7 @@ import { Check, CheckCheck, Hand, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { apiGetValid, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { PlainWords } from '@/components/requests/PlainWords'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -62,21 +64,40 @@ function Details({ request }: { request: PermissionRequest }) {
   )
 }
 
-/** What the agent says the call is for, then the call itself; a plan shows neither. */
+const COMMAND = 'bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap'
+
+/** The command as written, under Command when Seti says it in plain words above. */
+function Command({ request }: { request: PermissionRequest }) {
+  if (request.summary === '') {
+    return null
+  }
+  if (request.plain === null) {
+    return <code className={COMMAND}>{request.summary}</code>
+  }
+  return (
+    <details>
+      <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
+        Command
+      </summary>
+      <code className={cn('mt-1 block', COMMAND)}>{request.summary}</code>
+    </details>
+  )
+}
+
+/** Seti's plain words, what the agent says the call is for, then the call; a plan shows none. */
 function CallLines({ request }: { request: PermissionRequest }) {
   if (isPlan(request)) {
     return null
   }
   return (
     <>
+      {request.plain !== null && <PlainWords plain={request.plain} className="text-sm" />}
       {request.description !== null && (
         <Hint text={request.description}>
           <p className="line-clamp-2 break-words text-foreground">{request.description}</p>
         </Hint>
       )}
-      {request.summary !== '' && (
-        <code className="bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap">{request.summary}</code>
-      )}
+      <Command request={request} />
     </>
   )
 }
@@ -117,11 +138,18 @@ function DenyNote({ note, onChange }: { note: string; onChange: (note: string) =
 /** The name of a runtime that passes on only a refusal, not a note; null when a note goes too. */
 type Plain = string | null
 
-function DenyButton({ plain, busy, onDeny }: { plain: Plain; busy: boolean; onDeny: () => void }) {
+interface DenyProps {
+  plain: Plain
+  label: string
+  busy: boolean
+  onDeny: () => void
+}
+
+function DenyButton({ plain, label, busy, onDeny }: DenyProps) {
   const button = (
     <Button size="sm" variant="ghost" className={ACTION} disabled={busy} onClick={onDeny}>
       <X />
-      Deny
+      {label}
     </Button>
   )
   return plain === null ? (
@@ -165,6 +193,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const repeat = request.kind === 'repeat'
   const always = rules || repeat
   const alwaysHint = repeat ? REPEAT_ALWAYS : `Adds ${request.suggestions.join(', ')}`
+  const words = answerWords(request.plain)
 
   const answer = async (decision: PermissionDecision, lookUp?: string) => {
     if (sending.current) {
@@ -210,7 +239,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <Button size="sm" className={ACTION} disabled={busy} onClick={() => void answer('allow')}>
               <Check />
-              {plan ? 'Approve' : 'Allow'}
+              {plan ? 'Approve' : words.allow}
             </Button>
             {always && (
               <Button
@@ -225,7 +254,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
                 Always
               </Button>
             )}
-            <DenyButton plain={plain} busy={busy} onDeny={() => void answer('deny')} />
+            <DenyButton plain={plain} label={words.deny} busy={busy} onDeny={() => void answer('deny')} />
             <SlackLookUp
               request={request}
               busy={busy}

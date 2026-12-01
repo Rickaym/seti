@@ -47,6 +47,7 @@ const call = (n: number, over: Partial<PermissionRequest> = {}): DigestedRequest
   suggestions: [],
   editable: false,
   prs: [],
+  plain: null,
   state: 'pending',
   message: null,
   edited: [],

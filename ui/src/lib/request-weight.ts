@@ -33,9 +33,19 @@ const SERIOUS: QuickAnswers = { weight: 'serious' }
 /** Tools whose call changes the agent's permission mode. */
 const MODE_TOOLS = new Set(['ExitPlanMode', 'EnterPlanMode'])
 
+/**
+ * A request Seti put in plain words takes Yes and No when Seti found it quick, even a write
+ * outward; one it did not (a forced push, a merge whose checks fail) gets only Open. A mode
+ * change, a review, the user's own Ask rule or a path outside the agent always gets only Open.
+ */
 function permissionAnswers(request: PermissionRequest): QuickAnswers {
   const changesMode = isPlanRequest(request) || MODE_TOOLS.has(request.tool_name)
-  if (changesMode || request.kind === 'review' || request.caution !== null) {
+  const held = request.caution === 'ask_rule' || request.caution === 'folder'
+  if (changesMode || request.kind === 'review' || held) {
+    return SERIOUS
+  }
+  const quick = request.plain === null ? request.caution === null : request.plain.quick
+  if (!quick) {
     return SERIOUS
   }
   const always = request.kind === 'repeat' || request.suggestions.length > 0

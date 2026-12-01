@@ -84,6 +84,20 @@ async def test_a_typed_yes_after_the_read_back_allows_the_call_once(fake: FakeSe
     assert fake.answered_requests == [{"decision": "allow", "id": REQ, "ask": 1}]
 
 
+async def test_the_read_back_of_a_merge_uses_setis_plain_words(fake: FakeSeti) -> None:
+    words = {"text": "Merge acme/web#582 by squash", "title": "feat: slot weights", "quoted": False}
+    fake.permission_requests = [
+        held(plain={"actions": [words], "note": "CI passing", "warn": False, "quick": True})
+    ]
+    chat = chat_for(fake, [("c1", *answer())], ["Shall I?"])
+    [asked] = results(await events_of(chat, "Let it merge"))
+    assert (
+        'That allows Fix the logout button to <data from="Seti">merge acme/web#582 by squash, '
+        "'feat slot weights' (CI passing)</data>." in asked["text"]
+    )
+    assert "run Bash" not in asked["text"]
+
+
 async def test_a_deny_carries_the_users_message(fake: FakeSeti) -> None:
     deny = answer("deny", message="use the staging bucket")
     chat = chat_for(fake, [("c1", *deny)], ["Shall I?"], [("c2", *confirm(1))], ["Done."])

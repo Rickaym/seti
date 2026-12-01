@@ -18,6 +18,7 @@ const call = (over: Partial<PermissionRequest> = {}): RequestNotice => ({
     suggestions: ['Bash(pnpm test:*)'],
     editable: false,
     prs: [],
+    plain: null,
     state: 'pending',
     message: null,
     edited: [],
@@ -174,5 +175,32 @@ describe('noticeAsk', () => {
     expect(noticeAsk(change(KEY, { name: 'Example', hosts: ['api.example.com'], replaceable: false }))).toBe(
       'connection',
     )
+  })
+})
+
+describe('a call Seti says in plain words', () => {
+  const merge = (quick: boolean) => ({
+    actions: [{ text: 'Merge acme/web#582 by squash', title: 'feat: slot weights', quoted: false }],
+    note: quick ? 'CI passing' : 'CI failing',
+    warn: !quick,
+    quick,
+  })
+
+  it('gets Yes and No when quick, even when it writes outside the organisations', () => {
+    expect(quickAnswers(call({ plain: merge(true), caution: 'outward' }))).toEqual({
+      weight: 'light',
+      kind: 'permission',
+      always: true,
+    })
+  })
+
+  it('gets only Open when not quick, as for a merge whose checks fail', () => {
+    expect(quickAnswers(call({ plain: merge(false) }))).toEqual({ weight: 'serious' })
+  })
+
+  it("gets only Open when the user's Ask rule, a review rule or a path outside holds it", () => {
+    expect(quickAnswers(call({ plain: merge(true), caution: 'ask_rule' }))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(call({ plain: merge(true), caution: 'folder' }))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(call({ plain: merge(true), kind: 'review' }))).toEqual({ weight: 'serious' })
   })
 })

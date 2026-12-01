@@ -200,11 +200,29 @@ READS = ("Read", "Glob", "Grep", "LS")
 EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
 
+def plain_words(request: Mapping[str, Any]) -> str | None:
+    """Seti's plain words for the whole command, with the PR's title and facts; None without them."""
+    plain = request.get("plain")
+    actions = dicts(plain.get("actions")) if isinstance(plain, dict) else []
+    if not isinstance(plain, dict) or not actions:
+        return None
+    lines = []
+    for action in actions:
+        text = str(action.get("text") or "")
+        title = action.get("title")
+        named = f", '{spoken(title, TITLE_CHARS)}'" if isinstance(title, str) and title else ""
+        lines.append(f"{text[:1].lower()}{text[1:]}{named}")
+    note = plain.get("note")
+    facts = f" ({spoken(note, TITLE_CHARS)})" if isinstance(note, str) and note else ""
+    return f"{', then '.join(lines)}{facts}"
+
+
 def call_gist(request: Mapping[str, Any]) -> tuple[str, bool, bool]:
     """What a held call does in a few words, whether it sends text outward, and whether it is plain.
 
-    Plain means the words state the whole effect, so a bare yes may allow it: a push naming its repo
-    and branch, an edit naming its file, or a read. Anything else is read to the user first.
+    Plain means the words state the whole effect, so a bare yes may allow it: Seti's plain words for
+    a command that sends no text and that Seti marks quick, a push naming its repo and branch, an
+    edit naming its file, or a read. Anything else is read to the user first.
     """
     tool = str(request.get("tool_name") or "")
     inputs = _input(request)
@@ -212,7 +230,13 @@ def call_gist(request: Mapping[str, Any]) -> tuple[str, bool, bool]:
     if slack is not None:
         return slack, True, False
     if tool == "Bash":
-        return _shell(str(inputs.get("command") or request.get("summary") or ""), request)
+        command = str(inputs.get("command") or request.get("summary") or "")
+        said = plain_words(request)
+        gist, outward, plain = _shell(command, request)
+        if said is None:
+            return gist, outward, plain
+        quick = (request.get("plain") or {}).get("quick") is True
+        return said, outward, quick and not outward
     if tool.startswith("mcp__"):
         gist, outward = _mcp(tool)
         return gist, outward, False

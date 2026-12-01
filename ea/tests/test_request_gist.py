@@ -141,3 +141,40 @@ def test_an_agents_own_words_never_reach_the_line() -> None:
 def test_a_pending_without_an_id_is_skipped() -> None:
     assert parse_pending({"permissions": [{"tool_name": "Bash"}]}) == []
     assert Pending("x", "call", "t", "A", "wants to x", "yes").answerable
+
+
+def plain(*actions: dict[str, Any], note: str | None = None, quick: bool = True) -> dict[str, Any]:
+    return {"actions": list(actions), "note": note, "warn": False, "quick": quick}
+
+
+def test_seti_plain_words_name_the_pr_and_its_title_and_ask_a_plain_yes_when_quick() -> None:
+    command = "gh pr merge 582 --squash 2>&1 | tail -3"
+    merge = call(
+        "Bash",
+        {"command": command},
+        plain=plain(
+            {"text": "Merge acme/web#582 by squash", "title": "feat: slot weights", "quoted": False},
+            note="CI passing, approved",
+        ),
+    )
+    assert said(merge) == [
+        "Humbaba wants to merge acme/web#582 by squash, 'feat slot weights' (CI passing, approved). "
+        "Shall I allow it?"
+    ]
+    failing = call(
+        "Bash",
+        {"command": command},
+        plain=plain({"text": "Merge acme/web#582", "title": None}, note="CI failing", quick=False),
+    )
+    assert said(failing) == [
+        "Humbaba wants to merge acme/web#582 (CI failing). Shall I read it, or allow it?"
+    ]
+
+
+def test_plain_words_for_a_comment_still_offer_to_read_the_text_first() -> None:
+    comment = call(
+        "Bash",
+        {"command": 'gh pr comment 5 --body "Ready"'},
+        plain=plain({"text": "Comment on acme/web#5", "title": None}),
+    )
+    assert said(comment) == ["Humbaba wants to comment on acme/web#5. Shall I read it, or allow it?"]
