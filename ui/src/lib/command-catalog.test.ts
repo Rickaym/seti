@@ -31,6 +31,26 @@ afterEach(() => {
 })
 
 describe('command catalog store', () => {
+  it('asks again when the menu opens a few seconds later, showing the known list meanwhile', async () => {
+    const load = vi
+      .fn<(path: string) => Promise<CommandCatalog>>()
+      .mockResolvedValueOnce(catalog(['compact'], true))
+      .mockResolvedValueOnce(catalog(['compact', 'write-slack-message'], true))
+    const store = new CommandCatalogStore(load, 1000)
+
+    store.request(PATH)
+    await vi.advanceTimersByTimeAsync(0)
+    store.request(PATH)
+    expect(load).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(6000)
+    store.request(PATH)
+    expect(names(store)).toEqual(['compact'])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(names(store)).toEqual(['compact', 'write-slack-message'])
+  })
+
   it('shows a stand-in list at once, marks it updating and swaps in the exact list', async () => {
     const load = vi
       .fn<(path: string) => Promise<CommandCatalog>>()

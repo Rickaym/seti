@@ -14,7 +14,8 @@ interface Entry extends CommandState {
   at: number
 }
 
-const FRESH_MS = 5 * 60 * 1000
+/** The server answers from its snapshot at once, so each menu opening asks it again after this. */
+const FRESH_MS = 5000
 const RETRY_MS = 2000
 /** A probe takes seconds; past about a minute of asking, it failed and the stand-in stays. */
 const MAX_RETRIES = 30
