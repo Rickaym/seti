@@ -10,6 +10,7 @@ export function agentRequests(pending: PendingRequests, taskId: string): Pending
     access: pending.access.filter((request) => request.task_id === taskId),
     permissions: pending.permissions.filter((request) => request.task_id === taskId),
     notes: pending.notes.filter((note) => noteTaskId(note) === taskId),
+    shares: pending.shares.filter((share) => share.task_id === taskId),
   }
 }
 

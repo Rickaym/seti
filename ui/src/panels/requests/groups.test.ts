@@ -38,6 +38,7 @@ const pending: PendingRequests = {
   access: [access('a1', 'c', 3)],
   permissions: [permission('p1', 'a', 8, 'ExitPlanMode'), permission('p2', 'c', 9)],
   notes: [note('n1', 1, { proposer_task_id: 'd', proposer_title: 'Agent d' }), note('n2', 2, { proposer: 'ea' })],
+  shares: [],
 }
 
 describe('the Requests panel groups', () => {

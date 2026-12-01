@@ -75,8 +75,15 @@ export async function setSharing(request: APIRequestContext, enabled: boolean): 
 }
 
 /** Shares a file of the agent's docs folder through the API and returns its link. */
-export async function shareByApi(request: APIRequestContext, taskId: string, file: string): Promise<string> {
-  const res = await request.post(`/api/tasks/${taskId}/shares`, { data: { root: 'cwd', path: `docs/${file}` } })
+export async function shareByApi(
+  request: APIRequestContext,
+  taskId: string,
+  file: string,
+  extra: { follow?: boolean } = {},
+): Promise<string> {
+  const res = await request.post(`/api/tasks/${taskId}/shares`, {
+    data: { root: 'cwd', path: `docs/${file}`, ...extra },
+  })
   expect(res.ok(), await res.text()).toBe(true)
   return ((await res.json()) as Envelope<ShareLink>).data.url
 }

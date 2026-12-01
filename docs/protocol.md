@@ -1976,18 +1976,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   links (`GET`, `HEAD`) and the static client shell.
 - PUB-3: Each public route MUST match an exact anchored path, read only the database, and be rate
   limited per client address (IPv6 by /64), with no shared cap others can drain.
-- PUB-4: A share link is a frozen copy of one file behind a 32-byte random token, shown once and
-  stored as SHA-256. Sharing is off by default; unknown, revoked, expired and disabled links give
+- PUB-4: A share link serves a stored copy of one file behind a 32-byte random token, shown once
+  and stored as SHA-256; the copy changes only as PUB-12 says. Sharing is off by default; unknown, revoked, expired and disabled links give
   the same 404, and `share_rate` applies.
-- PUB-7: A share page is rendered once, at share time, with no script or cookie, `no-store`,
-  `noindex`, `no-referrer`, `nosniff` and `default-src 'none'`; downloads are never HTML or SVG. A
-  file is shared only after path checks, a key and credential name deny list, `share_size` and a
-  secret scan.
+- PUB-7: A share page is rendered once per published version, never on request, with no script
+  or cookie, `no-store`, `noindex`, `no-referrer`, `nosniff` and `default-src 'none'`; downloads
+  are never HTML or SVG. A file is shared only after path checks, a key and credential name deny
+  list, `share_size` and a secret scan.
   This holds for every share but a rendered HTML share's page (PUB-10), whose code view at `/code`
   is this page.
-- PUB-10: An HTML file's share renders as a page by default; the user may turn Render off per link,
-  and then the link shows the PUB-7 page. A file that is not HTML never renders, and the EA and
-  agents cannot share or change Render. A rendered link answers a page with no script around a
+- PUB-10: An HTML file's share always renders as a page; there is no setting to turn it off. A
+  link stored with rendering off before this rule keeps showing the PUB-7 page until it is revoked.
+  A file that is not HTML never renders, and the EA and agents cannot share. A rendered link answers a page with no script around a
   frame (`sandbox allow-scripts`) holding the stored copy, plus the code view at `/code`. The
   frame's document is served only to a frame (`Sec-Fetch-Dest: iframe`; else the same 404) and is
   sandboxed by its own policy too: an opaque origin with no cookies or storage (an in-memory stand-in
@@ -2006,6 +2006,21 @@ Optional and off by default: a maintenance session per agent that consolidates i
   redirect or cookie, and no cookie is read. Links Seti makes and the webhook URLs it shows use
   the address when set; Seti's own host keeps serving both. A share page names its card, images
   and frame on the host it was asked for.
+- PUB-12: A link MAY follow its file (Follow file, on for a new link, off for links made before
+  this rule; only the user changes it, and each change is audited). Seti notices changes through
+  a non-recursive watcher on each followed file's folder and a sweep of size, inode and times
+  every five minutes, waits for two quiet seconds (at most thirty), and reads a file only when its
+  stamp moved; public requests never read or trigger anything. A change is snapshotted with the
+  same checks as PUB-7: a clean one replaces what the link serves, `task.share_refreshed`; one with
+  scan findings, over a limit, gone, outside the agent's folders, leading to another file or of
+  another type is held, `task.share_refresh_held` with the reason and finding lines only, and the
+  link keeps its last clean version. A held change stores no content: its hash, reason and
+  findings show in the share dialog, Settings, Sharing, Requests (`shares`) and as an Open-only
+  notification. Publish this version is the user's act alone: it names the held hash, and Seti
+  publishes only if the file still has that hash, else it checks the new version and refuses. A
+  link publishes or holds at most 20 changes an hour; later ones wait. A refreshed Markdown file
+  shows fences as code until the user presses Update, since only the browser draws diagrams. The
+  card's address carries the version so chat apps fetch the new one.
 
 ## 19. Client contract
 
@@ -2165,7 +2180,7 @@ An implementation is SETI-compatible when it meets all of:
 | Assistant     | all EA; LVL-6                                                                          |
 | Separate node | all NODE                                                                               |
 | Mods          | all MOD                                                                                |
-| Sharing       | PUB-4, PUB-7, PUB-10                                                                   |
+| Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
 | Storage       | RES-16 to RES-19                                                                       |
 

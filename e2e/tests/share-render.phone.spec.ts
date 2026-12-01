@@ -1,6 +1,6 @@
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
-import { expectDashboardCode, expectRenderedDashboard, RENDER_LINE, seedDashboard } from './support/render-dialog.js'
+import { expectDashboardCode, expectRenderedDashboard, FOLLOW_LINE, seedDashboard } from './support/render-dialog.js'
 import { expectThinBars, LONG_NAME, seedLongDashboard } from './support/share-bar.js'
 import { seedShareAgent, setSharing, shareByApi, stranger } from './support/shares.js'
 import { filesPanel, openViewerFile } from './support/viewer-files.js'
@@ -28,11 +28,10 @@ test('a phone shares an HTML file, which renders as its page and fits the phone'
   await filesPanel(page).getByTestId('viewer-header').getByRole('button', { name: 'Share' }).tap()
   const dialog = page.getByRole('dialog', { name: 'Share dashboard.html' })
 
-  const render = dialog.getByRole('switch', { name: /Render/ })
-  await expect(render).toBeChecked()
-  await expect(dialog.getByText(RENDER_LINE)).toBeVisible()
-  await expectTouchTarget(dialog.locator('label').filter({ hasText: RENDER_LINE }))
-  await expectFitsPhone(page, 'the share dialog with Render')
+  await expect(dialog.getByRole('switch', { name: /Render/ })).toHaveCount(0)
+  await expect(dialog.getByRole('switch', { name: /Follow file/ })).toBeChecked()
+  await expectTouchTarget(dialog.locator('label').filter({ hasText: FOLLOW_LINE }))
+  await expectFitsPhone(page, 'the share dialog with Follow file')
   await page.screenshot({ path: test.info().outputPath('render-dialog-phone.png') })
   await dialog.getByRole('button', { name: 'Create link' }).tap()
   const link = dialog.getByRole('textbox', { name: 'Share link' })
