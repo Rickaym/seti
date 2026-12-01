@@ -619,6 +619,11 @@ interrupted only for that.
   that need the user, with a tooltip and never in an error colour, and switching shows that
   workspace's pending notifications. The EA's chat and inbox span every workspace (ATT-11), and
   push follows ATT-16.
+- ATT-36: An agent's own chat MUST show a card, pinned under its transcript, for each of its
+  pending requests the Requests section lists (ENT-20), whatever raised it (the agent, a subagent,
+  `ask_question`, a push check, a review rule or a runtime gate) and whichever workspace is open:
+  ATT-35 never applies to it. A request the client cannot read in full still shows a minimal card
+  that opens the agent's requests, and the fault is logged to the browser console once.
 
 ## 7. Trust and permissions
 

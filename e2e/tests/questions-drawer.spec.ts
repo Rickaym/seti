@@ -66,7 +66,7 @@ test('the drawer closes itself when the agent has no questions left, however the
 }) => {
   const asker = await askingAgent(request, 'Drawer elsewhere', PUSH_PROMPT)
   await page.goto(`/#agents/${asker.id}`)
-  await page.getByTestId('question-call').getByRole('button', { name: 'Answer' }).click()
+  await page.getByRole('region', { name: 'Requests waiting' }).getByRole('button', { name: 'Answer' }).click()
   const drawer = requestsDrawer(page)
   await expect(agentQuestions(page, asker)).toBeVisible()
 
