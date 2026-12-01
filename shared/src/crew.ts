@@ -13,6 +13,13 @@ export const SECOND_OPINION_TAG = 'second-opinion'
  */
 export const DELEGATE_LIMITS = { running: 4, install: 12, budgetUsd: 10, waitMinutes: 60 } as const
 
+/**
+ * Further limits on a lead at Seti control Workers, fixed rather than set: `live` unarchived
+ * workers (four running plus two whose results it still reads), and `perHour` starts (four at a
+ * time, each turn about half an hour).
+ */
+export const WORKER_LIMITS = { live: 6, perHour: 8 } as const
+
 /** The tag a brief of another agent's work reaches an agent in. */
 export const HANDOVER_TAG = 'handover-brief'
 

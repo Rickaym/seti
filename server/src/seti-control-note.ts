@@ -14,6 +14,12 @@ const PREFACES: Record<SetiControlLevel, { loaded: string; pending: string }> = 
       'read_transcript, post_team_chat and more) with ToolSearch.',
     pending: 'Seti control is now Full; its mcp__seti__* tools load when your session next restarts.',
   },
+  workers: {
+    loaded:
+      'Seti control is now Workers: as at Self, and your mcp__seti__* tools start workers on any model ' +
+      '(start_task) and wait for, read, stop, restart or archive the ones you started; load them with ToolSearch.',
+    pending: 'Seti control is now Workers; start_task and the worker tools load when your session next restarts.',
+  },
   self: {
     loaded:
       'Seti control is now Self: your mcp__seti__* tools (get_task, agent_access, link_context_pack, ' +

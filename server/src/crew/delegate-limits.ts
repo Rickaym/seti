@@ -1,9 +1,10 @@
-import { DELEGATE_LIMITS } from '@seti/shared'
+import { DELEGATE_LIMITS, WORKER_LIMITS, type Task } from '@seti/shared'
 import { tasks } from '../db.js'
 import { HttpError } from '../http.js'
 import { delegates } from '../store/delegates.js'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
 
 const refuse = (reason: string) => new HttpError(409, reason)
 
@@ -16,14 +17,30 @@ const startingFor = (callerId: string | null) =>
 
 const runningFor = async (callerId: string | null) => (await delegates.running(callerId)) + startingFor(callerId)
 
+/** At Seti control Workers: at most `live` unarchived workers and `perHour` starts an hour. */
+async function checkWorkerLimits(caller: Task): Promise<void> {
+  const { live, perHour } = WORKER_LIMITS
+  if ((await delegates.live(caller.id)) + startingFor(caller.id) >= live) {
+    throw refuse(`You have ${String(live)} workers that are not archived; archive the ones you are done with`)
+  }
+  const since = new Date(Date.now() - HOUR_MS).toISOString()
+  if ((await delegates.startedSince(caller.id, since)) + startingFor(caller.id) >= perHour) {
+    throw refuse(`You started ${String(perHour)} workers in the last hour; wait before starting another`)
+  }
+}
+
 /**
  * Refuses an agent's start of another agent past the limits: none by an agent another agent
- * started, `running` running per caller and `install` in all, and `budgetUsd` a day per caller.
+ * started, `running` running per caller and `install` in all, `budgetUsd` a day per caller, and
+ * at Seti control Workers the worker limits.
  */
 async function checkDelegateLimits(callerId: string): Promise<void> {
   const caller = await tasks.get(callerId)
   if (caller !== undefined && caller.delegated_by !== null) {
     throw refuse('Another agent started you, so you cannot start agents; do the work yourself or ask the user')
+  }
+  if (caller?.seti_control === 'workers') {
+    await checkWorkerLimits(caller)
   }
   const { running, install, budgetUsd } = DELEGATE_LIMITS
   if ((await runningFor(callerId)) >= running) {

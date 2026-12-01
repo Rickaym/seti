@@ -97,6 +97,7 @@ import {
   TASK_MODEL_FALLBACK,
   TASK_SETI_CONTROL,
   TASK_SETI_LEVEL,
+  TASK_SETI_LEVEL_WORKERS,
   TASK_DIR_READ_ONLY,
   TASK_WORKTREE_BACKFILL,
   TRIM_SESSION_INIT,
@@ -292,4 +293,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 155, name: 'permission_request_caution', sql: PERMISSION_REQUEST_CAUTION },
   { version: 156, name: 'task_dir_read_only', sql: TASK_DIR_READ_ONLY },
   { version: 157, name: 'public_addresses', sql: PUBLIC_ADDRESSES },
+  { version: 158, name: 'task_seti_level_workers', sql: TASK_SETI_LEVEL_WORKERS },
 ]

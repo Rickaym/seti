@@ -8,6 +8,7 @@ import { scrubValue } from '../scrub.js'
 import { toolsFor } from './levels.js'
 import { noteProcessControl } from './process-control.js'
 import type { SetiTool } from './tool.js'
+import { workerReach } from './workers.js'
 
 /** The name agents see the server by; its tools reach them as mcp__seti__<tool>. */
 const SETI_SERVER = 'seti'
@@ -30,12 +31,15 @@ function textOf(result: unknown): string {
 const REFUSALS: Record<SetiControlLevel, (name: string) => string> = {
   off: () => 'Seti control is off for this agent; the user sets it in its access.',
   self: (name) => `${name} reaches past you, and your Seti control is Self; the user can give you Full in your access.`,
+  workers: (name) =>
+    `${name} reaches past you and your workers, and your Seti control is Workers; the user can give you Full.`,
   full: (name) => (name.startsWith('mod_') ? `The mod of ${name} is off now.` : `${name} is not a seti tool.`),
 }
 
 /**
  * Runs one tool as the calling agent, as the agent's Seti control level at the time of the call
- * has it: a tool beyond that level is refused, and at Self the agent it acts on is the caller.
+ * has it: a tool beyond that level is refused, at Self the agent it acts on is the caller, and at
+ * Workers it is the caller or a worker the caller started (`workerReach`).
  */
 export async function callSetiTool(entry: SetiTool, taskId: string, args: unknown, signal?: AbortSignal) {
   try {
@@ -48,7 +52,8 @@ export async function callSetiTool(entry: SetiTool, taskId: string, args: unknow
       throw new Error(REFUSALS[caller.seti_control](entry.name))
     }
     const ctx = signal === undefined ? { caller } : { caller, signal }
-    const result = await asAgent(caller, async () => current.call(args, ctx))
+    const workers = await workerReach(caller, entry.name, args)
+    const result = await asAgent(caller, async () => current.call(args, ctx), workers)
     return { content: [{ type: 'text' as const, text: textOf(result) }] }
   } catch (e) {
     return { content: [{ type: 'text' as const, text: errorText(e) }], isError: true }
@@ -91,6 +96,11 @@ const CONTEXT: Record<SetiControlLevel, string | null> = {
     'servers, plugins, the sandbox allowlist) and change only you (title, colour, repos, ' +
     'directories, PRs, packs, role, channel subscriptions). They never reach other agents or shared ' +
     'settings.',
+  workers:
+    'Your Seti control is Workers: as at Self, and you can start workers on any runtime and model ' +
+    'Seti offers (start_task), wait for them (await_agent), read their transcripts and stop, ' +
+    'restart or archive them. You manage only the workers you started; they run sandboxed with at ' +
+    'most your access and cannot start agents themselves.',
   full:
     'You have Seti control: the seti MCP tools act on Seti as the EA does (agents, transcripts, ' +
     'group chat, PRs, packs, channels, plugins, MCP servers, settings). Use them for ' +

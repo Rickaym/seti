@@ -1,7 +1,7 @@
 import { archivedRefusal, type Task } from '@seti/shared'
 import { z } from 'zod'
 import { tasks } from '../db.js'
-import { outsideSelf, ownTaskOnly } from '../ea-guard.js'
+import { outsideSelf, reachOnly } from '../ea-guard.js'
 import { ToolRefusal } from './tool.js'
 
 const ID_PREFIX = /^[0-9a-f-]{4,}$/
@@ -43,16 +43,16 @@ export const taskRef = z
 const taskKey = (task: Task): [string, string] => [task.id, task.title]
 
 /**
- * The agent a reference names. At Seti control Self only the caller can match, so a reference to
- * another agent is refused without saying which agents exist.
+ * The agent a reference names. Below Seti control Full only the caller and a worker Seti
+ * checked can match, so a reference to another agent is refused without saying which exist.
  */
 async function resolveTask(ref: string): Promise<Task> {
   const all = await tasks.listAll()
-  const own = ownTaskOnly()
-  if (own === null) {
+  const reach = reachOnly()
+  if (reach === null) {
     return pickOne(all, ref, 'agent', taskKey)
   }
-  const mine = all.filter((task) => task.id === own)
+  const mine = all.filter((task) => reach.includes(task.id))
   try {
     return pickOne(mine, ref, 'agent', taskKey)
   } catch {
