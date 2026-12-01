@@ -10,7 +10,7 @@ export const SLACK_UPLOAD = 'mcp__plugin_slack_slack__slack_complete_file_upload
 export const WHATSAPP_CHATS = 'mcp__whatsapp__list_chats'
 
 /** A deploy note over several lines, with a link whose label is not where it goes. */
-export const NOTE = [
+const NOTE = [
   'Deploy 482 is live on staging.',
   'Smoke tests passed, error rate flat.',
   'Notes: [release notes](https://notes.example/482)',

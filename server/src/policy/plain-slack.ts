@@ -145,6 +145,12 @@ function fileOf(input: Record<string, unknown>, look: SlackLookup): string {
   return name === null || oneLineName(name) === '' ? 'a file' : `"${oneLineName(name, 60)}"`
 }
 
+/** Slack's broadcast markup as its readers see it: `<!here>` reads `@here`. */
+const readableBroadcasts = (body: string) =>
+  body
+    .replace(/<!(here|channel|everyone)(?:\|[^>]*)?>/gi, (_whole, word: string) => `@${word.toLowerCase()}`)
+    .replace(/<!subteam\^[A-Z0-9]+(?:\|[^>]*)?>/g, '@user-group')
+
 /** The send's parts Seti needs: its destination, and its message or an upload's comment. */
 function partsOf(verb: Verb, input: Record<string, unknown>) {
   const target = text(input, 'channel_id')
@@ -189,7 +195,8 @@ export function plainSlack(tool: string, input: Record<string, unknown>, look: S
   if (spec === undefined || parts === null) {
     return null
   }
-  const message = parts.body === null ? null : shownMessage(readableSlack(parts.body, look.names, false))
+  const message =
+    parts.body === null ? null : shownMessage(readableBroadcasts(readableSlack(parts.body, look.names, false)))
   const file = spec.verb === 'upload' ? fileOf(input, look) : ''
   const shown = { raw: parts.body ?? '', message: message?.text ?? null, hid: message?.hid === true, file }
   const sends = spec.verb !== 'draft'
