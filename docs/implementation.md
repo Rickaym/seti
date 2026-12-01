@@ -118,6 +118,14 @@ with another top-level folder.
   `branches` of `origin` that were at its commit when it was read. The row names its transcript row and
   call, and a foreign key on the row deletes it with the row. A restore reads the ledger again from
   the restored rows (`rebuildSources` in `server/src/sources/record.ts`).
+- The tool usage roll-up (`tool_usage`, `tool_usage_hour`) is counted where a transcript row is
+  stored (`insertMessage` in `server/src/store/message-insert.ts`, through `UsageTally` in
+  `server/src/usage/tally.ts`), so subagents' rows and every runtime count the same way.
+  `tool_usage_open` maps a running call to its row until its end reports an error or not.
+  Permission asks and refusals are counted where the audit log records a decision
+  (`server/src/usage/decisions.ts`). `server/src/usage/backfill.ts` counts what was stored before
+  migration 158 in the background, an agent per transaction with a pause after each page of 500
+  rows, and prunes past 365 days (USE-1 to USE-4).
 - Redis holds only what can be rebuilt: GitHub PR lists and the GraphQL budget, capability and
   account probes, the EA's live context, and pub/sub for agent events and group chat across
   processes. It keeps nothing on disk and never holds a token. `SETI_REDIS_URL=off` costs cache

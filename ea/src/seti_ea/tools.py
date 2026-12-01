@@ -97,6 +97,7 @@ from seti_ea.toolkit import (
     title_of,
     word_score,
 )
+from seti_ea.usage_view import USAGE_QUERY, usage_lines
 from seti_ea.workspace_tools import LIST_WORKSPACES_SPEC, resolve_workspace, workspace_list, workspace_names
 
 TASK_STATUSES = ("running", "idle", "asking", "blocked", "error", "interrupted", "stopped")
@@ -337,6 +338,12 @@ TOOL_SPECS: list[ToolSpec] = [
                 "type": "string",
                 "description": "With settings: defaults for Seti's defaults, or a workspace's or an "
                 "agent's name for its own settings. Leave it out for Seti's settings.",
+            },
+            "usage": {
+                "type": "boolean",
+                "description": "Instead, which tools, MCP servers and skills agents used in the last "
+                "30 days across every workspace: calls and error rates, the busiest agents, and the "
+                "tools whose permission asks the user answered most. Names and counts only.",
             },
         },
     ),
@@ -2555,6 +2562,9 @@ class EaTools:
             return await self._changelog()
         if arg_bool(args, "metrics"):
             return await self._metrics()
+        if arg_bool(args, "usage"):
+            report = await self._seti.get("/usage", USAGE_QUERY)
+            return ToolResult("\n".join(usage_lines(report)), "Read which tools agents use")
         if arg_bool(args, "permissions"):
             summary = await self._seti.get("/permissions/shadow")
             return ToolResult("\n".join(shadow_lines(summary)), "Read how Seti's permission shadow compares")

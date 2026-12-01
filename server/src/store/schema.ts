@@ -116,6 +116,7 @@ import {
   TEAM_MESSAGE_SELF_HEADERS,
 } from './schema-team.js'
 import { THREAD_FOLLOWS } from './schema-threads.js'
+import { TOOL_USAGE } from './schema-usage.js'
 import { DROP_ESLINTCACHE_DEFAULT, WARM_CACHES } from './schema-warm-caches.js'
 import {
   CHANNEL_SECRET_PENDING,
@@ -292,5 +293,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 155, name: 'permission_request_caution', sql: PERMISSION_REQUEST_CAUTION },
   { version: 156, name: 'task_dir_read_only', sql: TASK_DIR_READ_ONLY },
   { version: 157, name: 'public_addresses', sql: PUBLIC_ADDRESSES },
-  { version: 158, name: 'share_follow', sql: SHARE_FOLLOW },
+  { version: 158, name: 'tool_usage', sql: TOOL_USAGE },
+  { version: 159, name: 'share_follow', sql: SHARE_FOLLOW },
 ]

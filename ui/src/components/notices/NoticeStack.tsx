@@ -17,7 +17,7 @@ import { usePause, useStack } from './use-stack'
 interface ViewProps {
   route: Route
   narrow: boolean
-  /** The room a phone's layout keeps for the stack, which it sits on; null beside a mouse. */
+  /** What the stack stands on: the room a phone's layout keeps for it, or the main content area. */
   anchor: RefObject<HTMLElement | null> | null
   onHeight: (height: number) => void
 }
@@ -51,7 +51,7 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
     },
     [drop],
   )
-  const { ref, bottom, layout } = useStack(dismiss, anchor, onHeight)
+  const { ref, spot, layout } = useStack(dismiss, anchor, narrow, onHeight)
   const pause = usePause(ref)
   const visible = expanded ? items : items.slice(-NOTICES_SHOWN)
   const hidden = items.slice(0, items.length - visible.length)
@@ -67,7 +67,7 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
   }
   const frame = narrow
     ? 'pointer-events-none fixed inset-x-0 flex flex-col gap-1.5 px-4 pb-1.5 typing:not-focus-within:hidden'
-    : 'pointer-events-none fixed right-4 flex max-h-[calc(100dvh-4rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto'
+    : 'pointer-events-none fixed flex max-h-[calc(100dvh-4rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto transition-[bottom] duration-150 motion-reduce:transition-none'
   return (
     <>
       <div
@@ -78,7 +78,7 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
         aria-relevant="additions"
         data-notice-stack
         className={cn(frame, visible.length === 0 && 'hidden')}
-        style={{ bottom, zIndex: Z_NOTICES }}
+        style={{ bottom: spot.bottom, right: narrow ? undefined : spot.right, zIndex: Z_NOTICES }}
         {...pause}
       >
         {hidden.length > 0 && (
@@ -138,18 +138,26 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
 
 /**
  * Seti's one notification stack: requests, failures, finished turns and every other notice, up to
- * three, newest at the bottom, each with the buttons its subject allows. Bottom right beside a
- * mouse; on a phone a banner stack above the status bar on room the layout keeps for it, so it
- * covers no composer.
+ * three, newest at the bottom, each with the buttons its subject allows. Beside a mouse low in
+ * the main area's bottom right corner, just above the status bar or a composer there; on a phone
+ * a banner stack above the status bar on room the layout keeps for it, so it covers no composer.
  */
-export function NoticeStack({ route, narrow }: { route: Route; narrow: boolean }) {
+export function NoticeStack({
+  route,
+  narrow,
+  main,
+}: {
+  route: Route
+  narrow: boolean
+  main: RefObject<HTMLElement | null>
+}) {
   const room = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(0)
   return (
     <>
       {narrow && <div ref={room} aria-hidden className="shrink-0" style={{ height }} />}
       {createPortal(
-        <NoticeStackView route={route} narrow={narrow} anchor={narrow ? room : null} onHeight={setHeight} />,
+        <NoticeStackView route={route} narrow={narrow} anchor={narrow ? room : main} onHeight={setHeight} />,
         document.body,
       )}
     </>

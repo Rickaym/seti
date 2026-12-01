@@ -584,10 +584,11 @@ interrupted only for that.
   dismissed. Dismissing it does not answer the request, which stays in Needs you.
 - ATT-32: At most three notifications show, newest last, with a "+N more" that opens Needs you
   when a hidden one is a request or an agent's failure, and otherwise shows them all. Beside a
-  mouse they stack in the bottom right corner, above the status bar and any composer in that
-  column, and above dialogs; on a phone they are a banner stack above the
-  status bar that takes its own room, so it covers no composer, call control or send button, and
-  gives way to the keyboard. Each is reachable by Tab,
+  mouse they stack in the main area's bottom right corner, a card gap above the status bar, or
+  that gap above a composer or live call controls their column would touch, and above dialogs;
+  they move with a growing draft and ignore composers elsewhere on the page; on a phone they
+  are a banner stack above the status bar that takes its own room, so it covers no composer,
+  call control or send button, and gives way to the keyboard. Each is reachable by Tab,
   Esc dismisses the one holding the focus, buttons are named with the action and the agent, and a
   polite live region announces a new one. No single-key shortcut acts on them.
 - ATT-33: An answer button on a notification acts only once the notification has stood still on
@@ -1829,6 +1830,25 @@ Optional and off by default: a maintenance session per agent that consolidates i
   confirmed, records the audit events the settings pages record and one revision that undoes it,
   and MUST be refused for the EA, agents, mods and devices.
 
+### 16.2 Tool usage
+
+- USE-1: The control room MUST count each tool call an agent starts, its own and its subagents',
+  as the transcript row that reports it is stored, into a daily roll-up keyed by UTC day,
+  workspace, agent (with the name it had at the time), runtime, model, kind and name. Kinds are
+  `builtin`, `mcp` (named `server/tool`), `seti` (the control room's own tools), `skill` (the agent
+  called it) and `command` (the user typed it). Counters: calls, errors (counted against the
+  call's row when its end reports an error), permission asks the user answered and of those
+  denied, and calls the control room refused without asking.
+- USE-2: The roll-up MUST hold names and counts only, never a call's input, result, path, URL or
+  message text. A name that is longer than 64 characters or holds anything but letters, digits,
+  `_`, `.`, `:` and `-` is counted as `other`.
+- USE-3: Rows stored before counting began MUST be counted once by a background backfill that
+  reads transcripts, archived ones included, and permission decisions from the audit log up to a
+  cut fixed when counting began; later rows are counted live. The backfill resumes after a
+  restart and never counts an agent twice.
+- USE-4: The roll-up is kept `usage_keep` days. A read names its workspace or `all` explicitly,
+  a range of days, and optionally one agent, and reads only the roll-up.
+
 ## 17. Mods
 
 - MOD-1: Tiers are `theme` (tokens only), `bundled` and `third-party`. A mod's manifest (id,
@@ -2164,6 +2184,7 @@ others.
 | Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                |
 | Storage      | `orphan_grace` 1 h. `size_walk` 400,000 entries or 20 s per folder.                                                                                                                                                                                                                                                                                                                                                             |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                          |
+| Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Update delay 24 h. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                            |
 | Mod engine   | `mod_limits`: 32 MB; compute 5 s; wall 10 s (schedule 30 s); 50 calls; 10 fetches; queue 20; 60 events a minute; 20 failures an hour turn the mod off.                                                                                                                                                                                                                                                                          |
 | Sharing      | Preview pages 1 to 50. `share_rate` a minute per client: 30 misses, 120 pages or downloads, 600 images. `share_size` 10 MB. Expiry 1, 7 or 30 days.                                                                                                                                                                                                                                                                             |

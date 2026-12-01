@@ -49,44 +49,44 @@ export function EaComposer({
     }
   }
   return (
-    <div className="shrink-0 space-y-1 p-3 max-md:p-2">
-      <div className="mx-auto w-full max-w-3xl">
+    <div className="shrink-0 p-3 max-md:p-2">
+      <div data-composer className="mx-auto w-full max-w-3xl space-y-1">
         <MessageFindBar find={find} editable />
-      </div>
-      <div className="mx-auto flex w-full max-w-3xl gap-2">
-        <CommandField
-          value={draft}
-          onChange={onDraftChange}
-          commands={IDLE_COMMANDS}
-          label="Message the EA"
-          placeholder={touch ? 'Ask the EA' : 'Ask the EA about your agents, PRs and plans (Enter)'}
-          rows={2}
-          placement="above"
-          primary
-          enterSends={!touch}
-          onSubmit={send}
-          find={find}
-        />
-        {touch && <FindButton find={find} />}
-        {replying ? (
-          <Hint text="Stop the reply (Esc)" side="top">
-            <Button variant="outline" aria-label="Stop the reply" onClick={onStop}>
-              <Square className="size-4" />
-            </Button>
-          </Hint>
-        ) : (
-          touch && (
-            <Button aria-label="Send" onMouseDown={keepFocus} onClick={send} disabled={blocked}>
-              <Send className="size-4" />
-            </Button>
-          )
-        )}
-      </div>
-      <div className="mx-auto flex min-h-6 w-full max-w-3xl items-center gap-2 pl-1">
-        <p className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
-          {disabled ?? (retrying ? RETRYING_LABEL : hintFor(replying, touch))}
-        </p>
-        {actions}
+        <div className="flex gap-2">
+          <CommandField
+            value={draft}
+            onChange={onDraftChange}
+            commands={IDLE_COMMANDS}
+            label="Message the EA"
+            placeholder={touch ? 'Ask the EA' : 'Ask the EA about your agents, PRs and plans (Enter)'}
+            rows={2}
+            placement="above"
+            primary
+            enterSends={!touch}
+            onSubmit={send}
+            find={find}
+          />
+          {touch && <FindButton find={find} />}
+          {replying ? (
+            <Hint text="Stop the reply (Esc)" side="top">
+              <Button variant="outline" aria-label="Stop the reply" onClick={onStop}>
+                <Square className="size-4" />
+              </Button>
+            </Hint>
+          ) : (
+            touch && (
+              <Button aria-label="Send" onMouseDown={keepFocus} onClick={send} disabled={blocked}>
+                <Send className="size-4" />
+              </Button>
+            )
+          )}
+        </div>
+        <div className="flex min-h-6 items-center gap-2 pl-1">
+          <p className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
+            {disabled ?? (retrying ? RETRYING_LABEL : hintFor(replying, touch))}
+          </p>
+          {actions}
+        </div>
       </div>
     </div>
   )

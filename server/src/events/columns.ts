@@ -1,11 +1,4 @@
-import {
-  isAgentOutput,
-  payloadEvents,
-  projectRuntime,
-  storedRuntime,
-  type MessageBody,
-  type RuntimeEvent,
-} from '@seti/shared'
+import { isAgentOutput, payloadEvents, storedRuntime, type RuntimeEvent } from '@seti/shared'
 
 /** The `task_message` columns a row's events fill. */
 export const EVENT_COLUMNS = [
@@ -35,7 +28,7 @@ const finite = (value: number | undefined): number | null =>
   value !== undefined && Number.isFinite(value) ? value : null
 
 /** The columns of a row a runtime wrote, from its events; Seti's own rows have none. */
-function eventColumns(runtime: string, events: readonly RuntimeEvent[]): EventColumns {
+export function eventColumns(runtime: string, events: readonly RuntimeEvent[]): EventColumns {
   const [first] = events
   const end = events.find((event) => event.type === 'turn.ended')
   const steps = finite(end?.steps)
@@ -49,12 +42,6 @@ function eventColumns(runtime: string, events: readonly RuntimeEvent[]): EventCo
     turn_steps: steps === null ? null : Math.round(steps),
     turn_reply: end === undefined ? null : end.result !== '',
   }
-}
-
-/** The columns of a message about to be stored. */
-export function messageColumns(body: MessageBody): EventColumns {
-  const runtime = storedRuntime(body.kind === 'sdk' ? body.runtime : null)
-  return eventColumns(runtime, body.kind === 'sdk' ? projectRuntime(runtime, body.payload) : [])
 }
 
 /** The columns of a row stored as JSON text by `runtime`, as an archive or an import holds it. */
