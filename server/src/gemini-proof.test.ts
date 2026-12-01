@@ -92,10 +92,10 @@ describe.skipIf(!runs)("a Gemini agent's reads in Seti's sandbox", () => {
     await answerQuestions({ items: [{ action: 'answer', id: open?.id ?? '', selected: ['Blue'], other: null }] })
     await vi.waitFor(
       () => {
+        expect(run.model.told(), 'the answer reaches the model').toMatch(/Which colour\?\\*":\\*"Blue/)
         expect(isRunning(task.id)).toBe(false)
       },
       { timeout: 60_000, interval: 200 },
     )
-    expect(run.model.told()).toMatch(/Which colour\?\\*":\\*"Blue/)
   }, 150_000)
 })
