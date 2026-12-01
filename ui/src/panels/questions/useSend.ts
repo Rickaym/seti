@@ -1,5 +1,5 @@
 import type { AnswerQuestionsResult, QuestionAnswerItem, SupplySecretResult } from '@seti/shared'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { refreshRequests } from '@/hooks/useRequests'
 import { toast } from '@/lib/toast'
@@ -41,7 +41,12 @@ function merged(answers: AnswerQuestionsResult, secrets: number, resumed: readon
 export function useSend(onSent: (ids: readonly string[]) => void) {
   const [sending, setSending] = useState(false)
   const [summary, setSummary] = useState<string | null>(null)
+  const inFlight = useRef(false)
   const send = async (items: QuestionAnswerItem[], secrets: readonly SecretEntry[] = []): Promise<void> => {
+    if (inFlight.current) {
+      return
+    }
+    inFlight.current = true
     setSending(true)
     const sent: string[] = []
     try {
@@ -53,6 +58,7 @@ export function useSend(onSent: (ids: readonly string[]) => void) {
       toast.error(errorText(e))
     } finally {
       onSent(sent)
+      inFlight.current = false
       setSending(false)
       refreshRequests()
     }

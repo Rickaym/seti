@@ -37,7 +37,12 @@ const REFUSALS: Record<SetiControlLevel, (name: string) => string> = {
  * Runs one tool as the calling agent, as the agent's Seti control level at the time of the call
  * has it: a tool beyond that level is refused, and at Self the agent it acts on is the caller.
  */
-export async function callSetiTool(entry: SetiTool, taskId: string, args: unknown, signal?: AbortSignal) {
+export async function callSetiTool(
+  entry: SetiTool,
+  taskId: string,
+  args: unknown,
+  { signal, callId }: { signal?: AbortSignal | undefined; callId?: string | undefined } = {},
+) {
   try {
     const caller = await tasks.get(taskId)
     if (caller === undefined) {
@@ -47,7 +52,7 @@ export async function callSetiTool(entry: SetiTool, taskId: string, args: unknow
     if (current === undefined) {
       throw new Error(REFUSALS[caller.seti_control](entry.name))
     }
-    const ctx = signal === undefined ? { caller } : { caller, signal }
+    const ctx = { caller, ...(signal === undefined ? {} : { signal }), ...(callId === undefined ? {} : { callId }) }
     const result = await asAgent(caller, async () => current.call(args, ctx))
     return { content: [{ type: 'text' as const, text: textOf(result) }] }
   } catch (e) {
@@ -65,7 +70,7 @@ function setiMcpServer(task: Task): readonly HostTool[] {
     description: entry.description,
     input: entry.input,
     ...(entry.alwaysLoad === true ? { alwaysLoad: true } : {}),
-    call: async (args, signal) => callSetiTool(entry, task.id, args, signal),
+    call: async (args, signal, callId) => callSetiTool(entry, task.id, args, { signal, callId }),
   }))
 }
 

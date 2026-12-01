@@ -78,10 +78,12 @@ export class InProcessClient {
     return tools.map((entry) => entry.name)
   }
 
-  async call(name: string, args: unknown): Promise<string> {
+  /** Calls a tool with the call's tool use id in `_meta`, as Claude Code sends it. */
+  async call(name: string, args: unknown, toolUseId?: string): Promise<string> {
     this.ready ??= this.connect()
     await this.ready
-    const answer = await this.request('tools/call', { name, arguments: args })
+    const meta = toolUseId === undefined ? {} : { _meta: { 'claudecode/toolUseId': toolUseId } }
+    const answer = await this.request('tools/call', { name, arguments: args, ...meta })
     if (answer.error !== undefined) {
       return answer.error.message
     }
