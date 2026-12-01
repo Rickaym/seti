@@ -18,7 +18,10 @@ import { redactSecrets } from './scrub.js'
 import { questions, type NewQuestion } from './store/questions.js'
 import { refreshBlocked } from './task-blocked.js'
 
-/** Claude Code's tool for asking the user questions, which Seti holds until they are answered. */
+/**
+ * Claude Code's own tool for asking the user. Seti turns it off in its sessions for ask_question,
+ * and still holds a call of it until answered.
+ */
 export const ASK_TOOL = 'AskUserQuestion'
 
 const QUESTIONS_MAX = 4
@@ -273,8 +276,8 @@ const ASKING =
   'in your reply. Ask only when the choice cannot be undone, acts outward (sends, publishes, ' +
   'deletes, spends, deploys, merges or changes shared or production systems), changes the scope, ' +
   'or the options are genuinely balanced. ' +
-  'When you do need the user to decide or tell you something before you can go on, ask with the ' +
-  'AskUserQuestion tool instead of writing the question in your reply. Seti collects every ' +
+  'When you do need the user to decide or tell you something before you can go on, ask with ' +
+  "Seti's ask_question tool instead of writing the question in your reply. Seti collects every " +
   "agent's questions in one Requests view; your call waits there and its result carries the " +
   'answers. Give each question two to four short options, since the user can always answer in ' +
   'their own words instead; for a yes or no question make the options exactly Yes and No. Ask ' +
@@ -285,7 +288,7 @@ const ASKING =
   'recommend an option, put it first and end its label with (Recommended); Seti picks it for the ' +
   'user to confirm. To ask the ' +
   'user for a secret, token or password, use ask_secret; never ask for one in your reply or with ' +
-  'AskUserQuestion.'
+  'ask_question.'
 
-/** Tells every agent when a question is worth asking, and to ask it through AskUserQuestion. */
+/** Tells every agent when a question is worth asking, and to ask it through ask_question. */
 export const questionsContext = (): string => ASKING

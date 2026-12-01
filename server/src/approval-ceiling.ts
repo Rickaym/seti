@@ -68,7 +68,8 @@ export async function regimeOfTask(task: Pick<Task, 'id' | 'runtime' | 'bypass_u
 export async function claudeRules(task: Task): Promise<PermissionSettings> {
   const own = await permissionSettings(task)
   const held = (await folderSettingsOf(task.cwd)).rules
-  const rules = { ...own, ask: [...own.ask, ...held.ask], deny: [...own.deny, ...held.deny] }
+  const readOnly = task.read_dirs.map((dir) => `Edit(/${dir}/**)`)
+  const rules = { ...own, ask: [...own.ask, ...held.ask], deny: [...own.deny, ...held.deny, ...readOnly] }
   return task.runtime === 'claude' && (await regimeOfTask(task)) === 'user' ? { ...rules, allow: [] } : rules
 }
 

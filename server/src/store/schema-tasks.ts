@@ -22,6 +22,9 @@ CREATE TABLE task_worktree (
 CREATE INDEX task_worktree_repo ON task_worktree(repo_id);
 `
 
+/** A folder the user gave an agent to read but not change, such as one holding skills. */
+export const TASK_DIR_READ_ONLY = 'ALTER TABLE task_dir ADD COLUMN read_only BOOLEAN NOT NULL DEFAULT false;'
+
 /** Records the worktrees of tasks made with the worktree switch, before Seti kept them per repo. */
 export const TASK_WORKTREE_BACKFILL = `
 INSERT INTO task_worktree (task_id, repo_id, dir)

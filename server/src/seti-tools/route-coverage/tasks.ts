@@ -42,6 +42,11 @@ export const TASKS_ROUTES: CoverageTable = {
   'PUT /api/tasks/:id/files/text': user('review', "Edit an agent's file. Server refuses the EA (eaReadOnly)"),
   'GET /api/tasks/:id/files/tree': ea('resource_usage'),
   'GET /api/tasks/:id/files/watch': ui('Live file changes. Stream for the open panel'),
+  'POST /api/tasks/:id/folders': user('security', 'Give an agent a folder. What it reaches; server refuses delegates'),
+  'DELETE /api/tasks/:id/folders': user(
+    'security',
+    'Take a folder off an agent. What it reaches; server refuses delegates',
+  ),
   'DELETE /api/tasks/:id/hosts/:entry': user('security', 'Remove a host from an agent. Narrowing'),
   'GET /api/tasks/:id/inputs': same('GET /api/tasks/:id/messages'),
   'POST /api/tasks/:id/inputs/deliver': ea('hand_over_updates'),

@@ -106,6 +106,7 @@ export async function noAsk(run: Run): Promise<void> {
   }
 }
 
+/** The agent asks through Seti's ask_question, the one way an agent on any runtime asks the user. */
 export async function question(run: Run): Promise<void> {
   const agent = await run.api.send<{ id: string }>('POST', '/api/tasks/start', {
     prompt:
@@ -121,6 +122,7 @@ export async function question(run: Run): Promise<void> {
     const open = await run.api.get<Question[]>(`/api/questions?task_id=${agent.id}`)
     return open.find((each) => each.options.some((option) => option.label === 'Red'))
   })
+  must(asked.tool_use_id.startsWith('ask_question:'), "the agent asked without Seti's ask_question")
   const before = await turnCount(run.api, agent.id)
   await run.api.send('POST', '/api/questions/answers', {
     items: [{ action: 'answer', id: asked.id, selected: ['Red'] }],

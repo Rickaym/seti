@@ -9,7 +9,7 @@ import { SETI_TOOLS } from './catalog.js'
 import { KNOWLEDGE_TOOLS } from './knowledge.js'
 import { toolsFor } from './levels.js'
 import { modActionTools } from './mod-actions.js'
-import { REQUEST_TOOLS, SECRET_TOOLS } from './requests.js'
+import { ASK_TOOLS, REQUEST_TOOLS } from './requests.js'
 import { EA_ROUTES } from './route-coverage/ea.js'
 import { PRINCIPLES, type Coverage } from './route-coverage/kinds.js'
 import { PLATFORM_ROUTES } from './route-coverage/platform.js'
@@ -25,7 +25,7 @@ const AGENT_SIDE = [
   ...SETI_TOOLS,
   ...HANDOFF_TOOLS,
   ...REQUEST_TOOLS,
-  ...SECRET_TOOLS,
+  ...ASK_TOOLS,
   ...KNOWLEDGE_TOOLS,
   ...OPINION_TOOLS,
 ]
@@ -62,6 +62,7 @@ const NOT_FOR_AGENTS: Record<string, string> = {
 /** Agent tools the EA has no tool of the same name for, each with how the EA does the same. */
 const ONLY_FOR_AGENTS: Record<string, string> = {
   request_change: 'Agents ask the user for access they lack; the EA speaks for the user, who changes it directly.',
+  ask_question: 'Agents ask the user; the EA speaks with the user and passes on answers with answer_question.',
   ask_secret: 'Agents ask the user for a secret; the EA never handles one, and the user enters it in Seti.',
   await_agent: 'The EA waits with watch_task once, which keeps it under its tool cap.',
   agent_activity: 'The EA skims a time window with list_tasks active, which keeps it under its tool cap.',

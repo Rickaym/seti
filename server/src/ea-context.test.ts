@@ -33,6 +33,7 @@ function task(id: string, title: string, status: TaskStatus, extra: Partial<Task
     repo_slug: 'acme/web',
     repos: [],
     dirs: [],
+    read_dirs: [],
     cwd: '/tmp',
     worktree: false,
     sandbox: true,

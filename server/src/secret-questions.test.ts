@@ -10,7 +10,7 @@ import { questionsContext } from './questions.js'
 import { endSession, runTurn } from './runner.js'
 import { supplySecret } from './secret-questions.js'
 import { secret } from './secrets.js'
-import { SECRET_TOOLS } from './seti-tools/requests.js'
+import { ASK_TOOLS } from './seti-tools/requests.js'
 import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
 import { connectionRows } from './store/connections.js'
@@ -23,7 +23,7 @@ const sdk = await vi.hoisted(async () => {
   const fake = new FakeSdk(async function* (turn) {
     const server = await import('./seti-tools/server.js')
     const requests = await import('./seti-tools/requests.js')
-    const [tool] = requests.SECRET_TOOLS
+    const tool = requests.ASK_TOOLS.find((each) => each.name === 'ask_secret')
     const taskId = turn.session.options.env?.SETI_TASK_ID ?? ''
     const json = turn.text.slice(turn.text.indexOf('{'), turn.text.lastIndexOf('}') + 1)
     const input = JSON.parse(json === '' ? '{}' : json) as Record<string, unknown>
@@ -52,7 +52,7 @@ vi.mock('./aws-access.js', async (importOriginal) => ({
 const app = createApp()
 const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
 const created: string[] = []
-const [askSecretTool] = SECRET_TOOLS
+const askSecretTool = ASK_TOOLS.find((each) => each.name === 'ask_secret')
 const fixtureValue = () => ['fixture', 'value', randomUUID()].join('-')
 
 async function newTask(prefix = 'secret'): Promise<Task> {

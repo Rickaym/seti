@@ -10,7 +10,7 @@ async function open(page: Page, taskId: string, section: 'General' | 'Access' = 
   return openAgentSettings(page, section)
 }
 
-test("a new agent's settings show its folder to read and copy, with nothing to add or change", async ({
+test("a new agent's settings show its folder to read and copy, fixed, with a folder to add", async ({
   page,
   request,
 }) => {
@@ -20,13 +20,14 @@ test("a new agent's settings show its folder to read and copy, with nothing to a
   const task = ((await created.json()) as { data: Task }).data
   const details = await open(page, task.id)
   const folder = details.getByRole('definition').filter({ has: page.getByRole('group', { name: task.cwd }) })
-  await expect(details.getByRole('term').filter({ hasText: /^Folder$/ })).toBeVisible()
+  await expect(details.getByRole('term').filter({ hasText: /^Folders$/ })).toBeVisible()
   await expect(folder.getByRole('group')).toHaveCount(1)
   await expect(folder.getByRole('img', { name: 'Runs here' })).toHaveCount(0)
-  await expect(folder.getByRole('button')).toHaveCount(1)
+  await expect(folder.getByRole('group', { name: task.cwd }).getByRole('button')).toHaveCount(1)
+  await expect(folder.getByRole('button', { name: 'Add folder' })).toBeVisible()
   await folder.getByRole('button', { name: /^Copy path of / }).hover()
   await expect(page.getByRole('tooltip')).toContainText(task.cwd)
-  for (const gone of [/^Add/, /^Work in /, /^Remove /]) {
+  for (const gone of [/^Work in /, /^Remove /]) {
     await expect(details.getByRole('button', { name: gone })).toHaveCount(0)
   }
   await showAccessHasNoHomeFolders(page)
@@ -39,7 +40,7 @@ async function showAccessHasNoHomeFolders(page: Page): Promise<void> {
   await expect(page.getByRole('tabpanel', { name: 'Access' }).locator('dt')).not.toContainText(['Home folders'])
 }
 
-test("an older agent's repo worktree and directory stay, read-only, and its home folders can only be removed", async ({
+test("an older agent's repo worktree stays, its directory can be taken off, and its home folders only removed", async ({
   page,
   request,
 }) => {
@@ -50,9 +51,9 @@ test("an older agent's repo worktree and directory stay, read-only, and its home
   await expect(repoRow.getByRole('button', { name: /, a worktree$/ })).toBeVisible()
   await expect(details.getByRole('group', { name: notes })).toBeVisible()
   await expect(details.getByRole('group', { name: notes }).getByRole('img', { name: 'Runs here' })).toHaveCount(0)
-  for (const gone of [/^Add/, /^Work in /, /^Remove /]) {
-    await expect(details.getByRole('button', { name: gone })).toHaveCount(0)
-  }
+  await expect(repoRow.getByRole('button', { name: /^Remove / })).toHaveCount(0)
+  await expect(details.getByRole('group', { name: notes }).getByRole('button', { name: /^Remove / })).toBeVisible()
+  await expect(details.getByRole('button', { name: /^Work in / })).toHaveCount(0)
   expect(await apiData<Task>(request, `/tasks/${id}`)).toMatchObject({
     cwd: paths.checkout,
     dirs: [notes],

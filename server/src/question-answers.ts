@@ -126,8 +126,7 @@ function groupResult(group: readonly Question[], input: Record<string, unknown>)
   return { behavior: 'allow', updatedInput: { ...input, answers } }
 }
 
-const LATE_ANSWERS =
-  "Seti restarted while you waited for the user's answers, so your AskUserQuestion call ended without them."
+const LATE_ANSWERS = "Seti restarted while you waited for the user's answers, so your question call ended without them."
 
 /** What the agent reads when the answers come after a restart ended the call that asked. */
 function lateAnswersText(group: readonly Question[]): string {
