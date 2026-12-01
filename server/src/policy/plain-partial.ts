@@ -15,7 +15,7 @@ export interface PartialWords {
   writes: PlainWrite[]
   /** How many steps the headline does not name: every other step, reads and the rest included. */
   others: number
-  /** Whether the push check finds a write the headline does not name. */
+  /** Whether the push check finds a write in the steps the headline does not name. */
   unsaid: boolean
   steps: ShownStep[]
 }
@@ -111,12 +111,11 @@ export function partialCommand(line: string, ctx: PlainContext): PartialWords | 
   }
   const marked = new Set(named.map((one) => one.at))
   const recognised = marks.filter((write) => write !== null).length
-  const actions = new Set(named.map((one) => one.write.action))
-  const outward = outwardCalls(line, ctx.cwd, ctx.home)
+  const rest = parts.map((part, at) => `${marked.has(at) ? 'true' : (shown[at] ?? '')}${part.after}`).join(' ')
   return {
     writes: named.map((one) => one.write),
     others: parts.length - named.length,
-    unsaid: recognised > named.length || outward.length > named.length || outward.some((c) => !actions.has(c.action)),
+    unsaid: recognised > named.length || outwardCalls(rest, ctx.cwd, ctx.home).length > 0,
     steps: shown.map((text, at) => ({ text, write: marked.has(at) })),
   }
 }

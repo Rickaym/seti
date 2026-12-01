@@ -44,5 +44,6 @@ test('a merge in a script Seti cannot read in full names the merge, counts the r
     'tee -a merges.log',
   ])
   await expect(steps.first().getByLabel('Write')).toBeVisible()
+  await expect(chat.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
   await chat.screenshot({ path: test.info().outputPath('headline-card-desktop.png') })
 })

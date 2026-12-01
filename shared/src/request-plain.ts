@@ -87,9 +87,12 @@ export function otherSteps(plain: Pick<RequestPlain, 'others'>): string {
   return `, and ${String(plain.others)} other step${plain.others === 1 ? '' : 's'}`
 }
 
-/** The answers a request with plain words offers: Yes or Send, and No, for Allow once and Deny. */
+/** Yes or Send, and No, for words that state the whole call; Allow and Deny for a headline. */
 export function answerWords(plain: RequestPlain | null) {
   if (plain === null) {
+    return { allow: 'Allow', deny: 'Deny' }
+  }
+  if (plain.others > 0) {
     return { allow: 'Allow', deny: 'Deny' }
   }
   return { allow: plain.sends ? 'Send' : 'Yes', deny: 'No' }

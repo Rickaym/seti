@@ -45,6 +45,11 @@ describe('a headline for a line Seti cannot account for in full', () => {
     expect(words?.unsaid).toBe(true)
   })
 
+  it('says other steps write when a loop merges more of the same', () => {
+    const line = 'gh pr merge 1 -R acme/web --squash; for p in 2 3; do gh pr merge $p -R acme/web --squash; done'
+    expect(headline(line)).toMatchObject({ actions: ['pr merge'], unsaid: true })
+  })
+
   it('names at most two writes and counts the rest as other steps', () => {
     const line = 'gh pr merge 1 --squash; gh pr merge 2 --squash; gh pr merge 3 --squash; echo "$x"'
     expect(headline(line)).toEqual({ actions: ['pr merge', 'pr merge'], others: 2, unsaid: true })
