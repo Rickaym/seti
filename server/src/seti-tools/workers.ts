@@ -91,7 +91,7 @@ export const WORKER_READS: readonly SetiTool[] = Object.entries(ON_SELF_OR_WORKE
 )
 
 /** Every agent the caller started, archived or not; a worker's workers are not its own. */
-export async function workersOf(callerId: string): Promise<Task[]> {
+async function workersOf(callerId: string): Promise<Task[]> {
   return (await tasks.listAll()).filter((task) => task.delegated_by === callerId)
 }
 
