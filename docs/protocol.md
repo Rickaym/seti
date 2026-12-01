@@ -584,10 +584,11 @@ interrupted only for that.
   dismissed. Dismissing it does not answer the request, which stays in Needs you.
 - ATT-32: At most three notifications show, newest last, with a "+N more" that opens Needs you
   when a hidden one is a request or an agent's failure, and otherwise shows them all. Beside a
-  mouse they stack in the bottom right corner, above the status bar and any composer in that
-  column, and above dialogs; on a phone they are a banner stack above the
-  status bar that takes its own room, so it covers no composer, call control or send button, and
-  gives way to the keyboard. Each is reachable by Tab,
+  mouse they stack in the main area's bottom right corner, a card gap above the status bar, or
+  that gap above a composer or live call controls their column would touch, and above dialogs;
+  they move with a growing draft and ignore composers elsewhere on the page; on a phone they
+  are a banner stack above the status bar that takes its own room, so it covers no composer,
+  call control or send button, and gives way to the keyboard. Each is reachable by Tab,
   Esc dismisses the one holding the focus, buttons are named with the action and the agent, and a
   polite live region announces a new one. No single-key shortcut acts on them.
 - ATT-33: An answer button on a notification acts only once the notification has stood still on

@@ -1,70 +1,121 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { holdToasts } from '@/lib/toast'
+import { type Edges, STACK_GAP, STACK_OBSTACLES, STACK_RIGHT, stackEdge } from './stack-place'
 
-/** The stack's bottom edge beside a mouse: clear of the status bar. */
-const STATUS_CLEAR = 44
-/** The gap kept above a composer. */
-const GAP = 8
-/** The stack's width and its distance from the right edge, as its classes set them. */
-const WIDTH = 384
-const RIGHT = 16
 /** How often the stack looks again for composers that moved, opened or closed. */
 const LOOK_MS = 400
 
-/** How far above the bottom the stack sits so it covers no composer in its column. */
-function clearBottom(): number {
-  const right = window.innerWidth - RIGHT
-  const left = Math.max(0, right - WIDTH)
-  let bottom = STATUS_CLEAR
-  for (const composer of document.querySelectorAll('[data-composer]')) {
-    const box = composer.getBoundingClientRect()
-    const shown = box.width > 0 && box.height > 0 && box.top < window.innerHeight
-    if (shown && box.right > left && box.left < right) {
-      bottom = Math.max(bottom, Math.ceil(window.innerHeight - box.top + GAP))
-    }
-  }
-  return bottom
+/** Where the stack stands: its distance from the viewport's bottom and right edges. */
+interface Spot {
+  bottom: number
+  right: number
 }
 
-/** Above the room a phone keeps for the stack in its layout, so the stack covers nothing. */
-function anchoredBottom(anchor: HTMLElement): number {
-  return Math.max(0, Math.round(window.innerHeight - anchor.getBoundingClientRect().bottom))
+function shown(el: Element): Edges[] {
+  const box = el.getBoundingClientRect()
+  return box.width > 0 && box.height > 0 ? [box] : []
+}
+
+/** Beside a mouse: low in the main area's bottom right corner, clear of composers and calls. */
+function cornerSpot(stack: HTMLElement, main: HTMLElement | null): Spot {
+  const area = main?.getBoundingClientRect() ?? { right: window.innerWidth, bottom: window.innerHeight }
+  const edge = stackEdge({
+    corner: { x: area.right, y: area.bottom },
+    width: stack.offsetWidth,
+    height: stack.offsetHeight,
+    obstacles: [...document.querySelectorAll(STACK_OBSTACLES)].flatMap(shown),
+  })
+  return {
+    bottom: Math.round(window.innerHeight - edge),
+    right: Math.round(window.innerWidth - area.right + STACK_RIGHT),
+  }
+}
+
+/** On a phone: on top of the room its layout keeps for the stack, so it covers nothing. */
+function roomSpot(room: HTMLElement): Spot {
+  return { bottom: Math.max(0, Math.round(window.innerHeight - room.getBoundingClientRect().bottom)), right: 0 }
+}
+
+/** Whether a point lies in the stack's box before or after it moves down by `down`. */
+function under(point: { x: number; y: number } | null, box: Edges, down: number): boolean {
+  const across = point !== null && point.x >= box.left && point.x <= box.right
+  const top = Math.min(box.top, box.top + down)
+  const bottom = Math.max(box.bottom, box.bottom + down)
+  return across && point.y >= top && point.y <= bottom
 }
 
 /**
- * The stack's bottom, rechecked while it shows: beside a mouse clear of the status bar and any
- * composer in its column; on a phone on top of the room its layout keeps for it.
+ * The stack's spot, rechecked while it shows, as drafts grow and as it resizes, and a count that
+ * changes when a move carries the stack under or away from the mouse.
  */
-function useBottom(anchor: RefObject<HTMLElement | null> | null): number {
-  const [bottom, setBottom] = useState(STATUS_CLEAR)
+function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLElement | null> | null, narrow: boolean) {
+  const [spot, setSpot] = useState<Spot>({ bottom: STACK_GAP, right: STACK_RIGHT })
+  const [shifts, setShifts] = useState(0)
+  const last = useRef(spot)
   useEffect(() => {
+    let pointer: { x: number; y: number } | null = null
+    let frame = 0
     const look = () => {
-      const el = anchor?.current ?? null
-      setBottom(anchor === null || el === null ? clearBottom() : anchoredBottom(el))
+      frame = 0
+      const el = stack.current
+      const room = anchor?.current ?? null
+      if (el === null) {
+        return
+      }
+      const next = narrow && room !== null ? roomSpot(room) : cornerSpot(el, room)
+      const was = last.current
+      if (was.bottom === next.bottom && was.right === next.right) {
+        return
+      }
+      if (under(pointer, el.getBoundingClientRect(), was.bottom - next.bottom)) {
+        setShifts((count) => count + 1)
+      }
+      last.current = next
+      setSpot(next)
+    }
+    const soon = () => {
+      if (frame === 0) {
+        frame = window.requestAnimationFrame(look)
+      }
+    }
+    const track = (event: globalThis.PointerEvent) => {
+      pointer = event.pointerType === 'mouse' ? { x: event.clientX, y: event.clientY } : null
     }
     look()
     const timer = window.setInterval(look, LOOK_MS)
-    window.addEventListener('resize', look)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(soon)
+    if (stack.current !== null) {
+      observer?.observe(stack.current)
+    }
+    window.addEventListener('resize', soon)
+    document.addEventListener('input', soon, true)
+    document.addEventListener('pointermove', track, { capture: true, passive: true })
     return () => {
       window.clearInterval(timer)
-      window.removeEventListener('resize', look)
+      window.cancelAnimationFrame(frame)
+      observer?.disconnect()
+      window.removeEventListener('resize', soon)
+      document.removeEventListener('input', soon, true)
+      document.removeEventListener('pointermove', track, true)
     }
-  }, [anchor])
-  return bottom
+  }, [stack, anchor, narrow])
+  return { spot, shifts }
 }
 
 /**
- * The stack's element, where it stands, and a count that changes each time it moves or resizes,
- * which re-arms the answer buttons; it reports its height. Esc dismisses the focused one.
+ * The stack's element, where it stands, and a count that changes each time it resizes or moves
+ * under the mouse, which re-arms the answer buttons; it reports its height. Esc dismisses the
+ * focused one.
  */
 export function useStack(
   dismiss: (key: string) => void,
   anchor: RefObject<HTMLElement | null> | null,
+  narrow: boolean,
   onHeight: (height: number) => void,
 ) {
   const ref = useRef<HTMLDivElement>(null)
   const [resized, setResized] = useState(0)
-  const bottom = useBottom(anchor)
+  const { spot, shifts } = useSpot(ref, anchor, narrow)
   useEffect(() => {
     const el = ref.current
     if (el === null) {
@@ -89,8 +140,8 @@ export function useStack(
       observer?.disconnect()
       el.removeEventListener('keydown', onKey)
     }
-  }, [dismiss, bottom, onHeight])
-  return { ref, bottom, layout: resized }
+  }, [dismiss, onHeight])
+  return { ref, spot, layout: resized + shifts }
 }
 
 /** Holds the notices' time while a mouse rests on the stack or the focus is in it. */
