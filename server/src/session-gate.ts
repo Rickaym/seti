@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { NodeAnswer, ToolCall } from '@seti/shared'
 import { decideSetiCall } from './codex-decide.js'
+import { QUESTION_TOOL } from './question-tool.js'
 
 type Verdict = NodeAnswer<'call.decide'>
 
@@ -55,7 +56,8 @@ function takeApproved(taskId: string, tool: string, input: unknown): boolean {
  * the control plane never runs a tool on the runtime's word alone (PERM-18). Every such call
  * arrives through `callSessionTool`: the seti tools by control level, mods' among them, decided
  * here, and host servers, decided in host-relay.ts. A call Seti allowed when the runtime asked
- * runs once; any other is decided here. Shared tools run in the sandbox and never reach it.
+ * runs once; any other is decided here, except Seti's question, which asks the user by itself.
+ * Shared tools run in the sandbox and never reach it.
  */
 export async function gateSessionCall(
   taskId: string,
@@ -63,6 +65,9 @@ export async function gateSessionCall(
   signal: AbortSignal,
 ): Promise<Verdict> {
   const name = `mcp__${call.server}__${call.tool}`
+  if (name === `mcp__seti__${QUESTION_TOOL}`) {
+    return { allow: true }
+  }
   if (takeApproved(taskId, name, call.args)) {
     return { allow: true }
   }
