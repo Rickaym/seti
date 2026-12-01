@@ -25,7 +25,7 @@ test("a phone answers an agent's call of a host server, which runs only once all
 
     await page.goto(`/#agents/${id}`)
     const card = page.getByRole('main').getByRole('region', { name: /^Permission request for / })
-    await expect(card).toContainText(`${server.name} echo`)
+    await expect(card).toContainText('Echo in E2e-host')
     const allow = card.getByRole('button', { name: 'Allow', exact: true })
     await expectTouchTarget(allow)
     await expectFitsPhone(page, 'host server request')

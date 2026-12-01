@@ -41,7 +41,7 @@ test('a review rule holds an MCP call until the user edits and allows it', async
 
     await page.goto(`/#agents/${id}`)
     const card = page.getByRole('main').getByRole('region', { name: /^Permission request for / })
-    await expect(card).toContainText('Review')
+    await expect(card).toContainText('Send message in Chat')
     await expect(card.getByRole('button', { name: 'Always' })).toHaveCount(0)
     const text = card.getByRole('group', { name: 'Call fields' }).getByRole('textbox', { name: 'text' })
     await expect(text).toHaveValue(REVIEW_DRAFT)
