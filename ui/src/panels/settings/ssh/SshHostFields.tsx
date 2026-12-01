@@ -2,9 +2,9 @@ import { SSH_OPTION_NAMES, sshHostFields, type SshHost, type SshOption, type Ssh
 import { Plus, Save, X } from 'lucide-react'
 import { useState } from 'react'
 import { apiPut, errorText } from '@/api'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
 import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from '../layout'
@@ -26,23 +26,18 @@ export function JumpSelect({
   onChange: (jump: string | null) => void
 }) {
   return (
-    <NativeSelect
-      aria-label="Jump host"
+    <OptionSelect
+      label="Jump host"
       className="w-56 max-md:w-full"
       value={value ?? NO_JUMP}
-      onChange={(event) => {
-        onChange(event.target.value === NO_JUMP ? null : event.target.value)
+      choices={[
+        { value: NO_JUMP, label: 'None, connect directly' },
+        ...hosts.filter((host) => host.alias !== alias).map((host) => ({ value: host.alias, label: host.alias })),
+      ]}
+      onChange={(next) => {
+        onChange(next === NO_JUMP ? null : next)
       }}
-    >
-      <NativeSelectOption value={NO_JUMP}>None, connect directly</NativeSelectOption>
-      {hosts
-        .filter((host) => host.alias !== alias)
-        .map((host) => (
-          <NativeSelectOption key={host.alias} value={host.alias}>
-            {host.alias}
-          </NativeSelectOption>
-        ))}
-    </NativeSelect>
+    />
   )
 }
 
@@ -60,20 +55,15 @@ function OptionRow({
   const label = `Option ${String(index + 1)}`
   return (
     <li className="flex flex-wrap items-center gap-2">
-      <NativeSelect
-        aria-label={`${label} name`}
+      <OptionSelect
+        label={`${label} name`}
         className="w-56 max-md:w-full"
         value={option.name}
-        onChange={(event) => {
-          onChange({ ...option, name: event.target.value })
+        choices={SSH_OPTION_NAMES.map((name) => ({ value: name, label: name }))}
+        onChange={(name) => {
+          onChange({ ...option, name })
         }}
-      >
-        {SSH_OPTION_NAMES.map((name) => (
-          <NativeSelectOption key={name} value={name}>
-            {name}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      />
       <Input
         aria-label={`${label} value`}
         autoComplete="off"

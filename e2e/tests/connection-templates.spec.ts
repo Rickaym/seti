@@ -134,7 +134,7 @@ test.describe('connection templates', () => {
     await expect(picker.getByText('Nothing matches. Add it as a custom connection.')).toBeVisible()
     await picker.getByRole('button', { name: 'Custom' }).click()
     const dialog = page.getByRole('dialog', { name: 'New connection' })
-    await expect(dialog.getByLabel('Kind')).toHaveValue('API key')
+    await expect(dialog.getByLabel('Kind')).toHaveText('API key')
     await expect(dialog.getByLabel('Hosts')).toBeVisible()
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(picker.getByLabel('Search services')).toBeVisible()

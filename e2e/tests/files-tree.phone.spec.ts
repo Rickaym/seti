@@ -1,6 +1,7 @@
 import { seedTreeAgent, treeRow } from './support/files-tree.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
+import { tapOption } from './support/select.js'
 import { filesPanel } from './support/viewer-files.js'
 
 test('the tree fits the files sheet with rows a finger can tap', async ({ page }) => {
@@ -9,7 +10,7 @@ test('the tree fits the files sheet with rows a finger can tap', async ({ page }
   await page.getByRole('main').getByRole('button', { name: 'More actions' }).tap()
   await page.getByRole('dialog', { name: 'Agent actions' }).getByRole('button', { name: 'Files' }).tap()
   const panel = filesPanel(page)
-  await panel.getByRole('combobox', { name: 'Root' }).selectOption({ label: 'Tree' })
+  await tapOption(panel.getByRole('combobox', { name: 'Root' }), 'Tree')
   const tree = panel.getByRole('list', { name: 'Folder tree' })
 
   const root = tree.getByRole('button', { name: treeRow(label) })

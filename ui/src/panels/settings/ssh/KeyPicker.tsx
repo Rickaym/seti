@@ -1,6 +1,6 @@
 import type { SshKey } from '@seti/shared'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { NEW_KEY, type KeyChoice } from './key-choice'
 import { PrivateKeyField } from './key-fields'
@@ -25,25 +25,20 @@ export function KeyPicker({
   }
   return (
     <div className="flex w-full min-w-0 flex-col gap-2">
-      <NativeSelect
-        aria-label="SSH key"
-        aria-invalid={carried && choice.keyId === ''}
+      <OptionSelect
+        label="SSH key"
+        invalid={carried && choice.keyId === ''}
         className="w-full"
         value={choice.keyId}
-        onChange={(event) => {
-          patch({ keyId: event.target.value })
+        choices={[
+          ...(choice.keyId === '' ? [{ value: '', label: carried ? 'No key: choose one' : 'Choose a key' }] : []),
+          ...keys.map((key) => ({ value: key.id, label: key.name })),
+          { value: NEW_KEY, label: 'New key' },
+        ]}
+        onChange={(keyId) => {
+          patch({ keyId })
         }}
-      >
-        {choice.keyId === '' && (
-          <NativeSelectOption value="">{carried ? 'No key: choose one' : 'Choose a key'}</NativeSelectOption>
-        )}
-        {keys.map((key) => (
-          <NativeSelectOption key={key.id} value={key.id}>
-            {key.name}
-          </NativeSelectOption>
-        ))}
-        <NativeSelectOption value={NEW_KEY}>New key</NativeSelectOption>
-      </NativeSelect>
+      />
       {choice.keyId === NEW_KEY && (
         <>
           <Input

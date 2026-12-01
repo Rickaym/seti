@@ -1,5 +1,6 @@
 import type { AuditPage, Connection } from '@seti/shared'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 
 const PASSWORD = `pw-${'L0g1n'.repeat(6)}`
 
@@ -20,7 +21,7 @@ test.describe('connection body swapping', () => {
     await page.getByRole('dialog', { name: 'Add connection' }).getByRole('button', { name: 'Custom' }).click()
     const dialog = page.getByRole('dialog', { name: 'New connection' })
     await expect(dialog.getByRole('switch', { name: 'Body' })).not.toBeChecked()
-    await dialog.getByLabel('Kind').selectOption('Web login')
+    await pickOption(dialog.getByLabel('Kind'), 'Web login')
     await expect(dialog.getByRole('switch', { name: 'Body' })).toBeChecked()
     await expect(dialog.getByText('for logins that send the password as JSON or a form')).toBeVisible()
     await dialog.getByLabel('Name', { exact: true }).fill('e2e_site_login')

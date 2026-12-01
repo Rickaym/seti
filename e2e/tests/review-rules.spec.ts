@@ -4,6 +4,7 @@ import { SLACK_POSTED } from './support/fake-permission.js'
 import { REVIEW_DRAFT, REVIEW_PROMPT, reviewSent } from './support/fake-review.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { pickOption } from './support/select.js'
 import { startSlackPoster } from './support/slack-names.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -16,7 +17,7 @@ test('a review rule holds an MCP call until the user edits and allows it', async
   const rule = server()
   const tool = `${rule}__send_message`
   await page.goto('/#settings/permissions')
-  await rules(page).getByRole('combobox', { name: 'Rule action' }).selectOption('review')
+  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'review')
   await rules(page).getByRole('textbox', { name: 'New rule' }).fill('Bash')
   await rules(page).getByRole('button', { name: 'Add' }).click()
   await expect(page.getByText('use Ask for other tools such as Bash', { exact: false })).toBeVisible()

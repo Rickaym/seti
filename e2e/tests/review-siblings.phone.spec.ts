@@ -4,6 +4,7 @@ import { openAgentSettings } from './support/agent-settings.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { chatServer, mockChatServer, removeChatRules } from './support/review-coverage.js'
+import { tapOption } from './support/select.js'
 
 test('the review checklist fits a phone and adds the chosen rules with taps', async ({ page, request }) => {
   const server = chatServer()
@@ -11,7 +12,7 @@ test('the review checklist fits a phone and adds the chosen rules with taps', as
   try {
     await page.goto('/#settings/permissions')
     const rules = page.getByRole('region', { name: 'Global rules' })
-    await rules.getByRole('combobox', { name: 'Rule action' }).selectOption('review')
+    await tapOption(rules.getByRole('combobox', { name: 'Rule action' }), 'review')
     await rules.getByRole('textbox', { name: 'New rule' }).fill(server.tool('send_message'))
     await rules.getByRole('button', { name: 'Add' }).tap()
 
@@ -48,7 +49,7 @@ test("the checklist opens over an agent's settings on a phone", async ({ page })
   await mockChatServer(page, server, `/tasks/${id}/permissions`)
   await page.goto(`/#agents/${id}`)
   const details = await openAgentSettings(page, 'Access')
-  await details.getByRole('combobox', { name: 'Rule action' }).selectOption('review')
+  await tapOption(details.getByRole('combobox', { name: 'Rule action' }), 'review')
   await details.getByRole('textbox', { name: 'New rule' }).fill(server.tool('send_message'))
   await details.getByRole('button', { name: 'Add', exact: true }).tap()
 

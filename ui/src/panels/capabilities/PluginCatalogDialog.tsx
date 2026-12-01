@@ -9,10 +9,10 @@ import {
 import { ArrowLeft, Download, Loader2, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { NEXT_SESSION_NOTE, usePluginAction } from './usePluginAction'
 
 const SEARCH_DELAY_MS = 250
@@ -256,21 +256,16 @@ export function PluginCatalogDialog({
                   }}
                 />
               </div>
-              <NativeSelect
-                aria-label="Marketplace"
+              <OptionSelect
+                label="Marketplace"
                 className="max-md:w-full"
                 value={marketplace}
-                onChange={(e) => {
-                  setMarketplace(e.target.value)
-                }}
-              >
-                <NativeSelectOption value={ALL}>All marketplaces</NativeSelectOption>
-                {marketplaces.map((entry) => (
-                  <NativeSelectOption key={entry.name} value={entry.name}>
-                    {entry.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                choices={[
+                  { value: ALL, label: 'All marketplaces' },
+                  ...marketplaces.map((entry) => ({ value: entry.name, label: entry.name })),
+                ]}
+                onChange={setMarketplace}
+              />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto text-xs">
               {error !== '' && <p className="px-4 py-3 text-destructive">{error}</p>}

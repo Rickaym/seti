@@ -41,3 +41,10 @@ export async function tapOption(picker: Locator, name: string): Promise<void> {
   await option.tap()
   await expect(list).toBeHidden()
 }
+
+/** Picks the option at a position in the list, for lists whose names the test does not know. */
+export async function pickIndex(picker: Locator, index: number): Promise<void> {
+  const list = await openList(picker)
+  await list.getByRole('option').nth(index).click()
+  await expect(list).toBeHidden()
+}

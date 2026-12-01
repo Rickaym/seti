@@ -9,11 +9,11 @@ import { Pencil } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type Ref } from 'react'
 import { apiGet, apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { OptionSelect } from '@/components/OptionSelect'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { navigate } from '@/lib/route'
 import { toast } from '@/lib/toast'
 import { packSelection } from '@/panels/context/selection'
@@ -73,39 +73,34 @@ function RoleSelect({
   disabled,
   onPick,
 }: {
-  ref: Ref<HTMLSelectElement>
+  ref: Ref<HTMLButtonElement>
   roles: readonly ContextPack[]
   value: string
   disabled: boolean
   onPick: (value: string) => void
 }) {
   return (
-    <NativeSelect
+    <OptionSelect
       ref={ref}
-      aria-label="Role"
+      label="Role"
       size="sm"
       className="min-w-0"
       value={value}
       disabled={disabled}
-      onChange={(event) => {
-        onPick(event.target.value)
-      }}
-    >
-      <NativeSelectOption value={NONE}>None</NativeSelectOption>
-      {roles.map((role) => (
-        <NativeSelectOption key={role.id} value={role.id}>
-          {role.name}
-        </NativeSelectOption>
-      ))}
-      <NativeSelectOption value={NEW}>New role...</NativeSelectOption>
-    </NativeSelect>
+      choices={[
+        { value: NONE, label: 'None' },
+        ...roles.map((role) => ({ value: role.id, label: role.name })),
+        { value: NEW, label: 'New role...' },
+      ]}
+      onChange={onPick}
+    />
   )
 }
 
 /** The owner's role pack: pick one, start a new one, edit it, or go without. */
 export function RolePicker({ owner, focus, onChanged, onNew, onLeave }: RolePickerProps) {
   const { roles, current, load } = useRoles(owner.packsPath)
-  const select = useRef<HTMLSelectElement>(null)
+  const select = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
   const pack = roles?.find((role) => role.id === current) ?? null
 

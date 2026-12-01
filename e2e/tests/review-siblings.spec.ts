@@ -4,6 +4,7 @@ import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings } from './support/agent-settings.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { chatServer, mockChatServer, removeChatRules } from './support/review-coverage.js'
+import { pickOption } from './support/select.js'
 
 const rules = (page: Page) => page.getByRole('region', { name: 'Global rules' })
 
@@ -13,7 +14,7 @@ const reviewRules = async (page: Page) =>
     .map((rule) => rule.rule)
 
 async function typeReviewRule(page: Page, rule: string): Promise<void> {
-  await rules(page).getByRole('combobox', { name: 'Rule action' }).selectOption('review')
+  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'review')
   await rules(page).getByRole('textbox', { name: 'New rule' }).fill(rule)
   await rules(page).getByRole('button', { name: 'Add' }).click()
 }
@@ -88,7 +89,7 @@ test("an agent's own review rule offers the same checklist and adds rules for th
   await mockChatServer(page, server, `/tasks/${id}/permissions`)
   await page.goto(`/#agents/${id}`)
   const details = await openAgentSettings(page, 'Access')
-  await details.getByRole('combobox', { name: 'Rule action' }).selectOption('review')
+  await pickOption(details.getByRole('combobox', { name: 'Rule action' }), 'review')
   await details.getByRole('textbox', { name: 'New rule' }).fill(server.tool('send_message'))
   await details.getByRole('button', { name: 'Add', exact: true }).click()
 

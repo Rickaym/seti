@@ -3,6 +3,7 @@ import path from 'node:path'
 import { seedCodeAgent } from './support/code-files.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
+import { tapOption } from './support/select.js'
 import { filesPanel, textOutsideSelect } from './support/viewer-files.js'
 
 test('on a phone the folder row shows only below the root, with Up and folders a finger can tap', async ({ page }) => {
@@ -18,7 +19,7 @@ test('on a phone the folder row shows only below the root, with Up and folders a
 
   const select = panel.getByRole('combobox', { name: 'Root' })
   const label = path.basename(dir)
-  await select.selectOption({ label })
+  await tapOption(select, label)
   await expect(files.getByRole('button', { name: /^docs/ })).toBeVisible()
   await expect(folder).toHaveCount(0)
   expect(await panel.evaluate(textOutsideSelect, label)).toBe(0)
@@ -42,7 +43,7 @@ test('on a phone the folder row shows only below the root, with Up and folders a
   await expect(folder).toHaveCount(0)
   await expect(files.getByRole('button', { name: /^docs/ })).toBeVisible()
 
-  await select.selectOption({ label: 'Tree' })
+  await tapOption(select, 'Tree')
   await expect(panel.getByRole('list', { name: 'Folder tree' })).toBeVisible()
   await expect(folder).toHaveCount(0)
 })

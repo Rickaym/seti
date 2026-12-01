@@ -1,10 +1,10 @@
 import { CLIENT_AUTHS, envFor } from '@seti/shared'
 import { Braces } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Field } from '@/components/crud/CrudForm'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import type { ConnectionForm } from './connection-form'
 
@@ -115,20 +115,15 @@ function ClientFields({ form, set }: { form: ConnectionForm; set: Patch }) {
     <>
       <TextInput label="Client ID" field="clientId" form={form} set={set} placeholder="Empty to keep it secret" />
       <Field label="Client auth">
-        <NativeSelect
-          aria-label="Client auth"
+        <OptionSelect
+          label="Client auth"
           className="w-full"
           value={form.clientAuth}
-          onChange={(event) => {
-            set({ clientAuth: CLIENT_AUTHS.find((entry) => entry === event.target.value) ?? 'client_secret_post' })
+          choices={CLIENT_AUTHS.map((auth) => ({ value: auth, label: AUTH_LABEL[auth] }))}
+          onChange={(value) => {
+            set({ clientAuth: CLIENT_AUTHS.find((entry) => entry === value) ?? 'client_secret_post' })
           }}
-        >
-          {CLIENT_AUTHS.map((auth) => (
-            <NativeSelectOption key={auth} value={auth}>
-              {AUTH_LABEL[auth]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        />
       </Field>
       {form.clientAuth === 'private_key_jwt' && (
         <>

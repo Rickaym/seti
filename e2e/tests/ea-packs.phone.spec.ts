@@ -3,6 +3,7 @@ import type { ContextPack, ContextPackSummary } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { newRole, removePacks } from './support/roles.js'
+import { tapOption } from './support/select.js'
 
 test('the EA cog fits a phone with its role and context packs', async ({ page, request }) => {
   test.setTimeout(60_000)
@@ -17,7 +18,7 @@ test('the EA cog fits a phone with its role and context packs', async ({ page, r
     const panel = page.locator('dl[aria-label="EA settings"]')
     await expect(panel.getByRole('combobox', { name: 'Role' })).toBeVisible()
     await expectFitsPhone(page, 'EA settings with Role and Context')
-    await panel.getByRole('combobox', { name: 'Role' }).selectOption({ label: reviewer.name })
+    await tapOption(panel.getByRole('combobox', { name: 'Role' }), reviewer.name)
     await expect(panel.getByTestId('task-role')).toContainText(reviewer.name)
     await panel.getByRole('button', { name: 'Edit EA context packs' }).tap()
     const dialog = page.getByRole('dialog', { name: 'Context packs of the EA' })

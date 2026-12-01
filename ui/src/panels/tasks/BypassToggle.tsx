@@ -9,7 +9,7 @@ import {
 import { FastForward } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { InfoTip } from '@/components/InfoTip'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Switch } from '@/components/ui/switch'
 import { NotOnRuntime } from '@/panels/tasks/NotOnRuntime'
 import { BYPASS_DETAIL, saveBypass } from '@/panels/tasks/setting-actions'
@@ -63,20 +63,15 @@ function BypassToggle({ task, onChanged }: { task: Task; onChanged: () => void }
             until {clock(task.bypass_until)}
           </span>
         ) : (
-          <NativeSelect
-            aria-label="Bypass duration"
+          <OptionSelect
+            label="Bypass duration"
             size="sm"
             value={String(hours)}
-            onChange={(e) => {
-              setHours(BYPASS_HOURS.find((h) => String(h) === e.target.value) ?? DEFAULT_BYPASS_HOURS)
+            choices={BYPASS_HOURS.map((h) => ({ value: String(h), label: `${String(h)} h` }))}
+            onChange={(value) => {
+              setHours(BYPASS_HOURS.find((h) => String(h) === value) ?? DEFAULT_BYPASS_HOURS)
             }}
-          >
-            {BYPASS_HOURS.map((h) => (
-              <NativeSelectOption key={h} value={String(h)}>
-                {h} h
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          />
         )}
         <InfoTip label="About Bypass" text={BYPASS_DETAIL} />
       </div>

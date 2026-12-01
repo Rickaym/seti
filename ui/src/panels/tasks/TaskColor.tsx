@@ -85,7 +85,7 @@ function NativePicker({
         onChange={(event) => {
           onDraft(event.target.value)
         }}
-        className="size-7 shrink-0 cursor-pointer border border-border bg-transparent p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11 [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
+        className="size-7 shrink-0 cursor-pointer dark:scheme-dark border border-border bg-transparent p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11 [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
       />
     </Hint>
   )

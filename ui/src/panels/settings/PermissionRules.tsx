@@ -11,9 +11,9 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { apiDelete, apiPost, errorText } from '@/api'
 import { InfoTip } from '@/components/InfoTip'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { ReviewChecklist } from './ReviewChecklist'
@@ -227,21 +227,15 @@ export function RuleEditor({
         <label htmlFor={behaviorId} className="sr-only">
           Rule action
         </label>
-        <NativeSelect
+        <OptionSelect
           id={behaviorId}
           size="sm"
           value={behavior}
-          onChange={(event) => {
-            const next = PERMISSION_BEHAVIORS.find((value) => value === event.target.value)
-            setBehavior(next ?? 'allow')
+          choices={PERMISSION_BEHAVIORS.map((value) => ({ value, label: value }))}
+          onChange={(value) => {
+            setBehavior(PERMISSION_BEHAVIORS.find((each) => each === value) ?? 'allow')
           }}
-        >
-          {PERMISSION_BEHAVIORS.map((value) => (
-            <NativeSelectOption key={value} value={value}>
-              {value}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        />
         <label htmlFor={ruleId} className="sr-only">
           New rule
         </label>

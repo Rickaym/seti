@@ -3,6 +3,7 @@ import { REVIEW_DRAFT, REVIEW_PROMPT, reviewSent } from './support/fake-review.j
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { tapOption } from './support/select.js'
 import { startSlackPoster } from './support/slack-names.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -11,7 +12,7 @@ test('a review fits the phone, and its message is edited and sent with taps', as
   const rule = `mcp__${unique('chat').replace(/\W/g, '_')}`
   await page.goto('/#settings/permissions')
   const rules = page.getByRole('region', { name: 'Global rules' })
-  await rules.getByRole('combobox', { name: 'Rule action' }).selectOption('review')
+  await tapOption(rules.getByRole('combobox', { name: 'Rule action' }), 'review')
   await rules.getByRole('textbox', { name: 'New rule' }).fill(rule)
   await rules.getByRole('button', { name: 'Add' }).tap()
   await expect(rules.getByText(rule, { exact: true })).toBeVisible()

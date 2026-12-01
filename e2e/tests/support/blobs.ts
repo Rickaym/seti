@@ -4,6 +4,7 @@ import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
 import { modToggle } from './mods.js'
+import { pickOption } from './select.js'
 
 export interface BlobAgent {
   id: string
@@ -202,7 +203,7 @@ export async function pickBlobSetting(page: Page, name: 'Size', value: string): 
   await page.goto('/#settings/mods/blobs/settings')
   const select = page.getByRole('combobox', { name, exact: true })
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/mods/blobs') && r.request().method() === 'PATCH')
-  await select.selectOption(value)
+  await pickOption(select, value)
   await saved
   await page.goto('/#agents')
 }

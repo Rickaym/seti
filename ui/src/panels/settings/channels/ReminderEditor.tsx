@@ -14,13 +14,13 @@ import { CalendarClock, FlaskConical, Plus, Save } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { OptionSelect } from '@/components/OptionSelect'
 import { CodeEditor } from '@/components/code-editor/CodeEditor'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { CronFields } from '@/components/schedule/CronFields'
 import { browserTimezone, DEFAULT_CRON } from '@/components/schedule/cron'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -199,22 +199,17 @@ export function ReminderEditor({
                 set('every', e.target.value)
               }}
             />
-            <NativeSelect
-              aria-label="Interval unit"
+            <OptionSelect
+              label="Interval unit"
               className="flex-1"
               value={draft.unit}
-              onChange={(e) => {
-                if (isUnit(e.target.value)) {
-                  set('unit', e.target.value)
+              choices={Object.entries(INTERVAL_UNITS).map(([id, unit]) => ({ value: id, label: unit.label }))}
+              onChange={(unit) => {
+                if (isUnit(unit)) {
+                  set('unit', unit)
                 }
               }}
-            >
-              {Object.entries(INTERVAL_UNITS).map(([id, unit]) => (
-                <NativeSelectOption key={id} value={id}>
-                  {unit.label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+            />
           </div>
         </Field>
       )}

@@ -1,5 +1,6 @@
 import { agentOnCredential, insertAgent, openAccess } from './support/credential-access.js'
 import { expect, test } from './support/fixtures.js'
+import { tapOption } from './support/select.js'
 import { coveredDialog, expectCovered, expectOnTop, failAccessChange, shootSchemes } from './support/stacking.js'
 
 test.use({ allowedHttpStatuses: [500] })
@@ -33,7 +34,7 @@ test('on a phone a nested dialog dims the dialog under it, and its popovers and 
   await expect(about).toHaveCount(0)
   await expect(access).toBeVisible()
 
-  await access.getByRole('combobox', { name: 'Credentials', exact: true }).selectOption(profile.id)
+  await tapOption(access.getByRole('combobox', { name: 'Credentials', exact: true }), profile.name)
   const pick = page.getByRole('dialog', { name: `Use ${profile.name}` })
   await expect(pick).toBeVisible()
   await shootSchemes(page, 'pick-over-access-phone')

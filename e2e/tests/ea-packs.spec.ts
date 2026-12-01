@@ -5,6 +5,7 @@ import { EA_HEADERS } from './support/env.js'
 import { fakeEaChat, type FakeChat } from './support/fake-ea.js'
 import { apiData, expect, test, waitForToastsToClear } from './support/fixtures.js'
 import { newRole, removePacks } from './support/roles.js'
+import { pickOption } from './support/select.js'
 
 const READY: EaHealth = {
   ok: true,
@@ -73,7 +74,7 @@ test("a role and a pack linked from the EA cog reach the EA's next typed turn", 
     await openSettings(page)
     await expect(panel(page).getByRole('list', { name: 'EA context packs' })).toBeHidden()
     await expect(panel(page)).toContainText('None')
-    await panel(page).getByRole('combobox', { name: 'Role' }).selectOption({ label: watcher.name })
+    await pickOption(panel(page).getByRole('combobox', { name: 'Role' }), watcher.name)
     await expect(panel(page).getByTestId('task-role')).toContainText(`${watcher.name}: you monitor channels`)
     await linkInDialog(page, pack.name)
 

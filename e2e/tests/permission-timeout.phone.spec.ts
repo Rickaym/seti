@@ -5,6 +5,7 @@ import { apiData, expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { deployingAgent } from './support/requests.js'
+import { tapOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -18,12 +19,12 @@ test('the request timeout is set, counts down and denies on a phone', async ({ p
   await page.clock.install()
   await page.goto('/#settings/permissions')
   const timeout = page.getByRole('combobox', { name: 'Request timeout' })
-  await expect(timeout).toHaveValue('60')
+  await expect(timeout).toHaveText('1 h')
   await expectFitsPhone(page, 'permissions settings')
   await page.getByRole('button', { name: 'About the request timeout' }).tap()
   await expect(page.getByRole('dialog').filter({ hasText: 'already waiting' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await timeout.selectOption({ label: '4 h' })
+  await tapOption(timeout, '4 h')
   const saved = async () =>
     (await apiData<PermissionTimeoutSettings>(request, '/permissions/timeout')).request_timeout_minutes
   await expect.poll(saved).toBe(240)
@@ -44,7 +45,7 @@ test('the request timeout is set, counts down and denies on a phone', async ({ p
   await db.run('UPDATE permission_request SET created_at = ? WHERE id = ?', raised, pending?.id ?? '')
   await db.close()
   await page.goto('/#settings/permissions')
-  await timeout.selectOption({ label: '15 min' })
+  await tapOption(timeout, '15 min')
   await expect.poll(saved).toBe(15)
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${task.id}`)).blocked).toBeNull()
 

@@ -17,7 +17,7 @@ import {
   Moon,
 } from 'lucide-react'
 import { Hint } from '@/components/Hint'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { OptionSelect } from '@/components/OptionSelect'
 import { kb, type Bindings } from './install-state'
 
 const ICONS: Readonly<Record<ModCapabilityName, LucideIcon>> = {
@@ -54,21 +54,18 @@ function ConnectionPicker({
     return <p className="text-muted-foreground">Add a {variable} connection in Settings, Connections first.</p>
   }
   return (
-    <NativeSelect
+    <OptionSelect
       size="sm"
-      aria-label={`Connection for ${variable}`}
+      label={`Connection for ${variable}`}
       value={bindings[variable] ?? ''}
-      onChange={(event) => {
-        onBind(variable, event.target.value)
+      choices={[
+        { value: '', label: 'Pick a connection' },
+        ...choices.map((choice) => ({ value: choice.id, label: choice.name })),
+      ]}
+      onChange={(id) => {
+        onBind(variable, id)
       }}
-    >
-      <NativeSelectOption value="">Pick a connection</NativeSelectOption>
-      {choices.map((choice) => (
-        <NativeSelectOption key={choice.id} value={choice.id}>
-          {choice.name}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+    />
   )
 }
 

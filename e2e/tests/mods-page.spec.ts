@@ -65,7 +65,7 @@ test("a mod's page reads its README, permissions, settings, contributions and ch
   await expect(main.getByRole('tab', { name: 'Permissions' })).toHaveAttribute('aria-selected', 'true')
 
   await main.getByRole('tab', { name: 'Settings' }).click()
-  await expect(main.getByRole('combobox', { name: 'Units' })).toHaveValue('Celsius')
+  await expect(main.getByRole('combobox', { name: 'Units' })).toHaveText('Celsius')
   await main.getByRole('tab', { name: 'Contributes' }).click()
   await expect(main.getByRole('region', { name: 'Views' })).toContainText('Daylight')
   await expect(main.getByRole('region', { name: 'Views' })).toContainText('The band across the header, on phones too.')

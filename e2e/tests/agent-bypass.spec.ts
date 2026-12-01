@@ -4,6 +4,7 @@ import { openAgentSettings } from './support/agent-settings.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 
 const HOUR_MS = 3_600_000
 
@@ -29,8 +30,8 @@ test('Bypass is off by default, turns on for the chosen hours with a header badg
   const toggle = bypass.getByRole('switch', { name: 'Bypass' })
   const duration = bypass.getByRole('combobox', { name: 'Bypass duration' })
   await expect(toggle).not.toBeChecked()
-  await expect(duration).toHaveValue('8')
-  await duration.selectOption('2')
+  await expect(duration).toHaveText('8 h')
+  await pickOption(duration, '2 h')
   await toggle.click()
   await expect(toggle).toBeChecked()
   await expect(bypass).toContainText(/until \d{1,2}:\d{2}/)

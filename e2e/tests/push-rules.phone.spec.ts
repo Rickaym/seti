@@ -3,6 +3,7 @@ import { OUTSIDE_PUSH_PROMPT } from './support/fake-push.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { tapOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -10,7 +11,7 @@ test('PushTo is added with taps and fits the phone', async ({ page, request }) =
   const rule = `PushTo(${unique('acme')})`
   await page.goto('/#settings/permissions')
   const rules = page.getByRole('region', { name: 'Global rules' })
-  await rules.getByRole('combobox', { name: 'Rule action' }).selectOption('allow')
+  await tapOption(rules.getByRole('combobox', { name: 'Rule action' }), 'allow')
   await rules.getByRole('button', { name: 'About pushes elsewhere' }).tap()
   await expect(page.getByText('lets them do it on that owner', { exact: false })).toBeVisible()
   await expectFitsPhone(page, 'PushTo tip')

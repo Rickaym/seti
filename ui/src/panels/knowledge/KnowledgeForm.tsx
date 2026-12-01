@@ -10,11 +10,11 @@ import {
 import { X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { apiGet } from '@/api'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Field } from '@/components/crud/CrudForm'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 
 const COMMAND_MARK = '$ '
 
@@ -99,40 +99,31 @@ export function KnowledgeForm({
     >
       <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
         <Field label="Kind">
-          <NativeSelect
-            aria-label="Kind"
+          <OptionSelect
+            label="Kind"
             className="w-full"
             value={draft.kind}
-            onChange={(event) => {
-              const kind = event.target.value
+            choices={KNOWLEDGE_KINDS.map((kind) => ({ value: kind, label: KNOWLEDGE_KIND_LABELS[kind] }))}
+            onChange={(kind) => {
               if (isKind(kind)) {
                 set({ kind })
               }
             }}
-          >
-            {KNOWLEDGE_KINDS.map((kind) => (
-              <NativeSelectOption key={kind} value={kind}>
-                {KNOWLEDGE_KIND_LABELS[kind]}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          />
         </Field>
         <Field label="Repo">
-          <NativeSelect
-            aria-label="Repo"
+          <OptionSelect
+            label="Repo"
             className="w-full"
             value={draft.repo}
-            onChange={(event) => {
-              set({ repo: event.target.value })
+            choices={[
+              { value: '', label: 'All repos' },
+              ...repos.map((repo) => ({ value: repo.id, label: repo.slug })),
+            ]}
+            onChange={(repo) => {
+              set({ repo })
             }}
-          >
-            <NativeSelectOption value="">All repos</NativeSelectOption>
-            {repos.map((repo) => (
-              <NativeSelectOption key={repo.id} value={repo.id}>
-                {repo.slug}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          />
         </Field>
       </div>
       <Field label="Title">

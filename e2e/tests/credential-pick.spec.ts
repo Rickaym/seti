@@ -1,5 +1,6 @@
 import { agentOnCredential, awsRow, insertAgent, openAccess } from './support/credential-access.js'
 import { expect, test } from './support/fixtures.js'
+import { pickOption } from './support/select.js'
 
 test('picking a credential with an access set says what the agent follows, and can reset', async ({
   page,
@@ -13,7 +14,7 @@ test('picking a credential with an access set says what the agent follows, and c
   await expect(awsRow(page, access)).toContainText('Custom')
   await aws.click()
   await expect(awsRow(page, access)).toContainText('Inherited')
-  await access.getByRole('combobox', { name: 'Credentials', exact: true }).selectOption(profile.id)
+  await pickOption(access.getByRole('combobox', { name: 'Credentials', exact: true }), profile.name)
   const pick = page.getByRole('dialog', { name: `Use ${profile.name}` })
   await expect(pick).toContainText('follows')
   await expect(pick).toContainText('Turns on: AWS')
