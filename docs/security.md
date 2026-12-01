@@ -382,6 +382,20 @@ The same holds for the branches recorded with an item ([SRC-11](protocol.md#37-e
 they are the clone's remote-tracking refs as the agent last fetched them, so a link at a branch
 matches only with the commit it was read at beside it.
 
+## Tool usage counts
+
+The Usage page in settings shows which tools, MCP servers and skills agents use
+([USE-1 to USE-4](protocol.md#162-tool-usage)). Seti counts them in its own database as each
+transcript row is stored, and nothing leaves the machine. A count holds the day, the workspace,
+the agent and the name it had, the runtime, the model, and the tool's name: a built-in tool, an MCP
+server and tool, one of Seti's tools, a skill's name, or the name of a slash command the user
+typed. It never holds what a call was given or returned, a path, a URL or any message text, and a
+name that does not look like a plain tool name is counted as `other`, so a malformed name cannot
+carry text in. Permission asks and refusals are counted by tool from the audit log's decisions.
+The counts are kept 365 days, like the audit log, and stay after an agent is deleted, under the
+name it had. The page and `GET /api/usage` read only the counts, and the EA reads the same through
+`seti_overview`.
+
 ## Redaction of what agents print
 
 Seti redacts credentials in what agents print before it stores a transcript row, a permission
