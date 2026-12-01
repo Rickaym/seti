@@ -61,6 +61,29 @@ export const askSecretInput = z.object({
 })
 export type AskSecretInput = z.infer<typeof askSecretInput>
 
+/** The most questions one ask_question call holds, and the options each one offers. */
+const ASKED_QUESTIONS_MAX = 4
+const ASKED_OPTIONS_MIN = 2
+const ASKED_OPTIONS_MAX = 4
+
+const askedOption = z.object({
+  label: z.string().trim().min(1).max(QUESTION_LABEL_MAX),
+  description: z.string().trim().max(QUESTION_DESCRIPTION_MAX).optional(),
+})
+
+const askedQuestion = z.object({
+  question: z.string().trim().min(1).max(QUESTION_PROMPT_MAX),
+  header: z.string().trim().min(1).max(QUESTION_HEADER_MAX),
+  options: z.array(askedOption).min(ASKED_OPTIONS_MIN).max(ASKED_OPTIONS_MAX),
+  multiSelect: z.boolean().default(false),
+})
+
+/** What an agent's ask_question call takes, the one shape agents on every runtime ask in. */
+export const askQuestionInput = z.object({
+  questions: z.array(askedQuestion).min(1).max(ASKED_QUESTIONS_MAX),
+})
+export type AskQuestionInput = z.infer<typeof askQuestionInput>
+
 /** The value the user enters for a secret question, sent to its own route only. */
 export const supplySecretInput = z.object({ value: connectionValue })
 export type SupplySecretInput = z.infer<typeof supplySecretInput>

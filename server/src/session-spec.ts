@@ -38,7 +38,7 @@ export interface SessionSpec<Id extends string = RuntimeId> {
   /** The runtime's session to resume, or null for a new one. */
   resume: string | null
   cwd: string
-  /** The folders besides cwd the agent works in. */
+  /** The folders besides cwd the agent works in, the ones it may only read last. */
   dirs: string[]
   /** Claude Code's permission mode; a runtime without modes runs as `default`. */
   mode: DefaultShapes['mode']
@@ -144,7 +144,7 @@ async function sessionSpec(task: Task): Promise<SessionSpec> {
     title: task.title,
     resume: task.session_id,
     cwd: task.cwd,
-    dirs: workingDirs(task),
+    dirs: [...workingDirs(task), ...task.read_dirs],
     mode: task.runtime === 'claude' ? await permissionModeOf(task) : 'default',
     instructions: { append: await systemAppend(task.id) },
     setiControl: task.seti_control,

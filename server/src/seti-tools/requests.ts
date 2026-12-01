@@ -1,6 +1,7 @@
-import { askSecretInput, fileChangeInput, HTTPS_PORT, REQUEST_REASON_MAX } from '@seti/shared'
+import { askQuestionInput, askSecretInput, fileChangeInput, HTTPS_PORT, REQUEST_REASON_MAX } from '@seti/shared'
 import { z } from 'zod'
 import { fileChangeRequest, PENDING_MAX, REQUEST_TTL_MS } from '../change-requests.js'
+import { askThroughSeti, QUESTION_TOOL } from '../question-tool.js'
 import { askSecret } from '../secret-questions.js'
 import { done, setiTool } from './tool.js'
 
@@ -66,7 +67,7 @@ const askSecretTool = setiTool({
     'user enters it in Seti or dismisses it. The value never reaches you or your transcript: outside the ' +
     "sandbox Seti writes it to a file only Seti's user reads and tells you its path; in the sandbox it goes " +
     "to Seti's secret store and the proxy adds it on the hosts you name, so name them. Never ask for a " +
-    'secret in your reply or with AskUserQuestion.',
+    'secret in your reply or with ask_question.',
   input: {
     name: askSecretInput.shape.name.describe('The variable-style name, such as AZURE_SPEECH_KEY.'),
     purpose: askSecretInput.shape.purpose.describe('What you need it for, in a sentence the user reads.'),
@@ -77,8 +78,19 @@ const askSecretTool = setiTool({
   run: async (args, ctx) => askSecret(ctx.caller, askSecretInput.parse(args), ctx.signal),
 })
 
+const askQuestionTool = setiTool({
+  name: QUESTION_TOOL,
+  description:
+    'Ask the user one to four questions when you need a decision or a fact from them before you can go on. ' +
+    'Each question has a short header, the question, two to four options with a label and an optional ' +
+    'description, and multiSelect when more than one may apply; the user can always answer in their own ' +
+    'words instead. The call waits until the user answers in Seti and returns each answer by its question.',
+  input: askQuestionInput.shape,
+  run: async (args, ctx) => askThroughSeti(ctx.caller, askQuestionInput.parse(args), ctx.signal),
+})
+
 /** The tool every agent with Seti control gets for access only the user grants. */
 export const REQUEST_TOOLS = [requestChange]
 
-/** The secret analogue of AskUserQuestion, which every agent gets at any Seti control level. */
-export const SECRET_TOOLS = [askSecretTool]
+/** How every agent on every runtime asks the user, at any Seti control level. */
+export const ASK_TOOLS = [askQuestionTool, askSecretTool]

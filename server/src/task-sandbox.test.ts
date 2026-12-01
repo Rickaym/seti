@@ -1020,6 +1020,27 @@ describe.skipIf(!available)('a real task sandbox', () => {
     expect(out).not.toContain('no job control')
   })
 
+  it('shows a folder the user gave read only, and one given to edit writable', async () => {
+    const hiring = path.join(root, 'hiring')
+    const notes = path.join(root, 'notes')
+    fs.mkdirSync(path.join(hiring, '.claude', 'skills', 'onboarding'), { recursive: true })
+    fs.writeFileSync(path.join(hiring, '.claude', 'skills', 'onboarding', 'SKILL.md'), 'Say hi.\n')
+    fs.mkdirSync(notes, { recursive: true })
+    const { out } = await inSandbox(
+      [
+        `cat ${hiring}/.claude/skills/onboarding/SKILL.md`,
+        `touch ${hiring}/new 2>/dev/null || echo hiring-read-only`,
+        `touch ${notes}/new && echo notes-writable`,
+      ].join('\n'),
+      null,
+      { read_dirs: [hiring], dirs: [notes] },
+    )
+    expect(out).toContain('Say hi.')
+    expect(out).toContain('hiring-read-only')
+    expect(out).toContain('notes-writable')
+    expect(fs.existsSync(path.join(hiring, 'new'))).toBe(false)
+  })
+
   it('keeps git hooks and config read-only and sees only placeholders', async () => {
     const { out } = await inSandbox(
       [

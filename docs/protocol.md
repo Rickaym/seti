@@ -259,6 +259,15 @@ between two steps; an interrupt; a hook at subagent start.
   its server or tool from the control room, the user's settings, or a folder settings file the
   agent could not have written (SBX-14). A server definition the agent writes MUST NOT load. A server the
   agent's runtime cannot use MUST show in the agent's access with the reason, and never count as on.
+- KIT-4: Only the user gives an agent a further folder or takes one off, from the agent's settings;
+  the EA, agents and mods MUST be refused (403) in the server, and each change is audited with the
+  folder, whether it is read only, and who made it. A folder is read only unless the user turns
+  that off. The control room MUST refuse a path that is not absolute, not an existing folder,
+  hidden, the user's home or above it, the control room's data, a credential store or a path the
+  sandbox hides, the folder that holds every agent's own folder, or one inside a folder the agent
+  already has. The change applies when the agent's next turn starts its session again; a turn
+  that runs keeps the folders it started with. The agent's runtime gets each folder as a further
+  directory, so the skills, commands and subagents in it load.
 
 ### 3.7 Evidence ledger
 
@@ -626,6 +635,9 @@ interrupted only for that.
   control room's data MUST NOT be visible.
 - SBX-7: `home_access` adds the user's top-level non-dot home folders read-write, with their
   repository config and hooks read-only.
+- SBX-17: A folder the user gave an agent read only (KIT-4) MUST be mounted read-only in its
+  sandbox, with the paths the sandbox hides masked inside it, and a Claude agent's session also
+  carries a deny rule for edits there, so an unsandboxed agent's edit tools are refused too.
 - SBX-16: Where a sandbox mounts a repository's git folder writable, every file there that git
   reads as config or code MUST be read-only to the agent whether or not it exists when the
   sandbox starts: the config and the main checkout's `config.worktree`, the hooks folder and, for
@@ -1300,7 +1312,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 
 | Level  | Tools                                                                                                                                                                                |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `off`  | own status line; own working directory; file handoff; `ask_secret`                                                                                                                   |
+| `off`  | own status line; own working directory; file handoff; `ask_question`; `ask_secret`                                                                                                   |
 | `self` | + `request_change`; knowledge propose, search, verify; read platform state; change only itself (title, colour, pin, update mode, PR links, context, role, handle, own subscriptions) |
 | `full` | + every action the EA has, on any agent                                                                                                                                              |
 
@@ -1311,10 +1323,17 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - LVL-6: Parity: every platform action that is not a reserved power MUST exist for the EA and at
   `full`, exceptions listed on each side. No tool on either side may approve, allow, bypass, share
   or publish.
-- LVL-8: An agent asks with the runtime's question tool: 1 to 4 questions a call, each with 1 to 8
-  options, held until all are answered or dismissed. A choice is single or multiple; `yes_no` has
-  exactly yes and no; both take free text instead. A recommended option is first and its label
-  ends `(Recommended)`.
+- LVL-8: An agent asks the user with the control room's `ask_question`, which every agent on every
+  runtime gets at every level: 1 to 4 questions a call, each with a header and 2 to 4 options with
+  a label and an optional description, held until all are answered or dismissed. A choice is
+  single or multiple; `yes_no` has exactly yes and no; both take free text instead. A recommended
+  option is first and its label ends `(Recommended)`. The control room's tools are the
+  runtime-neutral way for an agent to reach the user: a runtime's own question tool is not relied
+  on and is turned off where the runtime allows it, and a call of one that still arrives is held as
+  the same group (up to 8 options). `ask_question` needs no permission request. Its result is the
+  answers keyed by question text; a stopped turn expires the group and tells the agent to ask
+  again; across a restart the group stays open and its answers resume the agent, and a node that
+  sends the same call again waits on it.
 - LVL-10: Answers arrive as one batch,
   `{items: [{action: answer, id, selected, other} | {action: dismiss, id}]}`, all validated before
   any is stored; questions closed meanwhile are skipped. The agent gets its input plus `answers`
@@ -1322,7 +1341,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   its judgement. A stopped turn or ended session expires the group.
 - LVL-13: Every agent is told: no go-ahead questions on reversible work in scope; take and name a
   clear recommendation; ask only when a choice is irreversible, outward, changes scope or is
-  balanced; never end a turn on a prose question; ask for secrets only with `ask_secret`. Every
+  balanced; ask with `ask_question`, never on a prose question at a turn's end; ask for secrets
+  only with `ask_secret`. Every
   agent and, by the subagent start hook, every subagent gets the house rules: no foreground sleep
   or polling; stop processes by exact PID; recursive delete only on literal paths in own folders;
   tool names are case sensitive.
@@ -1970,6 +1990,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   under the names its runtime reports: its folder is probed with the plugins of the agent working
   there, and a list probed with other plugins MUST be probed again on the next request, so turning
   a plugin on or off for an agent changes its list without a restart.
+- CMD-6: An agent's reply box MUST list the skills and commands of the further folders that agent
+  has (KIT-4): its folder is probed with them as further directories, and a list probed with other
+  folders MUST be probed again on the next request, so adding or removing a folder changes its list
+  without a restart.
 
 ## 20. Conformance
 

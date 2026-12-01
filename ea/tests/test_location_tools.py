@@ -20,9 +20,12 @@ async def test_get_task_shows_where_the_agent_works(tools: EaTools, fake_seti: F
     task = logout(fake_seti)
     task["repos"].append({"id": REPO_WEB, "slug": "Octocat/web", "dir": "/w/web-1", "worktree": True})
     task["dirs"] = ["/home/u/notes"]
+    task["read_dirs"] = ["/home/u/hiring"]
     result = await tools.call("get_task", {"task": "logout"})
     assert "Working directory: /home/u/seti." in result.text
     assert "It can also edit web at /w/web-1 (worktree), /home/u/notes." in result.text
+    assert "It can read but not change /home/u/hiring." in result.text
     alone = await tools.call("get_task", {"task": "login"})
     assert "It can also edit" not in alone.text
+    assert "It can read but not change" not in alone.text
     assert REPO_SETI in {r["id"] for r in task["repos"]}

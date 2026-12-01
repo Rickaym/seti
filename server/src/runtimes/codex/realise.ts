@@ -118,8 +118,9 @@ function compactSettings(rule: CompactRule): Setting[] {
 /**
  * Every setting the app-server runs with, on its command line, which wins over any config file.
  * Terminals for `tty` commands are off, so nothing typed into a running command escapes a
- * decision; hooks, plugins, apps, goals, memories, skills, analytics and hosted web search are
- * off, as are subagents, which newer models' catalog entries turn on unless `agents` is off.
+ * decision; hooks, plugins, apps, goals, memories, skills, analytics, hosted web search and
+ * its own question tool (agents ask with ask_question) are off, as are subagents, which newer
+ * models' catalog entries turn on unless `agents` is off.
  * Commands get no shell snapshot, which every later command would source, and the sandbox's
  * search path, which leaves out the helper folder Codex makes in its writable home. The model
  * sends a summary of its reasoning, which Seti's models leave out unless asked. Approvals go to
@@ -135,7 +136,7 @@ function overrides(provider: CodexProvider, model: string, searchPath: string | 
     [`model_providers.${PROVIDER}.env_key`, provider.envKey],
     [`model_providers.${PROVIDER}.wire_api`, 'responses'],
     ['features.unified_exec_tty', false],
-    ['features.default_mode_request_user_input', true],
+    ['features.default_mode_request_user_input', false],
     ['features.hooks', false],
     ['features.plugins', false],
     ['features.apps', false],

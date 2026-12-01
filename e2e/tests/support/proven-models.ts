@@ -8,7 +8,7 @@ import { proofFile } from './proof-file.js'
 /** A model this server does not offer, which an existing agent may still run on. */
 export const UNOFFERED = 'sonnet'
 
-/** Every Gemini model passing each check but the question, as the tracked proof has them. */
+/** Every Gemini model passing each check but the question, so Settings names that one check. */
 const QUESTION_FAILS: ProofRow[] = GEMINI_MODELS.flatMap((model) =>
   passingRows('gemini', model).map((row) => (row.feature === 'question' ? { ...row, outcome: 'fail' as const } : row)),
 )

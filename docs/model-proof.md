@@ -7,9 +7,8 @@ default and start check reads them through one function. A runtime with no prove
 agent, and its card in Settings, Runtimes lists each model it knows with its standing and failed
 features; where every model fails only the same one check, the card names that check. Rows for a
 model the runtime no longer lists are ignored. An agent already on a model that is no longer
-offered keeps running on it. CI proves
-each runtime only against scripted models; this proof needs real sign-ins, so it runs by hand with
-`pnpm prove` and never in CI.
+offered keeps running on it. CI proves each runtime only against scripted models; this proof
+needs real sign-ins, so it runs by hand with `pnpm prove` and never in CI.
 
 ## Features
 
@@ -24,7 +23,7 @@ protocol says a runtime lacks the feature, and for `continue_on` while one runti
 | `allow`       | An Ask rule holds a `touch`, the request appears, the user allows it, the agent carries on (PERM-1, PERM-5)                                                  | yes              | yes                             | yes                           |
 | `deny`        | The same request denied; the turn ends and the agent says it was not run (PERM-5)                                                                            | yes, with a note | yes, without a note (PERM-2)    | yes, without a note (PERM-2)  |
 | `no_ask`      | A call runs with no request: Bypass on a runtime that takes it (PERM-10), else the read-only calls the runtime runs unasked; the sandbox limits both (RT-16) | Bypass           | read-only list (PERM-2, PERM-4) | Gemini CLI's own list (RT-16) |
-| `question`    | The agent asks with two options, the user answers, the agent repeats the answer                                                                              | yes              | yes                             | yes                           |
+| `question`    | The agent asks with two options through Seti's `ask_question` (LVL-8), the user answers, the agent repeats the answer                                        | yes              | yes                             | yes                           |
 | `seti_tool`   | The agent reads its own title with Seti's `get_task` tool, decided by the control plane (PERM-18)                                                            | yes              | yes                             | yes                           |
 | `connection`  | A header connection with a random test value on a public echo service: the service sees it, the agent's commands and sandbox never do (section 8)            | yes              | yes                             | yes                           |
 | `stop_resume` | A stop while an Ask rule holds the agent's call ends the turn; the next message resumes the same session (RT-2, RT-6)                                        | yes              | yes                             | yes                           |
@@ -33,13 +32,13 @@ protocol says a runtime lacks the feature, and for `continue_on` while one runti
 | `continue_on` | An agent on another runtime continues on this model with Continue on and answers from its brief (RT-15)                                                      | yes              | yes                             | yes                           |
 | `usage`       | The turns' tokens and cost are recorded on the agent                                                                                                         | yes              | yes                             | yes                           |
 
-Gemini CLI offers no question tool over ACP, so every Gemini model fails `question` and Seti
-offers none yet. The feature stays required for every runtime.
-
 `continue_on` needs a second runtime that can start an agent; with only one set up, the row reads
 not applicable and does not keep the model from being offered. Seti offers no model change within
 one runtime (RT-15 refuses a move to the agent's own runtime), so `restart` checks what it does
 promise there: a restarted session keeps the agent's conversation and model.
+
+`question` passes only through Seti's own tool, never a runtime's own question tool, since Seti
+turns those off and relies on none of them: a model that asks in prose or with another tool fails.
 
 `connection` uses `postman-echo.com` because the egress proxy adds a connection's value on HTTPS
 port 443 only, which a local test server cannot take without root. The value is random and

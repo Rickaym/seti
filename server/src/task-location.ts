@@ -113,12 +113,15 @@ export async function taskFolderContext(taskId: string): Promise<string | null> 
     return null
   }
   const folder = task.repos.length === 0 ? ownFolder(task) : null
+  const read = task.read_dirs.length === 0 ? [] : [`You can read but not change ${task.read_dirs.join(', ')}.`]
   if (folder === null) {
-    return extraDirs(task).length === 0 ? null : spanLines(task).join('\n')
+    const lines = [...(extraDirs(task).length === 0 ? [] : spanLines(task)), ...read]
+    return lines.length === 0 ? null : lines.join('\n')
   }
   return [
     `Your own working folder is ${folder}. Clone the repos you need into it with git clone or gh repo clone, and make worktrees inside it.`,
     "Claude Code loads a repo's own .mcp.json, settings, hooks and commands only from the directory your session runs in: once you cloned the repo you will work in, call seti set_working_directory with its folder, and your conversation carries on there from your next turn.",
     ...(task.cwd === folder ? [] : [`Your session runs in ${task.cwd}.`]),
+    ...read,
   ].join('\n')
 }
