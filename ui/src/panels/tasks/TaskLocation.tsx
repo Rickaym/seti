@@ -1,7 +1,10 @@
 import type { Task } from '@seti/shared'
-import { Folder, FolderGit2, GitBranch, MapPin } from 'lucide-react'
+import { Folder, FolderGit2, GitBranch, Lock, MapPin, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Hint } from '@/components/Hint'
+import { Button } from '@/components/ui/button'
+import { AddFolder } from '@/panels/tasks/AddFolder'
+import { removeFolder } from '@/panels/tasks/folder-actions'
 
 /** One directory the agent works in: a repo of the task, a plain directory, or where it runs. */
 interface Entry {
@@ -9,6 +12,8 @@ interface Entry {
   label: string
   repoId: string | null
   worktree: boolean
+  /** A folder the user gave the agent to read but not change. */
+  readOnly?: boolean
 }
 
 /** Every entry once, where the agent runs first. */
@@ -20,7 +25,8 @@ function entriesOf(task: Task): Entry[] {
     worktree: repo.worktree,
   }))
   const dirs = task.dirs.map((dir) => ({ dir, label: dir, repoId: null, worktree: false }))
-  const listed = [...repos, ...dirs]
+  const read = task.read_dirs.map((dir) => ({ dir, label: dir, repoId: null, worktree: false, readOnly: true }))
+  const listed = [...repos, ...dirs, ...read]
   const home = listed.find((entry) => entry.dir === task.cwd) ?? {
     dir: task.cwd,
     label: task.cwd,
@@ -46,7 +52,14 @@ function copyPath(dir: string): void {
   )
 }
 
-function EntryRow({ entry, runsHere }: { entry: Entry; runsHere: boolean }) {
+interface EntryProps {
+  entry: Entry
+  runsHere: boolean
+  /** Takes the folder off the agent; absent for its working folder and repos. */
+  onRemove?: () => void
+}
+
+function EntryRow({ entry, runsHere, onRemove }: EntryProps) {
   const name = entry.repoId === null ? entry.dir : entry.label
   const shown = displayOf(entry)
   const Kind = entry.repoId === null ? Folder : FolderGit2
@@ -78,6 +91,26 @@ function EntryRow({ entry, runsHere }: { entry: Entry; runsHere: boolean }) {
           </span>
         </button>
       </Hint>
+      {entry.readOnly === true && (
+        <Hint text="Read only: the agent can read it but not change it">
+          <span role="img" aria-label="Read only" className="inline-flex size-6 shrink-0 items-center justify-center">
+            <Lock className="size-3 text-muted-foreground" />
+          </span>
+        </Hint>
+      )}
+      {onRemove !== undefined && (
+        <Hint text={`Take ${shown.name} off this agent from its next turn; nothing on disk changes`}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="pointer-coarse:size-11"
+            aria-label={`Remove ${shown.name}`}
+            onClick={onRemove}
+          >
+            <X />
+          </Button>
+        </Hint>
+      )}
       {runsHere && (
         <Hint text="The agent runs here">
           <span
@@ -93,14 +126,24 @@ function EntryRow({ entry, runsHere }: { entry: Entry; runsHere: boolean }) {
   )
 }
 
-/** Where the agent works, to read and copy: its own folder, and what an older agent was given. */
-export function TaskLocation({ task }: { task: Task }) {
+const removable = (task: Task, entry: Entry) => entry.repoId === null && entry.dir !== task.cwd
+
+/** Where the agent works, to read and copy, and the folders the user gives it besides. */
+export function TaskLocation({ task, onChanged }: { task: Task; onChanged: () => void }) {
   const entries = entriesOf(task)
   return (
-    <div className="flex min-w-0 flex-col">
-      {entries.map((entry) => (
-        <EntryRow key={entry.dir} entry={entry} runsHere={entries.length > 1 && entry.dir === task.cwd} />
-      ))}
+    <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-col">
+        {entries.map((entry) => (
+          <EntryRow
+            key={entry.dir}
+            entry={entry}
+            runsHere={entries.length > 1 && entry.dir === task.cwd}
+            {...(removable(task, entry) ? { onRemove: () => void removeFolder(task, entry.dir, onChanged) } : {})}
+          />
+        ))}
+      </div>
+      {task.archived_at === null && <AddFolder task={task} onChanged={onChanged} />}
     </div>
   )
 }

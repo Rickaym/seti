@@ -14,7 +14,10 @@ export const openAccountProbe = (prompt: AsyncIterable<SDKUserMessage>, env: Env
   query({ prompt, options: { cwd: os.homedir(), settingSources: ['user', 'project', 'local'], env } })
 
 /** What Seti decides about a folder probe's process: its settings, env, plugins and spawn. */
-type FolderProbeOptions = Pick<Options, 'settingSources' | 'env' | 'plugins' | 'spawnClaudeCodeProcess'>
+type FolderProbeOptions = Pick<
+  Options,
+  'settingSources' | 'env' | 'plugins' | 'additionalDirectories' | 'spawnClaudeCodeProcess'
+>
 
 /** Starts Claude Code in a folder with nothing to do, to read what it offers there. */
 export const openFolderProbe = (cwd: string, prompt: AsyncIterable<SDKUserMessage>, options: FolderProbeOptions) =>

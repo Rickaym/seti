@@ -97,6 +97,7 @@ import {
   TASK_MODEL_FALLBACK,
   TASK_SETI_CONTROL,
   TASK_SETI_LEVEL,
+  TASK_DIR_READ_ONLY,
   TASK_WORKTREE_BACKFILL,
   TRIM_SESSION_INIT,
   TASK_RUNTIME,
@@ -289,4 +290,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 153, name: 'source_item_branches', sql: SOURCE_ITEM_BRANCHES },
   { version: 154, name: 'mcp_host_servers', sql: MCP_HOST_SERVERS },
   { version: 155, name: 'permission_request_caution', sql: PERMISSION_REQUEST_CAUTION },
+  { version: 156, name: 'task_dir_read_only', sql: TASK_DIR_READ_ONLY },
 ]

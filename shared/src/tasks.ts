@@ -171,6 +171,15 @@ export const updateTaskInput = z.object({
 
 export const taskPrInput = z.object({ url: prUrl })
 
+const folderPath = z.string().trim().min(1, 'Give a folder path').max(4096)
+
+/** A folder the user gives an agent from its settings; read only unless the user turns that off. */
+export const taskFolderInput = z.object({ path: folderPath, read_only: z.boolean().default(true) })
+export type TaskFolderInput = z.input<typeof taskFolderInput>
+
+/** The folder to take off an agent. */
+export const taskFolderQuery = z.object({ path: folderPath })
+
 export const sendMessageInput = z.object({
   prompt: z.string().trim().min(1, 'prompt is required'),
   /** Cut a running turn short and send this instead of queueing it; an idle task starts normally. */
@@ -275,6 +284,8 @@ export interface Task {
   repos: TaskRepo[]
   /** Plain directories the agent can edit besides its working directory and repos. */
   dirs: string[]
+  /** Folders the user gave the agent to read but not change, such as one holding skills. */
+  read_dirs: string[]
   cwd: string
   /** Some repo of the task is a worktree Seti created for it. */
   worktree: boolean
@@ -510,6 +521,7 @@ export const taskFields = {
     z.object({ id: z.string(), slug: z.string(), dir: z.string(), worktree: flag('repo worktree') }),
   ),
   dirs: texts('dirs'),
+  read_dirs: texts('read_dirs'),
   cwd: text('cwd'),
   worktree: flag('worktree'),
   sandbox: flag('sandbox', true),

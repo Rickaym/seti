@@ -18,7 +18,7 @@ def places_of(task: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def location_lines(task: Mapping[str, Any]) -> list[str]:
-    """Where the agent works and what else it can edit, for get_task."""
+    """Where the agent works and what else it can edit or only read, for get_task."""
     cwd = str(task.get("cwd", ""))
     lines = [f"Working directory: {cwd}."]
     extra = []
@@ -30,4 +30,7 @@ def location_lines(task: Mapping[str, Any]) -> list[str]:
         extra.append(f"{where}{' (worktree)' if worktree else ''}")
     if extra:
         lines.append(f"It can also edit {', '.join(extra)}.")
+    read = [str(d) for d in task.get("read_dirs") or []]
+    if read:
+        lines.append(f"It can read but not change {', '.join(read)}.")
     return lines

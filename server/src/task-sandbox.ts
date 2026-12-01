@@ -324,18 +324,19 @@ export const bareWorkDir = (taskId: string) => path.join(maintenanceDirOf(taskId
 /** The folders a sandbox works in: the agent's, or for a bare session only its empty folder. */
 function workOf(task: Task, maintenance: Maintenance | undefined) {
   if (maintenance?.bare === true) {
-    return { cwd: bareWorkDir(task.id), dirs: [], homeAccess: false, workspace: null }
+    return { cwd: bareWorkDir(task.id), dirs: [], readDirs: [], homeAccess: false, workspace: null }
   }
-  return { cwd: task.cwd, dirs: extraDirs(task), homeAccess: task.home_access, workspace: workspaceDir(task.id) }
+  const { cwd, read_dirs: readDirs, home_access: homeAccess } = task
+  return { cwd, dirs: extraDirs(task), readDirs, homeAccess, workspace: workspaceDir(task.id) }
 }
 
 /** Checks the work folders can be mounted and makes the ones Seti owns. */
-function prepareWork(layout: SandboxLayout): void {
+function prepareWork(layout: SandboxLayout, readDirs: readonly string[]): void {
   if (layout.maintenance?.bare === true) {
     fs.mkdirSync(layout.cwd, { recursive: true, mode: 0o700 })
     return
   }
-  for (const workDir of [layout.cwd, ...layout.dirs]) {
+  for (const workDir of [layout.cwd, ...layout.dirs, ...readDirs]) {
     const problem = mountProblem(workDir, layout)
     if (problem !== null) {
       throw new Error(`The sandbox cannot run this agent: ${problem}. Start it without the sandbox instead.`)
@@ -391,15 +392,16 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const { policy } = plan
   const maintenance = request.maintenance
   const dir = maintenance === undefined ? taskDir(task.id) : maintenanceDirOf(task.id)
+  const { readDirs, ...work } = workOf(task, maintenance)
   const layout: SandboxLayout = {
     home: ctx.home,
     setiHome: SETI_HOME,
     worktreeRoot: WORKTREE_ROOT,
     claudeHome: CLAUDE_HOME,
     taskDir: dir,
-    ...workOf(task, maintenance),
+    ...work,
     ownRoot: SCRATCH_ROOT,
-    readOnly: plan.readOnly,
+    readOnly: [...plan.readOnly, ...readDirs],
     caDir: '',
     systemBundle: null,
     browserDb: null,
@@ -411,7 +413,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
     ...(plan.codex === undefined ? {} : { codex: true }),
     ...(plan.gemini === undefined ? {} : { gemini: true }),
   }
-  prepareWork(layout)
+  prepareWork(layout, readDirs)
   prepareDirs(dir)
   if (plan.codex !== undefined) {
     prepareCodex(dir)

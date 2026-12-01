@@ -258,6 +258,15 @@ between two steps; an interrupt; a hook at subagent start.
   its server or tool from the control room, the user's settings, or a folder settings file the
   agent could not have written (SBX-14). A server definition the agent writes MUST NOT load. A server the
   agent's runtime cannot use MUST show in the agent's access with the reason, and never count as on.
+- KIT-4: Only the user gives an agent a further folder or takes one off, from the agent's settings;
+  the EA, agents and mods MUST be refused (403) in the server, and each change is audited with the
+  folder, whether it is read only, and who made it. A folder is read only unless the user turns
+  that off. The control room MUST refuse a path that is not absolute, not an existing folder,
+  hidden, the user's home or above it, the control room's data, a credential store or a path the
+  sandbox hides, the folder that holds every agent's own folder, or one inside a folder the agent
+  already has. The change applies when the agent's next turn starts its session again; a turn
+  that runs keeps the folders it started with. The agent's runtime gets each folder as a further
+  directory, so the skills, commands and subagents in it load.
 
 ### 3.7 Evidence ledger
 
@@ -625,6 +634,9 @@ interrupted only for that.
   control room's data MUST NOT be visible.
 - SBX-7: `home_access` adds the user's top-level non-dot home folders read-write, with their
   repository config and hooks read-only.
+- SBX-17: A folder the user gave an agent read only (KIT-4) MUST be mounted read-only in its
+  sandbox, with the paths the sandbox hides masked inside it, and a Claude agent's session also
+  carries a deny rule for edits there, so an unsandboxed agent's edit tools are refused too.
 - SBX-16: Where a sandbox mounts a repository's git folder writable, every file there that git
   reads as config or code MUST be read-only to the agent whether or not it exists when the
   sandbox starts: the config and the main checkout's `config.worktree`, the hooks folder and, for
@@ -1969,6 +1981,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   under the names its runtime reports: its folder is probed with the plugins of the agent working
   there, and a list probed with other plugins MUST be probed again on the next request, so turning
   a plugin on or off for an agent changes its list without a restart.
+- CMD-6: An agent's reply box MUST list the skills and commands of the further folders that agent
+  has (KIT-4): its folder is probed with them as further directories, and a list probed with other
+  folders MUST be probed again on the next request, so adding or removing a folder changes its list
+  without a restart.
 
 ## 20. Conformance
 

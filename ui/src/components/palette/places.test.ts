@@ -18,6 +18,7 @@ function task(id: string, extra: Partial<TaskListEntry> = {}): TaskListEntry {
     repo_slug: null,
     repos: [],
     dirs: [],
+    read_dirs: [],
     cwd: `/work/${id}`,
     worktree: false,
     sandbox: true,

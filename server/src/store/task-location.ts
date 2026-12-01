@@ -57,6 +57,15 @@ export const taskLocation = {
   forgetWorktree: async (taskId: string, dir: string) => {
     await sql`DELETE FROM task_worktree WHERE task_id = ${taskId} AND dir = ${dir}`
   },
+  /** Gives the task a folder, read only or to edit; false when it already has that folder. */
+  addDir: async (taskId: string, dir: string, readOnly: boolean) =>
+    (
+      await sql`INSERT INTO task_dir (task_id, dir, read_only) VALUES (${taskId}, ${dir}, ${readOnly})
+      ON CONFLICT DO NOTHING`
+    ).count > 0,
+  /** Takes a folder off the task; false when it had no such folder. */
+  removeDir: async (taskId: string, dir: string) =>
+    (await sql`DELETE FROM task_dir WHERE task_id = ${taskId} AND dir = ${dir}`).count > 0,
   /** Makes another of the task's directories its working directory; the old one stays attached. */
   moveCwd: async (taskId: string, { from, to, keep }: CwdMove) => {
     await transaction(async (tx) => {

@@ -98,7 +98,8 @@ const TASK_SELECT = sql`SELECT t.*, r.slug AS repo_slug,
   EXISTS (SELECT 1 FROM task_worktree w WHERE w.task_id = t.id AND w.dir = t.cwd) AS cwd_worktree,
   COALESCE((SELECT json_agg(w.warm_cache::json ORDER BY w.dir) FROM task_worktree w
     WHERE w.task_id = t.id AND w.warm_cache IS NOT NULL), '[]'::json) AS warm_caches,
-  ARRAY(SELECT d.dir FROM task_dir d WHERE d.task_id = t.id ORDER BY d.seq) AS dirs
+  ARRAY(SELECT d.dir FROM task_dir d WHERE d.task_id = t.id AND NOT d.read_only ORDER BY d.seq) AS dirs,
+  ARRAY(SELECT d.dir FROM task_dir d WHERE d.task_id = t.id AND d.read_only ORDER BY d.seq) AS read_dirs
   FROM task t LEFT JOIN repo r ON r.id = t.repo_id`
 
 export const toMessage = (r: MessageRecord): MessageRow => ({

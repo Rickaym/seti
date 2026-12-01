@@ -12,9 +12,9 @@ test("a phone reads an older agent's folders and takes its home folders away", a
     await expect(copy).toBeVisible()
     await expectTouchTarget(copy)
   }
-  for (const gone of [/^Add/, /^Work in /, /^Remove /]) {
-    await expect(sheet.getByRole('button', { name: gone })).toHaveCount(0)
-  }
+  await expect(sheet.getByRole('group', { name: slug }).getByRole('button', { name: /^Remove / })).toHaveCount(0)
+  await expect(sheet.getByRole('group', { name: notes }).getByRole('button', { name: /^Remove / })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: /^Work in / })).toHaveCount(0)
   await expectFitsPhone(page, 'the agent settings')
 
   await sheet.getByRole('tab', { name: 'Access', exact: true }).tap()

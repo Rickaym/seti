@@ -290,6 +290,7 @@ const getTask = setiTool({
       },
       ...rest,
       dirs: task.dirs,
+      read_dirs: task.read_dirs,
       input_mode: task.input_mode,
       cost_usd: task.cost_usd,
       second_opinions: { spend, reviews },
