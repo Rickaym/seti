@@ -134,7 +134,7 @@ describe('the one notification stack', () => {
     const html = render()
     expect(html).toContain('data-notice-tone="failure"')
     expect(html).toContain('Failed')
-    expect(html).toContain('aria-label="Dismiss: Failed"')
+    expect(html).toContain('aria-label="Dismiss"')
     expect(html).toContain('Disk full')
   })
 })

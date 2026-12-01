@@ -117,7 +117,7 @@ export async function failureStaysUntilDismissed(page: Page, request: APIRequest
   await expect(failure.getByRole('button', { name: 'Retry' })).toBeVisible()
   await page.clock.fastForward(10_000)
   await expect(failure).toBeVisible()
-  await failure.getByRole('button', { name: `Dismiss: ${title}` }).click()
+  await failure.getByRole('button', { name: 'Dismiss' }).click()
   await expect(failure).toHaveCount(0)
   return id
 }

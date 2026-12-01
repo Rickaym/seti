@@ -76,7 +76,7 @@ export function NoticeCard({ kind, head, noticeKey, describedBy, dismissHint, on
           size="icon-xs"
           variant="ghost"
           className={cn('-mr-1.5', NOTICE_BUTTON)}
-          aria-label={`Dismiss: ${source ?? label}`}
+          aria-label={kind === 'request' ? `Dismiss: ${source ?? label}` : 'Dismiss'}
           title={dismissHint}
           onClick={onDismiss}
         >

@@ -81,6 +81,7 @@ export function TurnNotices({ route }: { route: Route }) {
         toast(task.closing_line ?? NO_CLOSING_LINE, {
           label: 'Finished',
           icon: CircleCheck,
+          at: task.updated_at,
           source: task.title,
           taskId: task.id,
           workspaceId: task.workspace_id,

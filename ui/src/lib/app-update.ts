@@ -54,6 +54,7 @@ function noticeOffer(on: boolean): void {
   }
   toast('A new version of Seti is ready', {
     id: UPDATE_NOTICE,
+    duration: Number.POSITIVE_INFINITY,
     label: 'Update',
     icon: RefreshCw,
     actions: toastActions({ kind: 'update' }, { reload: updateNow }),

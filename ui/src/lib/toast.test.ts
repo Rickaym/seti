@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { pauseToasts, settleToast, toast, TOAST_MS, toastNotices } from '@/lib/toast'
+import { ACTION_MS, pauseToasts, settleToast, toast, TOAST_MS, toastNotices } from '@/lib/toast'
 
 const shown = () => toastNotices.get()
 const titleOf = (title: unknown) => (typeof title === 'string' ? title : '')
@@ -22,10 +22,13 @@ describe('toast', () => {
     expect(shown().map((notice) => titleOf(notice.title))).toEqual(['Could not save'])
   })
 
-  it('keeps a notice that carries an action until it is used or dismissed', () => {
+  it('gives a notice that carries an action longer, and keeps one raised to stay', () => {
     toast('Archived', { action: { label: 'Undo', onClick: () => undefined } })
-    vi.advanceTimersByTime(TOAST_MS * 3)
-    expect(shown()).toHaveLength(1)
+    toast('A new version of Seti is ready', { duration: Number.POSITIVE_INFINITY })
+    vi.advanceTimersByTime(TOAST_MS + 500)
+    expect(shown()).toHaveLength(2)
+    vi.advanceTimersByTime(ACTION_MS)
+    expect(shown().map((notice) => titleOf(notice.title))).toEqual(['A new version of Seti is ready'])
   })
 
   it('holds the time while paused and gives it back after', () => {

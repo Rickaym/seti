@@ -593,8 +593,9 @@ interrupted only for that.
   failure reads as one through its icon and label in the theme's destructive colour, stays until
   dismissed, and a failed or interrupted turn carries Open and Retry, which sends the turn again
   as its card does. A finished turn of an agent off screen carries Open; the new build carries
-  Reload. A success or info notice leaves after four seconds unless it carries an action, and the
-  pointer or the focus on the stack holds that time. Raising the same kind about the same agent,
+  Reload and stays until it is taken or dismissed. A success or info notice leaves after four
+  seconds, or ten when it carries an action such as Undo or Open, and the pointer or the focus on
+  the stack holds that time. Raising the same kind about the same agent,
   or the same text about nothing, again while it shows counts up on the one notice. Nothing about
   an agent on screen notifies, and a notice about it leaves when it comes into view.
 - ATT-35: With "Active workspace only" on (ATT-16), a page's notification stack, Needs you, the

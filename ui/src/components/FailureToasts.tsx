@@ -79,6 +79,7 @@ export function FailureToasts({ openId }: { openId: string | null }) {
     for (const [id, task] of wanted) {
       toast.error(causeOf(task), {
         id,
+        at: task.updated_at,
         source: task.title,
         taskId: task.id,
         workspaceId: task.workspace_id,

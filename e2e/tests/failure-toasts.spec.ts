@@ -49,7 +49,7 @@ test('a failure stays in the notification look until acted on, and Open goes to 
   await page.clock.fastForward(PAST_A_NORMAL_TOAST_MS)
   await expect(toast).toBeVisible()
 
-  await toast.getByRole('button', { name: 'Open' }).click()
+  await toast.getByRole('button', { name: 'Open', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`#agents/${id}$`))
   await expect(toast).toHaveCount(0)
   await page.goto('/#context')

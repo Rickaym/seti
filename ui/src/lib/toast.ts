@@ -31,6 +31,8 @@ export interface ToastOptions {
   /** The agent it is about: it shows only in that agent's workspace and while it is off screen. */
   taskId?: string
   workspaceId?: string | null
+  /** When the event happened, for its age and its place in the stack; now by default. */
+  at?: string
   /** Unused; every notice has a dismiss button. Kept so existing calls need no change. */
   closeButton?: boolean
 }
@@ -57,6 +59,8 @@ export interface ToastNotice {
 
 /** How long a success or info notice without an action stays. */
 export const TOAST_MS = 4000
+/** How long one with an action, such as Undo or Open, stays for the user to reach it. */
+export const ACTION_MS = 10_000
 /** How often a running stack looks for notices whose time ran out. */
 const TICK_MS = 250
 
@@ -99,7 +103,7 @@ function leavesAt(tone: NoticeTone, options: ToastOptions, actions: readonly Toa
   if (tone === 'failure') {
     return null
   }
-  const duration = options.duration ?? (actions.length > 0 ? Number.POSITIVE_INFINITY : TOAST_MS)
+  const duration = options.duration ?? (actions.length > 0 ? ACTION_MS : TOAST_MS)
   return Number.isFinite(duration) ? now + duration : null
 }
 
@@ -113,12 +117,22 @@ function repeatKey(tone: NoticeTone, title: ReactNode, options: ToastOptions): s
 }
 
 /** The notice's age and count: a repeat restarts its age and counts up; a replacement keeps both. */
-function history(was: ToastNotice | undefined, repeat: boolean, now: number): Pick<ToastNotice, 'at' | 'count'> {
+function history(was: ToastNotice | undefined, repeat: boolean, at: string): Pick<ToastNotice, 'at' | 'count'> {
   if (was === undefined) {
-    return { at: new Date(now).toISOString(), count: 1 }
+    return { at, count: 1 }
   }
-  return repeat ? { at: new Date(now).toISOString(), count: was.count + 1 } : { at: was.at, count: was.count }
+  return repeat ? { at, count: was.count + 1 } : { at: was.at, count: was.count }
 }
+
+/** What the notice says about itself beyond its title, with nulls for what was not given. */
+const about = (options: ToastOptions) => ({
+  description: options.description ?? null,
+  label: options.label ?? null,
+  icon: options.icon ?? null,
+  source: options.source ?? null,
+  taskId: options.taskId ?? null,
+  workspaceId: options.workspaceId ?? null,
+})
 
 function raise(tone: NoticeTone, title: ReactNode, options: ToastOptions = {}): string {
   const now = Date.now()
@@ -131,14 +145,9 @@ function raise(tone: NoticeTone, title: ReactNode, options: ToastOptions = {}): 
     key,
     tone,
     title,
-    description: options.description ?? null,
-    label: options.label ?? null,
-    icon: options.icon ?? null,
-    source: options.source ?? null,
-    taskId: options.taskId ?? null,
-    workspaceId: options.workspaceId ?? null,
+    ...about(options),
     actions,
-    ...history(was, repeat !== null, now),
+    ...history(was, repeat !== null, options.at ?? new Date(now).toISOString()),
     leavesAt: leavesAt(tone, options, actions, now),
     onDismiss: options.onDismiss ?? null,
   }
