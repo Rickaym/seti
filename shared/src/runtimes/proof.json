@@ -1119,11 +1119,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "question",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
@@ -1353,11 +1353,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-3.5-flash-lite",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "question",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
@@ -1470,11 +1470,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-3.6-flash",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "question",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
@@ -1587,11 +1587,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-3.8-flash",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "question",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
@@ -1704,11 +1704,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-4-argon",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "question",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
@@ -1821,11 +1821,11 @@
     {
       "runtime": "gemini",
       "model": "gemini-4-carbon",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "question",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
@@ -1875,64 +1875,73 @@
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-12-01",
+      "version": "0.71.1",
       "feature": "allow",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-12-01",
+      "version": "0.71.1",
       "feature": "chat",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-12-01",
+      "version": "0.71.1",
       "feature": "connection",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-12-01",
+      "version": "0.71.1",
       "feature": "continue_on",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-12-01",
+      "version": "0.71.1",
       "feature": "deny",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-12-01",
+      "version": "0.71.1",
       "feature": "edit",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-12-01",
+      "version": "0.71.1",
       "feature": "no_ask",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": ""
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-4-hydrogen",
+      "feature": "question",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
@@ -1940,170 +1949,161 @@
       "model": "gemini-4-hydrogen",
       "date": "2026-12-01",
       "version": "0.71.1",
-      "feature": "question",
+      "feature": "restart",
       "outcome": "pass",
       "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "feature": "restart",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-4-hydrogen",
+      "date": "2026-12-01",
+      "version": "0.71.1",
       "feature": "seti_tool",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-12-01",
+      "version": "0.71.1",
       "feature": "stop_resume",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-12-01",
+      "version": "0.71.1",
       "feature": "update",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
+      "date": "2026-12-01",
+      "version": "0.71.1",
       "feature": "usage",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "outcome": "pass",
+      "reason": ""
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "allow",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "chat",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "connection",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "continue_on",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "deny",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "edit",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "no_ask",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "question",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "restart",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "seti_tool",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "stop_resume",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "update",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-neon",
       "feature": "usage",
-      "outcome": "skip",
-      "reason": "the run reached its budget of 2.1 USD",
-      "date": "2026-11-30",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
       "version": "0.71.1"
     }
   ]
