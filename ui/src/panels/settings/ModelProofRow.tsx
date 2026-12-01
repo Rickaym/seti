@@ -1,4 +1,4 @@
-import { noProvenModel, PROOF_FEATURE_NAMES, type ModelStanding, type StoredRuntime } from '@seti/shared'
+import { noOfferReason, PROOF_FEATURE_NAMES, type ModelStanding, type StoredRuntime } from '@seti/shared'
 import { ShieldAlert, ShieldCheck, ShieldQuestion, type LucideIcon } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { useModelProof } from '@/hooks/useModelProof'
@@ -41,7 +41,11 @@ export function NoProvenModelRow({ runtime }: { runtime: StoredRuntime }) {
     return null
   }
   return (
-    <SettingRow label="Models" stack description={<span data-testid="no-proven-model">{noProvenModel(runtime)}</span>}>
+    <SettingRow
+      label="Models"
+      stack
+      description={<span data-testid="no-proven-model">{noOfferReason(runtime, standings)}</span>}
+    >
       {null}
     </SettingRow>
   )

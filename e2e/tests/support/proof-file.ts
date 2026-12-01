@@ -1,6 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { CLAUDE_ALIASES, CODEX_MODELS, GEMINI_MODELS, passingRows, type StoredRuntime } from '@seti/shared'
+import {
+  CLAUDE_ALIASES,
+  CODEX_MODELS,
+  GEMINI_MODELS,
+  passingRows,
+  type ProofRow,
+  type StoredRuntime,
+} from '@seti/shared'
 
 type Proven = readonly (readonly [StoredRuntime, string])[]
 
@@ -11,10 +18,11 @@ export const EVERY_MODEL: Proven = [
   ...GEMINI_MODELS.map((model) => ['gemini', model] as const),
 ]
 
-/** Writes a proof file that proves only the models given, for a server's SETI_PROOF_FILE. */
-export function proofFile(dir: string, name: string, proven: Proven): string {
+/** Writes a proof file proving only the models given, plus any other rows, for SETI_PROOF_FILE. */
+export function proofFile(dir: string, name: string, proven: Proven, others: readonly ProofRow[] = []): string {
   const file = path.join(dir, `proof-${name}.json`)
   fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(file, JSON.stringify({ rows: proven.flatMap(([runtime, model]) => passingRows(runtime, model)) }))
+  const rows = [...proven.flatMap(([runtime, model]) => passingRows(runtime, model)), ...others]
+  fs.writeFileSync(file, JSON.stringify({ rows }))
   return file
 }
