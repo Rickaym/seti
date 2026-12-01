@@ -8,6 +8,7 @@ import { agentGitView } from './outward-folder.js'
 import { pushTarget } from './outward-push.js'
 import { outwardCalls } from './policy/outward.js'
 import { plainCommand, type PlainContext, type PlainWrite } from './policy/plain-command.js'
+import { partialCommand } from './policy/plain-partial.js'
 import { readOnly } from './policy/read-only.js'
 import { knownDetail, prDetails } from './pr-details.js'
 import { folderRepo, type PrSource } from './request-prs.js'
@@ -122,14 +123,38 @@ async function described(writes: readonly Named[], lookup: Lookup): Promise<Requ
   const first = writes.find((one) => one.write.merges === true) ?? writes.find((one) => one.write.number !== null)
   const pr = first === undefined ? null : prOf(first)
   const quick = writes.every((one) => !one.write.careful && (one.write.merges !== true || mergeReady(prOf(one))))
-  return { actions, note: noteOf(pr), warn: pr?.ci === 'failure', quick, message: null, sends: false }
+  const facts = { message: null, sends: false, others: 0, steps: null }
+  return { ...facts, actions, note: noteOf(pr), warn: pr?.ci === 'failure', quick }
+}
+
+/** What a headline adds to its PR facts: that other steps write too, in the warning tone. */
+const UNSAID = 'Other steps also write to GitHub'
+
+/**
+ * A headline for a line Seti cannot account for in full: the writes it names, the count of every
+ * other step and the steps as written; never quick. Null when it names no write.
+ */
+async function headlineNow(task: Task, line: string, ctx: PlainContext, lookup: Lookup): Promise<RequestPlain | null> {
+  const partial = partialCommand(line, ctx)
+  const found = partial === null ? [] : await Promise.all(partial.writes.map(async (write) => named(task, write)))
+  const all = found.filter((one): one is Named => one !== null)
+  if (partial === null || all.length === 0) {
+    return null
+  }
+  const plain = await described(all, lookup)
+  const unsaid = partial.unsaid || all.length < found.length
+  const note = [plain.note, unsaid ? UNSAID : null].filter((part) => part !== null).join('. ')
+  const steps = partial.steps.map((step) => ({ ...step, write: step.write && all.length === found.length }))
+  const others = partial.others + found.length - all.length
+  return { ...plain, note: note === '' ? null : note, warn: plain.warn || unsaid, quick: false, others, steps }
 }
 
 async function plainNow(task: Task, source: PrSource, lookup: Lookup): Promise<RequestPlain | null> {
   const cwd = source.cwd === undefined ? task.cwd : source.cwd
-  const writes = plainCommand(source.command, contextOf(task, cwd))
+  const ctx = contextOf(task, cwd)
+  const writes = plainCommand(source.command, ctx)
   if (writes === null) {
-    return null
+    return headlineNow(task, source.command, ctx, lookup)
   }
   const found = await Promise.all(writes.map(async (write) => named(task, write)))
   const all = found.filter((one): one is Named => one !== null)

@@ -12,6 +12,7 @@ import { useId, useRef, useState } from 'react'
 import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { PlainWords } from '@/components/requests/PlainWords'
+import { ScriptSteps } from '@/components/requests/ScriptSteps'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -77,6 +78,10 @@ const COMMAND = 'bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pr
 function Command({ request }: { request: PermissionRequest }) {
   if (request.summary === '' || (request.plain !== null && request.tool_name.startsWith('mcp__'))) {
     return null
+  }
+  const steps = request.plain?.steps ?? null
+  if (steps !== null) {
+    return <ScriptSteps steps={steps} />
   }
   if (request.plain === null) {
     return <code className={COMMAND}>{request.summary}</code>

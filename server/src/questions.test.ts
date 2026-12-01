@@ -331,6 +331,7 @@ describe('leftover questions', () => {
   it('tells agents to ask through ask_question rather than in prose', () => {
     expect(questionsContext()).toMatch(/ask with Seti's ask_question tool instead of writing the question/)
     expect(questionsContext()).toContain('Before an outward or irreversible action, ask one Yes or No question')
+    expect(questionsContext()).toContain('as a call of its own, without pipes, substitutions or loops around it')
     expect(questionsContext()).toContain('Never end a turn with a question')
   })
 

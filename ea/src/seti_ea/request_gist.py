@@ -214,7 +214,13 @@ def plain_words(request: Mapping[str, Any]) -> str | None:
         lines.append(f"{text[:1].lower()}{text[1:]}{named}")
     note = plain.get("note")
     facts = f" ({spoken(note, TITLE_CHARS)})" if isinstance(note, str) and note else ""
-    return f"{', then '.join(lines)}{facts}"
+    others = plain.get("others")
+    rest = (
+        f", and {others} other step{'' if others == 1 else 's'}"
+        if isinstance(others, int) and others > 0
+        else ""
+    )
+    return f"{', then '.join(lines)}{rest}{facts}"
 
 
 def call_gist(request: Mapping[str, Any]) -> tuple[str, bool, bool]:

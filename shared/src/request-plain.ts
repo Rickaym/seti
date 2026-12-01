@@ -11,6 +11,12 @@ export interface PlainAction {
   quoted: boolean
 }
 
+/** One step of a shell line as written, and whether it is a write the actions name. */
+export interface PlainScriptStep {
+  text: string
+  write: boolean
+}
+
 /**
  * A request's command in plain words, decided by Seti from the parsed command and present only
  * when that command is wholly accounted for; the command as written stays one tap away.
@@ -28,7 +34,16 @@ export interface RequestPlain {
   message: string | null
   /** Whether allowing it sends something to people, so Allow reads Send. */
   sends: boolean
+  /** How many steps of the line the actions leave out; 0 when they account for all of it. */
+  others: number
+  /** Every step of a line Seti cannot account for in full, as written; null otherwise. */
+  steps: PlainScriptStep[] | null
 }
+
+const plainStepSchema = z.object({
+  text: z.string(),
+  write: orDefault('write', z.boolean(), false),
+}) satisfies ResponseSchema<PlainScriptStep>
 
 const plainActionSchema = z.object({
   text: z.string(),
@@ -43,6 +58,8 @@ export const requestPlainSchema = z.object({
   quick: orDefault('quick', z.boolean(), false),
   message: orDefault('message', z.string().nullable(), null),
   sends: orDefault('sends', z.boolean(), false),
+  others: orDefault('others', z.number().int().nonnegative(), 0),
+  steps: orDefault('steps', z.array(plainStepSchema).nullable(), null),
 }) satisfies ResponseSchema<RequestPlain>
 
 /** One action as a line: its text, then GitHub's title or the agent's quoted one. */
@@ -59,7 +76,15 @@ export function plainAsk(plain: RequestPlain): string {
     const line = plainLine(action)
     return `${line.charAt(0).toLowerCase()}${line.slice(1)}`
   })
-  return lines.join(', then ')
+  return `${lines.join(', then ')}${otherSteps(plain)}`
+}
+
+/** The steps the actions leave out, as ", and 3 other steps"; empty when there are none. */
+export function otherSteps(plain: Pick<RequestPlain, 'others'>): string {
+  if (plain.others === 0) {
+    return ''
+  }
+  return `, and ${String(plain.others)} other step${plain.others === 1 ? '' : 's'}`
 }
 
 /** The answers a request with plain words offers: Yes or Send, and No, for Allow once and Deny. */

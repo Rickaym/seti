@@ -1,4 +1,4 @@
-import { plainLine, type RequestPlain } from '@seti/shared'
+import { otherSteps, plainLine, type RequestPlain } from '@seti/shared'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -62,6 +62,7 @@ export function PlainWords({ plain, className, bare = false }: Props) {
           {plainLine(action)}
         </p>
       ))}
+      {plain.others > 0 && <p className="text-xs text-muted-foreground">{otherSteps(plain).replace(/^, /, '')}</p>}
       {plain.note !== null && (
         <p className={cn('text-xs', plain.warn ? 'text-warning-text' : 'text-muted-foreground')}>{plain.note}</p>
       )}

@@ -292,6 +292,8 @@ describe('the PRs a request names', () => {
       quick: false,
       message: null,
       sends: false,
+      others: 0,
+      steps: null,
     })
     lookup.release()
     const filled = await pending(task.id, (request) => request.plain?.note !== null)
@@ -302,6 +304,8 @@ describe('the PRs a request names', () => {
       quick: true,
       message: null,
       sends: false,
+      others: 0,
+      steps: null,
     })
     await vi.waitFor(async () => {
       const line = (await tasks.get(task.id))?.blocked

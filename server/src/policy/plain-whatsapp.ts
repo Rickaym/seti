@@ -68,6 +68,8 @@ const plainOf = (text: string, rest: Partial<RequestPlain>): RequestPlain => ({
   quick: false,
   message: null,
   sends: false,
+  others: 0,
+  steps: null,
   ...rest,
 })
 
