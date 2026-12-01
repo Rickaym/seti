@@ -207,3 +207,14 @@ def test_a_whatsapp_read_in_plain_words_takes_a_plain_yes() -> None:
         "mcp__whatsapp__list_chats", {"limit": 20}, plain=sent("Read your WhatsApp chat list", sends=False)
     )
     assert said(read) == ["Humbaba wants to read your WhatsApp chat list. Shall I allow it?"]
+
+
+def test_a_headline_counts_the_other_steps_and_is_read_first() -> None:
+    merge = call(
+        "Bash",
+        {"command": 'gh pr merge 582 --squash && echo "$(date)"'},
+        plain={**plain({"text": "Merge acme/web#582 by squash", "title": None}, quick=False), "others": 1},
+    )
+    assert said(merge) == [
+        "Humbaba wants to merge acme/web#582 by squash, and 1 other step. Shall I read it, or allow it?"
+    ]

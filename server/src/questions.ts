@@ -283,7 +283,9 @@ const ASKING =
   'their own words instead; for a yes or no question make the options exactly Yes and No. Ask ' +
   'related questions together, up to four in one call. Before an outward or irreversible action, ' +
   'ask one Yes or No question that says what you will do, with any risk in the option ' +
-  'description. Never end a turn with a question or a "should I" offer in your reply: take a next ' +
+  "description. Run an action that needs the user's yes (a merge, a push, a send) as a call of its own, " +
+  'without pipes, substitutions or loops around it, because the user reads that call as the request; ' +
+  'run checks before and after it in separate calls. Never end a turn with a question or a "should I" offer in your reply: take a next ' +
   'step that is reversible and inside the request, and name any other as a suggestion. If you ' +
   'recommend an option, put it first and end its label with (Recommended); Seti picks it for the ' +
   'user to confirm. To ask the ' +

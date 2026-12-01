@@ -996,6 +996,21 @@ interrupted only for that.
   held call without whole words gets only Open, and its card is unchanged.
   Why: a review asks that the user read the call before it happens, which a notification
   satisfies by showing all of it; nothing partial is ever answerable from a notification.
+- PERM-22: A shell line Seti cannot account for in full (PERM-19) still gets a headline when it
+  names a write: `plain` carries `actions` for the writes Seti recognises (at most two), `others`,
+  the count of every other step, and `steps`, every step of the line as written, in order, with
+  the named writes marked and a heredoc's body kept with its command. A write counts only as a
+  whole literal step that nothing pipes into, before any step that opens a loop, branch, group,
+  subshell or function; a leading `cd` sets its folder, and any later folder change leaves later
+  pushes unnamed. Every view MUST show the `others` count beside the actions ("and 3 other
+  steps"), so the headline never reads as the whole story. When the push check finds a write the
+  headline does not name, the `note` says "Other steps also write to GitHub" in the warning tone.
+  Such a request is never `quick` and keeps the caution `write`, so a notification offers only
+  Open. The card lists the steps in place of the command; the notification keeps the command one
+  tap away under Command. Every agent's prompt asks it to run an action that needs the user's yes
+  as a call of its own.
+  Why: agents wrapped most merges and pushes in substitutions, heredocs and loops, so the
+  whole-line rule worded 13 of 83 merges and 1 of 28 pushes.
 
 ### 7.5 Guards
 

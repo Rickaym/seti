@@ -234,7 +234,7 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
 async function wordsOf(taskId: string, ask: Ask) {
   const shell = shellOf(ask)
   const plain = shell === undefined ? await plainCall(taskId, ask.tool, ask.input) : await plainWords(taskId, shell)
-  const unsaid = plain === null && writesUnsaid(shell)
+  const unsaid = (plain === null || plain.others > 0) && writesUnsaid(shell)
   return { plain, caution: ask.caution ?? (unsaid ? 'write' : null) }
 }
 

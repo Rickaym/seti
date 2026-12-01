@@ -294,6 +294,12 @@ export function shellSteps(line: string): ShellStep[] {
   return steps.filter((step) => step.text !== '')
 }
 
+/** A line's own commands exactly as written, in order, each with the operator after it. */
+export function shellParts(line: string): { text: string; after: string }[] {
+  const scan = new Scanner(line, true).run()
+  return scan.parts.map((text, at) => ({ text, after: scan.ops[at] ?? '' }))
+}
+
 /** Every command a line runs, nested ones included, with heredoc bodies read as data. */
 export const shellCommands = (line: string): string[] => [...new Set(everything(line, 0, true))]
 

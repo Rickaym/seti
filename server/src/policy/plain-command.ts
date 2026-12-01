@@ -63,7 +63,7 @@ const ghRead = (words: readonly string[]) =>
   words[0] === 'gh' && GH_READS.includes(words.slice(0, 3).join(' ')) && !words.some((w) => /^(-w|--web)$/.test(w))
 
 /** The write a command makes, if Seti names it in plain words. */
-function recognise(words: readonly string[], dir: string | null): PlainWrite | null {
+export function recognise(words: readonly string[], dir: string | null): PlainWrite | null {
   const [program, group = '', verb = ''] = words
   if (program === 'git') {
     return words[1] === 'push' ? gitPush(words.slice(2), dir) : null
@@ -81,7 +81,7 @@ export interface PlainContext {
 }
 
 /** A leading `cd` to a literal folder that the rest of an `&&` list runs in. */
-function movedTo(step: PlainStep, first: boolean, dir: string | null): string | null | undefined {
+export function movedTo(step: PlainStep, first: boolean, dir: string | null): string | null | undefined {
   const [program, target, ...more] = step.words
   if (program !== 'cd') {
     return undefined

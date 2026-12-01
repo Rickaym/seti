@@ -292,6 +292,8 @@ describe('the PRs a request names', () => {
       quick: false,
       message: null,
       sends: false,
+      others: 0,
+      steps: null,
     })
     lookup.release()
     const filled = await pending(task.id, (request) => request.plain?.note !== null)
@@ -302,6 +304,8 @@ describe('the PRs a request names', () => {
       quick: true,
       message: null,
       sends: false,
+      others: 0,
+      steps: null,
     })
     await vi.waitFor(async () => {
       const line = (await tasks.get(task.id))?.blocked
@@ -309,12 +313,15 @@ describe('the PRs a request names', () => {
     })
   })
 
-  it('shows a line it cannot account for as written, and a pending merge without Yes', async () => {
+  it('gives a line it cannot account for a headline that counts the rest, and a pending merge no Yes', async () => {
     lookup.release()
     const chained = await newTask()
     await runTurn(chained.id, 'gh pr merge 2136 -R acme/tool; rm -rf build')
     await new Promise((resolve) => setTimeout(resolve, 300))
-    expect(await pending(chained.id)).toMatchObject({ plain: null, caution: 'write' })
+    expect(await pending(chained.id)).toMatchObject({
+      plain: { actions: [{ text: 'Merge acme/tool#2136' }], others: 1, quick: false },
+      caution: 'write',
+    })
 
     const waiting = await newTask()
     await runTurn(waiting.id, 'gh pr merge 3782 -R acme/dash')
