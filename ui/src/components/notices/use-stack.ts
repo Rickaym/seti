@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type RefObject } from 'react'
 import { pauseToasts } from '@/lib/toast'
 
 /** The stack's bottom edge beside a mouse: clear of the status bar. */
@@ -26,15 +26,21 @@ function clearBottom(): number {
   return bottom
 }
 
-/** The stack's bottom beside a mouse, rechecked while it shows; null on a phone, where it flows. */
-function useBottom(floating: boolean): number | null {
+/** Above the room a phone keeps for the stack in its layout, so the stack covers nothing. */
+function anchoredBottom(anchor: HTMLElement): number {
+  return Math.max(0, Math.round(window.innerHeight - anchor.getBoundingClientRect().bottom))
+}
+
+/**
+ * The stack's bottom, rechecked while it shows: beside a mouse clear of the status bar and any
+ * composer in its column; on a phone on top of the room its layout keeps for it.
+ */
+function useBottom(anchor: RefObject<HTMLElement | null> | null): number {
   const [bottom, setBottom] = useState(STATUS_CLEAR)
   useEffect(() => {
-    if (!floating) {
-      return undefined
-    }
     const look = () => {
-      setBottom(clearBottom())
+      const el = anchor?.current ?? null
+      setBottom(anchor === null || el === null ? clearBottom() : anchoredBottom(el))
     }
     look()
     const timer = window.setInterval(look, LOOK_MS)
@@ -43,24 +49,29 @@ function useBottom(floating: boolean): number | null {
       window.clearInterval(timer)
       window.removeEventListener('resize', look)
     }
-  }, [floating])
-  return floating ? bottom : null
+  }, [anchor])
+  return bottom
 }
 
 /**
  * The stack's element, where it stands, and a count that changes each time it moves or resizes,
- * which re-arms the answer buttons. Esc dismisses the notification that holds the focus.
+ * which re-arms the answer buttons; it reports its height. Esc dismisses the focused one.
  */
-export function useStack(dismiss: (key: string) => void, floating: boolean) {
+export function useStack(
+  dismiss: (key: string) => void,
+  anchor: RefObject<HTMLElement | null> | null,
+  onHeight: (height: number) => void,
+) {
   const ref = useRef<HTMLDivElement>(null)
   const [resized, setResized] = useState(0)
-  const bottom = useBottom(floating)
+  const bottom = useBottom(anchor)
   useEffect(() => {
     const el = ref.current
     if (el === null) {
       return undefined
     }
     const report = () => {
+      onHeight(el.offsetHeight)
       setResized((count) => count + 1)
     }
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(report)
@@ -78,7 +89,7 @@ export function useStack(dismiss: (key: string) => void, floating: boolean) {
       observer?.disconnect()
       el.removeEventListener('keydown', onKey)
     }
-  }, [dismiss, bottom])
+  }, [dismiss, bottom, onHeight])
   return { ref, bottom, layout: resized }
 }
 

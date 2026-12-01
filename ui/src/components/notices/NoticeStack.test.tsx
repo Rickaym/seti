@@ -7,7 +7,7 @@ import {
 } from '@seti/shared'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { NoticeStack } from '@/components/notices/NoticeStack'
+import { NoticeStackView } from '@/components/notices/NoticeStack'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { toast } from '@/lib/toast'
 
@@ -62,7 +62,12 @@ const agent = (id: string, workspace = 'w1') => ({ id, title: id, workspace_id: 
 function render(): string {
   return renderToStaticMarkup(
     <TooltipProvider>
-      <NoticeStack route={{ section: 'home', id: null, sub: null, detail: null, terminal: null }} narrow={false} />
+      <NoticeStackView
+        route={{ section: 'home', id: null, sub: null, detail: null, terminal: null }}
+        narrow={false}
+        anchor={null}
+        onHeight={() => undefined}
+      />
     </TooltipProvider>,
   )
 }

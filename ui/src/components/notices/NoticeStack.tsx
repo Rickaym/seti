@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { ToastNoticeCard } from '@/components/notices/ToastNoticeCard'
 import { RequestNoticeCard } from '@/components/requests/RequestNoticeCard'
@@ -12,12 +13,16 @@ import { cn } from '@/lib/utils'
 import { useAnswered, useRequestNotices } from './use-request-notices'
 import { usePause, useStack } from './use-stack'
 
-/**
- * Seti's one notification stack: requests, failures, finished turns and every other notice, up to
- * three, newest at the bottom, each with the buttons its subject allows. Bottom right beside a
- * mouse; on a phone a banner stack above the status bar that covers no composer.
- */
-export function NoticeStack({ route, narrow }: { route: Route; narrow: boolean }) {
+interface ViewProps {
+  route: Route
+  narrow: boolean
+  /** The room a phone's layout keeps for the stack, which it sits on; null beside a mouse. */
+  anchor: RefObject<HTMLElement | null> | null
+  onHeight: (height: number) => void
+}
+
+/** The stack itself, drawn over everything, dialogs included. */
+export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) {
   const { wanted, shown: onScreen, scope } = useRequestNotices(route)
   const { answered, settle, drop } = useAnswered()
   const toasts = useSyncExternalStore(toastNotices.subscribe, toastNotices.get, toastNotices.get)
@@ -45,7 +50,7 @@ export function NoticeStack({ route, narrow }: { route: Route; narrow: boolean }
     },
     [drop],
   )
-  const { ref, bottom, layout } = useStack(dismiss, !narrow)
+  const { ref, bottom, layout } = useStack(dismiss, anchor, onHeight)
   const pause = usePause()
   const visible = expanded ? items : items.slice(-NOTICES_SHOWN)
   const hidden = items.slice(0, items.length - visible.length)
@@ -61,7 +66,7 @@ export function NoticeStack({ route, narrow }: { route: Route; narrow: boolean }
     }
   }
   const frame = narrow
-    ? 'relative z-60 flex shrink-0 flex-col gap-1.5 px-4 pb-1.5 typing:not-focus-within:hidden'
+    ? 'pointer-events-none fixed inset-x-0 z-60 flex flex-col gap-1.5 px-4 pb-1.5 typing:not-focus-within:hidden'
     : 'pointer-events-none fixed right-4 z-60 flex max-h-[calc(100dvh-4rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto'
   return (
     <>
@@ -71,7 +76,7 @@ export function NoticeStack({ route, narrow }: { route: Route; narrow: boolean }
         aria-label="Notifications"
         data-notice-stack
         className={cn(frame, visible.length === 0 && 'hidden')}
-        style={bottom === null ? undefined : { bottom }}
+        style={{ bottom }}
         {...pause}
       >
         {hidden.length > 0 && (
@@ -121,6 +126,26 @@ export function NoticeStack({ route, narrow }: { route: Route; narrow: boolean }
       <p aria-live="polite" className="sr-only">
         {latest === undefined ? '' : announce(latest)}
       </p>
+    </>
+  )
+}
+
+/**
+ * Seti's one notification stack: requests, failures, finished turns and every other notice, up to
+ * three, newest at the bottom, each with the buttons its subject allows. Bottom right beside a
+ * mouse; on a phone a banner stack above the status bar on room the layout keeps for it, so it
+ * covers no composer.
+ */
+export function NoticeStack({ route, narrow }: { route: Route; narrow: boolean }) {
+  const room = useRef<HTMLDivElement>(null)
+  const [height, setHeight] = useState(0)
+  return (
+    <>
+      {narrow && <div ref={room} aria-hidden className="shrink-0" style={{ height }} />}
+      {createPortal(
+        <NoticeStackView route={route} narrow={narrow} anchor={narrow ? room : null} onHeight={setHeight} />,
+        document.body,
+      )}
     </>
   )
 }
