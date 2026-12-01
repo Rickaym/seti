@@ -103,7 +103,11 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
               }}
               onOpen={() => {
                 drop(entry.key)
-                navigate('agents', entry.item.taskId)
+                if (entry.item.notice.kind === 'share') {
+                  navigate('settings', 'sharing')
+                } else {
+                  navigate('agents', entry.item.taskId)
+                }
               }}
               onDismiss={() => {
                 dismiss(entry.key)

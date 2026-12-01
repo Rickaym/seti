@@ -23,6 +23,7 @@ const SUMMARY_MAX = 80
 export const permissionCardKey = (id: string) => `permission:${id}`
 export const changeCardKey = (id: string) => `change:${id}`
 export const questionCardKey = (id: string) => `question:${id}`
+const shareCardKey = (id: string) => `share:${id}`
 
 /** Notifications this browser dismissed and request cards it showed in view, kept for good. */
 export const noticeDismissals = createDismissals('seti.requests.dismissed')
@@ -35,7 +36,7 @@ function questionGroups(questions: readonly Question[]): Question[][] {
   return [...groups.values()].map((group) => group.toSorted((a, b) => a.position - b.position))
 }
 
-/** Every request that holds an agent, one notification per tool call, change or question call. */
+/** One notification per tool call, access change, question call and held share. */
 export function noticeItems(pending: PendingRequests): NoticeItem[] {
   const permissions = pending.permissions.map((request) => ({
     key: permissionCardKey(request.id),
@@ -67,14 +68,22 @@ export function noticeItems(pending: PendingRequests): NoticeItem[] {
           },
         ],
   )
-  return [...permissions, ...changes, ...questions]
+  const shares = pending.shares.map((share) => ({
+    key: `${shareCardKey(share.id)}:${share.held.at}`,
+    taskId: share.task_id,
+    agent: share.task_title,
+    at: share.held.at,
+    notice: { kind: 'share' as const, share },
+    cards: [shareCardKey(share.id)],
+  }))
+  return [...permissions, ...changes, ...questions, ...shares]
 }
 
 export interface NoticeFilter {
   /** Requests older than this were there before this browser watched, and stay in Needs you. */
   since: string
   dismissed: ReadonlySet<string>
-  /** Agents on screen now, whose own cards show their requests. */
+  /** Agents on screen now, whose own cards show their requests; a held share has no such card. */
   shown: ReadonlySet<string>
   /** Whether this device hears about the agent: its workspace, and notifications not muted. */
   hears: (taskId: string) => boolean
@@ -87,7 +96,7 @@ export function wantedNotices(items: readonly NoticeItem[], filter: NoticeFilter
     .filter(
       (item) =>
         Date.parse(item.at) > since &&
-        !filter.shown.has(item.taskId) &&
+        (item.notice.kind === 'share' || !filter.shown.has(item.taskId)) &&
         !filter.dismissed.has(item.key) &&
         !item.cards.some((card) => filter.dismissed.has(card)) &&
         filter.hears(item.taskId),
@@ -125,5 +134,7 @@ export function noticeText(notice: RequestNotice): string {
     }
     case 'change':
       return changeTitle(notice.request)
+    case 'share':
+      return `${notice.share.name} changed and was not published: ${notice.share.held.reason}`
   }
 }

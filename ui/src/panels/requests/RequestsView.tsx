@@ -15,6 +15,7 @@ const unanswered = (requests: PendingRequests, gone: ReadonlySet<string>): Pendi
   access: requests.access.filter((request) => !gone.has(request.id)),
   permissions: requests.permissions.filter((request) => !gone.has(request.id)),
   notes: requests.notes.filter((note) => !gone.has(note.id)),
+  shares: requests.shares,
 })
 
 /** Calls `onEmpty` once the requests that showed are all settled, however that happened. */

@@ -7,12 +7,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from './access.js'
 import { createApp } from './app.js'
 import { SETI_HOME, type PublicAccess } from './config.js'
-import { now, tasks } from './db.js'
+import { sql, tasks } from './db.js'
 import { parseSharePath } from './share-path.js'
 import { SHARE_FRAME_POLICY, RENDER_PERMISSIONS, SHARE_PAGE_CDNS } from './share-render.js'
-import { setShareRender } from './shares.js'
 import { auditEvents } from './store/audit.js'
-import { shareRows } from './store/shares.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
@@ -79,7 +77,8 @@ async function share(file: string, extra: Record<string, unknown> = {}): Promise
   return link
 }
 
-const setRender = async (id: string, render: boolean) => api(USER, 'PUT', `/shares/${id}/render`, { render })
+/** Sets the column a link made before Render was removed may still hold off. */
+const storedRender = async (id: string, render: boolean) => sql`UPDATE share SET render = ${render} WHERE id = ${id}`
 
 /** Every header but the date, which moves between two requests. */
 const headersOf = (res: Response) => [...res.headers.entries()].filter(([name]) => name !== 'date')
@@ -124,16 +123,16 @@ async function expectCodeView(token: string): Promise<{ body: string; headers: [
 }
 
 describe('a share that does not render', () => {
-  it('shows an HTML file as code when the user turns Render off, the same page as its code view', async () => {
-    const link = await share('still.html', { render: false })
-    expect(link.share.render).toBe(false)
+  it('keeps showing as code an HTML link made with Render off, the same page as its code view', async () => {
+    const link = await share('still.html')
     const token = tokenOf(link)
+    await storedRender(link.share.id, false)
     const before = await expectCodeView(token)
-    await data(await setRender(link.share.id, true))
+    await storedRender(link.share.id, true)
     const during = await publicGet(`/share/${token}/code`)
     expect(await during.text()).toBe(before.body)
     expect(headersOf(during)).toEqual(before.headers)
-    await data(await setRender(link.share.id, false))
+    await storedRender(link.share.id, false)
     expect(await expectCodeView(token)).toEqual(before)
   })
 
@@ -147,7 +146,7 @@ describe('a share that does not render', () => {
         'content-security-policy',
         expect.stringMatching(/^sandbox allow-downloads; default-src 'none'; /),
       ])
-      expect(await shareRows.setRender(link.share.id, true, now())).toBe(true)
+      await storedRender(link.share.id, true)
       expect(await expectCodeView(token), file).toEqual(before)
     }
   })
@@ -245,51 +244,29 @@ describe('a rendered share', () => {
   })
 })
 
-describe('who sets Render', () => {
-  it('refuses a file that is not HTML, on creation and later', async () => {
-    const refused = await api(USER, 'POST', `/tasks/${TASK}/shares`, { root: 'cwd', path: 'plain.txt', render: true })
+describe('Render is no setting', () => {
+  it('refuses a render field on creation and has no route to change it', async () => {
+    const refused = await api(USER, 'POST', `/tasks/${TASK}/shares`, { root: 'cwd', path: 'code.html', render: false })
     expect(refused.status).toBe(400)
-    expect(await detailOf(refused)).toBe('plain.txt is not an HTML file; only an HTML file renders as a page')
-    const link = linkOf('plain.txt')
-    expect((await setRender(link.share.id, true)).status).toBe(400)
+    const id = linkOf('page.html').share.id
+    expect((await api(USER, 'PUT', `/shares/${id}/render`, { render: false })).status).toBe(404)
   })
 
-  it('refuses mods, through the API and the service alike', async () => {
+  it('refuses mods, the EA and agents a new link', async () => {
+    const create = { root: 'cwd', path: 'page.html' }
     const mod = { id: 'sample', grants: [] }
-    const viaApi = await asMod(mod, async () => api(LOOPBACK, 'PUT', '/shares/x/render', { render: false }))
-    expect(viaApi.status).toBe(403)
-    const create = { root: 'cwd', path: 'page.html' }
     expect((await asMod(mod, async () => api(LOOPBACK, 'POST', `/tasks/${TASK}/shares`, create))).status).toBe(403)
-    await expect(asMod(mod, async () => setShareRender('x', true))).rejects.toThrow(
-      'Mods cannot share files outside Seti',
-    )
-  })
-
-  it('refuses the EA and agents, through the API and the service alike', async () => {
     const what = 'The EA cannot share files outside Seti; the user does that in Seti'
-    const create = { root: 'cwd', path: 'page.html' }
     expect(await detailOf(await api(EA, 'POST', `/tasks/${TASK}/shares`, create))).toBe(what)
-    expect(await detailOf(await api(EA, 'PUT', '/shares/x/render', { render: true }))).toBe(what)
     const agent = { id: TASK, title: 'Page publisher', seti_control: 'full' as const }
-    const viaApi = await asAgent(agent, async () => api(LOOPBACK, 'PUT', '/shares/x/render', { render: true }))
+    const viaApi = await asAgent(agent, async () => api(LOOPBACK, 'POST', `/tasks/${TASK}/shares`, create))
     expect(viaApi.status).toBe(403)
-    await expect(asAgent(agent, async () => setShareRender('x', true))).rejects.toThrow(
-      'Agents cannot share files outside Seti',
-    )
   })
 
-  it('audits whether a new link renders, and each change of Render', async () => {
+  it('audits that a new HTML link renders and follows its file', async () => {
     await share('fresh.html')
-    const created = await auditEvents.latest('task.file_shared')
-    expect(created?.detail).toMatchObject({ render: true, path: 'fresh.html' })
-    await share('code.html', { render: false })
-    expect((await auditEvents.latest('task.file_shared'))?.detail).toMatchObject({ render: false })
-    const id = linkOf('still.html').share.id
-    await data(await setRender(id, true))
-    expect(await auditEvents.latest('task.share_render')).toMatchObject({
-      subject_id: TASK,
-      summary: 'Turned on rendering of still.html of task "Page publisher"',
-      detail: { render: true, path: 'still.html' },
-    })
+    expect((await auditEvents.latest('task.file_shared'))?.detail).toMatchObject({ render: true, path: 'fresh.html' })
+    await share('code.html')
+    expect((await auditEvents.latest('task.file_shared'))?.detail).toMatchObject({ render: true, follow: true })
   })
 })

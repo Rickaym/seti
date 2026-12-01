@@ -233,29 +233,36 @@ and each install, failure and removal is in the audit log with the version and c
 
 ## HTML share links
 
-A share link to an HTML file renders the file as a page, in an isolated frame, so charts and
-interactive pages work. Render is on by default for every HTML file; turn it off in the share
-dialog to show the file as code instead. Only you can share a file or change Render: the EA,
-agents, mods and paired devices are refused. Every other file's share page is unchanged, and a
-file that is not HTML never renders.
+A share link to an HTML file always renders the file as a page, in a sandboxed frame, so charts
+and interactive pages work. There is no switch to turn this off: the frame's sandbox is the
+protection, and the bar around the frame has a View code link to the script-free page for anyone
+who wants the source. Only you can share a file: the EA, agents, mods and paired devices are
+refused. A file that is not HTML never renders. A link made before this behaviour with rendering
+turned off keeps showing its file as code; to render it, revoke the link and share the file again.
 
 What the visitor's browser gets: a page from Seti with no script (a bar with the file's name, a
-View code link and Download) around a sandboxed frame that holds the copy. The frame has an
-opaque origin, so it has no cookies, no storage that outlives the page and no access to Seti or to
-the bar around it. Its policy refuses every fetch, socket, beacon, form, popup, download, worker,
-plugin and frame, and the bar's policy refuses any navigation of the frame other than to itself.
-The copy is only served to a frame; opened as a tab its address gives the same 404 as a wrong
-link. View code always shows the script-free page.
+View code link and Download) around a frame that holds the file. The copy is only served to a
+frame; opened as a tab its address gives the same 404 as a wrong link.
+
+What the frame's sandbox allows: the page's own scripts, inline and evaluated, and WebAssembly;
+scripts, styles and fonts from three CDN paths (`SHARE_PAGE_CDNS` in `server/src/share-render.ts`):
+`cdnjs.cloudflare.com/ajax/libs/`, `cdn.jsdelivr.net/npm/` and `unpkg.com/`; and images, media and
+fonts from `data:` and `blob:` addresses. Storage APIs work in memory for the life of the page.
+
+What it denies: the frame has an opaque origin, so it has no cookies, no storage that outlives the
+page and no access to Seti or to the bar around it. Its policy refuses every fetch, XHR, socket,
+event stream, beacon, form, popup, modal dialog, download, worker, plugin, nested frame and image
+from the web, and the bar's policy refuses any navigation of the frame other than to itself. Its
+permissions policy turns off the camera, microphone, location, clipboard, fullscreen, payments,
+USB, serial, Bluetooth, passkeys and every other powerful feature (`RENDER_PERMISSIONS`).
 
 What a rendered page can still do:
 
 - Reach the internet through WebRTC. No browser lets a page policy block it, so a rendered page
-  can send what it holds, and what a visitor types into it, to a host it names. Turn Render off
-  for a page you would not publish as a page.
-- Load scripts, styles and fonts from three CDN paths (`SHARE_PAGE_CDNS` in
-  `server/src/share-render.ts`): `cdnjs.cloudflare.com/ajax/libs/`, `cdn.jsdelivr.net/npm/` and
-  `unpkg.com/`. Each CDN sees the visitor's address when the page loads from it; what it serves
-  runs in the same isolated frame. Images from the web stay blocked.
+  can send what it holds, and what a visitor types into it, to a host it names. Do not share an
+  HTML file whose content you would not publish as a page.
+- Make each CDN see the visitor's address when the page loads from it; what a CDN serves runs in
+  the same isolated frame.
 - Use the visitor's CPU and memory while open, like any web page.
 
 What a reverse proxy in front must keep: the `Content-Security-Policy`, `Permissions-Policy` and
@@ -269,6 +276,28 @@ Gemini CLI comes the same way, from the tarball pinned in `server/src/runtimes/g
 Seti checks the tarball's sha512 and then one sha256 over every file of its `bundle` folder, and
 refuses a bundle holding a link or any other kind of entry. The bundle lives in
 `~/.seti/gemini/<version>/`, its files read-only, and turning Gemini off removes it.
+
+## Links that follow their files
+
+A new share link follows its file: when the file changes, Seti snapshots it again with the same
+path checks, deny list, size limit and secret scan as at creation, and a change that passes all of
+them replaces what the link serves with no new act by you. That includes changes an agent makes,
+so an agent that can write a shared file can publish anything the scan does not flag, for as long
+as the link is open.
+
+What stops secrets: the secret scan runs on every version. A version with findings, over the size
+limit, deleted, moved outside the agent's folders, turned into a link to another file or changed
+to another type is held: the link keeps serving the last clean version, the audit log records
+`task.share_refresh_held` with the reason and the finding lines (never the content), and the share
+dialog, Settings, Sharing and a notification show it. Only you can publish a held version with its
+findings, by Publish this version, which names the exact version you reviewed; if the file changed
+again, Seti checks the new version and asks you again. The EA and agents can neither publish nor
+change Follow file. Seti stores no copy of a held version.
+
+The secret scan finds credentials with known shapes, not every private fact. Turn Follow file off
+(a frozen copy, which changes only when you press Update) for a file an agent keeps writing to
+with data you would not publish, such as a log, a scratch file or anything that may come to hold
+customer data, personal data or internal URLs. Revoke a link you no longer need.
 
 ## Gemini agents
 
@@ -459,8 +488,9 @@ events themselves.
 - With Scripts on, an agent's HTML preview can still reach a STUN or TURN server the page names
   through WebRTC, which no page policy blocks yet. Scripts start off for each file.
 - A rendered HTML share's page can reach the internet through WebRTC, and the CDNs it loads from
-  see visitors' addresses (HTML share links above). Render is on for each HTML file unless you
-  turn it off.
+  see visitors' addresses (HTML share links above). Every new HTML link renders.
+- A link with Follow file on publishes each change of its file that passes the secret scan,
+  without a new act by you, including changes an agent makes (Links that follow their files).
 - A share link's preview card that a chat app already fetched stays in that app's cache after the
   share is revoked or expires. Share views are counted with Cloudflare's country header and a
   clipped user agent.

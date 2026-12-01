@@ -5,6 +5,7 @@ import {
   QUESTION_KINDS,
   type ChangeKind,
   type DigestedRequest,
+  type HeldShare,
   type KnowledgeNote,
   type ListedChange,
   type PendingRequests,
@@ -56,6 +57,15 @@ const change = (id: string, taskId: string, kind: ChangeKind) =>
 const note = (id: string, taskId: string | null) =>
   ({ id, proposer: 'agent', proposer_task_id: taskId, proposer_title: null, created_at: at(4) }) as KnowledgeNote
 
+const held = (id: string, taskId: string): HeldShare => ({
+  id,
+  task_id: taskId,
+  task_title: taskId,
+  path: 'report.md',
+  name: 'report.md',
+  held: { reason: 'report.md does not exist', sha256: null, findings: [], at: at(5) },
+})
+
 /** Every kind and origin of request one agent can raise, then the same set for another agent. */
 function raisedBy(taskId: string): PendingRequests {
   const tag = (name: string) => `${taskId}-${name}`
@@ -73,6 +83,7 @@ function raisedBy(taskId: string): PendingRequests {
     ],
     access: CHANGE_KINDS.map((kind) => change(tag(`c-${kind}`), taskId, kind)),
     notes: [note(tag('n'), taskId)],
+    shares: [held(tag('s'), taskId)],
   }
 }
 
@@ -84,6 +95,7 @@ const pending: PendingRequests = (() => {
     permissions: [...theirs.permissions, ...mine.permissions],
     access: [...mine.access, ...theirs.access],
     notes: [...theirs.notes, note('ea-note', null), ...mine.notes],
+    shares: [...theirs.shares, ...mine.shares],
   }
 })()
 
@@ -116,6 +128,10 @@ describe("an agent's requests in its chat", () => {
     const chat = agentRequests(pending, VIEWED)
     expect(ids(chat)).toEqual(ids(pageGroup(pending) as PendingRequests))
     expect(ids(chat)).toEqual(ids(raisedBy(VIEWED)))
+  })
+
+  it("keeps only the agent's own held shares", () => {
+    expect(agentRequests(pending, VIEWED).shares.map(({ id }) => id)).toEqual([`${VIEWED}-s`])
   })
 
   it("stays whole while another workspace is open, though the page's scope drops the agent", () => {
