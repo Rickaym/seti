@@ -7,6 +7,7 @@ import { isOutward } from '../outward.js'
 import { runTurn, sessionState } from '../runner.js'
 import { TASK_ID_ENV } from '../session-options.js'
 import { waitIdle } from '../wait-idle.js'
+import { toolsFor } from './levels.js'
 import { SELF_TOOLS } from './self.js'
 import { callSetiTool } from './server.js'
 
@@ -101,14 +102,26 @@ describe('set_status', () => {
     expect(await tasks.get(caller.id)).toMatchObject({ status_line: null, status_line_at: null })
   })
 
-  it('refuses a status longer than 60 characters', async () => {
+  it('keeps the first 60 characters of a longer status and says what it shows', async () => {
     const caller = await newTask()
-    await call(caller, { text: 'running e2e' })
-    const result = await call(caller, { text: 'x'.repeat(61) })
-    expect(result.isError).toBe(true)
-    expect(result.text).toContain('60')
-    expect(await line(caller.id)).toBe('running e2e')
-    expect((await call(caller, { text: 'y'.repeat(60) })).isError).toBe(false)
+    const long = `${'waiting on CI for the release branch '.repeat(2)}and e2e`
+    const result = await call(caller, { text: long })
+    expect(result.isError).toBe(false)
+    const shown = long.slice(0, 60).trimEnd()
+    expect(await line(caller.id)).toBe(shown)
+    expect(result.text).toContain(`Your status reads: ${shown}`)
+    await call(caller, { text: 'y'.repeat(60) })
+    expect(await line(caller.id)).toBe('y'.repeat(60))
+  })
+
+  it('is in the prompt at every level with the other tools agents call most', () => {
+    const always = ['set_status', 'link_pr', 'post_team_chat', 'send_file', 'request_change']
+    for (const level of ['off', 'self', 'full'] as const) {
+      const loaded = toolsFor(level).filter((entry) => entry.alwaysLoad === true)
+      const offered = always.filter((name) => toolsFor(level).some((entry) => entry.name === name))
+      expect(new Set(loaded.map((entry) => entry.name))).toEqual(new Set(offered))
+    }
+    expect(toolsFor('full').filter((entry) => entry.alwaysLoad === true)).toHaveLength(always.length)
   })
 
   it('sets only the calling agent status, whatever other agent the call names', async () => {

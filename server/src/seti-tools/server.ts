@@ -64,6 +64,7 @@ function setiMcpServer(task: Task): readonly HostTool[] {
     name: entry.name,
     description: entry.description,
     input: entry.input,
+    ...(entry.alwaysLoad === true ? { alwaysLoad: true } : {}),
     call: async (args, signal) => callSetiTool(entry, task.id, args, signal),
   }))
 }

@@ -17,6 +17,7 @@ registerSessionMcpServers((task) => ({
       name: 'echo',
       description: 'Says the text back, with the agent it ran as',
       input: { text: z.string().describe('What to say'), times: z.int().min(1).default(1) },
+      alwaysLoad: true,
       call: async (args) => {
         const { text, times } = z.object({ text: z.string(), times: z.int() }).parse(args)
         return Promise.resolve({ content: [{ type: 'text', text: `${task.id}: ${text.repeat(times)}` }] })
@@ -46,6 +47,7 @@ describe('tools Seti serves a session', () => {
     const client = await clientOf(host.toolServers.probe)
     const { tools } = await client.listTools()
     expect(tools.map((entry) => entry.name)).toEqual(['echo'])
+    expect(tools[0]?._meta).toEqual({ 'anthropic/alwaysLoad': true })
     expect(tools[0]?.inputSchema).toMatchObject({
       type: 'object',
       properties: { text: { type: 'string', description: 'What to say' } },

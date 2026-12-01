@@ -76,6 +76,7 @@ const findInTeamChat = setiTool({
 
 const postTeamChat = setiTool({
   name: 'post_team_chat',
+  alwaysLoad: true,
   description:
     'Post to the group chat as yourself. It reaches every active agent that is not muted at its next step; an @handle reaches that agent at once, @all also starts idle agents, @active reaches every agent that worked today like an @handle, @ea the EA and @user the user. ' +
     'With to, the post is a direct message instead: it reaches only that agent, or ea, at its next step, and only you, they and the user see it. Answer a direct message with to set to its author, so the answer stays private.',
@@ -88,6 +89,7 @@ const postTeamChat = setiTool({
 
 const sendFile = setiTool({
   name: 'send_file',
+  alwaysLoad: true,
   description:
     "Hand files to another agent: Seti copies them into its workspace at inbox/<your handle>/ and posts one group chat message that @mentions it with each file's full path, which wakes it. " +
     'With to ea, the EA gets a direct message naming each file and reads it where it is; never key, credential or env files. ' +

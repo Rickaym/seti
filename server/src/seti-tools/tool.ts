@@ -15,6 +15,8 @@ interface ToolSpec<S extends z.ZodRawShape> {
   name: string
   description: string
   input: S
+  /** In every session's prompt rather than behind tool search, for tools agents call often. */
+  alwaysLoad?: boolean
   run: (args: z.output<z.ZodObject<S>>, ctx: ToolContext) => Promise<unknown>
 }
 
@@ -23,6 +25,7 @@ export interface SetiTool {
   name: string
   description: string
   input: z.ZodRawShape
+  alwaysLoad?: boolean
   call: (args: unknown, ctx: ToolContext) => Promise<unknown>
 }
 
@@ -32,6 +35,7 @@ export function setiTool<S extends z.ZodRawShape>(spec: ToolSpec<S>): SetiTool {
     name: spec.name,
     description: spec.description,
     input: spec.input,
+    ...(spec.alwaysLoad === true ? { alwaysLoad: true } : {}),
     call: async (args, ctx) => spec.run(schema.parse(args ?? {}), ctx),
   }
 }

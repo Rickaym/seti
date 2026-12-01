@@ -20,6 +20,7 @@ async function subagentOf(task: Task, ref: string) {
 
 const linkPr = setiTool({
   name: 'link_pr',
+  alwaysLoad: true,
   description:
     'Link a pull request to an agent, or to one of its subagents and the agent itself, so its CI, reviews and comments reach the agent as updates. Seti unlinks it once it merges or closes, after a last update saying so.',
   input: { task: taskRef, pr: prUrl.describe('The pull request URL.'), subagent: subagentRef },

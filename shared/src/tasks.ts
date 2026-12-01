@@ -112,9 +112,6 @@ const MAX_TASK_PRS = 50
 /** The longest live status an agent shows on its row. */
 export const STATUS_LINE_MAX = 60
 
-/** A short live status an agent sets on its own row, such as waiting on CI; empty clears it. */
-export const statusLineText = z.string().trim().max(STATUS_LINE_MAX)
-
 /** A new agent always works in a fresh folder of its own, so a request names no place. */
 export const createTaskInput = z.object({
   /** Left out, Seti's planner titles the agent from the prompt. */
