@@ -232,11 +232,12 @@ between two steps; an interrupt; a hook at subagent start.
   start, a role's model, a second opinion, a move (RT-15) or a default model on a model that is
   not offered, with a plain reason. A runtime with no proven model starts no agent; where the user
   turns it on and where it would be picked it says that no model has passed the checks yet and
-  that `pnpm prove --runtime <runtime>` records them, and its settings list each model it knows
-  with its standing and failed features. An agent already on a model no longer offered keeps
-  running on it and its settings say, without alarm, that the model is not offered for new
-  agents; a stored default model no longer offered falls back to the runtime's first offered
-  model, or none, audited once.
+  that `pnpm prove --runtime <runtime>` records them, or, where the user turns it on and every
+  model fails only the same one check, names that check. Its settings list each model it knows
+  with its standing and failed features, and rows for a model the runtime no longer lists are
+  ignored. An agent already on a model no longer offered keeps running on it and its settings
+  say, without alarm, that the model is not offered for new agents; a stored default model no
+  longer offered falls back to the runtime's first offered model, or none, audited once.
 
 ### 3.6 What an agent is given
 

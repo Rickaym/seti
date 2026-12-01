@@ -33,11 +33,14 @@ test('the start box lists only the models that passed the checks, and the API re
   }
 })
 
-test('a runtime with no proven model says so in Settings and cannot start an agent', async ({ page, request }) => {
+test('a runtime with no proven model says why in Settings and cannot start an agent', async ({ page, request }) => {
   await page.goto('/#settings/runtimes')
   const gemini = page.getByRole('main').getByRole('region', { name: 'Gemini' })
-  await expect(gemini.getByTestId('no-proven-model')).toHaveText(noProvenModel('gemini'))
-  await expect(gemini.getByTestId('proof-gemini-4-carbon')).toContainText('Not run')
+  await expect(gemini.getByTestId('no-proven-model')).toHaveText(
+    'No Gemini model is offered yet: asking you a question is the one check that fails, on every model.',
+  )
+  await expect(gemini.getByTestId('proof-gemini-4-carbon')).toContainText('1 failed')
+  await expect(gemini.getByTestId('proof-gemini-4-carbon')).toContainText('Failed: Question')
   const codex = page.getByRole('main').getByRole('region', { name: 'Codex' })
   await expect(codex.getByTestId('no-proven-model')).toHaveCount(0)
   await expect(codex.getByTestId('proof-gpt-5.5')).toContainText('Offered')

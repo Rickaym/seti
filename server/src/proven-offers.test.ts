@@ -2,6 +2,7 @@ import {
   CODEX_SETTINGS_DEFAULTS,
   GEMINI_SETTINGS_DEFAULTS,
   modelOffered,
+  noOfferReason,
   noProvenModel,
   passingRows,
   provenOffer,
@@ -83,6 +84,33 @@ describe('which models Seti offers', () => {
     })
     expect(proof.claude.find((each) => each.model === 'sonnet')?.proven).toBe(false)
   })
+
+  it('ignores rows for a model Seti no longer lists', () => {
+    const dropped = 'gemini-3.1-pro-preview'
+    const rows = ROWS.rows
+    ROWS.rows = [...rows, ...passingRows('gemini', dropped)]
+    try {
+      expect(runtimeProof().gemini.map((each) => each.model)).not.toContain(dropped)
+      expect(everyOffer().find((offer) => offer.runtime === 'gemini')?.models).toEqual([])
+      expect(refusal({ model: dropped })).toContain(`No runtime offers ${dropped}`)
+    } finally {
+      ROWS.rows = rows
+    }
+  })
+
+  it('names the one check every model fails, and otherwise that none passed', () => {
+    const question = (model: string) => ({ model, proven: false, failed: ['question' as const] })
+    expect(noOfferReason('gemini', [question('a'), question('b')])).toBe(
+      'No Gemini model is offered yet: asking you a question is the one check that fails, on every model.',
+    )
+    expect(noOfferReason('gemini', [question('a'), { model: 'b', proven: false, failed: [] }])).toBe(
+      noProvenModel('gemini'),
+    )
+    expect(noOfferReason('gemini', [question('a'), { model: 'b', proven: false, failed: ['question', 'deny'] }])).toBe(
+      noProvenModel('gemini'),
+    )
+    expect(noOfferReason('gemini', [])).toBe(noProvenModel('gemini'))
+  })
 })
 
 describe('starting or moving to a model', () => {
@@ -131,5 +159,13 @@ describe('the default models', () => {
     expect(recorded?.detail).toMatchObject({ from: 'gemini-4-carbon', to: null })
     await settleDefaultModels()
     expect((await auditEvents.latest('system.runtime_changed'))?.id).toBe(recorded?.id)
+  })
+
+  it('falls back from a stored default on a model Seti no longer lists', async () => {
+    await geminiSettings.set({ ...GEMINI_SETTINGS_DEFAULTS, default_model: 'gemini-3.1-pro-preview' })
+    await settleDefaultModels()
+    expect((await geminiSettings.get()).default_model).toBeNull()
+    const recorded = await auditEvents.latest('system.runtime_changed')
+    expect(recorded?.detail).toMatchObject({ from: 'gemini-3.1-pro-preview', to: null })
   })
 })

@@ -37,6 +37,23 @@ export const PROOF_FEATURE_NAMES: Record<ProofFeature, string> = {
   usage: 'Usage',
 }
 
+/** Each feature as a sentence names it, where Settings says which one check keeps models back. */
+export const PROOF_FEATURE_PHRASES: Record<ProofFeature, string> = {
+  chat: 'chatting',
+  edit: 'editing a file',
+  allow: 'allowing a held call',
+  deny: 'denying a held call',
+  no_ask: 'running a call without asking',
+  question: 'asking you a question',
+  seti_tool: "using Seti's tools",
+  connection: 'using a connection',
+  stop_resume: 'stopping and resuming',
+  update: 'taking a message mid-turn',
+  restart: 'restarting its session',
+  continue_on: "continuing another agent's work",
+  usage: 'recording its usage',
+}
+
 /** `na` marks a feature the runtime does not have, or Continue on with no second runtime set up. */
 const PROOF_OUTCOMES = ['pass', 'fail', 'skip', 'na'] as const
 export type ProofOutcome = (typeof PROOF_OUTCOMES)[number]
@@ -76,6 +93,16 @@ export function modelProof(
     proven: PROOF_FEATURES.every((feature) => ['pass', 'na'].includes(outcome(feature) ?? 'skip')),
     failed: PROOF_FEATURES.filter((feature) => outcome(feature) === 'fail'),
   }
+}
+
+/** The one feature every model fails while none is proven and none failed anything else. */
+export function sharedFailure(standings: readonly ModelStanding[]): ProofFeature | null {
+  const [feature] = standings[0]?.failed ?? []
+  if (feature === undefined) {
+    return null
+  }
+  const fitsAll = standings.every((each) => !each.proven && each.failed.length === 1 && each.failed.includes(feature))
+  return fitsAll ? feature : null
 }
 
 /** Whether Seti offers a model for new agents: only once the proof shows it working (RT-16). */

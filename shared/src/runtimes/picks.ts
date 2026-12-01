@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { modelOffered, type ProofRow } from './proof.js'
+import { modelOffered, PROOF_FEATURE_PHRASES, sharedFailure, type ModelStanding, type ProofRow } from './proof.js'
 import { CODEX_EFFORTS, CODEX_MODELS, GEMINI_MODELS } from './settings.js'
 import { STORED_RUNTIMES, type StoredRuntime } from './stored.js'
 
@@ -94,6 +94,14 @@ export const provenOffer = (offer: RuntimeOffer, rows: readonly ProofRow[]): Run
 /** What Seti says where a runtime with no proven model would be turned on or picked. */
 export const noProvenModel = (runtime: StoredRuntime): string =>
   `No ${RUNTIME_NAMES[runtime]} model has passed Seti's checks yet; pnpm prove --runtime ${runtime} records it.`
+
+/** Why a runtime offers no model: the one check every model fails, or that none passed yet. */
+export function noOfferReason(runtime: StoredRuntime, standings: readonly ModelStanding[]): string {
+  const feature = sharedFailure(standings)
+  return feature === null
+    ? noProvenModel(runtime)
+    : `No ${RUNTIME_NAMES[runtime]} model is offered yet: ${PROOF_FEATURE_PHRASES[feature]} is the one check that fails, on every model.`
+}
 
 /** The runtimes that offer a model, in the order they are offered. */
 export const runtimesOfModel = (model: string, offers: readonly RuntimeOffer[]): StoredRuntime[] =>

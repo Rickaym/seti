@@ -5,7 +5,9 @@ feature below through Seti (RT-16 in [the protocol](protocol.md#35-runtime)). Th
 `shared/src/runtimes/proof.json`, one row per runtime, model and feature, and every list, picker,
 default and start check reads them through one function. A runtime with no proven model starts no
 agent, and its card in Settings, Runtimes lists each model it knows with its standing and failed
-features. An agent already on a model that is no longer offered keeps running on it. CI proves
+features; where every model fails only the same one check, the card names that check. Rows for a
+model the runtime no longer lists are ignored. An agent already on a model that is no longer
+offered keeps running on it. CI proves
 each runtime only against scripted models; this proof needs real sign-ins, so it runs by hand with
 `pnpm prove` and never in CI.
 
@@ -30,6 +32,9 @@ protocol says a runtime lacks the feature, and for `continue_on` while one runti
 | `restart`     | A restart of the agent's session: the next turn carries on the conversation on the model it started with (RT-10)                                             | yes              | yes                             | yes                           |
 | `continue_on` | An agent on another runtime continues on this model with Continue on and answers from its brief (RT-15)                                                      | yes              | yes                             | yes                           |
 | `usage`       | The turns' tokens and cost are recorded on the agent                                                                                                         | yes              | yes                             | yes                           |
+
+Gemini CLI offers no question tool over ACP, so every Gemini model fails `question` and Seti
+offers none yet. The feature stays required for every runtime.
 
 `continue_on` needs a second runtime that can start an agent; with only one set up, the row reads
 not applicable and does not keep the model from being offered. Seti offers no model change within
