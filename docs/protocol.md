@@ -1004,7 +1004,7 @@ interrupted only for that.
   as a call of its own.
   Why: agents wrapped most merges and pushes in substitutions, heredocs and loops, so the
   whole-line rule worded 13 of 83 merges and 1 of 28 pushes.
-- PERM-22: An MCP call that no entry of PERM-20 knows gets a generic `plain`: the tool's action
+- PERM-23: An MCP call that no entry of PERM-20 knows gets a generic `plain`: the tool's action
   in words without the server's own prefix and the server's display name ("Save issue in
   Linear"), a `note` with up to three telling arguments by key (title, name, subject, query, id,
   team, project, channel, recipient and the like, each on one short clean line) and the count of

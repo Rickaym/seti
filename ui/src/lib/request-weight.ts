@@ -37,7 +37,7 @@ const MODE_TOOLS = new Set(['ExitPlanMode', 'EnterPlanMode'])
  * Whether the plain words state the whole call and Seti found nothing that wants a careful read,
  * so the notification shows everything a review or Ask rule wants the user to see.
  */
-const wholeAndQuick = (plain: PermissionRequest['plain']) => plain?.quick === true
+const wholeAndQuick = (plain: PermissionRequest['plain']) => plain?.quick === true && plain.accounted
 
 /**
  * A request Seti put in plain words takes Yes and No when Seti found it quick, even a write

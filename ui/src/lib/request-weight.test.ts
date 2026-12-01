@@ -257,6 +257,13 @@ describe('a send or read Seti says in plain words', () => {
     })
   })
 
+  it('a review-held read in the generic form gets only Open, since its words are not whole', () => {
+    const generic = { ...words(true, false), accounted: false }
+    expect(quickAnswers(call({ tool_name: 'mcp__linear__list_issues', plain: generic, kind: 'review' }))).toEqual({
+      weight: 'serious',
+    })
+  })
+
   it('a review-held call without plain words gets only Open', () => {
     expect(quickAnswers(call({ tool_name: 'mcp__chat__send_message', kind: 'review' }))).toEqual({ weight: 'serious' })
   })
