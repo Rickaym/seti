@@ -16,7 +16,11 @@ test.afterEach(async ({ request }) => {
 
 /** Expects the banners to rest on the status bar, in the room the layout keeps for them. */
 async function expectOnStatusBar(page: Page): Promise<void> {
-  expect(Math.abs(await gapAbove(page, statusBar(page))), 'the banners rest on the status bar').toBeLessThanOrEqual(1)
+  await expect
+    .poll(async () => Math.abs(await gapAbove(page, statusBar(page))), {
+      message: 'the banners rest on the status bar',
+    })
+    .toBeLessThanOrEqual(1)
   await expectCoversNothing(page)
 }
 

@@ -17,13 +17,13 @@ function shown(el: Element): Edges[] {
 }
 
 /** Beside a mouse: low in the main area's bottom right corner, clear of composers and calls. */
-function cornerSpot(stack: HTMLElement, main: HTMLElement | null): Spot {
+function cornerSpot(stack: HTMLElement, main: HTMLElement | null, obstacles: Element[]): Spot {
   const area = main?.getBoundingClientRect() ?? { right: window.innerWidth, bottom: window.innerHeight }
   const edge = stackEdge({
     corner: { x: area.right, y: area.bottom },
     width: stack.offsetWidth,
     height: stack.offsetHeight,
-    obstacles: [...document.querySelectorAll(STACK_OBSTACLES)].flatMap(shown),
+    obstacles: obstacles.flatMap(shown),
   })
   return {
     bottom: Math.round(window.innerHeight - edge),
@@ -44,8 +44,29 @@ function under(point: { x: number; y: number } | null, box: Edges, down: number)
   return across && point.y >= top && point.y <= bottom
 }
 
+/** Calls `change` when the stack or an obstacle it was last given changes size. */
+function sizeWatch(stack: HTMLElement | null, change: () => void) {
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(change)
+  let watched: Element[] = []
+  if (stack !== null) {
+    observer?.observe(stack)
+  }
+  const watch = (obstacles: Element[]) => {
+    const same = obstacles.length === watched.length && obstacles.every((el, at) => el === watched[at])
+    if (observer === null || same) {
+      return
+    }
+    observer.disconnect()
+    for (const el of stack === null ? obstacles : [stack, ...obstacles]) {
+      observer.observe(el)
+    }
+    watched = obstacles
+  }
+  return { watch, stop: () => observer?.disconnect() }
+}
+
 /**
- * The stack's spot, rechecked while it shows, as drafts grow and as it resizes, and a count that
+ * The stack's spot, rechecked while it shows, as it or an obstacle resizes, and a count that
  * changes when a move carries the stack under or away from the mouse.
  */
 function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLElement | null> | null, narrow: boolean) {
@@ -62,7 +83,9 @@ function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLEle
       if (el === null) {
         return
       }
-      const next = narrow && room !== null ? roomSpot(room) : cornerSpot(el, room)
+      const obstacles = [...document.querySelectorAll(STACK_OBSTACLES)]
+      sizes.watch(obstacles)
+      const next = narrow && room !== null ? roomSpot(room) : cornerSpot(el, room, obstacles)
       const was = last.current
       if (was.bottom === next.bottom && was.right === next.right) {
         return
@@ -81,21 +104,16 @@ function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLEle
     const track = (event: globalThis.PointerEvent) => {
       pointer = event.pointerType === 'mouse' ? { x: event.clientX, y: event.clientY } : null
     }
+    const sizes = sizeWatch(stack.current, soon)
     look()
     const timer = window.setInterval(look, LOOK_MS)
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(soon)
-    if (stack.current !== null) {
-      observer?.observe(stack.current)
-    }
     window.addEventListener('resize', soon)
-    document.addEventListener('input', soon, true)
     document.addEventListener('pointermove', track, { capture: true, passive: true })
     return () => {
       window.clearInterval(timer)
       window.cancelAnimationFrame(frame)
-      observer?.disconnect()
+      sizes.stop()
       window.removeEventListener('resize', soon)
-      document.removeEventListener('input', soon, true)
       document.removeEventListener('pointermove', track, true)
     }
   }, [stack, anchor, narrow])

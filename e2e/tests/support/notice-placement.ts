@@ -31,24 +31,17 @@ export async function failureShows(page: Page, request: APIRequestContext): Prom
   return id
 }
 
-/** The gap from the stack's bottom edge to the top of `below`, once the stack stands still. */
+/** The gap from the stack's bottom edge to the top of `below`. */
 export async function gapAbove(page: Page, below: Locator): Promise<number> {
-  let gap = Number.NaN
-  await expect
-    .poll(async () => {
-      const [mine, under] = await Promise.all([boxOf(stack(page)), boxOf(below)])
-      const next = Math.round(under.y - (mine.y + mine.height))
-      const still = next === gap
-      gap = next
-      return still
-    })
-    .toBe(true)
-  return gap
+  const [mine, under] = await Promise.all([boxOf(stack(page)), boxOf(below)])
+  return Math.round(under.y - (mine.y + mine.height))
 }
 
-/** Expects the stack to sit the card gap above `below`, give or take a pixel or two. */
+/** Expects the stack to settle the card gap above `below`, give or take a pixel or two. */
 export async function expectSitsOn(page: Page, below: Locator): Promise<void> {
-  expect(Math.abs((await gapAbove(page, below)) - GAP), 'the stack sits the card gap above').toBeLessThanOrEqual(2)
+  await expect
+    .poll(async () => Math.abs((await gapAbove(page, below)) - GAP), { message: 'the stack sits the card gap above' })
+    .toBeLessThanOrEqual(2)
 }
 
 /** Whether two boxes share any area. */

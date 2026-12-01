@@ -91,6 +91,7 @@ test('during an EA call the stack sits just above the call controls', async ({ p
   await fakeEa(page)
   await page.goto('/#ea')
   agents = [await failureShows(page, request)]
+  await expectSitsOn(page, composer(page))
   await expectCoversNothing(page)
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'Call', exact: true }).click()
