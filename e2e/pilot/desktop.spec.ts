@@ -223,10 +223,19 @@ test('mic-switch: switch the microphone mid-call', async ({ stack }) => {
     window.location.hash = '#settings/ea'
   })
   const picker = call.page.getByRole('combobox', { name: 'Microphone' })
-  await expect.poll(async () => picker.locator('option').count()).toBeGreaterThan(2)
-  const options = await picker.locator('option').allTextContents()
+  const list = call.page.getByRole('listbox')
+  let options: string[] = []
+  await expect
+    .poll(async () => {
+      await picker.click()
+      options = await list.getByRole('option').allTextContents()
+      await call.page.keyboard.press('Escape')
+      return options.length
+    })
+    .toBeGreaterThan(2)
   const target = options.find((label) => label.includes('2')) ?? options.at(-1) ?? ''
-  await picker.selectOption({ label: target }, { timeout: 10_000 })
+  await picker.click()
+  await list.getByRole('option', { name: target, exact: true }).click({ timeout: 10_000 })
   const switched = timeline.mark('mic-switched', { to: target, options })
   await until(call, 60)
   const opens = timeline.page('mic-open')
