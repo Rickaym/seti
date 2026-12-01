@@ -93,7 +93,7 @@ const askQuestionTool = setiTool({
     'description, and multiSelect when more than one may apply; the user can always answer in their own ' +
     'words instead. The call waits until the user answers in Seti and returns each answer by its question.',
   input: askQuestionInput.shape,
-  run: async (args, ctx) => askThroughSeti(ctx.caller, askQuestionInput.parse(args), ctx.signal),
+  run: async (args, ctx) => askThroughSeti(ctx.caller, askQuestionInput.parse(args), ctx.signal, ctx.callId),
 })
 
 /** The tool every agent with Seti control gets for access only the user grants. */

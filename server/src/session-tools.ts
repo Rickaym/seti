@@ -1,10 +1,10 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { NodeAnswer, Task } from '@seti/shared'
+import type { NodeAnswer, NodeAsk, Task } from '@seti/shared'
 import { tasks } from './db.js'
 import { callHostServer, closeHostServers, isHostServer, openHostServers } from './host-relay.js'
 import { refusal } from './relay-gate.js'
-import { inProcessServer, type HostTool } from './runtimes/claude/tool-server.js'
+import { CALL_ID_META, inProcessServer, type HostTool } from './runtimes/claude/tool-server.js'
 import { forgetApproved, gateSessionCall, noteApproved } from './session-gate.js'
 
 /**
@@ -89,7 +89,7 @@ async function servedAgain(taskId: string): Promise<Map<string, Client> | undefi
  */
 export async function callSessionTool(
   taskId: string,
-  call: { server: string; tool: string; args: Record<string, unknown> },
+  call: NodeAsk<'tool.call'>,
   signal: AbortSignal,
 ): Promise<NodeAnswer<'tool.call'>> {
   if (!served.has(taskId)) {
@@ -108,5 +108,6 @@ export async function callSessionTool(
   }
   const options = { signal, timeout: CALL_TIMEOUT_MS }
   const args = verdict.input ?? call.args
-  return { result: await client.callTool({ name: call.tool, arguments: args }, undefined, options) }
+  const meta = call.call_id === undefined ? {} : { _meta: { [CALL_ID_META]: call.call_id } }
+  return { result: await client.callTool({ name: call.tool, arguments: args, ...meta }, undefined, options) }
 }

@@ -1,26 +1,26 @@
 import { expect, test } from './support/fixtures.js'
-import { expectFitsPhone } from './support/phone-layout.js'
+import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { requestsDrawer } from './support/questions.js'
+import { agentQuestions } from './support/questions.js'
 import { SHIP_QUESTION, setiAnswers, setiAsker } from './support/seti-questions.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 
-test("on a phone a question asked through ask_question shows its card in the agent's chat", async ({
-  page,
-  request,
-}) => {
-  const asker = await setiAsker(request, 'Phone chat card asker')
+test("on a phone a question from ask_question is answered in the agent's chat", async ({ page, request }) => {
+  const asker = await setiAsker(request, 'Phone chat form asker')
 
   await page.goto(`/#agents/${asker.id}`)
-  const card = page.getByRole('region', { name: 'Requests waiting' })
-  await expect(card).toContainText(SHIP_QUESTION)
-  await expectFitsPhone(page, 'question card in the chat')
-  await card.getByRole('button', { name: 'Answer' }).tap()
-  const drawer = requestsDrawer(page)
-  await drawer.getByRole('radio', { name: /^No/ }).tap()
-  await drawer.getByRole('button', { name: 'Submit' }).tap()
+  const form = agentQuestions(page, asker)
+  await expect(form).toContainText(SHIP_QUESTION)
+  await expectFitsPhone(page, 'question form in the chat')
+  const no = form.getByRole('radio', { name: /^No/ })
+  await expectTouchTarget(no)
+  await no.tap()
+  const submit = page.getByRole('button', { name: 'Submit', exact: true })
+  await expectTouchTarget(submit)
+  await submit.tap()
 
   await expect.poll(async () => setiAnswers(request, asker.id)).toEqual({ answers: { [SHIP_QUESTION]: 'No' } })
-  await expect(card).toHaveCount(0)
+  await expect(form).toHaveCount(0)
+  await expect(page.getByTestId('question-call')).toContainText('No')
 })

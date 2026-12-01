@@ -311,6 +311,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
             messages={stream.messages}
             shell={stream.shell}
             permissions={stream.permissions}
+            requestsOpen={requestsPane.open}
             compacting={compacting}
             draft={draft}
             onDraftChange={setDraft}

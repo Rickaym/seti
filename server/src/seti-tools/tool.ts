@@ -8,6 +8,8 @@ export interface ToolContext {
   caller: Task
   /** Aborts when Claude Code cancels the call or the session closes; tools that wait end then. */
   signal?: AbortSignal
+  /** The runtime's own id for this call, when it sends one, as its transcript shows the call. */
+  callId?: string
 }
 
 /** One seti tool: its name and description as the agent sees them, its input and what it does. */
