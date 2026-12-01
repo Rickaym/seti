@@ -113,7 +113,7 @@ test('an edited Slack send says, under its row, that the message was sent', asyn
     .getByRole('group', { name: 'Call fields' })
     .getByRole('textbox', { name: 'message' })
     .fill('Deploy is green')
-  await card.getByRole('button', { name: 'Allow', exact: true }).click()
+  await card.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(main.getByText(SLACK_POSTED, { exact: true })).toBeVisible()
   const mark = main.getByTestId('edited-mark')
   await expect(mark).toHaveText('You edited the message before it was sent.')
