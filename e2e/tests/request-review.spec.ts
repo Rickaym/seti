@@ -51,7 +51,7 @@ test('a reviewed send that notifies everyone, uploads, or goes somewhere unnamed
   for (const [tool, input] of [
     [SLACK_SEND, { channel_id: SLACK_CHANNEL, message: '<!here> deploy at 5' }],
     [SLACK_UPLOAD, { channel_id: SLACK_CHANNEL, file_id: 'F0E2EFILE02', title: 'p95.png' }],
-    [SLACK_SEND, { channel_id: 'C0E2ENEVERSEEN', message: 'Deploy done' }],
+    [SLACK_SEND, { channel_id: 'C0E2EUNSEEN9', message: 'Deploy done' }],
   ] as const) {
     const { task, card } = await askedFor(page, request, tool, { ...input })
     await expect(card.getByRole('button', { name: `Open: ${task.title}` })).toBeVisible()
