@@ -18,7 +18,7 @@ const PACE: BackfillPace = { rows: 500, pauseMs: 250 }
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Adds one stored row to the tally, as the live count would have when it was written. */
-export function countRow(tally: UsageTally, row: BackfillRow): void {
+function countRow(tally: UsageTally, row: BackfillRow): void {
   if (row.kind === 'sdk') {
     tally.events(row.created_at, storedRuntime(row.runtime ?? null), payloadEvents(row.payload, row.runtime ?? null))
   } else if (row.kind === 'prompt') {

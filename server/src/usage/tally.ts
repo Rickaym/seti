@@ -62,7 +62,7 @@ function skillOf(input: unknown): string | null {
 }
 
 /** The kind and name a call counts under; of its input only a skill's name is read. */
-export function callName(call: ToolCall): UsageName {
+function callName(call: ToolCall): UsageName {
   if (call.mcp !== undefined) {
     return fromMcp(call.mcp)
   }
