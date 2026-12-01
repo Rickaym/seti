@@ -1,0 +1,42 @@
+/** Characters that hide text or turn its direction: zero-width marks and bidirectional controls. */
+const HIDDEN = /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u061C\uFEFF\u00AD]/g
+/** Control characters other than tab and line breaks, and line separators a phone may not show. */
+const CONTROL = /(?![\t\n\r])\p{Cc}|[\u2028\u2029]/gu
+
+const MARKDOWN_LINK = /\[([^\]\n]{0,500})\]\(([^)\s]{1,2000})\)/g
+const SLACK_LINK = /<((?:https?|mailto):[^|>\s]+)(?:\|([^>\n]*))?>/g
+
+/** The most text a plain message keeps; the call as written holds all of it. */
+export const MESSAGE_CHARS = 5000
+
+/** Text with hidden characters removed, and whether it had any. */
+export function visible(text: string): { text: string; hid: boolean } {
+  const shown = text.replace(HIDDEN, '').replace(CONTROL, ' ')
+  return { text: shown, hid: shown !== text.replace(CONTROL, ' ') }
+}
+
+/** A name or label on one line: no hidden characters, no line breaks, at most `max` characters. */
+export function oneLineName(text: string, max = 80): string {
+  const line = visible(text).text.replace(/\s+/g, ' ').trim()
+  return line.length > max ? `${line.slice(0, max - 3)}...` : line
+}
+
+/** A link as its readers can check it: its label, then its real address unless the label is it. */
+function linkText(label: string | undefined, url: string): string {
+  const shown = (label ?? '').trim()
+  return shown === '' || shown === url ? url : `${shown} (${url})`
+}
+
+/** Links written in Slack's or Markdown's form, each followed by the address it really opens. */
+export const realLinks = (text: string): string =>
+  text
+    .replace(SLACK_LINK, (_whole, url: string, label: string | undefined) => linkText(label, url))
+    .replace(MARKDOWN_LINK, (_whole, label: string, url: string) => linkText(label, url))
+
+/** A message as a request shows it: real link addresses, nothing hidden, cut to a sane length. */
+export function shownMessage(text: string): { text: string; hid: boolean; cut: boolean } {
+  const { text: shown, hid } = visible(realLinks(text))
+  const trimmed = shown.trim()
+  const cut = trimmed.length > MESSAGE_CHARS
+  return { text: cut ? `${trimmed.slice(0, MESSAGE_CHARS - 3)}...` : trimmed, hid, cut }
+}

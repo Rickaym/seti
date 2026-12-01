@@ -24,6 +24,10 @@ export interface RequestPlain {
   warn: boolean
   /** Whether a notification may answer it with Yes and No. */
   quick: boolean
+  /** The message a send carries, as its readers will see it, with each link's real address. */
+  message: string | null
+  /** Whether allowing it sends something to people, so Allow reads Send. */
+  sends: boolean
 }
 
 const plainActionSchema = z.object({
@@ -37,6 +41,8 @@ export const requestPlainSchema = z.object({
   note: orDefault('note', z.string().nullable(), null),
   warn: orDefault('warn', z.boolean(), false),
   quick: orDefault('quick', z.boolean(), false),
+  message: orDefault('message', z.string().nullable(), null),
+  sends: orDefault('sends', z.boolean(), false),
 }) satisfies ResponseSchema<RequestPlain>
 
 /** One action as a line: its text, then GitHub's title or the agent's quoted one. */
@@ -56,6 +62,10 @@ export function plainAsk(plain: RequestPlain): string {
   return lines.join(', then ')
 }
 
-/** The answers a request with plain words offers: Yes and No for Allow once and Deny. */
-export const answerWords = (plain: RequestPlain | null) =>
-  plain === null ? { allow: 'Allow', deny: 'Deny' } : { allow: 'Yes', deny: 'No' }
+/** The answers a request with plain words offers: Yes or Send, and No, for Allow once and Deny. */
+export function answerWords(plain: RequestPlain | null) {
+  if (plain === null) {
+    return { allow: 'Allow', deny: 'Deny' }
+  }
+  return { allow: plain.sends ? 'Send' : 'Yes', deny: 'No' }
+}

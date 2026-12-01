@@ -1,5 +1,6 @@
 import { idsIn, slackSendTarget, type PermissionRequest } from '@seti/shared'
 import { announce, waitingInput } from '../permission-requests.js'
+import { plainCall } from '../request-plain-call.js'
 import { summarize } from '../request-text.js'
 import { permissionRequests } from '../store/permissions.js'
 import { slackNames, type SlackName } from '../store/slack-names.js'
@@ -30,7 +31,7 @@ function inputOf(request: PermissionRequest): Record<string, unknown> {
   }
 }
 
-/** Rewrites the summary of each pending Slack send to or mentioning these ids; tells its views. */
+/** Rewrites the summary and plain words of each pending send to or mentioning these ids. */
 async function renamePendingSends(ids: ReadonlySet<string>): Promise<void> {
   for (const request of await permissionRequests.allPending()) {
     const input = inputOf(request)
@@ -39,8 +40,10 @@ async function renamePendingSends(ids: ReadonlySet<string>): Promise<void> {
       continue
     }
     const renamed = await permissionRequests.resummarize(request.id, await summarize(request.tool_name, input))
-    if (renamed !== undefined) {
-      await announce(renamed)
+    const plain = renamed === undefined ? null : await plainCall(request.task_id, request.tool_name, input)
+    const shown = plain === null ? renamed : await permissionRequests.setPlain(request.id, plain)
+    if (shown !== undefined) {
+      await announce(shown)
     }
   }
 }

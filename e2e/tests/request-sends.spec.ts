@@ -1,0 +1,77 @@
+import { SLACK_CHANNEL } from './support/fake-permission.js'
+import { expect, test } from './support/fixtures.js'
+import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import {
+  archiveSenders,
+  askedFor,
+  deploySend,
+  sendCard,
+  SLACK_SEND,
+  SLACK_UPLOAD,
+  WHATSAPP_CHATS,
+} from './support/request-sends.js'
+
+test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
+
+test.afterEach(async ({ request }) => {
+  await archiveSenders(request)
+})
+
+test('a Slack send says where it goes and quotes its message, with Send and No and the call under Details', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/#settings')
+  const { task, card } = await askedFor(page, request, SLACK_SEND, deploySend)
+  await expect(card).toContainText('Send to #deploys')
+  await expect(card).not.toContainText('slack_send_message')
+  const message = card.getByTestId('plain-message')
+  await expect(message).toContainText('Deploy 482 is live on staging.')
+  await card.getByRole('button', { name: 'More' }).click()
+  await expect(message).toContainText('release notes (https://notes.example/482)')
+  await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toBeVisible()
+  await expect(card.getByRole('button', { name: `No: ${task.title}` })).toBeVisible()
+  await card.getByRole('button', { name: 'Details' }).click()
+  await expect(card.locator('code')).toContainText(SLACK_SEND)
+  await expect(card.locator('code')).toContainText(SLACK_CHANNEL)
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await card.screenshot({ path: test.info().outputPath(`send-notice-desktop-${scheme}.png`) })
+  }
+
+  await page.goto(`/#agents/${task.id}`)
+  const chat = sendCard(page)
+  await expect(chat).toContainText('Send to #deploys')
+  await expect(chat.getByTestId('plain-message')).toContainText('Rollback plan unchanged.')
+  await expect(chat.getByRole('button', { name: 'Edit' })).toBeVisible()
+  await chat.screenshot({ path: test.info().outputPath('send-card-desktop.png') })
+  await chat.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chat).toHaveCount(0)
+})
+
+test('a send that notifies everyone, and a file upload, get only Open with the fact stated', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/#settings')
+  const loud = await askedFor(page, request, SLACK_SEND, { channel_id: SLACK_CHANNEL, message: '<!here> deploy at 5' })
+  await expect(loud.card).toContainText('Notifies everyone in #deploys')
+  await expect(loud.card.getByRole('button', { name: `Open: ${loud.task.title}` })).toBeVisible()
+  await expect(loud.card.getByRole('button', { name: /^(Send|No|Allow|Deny):/ })).toHaveCount(0)
+  await loud.card.screenshot({ path: test.info().outputPath('broadcast-notice-desktop.png') })
+  const upload = await askedFor(page, request, SLACK_UPLOAD, { channel_id: SLACK_CHANNEL, file_id: 'F0E2EFILE01' })
+  await expect(upload.card).toContainText('Upload a file to #deploys')
+  await expect(upload.card).not.toContainText('F0E2EFILE01')
+  await expect(upload.card.getByRole('button', { name: `Open: ${upload.task.title}` })).toBeVisible()
+  await upload.card.screenshot({ path: test.info().outputPath('upload-notice-desktop.png') })
+})
+
+test('a WhatsApp chat list read says so and takes Yes and No', async ({ page, request }) => {
+  await page.goto('/#settings')
+  const { task, card } = await askedFor(page, request, WHATSAPP_CHATS, { query: 'Ops', limit: 20 })
+  await expect(card).toContainText('Read your WhatsApp chat list')
+  await expect(card).toContainText('Matching "Ops"')
+  await card.screenshot({ path: test.info().outputPath('whatsapp-read-notice-desktop.png') })
+  await card.getByRole('button', { name: `Yes: ${task.title}` }).click()
+  await expect(card).toHaveCount(0)
+})

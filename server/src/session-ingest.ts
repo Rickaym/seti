@@ -34,6 +34,7 @@ import { unstored } from './session-start.js'
 import { forgetSessionTools } from './session-tools.js'
 import { countShadow } from './shadow-counts.js'
 import { learnSlackNames } from './slack/learn.js'
+import { noteSlackUploads } from './slack/uploads.js'
 import { recordSources } from './sources/record.js'
 import { addTurnCost, recordTurnCost } from './store/cost.js'
 import { hadRunningSubtask } from './subtask-cache.js'
@@ -98,6 +99,7 @@ async function record(taskId: string, body: MessageBody, events: readonly Runtim
   }
   await linkCreatedPrs(taskId, events, openQuerySince(taskId))
   await followSentThreads(taskId, events)
+  noteSlackUploads(taskId, events)
   await learnSlackNames(taskId, events)
   await recordSources(taskId, row)
 }

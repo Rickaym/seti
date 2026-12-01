@@ -178,3 +178,32 @@ def test_plain_words_for_a_comment_still_offer_to_read_the_text_first() -> None:
         plain=plain({"text": "Comment on acme/web#5", "title": None}),
     )
     assert said(comment) == ["Humbaba wants to comment on acme/web#5. Shall I read it, or allow it?"]
+
+
+def sent(text: str, note: str | None = None, quick: bool = True, sends: bool = True) -> dict[str, Any]:
+    return {**plain({"text": text, "title": None}, note=note, quick=quick), "message": "Done", "sends": sends}
+
+
+def test_a_slack_send_in_plain_words_names_the_place_and_offers_to_read_the_text() -> None:
+    send = call(
+        "mcp__plugin_slack_slack__slack_send_message",
+        {"channel_id": "C0123456789", "message": "Done"},
+        kind="review",
+        plain=sent("Send to #deploys"),
+    )
+    assert said(send) == ["Humbaba wants to send to #deploys. Shall I read it, or allow it?"]
+    loud = call(
+        "mcp__plugin_slack_slack__slack_send_message",
+        {"channel_id": "C0123456789", "message": "<!here> Done"},
+        plain=sent("Send to #deploys", note="Notifies everyone in #deploys", quick=False),
+    )
+    assert said(loud) == [
+        "Humbaba wants to send to #deploys (Notifies everyone in deploys). Shall I read it, or allow it?"
+    ]
+
+
+def test_a_whatsapp_read_in_plain_words_takes_a_plain_yes() -> None:
+    read = call(
+        "mcp__whatsapp__list_chats", {"limit": 20}, plain=sent("Read your WhatsApp chat list", sends=False)
+    )
+    assert said(read) == ["Humbaba wants to read your WhatsApp chat list. Shall I allow it?"]

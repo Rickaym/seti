@@ -226,6 +226,11 @@ def call_gist(request: Mapping[str, Any]) -> tuple[str, bool, bool]:
     """
     tool = str(request.get("tool_name") or "")
     inputs = _input(request)
+    said = plain_words(request) if tool.startswith("mcp__") else None
+    if said is not None:
+        plain = request.get("plain") or {}
+        sends = plain.get("sends") is True
+        return said, sends, plain.get("quick") is True and not sends
     slack = _slack(str(request.get("summary") or ""))
     if slack is not None:
         return slack, True, False
