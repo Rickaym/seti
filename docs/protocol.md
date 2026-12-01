@@ -764,7 +764,9 @@ interrupted only for that.
   `deny` only, and a `deny` with a message is refused there since that runtime cannot pass it on.
   Beside each answer the user gives, the implementation counts its own verdict (PERM-12).
 - PERM-4: Built-in: reads, search and platform tools are allowed; shell and edits inside the
-  agent's folders are allowed in the sandbox only; killing by name is denied.
+  agent's folders are allowed in the sandbox only; killing by name is denied. Rules and these
+  built-ins match a call by what it does, so a shell command, an edit or a read of any runtime is
+  matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),
