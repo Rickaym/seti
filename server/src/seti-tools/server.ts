@@ -5,7 +5,7 @@ import { tasks } from '../db.js'
 import { describeIssues } from '../http.js'
 import type { HostTool } from '../runtimes/claude/tool-server.js'
 import { scrubValue } from '../scrub.js'
-import { toolsFor } from './levels.js'
+import { toolsForAgent } from './levels.js'
 import { noteProcessControl } from './process-control.js'
 import type { SetiTool } from './tool.js'
 import { workerReach } from './workers.js'
@@ -47,7 +47,7 @@ export async function callSetiTool(entry: SetiTool, taskId: string, args: unknow
     if (caller === undefined) {
       throw new Error('This agent no longer exists in Seti.')
     }
-    const current = toolsFor(caller.seti_control).find((candidate) => candidate.name === entry.name)
+    const current = toolsForAgent(caller).find((candidate) => candidate.name === entry.name)
     if (current === undefined) {
       throw new Error(REFUSALS[caller.seti_control](entry.name))
     }
@@ -61,7 +61,8 @@ export async function callSetiTool(entry: SetiTool, taskId: string, args: unknow
 }
 
 /** The seti tools a session gets at the agent's Seti control level. */
-export const sessionTools = (task: Pick<Task, 'seti_control'>): readonly SetiTool[] => toolsFor(task.seti_control)
+export const sessionTools = (task: Pick<Task, 'seti_control' | 'delegated_by'>): readonly SetiTool[] =>
+  toolsForAgent(task)
 
 /** The seti MCP server's tools of one agent's session; every call acts as that agent. */
 function setiMcpServer(task: Task): readonly HostTool[] {
@@ -99,9 +100,9 @@ const CONTEXT: Record<SetiControlLevel, string | null> = {
     'Workers or Full, which the user sets in your access: say so when asked, not that Seti lacks it.',
   workers:
     'Your Seti control is Workers: as at Self, and you can start workers on any runtime and model ' +
-    'Seti offers, wait for them with await_agent, read their transcripts and stop, restart or ' +
-    'archive them. You manage only the workers you started; they run sandboxed with at most your ' +
-    'access and cannot start agents themselves.',
+    'Seti offers, wait for them with await_agent, message them with post_team_chat, read their ' +
+    'transcripts and stop, restart or archive them. You manage only the workers you started; they ' +
+    'run sandboxed with at most your access and cannot start agents themselves.',
   full:
     'You have Seti control: the seti MCP tools act on Seti as the EA does (agents, transcripts, ' +
     'group chat, PRs, packs, channels, plugins, MCP servers, settings). Use them for ' +

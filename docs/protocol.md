@@ -1391,12 +1391,12 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   changes.
   Tools run in the control room as that agent, with no token in the sandbox, audited by agent.
 
-| Level     | Tools                                                                                                                                                                                                          |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `off`     | own status line; own working directory; file handoff; `ask_question`; `ask_secret`                                                                                                                             |
-| `self`    | + `request_change`; knowledge propose, search, verify; read platform state; change only itself (title, colour, pin, update mode, PR links, context, role, handle, own subscriptions)                           |
-| `workers` | + `start_task` on any offered runtime and model; on its own workers only: `await_agent`, `stop_task`, `hand_over_updates`, `restart_agent_session`, `archive_agent`, and reads (status, transcript, subagents) |
-| `full`    | + every action the EA has, on any agent                                                                                                                                                                        |
+| Level     | Tools                                                                                                                                                                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `off`     | own status line; own working directory; file handoff; `ask_question`; `ask_secret`                                                                                                                                                                  |
+| `self`    | + `request_change`; knowledge propose, search, verify; read platform state; change only itself (title, colour, pin, update mode, PR links, context, role, handle, own subscriptions)                                                                |
+| `workers` | + `start_task` on any offered runtime and model; on its own workers only: `await_agent`, `stop_task`, `hand_over_updates`, `restart_agent_session`, `archive_agent`, a direct message (`post_team_chat`), and reads (status, transcript, subagents) |
+| `full`    | + every action the EA has, on any agent                                                                                                                                                                                                             |
 
 - LVL-3: The level MUST be checked on every call, not only in the tool list.
 - LVL-4: At `self`, tools take no argument naming an agent; the caller is filled in. A reference to
@@ -1411,6 +1411,12 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - LVL-18: A worker started at `workers` MUST get what a start by an agent gives (DLG-2, SEC-*):
   sandboxed, on the lead's credential with at most the lead's access and approvals, at `self`, in
   the lead's workspace. It MUST NOT start agents, whatever level the user later gives it.
+- LVL-20: Below `full`, `post_team_chat` sends only a direct message, and only from a lead to an
+  unarchived worker it started or from a worker to the agent that started it; the control plane
+  MUST refuse any other recipient before the tool runs. An agent at `self` that no agent started
+  is not offered it. Such a message is delivered, paced and audited as any direct message
+  (CHAT-6). A worker's questions, permission requests and secret requests go to the user as any
+  agent's; no agent MAY answer them.
 - LVL-19: A lead at `workers` MUST be refused a start while it has `workers_live` unarchived
   workers or started `workers_hour` in the last hour, besides the limits of DLG-2.
 - LVL-6: Parity: every platform action that is not a reserved power MUST exist for the EA and at

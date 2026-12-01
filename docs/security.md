@@ -340,7 +340,9 @@ its commands, and never reach Seti.
 ## A lead at Seti control Workers
 
 An agent you set to Workers can start other agents on any runtime and model Seti offers, and wait
-for, read, stop, restart and archive the ones it started. It cannot reach any other agent, delete
+for, read, message, stop, restart and archive the ones it started. A worker can message only the
+agent that started it; its questions, permission requests and secret requests still come to you,
+and no agent can answer them. It cannot reach any other agent, delete
 an agent, or change anything every agent shares. Each worker runs sandboxed on the lead's
 credential with at most the lead's SSH hosts, AWS, MCP servers, plugins and approvals, at Seti
 control Self, in the lead's workspace, and cannot start agents itself. A lead keeps at most six

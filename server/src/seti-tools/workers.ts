@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { tasks } from '../db.js'
 import { OUTSIDE_WORKERS } from '../ea-guard.js'
 import { HttpError } from '../http.js'
+import { ensureMember } from '../team.js'
 import { setiToolNamed as named } from './catalog.js'
 import { pickOne } from './refs.js'
 import type { SetiTool } from './tool.js'
@@ -90,18 +91,49 @@ export const WORKER_READS: readonly SetiTool[] = Object.entries(ON_SELF_OR_WORKE
 )
 
 /** Every agent the caller started, archived or not; a worker's workers are not its own. */
-async function workersOf(callerId: string): Promise<Task[]> {
+export async function workersOf(callerId: string): Promise<Task[]> {
   return (await tasks.listAll()).filter((task) => task.delegated_by === callerId)
+}
+
+/** The seti tool a lead and its workers message each other with, below Seti control Full. */
+export const MESSAGE_TOOL = 'post_team_chat'
+
+const OUTSIDE_MESSAGES =
+  'You can message only the workers you started and the agent that started you; the user can give you Full'
+
+/**
+ * The agent a lead or a worker may message below Seti control Full: an unarchived worker it
+ * started, or the agent that started it, by id, title or @handle. Any other is refused.
+ */
+export async function messageTarget(caller: Task, ref: unknown): Promise<Task> {
+  const allowed = (await tasks.listAll()).filter(
+    (task) => task.archived_at === null && (task.delegated_by === caller.id || task.id === caller.delegated_by),
+  )
+  const wanted = typeof ref === 'string' ? ref.trim().replace(/^@/, '') : ''
+  for (const task of allowed) {
+    if ((await ensureMember(task)).handle === wanted) {
+      return task
+    }
+  }
+  try {
+    return pickOne(allowed, wanted, 'agent', (task) => [task.id, task.title])
+  } catch {
+    throw new HttpError(403, OUTSIDE_MESSAGES)
+  }
 }
 
 const targetKey = (tool: string): string | undefined => ON_SELF_OR_WORKER[tool] ?? ON_OWN_WORKER[tool]
 
 /**
  * The workers a call at Seti control Workers may act on besides the caller: the one its agent
- * argument names when the caller started it. A reference to any other agent is refused here,
- * before the tool runs, without saying which agents exist; every other level reaches none.
+ * argument names when the caller started it, and below Full the agent a message goes to. A
+ * reference to any other agent is refused here, before the tool runs, without saying which agents
+ * exist; every other call reaches none.
  */
 export async function workerReach(caller: Task, tool: string, args: unknown): Promise<string[]> {
+  if (tool === MESSAGE_TOOL && caller.seti_control !== 'full') {
+    return [(await messageTarget(caller, argsOf(args).to)).id]
+  }
   const key = targetKey(tool)
   const ref = key === undefined ? undefined : argsOf(args)[key]
   if (caller.seti_control !== 'workers' || typeof ref !== 'string' || ref === caller.id) {

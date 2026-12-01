@@ -58,7 +58,13 @@ const OUTSIDE = 'act only on you and the workers you started'
 /** Tools that refuse an idle worker with nothing waiting for their own reasons, not ownership. */
 const IDLE_REFUSES = new Set(['stop_task', 'hand_over_updates'])
 
-const ADDED_AT_WORKERS = ['start_task', 'list_tasks', ...Object.keys(ON_OWN_WORKER), 'read_transcript']
+const ADDED_AT_WORKERS = [
+  'start_task',
+  'list_tasks',
+  'post_team_chat',
+  ...Object.keys(ON_OWN_WORKER),
+  'read_transcript',
+]
 
 describe('the Workers level', () => {
   it('sits between Self and Full', () => {
@@ -76,7 +82,7 @@ describe('the Workers level', () => {
       expect(at.workers?.has(name), `${name} at workers`).toBe(self || ADDED_AT_WORKERS.includes(name))
       expect(at.full?.has(name), `${name} at full`).toBe(true)
     }
-    for (const name of ['delete_agent', 'restore_agent', 'rewind_agent', 'post_team_chat', 'add_repo']) {
+    for (const name of ['delete_agent', 'restore_agent', 'rewind_agent', 'read_team_chat', 'add_repo']) {
       expect(at.workers?.has(name), name).toBe(false)
     }
     expect(at.self?.has('read_transcript')).toBe(false)
