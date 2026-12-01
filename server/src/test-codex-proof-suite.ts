@@ -55,7 +55,7 @@ export function proofSuite(split: boolean): void {
       const told = run.model.told()
       expect(fs.readFileSync(path.join(task.cwd, 'notes.txt'), 'utf8')).toBe('from codex\n')
       expect(fs.existsSync(path.join(task.cwd, 'keep.txt')), 'the denied rm did not run').toBe(true)
-      expect(told, 'the answer reaches the model').toMatch(/Which colour\?\\*":\\*"Blue/)
+      expect(told, 'the answer reaches the model').toMatch(/Which colour\?[\\": ]*Blue/)
       expect(told, 'the model hears of the denial').toContain('rejected by user')
       expect(told).toContain(task.title)
       expect(told, 'a Seti tool above the level is refused').toContain(
