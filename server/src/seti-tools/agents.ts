@@ -112,7 +112,7 @@ const handOverUpdates = setiTool({
 const startTaskTool = setiTool({
   name: 'start_task',
   description:
-    "Start a new agent on a prompt. It works in a fresh folder of its own and clones the repos it needs, so name them in the prompt. Seti's planner titles it and picks its context packs; it turns no access on. It runs sandboxed with at most your own access: never SSH, AWS, MCP servers, plugins or credentials you lack, and Seti control Self, never Full. The user sees it listed under you. It cannot start agents itself, and at most 4 you started run at once. With notify_when_done, Seti sends you its final message as an update once its first turn ends.",
+    "Start a new agent on a prompt. It works in a fresh folder of its own and clones the repos it needs, so name them in the prompt. Seti's planner titles it and picks its context packs; it turns no access on. It runs sandboxed with at most your own access: never SSH, AWS, MCP servers, plugins or credentials you lack, and Seti control Self, never Full. The user sees it listed under you. It runs on any runtime and model Seti offers, not only yours. It cannot start agents itself, and at most 4 you started run at once. With notify_when_done, Seti sends you its final message as an update once its first turn ends.",
   input: {
     prompt: startAgentInput.shape.prompt,
     title: startAgentInput.shape.title,
@@ -122,10 +122,10 @@ const startTaskTool = setiTool({
       "One of the user's role packs by name (list_context_packs, kind role). It runs in that role, on the runtime and model the user gave the role unless you name your own.",
     ),
     runtime: startAgentInput.shape.runtime.describe(
-      "Left out, the role's or the model's, else claude. codex runs it on OpenAI's Codex, which Seti refuses while the user has it off.",
+      "Left out, the role's or the model's, else claude. Any runtime get_security_settings lists; Seti refuses one the user has off.",
     ),
     model: startAgentInput.shape.model.describe(
-      'Only when the user names one: its model, which picks the runtime that offers it, a Claude Code model such as opus or a Codex model.',
+      'Only when the user names one: any model get_security_settings lists, which picks the runtime that offers it.',
     ),
     effort: startAgentInput.shape.effort.describe(
       'Only when the user names one: its reasoning effort, if its model takes one.',

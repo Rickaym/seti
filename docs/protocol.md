@@ -1399,6 +1399,10 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   `ask_secret`, `await_agent`) MUST be listed as always loaded, so a runtime that defers tools
   behind a tool search never has an agent call them without their input schema. `set_status` keeps the first
   60 characters of a longer text instead of refusing it.
+- LVL-17: An agent at `self` or `full` MUST be able to read every runtime and model the control
+  room offers new agents now. Tool texts about starting or moving an agent MUST NOT name runtimes
+  or models by a fixed list. An agent at `self` is told that starting agents, on any offered
+  runtime, comes with `full`, which the user sets.
 - DLG-1: An agent's `start_task` MAY name `wait_minutes`, at most `delegate_wait`. The call MUST
   return the helper's first turn end framed as an `agent-turn` update with a preface that it is
   data, and that end MUST NOT also arrive as an update. At the limit, or when the call is

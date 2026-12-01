@@ -95,7 +95,8 @@ const CONTEXT: Record<SetiControlLevel, string | null> = {
     'Your Seti control is Self: the seti MCP tools read Seti (context packs, channels, repos, MCP ' +
     'servers, plugins, the sandbox allowlist) and change only you (title, colour, repos, ' +
     'directories, PRs, packs, role, channel subscriptions). They never reach other agents or shared ' +
-    'settings.',
+    'settings. Starting other agents, on any runtime and model Seti offers, comes with Seti control ' +
+    'Workers or Full, which the user sets in your access: say so when asked, not that Seti lacks it.',
   workers:
     'Your Seti control is Workers: as at Self, and you can start workers on any runtime and model ' +
     'Seti offers, wait for them with await_agent, read their transcripts and stop, restart or ' +
