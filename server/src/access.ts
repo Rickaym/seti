@@ -17,7 +17,7 @@ import type { CloudflareAccess, PublicAccess } from './config.js'
 import { isDeviceProof, ProofFailure, verifyDeviceProof, type DeviceIdentity } from './devices.js'
 import { fail } from './http.js'
 import { defaultLocalAuth, type LocalAuth } from './local-auth.js'
-import { serveSurface, surfaceHost, type PublicHost } from './public-surface.js'
+import { serveSurface, type PublicHost, type SurfaceLookup } from './public-surface.js'
 import { authEnforced, requestSession } from './seti-auth.js'
 import { isPublicShareRequest, redactSharePath } from './share-path.js'
 
@@ -354,6 +354,8 @@ export interface AccessGuardOptions {
   verify: AccessVerifier | null
   /** Local token checks; the server's credentials when left out. */
   local?: LocalAuth
+  /** Which public addresses a hostname is; none when left out. */
+  surface?: SurfaceLookup
 }
 
 /**
@@ -364,14 +366,14 @@ export interface AccessGuardOptions {
  * a GET or HEAD of exactly a share's page or download by its token; a surface host serves only
  * those.
  */
-export function accessGuard({ access, verify, local }: AccessGuardOptions): MiddlewareHandler {
+export function accessGuard({ access, verify, local, surface: lookup }: AccessGuardOptions): MiddlewareHandler {
   const guard = async (c: Context, next: Next) => {
     const hostname = (c.req.header('host') ?? '').replace(/:\d+$/, '').toLowerCase()
     if (access !== null && hostname === access.hostname) {
       const host = { hostname: access.hostname, origin: access.origin }
       return publicHosts.run(host, async () => servePublicHost(c, next, access, verify))
     }
-    const surface = await surfaceHost(hostname)
+    const surface = (await lookup?.(hostname)) ?? null
     if (surface !== null) {
       return publicHosts.run(surface, async () => serveSurface(c, next, surface))
     }

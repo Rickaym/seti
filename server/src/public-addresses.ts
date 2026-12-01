@@ -4,8 +4,24 @@ import { publicHostname } from './config.js'
 import { now } from './db.js'
 import { refuseAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
-import { publicAddresses, rememberPublicAddresses } from './public-surface.js'
+import { publicHostsOf, surfaceOf, type PublicHost, type SurfaceHost } from './public-surface.js'
 import { publicAddressRows } from './store/public-addresses.js'
+
+let cache: PublicAddresses | null = null
+
+/** The public address of each surface, as Settings stores it. */
+export async function publicAddresses(): Promise<PublicAddresses> {
+  cache ??= await publicAddressRows.all()
+  return cache
+}
+
+/** The surfaces a Host serves when it is a public address; null for every other host. */
+export const surfaceHost = async (hostname: string): Promise<SurfaceHost | null> =>
+  surfaceOf(hostname, await publicAddresses())
+
+/** Seti's own public host and each surface host, for the headers that name a public origin. */
+export const knownPublicHosts = async (main: PublicHost | null): Promise<PublicHost[]> =>
+  publicHostsOf(main, await publicAddresses())
 
 const SERVES: Readonly<Record<PublicSurface, string>> = { share: 'share links', hooks: 'webhooks' }
 
@@ -35,7 +51,7 @@ export async function setPublicAddress(
   const origin = url === null || url === '' ? null : originOf(url, mainHostname)
   await publicAddressRows.set(surface, origin, now())
   const addresses = { ...(await publicAddresses()), [surface]: origin }
-  rememberPublicAddresses(addresses)
+  cache = addresses
   await audit.record({
     actor: 'user',
     kind: 'system.public_address_changed',

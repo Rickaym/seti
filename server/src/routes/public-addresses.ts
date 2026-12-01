@@ -4,8 +4,7 @@ import { currentRequestSource } from '../access.js'
 import type { PublicAccess } from '../config.js'
 import { refuseEa } from '../ea-guard.js'
 import { fail, ok, valid, validJson } from '../http.js'
-import { setPublicAddress } from '../public-addresses.js'
-import { publicAddresses } from '../public-surface.js'
+import { publicAddresses, setPublicAddress } from '../public-addresses.js'
 
 const WHAT = 'change where Seti answers on the internet'
 

@@ -13,7 +13,7 @@ import { currentPublicHost, currentRequestSource } from '../access.js'
 import type { PublicAccess } from '../config.js'
 import { refuseEa } from '../ea-guard.js'
 import { fail, ok, valid, validJson } from '../http.js'
-import { publicAddresses } from '../public-surface.js'
+import { publicAddresses } from '../public-addresses.js'
 import {
   createShare,
   fileShare,
