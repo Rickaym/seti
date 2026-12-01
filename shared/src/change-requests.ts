@@ -117,6 +117,8 @@ export type RequestedChange =
   Exclude<AskedChange, { kind: 'shared_tool' | 'command' }> | SharedToolChange | CommandChange
 
 export const REQUEST_REASON_MAX = 500
+/** The window of an agent's hourly request rate; a denied ask again for a secret waits it out. */
+export const REQUEST_RATE_WINDOW_MS = 60 * 60_000
 
 export const fileChangeInput = z.object({
   change: requestedChange,
