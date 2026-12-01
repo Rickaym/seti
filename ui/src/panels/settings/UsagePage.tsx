@@ -22,8 +22,10 @@ function Summary({ report }: { report: UsageReport }) {
     <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
       <span>
         <span className="font-semibold tabular-nums">{countLabel(report.calls)}</span> calls,{' '}
-        <span className="tabular-nums">{shareLabel(report.errors, report.calls)}</span> errors, {report.from} to{' '}
-        {report.to}
+        <span className="tabular-nums">{shareLabel(report.errors, report.calls)}</span> errors
+      </span>
+      <span className="text-xs text-muted-foreground">
+        {report.from} to {report.to}
       </span>
       <Sparkline label="Calls per day" points={points} format={(v) => `${countLabel(v)} calls`} when={(at) => at} />
     </div>
