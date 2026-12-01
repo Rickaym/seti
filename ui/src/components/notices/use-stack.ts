@@ -104,7 +104,7 @@ export function usePause(ref: RefObject<HTMLElement | null>) {
   }, [ref])
   return {
     onPointerEnter: (event: PointerEvent<HTMLElement>) => {
-      hover.current = event.pointerType === 'mouse'
+      hover.current = event.pointerType === 'mouse' && window.matchMedia('(hover: hover)').matches
     },
     onPointerLeave: () => {
       hover.current = false
