@@ -936,7 +936,8 @@ interrupted only for that.
   states facts about the PR, such as "CI passing, approved", with `warn` when its checks fail.
   The summary MUST replace the command as written only when the whole line is accounted for: it
   is literal (no substitution, variable, glob, brace, escape, comment, history mark, control or
-  invisible character, and no non-ASCII character outside quotes), complete and flat (no subshell,
+  invisible character, and no non-ASCII character outside quotes; only a word's leading `~/`
+  reads as the agent's home folder, never `~user`, `~+` or `~-`), complete and flat (no subshell,
   group, loop, branch, background job, heredoc or nested shell), joined only by `&&`, `||`, `;`,
   newlines and pipes, its only redirections merge output or send it to `/dev/null`, and every
   command is a write Seti names with every option one it reads, a read on the read-only lists

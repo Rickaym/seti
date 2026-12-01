@@ -129,7 +129,7 @@ function allNamed(line: string, ctx: PlainContext, writes: readonly PlainWrite[]
  * and the request shows the command as written.
  */
 export function plainCommand(line: string, ctx: PlainContext): PlainWrite[] | null {
-  const steps = plainSteps(line)
+  const steps = plainSteps(line, ctx.home)
   const writes = steps === null ? null : writesOf(steps, ctx)
   if (writes === null || writes.length === 0 || writes.length > MAX_WRITES) {
     return null

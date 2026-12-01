@@ -32,6 +32,22 @@ function quoteAfter(char: string, quote: string | null): string | null {
   return quote === char ? null : quote
 }
 
+/** Whether a `~` starts a word as `~/`: the home folder, never `~user`, `~+` or `~-`. */
+const homePath = (line: string, at: number) =>
+  line[at] === '~' && line[at + 1] === '/' && (at === 0 || /[\s;|&]/.test(line[at - 1] ?? ''))
+
+/** A plain home folder, which reads as one word in the line; null for any other. */
+const plainHome = (home: string | null) => (home !== null && /^\/[\w./-]*$/.test(home) ? home : null)
+
+/** A word with its leading `~/` as the home folder; null when the home folder is not plain. */
+function homed(word: string, home: string | null): string | null {
+  if (!word.startsWith('~/')) {
+    return word
+  }
+  const plain = plainHome(home)
+  return plain === null ? null : `${plain}${word.slice(1)}`
+}
+
 /**
  * The line with its unquoted line continuations joined, or null when any character could expand,
  * substitute, glob, escape, comment out or hide text: only literal words and operators remain.
@@ -42,7 +58,7 @@ function literalLine(line: string): string | null {
   for (let at = 0; at < line.length; at += 1) {
     const char = line[at] ?? ''
     const joins = quote === null && char === '\\' && line[at + 1] === '\n'
-    if (!joins && !allowed(char, quote)) {
+    if (!joins && !allowed(char, quote) && !(quote === null && homePath(line, at))) {
       return null
     }
     if (joins) {
@@ -126,22 +142,24 @@ const joinOf = (op: string): Join | null => JOINS[op] ?? null
 /**
  * The commands of a line Seti can read in full, or null: the line must be literal, complete and
  * flat (no subshell, substitution, loop or background job), joined only by `&&`, `||`, `;`,
- * newlines and pipes.
+ * newlines and pipes. A word's leading `~/` reads as the agent's home folder.
  */
-export function plainSteps(line: string): PlainStep[] | null {
+export function plainSteps(line: string, home: string | null): PlainStep[] | null {
   const literal = literalLine(line)
   if (literal === null || !splitShell(literal).plain) {
     return null
   }
   const steps: PlainStep[] = []
   for (const step of shellSteps(literal)) {
-    const words = step.guarded || step.nested.length > 0 ? null : plainWords(step.text)
+    const written = step.guarded || step.nested.length > 0 ? null : plainWords(step.text)
+    const words = written?.map((word) => homed(word, home)) ?? null
     const before = joinOf(step.before)
     const after = joinOf(step.after)
-    if (words === null || words.length === 0 || before === null || after === null) {
+    if (words === null || words.length === 0 || words.includes(null) || before === null || after === null) {
       return null
     }
-    steps.push({ words: words.map(dequote), text: words.join(' '), before, after })
+    const given = words.filter((word): word is string => word !== null)
+    steps.push({ words: given.map(dequote), text: given.join(' '), before, after })
   }
   return steps.length === 0 ? null : steps
 }
