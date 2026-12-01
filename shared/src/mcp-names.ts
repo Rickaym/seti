@@ -15,7 +15,7 @@ export function serverDisplayName(rawServer: string): string {
 }
 
 /** The display name of the server an MCP tool call goes to; null for a call that is not one. */
-export function mcpServerLabel(tool: string): string | null {
+function mcpServerLabel(tool: string): string | null {
   const [prefix, server, ...rest] = tool.split('__')
   return prefix === 'mcp' && server !== undefined && rest.length > 0 ? serverDisplayName(server) : null
 }

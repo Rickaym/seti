@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import { projectClaude, type ClaudeMessage, type TaskEvent } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { audit } from '../audit.js'
+import { CLAUDE_HOME } from '../config.js'
 import { now } from '../db.js'
 import { inputText } from '../permission-requests.js'
 import { summarize } from '../request-text.js'
@@ -15,6 +18,18 @@ import { learnSlackNames } from './learn.js'
 import { channelSearch, userChannels } from './test-answers.js'
 
 const SEND = 'mcp__plugin_slack_slack__slack_send_message'
+
+/** Installs the Slack plugin in the scratch Claude home, at Slack's own URL, so Seti knows it. */
+function declareSlackPlugin(): void {
+  const root = path.join(CLAUDE_HOME, 'plugins', 'cache', 'slack')
+  fs.mkdirSync(root, { recursive: true })
+  fs.writeFileSync(
+    path.join(root, '.mcp.json'),
+    JSON.stringify({ slack: { type: 'http', url: 'https://mcp.slack.com/mcp' } }),
+  )
+  const installed = { version: 2, plugins: { 'slack@market': [{ scope: 'user', installPath: root }] } }
+  fs.writeFileSync(path.join(CLAUDE_HOME, 'plugins', 'installed_plugins.json'), JSON.stringify(installed))
+}
 
 const use = (id: string, name: string, input: object) =>
   ({
@@ -94,6 +109,7 @@ describe('Slack names', () => {
   })
 
   it('renames a waiting send and tells open transcripts the moment a search states the name', async () => {
+    declareSlackPlugin()
     const task = await quietTask()
     const input = { channel_id: 'C0LIVE0001', message: 'Logs' }
     const request = await permissionRequests.open({
