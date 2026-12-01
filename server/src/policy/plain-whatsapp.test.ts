@@ -39,9 +39,9 @@ describe('plainWhatsapp sends', () => {
     )
   })
 
-  it('a message to a person is quick and sends, with its text and line breaks', () => {
+  it('a message to a number Seti has no name for sends, with its text and line breaks, and asks for Open', () => {
     const plain = plainWhatsapp(WA('send_message'), { recipient: '905551112233@s.whatsapp.net', message: 'a\nb' })
-    expect(plain).toMatchObject({ quick: true, sends: true, message: 'a\nb' })
+    expect(plain).toMatchObject({ quick: false, sends: true, message: 'a\nb' })
   })
 
   it('a group Seti cannot name, a file, a voice note or mentions ask for Open', () => {

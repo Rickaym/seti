@@ -63,12 +63,14 @@ interface PermissionProps {
   request: PermissionRequest
   agent: string
   always: boolean
+  /** The message is cut short and not opened yet, so Send waits until the user reads it all. */
+  unread: boolean
   gate: Gate
   onSettled: (settled: Settled) => void
 }
 
 /** Allow once and Deny, with Always allow under the chevron where the card offers it in one step. */
-function PermissionButtons({ request, agent, always, gate, onSettled }: PermissionProps) {
+function PermissionButtons({ request, agent, always, unread, gate, onSettled }: PermissionProps) {
   const { busy, run } = useAnswer(onSettled, gate)
   const words = answerWords(request.plain)
   const answer = (decision: PermissionDecision) => {
@@ -95,11 +97,13 @@ function PermissionButtons({ request, agent, always, gate, onSettled }: Permissi
           size="sm"
           className={`${NOTICE_BUTTON} ${ARMING}`}
           disabled={busy}
-          {...gated(gate)}
+          {...gated({ ...gate, armed: gate.armed && !unread })}
           aria-label={`${words.allow}: ${agent}`}
-          title="Allow this call once"
+          title={unread ? 'Read the whole message first' : 'Allow this call once'}
           onClick={() => {
-            answer('allow')
+            if (!unread) {
+              answer('allow')
+            }
           }}
         >
           <Check />
@@ -264,6 +268,8 @@ function QuestionAnswers(
 
 interface ActionsProps {
   answers: QuickAnswers
+  /** A message the notification cut short is not opened yet. */
+  unread: boolean
   agent: string
   permission: PermissionRequest | null
   question: Question | null
@@ -273,7 +279,7 @@ interface ActionsProps {
 }
 
 /** The notification's buttons: Open always, and a light request's own answers beside it. */
-export function NoticeActions({ answers, agent, permission, question, gate, onOpen, onSettled }: ActionsProps) {
+export function NoticeActions({ answers, unread, agent, permission, question, gate, onOpen, onSettled }: ActionsProps) {
   const light = answers.weight === 'light'
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -292,6 +298,7 @@ export function NoticeActions({ answers, agent, permission, question, gate, onOp
           request={permission}
           agent={agent}
           always={answers.always}
+          unread={unread}
           gate={gate}
           onSettled={onSettled}
         />

@@ -16,6 +16,7 @@ import { Hint } from '@/components/Hint'
 import { NoticeCard } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
+import { messageClamps } from '@/lib/plain-message'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { cn } from '@/lib/utils'
@@ -101,7 +102,7 @@ function WrittenText({ id, agent, full, onOpen }: TextProps) {
 }
 
 /** The request in Seti's plain words, with the call as written under Command or Details. */
-function PlainText({ id, agent, full, onOpen, plain, raw }: TextProps & { plain: RequestPlain; raw: Raw }) {
+function PlainText({ id, agent, full, onOpen, plain, raw, onRead }: TextProps & PlainProps) {
   const [shown, setShown] = useState(false)
   const said = plain.actions.map(plainLine).join('; ')
   return (
@@ -115,7 +116,7 @@ function PlainText({ id, agent, full, onOpen, plain, raw }: TextProps & { plain:
       >
         <PlainWords plain={plain} bare />
       </button>
-      {plain.message !== null && <PlainMessage text={plain.message} clamp />}
+      {plain.message !== null && <PlainMessage text={plain.message} clamp onRead={onRead} />}
       <Button
         size="xs"
         variant="ghost"
@@ -136,6 +137,13 @@ function PlainText({ id, agent, full, onOpen, plain, raw }: TextProps & { plain:
       )}
     </>
   )
+}
+
+interface PlainProps {
+  plain: RequestPlain
+  raw: Raw
+  /** Called once the user opened a message the notification cut short. */
+  onRead: () => void
 }
 
 /** What the Command or Details toggle reveals: a shell line as written, or a tool and its input. */
@@ -166,6 +174,9 @@ export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, on
   const full = noticeText(item.notice)
   const plain = item.notice.kind === 'permission' ? item.notice.request.plain : null
   const done = settled?.ok === true
+  const [read, setRead] = useState(false)
+  const message = plain?.message ?? null
+  const unread = message !== null && !read && messageClamps(message)
   const text = { id: textId, agent: item.agent, full, onOpen }
   return (
     <NoticeCard
@@ -179,12 +190,20 @@ export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, on
       {plain === null || item.notice.kind !== 'permission' ? (
         <WrittenText {...text} />
       ) : (
-        <PlainText {...text} plain={plain} raw={rawOf(item.notice.request)} />
+        <PlainText
+          {...text}
+          plain={plain}
+          raw={rawOf(item.notice.request)}
+          onRead={() => {
+            setRead(true)
+          }}
+        />
       )}
       {settled !== null && <Outcome settled={settled} />}
       {!done && (
         <NoticeActions
           answers={answers}
+          unread={unread}
           agent={item.agent}
           permission={item.notice.kind === 'permission' ? item.notice.request : null}
           question={item.notice.kind === 'question' ? (item.notice.questions[0] ?? null) : null}

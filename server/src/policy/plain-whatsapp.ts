@@ -2,7 +2,7 @@ import path from 'node:path'
 import type { RequestPlain } from '@seti/shared'
 import { oneLineName, shownMessage } from './plain-message.js'
 
-/** A WhatsApp chat as a request names it, and whether that name tells the user who it is. */
+/** A WhatsApp chat as a request names it, and whether Seti resolved it to a name; never yet. */
 interface Chat {
   who: string
   known: boolean
@@ -18,7 +18,7 @@ function chatOf(value: unknown): Chat | null {
   }
   const phone = PHONE.exec(value)?.[1]
   if (phone !== undefined) {
-    return { who: `+${phone}`, known: true }
+    return { who: `+${phone}`, known: false }
   }
   return GROUP.test(value) ? { who: 'a group (name not known)', known: false } : null
 }
