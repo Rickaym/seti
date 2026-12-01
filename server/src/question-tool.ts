@@ -26,10 +26,10 @@ const recorded = (input: AskQuestionInput) => ({
  * holds the call until the user or the EA settles it. The call gets each question's answer by
  * its text: the picked labels and any words of the user's own.
  */
-export async function askThroughSeti(task: Task, input: AskQuestionInput, signal?: AbortSignal) {
+export async function askThroughSeti(task: Task, input: AskQuestionInput, signal?: AbortSignal, callId?: string) {
   refuseArchived(task)
   const wait = signal ?? new AbortController().signal
-  const id = `${QUESTION_TOOL}:${randomUUID()}`
+  const id = `${QUESTION_TOOL}:${callId ?? randomUUID()}`
   const options = { signal: wait, toolUseID: id, requestId: id, suggestions: [] }
   const result = await askQuestions(task.id, recorded(input), options, wait)
   if (result.behavior !== 'allow') {

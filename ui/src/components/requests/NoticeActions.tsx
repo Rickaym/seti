@@ -6,12 +6,13 @@ import {
   type Question,
 } from '@seti/shared'
 import { Check, CheckCheck, ChevronDown, ListChecks, SendHorizontal, SquareArrowOutUpRight, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { errorText } from '@/api'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { useSingleFlight } from '@/hooks/useSingleFlight'
 import type { QuickAnswers } from '@/lib/request-weight'
 import { Z_NOTICE_MENU } from '@/lib/stacking'
 import { shownLabel } from '@/panels/questions/drafts'
@@ -33,27 +34,20 @@ const gated = (gate: Gate) => ({ 'aria-disabled': !gate.armed })
 
 /** Runs one answer at a time, only once armed, and reports how it settled. */
 function useAnswer(onSettled: (settled: Settled) => void, gate: Gate) {
-  const [busy, setBusy] = useState(false)
-  const sending = useRef(false)
+  const [busy, flight] = useSingleFlight()
   const send = async (post: () => Promise<unknown>, outcome: string) => {
-    if (sending.current) {
-      return
-    }
-    sending.current = true
-    setBusy(true)
     try {
       await post()
       onSettled({ ok: true, text: outcome })
+      return true
     } catch (e) {
       onSettled({ ok: false, text: errorText(e) })
-    } finally {
-      sending.current = false
-      setBusy(false)
+      return false
     }
   }
   const run = (post: () => Promise<unknown>, outcome: string) => {
     gate.guard(() => {
-      void send(post, outcome)
+      void flight(async () => send(post, outcome))
     })()
   }
   return { busy, run }
@@ -63,12 +57,14 @@ interface PermissionProps {
   request: PermissionRequest
   agent: string
   always: boolean
+  /** The message is cut short and not opened yet, so Send waits until the user reads it all. */
+  unread: boolean
   gate: Gate
   onSettled: (settled: Settled) => void
 }
 
 /** Allow once and Deny, with Always allow under the chevron where the card offers it in one step. */
-function PermissionButtons({ request, agent, always, gate, onSettled }: PermissionProps) {
+function PermissionButtons({ request, agent, always, unread, gate, onSettled }: PermissionProps) {
   const { busy, run } = useAnswer(onSettled, gate)
   const words = answerWords(request.plain)
   const answer = (decision: PermissionDecision) => {
@@ -95,11 +91,13 @@ function PermissionButtons({ request, agent, always, gate, onSettled }: Permissi
           size="sm"
           className={`${NOTICE_BUTTON} ${ARMING}`}
           disabled={busy}
-          {...gated(gate)}
+          {...gated({ ...gate, armed: gate.armed && !unread })}
           aria-label={`${words.allow}: ${agent}`}
-          title="Allow this call once"
+          title={unread ? 'Read the whole message first' : 'Allow this call once'}
           onClick={() => {
-            answer('allow')
+            if (!unread) {
+              answer('allow')
+            }
           }}
         >
           <Check />
@@ -264,6 +262,8 @@ function QuestionAnswers(
 
 interface ActionsProps {
   answers: QuickAnswers
+  /** A message the notification cut short is not opened yet. */
+  unread: boolean
   agent: string
   permission: PermissionRequest | null
   question: Question | null
@@ -273,7 +273,7 @@ interface ActionsProps {
 }
 
 /** The notification's buttons: Open always, and a light request's own answers beside it. */
-export function NoticeActions({ answers, agent, permission, question, gate, onOpen, onSettled }: ActionsProps) {
+export function NoticeActions({ answers, unread, agent, permission, question, gate, onOpen, onSettled }: ActionsProps) {
   const light = answers.weight === 'light'
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -292,6 +292,7 @@ export function NoticeActions({ answers, agent, permission, question, gate, onOp
           request={permission}
           agent={agent}
           always={answers.always}
+          unread={unread}
           gate={gate}
           onSettled={onSettled}
         />

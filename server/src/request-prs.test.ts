@@ -290,6 +290,8 @@ describe('the PRs a request names', () => {
       note: null,
       warn: false,
       quick: false,
+      message: null,
+      sends: false,
     })
     lookup.release()
     const filled = await pending(task.id, (request) => request.plain?.note !== null)
@@ -298,6 +300,8 @@ describe('the PRs a request names', () => {
       note: 'CI passing, approved',
       warn: false,
       quick: true,
+      message: null,
+      sends: false,
     })
     await vi.waitFor(async () => {
       const line = (await tasks.get(task.id))?.blocked

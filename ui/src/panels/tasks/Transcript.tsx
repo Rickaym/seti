@@ -14,6 +14,7 @@ import { CopyReply } from '@/components/CopyReply'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { useToolGrouping } from '@/hooks/useToolGrouping'
 import { interruptedResultIds } from '@/lib/interruptions'
+import { isQuestionCall } from '@/lib/question-calls'
 import { LedgerTaskContext } from '@/lib/references/source-matches'
 import { transcriptItems } from '@/lib/rewind'
 import { openFailure } from '@/lib/seti-notes'
@@ -142,7 +143,7 @@ function AssistantMessage({ props, events }: { props: RowProps; events: readonly
         const subtask = subtasks[call]
         const process = background[call]
         call++
-        if (block.kind === 'question') {
+        if (isQuestionCall(block)) {
           return <QuestionCall key={key} taskId={taskId} block={block} done={result !== undefined} />
         }
         if (isAgentTool(block)) {

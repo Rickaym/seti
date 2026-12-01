@@ -50,7 +50,7 @@ async function start(caller: Task, input: Record<string, unknown>, signal?: Abor
   if (startTool === undefined) {
     throw new Error('no start_task tool')
   }
-  const result = await callSetiTool(startTool, caller.id, input, signal)
+  const result = await callSetiTool(startTool, caller.id, input, { signal })
   return { error: result.isError === true, text: result.content.map((block) => block.text).join('') }
 }
 

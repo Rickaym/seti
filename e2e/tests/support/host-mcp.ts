@@ -47,9 +47,8 @@ export interface HostServer {
   remove: (request: APIRequestContext) => Promise<void>
 }
 
-/** Adds the fake server to the user's config under a name of its own. */
-export function addHostServer(): HostServer {
-  const name = `e2e-host-${randomUUID().slice(0, 8)}`
+/** Adds the fake server to the user's config under a name of its own, or the one given. */
+export function addHostServer(name = `e2e-host-${randomUUID().slice(0, 8)}`): HostServer {
   const dir = path.join(paths.root, name)
   fs.mkdirSync(dir, { recursive: true })
   const file = path.join(dir, 'server.cjs')

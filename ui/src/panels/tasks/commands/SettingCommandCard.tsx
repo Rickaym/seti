@@ -1,5 +1,5 @@
-import { Play, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useRef, type KeyboardEvent, type ReactElement } from 'react'
+import { Loader2, Play, X, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, type KeyboardEvent, type ReactElement, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import type { CommandCard, SettingCommand } from './useSettingCommand'
 
@@ -48,11 +48,32 @@ function askOf(card: CommandCard, line: string): Ask | null {
   return null
 }
 
+/** Puts focus back where it was, the reply box with the caret at the end, unless it moved on. */
+function restoreFocus(before: Element | null) {
+  const lost = document.activeElement === null || document.activeElement === document.body
+  if (!lost || !(before instanceof HTMLElement) || !before.isConnected) {
+    return
+  }
+  before.focus()
+  if (before instanceof HTMLTextAreaElement) {
+    before.setSelectionRange(before.value.length, before.value.length)
+  }
+}
+
+/** Focuses the card's button while it shows, and returns focus where it was once it goes. */
+function useFocusWhileShown(go: RefObject<HTMLButtonElement | null>) {
+  useEffect(() => {
+    const before = document.activeElement
+    go.current?.focus()
+    return () => {
+      restoreFocus(before)
+    }
+  }, [go])
+}
+
 function AskBody({ ask, command }: { ask: Ask; command: SettingCommand }) {
   const go = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    go.current?.focus()
-  }, [])
+  useFocusWhileShown(go)
   return (
     <div className="grid gap-2">
       <div className="grid gap-0.5">
@@ -65,6 +86,7 @@ function AskBody({ ask, command }: { ask: Ask; command: SettingCommand }) {
           variant="outline"
           size="sm"
           className={TOUCH}
+          disabled={command.pending}
           onKeyDown={closeOnEscape(command)}
           onClick={command.dismiss}
         >
@@ -76,10 +98,12 @@ function AskBody({ ask, command }: { ask: Ask; command: SettingCommand }) {
           variant={ask.destructive ? 'destructive' : 'default'}
           size="sm"
           className={TOUCH}
+          disabled={command.pending}
+          aria-busy={command.pending}
           onKeyDown={closeOnEscape(command)}
           onClick={command.confirm}
         >
-          <ask.icon />
+          {command.pending ? <Loader2 className="animate-spin" /> : <ask.icon />}
           {ask.label}
         </Button>
       </div>

@@ -1,12 +1,14 @@
 import {
   answerWords,
+  mcpCallDetails,
   DEFAULT_RUNTIME,
+  plainLine,
   type AnswerPermissionInput,
   type PermissionDecision,
   type PermissionRequest,
 } from '@seti/shared'
 import { Check, CheckCheck, Hand, X } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { PlainWords } from '@/components/requests/PlainWords'
@@ -15,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSeenCard } from '@/hooks/useSeenCard'
+import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { useTasks } from '@/hooks/useTasks'
 import { permissionCardKey } from '@/lib/request-notices'
 import { toast } from '@/lib/toast'
@@ -46,18 +49,24 @@ function titleOf(request: PermissionRequest): string {
   if (isPlan(request)) {
     return 'Approve the plan?'
   }
+  const first = request.plain?.actions[0]
+  if (first !== undefined) {
+    return plainLine(first)
+  }
   return request.kind === 'review' ? `Review ${toolLabel(request.tool_name)}` : `Allow ${toolLabel(request.tool_name)}?`
 }
 
 function Details({ request }: { request: PermissionRequest }) {
   const plan = isPlan(request) ? planText(request) : null
+  const mcp = mcpCallDetails(request.tool_name, request.input)
+  const label = request.plain !== null && mcp !== null ? 'Details' : 'Full input'
   return (
     <details open={plan !== null}>
       <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
-        {plan === null ? 'Full input' : 'Plan'}
+        {plan === null ? label : 'Plan'}
       </summary>
       <pre className="mt-1 max-h-60 overflow-auto bg-muted p-2 font-mono text-2xs break-all whitespace-pre-wrap text-muted-foreground">
-        {plan ?? request.input}
+        {plan ?? mcp ?? request.input}
       </pre>
     </details>
   )
@@ -65,9 +74,9 @@ function Details({ request }: { request: PermissionRequest }) {
 
 const COMMAND = 'bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap'
 
-/** The command as written, under Command when Seti says it in plain words above. */
+/** The command as written, under Command when Seti words it above; a worded tool call has Details. */
 function Command({ request }: { request: PermissionRequest }) {
-  if (request.summary === '') {
+  if (request.summary === '' || (request.plain !== null && request.tool_name.startsWith('mcp__'))) {
     return null
   }
   if (request.plain === null) {
@@ -90,7 +99,9 @@ function CallLines({ request }: { request: PermissionRequest }) {
   }
   return (
     <>
-      {request.plain !== null && <PlainWords plain={request.plain} className="text-sm" />}
+      {request.plain !== null && (
+        <PlainWords plain={{ ...request.plain, actions: request.plain.actions.slice(1) }} className="text-sm" />
+      )}
       {request.description !== null && (
         <Hint text={request.description}>
           <p className="line-clamp-2 break-words text-foreground">{request.description}</p>
@@ -178,14 +189,13 @@ function usePlainAnswers(taskId: string): Plain {
 /** One tool call the agent waits on, with Allow, Always and Deny. */
 export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const seen = useSeenCard<HTMLElement>(permissionCardKey(request.id))
-  const [busy, setBusy] = useState(false)
+  const [busy, flight] = useSingleFlight()
   const [everyAgent, setEveryAgent] = useState(false)
   const [note, setNote] = useState('')
-  const sending = useRef(false)
   const plain = usePlainAnswers(request.task_id)
   const scopeId = useId()
   const fields = useCallFields(request)
-  const [editing, setEditing] = useState(request.editable && request.kind === 'review')
+  const [editing, setEditing] = useState(request.editable && request.kind === 'review' && request.plain === null)
   const edited = Object.keys(fields.changed)
   const plan = isPlan(request)
   const rules = request.suggestions.length > 0
@@ -194,28 +204,23 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const alwaysHint = repeat ? REPEAT_ALWAYS : `Adds ${request.suggestions.join(', ')}`
   const words = answerWords(request.plain)
 
-  const answer = async (decision: PermissionDecision, lookUp?: string) => {
-    if (sending.current) {
-      return
-    }
-    sending.current = true
-    setBusy(true)
-    const body: AnswerPermissionInput = {
-      decision,
-      scope: everyAgent ? 'global' : 'agent',
-      ...denial(decision, plain, lookUp ?? note.trim()),
-      ...(edited.length > 0 ? { fields: fields.changed } : {}),
-    }
-    try {
-      await answerPermission(request, body)
-      onAnswered()
-    } catch (e) {
-      toast.error(errorText(e))
-    } finally {
-      sending.current = false
-      setBusy(false)
-    }
-  }
+  const answer = async (decision: PermissionDecision, lookUp?: string) =>
+    flight(async () => {
+      const body: AnswerPermissionInput = {
+        decision,
+        scope: everyAgent ? 'global' : 'agent',
+        ...denial(decision, plain, lookUp ?? note.trim()),
+        ...(edited.length > 0 ? { fields: fields.changed } : {}),
+      }
+      try {
+        await answerPermission(request, body)
+        onAnswered()
+        return true
+      } catch (e) {
+        toast.error(errorText(e))
+        return false
+      }
+    })
 
   return (
     <section
