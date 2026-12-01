@@ -24,7 +24,8 @@ export interface PlainWrite {
 }
 
 const REPO: OptionSpec = { repo: ['value', 'R'] }
-const BODY: OptionSpec = { body: ['value', 'b'], 'body-file': ['value', 'F'] }
+/** Text the command gives as written; a file it would read and post is not read here. */
+const BODY: OptionSpec = { body: ['value', 'b'] }
 
 const MERGE: OptionSpec = {
   ...REPO,
@@ -71,7 +72,6 @@ const RELEASE: OptionSpec = {
   ...REPO,
   title: ['value', 't'],
   notes: ['value', 'n'],
-  'notes-file': ['value', 'F'],
   'generate-notes': ['switch'],
   draft: ['switch', 'd'],
   prerelease: ['switch', 'p'],
