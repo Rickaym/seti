@@ -1,7 +1,7 @@
 import type { Task } from '@seti/shared'
-import { toast } from 'sonner'
 import { apiPatch, errorText } from '@/api'
 import { refreshTaskLists } from '@/hooks/useTasks'
+import { toast } from '@/lib/toast'
 
 /** Pins or unpins the agent, with a toast either way. */
 export function usePin(task: Task, onChanged: () => void): (pinned: boolean) => Promise<void> {

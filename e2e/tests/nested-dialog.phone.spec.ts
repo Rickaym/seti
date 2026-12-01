@@ -43,7 +43,7 @@ test('on a phone a nested dialog dims the dialog under it, and its popovers and 
 
   await failAccessChange(page)
   await access.getByRole('switch', { name: 'AWS', exact: true }).tap()
-  const failure = page.locator('[data-sonner-toast]').filter({ hasText: 'Access store unavailable' })
+  const failure = page.locator('[data-notice="toast"]').filter({ hasText: 'Access store unavailable' })
   await expect(failure).toBeVisible()
   await expectOnTop(failure)
   await request.delete(`/api/credentials/profiles/${profile.id}`)

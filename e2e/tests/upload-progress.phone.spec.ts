@@ -63,7 +63,7 @@ test.describe('failures', () => {
     await expect(toast).toContainText(reason)
     const retry = chip.getByRole('button', { name: /^Retry / })
     await expectTouchTarget(retry, 'Retry', 'both')
-    await expectFitsPhone(page, 'composer with a failed upload', ['[data-sonner-toaster]'])
+    await expectFitsPhone(page, 'composer with a failed upload', ['[data-notice-stack]'])
 
     await retry.tap()
     await expect(toast).toHaveCount(0)

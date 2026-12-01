@@ -1,7 +1,6 @@
 import { LOGIN_NAME_MAX, type ClaudeLogin, type ClaudeLogins, type SignInStart } from '@seti/shared'
 import { ArrowLeftRight, Check, ExternalLink, LogIn, Pencil, Save, Trash2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
 import { InfoTip } from '@/components/InfoTip'
 import { planName } from '@/components/account/format'
 import { chordLabel, CHORDS } from '@/components/shortcuts/chords'
@@ -18,6 +17,7 @@ import {
   switchLogin,
 } from '@/hooks/useAccount'
 import { useBusy } from '@/hooks/useBusy'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { SettingRow } from './layout'
 

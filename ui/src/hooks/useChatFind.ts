@@ -7,13 +7,13 @@ import {
 } from '@seti/shared'
 import { TextSearch } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { toast } from 'sonner'
 import { apiGet, errorText } from '@/api'
 import { useCommandScope } from '@/components/palette/command-scope'
 import type { PaletteCommand } from '@/components/palette/registry'
 import { useCommands } from '@/components/palette/useCommands'
 import { FIND_SHORTCUT, openChatSearch, registerChatSearch, type ChatSearchTarget } from '@/components/shortcuts/find'
 import type { FindMarks } from '@/hooks/useFindMarks'
+import { toast } from '@/lib/toast'
 
 const DEBOUNCE_MS = 250
 

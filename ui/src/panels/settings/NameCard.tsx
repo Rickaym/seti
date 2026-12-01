@@ -1,12 +1,12 @@
 import { userSettingsInput, type UserSettings } from '@seti/shared'
 import { Save } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPut, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
 import { refreshUserName, useUserName } from '@/hooks/useUserName'
+import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from './layout'
 
 const TITLE = 'Name'

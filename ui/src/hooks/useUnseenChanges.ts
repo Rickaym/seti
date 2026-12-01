@@ -1,7 +1,7 @@
 import type { RevisionObjectRef, RevisionObjectType, UnseenChange } from '@seti/shared'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPost, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 const refKey = (type: RevisionObjectType, id: string) => `${type}:${id}`
 

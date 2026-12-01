@@ -13,9 +13,9 @@ import {
   type SetiCompletion,
 } from '@seti/shared'
 import { useState, type ReactElement } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import type { ConfirmOptions } from '@/components/ui/confirm-context'
+import { toast } from '@/lib/toast'
 import { noteAccessChange } from '@/panels/access/access'
 import { useCredentialSwitch } from '@/panels/tasks/useCredentialSwitch'
 import { questionFor } from './consequences'

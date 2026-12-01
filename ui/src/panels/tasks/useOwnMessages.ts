@@ -1,6 +1,5 @@
 import type { WireRow, OwnMessageStep } from '@seti/shared'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { toast } from 'sonner'
 import { errorText } from '@/api'
 import {
   olderOwn,
@@ -12,6 +11,7 @@ import {
   type OwnNav,
   type OwnView,
 } from '@/lib/own-messages'
+import { toast } from '@/lib/toast'
 import { registerOwnSteps } from '@/panels/tasks/own-steps'
 
 const OWN = '[data-own-message]'

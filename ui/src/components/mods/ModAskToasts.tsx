@@ -1,16 +1,14 @@
 import type { ModAsk, ModAskDecision } from '@seti/shared'
 import { Check, Puzzle, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { useMods } from '@/hooks/useMods'
 import { usePolled } from '@/hooks/usePolled'
 import { createPolledResource } from '@/lib/polled'
+import { toast } from '@/lib/toast'
 
 const asks = createPolledResource<ModAsk[]>('/mod-asks', 10_000)
-
-const ICON = <Puzzle className="size-4" />
 
 const toastId = (ask: ModAsk) => `mod-ask-${ask.id}`
 
@@ -100,7 +98,8 @@ export function ModAskToasts() {
       const modName = mods?.mods.find((mod) => mod.id === ask.mod_id)?.name ?? ask.mod_id
       toast(`${modName} asks you`, {
         id: toastId(ask),
-        icon: ICON,
+        label: 'Mod',
+        icon: Puzzle,
         duration: Number.POSITIVE_INFINITY,
         description: <AskBody ask={ask} modName={modName} />,
         onDismiss: () => {

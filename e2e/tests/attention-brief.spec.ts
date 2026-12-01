@@ -28,13 +28,13 @@ test('coming back after being away shows one brief: needs-you first, then what f
   await expect(lines.filter({ hasText: doneTitle })).toContainText('done')
   const text = await brief.innerText()
   expect(text.indexOf(askTitle)).toBeLessThan(text.indexOf(doneTitle))
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: doneTitle })).toHaveCount(1)
+  await expect(page.locator('[data-notice="toast"]').filter({ hasText: doneTitle })).toHaveCount(1)
 
   await lines.filter({ hasText: doneTitle }).click()
   await expect(page).toHaveURL(new RegExp(`#agents/${done}$`))
   await expect(brief).toBeVisible()
 
-  await page.locator('[data-sonner-toast]').filter({ has: brief }).getByRole('button', { name: 'Close toast' }).click()
+  await page.locator('[data-notice="toast"]').filter({ has: brief }).getByRole('button', { name: 'Dismiss' }).click()
   await expect(brief).toBeHidden()
   await expect.poll(async () => waitingBrief(request)).toBeNull()
 })

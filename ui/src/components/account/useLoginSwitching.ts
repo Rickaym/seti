@@ -1,12 +1,12 @@
 import type { ClaudeLogins } from '@seti/shared'
 import { ArrowLeftRight } from 'lucide-react'
 import { useEffect } from 'react'
-import { toast } from 'sonner'
 import { setLoginMenu } from '@/components/account/login-menu'
 import { useCommands } from '@/components/palette/useCommands'
 import { CHORDS, useChords } from '@/components/shortcuts/chords'
 import { switchLogin } from '@/hooks/useAccount'
 import { openSettingsCard } from '@/lib/route'
+import { toast } from '@/lib/toast'
 
 const NOTICED_KEY = 'seti:unsaved-login-noticed'
 

@@ -4,9 +4,6 @@ import { createDismissals, readStored, writeStored } from '@/lib/dismissals'
 const DISMISSED_KEY = 'seti.failures.dismissed'
 const SINCE_KEY = 'seti.failures.since'
 
-/** More pending failures than this collapse into one toast. */
-export const COLLAPSE_ABOVE = 2
-
 /** One failure of one agent: a task's status changes bump its updated_at, so the pair is unique. */
 export const failureId = (task: Pick<TaskListEntry, 'id' | 'updated_at'>) => `${task.id}@${task.updated_at}`
 

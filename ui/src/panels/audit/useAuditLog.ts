@@ -1,7 +1,7 @@
 import type { AuditActorFilter, AuditArea, AuditEvent, AuditPage } from '@seti/shared'
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 const PAGE_SIZE = 100
 

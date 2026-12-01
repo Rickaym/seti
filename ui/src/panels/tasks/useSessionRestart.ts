@@ -1,9 +1,9 @@
 import type { AgentCapabilities, RestartSessionInput, Task } from '@seti/shared'
 import { RotateCw } from 'lucide-react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { useConfirm, type ConfirmOptions } from '@/components/ui/confirm-context'
 import { useCapabilities } from '@/hooks/useCapabilities'
+import { toast } from '@/lib/toast'
 
 const ENDS = 'Background shells, processes and subagents it started end with the old process.'
 const STOPS = 'It is working now, so its turn stops first.'

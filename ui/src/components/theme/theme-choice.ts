@@ -1,9 +1,9 @@
 import { DEFAULT_THEME, themeChoice, type ThemeChoice, type UserSettings } from '@seti/shared'
 import { useEffect, useSyncExternalStore } from 'react'
-import { toast } from 'sonner'
 import { apiPut, errorText } from '@/api'
 import { refreshUserName, useUserSettings } from '@/hooks/useUserName'
 import { demoResetsAt } from '@/lib/demo'
+import { toast } from '@/lib/toast'
 import { useModsSynced } from '@/mods/synced'
 import { themeRegistry } from './registry'
 

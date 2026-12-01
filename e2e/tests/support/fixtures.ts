@@ -242,7 +242,7 @@ export async function removeRepos(request: APIRequestContext, repos: readonly Re
   }
 }
 
-export const toasts = (page: Page) => page.locator('[data-sonner-toast]')
+export const toasts = (page: Page) => page.locator('[data-notice="toast"]')
 
 /** Toasts sit over the top-right header buttons until they time out. */
 export async function waitForToastsToClear(page: Page): Promise<void> {

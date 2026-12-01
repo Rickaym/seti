@@ -1,11 +1,11 @@
 import { RUNTIME_NAMES, type ContextPack, type RoleRuntimeInput } from '@seti/shared'
 import { BrainCircuit } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPut, errorText } from '@/api'
 import { NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
 import { useRuntimes } from '@/hooks/useRuntimes'
 import { modelGroups, pickOf, pickValue } from '@/lib/runtime-pick'
+import { toast } from '@/lib/toast'
 import { IconSelect } from '@/panels/tasks/ModelPicker'
 
 const ANY = ''

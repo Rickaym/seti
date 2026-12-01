@@ -1,9 +1,9 @@
 import { CircleDot } from 'lucide-react'
-import { toast } from 'sonner'
 import { useCommands } from '@/components/palette/useCommands'
 import { chordLabel, CHORDS, useChords } from '@/components/shortcuts/chords'
 import { useTasks } from '@/hooks/useTasks'
 import { navigate, type Route } from '@/lib/route'
+import { toast } from '@/lib/toast'
 import { nextUnseen } from './agent-list'
 
 /** Alt+U and the palette open the newest agent that finished since the user last looked. */

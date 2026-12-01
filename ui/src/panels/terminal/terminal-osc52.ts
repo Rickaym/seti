@@ -1,5 +1,5 @@
 import type { Terminal } from '@xterm/xterm'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 
 /** The most a program may copy at once, in bytes. */
 const MAX_BYTES = 1024 * 1024

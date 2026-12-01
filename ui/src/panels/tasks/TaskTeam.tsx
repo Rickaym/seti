@@ -1,11 +1,11 @@
 import type { TeamMember } from '@seti/shared'
 import { BellOff } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPatch, errorText } from '@/api'
 import { ToggleButton } from '@/components/ToggleButton'
 import { useTeamChatStore } from '@/components/team/team-context'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/lib/toast'
 
 /** The task's @handle in the group chat, which the user can rename, and its mute switch. */
 export function TaskTeam({ taskId }: { taskId: string }) {

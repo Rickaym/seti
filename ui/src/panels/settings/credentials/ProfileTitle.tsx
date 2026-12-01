@@ -1,11 +1,11 @@
 import type { CredentialProfile } from '@seti/shared'
 import { Pencil } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { apiPatch, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/lib/toast'
 import { validName } from './summary'
 
 export function BuiltinBadge() {

@@ -1,7 +1,7 @@
 import { awsRoleName, type ProfileSummary, type Task, type TaskAccessView } from '@seti/shared'
 import { useState, type ReactElement } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPatch, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 import { noteAccessChange } from '@/panels/access/access'
 import { PickCredentialDialog } from './PickCredentialDialog'
 import { pickConsequence, type PickConsequence } from './pick-consequence'

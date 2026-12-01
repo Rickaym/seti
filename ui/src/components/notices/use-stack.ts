@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { setNoticeHeight } from '@/lib/notice-height'
+import { useEffect, useRef, useState, type FocusEvent } from 'react'
+import { pauseToasts } from '@/lib/toast'
 
 /** The stack's bottom edge beside a mouse: clear of the status bar. */
 const STATUS_CLEAR = 44
@@ -49,21 +49,18 @@ function useBottom(floating: boolean): number | null {
 
 /**
  * The stack's element, where it stands, and a count that changes each time it moves or resizes,
- * which re-arms the answer buttons. It tells the toaster how much room it takes, so other toasts
- * stack above it, and lets Esc dismiss the notification that holds the focus.
+ * which re-arms the answer buttons. Esc dismisses the notification that holds the focus.
  */
 export function useStack(dismiss: (key: string) => void, floating: boolean) {
   const ref = useRef<HTMLDivElement>(null)
   const [resized, setResized] = useState(0)
   const bottom = useBottom(floating)
-  const lift = bottom === null ? 0 : bottom - STATUS_CLEAR
   useEffect(() => {
     const el = ref.current
     if (el === null) {
       return undefined
     }
     const report = () => {
-      setNoticeHeight(el.offsetHeight === 0 ? 0 : el.offsetHeight + lift)
       setResized((count) => count + 1)
     }
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(report)
@@ -80,8 +77,38 @@ export function useStack(dismiss: (key: string) => void, floating: boolean) {
     return () => {
       observer?.disconnect()
       el.removeEventListener('keydown', onKey)
-      setNoticeHeight(0)
     }
-  }, [dismiss, lift])
+  }, [dismiss, bottom])
   return { ref, bottom, layout: resized }
+}
+
+/** Holds the notices' time while the pointer rests on the stack or the focus is in it. */
+export function usePause() {
+  const held = useRef({ pointer: false, focus: false })
+  const hold = (part: 'pointer' | 'focus', on: boolean) => {
+    held.current[part] = on
+    pauseToasts(held.current.pointer || held.current.focus)
+  }
+  useEffect(
+    () => () => {
+      pauseToasts(false)
+    },
+    [],
+  )
+  return {
+    onPointerEnter: () => {
+      hold('pointer', true)
+    },
+    onPointerLeave: () => {
+      hold('pointer', false)
+    },
+    onFocus: () => {
+      hold('focus', true)
+    },
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
+        hold('focus', false)
+      }
+    },
+  }
 }

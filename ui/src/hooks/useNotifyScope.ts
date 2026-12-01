@@ -11,7 +11,7 @@ export interface PageScope {
   /** False until Seti answered with this device's setting and the workspaces loaded. */
   ready: boolean
   /** Whether this page interrupts the user about an agent in the workspace. */
-  hears: (workspaceId: string) => boolean
+  hears: (workspaceId: string | null) => boolean
 }
 
 /** What this page raises toasts and sounds about: the open workspace, or all with the setting off. */
@@ -20,7 +20,7 @@ export function useNotifyScope(): PageScope {
   const { currentId, loaded } = useCurrentWorkspace()
   const only = known?.workspace_only ?? true
   const hears = useCallback(
-    (workspaceId: string) => hearsWorkspace({ workspace_id: currentId, workspace_only: only }, workspaceId),
+    (workspaceId: string | null) => hearsWorkspace({ workspace_id: currentId, workspace_only: only }, workspaceId),
     [currentId, only],
   )
   return { ready: known !== null && loaded, hears }

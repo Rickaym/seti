@@ -1,7 +1,7 @@
 import type { Task } from '@seti/shared'
 import { Folder, FolderGit2, GitBranch, MapPin } from 'lucide-react'
-import { toast } from 'sonner'
 import { Hint } from '@/components/Hint'
+import { toast } from '@/lib/toast'
 
 /** One directory the agent works in: a repo of the task, a plain directory, or where it runs. */
 interface Entry {

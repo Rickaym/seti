@@ -24,7 +24,7 @@ test('on a phone an EA reply stays as a toast and its Allow answers the question
   await eaReplies(request, text)
   const reply = eaToast(page, text)
   await expect(reply).toBeVisible({ timeout: REPLY_TOAST_MS })
-  await reply.getByRole('button', { name: 'Close toast' }).click()
+  await reply.getByRole('button', { name: 'Dismiss' }).click()
   await expect(reply).toBeHidden()
   await expect.poll(async () => unseenCount(request)).toBe(0)
 

@@ -1,10 +1,10 @@
 import { compactLabel, type CompactRule, type TaskCompactRule } from '@seti/shared'
 import { Pencil, RotateCcw, Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 import { CompactFields } from '@/panels/settings/CompactFields'
 import { parseCompactForm, toCompactForm, type CompactForm } from '@/panels/settings/compact-form'
 

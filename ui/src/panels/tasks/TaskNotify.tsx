@@ -1,8 +1,8 @@
 import type { Task } from '@seti/shared'
 import { Bell, BellOff } from 'lucide-react'
-import { toast } from 'sonner'
 import { apiPatch, errorText } from '@/api'
 import { ToggleButton } from '@/components/ToggleButton'
+import { toast } from '@/lib/toast'
 
 /** Whether the agent's finished turns and needs-you states notify; muting covers every device. */
 export function TaskNotify({ task, onChanged }: { task: Task; onChanged: () => void }) {

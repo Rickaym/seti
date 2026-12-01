@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 /** Runs a request with a busy flag and a dismissable error toast; true when it went through. */
 export function useBusy() {

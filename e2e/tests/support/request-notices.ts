@@ -4,7 +4,7 @@ import { COMMAND_PROMPT } from './fake-permission.js'
 import { apiData, expect, unique } from './fixtures.js'
 
 /** The stack of request notifications. */
-export const notices = (page: Page): Locator => page.getByRole('region', { name: 'Request notifications' })
+export const notices = (page: Page): Locator => page.getByRole('region', { name: 'Notifications' })
 
 /** One request notification, by the shared label of what it asks and the agent that asks. */
 export const notice = (page: Page, label: string, agent: string): Locator =>

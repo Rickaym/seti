@@ -7,11 +7,12 @@ import {
 } from '@seti/shared'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { RequestNotices } from '@/components/requests/RequestNotices'
+import { NoticeStack } from '@/components/notices/NoticeStack'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { toast } from '@/lib/toast'
 
 const state = vi.hoisted(() => {
-  const held: { pending: unknown; tasks: unknown[] } = { pending: null, tasks: [] }
+  const held: { pending: unknown; tasks: unknown[]; open: string | null } = { pending: null, tasks: [], open: null }
   return held
 })
 
@@ -21,9 +22,13 @@ vi.mock('@/hooks/useRequests', () => ({
 }))
 vi.mock('@/lib/route', () => ({ navigate: () => undefined }))
 vi.mock('@/hooks/useTasks', () => ({ useTasks: () => ({ tasks: state.tasks }), refreshTasks: () => undefined }))
-vi.mock('@/hooks/useNotifyScope', () => ({ useNotifyScope: () => ({ ready: true, hears: () => true }) }))
+vi.mock('@/hooks/useNotifyScope', () => ({
+  useNotifyScope: () => ({ ready: true, hears: (id: string | null) => id === null || id === state.open }),
+}))
 vi.mock('@/hooks/useShownAgents', () => ({ useShownAgents: () => [] }))
-vi.mock('@/hooks/useNeedsYou', () => ({ useNeedsYou: () => ({ titles: [], inRequests: true, open: () => undefined }) }))
+vi.mock('@/hooks/useNeedsYou', () => ({
+  useNeedsYou: () => ({ titles: [], everywhere: 0, inRequests: true, open: () => undefined }),
+}))
 vi.mock('@/lib/failure-toasts', () => ({ failuresSince: () => '2026-11-30T00:00:00.000Z' }))
 
 const call = (n: number, over: Partial<PermissionRequest> = {}): DigestedRequest<PermissionRequest> => ({
@@ -52,22 +57,28 @@ const call = (n: number, over: Partial<PermissionRequest> = {}): DigestedRequest
   ...over,
 })
 
-const agent = (id: string) => ({ id, title: id, workspace_id: 'w1' }) as unknown as TaskListEntry
+const agent = (id: string, workspace = 'w1') => ({ id, title: id, workspace_id: workspace }) as unknown as TaskListEntry
 
-function show(permissions: DigestedRequest<PermissionRequest>[]): string {
-  const pending: PendingRequests = { ...NO_REQUESTS, permissions }
-  state.pending = pending
-  state.tasks = permissions.map((request) => agent(request.task_id))
+function render(): string {
   return renderToStaticMarkup(
     <TooltipProvider>
-      <RequestNotices route={{ section: 'home', id: null, sub: null, detail: null, terminal: null }} narrow={false} />
+      <NoticeStack route={{ section: 'home', id: null, sub: null, detail: null, terminal: null }} narrow={false} />
     </TooltipProvider>,
   )
+}
+
+function show(permissions: DigestedRequest<PermissionRequest>[], workspaceOf = (_task: string) => 'w1'): string {
+  const pending: PendingRequests = { ...NO_REQUESTS, permissions }
+  state.pending = pending
+  state.tasks = permissions.map((request) => agent(request.task_id, workspaceOf(request.task_id)))
+  return render()
 }
 
 beforeEach(() => {
   state.pending = NO_REQUESTS
   state.tasks = []
+  state.open = 'w1'
+  toast.dismiss()
 })
 
 describe('request notifications', () => {
@@ -99,5 +110,31 @@ describe('request notifications', () => {
     expect(after).not.toContain('make step-1')
     expect(after).toContain('make step-2')
     expect(show([])).not.toContain('data-notice-key=')
+  })
+})
+
+describe('the one notification stack', () => {
+  it('shows only the open workspace requests and notices, and what belongs to none', () => {
+    const html = show([call(1), call(2)], (task) => (task === 't2' ? 'w2' : 'w1'))
+    expect(html).toContain('make step-1')
+    expect(html).not.toContain('make step-2')
+    toast.error('Agent 3 failed', { taskId: 't3', workspaceId: 'w2' })
+    toast.error('Could not save', { description: 'Disk full' })
+    const after = render()
+    expect(after).not.toContain('Agent 3 failed')
+    expect(after).toContain('Could not save')
+    state.open = 'w2'
+    const switched = render()
+    expect(switched).toContain('make step-2')
+    expect(switched).toContain('Agent 3 failed')
+  })
+
+  it('renders a failure in the same frame as a request, named as a failure', () => {
+    toast.error('Could not save', { description: 'Disk full' })
+    const html = render()
+    expect(html).toContain('data-notice-tone="failure"')
+    expect(html).toContain('Failed')
+    expect(html).toContain('aria-label="Dismiss: Failed"')
+    expect(html).toContain('Disk full')
   })
 })

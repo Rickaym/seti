@@ -1,10 +1,10 @@
 import { modelLabel, switchableModel, switchBackPrompt, type ModelFallback } from '@seti/shared'
 import { ShieldAlert, Undo2 } from 'lucide-react'
-import { toast } from 'sonner'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { sendAsUser } from '@/hooks/usePendingSends'
 import { fallbackHint } from '@/lib/model-fallback'
+import { toast } from '@/lib/toast'
 
 /** Marks an agent whose session runs on a fallback model since a safeguard refused a request. */
 export function FallbackMark({ fallback }: { fallback: ModelFallback | null }) {

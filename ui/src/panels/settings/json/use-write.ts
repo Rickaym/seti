@@ -1,7 +1,7 @@
 import type { SettingsConfirm, SettingsPatchInput, SettingsWriteRefusal } from '@seti/shared'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { errorText } from '@/api'
+import { toast } from '@/lib/toast'
 import type { ChangeRow } from './json-edit'
 import { announceSaved, sendWrite } from './write-client'
 

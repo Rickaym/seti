@@ -7,10 +7,10 @@ import {
 } from '@seti/shared'
 import { CircleOff, Joystick, UserRound, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPatch, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 export const SETI_CONTROL_ICONS: Record<SetiControlLevel, LucideIcon> = {

@@ -1,12 +1,12 @@
 import type { ChannelInfo, ChannelSubscribeInput, ChannelSubscription, DeliveryTiming } from '@seti/shared'
 import { AlarmClock, Plus, Radar, Webhook, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, apiGet, apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { SettingsLink } from '@/components/SettingsLink'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { toast } from '@/lib/toast'
 import { DeliveryPicker } from './DeliveryPicker'
 import { filterLabel } from './subscriptions'
 

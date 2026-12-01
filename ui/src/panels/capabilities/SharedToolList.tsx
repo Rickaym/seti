@@ -1,7 +1,6 @@
 import type { SharedTool, SharedToolCode } from '@seti/shared'
 import { Code } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, apiGet, apiPatch, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
@@ -10,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Switch } from '@/components/ui/switch'
 import { DeleteIconButton } from '@/components/ui/table-action-buttons'
 import { relativeTime } from '@/lib/time'
+import { toast } from '@/lib/toast'
 import { ScriptCode, ToolArguments, ToolEffect, ToolNeeds } from '@/panels/tasks/SharedToolProposal'
 import { EmptyRow } from './Section'
 

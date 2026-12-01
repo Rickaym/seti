@@ -1,8 +1,8 @@
 import type { ArchiveReport, RestoreReport, Task } from '@seti/shared'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { refreshTaskLists } from '@/hooks/useTasks'
+import { toast } from '@/lib/toast'
 import { bytesLabel } from '@/panels/resources/format'
 
 type Named = Pick<Task, 'id' | 'title'>

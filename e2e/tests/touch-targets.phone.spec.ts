@@ -90,7 +90,7 @@ test('linked PR rows reach 44px and an unlink can be undone', async ({ page, req
   const linked = async () => (await apiData<Task>(request, `/tasks/${id}`)).pr_urls
   await unlink.tap()
   await expect.poll(linked).toEqual([])
-  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Unlinked touch#7' })
+  const toast = page.locator('[data-notice="toast"]').filter({ hasText: 'Unlinked touch#7' })
   const relinked = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith(`/tasks/${id}/prs`),
   )

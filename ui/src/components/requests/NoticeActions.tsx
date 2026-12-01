@@ -1,15 +1,14 @@
-import type { PermissionDecision, PermissionRequest, Question } from '@seti/shared'
-import { Check, CheckCheck, ChevronDown, SquareArrowOutUpRight, X } from 'lucide-react'
+import { QUESTION_OTHER_MAX, type PermissionDecision, type PermissionRequest, type Question } from '@seti/shared'
+import { Check, CheckCheck, ChevronDown, ListChecks, SendHorizontal, SquareArrowOutUpRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { errorText } from '@/api'
+import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
 import type { QuickAnswers } from '@/lib/request-weight'
 import { shownLabel } from '@/panels/questions/drafts'
 import { answerPermission, answerQuestions } from '@/panels/requests/answer'
-
-/** Touch-size buttons on a phone, compact ones beside a mouse. */
-export const NOTICE_BUTTON = 'pointer-coarse:h-11 pointer-coarse:px-3'
 
 const OUTCOMES: Record<PermissionDecision, string> = { allow: 'Allowed', always: 'Always allowed', deny: 'Denied' }
 
@@ -24,8 +23,6 @@ interface Gate {
 
 /** Answer buttons look quiet until armed, and ignore clicks and keys until then. */
 const gated = (gate: Gate) => ({ 'aria-disabled': !gate.armed })
-
-const ARMING = 'transition-opacity duration-300 aria-disabled:opacity-50'
 
 /** Runs one answer at a time, only once armed, and reports how it settled. */
 function useAnswer(onSettled: (settled: Settled) => void, gate: Gate) {
@@ -139,6 +136,13 @@ interface QuestionProps {
   onSettled: (settled: Settled) => void
 }
 
+const pick = (question: Question, label: string) => ({
+  action: 'answer' as const,
+  id: question.id,
+  selected: [label],
+  other: null,
+})
+
 /** The question's options as buttons; a pick answers it as the card's would. */
 function OptionButtons({ question, agent, options, gate, onSettled }: QuestionProps) {
   const { busy, run } = useAnswer(onSettled, gate)
@@ -153,13 +157,101 @@ function OptionButtons({ question, agent, options, gate, onSettled }: QuestionPr
       title={question.options.find((option) => option.label === label)?.description ?? undefined}
       aria-label={`${shownLabel(label)}: ${agent}`}
       onClick={() => {
-        const item = { action: 'answer' as const, id: question.id, selected: [label], other: null }
-        run(async () => answerQuestions([item]), `Answered ${shownLabel(label)}`)
+        run(async () => answerQuestions([pick(question, label)]), `Answered ${shownLabel(label)}`)
       }}
     >
       <span className="truncate">{shownLabel(label)}</span>
     </Button>
   ))
+}
+
+/** More options than fit as buttons, in one compact menu; a pick answers as a button would. */
+function OptionMenu({ question, agent, options, gate, onSettled }: QuestionProps) {
+  const { busy, run } = useAnswer(onSettled, gate)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          size="sm"
+          className={`${NOTICE_BUTTON} ${ARMING}`}
+          disabled={busy}
+          {...gated(gate)}
+          aria-label={`Choose an answer: ${agent}`}
+        >
+          <ListChecks />
+          Choose
+          <ChevronDown />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-w-[min(20rem,90vw)]">
+        {options.map((label) => (
+          <DropdownMenuItem
+            key={label}
+            title={question.options.find((option) => option.label === label)?.description ?? undefined}
+            onSelect={() => {
+              run(async () => answerQuestions([pick(question, label)]), `Answered ${shownLabel(label)}`)
+            }}
+          >
+            <span className="truncate">{shownLabel(label)}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+type TextProps = Omit<QuestionProps, 'options'>
+
+/** A one-line answer in the agent's own words; Enter or Send answers once armed. */
+function TextAnswer({ question, agent, gate, onSettled }: TextProps) {
+  const { busy, run } = useAnswer(onSettled, gate)
+  const [text, setText] = useState('')
+  const other = text.trim()
+  return (
+    <form
+      className="flex min-w-0 flex-1 basis-48 items-center gap-1.5"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (other !== '') {
+          run(async () => answerQuestions([{ action: 'answer', id: question.id, selected: [], other }]), 'Answered')
+        }
+      }}
+    >
+      <Input
+        value={text}
+        maxLength={QUESTION_OTHER_MAX}
+        disabled={busy}
+        placeholder="Answer"
+        aria-label={`Answer: ${agent}`}
+        className="h-8 min-w-0 flex-1 pointer-coarse:h-11"
+        onChange={(event) => {
+          setText(event.target.value)
+        }}
+      />
+      <Button
+        type="submit"
+        size="sm"
+        className={`${NOTICE_BUTTON} ${ARMING}`}
+        disabled={busy || other === ''}
+        {...gated(gate)}
+        aria-label={`Send: ${agent}`}
+      >
+        <SendHorizontal />
+        Send
+      </Button>
+    </form>
+  )
+}
+
+function QuestionAnswers(
+  props: Omit<QuestionProps, 'options'> & { answers: { options: readonly string[]; menu: boolean } },
+) {
+  const { answers, ...rest } = props
+  return answers.menu ? (
+    <OptionMenu {...rest} options={answers.options} />
+  ) : (
+    <OptionButtons {...rest} options={answers.options} />
+  )
 }
 
 interface ActionsProps {
@@ -197,7 +289,10 @@ export function NoticeActions({ answers, agent, permission, question, gate, onOp
         />
       )}
       {answers.weight === 'light' && answers.kind === 'question' && question !== null && (
-        <OptionButtons question={question} agent={agent} options={answers.options} gate={gate} onSettled={onSettled} />
+        <QuestionAnswers question={question} agent={agent} answers={answers} gate={gate} onSettled={onSettled} />
+      )}
+      {answers.weight === 'light' && answers.kind === 'text' && question !== null && (
+        <TextAnswer question={question} agent={agent} gate={gate} onSettled={onSettled} />
       )}
     </div>
   )

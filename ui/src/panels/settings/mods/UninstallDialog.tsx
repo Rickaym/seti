@@ -1,13 +1,13 @@
 import type { ModInfo, ModInstallInfo, ModList } from '@seti/shared'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { ToggleButton } from '@/components/ToggleButton'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { refreshMods } from '@/hooks/useMods'
 import { withStepUp } from '@/lib/passkeys'
+import { toast } from '@/lib/toast'
 
 const size = (bytes: number) => (bytes < 1024 ? `${String(bytes)} bytes` : `${String(Math.round(bytes / 1024))} KB`)
 

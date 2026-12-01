@@ -1,13 +1,13 @@
 import type { AndroidAppInput, AndroidAppSettings } from '@seti/shared'
 import { Save, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPut } from '@/api'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useBusy } from '@/hooks/useBusy'
+import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from './layout'
 
 /** The form for an app the user builds and signs themselves, inside a collapsed section. */

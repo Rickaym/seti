@@ -1,11 +1,11 @@
 import type { AccessSavePreview, Task, TaskAccessView } from '@seti/shared'
 import { RotateCcw, Upload } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
+import { toast } from '@/lib/toast'
 import { SaveAccessDialog } from './SaveAccessDialog'
 
 /**

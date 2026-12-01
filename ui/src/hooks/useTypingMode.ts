@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect } from 'react'
 
 /** Input types that bring up no text keyboard. */
 const NO_KEYBOARD = new Set([
@@ -40,7 +40,6 @@ const PHONE_HEIGHT_PX = 480
 /** Focus hopping from a field to its own buttons must not flash the chrome back. */
 const RELEASE_MS = 250
 
-const listeners = new Set<() => void>()
 let typing = false
 
 function setTyping(next: boolean): void {
@@ -49,20 +48,7 @@ function setTyping(next: boolean): void {
   }
   typing = next
   document.documentElement.toggleAttribute('data-typing', next)
-  for (const listener of listeners) {
-    listener()
-  }
 }
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
-/** True while a phone's keyboard is up for a text field on the page. */
-export const useTyping = () => useSyncExternalStore(subscribe, () => typing)
 
 /**
  * Turns typing mode on while a phone's on-screen keyboard is up for a field on the page, so the

@@ -1,11 +1,11 @@
 import { type WireRow, jsonText, type CodeLanguage } from '@seti/shared'
 import { Maximize2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, errorText } from '@/api'
 import { CODE_COPY, CODE_COPY_ROOM, CopyIconButton } from '@/components/CopyButton'
 import { HighlightedCode } from '@/components/highlight/HighlightedCode'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { asEvents } from '@/lib/wire'
 

@@ -1,10 +1,10 @@
 import type { SetiPlugin } from '@seti/shared'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/lib/toast'
 
 export function AddPluginDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (plugin: SetiPlugin) => void }) {
   const [path, setPath] = useState('')

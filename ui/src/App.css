@@ -451,16 +451,6 @@ html[data-titlebar='overlay']
   outline: none;
 }
 
-/* A modal sheet turns off pointer events on the page; an Undo toast over it must still take taps. */
-[data-sonner-toast] {
-  pointer-events: auto;
-}
-
-/* Sonner sets its own font stack; this one adds Seti Emoji to it. */
-:root [data-sonner-toaster] {
-  @apply font-sans;
-}
-
 /* While a splitter drags, nothing selects text and frames cannot swallow the pointer. */
 html[data-resizing] {
   user-select: none;

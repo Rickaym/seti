@@ -35,7 +35,7 @@ test('an EA reply with no call stays as a toast until dismissed, which marks it 
   await page.clock.fastForward(PAST_A_NORMAL_TOAST_MS)
   await expect(toast).toBeVisible()
 
-  await toast.getByRole('button', { name: 'Close toast' }).click()
+  await toast.getByRole('button', { name: 'Dismiss' }).click()
   await expect(toast).toBeHidden()
   await expect.poll(async () => unseenCount(request)).toBe(0)
 })

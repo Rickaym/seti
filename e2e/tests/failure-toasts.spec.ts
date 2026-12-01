@@ -9,7 +9,7 @@ import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 
-/** Sonner's own toasts time out after four seconds; failure toasts must outlast that. */
+/** A success notice leaves after four seconds; a failure must outlast that. */
 const PAST_A_NORMAL_TOAST_MS = 6000
 
 async function failAgent(request: APIRequestContext, title: string): Promise<string> {
@@ -31,7 +31,10 @@ async function anotherFailure(page: Page, request: APIRequestContext): Promise<v
   await expect(toastOf(page, title)).toBeVisible()
 }
 
-test('a failure stays as a toast until acted on, and Open goes to the agent', async ({ page, request }) => {
+test('a failure stays in the notification look until acted on, and Open goes to the agent', async ({
+  page,
+  request,
+}) => {
   await page.clock.install()
   await page.goto('/#context')
   const title = unique('Toast open')
@@ -40,6 +43,9 @@ test('a failure stays as a toast until acted on, and Open goes to the agent', as
   const toast = toastOf(page, title)
   await expect(toast).toBeVisible()
   await expect(toast).toContainText('Rate limit reached.')
+  await expect(toast).toHaveAttribute('data-notice-tone', 'failure')
+  await expect(toast).toContainText('Failed')
+  await expect(toast.getByRole('button', { name: 'Retry' })).toBeVisible()
   await page.clock.fastForward(PAST_A_NORMAL_TOAST_MS)
   await expect(toast).toBeVisible()
 
@@ -66,23 +72,21 @@ test('Dismiss sticks across a reload, and the agent still needs you', async ({ p
   await expect(toastOf(page, title)).toHaveCount(0)
 })
 
-test('several failures collapse into one toast with a way to the list', async ({ page, request }) => {
+test('failures past three wait under +N more, which opens Needs you', async ({ page, request }) => {
   await page.goto('/#context')
   const prefix = unique('Toast many')
-  for (const n of [1, 2, 3]) {
+  for (const n of [1, 2, 3, 4]) {
     await failAgent(request, `${prefix} ${String(n)}`)
   }
 
-  const summary = toastOf(page, '3 agents failed')
-  await expect(summary).toBeVisible()
-  await expect(summary).toContainText(`${prefix} 3`)
-  await expect(toasts(page).filter({ hasText: prefix })).toHaveCount(1)
-  await summary.getByRole('button', { name: 'Open list' }).click()
-  await expect(page).toHaveURL(/#agents$/)
+  await expect(toastOf(page, `${prefix} 4`)).toBeVisible()
+  await expect(toasts(page).filter({ hasText: prefix })).toHaveCount(3)
+  await expect(toastOf(page, `${prefix} 1`)).toHaveCount(0)
+  await page
+    .getByRole('region', { name: 'Notifications' })
+    .getByRole('button', { name: /^\+\d+ more$/ })
+    .click()
   await expect(page.getByRole('main').getByRole('region', { name: 'Needs you' })).toContainText(`${prefix} 1`)
-  await page.reload()
-  await anotherFailure(page, request)
-  await expect(toasts(page).filter({ hasText: prefix })).toHaveCount(0)
 })
 
 test('no toast for the agent on screen when it fails', async ({ page, request }) => {

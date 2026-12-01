@@ -1,11 +1,11 @@
 import { SCHEDULE_IDLE_DAYS, type StorageSchedule, type StorageScheduleInput } from '@seti/shared'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPut, errorText } from '@/api'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { refreshStorage } from '@/hooks/useStorage'
 import { relativeTime } from '@/lib/time'
+import { toast } from '@/lib/toast'
 import { bytesLabel } from '@/panels/resources/format'
 import { SettingRow, SettingsCard } from './layout'
 

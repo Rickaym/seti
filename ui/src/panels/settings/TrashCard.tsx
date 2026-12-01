@@ -1,11 +1,11 @@
 import type { TrashItem } from '@seti/shared'
 import { ArchiveRestore, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
+import { toast } from '@/lib/toast'
 import { bytesLabel } from '@/panels/resources/format'
 import { SettingRow, SettingsCard } from './layout'
 
