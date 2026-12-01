@@ -8,6 +8,7 @@ import { useNeedsYou } from '@/hooks/useNeedsYou'
 import { announce, needsYouItem, stackItems } from '@/lib/notice-stack'
 import { noticeDismissals, NOTICES_SHOWN } from '@/lib/request-notices'
 import { navigate, type Route } from '@/lib/route'
+import { Z_NOTICES } from '@/lib/stacking'
 import { settleToast, toast, toastNotices } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { useAnswered, useRequestNotices } from './use-request-notices'
@@ -66,8 +67,8 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
     }
   }
   const frame = narrow
-    ? 'pointer-events-none fixed inset-x-0 z-60 flex flex-col gap-1.5 px-4 pb-1.5 typing:not-focus-within:hidden'
-    : 'pointer-events-none fixed right-4 z-60 flex max-h-[calc(100dvh-4rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto'
+    ? 'pointer-events-none fixed inset-x-0 flex flex-col gap-1.5 px-4 pb-1.5 typing:not-focus-within:hidden'
+    : 'pointer-events-none fixed right-4 flex max-h-[calc(100dvh-4rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto'
   return (
     <>
       <div
@@ -76,7 +77,7 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
         aria-label="Notifications"
         data-notice-stack
         className={cn(frame, visible.length === 0 && 'hidden')}
-        style={{ bottom }}
+        style={{ bottom, zIndex: Z_NOTICES }}
         {...pause}
       >
         {hidden.length > 0 && (

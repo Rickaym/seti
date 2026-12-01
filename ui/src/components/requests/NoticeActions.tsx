@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import type { QuickAnswers } from '@/lib/request-weight'
+import { Z_NOTICE_MENU } from '@/lib/stacking'
 import { shownLabel } from '@/panels/questions/drafts'
 import { answerPermission, answerQuestions } from '@/panels/requests/answer'
 
@@ -110,7 +111,7 @@ function PermissionButtons({ request, agent, always, gate, onSettled }: Permissi
                 <ChevronDown />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" style={{ zIndex: Z_NOTICE_MENU }}>
               <DropdownMenuItem
                 title={request.suggestions.length > 0 ? `Adds ${request.suggestions.join(', ')}` : undefined}
                 onSelect={() => {
@@ -183,7 +184,7 @@ function OptionMenu({ question, agent, options, gate, onSettled }: QuestionProps
           <ChevronDown />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-w-[min(20rem,90vw)]">
+      <DropdownMenuContent align="end" className="max-w-[min(20rem,90vw)]" style={{ zIndex: Z_NOTICE_MENU }}>
         {options.map((label) => (
           <DropdownMenuItem
             key={label}
