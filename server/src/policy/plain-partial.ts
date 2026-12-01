@@ -4,7 +4,7 @@ import { plainSteps } from './plain-shell.js'
 import { shellParts } from './shell-split.js'
 
 /** One command of a line as written, and whether Seti names it in the headline. */
-export interface ShownStep {
+interface ShownStep {
   text: string
   write: boolean
 }
