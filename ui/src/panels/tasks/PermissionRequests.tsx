@@ -200,7 +200,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const plain = usePlainAnswers(request.task_id)
   const scopeId = useId()
   const fields = useCallFields(request)
-  const [editing, setEditing] = useState(request.editable && request.kind === 'review' && request.plain === null)
+  const [editing, setEditing] = useState(request.editable && request.kind === 'review' && request.plain?.sends !== true)
   const edited = Object.keys(fields.changed)
   const plan = isPlan(request)
   const rules = request.suggestions.length > 0

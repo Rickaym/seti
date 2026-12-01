@@ -188,6 +188,7 @@ describe('a call Seti says in plain words', () => {
     sends: false,
     others: 0,
     steps: null,
+    accounted: true,
   })
 
   it('gets Yes and No when quick, even when it writes outside the organisations', () => {
@@ -229,6 +230,7 @@ describe('a send or read Seti says in plain words', () => {
     sends,
     others: 0,
     steps: null,
+    accounted: true,
   })
   const tool = 'mcp__plugin_slack_slack__slack_send_message'
 

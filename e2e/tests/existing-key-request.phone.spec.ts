@@ -15,7 +15,7 @@ test('on the phone a held connection is allowed with a tap, and Replace value ov
 
   await page.goto(`/#agents/${taskId}`)
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })
-  await expect(card).toContainText('Let this agent use phone_held_login?')
+  await expect(card).toContainText('Let this agent use phone_held_login for ')
   await expect(card.getByLabel('Key for PHONE_HELD_LOGIN')).toHaveCount(0)
   const allow = card.getByRole('button', { name: 'Allow', exact: true })
   const replace = card.getByRole('button', { name: 'Replace value' })

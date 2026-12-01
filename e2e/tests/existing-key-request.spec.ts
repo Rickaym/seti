@@ -21,7 +21,7 @@ test('a request for a connection that holds its value shows Allow with no input,
 
   await page.goto(`/#agents/${eaAsk.taskId}`)
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })
-  await expect(card).toContainText('Let this agent use held_login?')
+  await expect(card).toContainText('Let this agent use held_login for ')
   await expect(card).toContainText('+ held_login for app.held.example.com, in request bodies too')
   await expect(card.getByLabel('Key for HELD_LOGIN')).toHaveCount(0)
   await expect(card.getByRole('button', { name: 'Replace value' })).toHaveAttribute('aria-pressed', 'false')

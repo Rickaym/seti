@@ -38,6 +38,8 @@ export interface RequestPlain {
   others: number
   /** Every step of a line Seti cannot account for in full, as written; null otherwise. */
   steps: PlainScriptStep[] | null
+  /** Whether the words state the whole call; a headline or the generic form does not. */
+  accounted: boolean
 }
 
 const plainStepSchema = z.object({
@@ -60,6 +62,7 @@ export const requestPlainSchema = z.object({
   sends: orDefault('sends', z.boolean(), false),
   others: orDefault('others', z.number().int().nonnegative(), 0),
   steps: orDefault('steps', z.array(plainStepSchema).nullable(), null),
+  accounted: orDefault('accounted', z.boolean(), true),
 }) satisfies ResponseSchema<RequestPlain>
 
 /** One action as a line: its text, then GitHub's title or the agent's quoted one. */
@@ -87,12 +90,12 @@ export function otherSteps(plain: Pick<RequestPlain, 'others'>): string {
   return `, and ${String(plain.others)} other step${plain.others === 1 ? '' : 's'}`
 }
 
-/** Yes or Send, and No, for words that state the whole call; Allow and Deny for a headline. */
+/** Yes or Send, and No, for words that state the whole call; Allow and Deny for any other. */
 export function answerWords(plain: RequestPlain | null) {
   if (plain === null) {
     return { allow: 'Allow', deny: 'Deny' }
   }
-  if (plain.others > 0) {
+  if (!plain.accounted) {
     return { allow: 'Allow', deny: 'Deny' }
   }
   return { allow: plain.sends ? 'Send' : 'Yes', deny: 'No' }

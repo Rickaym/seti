@@ -998,12 +998,26 @@ interrupted only for that.
   pushes unnamed. Every view MUST show the `others` count beside the actions ("and 3 other
   steps"), so the headline never reads as the whole story. When the push check finds a write the
   headline does not name, the `note` says "Other steps also write to GitHub" in the warning tone.
-  Such a request is never `quick` and keeps the caution `write`, so a notification offers only
-  Open. The card lists the steps in place of the command; the notification keeps the command one
+  Such a request is never `quick`, is `accounted` false so its card answers Allow and Deny, and
+  keeps the caution `write`, so a notification offers only Open. The card lists the steps in place of the command; the notification keeps the command one
   tap away under Command. Every agent's prompt asks it to run an action that needs the user's yes
   as a call of its own.
   Why: agents wrapped most merges and pushes in substitutions, heredocs and loops, so the
   whole-line rule worded 13 of 83 merges and 1 of 28 pushes.
+- PERM-22: An MCP call that no entry of PERM-20 knows gets a generic `plain`: the tool's action
+  in words without the server's own prefix and the server's display name ("Save issue in
+  Linear"), a `note` with up to three telling arguments by key (title, name, subject, query, id,
+  team, project, channel, recipient and the like, each on one short clean line) and the count of
+  the arguments it does not name ("2 more arguments under Details"), and a text it writes (body,
+  description, content, text, message, comment) as its `message`. A call an entry knows but
+  cannot account for shows as written instead. The generic form is `accounted` false, so its
+  answers read Allow and Deny; it is `quick` only when its name starts with a read verb and holds
+  no write word, and it carries no text. Every argument stays under Details. A change request's
+  notification and card read as what the change does ("Let this agent reach api.example.com",
+  "Add the secret OPENAI_KEY for api.openai.com", "Turn on the MCP server linear"), built from
+  the change and Seti's reading of a proposed command, never from the agent's reason.
+  Why: the generic form replaces lines like `plugin_slack_slack slack_add_reaction: ...` with
+  words, and a change's notification led with a bare noun phrase.
 
 ### 7.5 Guards
 
