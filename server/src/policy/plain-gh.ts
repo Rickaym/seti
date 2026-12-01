@@ -2,7 +2,7 @@ import type { OutwardAction } from './outward-where.js'
 import { isOn, parseOptions, textOf, type OptionSpec, type Parsed } from './plain-options.js'
 
 /** Where a write acts: a GitHub repository the command names, or the one of the folder it runs in. */
-export type PlainRepo = { slug: string } | { dir: string }
+type PlainRepo = { slug: string } | { dir: string }
 
 /** A write Seti names in plain words, before it reads the folder's repository and branch. */
 export interface PlainWrite {

@@ -36,7 +36,7 @@ function quoteAfter(char: string, quote: string | null): string | null {
  * The line with its unquoted line continuations joined, or null when any character could expand,
  * substitute, glob, escape, comment out or hide text: only literal words and operators remain.
  */
-export function literalLine(line: string): string | null {
+function literalLine(line: string): string | null {
   let quote: string | null = null
   let out = ''
   for (let at = 0; at < line.length; at += 1) {
@@ -63,7 +63,7 @@ const TO_NULL = new Set(['>', '1>', '2>', '&>'])
 const bareText = (word: string) => word.replace(/'[^']*'|"[^"]*"/g, '')
 
 /** The words of a command without its harmless redirections; null when one writes or reads a file. */
-export function plainWords(text: string): string[] | null {
+function plainWords(text: string): string[] | null {
   const raw = rawWords(text)
   const kept: string[] = []
   for (let at = 0; at < raw.length; at += 1) {
@@ -84,7 +84,7 @@ export function plainWords(text: string): string[] | null {
 }
 
 /** A word as the program receives it: quotes removed, the text inside them kept as it is. */
-export function dequote(word: string): string {
+function dequote(word: string): string {
   let quote: string | null = null
   let out = ''
   for (const char of word) {
@@ -100,7 +100,7 @@ export function dequote(word: string): string {
 }
 
 /** How a command of a plain line joins the one before it. */
-export type Join = '' | '&&' | '||' | ';' | '|'
+type Join = '' | '&&' | '||' | ';' | '|'
 
 /** One command of a plain line: its words as the program gets them, its text, and its join. */
 export interface PlainStep {
