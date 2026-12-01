@@ -119,7 +119,7 @@ export function TeamComposer({ members }: { members: readonly TeamMember[] }) {
   }
 
   return (
-    <div className="shrink-0 space-y-1 border-t border-border p-2">
+    <div data-composer className="shrink-0 space-y-1 border-t border-border p-2">
       <MessageFindBar find={find} editable />
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">

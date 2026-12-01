@@ -152,8 +152,8 @@ export function StartPage() {
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4">
         <h1 className="text-center text-2xl font-medium tracking-tight max-md:text-xl">{greeting(name)}</h1>
       </div>
-      <div data-composer className="shrink-0 px-4 pb-4 max-md:px-2 max-md:pb-2">
-        <div className="mx-auto w-full max-w-2xl space-y-2">
+      <div className="shrink-0 px-4 pb-4 max-md:px-2 max-md:pb-2">
+        <div data-composer className="mx-auto w-full max-w-2xl space-y-2">
           <div className="relative border border-border bg-card focus-within:border-ring">
             {files > 0 && (
               <div className="px-2 pt-2">

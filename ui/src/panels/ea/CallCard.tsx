@@ -118,6 +118,7 @@ export function CallCard({ call, touch }: { call: CallState; touch: boolean }) {
   return (
     <section
       aria-label="Live call"
+      data-call-controls
       className="border border-primary/30 bg-card text-xs text-card-foreground shadow-sm select-text"
     >
       <div className="flex min-h-11 items-center gap-2.5 px-3 py-1.5">
