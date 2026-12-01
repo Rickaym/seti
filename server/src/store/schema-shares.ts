@@ -88,6 +88,18 @@ ALTER TABLE share RENAME COLUMN live TO render;
 UPDATE share SET render = true WHERE lower(name) ~ '\\.html?$';
 `
 
+/** A link may follow its file; links made before keep their copy. Held changes store no content. */
+export const SHARE_FOLLOW = `
+ALTER TABLE share ADD COLUMN follow BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE share ADD COLUMN published_at TEXT;
+UPDATE share SET published_at = updated_at;
+ALTER TABLE share ALTER COLUMN published_at SET NOT NULL;
+ALTER TABLE share ADD COLUMN held_reason TEXT;
+ALTER TABLE share ADD COLUMN held_sha256 TEXT;
+ALTER TABLE share ADD COLUMN held_findings JSONB;
+ALTER TABLE share ADD COLUMN held_at TEXT;
+`
+
 /** The public addresses that serve share links and webhooks on hostnames of their own. */
 export const PUBLIC_ADDRESSES = `
 CREATE TABLE public_address (

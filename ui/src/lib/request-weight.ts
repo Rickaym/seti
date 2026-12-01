@@ -1,17 +1,19 @@
 import {
   changeAsk,
   isPlanRequest,
+  type HeldShare,
   type ListedChange,
   type PermissionRequest,
   type Question,
   type RequestAsk,
 } from '@seti/shared'
 
-/** One request as a notification shows it: a tool call, a call's questions, or an access change. */
+/** One request as a notification shows it: a tool call, questions, an access change, a held share. */
 export type RequestNotice =
   | { kind: 'permission'; request: PermissionRequest }
   | { kind: 'question'; questions: readonly Question[] }
   | { kind: 'change'; request: ListedChange }
+  | { kind: 'share'; share: HeldShare }
 
 /**
  * What a notification may answer on the spot. A light request gets its real actions; a serious
@@ -63,6 +65,7 @@ export function quickAnswers(notice: RequestNotice): QuickAnswers {
     case 'question':
       return questionAnswers(notice.questions)
     case 'change':
+    case 'share':
       return SERIOUS
   }
 }
@@ -76,5 +79,7 @@ export function noticeAsk(notice: RequestNotice): RequestAsk {
       return notice.questions.some((question) => question.kind === 'secret') ? 'secret' : 'question'
     case 'change':
       return changeAsk(notice.request)
+    case 'share':
+      return 'share'
   }
 }

@@ -74,7 +74,7 @@ import {
 } from './schema-security.js'
 import { CLIENT_SENDS } from './schema-sends.js'
 import { SHARED_TOOLS } from './schema-shared-tools.js'
-import { PUBLIC_ADDRESSES, SHARE_LIVE, SHARE_PREVIEWS, SHARE_RENDER, SHARES } from './schema-shares.js'
+import { PUBLIC_ADDRESSES, SHARE_FOLLOW, SHARE_LIVE, SHARE_PREVIEWS, SHARE_RENDER, SHARES } from './schema-shares.js'
 import { SLACK_NAMES } from './schema-slack-names.js'
 import { SOURCE_ITEM_BRANCHES, SOURCE_ITEMS } from './schema-sources.js'
 import { loginsToHosts, SSH_HOST_KEYS } from './schema-ssh-keys.js'
@@ -292,4 +292,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 155, name: 'permission_request_caution', sql: PERMISSION_REQUEST_CAUTION },
   { version: 156, name: 'task_dir_read_only', sql: TASK_DIR_READ_ONLY },
   { version: 157, name: 'public_addresses', sql: PUBLIC_ADDRESSES },
+  { version: 158, name: 'share_follow', sql: SHARE_FOLLOW },
 ]

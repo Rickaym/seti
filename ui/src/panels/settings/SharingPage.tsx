@@ -10,10 +10,11 @@ import { useBusy } from '@/hooks/useBusy'
 import { useNow } from '@/hooks/useNow'
 import { unfurlerNames } from '@/lib/share-views'
 import { durationLabel } from '@/lib/time'
+import { FollowState, HeldChange, ShareFollow } from '@/panels/files/ShareFollow'
 import { PublicAddressRow } from './PublicAddressRow'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from './layout'
 
-const ROW = 'flex items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0 max-md:flex-wrap'
+const ROW = 'grid gap-2 border-b border-border px-3 py-2.5 last:border-b-0'
 const NOW_TICK_MS = 60_000
 
 const isOpen = (share: Share, now: number) => share.revoked_at === null && Date.parse(share.expires_at) > now
@@ -34,42 +35,55 @@ function ShareRow({ share, now, onChange }: { share: Share; now: number; onChang
   }
   return (
     <div className={ROW} data-testid="share-row" data-open={open ? '' : undefined}>
-      <div className="grid min-w-0 flex-1 gap-0.5">
-        <span className="truncate text-sm" title={share.path}>
-          {share.path}
-        </span>
-        <span className="text-muted-foreground">
-          {share.task_title}, shared <RelativeTime iso={share.created_at} />,{' '}
-          {share.revoked_at === null ? (
-            <>
-              {open ? (
-                `expires in ${durationLabel(Date.parse(share.expires_at) - now)}`
-              ) : (
-                <>
-                  expired <RelativeTime iso={share.expires_at} />
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              revoked <RelativeTime iso={share.revoked_at} />
-            </>
-          )}
-          , {share.view_count} {share.view_count === 1 ? 'view' : 'views'}
-          {lastCountry !== null && `, last from ${lastCountry}`}
-          {share.unfurl_count > 0 && (
-            <span data-testid="share-row-unfurls">
-              , {share.unfurl_count} link {share.unfurl_count === 1 ? 'preview' : 'previews'} by{' '}
-              {unfurlerNames(share.recent_unfurls)}
+      <div className="flex items-center gap-3 max-md:flex-wrap">
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <span className="truncate text-sm" title={share.path}>
+            {share.path}
+          </span>
+          <span className="text-muted-foreground">
+            {share.task_title}, shared <RelativeTime iso={share.created_at} />,{' '}
+            {share.revoked_at === null ? (
+              <>
+                {open ? (
+                  `expires in ${durationLabel(Date.parse(share.expires_at) - now)}`
+                ) : (
+                  <>
+                    expired <RelativeTime iso={share.expires_at} />
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                revoked <RelativeTime iso={share.revoked_at} />
+              </>
+            )}
+            , {share.view_count} {share.view_count === 1 ? 'view' : 'views'}
+            {lastCountry !== null && `, last from ${lastCountry}`}
+            {share.unfurl_count > 0 && (
+              <span data-testid="share-row-unfurls">
+                , {share.unfurl_count} link {share.unfurl_count === 1 ? 'preview' : 'previews'} by{' '}
+                {unfurlerNames(share.recent_unfurls)}
+              </span>
+            )}
+          </span>
+          {open && (
+            <span className="text-muted-foreground" data-testid="share-row-follow">
+              <FollowState share={share} />
             </span>
           )}
-        </span>
+        </div>
+        {open && (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void revoke()}>
+            <Link2Off />
+            Revoke
+          </Button>
+        )}
       </div>
       {open && (
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void revoke()}>
-          <Link2Off />
-          Revoke
-        </Button>
+        <>
+          <HeldChange share={share} onChange={onChange} onReload={onChange} onStop={() => void revoke()} />
+          <ShareFollow share={share} onChange={onChange} />
+        </>
       )}
     </div>
   )

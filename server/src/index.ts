@@ -70,6 +70,7 @@ import { TERMINAL_FRAME_MAX } from './routes/terminal.js'
 import { loadSdkModule } from './runtimes/registry.js'
 import { storeBox } from './secrets.js'
 import { signInHint } from './seti-auth.js'
+import { shareFollower } from './share-follower.js'
 import { syncSharedTools } from './shared-tools.js'
 import { stopLeftoverScopes } from './stale-scopes.js'
 import { watchSilentSessions } from './stall-watch.js'
@@ -244,6 +245,7 @@ startTaskRetention(TASK_RETENTION_DAYS)
 startAutoArchive()
 startArchiveLifecycle()
 startStorageSchedule()
+shareFollower.start()
 startDreamTicker()
 startTrashSweep()
 startCodexKeeper()

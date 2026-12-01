@@ -11,6 +11,7 @@ import {
 } from '@seti/shared'
 import { tasks } from './db.js'
 import { requestDigest } from './ea-authority.js'
+import { heldShares } from './share-follow.js'
 import { changeRequests } from './store/change-requests.js'
 import { knowledge } from './store/knowledge.js'
 import { permissionRequests } from './store/permissions.js'
@@ -36,14 +37,15 @@ const listed = (rows: readonly TitledRequest<ChangeRequest>[]): ListedChange[] =
 
 /**
  * Every formal request that waits on the user, of all agents or of one: open questions, access
- * changes, tool calls and plans, and the knowledge notes the agent proposed.
+ * changes, tool calls and plans, the knowledge notes the agent proposed and its held shares.
  */
 export async function pendingRequests(taskId?: string): Promise<PendingRequests> {
-  const [open, access, permissions, notes] = await Promise.all([
+  const [open, access, permissions, notes, shares] = await Promise.all([
     questions.openList(taskId),
     changeRequests.allPending(new Date().toISOString()),
     permissionRequests.allPending(),
     knowledge.list('proposed'),
+    heldShares(taskId),
   ])
   const mine = (id: string | null) => taskId === undefined || id === taskId
   return {
@@ -51,5 +53,6 @@ export async function pendingRequests(taskId?: string): Promise<PendingRequests>
     access: listed(await titled(access.filter((request) => mine(request.task_id)))),
     permissions: await digested(await titled(permissions.filter((request) => mine(request.task_id)))),
     notes: notes.filter((note) => mine(note.proposer_task_id)).toReversed(),
+    shares,
   }
 }

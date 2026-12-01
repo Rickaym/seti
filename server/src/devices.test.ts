@@ -272,10 +272,10 @@ describe('device proofs', () => {
     }
     const write = await proof(phone, { htm: 'POST', htu: `${ORIGIN}/api/devices/pairing` })
     expect((await call(app, 'POST /api/devices/pairing', { ...PUBLIC, ...write, origin: ORIGIN }, {})).status).toBe(403)
-    const render = await proof(phone, { htm: 'PUT', htu: `${ORIGIN}/api/shares/any/render` })
-    const renderBody = { render: true }
-    const renderRoute = 'PUT /api/shares/any/render'
-    expect((await call(app, renderRoute, { ...PUBLIC, ...render, origin: ORIGIN }, renderBody)).status).toBe(403)
+    const follow = await proof(phone, { htm: 'PUT', htu: `${ORIGIN}/api/shares/any/follow` })
+    const followBody = { follow: true }
+    const followRoute = 'PUT /api/shares/any/follow'
+    expect((await call(app, followRoute, { ...PUBLIC, ...follow, origin: ORIGIN }, followBody)).status).toBe(403)
     const install = await proof(phone, { htm: 'POST', htu: `${ORIGIN}/api/plugins/installed` })
     const body = { id: 'datadog@claude-plugins-official' }
     const res = await call(app, 'POST /api/plugins/installed', { ...PUBLIC, ...install, origin: ORIGIN }, body)

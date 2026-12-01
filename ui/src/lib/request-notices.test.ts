@@ -1,6 +1,7 @@
 import {
   NO_REQUESTS,
   type DigestedRequest,
+  type HeldShare,
   type PendingRequests,
   type PermissionRequest,
   type Question,
@@ -102,6 +103,26 @@ describe('wantedNotices', () => {
   it('drops a request once it was answered anywhere, since it leaves the pending list', () => {
     const left = noticeItems(pendingWith([permission('p1', 't1')]))
     expect(wantedNotices(left, filter).map((item) => item.key)).toEqual(['permission:p1'])
+  })
+})
+
+describe('a held share notification', () => {
+  const held: HeldShare = {
+    id: 's1',
+    task_id: 't1',
+    task_title: 'Writer',
+    path: 'docs/report.md',
+    name: 'report.md',
+    held: { reason: 'report.md does not exist', sha256: null, findings: [], at: AT },
+  }
+
+  it('says what changed and why, and shows while its agent is on screen', () => {
+    const items = noticeItems({ ...NO_REQUESTS, shares: [held] })
+    expect(items.map((item) => item.key)).toEqual([`share:s1:${AT}`])
+    expect(noticeText(items[0]?.notice ?? { kind: 'share', share: held })).toBe(
+      'report.md changed and was not published: report.md does not exist',
+    )
+    expect(wantedNotices(items, { ...filter, shown: new Set(['t1']) })).toHaveLength(1)
   })
 })
 

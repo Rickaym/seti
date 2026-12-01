@@ -191,6 +191,11 @@ def _access_lines(pending: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+def _held_reason(share: dict[str, Any]) -> str:
+    held = share.get("held")
+    return str(held.get("reason", "")) if isinstance(held, dict) else ""
+
+
 async def list_requests(seti: SetiClient, now: datetime, task_id: str | None = None) -> ToolResult:
     """Every request that waits on the user, of every agent or one, for search_seti's requests scope."""
     pending = await seti.get("/requests", {"task_id": task_id} if task_id else None)
@@ -199,8 +204,9 @@ async def list_requests(seti: SetiClient, now: datetime, task_id: str | None = N
     access = dicts(pending.get("access"))
     calls = dicts(pending.get("permissions"))
     notes = dicts(pending.get("notes"))
+    shares = dicts(pending.get("shares"))
     timeout = _timeout_line(await seti.get("/permissions/timeout"))
-    if not asked and not access and not calls and not notes:
+    if not asked and not access and not calls and not notes and not shares:
         return ToolResult(f"Nothing waits on the user in Requests. {timeout}".strip(), "No requests")
     lines = [DATA_NOTE]
     if asked:
@@ -221,9 +227,17 @@ async def list_requests(seti: SetiClient, now: datetime, task_id: str | None = N
     if notes:
         lines.append(f"{plural(len(notes), 'knowledge note')} only the user approves, in Seti, Requests:")
         lines += [f"- {data(n.get('title'))}, proposed {ago(n.get('created_at'), now)}" for n in notes]
+    if shares:
+        lines.append(
+            f"{plural(len(shares), 'shared file')} changed and Seti held the change back; each link keeps "
+            "its last clean version, and only the user publishes or stops sharing, in Seti:"
+        )
+        lines += [
+            f"- {data(s.get('path'))} of {s.get('task_title')}: {data(_held_reason(s))}" for s in shares
+        ]
     if timeout:
         lines.append(timeout)
-    count = len(asked) + len(access) + len(calls) + len(notes)
+    count = len(asked) + len(access) + len(calls) + len(notes) + len(shares)
     return ToolResult("\n".join(lines), f"{plural(count, 'request')} waiting")
 
 

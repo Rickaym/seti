@@ -112,7 +112,7 @@ async function serveRaw(c: Context, share: PublicShareRow): Promise<Response | n
   return c.body(new Uint8Array(content), status, headers)
 }
 
-/** The head's link preview; with previews off it names the file and nothing else. */
+/** The head's link preview; the card's address names the version, so chat apps fetch a new one. */
 function linkPreview(
   share: PublicShareRow,
   stored: Pick<PublicPage, 'size' | 'preview_label' | 'card'>,
@@ -122,7 +122,7 @@ function linkPreview(
     return { url, description: null, image: null }
   }
   const description = `${stored.preview_label === '' ? 'File' : stored.preview_label}, ${sizeLabel(stored.size)}`
-  return { url, description, image: url === null || !stored.card ? null : `${url}/card.png` }
+  return { url, description, image: url === null || !stored.card ? null : `${url}/card.png?v=${String(share.version)}` }
 }
 
 async function servePage(c: Context, share: PublicShareRow, target: ShareRequest) {
@@ -135,7 +135,7 @@ async function servePage(c: Context, share: PublicShareRow, target: ShareRequest
   }
   const body = fillImages(stored.page, stored.image_key, target.token)
   const link = linkPreview(share, stored, pageUrl(c, target))
-  const page = { name: share.name, size: stored.size, updatedAt: share.updated_at, body, link }
+  const page = { name: share.name, size: stored.size, updatedAt: share.published_at, body, link }
   return c.html(sharePage({ ...page, rawHref: `/share/${target.token}/raw` }))
 }
 
@@ -157,7 +157,7 @@ async function serveShell(c: Context, share: PublicShareRow, target: ShareReques
   }
   const base = `/share/${target.token}`
   const link = linkPreview(share, stored, pageUrl(c, target))
-  const page = { name: share.name, size: stored.size, updatedAt: share.updated_at, link }
+  const page = { name: share.name, size: stored.size, updatedAt: share.published_at, link }
   return c.html(
     renderedSharePage({ ...page, rawHref: `${base}/raw`, codeHref: `${base}/code`, frameHref: `${base}/frame` }),
   )

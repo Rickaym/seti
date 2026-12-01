@@ -3,6 +3,7 @@ import type { ChangeRequest } from './change-requests.js'
 import type { KnowledgeNote } from './knowledge.js'
 import type { PermissionRequest } from './permissions.js'
 import type { Question } from './questions.js'
+import type { HeldShare } from './shares.js'
 
 /**
  * The formal requests that wait on the user's answer, in the order the Requests panel lists
@@ -15,7 +16,7 @@ export type RequestKind = (typeof REQUEST_KINDS)[number]
 export type TitledRequest<T> = T & { task_title: string }
 
 /** What a request wants from the user, whichever list it is in. */
-export const REQUEST_ASKS = ['secret', 'connection', 'permission', 'question', 'change'] as const
+export const REQUEST_ASKS = ['secret', 'connection', 'permission', 'question', 'change', 'share'] as const
 export type RequestAsk = (typeof REQUEST_ASKS)[number]
 
 /** Each ask in a word or two, the same on the cards, in the EA's list and in its announcements. */
@@ -25,6 +26,7 @@ export const REQUEST_ASK_LABELS: Record<RequestAsk, string> = {
   permission: 'Permission',
   question: 'Question',
   change: 'Proposed change',
+  share: 'Share held',
 }
 
 /** A connection request wants a value only while no connection holds one for its variable. */
@@ -52,9 +54,11 @@ export interface PendingRequests {
   permissions: DigestedRequest<PermissionRequest>[]
   /** Knowledge notes waiting for approval, which never hold an agent up. */
   notes: KnowledgeNote[]
+  /** Changes of shared files their links did not publish, which never hold an agent up. */
+  shares: HeldShare[]
 }
 
-export const NO_REQUESTS: PendingRequests = { questions: [], access: [], permissions: [], notes: [] }
+export const NO_REQUESTS: PendingRequests = { questions: [], access: [], permissions: [], notes: [], shares: [] }
 
 /** A plan approval: Claude Code's ExitPlanMode call, held like any other tool call. */
 export const isPlanRequest = (request: Pick<PermissionRequest, 'tool_name'>) => request.tool_name === 'ExitPlanMode'
