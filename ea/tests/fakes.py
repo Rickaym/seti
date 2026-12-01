@@ -751,6 +751,9 @@ class FakeSeti:
     policy_shadow: dict[str, Any] = field(
         default_factory=lambda: {"since": "2026-09-21", "results": {}, "slow": 0, "differences": []}
     )
+    usage: dict[str, Any] = field(
+        default_factory=lambda: {"from": "2026-11-02", "to": "2026-12-01", "calls": 0}
+    )
     team: list[dict[str, Any]] = field(default_factory=list)
     chat_hits: list[dict[str, Any]] = field(default_factory=list)
     sources: dict[str, Any] = field(default_factory=lambda: {"note": "", "items": [], "more": False})
@@ -1423,6 +1426,8 @@ class FakeSeti:
                 return ok([q for q in self.questions if q["status"] == "open"])
             case ["permissions", "shadow"]:
                 return ok(self.policy_shadow)
+            case ["usage"]:
+                return ok(self.usage)
             case ["settings-doc"]:
                 return ok(self.settings_doc)
             case (
