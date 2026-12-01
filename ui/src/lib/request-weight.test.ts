@@ -198,6 +198,10 @@ describe('a call Seti says in plain words', () => {
     expect(quickAnswers(call({ plain: merge(false) }))).toEqual({ weight: 'serious' })
   })
 
+  it('gets only Open for a code-host write Seti could not put in plain words', () => {
+    expect(quickAnswers(call({ caution: 'write' }))).toEqual({ weight: 'serious' })
+  })
+
   it("gets only Open when the user's Ask rule, a review rule or a path outside holds it", () => {
     expect(quickAnswers(call({ plain: merge(true), caution: 'ask_rule' }))).toEqual({ weight: 'serious' })
     expect(quickAnswers(call({ plain: merge(true), caution: 'folder' }))).toEqual({ weight: 'serious' })

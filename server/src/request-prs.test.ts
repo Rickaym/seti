@@ -310,7 +310,7 @@ describe('the PRs a request names', () => {
     const chained = await newTask()
     await runTurn(chained.id, 'gh pr merge 2136 -R acme/tool; rm -rf build')
     await new Promise((resolve) => setTimeout(resolve, 300))
-    expect((await pending(chained.id)).plain).toBeNull()
+    expect(await pending(chained.id)).toMatchObject({ plain: null, caution: 'write' })
 
     const waiting = await newTask()
     await runTurn(waiting.id, 'gh pr merge 3782 -R acme/dash')

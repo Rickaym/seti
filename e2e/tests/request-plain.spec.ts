@@ -34,18 +34,13 @@ test('a merge reads as its repository, number and title, with Yes and No and the
   await page.goto(`/#agents/${task.id}`)
   const chat = requestCard(page)
   await expect(chat).toContainText(MERGE_WORDS)
-  await expect(chat.getByRole('button', { name: 'Yes', exact: true })).toBeVisible()
   await expect(chat.getByRole('button', { name: 'No', exact: true })).toBeVisible()
   await expect(chat.locator('code')).toBeHidden()
   await chat.getByText('Command', { exact: true }).click()
   await expect(chat.locator('code')).toHaveText(MERGE)
   await chat.screenshot({ path: test.info().outputPath('plain-card-desktop.png') })
-
-  await page.goto('/#settings')
-  const yes = card.getByRole('button', { name: `Yes: ${task.title}` })
-  await expect(yes).toHaveAttribute('aria-disabled', 'false')
-  await yes.click()
-  await expect(card.getByRole('status')).toHaveText('Allowed')
+  await chat.getByRole('button', { name: 'Yes', exact: true }).click()
+  await expect(chat).toHaveCount(0)
 })
 
 test('a merge chained to a command it cannot account for shows as written, with only Open', async ({

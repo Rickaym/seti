@@ -574,10 +574,11 @@ interrupted only for that.
   change request, a secret, a plan approval or a permission mode change, a call a review rule
   holds, and a call Seti marked with a `caution` when it asked: a write outside the user's
   organisations (the push check), a path outside the agent's directories, or a call one of the
-  user's Ask rules holds. A call with plain words (PERM-19) gets Yes and No (Allow once and Deny)
-  when Seti marked them quick, a write outside the user's organisations included, and only Open
-  when it did not; a path outside the agent's directories, an Ask rule or a review rule still
-  makes it serious. A question that wants several picks or comes with other questions is
+  user's Ask rules holds, or a write to a code host on a line Seti could not put in plain words
+  (`write`). A call with plain words (PERM-19) gets Yes and No (Allow once and Deny) when Seti
+  marked them quick, a write outside the user's organisations included, and only Open when it did
+  not; a path outside the agent's directories, an Ask rule or a review rule still makes it
+  serious. A question that wants several picks or comes with other questions is
   serious too, and a secret is never typed into a notification. A serious notification is not
   styled as an error. The summary wraps to two lines before its middle is cut, so a command's
   start and end both show.
@@ -938,7 +939,8 @@ interrupted only for that.
   literal folder followed by `&&`. A line with an assignment or wrapper before a command, input
   piped into a write, an option Seti does not read, a repository it cannot name, more than two
   writes, or a write the push check finds that the summary does not name has no plain words and
-  shows as written. The command as written stays one tap away under Command, in full. A
+  shows as written; when the push check finds a write in it, the request carries the caution
+  `write`, so a notification offers only Open. The command as written stays one tap away under Command, in full. A
   notification answers it with Yes and No only when `quick` holds: no forced push, no admin merge,
   and a merge's PR open, not a draft, with passing checks.
   Why: the owner reads a merge as its repository, number and title, and a summary that hides any

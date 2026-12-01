@@ -140,10 +140,10 @@ export type PermissionRequestKind = (typeof PERMISSION_REQUEST_KINDS)[number]
 
 /**
  * Why a call wants a careful read, as Seti found when it asked: a write outside the user's
- * organisations (the push check), a path outside the agent's directories, or one of the user's
- * own Ask rules.
+ * organisations (the push check), a path outside the agent's directories, one of the user's own
+ * Ask rules, or a write to a code host on a line Seti could not put in plain words (PERM-19).
  */
-export const PERMISSION_CAUTIONS = ['outward', 'folder', 'ask_rule'] as const
+export const PERMISSION_CAUTIONS = ['outward', 'folder', 'ask_rule', 'write'] as const
 export type PermissionCaution = (typeof PERMISSION_CAUTIONS)[number]
 
 export const REQUEST_PR_STATES = ['open', 'merged', 'closed'] as const
