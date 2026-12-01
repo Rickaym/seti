@@ -26,12 +26,13 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { apiGetValid, apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { refreshRequests } from '@/hooks/useRequests'
 import { useSeenCard } from '@/hooks/useSeenCard'
+import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { refreshTasks } from '@/hooks/useTasks'
 import { changeCardKey } from '@/lib/request-notices'
 import { toast } from '@/lib/toast'
@@ -203,11 +204,10 @@ interface CardProps {
 /** One change an agent asked for, with the exact change, its reason, and Allow or Deny. */
 export function ChangeCard({ request, onAnswered, className }: CardProps) {
   const seen = useSeenCard<HTMLElement>(changeCardKey(request.id))
-  const [busy, setBusy] = useState(false)
+  const [busy, flight] = useSingleFlight()
   const [scope, setScope] = useState<HostScope>('agent')
   const [key, setKey] = useState('')
   const [replacing, setReplacing] = useState(false)
-  const sending = useRef(false)
   const Icon = KIND_ICONS[request.change.kind]
   const label = REQUEST_ASK_LABELS[changeAsk(request)]
 
@@ -217,23 +217,20 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
       toast.error(parsed.error.issues[0]?.message ?? 'Check the key')
       return
     }
-    if (sending.current) {
-      return
-    }
-    sending.current = true
-    setBusy(true)
-    try {
-      await apiPost(`/tasks/${request.task_id}/change-requests/${request.id}`, parsed.data)
-      onAnswered()
-      refreshTasks()
-      refreshRequests()
-    } catch (e) {
-      toast.error(errorText(e))
-    } finally {
-      sending.current = false
-      setKey('')
-      setBusy(false)
-    }
+    await flight(async () => {
+      try {
+        await apiPost(`/tasks/${request.task_id}/change-requests/${request.id}`, parsed.data)
+        onAnswered()
+        refreshTasks()
+        refreshRequests()
+        return true
+      } catch (e) {
+        toast.error(errorText(e))
+        return false
+      } finally {
+        setKey('')
+      }
+    })
   }
 
   const host = request.change.kind === 'allow_host'

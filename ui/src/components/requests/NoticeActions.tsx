@@ -1,11 +1,12 @@
 import { QUESTION_OTHER_MAX, type PermissionDecision, type PermissionRequest, type Question } from '@seti/shared'
 import { Check, CheckCheck, ChevronDown, ListChecks, SendHorizontal, SquareArrowOutUpRight, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { errorText } from '@/api'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { useSingleFlight } from '@/hooks/useSingleFlight'
 import type { QuickAnswers } from '@/lib/request-weight'
 import { Z_NOTICE_MENU } from '@/lib/stacking'
 import { shownLabel } from '@/panels/questions/drafts'
@@ -27,27 +28,20 @@ const gated = (gate: Gate) => ({ 'aria-disabled': !gate.armed })
 
 /** Runs one answer at a time, only once armed, and reports how it settled. */
 function useAnswer(onSettled: (settled: Settled) => void, gate: Gate) {
-  const [busy, setBusy] = useState(false)
-  const sending = useRef(false)
+  const [busy, flight] = useSingleFlight()
   const send = async (post: () => Promise<unknown>, outcome: string) => {
-    if (sending.current) {
-      return
-    }
-    sending.current = true
-    setBusy(true)
     try {
       await post()
       onSettled({ ok: true, text: outcome })
+      return true
     } catch (e) {
       onSettled({ ok: false, text: errorText(e) })
-    } finally {
-      sending.current = false
-      setBusy(false)
+      return false
     }
   }
   const run = (post: () => Promise<unknown>, outcome: string) => {
     gate.guard(() => {
-      void send(post, outcome)
+      void flight(async () => send(post, outcome))
     })()
   }
   return { busy, run }

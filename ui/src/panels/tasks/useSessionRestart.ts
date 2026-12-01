@@ -46,8 +46,9 @@ export function useRestartAction(task: Task, running: boolean, onChanged: () => 
   const confirm = useConfirm()
   const caps = useCapabilities(task)
   return async () => {
-    if (await confirm(restartQuestion(task, running, caps))) {
-      await restartTask(task, running, onChanged)
-    }
+    await confirm({
+      ...restartQuestion(task, running, caps),
+      action: async () => restartTask(task, running, onChanged),
+    })
   }
 }

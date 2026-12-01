@@ -6,7 +6,7 @@ import {
   type PermissionRequest,
 } from '@seti/shared'
 import { Check, CheckCheck, Hand, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { apiGetValid, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSeenCard } from '@/hooks/useSeenCard'
+import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { useTasks } from '@/hooks/useTasks'
 import { permissionCardKey } from '@/lib/request-notices'
 import { toast } from '@/lib/toast'
@@ -151,10 +152,9 @@ function usePlainAnswers(taskId: string): Plain {
 /** One tool call the agent waits on, with Allow, Always and Deny. */
 export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const seen = useSeenCard<HTMLElement>(permissionCardKey(request.id))
-  const [busy, setBusy] = useState(false)
+  const [busy, flight] = useSingleFlight()
   const [everyAgent, setEveryAgent] = useState(false)
   const [note, setNote] = useState('')
-  const sending = useRef(false)
   const plain = usePlainAnswers(request.task_id)
   const scopeId = useId()
   const fields = useCallFields(request)
@@ -166,28 +166,23 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const always = rules || repeat
   const alwaysHint = repeat ? REPEAT_ALWAYS : `Adds ${request.suggestions.join(', ')}`
 
-  const answer = async (decision: PermissionDecision, lookUp?: string) => {
-    if (sending.current) {
-      return
-    }
-    sending.current = true
-    setBusy(true)
-    const body: AnswerPermissionInput = {
-      decision,
-      scope: everyAgent ? 'global' : 'agent',
-      ...denial(decision, plain, lookUp ?? note.trim()),
-      ...(edited.length > 0 ? { fields: fields.changed } : {}),
-    }
-    try {
-      await answerPermission(request, body)
-      onAnswered()
-    } catch (e) {
-      toast.error(errorText(e))
-    } finally {
-      sending.current = false
-      setBusy(false)
-    }
-  }
+  const answer = async (decision: PermissionDecision, lookUp?: string) =>
+    flight(async () => {
+      const body: AnswerPermissionInput = {
+        decision,
+        scope: everyAgent ? 'global' : 'agent',
+        ...denial(decision, plain, lookUp ?? note.trim()),
+        ...(edited.length > 0 ? { fields: fields.changed } : {}),
+      }
+      try {
+        await answerPermission(request, body)
+        onAnswered()
+        return true
+      } catch (e) {
+        toast.error(errorText(e))
+        return false
+      }
+    })
 
   return (
     <section

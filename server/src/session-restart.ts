@@ -51,13 +51,32 @@ function moveDetail(to: Move | null, moved: Moved | null) {
   }
 }
 
+/** Plain restarts in progress, by task id, so a duplicate joins the one already running. */
+const restarting = new Map<string, Promise<void>>()
+
 /**
  * Ends the task's runtime process with everything running in it, and opens a new one at once
  * that resumes the conversation; with `runtime`, on that runtime instead (Continue on). A running
- * turn is refused unless `interrupt`, which stops it first.
+ * turn is refused unless `interrupt`, which stops it first. A plain restart asked for while one
+ * is in progress returns that one's result instead of restarting again.
  */
 export async function restartSession(task: Task, input: RestartSessionRequest): Promise<void> {
   refuseOnSelf(task.id, input.runtime === undefined ? 'restart' : 'move to another runtime')
+  if (input.runtime !== undefined) {
+    return restartOnce(task, input)
+  }
+  const current = restarting.get(task.id)
+  if (current !== undefined) {
+    return current
+  }
+  const started = restartOnce(task, input).finally(() => {
+    restarting.delete(task.id)
+  })
+  restarting.set(task.id, started)
+  return started
+}
+
+async function restartOnce(task: Task, input: RestartSessionRequest): Promise<void> {
   const to = input.runtime === undefined ? null : { runtime: input.runtime, model: input.model ?? null }
   if (to !== null) {
     await refuseMove(task, to)

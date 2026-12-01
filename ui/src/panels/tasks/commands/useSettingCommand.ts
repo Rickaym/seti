@@ -15,6 +15,7 @@ import {
 import { useState, type ReactElement } from 'react'
 import { apiPost, errorText } from '@/api'
 import type { ConfirmOptions } from '@/components/ui/confirm-context'
+import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { toast } from '@/lib/toast'
 import { noteAccessChange } from '@/panels/access/access'
 import { useCredentialSwitch } from '@/panels/tasks/useCredentialSwitch'
@@ -35,6 +36,8 @@ export interface SettingCommand {
   /** The choices for the word being typed; null while the name is typed or nothing fits. */
   completion: SetiCompletion | null
   card: CommandCard | null
+  /** True while the command it confirmed or ran is on its way to Seti. */
+  pending: boolean
   /** Takes the composer's Enter or Send; true, since the draft is a Seti command. */
   submit: (trusted: boolean) => boolean
   /** Puts a choice in place of the word being typed. */
@@ -83,10 +86,14 @@ interface Run {
   host: CommandHost
   show: (card: CommandCard) => void
   done: () => void
+  /** Sends one command at a time, so a second Enter or tap cannot send it again. */
+  flight: ReturnType<typeof useSingleFlight>[1]
+  close: () => void
   choose: ReturnType<typeof useCredentialSwitch>['choose']
 }
 
-async function post({ host, done }: Run, command: SetiCommand, confirmed: boolean) {
+/** Sends the command to Seti; on failure the card closes and the draft stays for another try. */
+async function send({ host, done, close }: Run, command: SetiCommand, confirmed: boolean): Promise<boolean> {
   try {
     const body: SetiCommandInput = { line: command.line, confirmed }
     const result = await apiPost<SetiCommandResult>(`/tasks/${host.task.id}/seti-commands`, body)
@@ -96,9 +103,16 @@ async function post({ host, done }: Run, command: SetiCommand, confirmed: boolea
       noteAccessChange(host.task.id)
     }
     host.onChanged()
+    return true
   } catch (e) {
     toast.error(errorText(e))
+    close()
+    return false
   }
+}
+
+const post = (run: Run, command: SetiCommand, confirmed: boolean) => {
+  void run.flight(async () => send(run, command, confirmed))
 }
 
 /** Reads the line and runs it, opens what it opens, or asks the settings' question first. */
@@ -126,7 +140,7 @@ function execute(run: Run, quiet = false) {
   } else if (command.rule.confirm) {
     show({ kind: 'confirm', question: questionFor(command, host.task, host.running, world.caps), command })
   } else {
-    void post(run, command, false)
+    post(run, command, false)
   }
 }
 
@@ -135,15 +149,20 @@ interface RunParts {
   host: CommandHost
   world: CommandWorld
   choose: Run['choose']
+  flight: Run['flight']
   setCard: (card: { draft: string; card: CommandCard } | null) => void
   setDraft: (draft: string, typed: boolean) => void
 }
 
-const makeRun = (draft: string, { host, world, choose, setCard, setDraft }: RunParts): Run => ({
+const makeRun = (draft: string, { host, world, choose, flight, setCard, setDraft }: RunParts): Run => ({
   draft,
   world,
   host,
   choose,
+  flight,
+  close: () => {
+    setCard(null)
+  },
   show: (shown) => {
     setCard({ draft, card: shown })
   },
@@ -169,7 +188,8 @@ export function useSettingCommand(
   const world = useCommandWorld(host.task, draft, active)
   const credential = useCredentialSwitch(host.task, host.onChanged)
   const [card, setCard] = useState<{ draft: string; card: CommandCard } | null>(null)
-  const parts: RunParts = { host, world, choose: credential.choose, setCard, setDraft }
+  const [pending, flight] = useSingleFlight()
+  const parts: RunParts = { host, world, choose: credential.choose, flight, setCard, setDraft }
   useCommandPalette(host.task, (name) => {
     if (name === 'rename') {
       host.startRename()
@@ -188,6 +208,7 @@ export function useSettingCommand(
     line: draft,
     completion: shownCompletion(draft, world),
     card: current,
+    pending,
     submit: (trusted) => {
       if (typedHere(trusted, typed, draft)) {
         execute(run)
@@ -204,7 +225,7 @@ export function useSettingCommand(
       if (current?.kind === 'untrusted') {
         execute(run)
       } else if (current?.kind === 'confirm') {
-        void post(run, current.command, true)
+        post(run, current.command, true)
       }
     },
     dismiss: () => {

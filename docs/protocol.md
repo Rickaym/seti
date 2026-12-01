@@ -389,7 +389,9 @@ between two steps; an interrupt; a hook at subagent start.
 - TURN-14: Retry resends the last real message, with its attachments and `from` mark, as a new
   turn. 409 while a turn runs or when no message exists.
 - TURN-15: Session restart keeps the session id and opens the next process at once; it MUST be
-  refused while a turn runs unless `interrupt` is set. The reopened process leaves an idle agent
+  refused while a turn runs unless `interrupt` is set. A restart asked for while one of the same
+  agent is in progress MUST return that one's result and MUST NOT restart again. The reopened
+  process leaves an idle agent
   idle: what a runtime reports on opening is no work until the next input or background work. Rewind restores `conversation`, `code` or
   `both` to an earlier prompt; it MUST be refused while a turn or background work runs.
 - TURN-17: The stored result MUST carry the turn's own cost; `cost_usd` accumulates it. A runtime
@@ -2015,7 +2017,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   muted with its reason and MUST NOT be picked. Archive, restart, Bypass on, sandbox off, a raised
   Seti control and access that widens MUST ask the settings' own question inline with Confirm and
   Cancel first; a credential that changes access opens the dialog the settings open. Esc closes
-  the card and leaves the draft.
+  the card and leaves the draft. A command MUST be sent once however fast it is confirmed: the
+  card's buttons are disabled until it settles, a failure closes the card and leaves the draft, and
+  focus returns where it was before the card, the reply box with the caret at its end.
 - CMD-4: A Seti command line starts `/seti:` and MUST be read by one grammar built from the list of
   the agent's settings: each setting's words, each item from the agent's own state, and each
   operation the setting allows. The control room MUST refuse a line the grammar does not define,

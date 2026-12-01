@@ -172,6 +172,20 @@ describe('restarting a session', () => {
     }
   })
 
+  it('restarts once when a second restart arrives while the first is in progress', async () => {
+    const id = await newTask()
+    const first = await turn(id, 'first')
+    const created = sdk.fake.sessions.length
+    const [one, two] = await Promise.all([restart(id), restart(id)])
+    expect([one.status, two.status]).toEqual([200, 200])
+    await warmSession(first)
+    expect(sdk.fake.sessions).toHaveLength(created + 1)
+    expect(await setiNotes(id)).toHaveLength(1)
+    await auditEvents.settled()
+    const audited = await auditEvents.page({ kind: 'task.session_restarted', limit: 200 })
+    expect(audited.events.filter((event) => event.subject_id === id)).toHaveLength(1)
+  })
+
   it('names the EA as the actor when it asks', async () => {
     const id = await newTask()
     await turn(id, 'first')
