@@ -197,6 +197,20 @@ async function pushedFrom(
   }
 }
 
+/**
+ * The one repository a push from the folder to a remote (git's default when null) reaches:
+ * `owner/repo` on GitHub, `host/owner/repo` elsewhere; null where the push check reads not one.
+ */
+export async function pushTarget(task: Task, dir: string, remote: string | null): Promise<string | null> {
+  const [only, ...more] = await pushedFrom(await agentGitView(task), dir, { remote })
+  const repo = typeof only === 'string' && more.length === 0 ? repoOf(only) : null
+  if (repo === null || repo.repo === '') {
+    return null
+  }
+  const name = `${repo.owner}/${repo.repo}`
+  return repo.host === 'github.com' ? name : `${repo.host}/${name}`
+}
+
 /** Agent settings that shape a new clone's remotes, or name more remotes than its origin. */
 const SHAPES_CLONES =
   /^(remote\.|includeif\.|branch\..*\.(pushremote|remote)$|init\.templatedir$|clone\.defaultremotename$|push\.recursesubmodules$|submodule\.recurse$)/i

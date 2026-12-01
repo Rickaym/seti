@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import type {
   McpServerStatus,
   McpServerStatusConfig,
@@ -297,7 +300,7 @@ describe('answering without waiting for a probe', () => {
 
   it('probes again at once when the plugins a directory loads change', async () => {
     let loaded: string[] = []
-    setProbePlugins(async () => Promise.resolve(loaded.map((path) => ({ type: 'local' as const, path }))))
+    setProbePlugins(async () => Promise.resolve(loaded.map((folder) => ({ type: 'local' as const, path: folder }))))
     const start = vi.fn((_cwd: string, _signal: AbortSignal, plugins: readonly SdkPluginConfig[]) =>
       fakeSession(
         [[]],
@@ -324,6 +327,30 @@ describe('answering without waiting for a probe', () => {
     })
     expect(await cache.lookup('/agent', [])).toMatchObject({ fresh: true })
     expect(start).toHaveBeenCalledTimes(2)
+  })
+
+  it('probes again at once when a skill appears in a fresh list, listing it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-new-skill-'))
+    const skills = path.join(cwd, '.claude', 'skills')
+    const start = vi.fn(() => {
+      const listed = fs.existsSync(skills) ? fs.readdirSync(skills) : []
+      const commands = listed.map((name) => ({ name, description: '', argumentHint: '' }))
+      return fakeSession([[]], Promise.resolve({ ...INIT, commands }))
+    })
+    const cache = createCapabilityCache(start, FAST)
+    expect(names((await cache.lookup(cwd, [])).snapshot)).toEqual([])
+    expect(await cache.lookup(cwd, [])).toMatchObject({ fresh: true })
+
+    fs.mkdirSync(path.join(skills, 'write-slack-message'), { recursive: true })
+    fs.writeFileSync(path.join(skills, 'write-slack-message', 'SKILL.md'), '---\nname: write-slack-message\n---\n')
+    vi.setSystemTime(Date.now() + 5000)
+    expect(await cache.lookup(cwd, [])).toMatchObject({ exact: true, fresh: false })
+    await vi.waitFor(async () => {
+      expect(names((await cache.lookup(cwd, [])).snapshot)).toEqual(['write-slack-message'])
+    })
+    expect(start).toHaveBeenCalledTimes(2)
+    fs.rmSync(cwd, { recursive: true, force: true })
   })
 
   it("probes again at once when the agent's folders change, listing their skills", async () => {

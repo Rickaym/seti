@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { notEa } from '../ea-guard.js'
 import { ok, valid, validJson } from '../http.js'
 import { answerQuestions } from '../question-answers.js'
+import { withReplacements } from '../secret-again.js'
 import { supplySecret } from '../secret-questions.js'
 import { questions } from '../store/questions.js'
 
@@ -10,10 +11,9 @@ import { questions } from '../store/questions.js'
 export const questionRoutes = new Hono()
   .get('/', valid('query', questionListQuery), async (c) => {
     const { task_id, all } = c.req.valid('query')
-    return ok(
-      c,
-      task_id !== undefined && all === 'true' ? await questions.forTask(task_id) : await questions.openList(task_id),
-    )
+    const listed =
+      task_id !== undefined && all === 'true' ? await questions.forTask(task_id) : await questions.openList(task_id)
+    return ok(c, await withReplacements(listed))
   })
   .post('/answers', validJson(answerQuestionsInput), async (c) => ok(c, await answerQuestions(c.req.valid('json'))))
   .post(

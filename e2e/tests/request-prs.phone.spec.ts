@@ -77,7 +77,7 @@ test("on a phone the agent's description reads above the command and the PR line
   const said = card.getByText(long, { exact: true })
   await expect(said).toBeVisible()
   const box = await said.boundingBox()
-  const code = await card.locator('code').first().boundingBox()
+  const code = await card.getByText('Command', { exact: true }).boundingBox()
   expect(box?.y ?? 0).toBeLessThan(code?.y ?? 0)
   expect(box?.height ?? 0, 'two lines at most').toBeLessThanOrEqual(48)
   await expect(card.getByText(long, { exact: true }), 'the description shows once, never as the reason').toHaveCount(1)

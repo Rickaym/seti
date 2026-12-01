@@ -1,15 +1,17 @@
 import type { Question } from '@seti/shared'
-import { Eye, EyeOff, KeyRound, X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { KeyRound, X } from 'lucide-react'
+import { useId } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { ReplaceSecretField } from '@/panels/questions/ReplaceSecretField'
+import { SecretInput } from '@/panels/questions/SecretInput'
 
 interface SecretFieldProps {
   question: Question
   value: string
   onValue: (value: string) => void
   onDismiss: () => void
+  onSave: () => void
 }
 
 /** Where the value goes, in the words the user reads before entering it. */
@@ -21,12 +23,16 @@ function deliveryText(question: Question): string {
   return 'Seti saves it to a file only Seti can read and gives the agent its path, never the value.'
 }
 
-/** A secret an agent asked for with ask_secret: its name, why, where it goes and a masked field. */
-export function SecretField({ question, value, onValue, onDismiss }: SecretFieldProps) {
-  const [shown, setShown] = useState(false)
+/**
+ * A secret an agent asked for with ask_secret: its name, why, where it goes and a masked field.
+ * A new value for a connection that holds one shows as a replacement with Save and Deny.
+ */
+export function SecretField({ question, value, onValue, onDismiss, onSave }: SecretFieldProps) {
   const heading = useId()
   const name = question.secret?.name ?? question.header
-  const toggle = shown ? 'Hide value' : 'Show value'
+  if (question.secret?.replaces !== undefined) {
+    return <ReplaceSecretField question={question} value={value} onValue={onValue} onDeny={onDismiss} onSave={onSave} />
+  }
   return (
     <section aria-labelledby={heading} data-question-id={question.id} className="space-y-2 py-3">
       <div className="flex items-start gap-2">
@@ -45,33 +51,7 @@ export function SecretField({ question, value, onValue, onDismiss }: SecretField
           </Button>
         </Hint>
       </div>
-      <div className="flex items-center gap-1.5">
-        <Input
-          aria-label={`Value of ${name}`}
-          type={shown ? 'text' : 'password'}
-          autoComplete="off"
-          spellCheck={false}
-          className="font-mono pointer-coarse:min-h-11"
-          placeholder="Enter the value"
-          value={value}
-          onChange={(event) => {
-            onValue(event.target.value)
-          }}
-        />
-        <Button
-          size="icon"
-          variant="outline"
-          aria-label={toggle}
-          title={toggle}
-          aria-pressed={shown}
-          className="pointer-coarse:size-11"
-          onClick={() => {
-            setShown((prev) => !prev)
-          }}
-        >
-          {shown ? <EyeOff /> : <Eye />}
-        </Button>
-      </div>
+      <SecretInput name={name} value={value} onValue={onValue} />
     </section>
   )
 }

@@ -7,7 +7,9 @@ import {
   type PermissionRequestState,
   type PermissionRule,
   type PermissionTimeoutMinutes,
+  type RequestPlain,
   type RequestPr,
+  requestPlainSchema,
   requestPrsSchema,
   timeoutAt,
   type PermissionTimeoutSettings,
@@ -25,16 +27,19 @@ export type NewPermissionRequest = Pick<
   description?: string | null
   /** Why the call wants a careful read; none by default. */
   caution?: PermissionCaution | null
+  /** The command in plain words; none by default. */
+  plain?: RequestPlain | null
   /** A hash of the exact call, which an answer given after a restart allows once. */
   input_hash?: string
   /** Minutes until Seti denies it unanswered; 0 never does. */
   timeout_minutes: number
 }
 
-type RequestRecord = Omit<PermissionRequest, 'suggestions' | 'edited' | 'prs'> & {
+type RequestRecord = Omit<PermissionRequest, 'suggestions' | 'edited' | 'prs' | 'plain'> & {
   suggestions: string
   edited: string
   prs: string
+  plain: string | null
   input_hash: string | null
 }
 
@@ -56,12 +61,25 @@ function readPrs(text: string): RequestPr[] {
   }
 }
 
+function readPlain(text: string | null): RequestPlain | null {
+  try {
+    const parsed = requestPlainSchema.safeParse(text === null ? null : JSON.parse(text))
+    return parsed.success ? parsed.data : null
+  } catch {
+    return null
+  }
+}
+
 const toRequest = ({ input_hash: _hash, ...row }: RequestRecord): PermissionRequest => ({
   ...row,
   suggestions: readStrings(row.suggestions),
   edited: readStrings(row.edited),
   prs: readPrs(row.prs),
+  plain: readPlain(row.plain),
 })
+
+const plainText = (plain: RequestPlain | null | undefined) =>
+  plain === null || plain === undefined ? null : JSON.stringify(plain)
 
 const requests = (rows: readonly RequestRecord[]) => rows.map(toRequest)
 
@@ -103,10 +121,10 @@ export const permissionRequests = {
     const at = now()
     const [row] = await sql<RequestRecord[]>`INSERT INTO permission_request
       (id, task_id, tool_name, call_id, kind, summary, description, input, reason, caution, suggestions, editable,
-        state, created_at, timeout_at, input_hash)
+        plain, state, created_at, timeout_at, input_hash)
       VALUES (${request.id}, ${request.task_id}, ${request.tool_name}, ${request.call_id ?? null}, ${request.kind}, ${request.summary},
         ${request.description ?? null}, ${request.input}, ${request.reason}, ${request.caution ?? null}, ${JSON.stringify(request.suggestions)}, ${request.editable},
-        'pending', ${at}, ${timeoutAt(at, request.timeout_minutes)}, ${request.input_hash ?? null}) RETURNING *`
+        ${plainText(request.plain)}, 'pending', ${at}, ${timeoutAt(at, request.timeout_minutes)}, ${request.input_hash ?? null}) RETURNING *`
     if (row === undefined) {
       throw new Error('The permission request was not recorded')
     }
@@ -152,6 +170,12 @@ export const permissionRequests = {
   setPrs: async (id: string, prs: readonly RequestPr[]): Promise<PermissionRequest | undefined> =>
     requests(
       await sql<RequestRecord[]>`UPDATE permission_request SET prs = ${JSON.stringify(prs)}
+        WHERE id = ${id} AND state = 'pending' RETURNING *`,
+    ).at(0),
+  /** Sets a pending request's plain words; undefined when it is not pending any more. */
+  setPlain: async (id: string, plain: RequestPlain | null): Promise<PermissionRequest | undefined> =>
+    requests(
+      await sql<RequestRecord[]>`UPDATE permission_request SET plain = ${plainText(plain)}
         WHERE id = ${id} AND state = 'pending' RETURNING *`,
     ).at(0),
   /** The agent's pending requests, oldest first. */
