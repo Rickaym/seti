@@ -1,7 +1,7 @@
 import type { McpDefaultInput, McpHostInput, McpSelectionEntry } from '@seti/shared'
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPut, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 /** Every MCP server Seti knows and whether new agents get it; null while loading. */
 export function useMcpSelection() {

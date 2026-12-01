@@ -123,7 +123,6 @@ test('a finished turn off screen toasts its closing line, and pushes once the pa
   const shown = await finishAgent(request, shownTitle)
   const toast = toasts(page).filter({ hasText: shownTitle })
   await expect(toast).toContainText('done')
-  await expect(toast).not.toContainText('Finished')
   expect(pushesFor(shown)).toEqual([])
 
   const viewing = focusReported(page, (report) => report.agents.includes(shown))

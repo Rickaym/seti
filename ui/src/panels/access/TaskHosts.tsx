@@ -1,9 +1,9 @@
 import { Globe, X } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 
 /** Hosts the user allowed for this agent alone, beside the shared allowlist; each can go again. */
 export function TaskHostsRow({

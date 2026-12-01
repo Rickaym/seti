@@ -18,10 +18,10 @@ import {
   Siren,
   type LucideIcon,
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { apiPut, errorText } from '@/api'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { refreshNotifications } from '@/hooks/useNotifications'
+import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from './layout'
 
 interface TierRow {

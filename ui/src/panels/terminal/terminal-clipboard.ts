@@ -1,5 +1,5 @@
 import type { Terminal } from '@xterm/xterm'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 
 type ChordKeys = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>
 

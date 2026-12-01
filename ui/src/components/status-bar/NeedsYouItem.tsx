@@ -6,11 +6,11 @@ import { REQUESTS } from '@/panels/requests/label'
 
 const LISTED_TITLES = 5
 
-/** Agents that need the user in every workspace, also on the app icon; hidden while none do. */
+/** Agents that need the user in the open workspace; the app icon counts every workspace. */
 export function NeedsYouItem() {
-  const { titles, inRequests, open } = useNeedsYou()
+  const { titles, everywhere, inRequests, open } = useNeedsYou()
   const count = titles.length
-  useAppBadge(count)
+  useAppBadge(everywhere)
   if (count === 0) {
     return null
   }

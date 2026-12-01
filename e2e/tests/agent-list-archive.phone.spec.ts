@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { ArchivedTaskEntry, TaskListEntry } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
-import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { apiData, armed, expect, test, toasts, unique } from './support/fixtures.js'
 import { setModEnabled } from './support/mods.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { expectArchiveClear, expectFlushAtRest, seedEveryMark } from './support/row-marks.js'
@@ -64,7 +64,7 @@ test('on a phone the list menu puts Archive on each row, one tap archives and Un
   await expect(page).toHaveURL(/#agents$/)
   expect((await apiData<ArchivedTaskEntry[]>(request, '/tasks/archived')).map((task) => task.id)).toContain(id)
 
-  await toast.getByRole('button', { name: 'Undo' }).tap()
+  await (await armed(toast.getByRole('button', { name: 'Undo' }))).tap()
   await expect(row(page, id)).toBeVisible()
   expect((await apiData<TaskListEntry[]>(request, '/tasks')).map((task) => task.id)).toContain(id)
 

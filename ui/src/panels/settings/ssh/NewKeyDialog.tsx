@@ -1,11 +1,11 @@
 import { sshKeyCreateInput, sshKeyFileInput, sshKeyImportInput, type SshKey } from '@seti/shared'
 import { FileKey, Plus, Upload } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { toast } from '@/lib/toast'
 import { PathField, PrivateKeyField } from './key-fields'
 
 type Source = 'generate' | 'paste' | 'file'

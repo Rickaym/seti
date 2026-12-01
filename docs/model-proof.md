@@ -5,9 +5,10 @@ feature below through Seti (RT-16 in [the protocol](protocol.md#35-runtime)). Th
 `shared/src/runtimes/proof.json`, one row per runtime, model and feature, and every list, picker,
 default and start check reads them through one function. A runtime with no proven model starts no
 agent, and its card in Settings, Runtimes lists each model it knows with its standing and failed
-features. An agent already on a model that is no longer offered keeps running on it. CI proves
-each runtime only against scripted models; this proof needs real sign-ins, so it runs by hand with
-`pnpm prove` and never in CI.
+features; where every model fails only the same one check, the card names that check. Rows for a
+model the runtime no longer lists are ignored. An agent already on a model that is no longer
+offered keeps running on it. CI proves each runtime only against scripted models; this proof
+needs real sign-ins, so it runs by hand with `pnpm prove` and never in CI.
 
 ## Features
 

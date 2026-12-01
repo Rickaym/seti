@@ -1,8 +1,8 @@
 import type { Task } from '@seti/shared'
 import { Folder, FolderGit2, GitBranch, Lock, MapPin, X } from 'lucide-react'
-import { toast } from 'sonner'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 import { AddFolder } from '@/panels/tasks/AddFolder'
 import { removeFolder } from '@/panels/tasks/folder-actions'
 

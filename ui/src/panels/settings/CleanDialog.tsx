@@ -1,11 +1,11 @@
 import type { CleanInput, CleanPlan, RemovalResult } from '@seti/shared'
 import { BrushCleaning } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { refreshStorage } from '@/hooks/useStorage'
+import { toast } from '@/lib/toast'
 import { bytesLabel } from '@/panels/resources/format'
 
 const MEASURE_POLL_MS = 2000

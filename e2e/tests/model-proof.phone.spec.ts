@@ -1,4 +1,3 @@
-import { noProvenModel } from '@seti/shared'
 import { openAgentSettings } from './support/agent-settings.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -11,8 +10,10 @@ test('a phone reads why a runtime offers no model, and each model check', async 
   const gemini = page.getByRole('main').getByRole('region', { name: 'Gemini' })
   const line = gemini.getByTestId('no-proven-model')
   await line.scrollIntoViewIfNeeded()
-  await expect(line).toHaveText(noProvenModel('gemini'))
-  const word = gemini.getByTestId('proof-gemini-3.8-flash').getByText('Not run')
+  await expect(line).toHaveText(
+    'No Gemini model is offered yet: asking you a question is the one check that fails, on every model.',
+  )
+  const word = gemini.getByTestId('proof-gemini-3.8-flash').getByText('1 failed')
   await word.scrollIntoViewIfNeeded()
   await expectTouchTarget(word)
   await expectFitsPhone(page, 'Runtimes with a runtime that offers no model')

@@ -1,6 +1,6 @@
 import type { BypassHours, BypassState, Task } from '@seti/shared'
-import { toast } from 'sonner'
 import { apiPatch, apiPut, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 export const BYPASS_DETAIL =
   "Runs every tool without asking for the hours you pick, then turns off by itself. Ask rules still ask; deny rules, Seti's guards and the sandbox still apply."

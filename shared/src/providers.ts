@@ -109,9 +109,6 @@ const GOOGLE = {
       'gemini-3.6-flash': google(rate(0.75, 0.075, 3.75), { from: '2027-01-01', short: rate(1.5, 0.15, 7.5) }),
       'gemini-3.5-flash-lite': google(rate(0.3, 0.03, 2.5)),
       'gemini-3.1-flash-lite': google(rate(0.25, 0.025, 1.5)),
-      'gemini-3.1-pro-preview': [
-        { from: null, short: rate(2, 0.2, 12), long: { above: 200_000, rate: rate(4, 0.4, 18) } },
-      ],
       'gemini-4-carbon': google(rate(2, 0.1, 10), { from: '2026-12-01', short: rate(4, 0.2, 20) }),
       'gemini-4-argon': google(rate(2, 0.1, 10), { from: '2026-12-01', short: rate(4, 0.2, 20) }),
       'gemini-4-neon': google(rate(3, 0.15, 15)),

@@ -1,9 +1,9 @@
 import type { Connection, MintTest } from '@seti/shared'
 import { FlaskConical } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 
 /** Mints one token for an OAuth connection and says whether it worked, never the token. */
 export function TestMint({ connection, onTested }: { connection: Connection; onTested: () => void }) {

@@ -3,8 +3,7 @@ import { Registry } from '@seti/shared'
 import { Bot, FileText, Headset, Inbox, Orbit, Settings } from 'lucide-react'
 import { useSyncExternalStore, type ComponentType } from 'react'
 import { knowledgeWaiting } from '@/hooks/useKnowledgeWaiting'
-import { pendingRequestCount } from '@/hooks/useRequests'
-import type { CountStore } from '@/lib/polled'
+import { useScopedRequestCount } from '@/hooks/useScope'
 import { REQUESTS } from '@/panels/requests/label'
 
 type CoreSectionKey = 'ea' | 'home' | 'agents' | 'requests' | 'context' | 'settings'
@@ -15,7 +14,9 @@ export type SectionKey = CoreSectionKey | `${string}.${string}`
 const SECTION_GROUPS = ['Work', 'Configure', 'Mods'] as const
 
 /** A count on a section's row, such as what waits there for the user; zero shows none. */
-interface SectionBadge extends CountStore {
+interface SectionBadge {
+  /** Reads the count as it changes. */
+  useCount: () => number
   /** What the count means, for screen readers, such as `2 requests wait on you`. */
   describe: (count: number) => string
 }
@@ -37,6 +38,8 @@ export interface SidebarItem {
 /** The sections of the sidebar, Seti's and the ones enabled mods add. */
 export const sectionRegistry = new Registry<SidebarItem>('section', (item) => item.key)
 
+const useKnowledgeCount = () => useSyncExternalStore(knowledgeWaiting.subscribe, knowledgeWaiting.count)
+
 const counted = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${String(count)} ${many}`)
 
 const CORE_SECTIONS: readonly SidebarItem[] = [
@@ -51,7 +54,7 @@ const CORE_SECTIONS: readonly SidebarItem[] = [
     digit: null,
     keywords: 'answer questions agents ask secrets access allow plans approve notes',
     badge: {
-      ...pendingRequestCount,
+      useCount: useScopedRequestCount,
       describe: (count) => counted(count, `${REQUESTS.one} waits on you`, `${REQUESTS.many} wait on you`),
     },
   },
@@ -62,7 +65,7 @@ const CORE_SECTIONS: readonly SidebarItem[] = [
     group: 'Configure',
     digit: 4,
     badge: {
-      ...knowledgeWaiting,
+      useCount: useKnowledgeCount,
       describe: (count) => counted(count, 'knowledge proposal waits', 'knowledge proposals wait'),
     },
   },
@@ -84,12 +87,12 @@ export function useSectionGroups() {
   return sectionGroups(useSyncExternalStore(sectionRegistry.subscribe, sectionRegistry.list))
 }
 
-const NO_COUNT: CountStore = { subscribe: () => () => undefined, count: () => 0 }
+const useNoCount = () => 0
 
 /** The count on a section's row and what it means, as it changes; null while there is none. */
 export function useSectionBadge(item: SidebarItem): { count: number; description: string } | null {
-  const store = item.badge ?? NO_COUNT
-  const count = useSyncExternalStore(store.subscribe, store.count)
+  const useCount = item.badge?.useCount ?? useNoCount
+  const count = useCount()
   return count > 0 && item.badge !== undefined ? { count, description: item.badge.describe(count) } : null
 }
 

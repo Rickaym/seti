@@ -1,12 +1,12 @@
 import { RUNTIME_NAMES, type RestartSessionInput, type Task } from '@seti/shared'
 import { ArrowRightLeft } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
 import { useRuntimes } from '@/hooks/useRuntimes'
 import { modelGroups, pickOf, type RuntimePick } from '@/lib/runtime-pick'
+import { toast } from '@/lib/toast'
 import { IconSelect } from '@/panels/tasks/ModelPicker'
 
 const CHOOSE = ''

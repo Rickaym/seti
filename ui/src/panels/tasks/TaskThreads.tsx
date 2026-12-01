@@ -1,12 +1,12 @@
 import type { ListedThread } from '@seti/shared'
 import { ExternalLink, MessageSquareReply, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { RepliesNeedWebhook } from '@/components/RepliesNeedWebhook'
 import { Button } from '@/components/ui/button'
 import { useThreadReach } from '@/hooks/useThreadReach'
+import { toast } from '@/lib/toast'
 
 const where = (thread: ListedThread) =>
   thread.channel_name === null ? `channel ${thread.channel}` : `#${thread.channel_name}`

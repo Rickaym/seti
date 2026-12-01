@@ -1,10 +1,10 @@
 import type { EaRelay } from '@seti/shared'
 import { Forward, Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 
 function RelayLine({ relay }: { relay: EaRelay }) {
   const [shown, setShown] = useState(relay)

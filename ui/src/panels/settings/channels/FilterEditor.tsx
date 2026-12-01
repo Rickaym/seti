@@ -8,7 +8,6 @@ import {
 } from '@seti/shared'
 import { FlaskConical } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { CodeEditor } from '@/components/code-editor/CodeEditor'
@@ -16,6 +15,7 @@ import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { toast } from '@/lib/toast'
 import { FilterTestView } from './FilterTestView'
 
 /** A request to try besides the recent deliveries, as pasted from the sender's delivery log. */

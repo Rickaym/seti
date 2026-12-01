@@ -1,4 +1,4 @@
-import { expect, test } from './support/fixtures.js'
+import { armed, expect, test } from './support/fixtures.js'
 import {
   boxOf,
   linkedCount,
@@ -51,7 +51,7 @@ test('150 linked PRs open from More in a sheet of touch-sized rows, and the repl
   await unlink.tap()
   await expect(row).toBeHidden()
   await expect.poll(async () => linkedCount(request, many.id)).toBe(MANY_PRS - 1)
-  await page.getByRole('button', { name: 'Undo' }).tap()
+  await (await armed(page.getByRole('button', { name: 'Undo' }))).tap()
   await expect.poll(async () => linkedCount(request, many.id)).toBe(MANY_PRS)
   await expect(row).toBeVisible()
 

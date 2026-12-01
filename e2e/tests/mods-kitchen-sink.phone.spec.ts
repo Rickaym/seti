@@ -1,5 +1,5 @@
 import type { ModAsk, Task } from '@seti/shared'
-import { apiData, expect, toasts } from './support/fixtures.js'
+import { apiData, armed, expect, toasts } from './support/fixtures.js'
 import { builderAgent, KITCHEN_SINK, sinkConnection } from './support/kitchen-sink.js'
 import { fixtureCopy, installFolder, removeMod } from './support/mod-fixtures.js'
 import { VIEW_CONSOLE_ERRORS, VIEW_HTTP_STATUSES, VIEW_VIOLATIONS } from './support/mod-views.js'
@@ -39,7 +39,7 @@ test("on a phone the kitchen sink's view runs its command, and its ask is answer
   await page.reload()
   const ask = toasts(page).filter({ hasText: 'Kitchen sink asks you' })
   await expect(ask).toContainText('Start an agent "Sink helper" with this prompt:', { timeout: 15_000 })
-  await ask.getByRole('button', { name: 'Deny' }).click()
+  await (await armed(ask.getByRole('button', { name: 'Deny' }))).click()
   await expect(ask).toHaveCount(0)
   expect((await apiData<ModAsk[]>(request, '/mod-asks')).filter((entry) => entry.mod_id === KITCHEN_SINK)).toEqual([])
   expect((await apiData<Task[]>(request, '/tasks')).some((task) => task.title === 'Sink helper')).toBe(false)

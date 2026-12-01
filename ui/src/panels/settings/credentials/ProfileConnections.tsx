@@ -1,12 +1,12 @@
 import type { Connection, CredentialProfile } from '@seti/shared'
 import { Plug } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { navigate } from '@/lib/route'
+import { toast } from '@/lib/toast'
 import { SettingsCard } from '../layout'
 
 function ConnectionRow({

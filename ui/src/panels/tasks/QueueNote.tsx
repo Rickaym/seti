@@ -1,10 +1,10 @@
 import type { WireRow } from '@seti/shared'
 import { X } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { InfoTip } from '@/components/InfoTip'
+import { toast } from '@/lib/toast'
 
 export type PromptRow = Extract<WireRow, { kind: 'prompt' }>
 

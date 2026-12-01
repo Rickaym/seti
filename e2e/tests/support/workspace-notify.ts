@@ -94,7 +94,7 @@ const workspaceOnly = (page: Page) =>
   page.getByRole('main').getByRole('button', { name: 'Workspace only', exact: true })
 
 /**
- * Two workspaces: with this device on B, an agent in A that needs the user raises no toast and
+ * Two workspaces: with this device on B, an agent in A that needs the user raises no notice and
  * no push here while the switcher counts it; with "Active workspace only" off, both arrive.
  * Returns the agents it started.
  */
@@ -143,7 +143,7 @@ export async function keepsToTheOpenWorkspace(
   await workspaceOnly(page).click()
   await off
   await expect(workspaceOnly(page)).toHaveAttribute('aria-pressed', 'false')
-  await expect(toasts(page).filter({ hasText: quietTitle })).toHaveCount(0)
+  await expect(toasts(page).filter({ hasText: quietTitle })).toBeVisible()
 
   const loudTitle = `Loud in A ${tag}`
   const loud = await failAgent(request, loudTitle, a)

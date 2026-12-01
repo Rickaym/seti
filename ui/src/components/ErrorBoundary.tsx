@@ -1,9 +1,9 @@
 import { Copy, RotateCw, TriangleAlert } from 'lucide-react'
 import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react'
-import { toast } from 'sonner'
 import { recoverFromStaleBuild, reloadPage } from '@/components/stale-build-recovery'
 import { Button } from '@/components/ui/button'
 import { isStaleBuildError, type StaleRecovery } from '@/lib/stale-build'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 /** panel fills its area, row is one transcript line, item a status bar slot, inline a block. */

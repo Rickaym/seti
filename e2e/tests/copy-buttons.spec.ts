@@ -23,7 +23,7 @@ test('code blocks, tool output and replies copy their exact text', async ({ page
   await expect.poll(async () => clipboard(page)).toBe(CODE.typescript)
   await expect(copy).toHaveAttribute('data-copied', '')
   await expect(copy).not.toHaveAttribute('data-copied', '', { timeout: 3000 })
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+  await expect(page.locator('[data-notice="toast"]')).toHaveCount(0)
 
   const call = pane.locator('details').filter({ hasText: 'clickup_get_task' })
   await call.locator('summary').click()

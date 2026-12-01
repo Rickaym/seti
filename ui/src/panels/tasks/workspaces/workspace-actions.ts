@@ -1,10 +1,10 @@
 import type { Task, Workspace } from '@seti/shared'
-import { toast } from 'sonner'
 import { apiDelete, apiPatch, apiPost, errorText } from '@/api'
 import { refreshTaskLists } from '@/hooks/useTasks'
 import { refreshWorkspaces } from '@/hooks/useWorkspaces'
 import { mayLeave } from '@/lib/leave-guard'
 import { navigate } from '@/lib/route'
+import { toast } from '@/lib/toast'
 import { chooseWorkspace } from './workspace-store'
 
 /** Shows workspace `id` and its agent list, once any unsaved edit agrees to leave. */

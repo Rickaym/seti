@@ -7,11 +7,11 @@ import {
 } from '@seti/shared'
 import { Funnel, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { toast } from '@/lib/toast'
 import { SettingRow } from '../layout'
 import { FilterEditor } from './FilterEditor'
 

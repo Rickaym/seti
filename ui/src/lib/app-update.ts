@@ -1,7 +1,10 @@
+import { RefreshCw } from 'lucide-react'
 import { systemResource } from '@/hooks/useSystem'
 import { isBehind, pageBuild, retryDelay, updateMoment, workerScript } from '@/lib/app-build'
+import { toastActions } from '@/lib/notice-actions'
 import { readActivity, watchTyping } from '@/lib/page-activity'
 import { claimReload } from '@/lib/stale-build'
+import { toast } from '@/lib/toast'
 
 /** How often a page that waits for a safe moment looks again. */
 const SETTLE_CHECK_MS = 2_000
@@ -41,9 +44,27 @@ export const updateOffer = {
   getSnapshot: () => offered,
 }
 
+const UPDATE_NOTICE = 'update'
+
+/** Says on the notification stack that a new build waits, with Reload to take it now. */
+function noticeOffer(on: boolean): void {
+  if (!on) {
+    toast.dismiss(UPDATE_NOTICE)
+    return
+  }
+  toast('A new version of Seti is ready', {
+    id: UPDATE_NOTICE,
+    duration: Number.POSITIVE_INFINITY,
+    label: 'Update',
+    icon: RefreshCw,
+    actions: toastActions({ kind: 'update' }, { reload: updateNow }),
+  })
+}
+
 function setOffered(next: boolean): void {
   if (offered !== next) {
     offered = next
+    noticeOffer(next)
     for (const listener of listeners) {
       listener()
     }

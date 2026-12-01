@@ -1,7 +1,7 @@
 import type { DreamRun, DreamSettings, DreamTidy, Revision } from '@seti/shared'
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPost, apiPut, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 const WHILE_DREAMING_MS = 3000
 

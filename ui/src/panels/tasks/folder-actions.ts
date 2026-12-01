@@ -1,6 +1,6 @@
 import type { Task } from '@seti/shared'
-import { toast } from 'sonner'
 import { apiDelete, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 export const FOLDERS_APPLY = 'Applies from the next turn'
 

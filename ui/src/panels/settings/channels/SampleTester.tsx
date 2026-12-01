@@ -1,12 +1,12 @@
 import type { SenderSampleInput, SenderSampleResult } from '@seti/shared'
 import { FlaskConical } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Field } from '@/components/crud/CrudForm'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 /** What checks the sample: a webhook's own sender and secret, or a draft with a typed secret. */

@@ -1,11 +1,11 @@
 import type { EaFollowup, EaWatch } from '@seti/shared'
 import { AlarmClock, BellRing, Eye, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { toast } from '@/lib/toast'
 
 interface Scheduled {
   followups: EaFollowup[]

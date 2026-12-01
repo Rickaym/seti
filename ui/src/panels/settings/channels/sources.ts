@@ -1,7 +1,7 @@
 import type { ChannelSources } from '@seti/shared'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 /**
  * The sources a new channel can come from, read each time a form opens, as mods turn on and off.

@@ -78,7 +78,7 @@ export function WorkspaceSwitcher({ workspaces, current }: WorkspaceSwitcherProp
               <Layers className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{name}</span>
               {elsewhere > 0 && (
-                <span data-needs-you-elsewhere className="shrink-0 text-2xs text-destructive tabular-nums">
+                <span data-needs-you-elsewhere className="shrink-0 text-2xs text-muted-foreground tabular-nums">
                   {elsewhere}
                 </span>
               )}
@@ -106,7 +106,7 @@ export function WorkspaceSwitcher({ workspaces, current }: WorkspaceSwitcherProp
                   <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
                   {count > 0 && (
                     <Hint text={`${needLabel(count)} in ${workspace.name}`} side="right">
-                      <span className="shrink-0 text-2xs text-destructive tabular-nums">{count}</span>
+                      <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">{count}</span>
                     </Hint>
                   )}
                 </DropdownMenuRadioItem>

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import type { EaHealth } from '@seti/shared'
 import { backgroundable, toBackground } from './support/background.js'
 import { botDrops, botLeaves, botSays, botSends, fakeEa } from './support/fake-ea.js'
-import { expect, test } from './support/fixtures.js'
+import { expect, test, toasts } from './support/fixtures.js'
 
 test.use({ permissions: ['microphone'] })
 
@@ -61,9 +61,9 @@ test('the EA ending a call while Seti is in the background says so on return', a
   await botLeaves(page)
   await expect(status(page)).toHaveCount(0)
   await toBackground(page, false)
-  const notice = page.getByRole('listitem').filter({ hasText: 'The EA call ended' })
+  const notice = toasts(page).filter({ hasText: 'The EA call ended' })
   await expect(notice).toContainText('Nobody spoke for a while, so the EA hung up')
   await page.screenshot({ path: test.info().outputPath('ended-notice.png') })
-  await notice.getByRole('button', { name: /close/i }).click()
+  await notice.getByRole('button', { name: 'Dismiss' }).click()
   await expect(notice).toHaveCount(0)
 })

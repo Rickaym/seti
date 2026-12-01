@@ -147,7 +147,7 @@ test('a send whose retries all fail stays as a failed row that Retry sends once'
   expect(new Set(sends.bodies.map((body) => body.client_id)).size).toBe(1)
   await expect(row).toContainText('Not sent: Seti could not be reached')
   expect(await opacityOf(row)).toBe('0.6')
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+  await expect(page.locator('[data-notice="toast"]')).toHaveCount(0)
 
   sends.set('pass')
   await row.getByRole('button', { name: 'Retry' }).click()
@@ -173,7 +173,7 @@ test.describe('a refused send', () => {
     const row = pendingRow(page, 'Needs another look')
     await expect(row).toHaveAttribute('data-state', 'failed')
     await expect(row).toContainText('The agent cannot take messages now')
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    await expect(page.locator('[data-notice="toast"]')).toHaveCount(0)
     await reply(page).fill('and more')
 
     await row.getByRole('button', { name: 'Edit' }).click()

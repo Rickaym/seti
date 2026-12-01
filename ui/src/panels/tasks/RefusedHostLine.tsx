@@ -1,11 +1,11 @@
 import { hostFlags } from '@seti/shared'
 import { Check, Globe, ShieldBan, TriangleAlert } from 'lucide-react'
 import { useId, useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
+import { toast } from '@/lib/toast'
 import { Line } from '@/panels/tasks/TranscriptLines'
 
 const ACTION = 'h-6 shrink-0 -my-1 px-1.5 text-2xs pointer-coarse:-my-2.5 pointer-coarse:h-11'

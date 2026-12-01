@@ -1,11 +1,11 @@
 import type { AccessDefault, AccessItem, CredentialProfile, TaskAccessInput } from '@seti/shared'
 import { Globe, Plus, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, apiGet, apiPost, apiPut, errorText } from '@/api'
 import { InfoTip } from '@/components/InfoTip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/lib/toast'
 import { AccessList } from '@/panels/access/AccessList'
 import { SettingsCard } from '../layout'
 

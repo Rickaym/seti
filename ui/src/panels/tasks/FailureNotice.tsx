@@ -1,8 +1,7 @@
 import type { Task } from '@seti/shared'
 import { RotateCcw, RotateCw, TriangleAlert } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
-import { apiPost, errorText } from '@/api'
+import { errorText } from '@/api'
 import { SettingsLink } from '@/components/SettingsLink'
 import { resetClock } from '@/components/account/format'
 import { useCommands } from '@/components/palette/useCommands'
@@ -10,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { useAccount } from '@/hooks/useAccount'
 import { useMinute } from '@/hooks/useMinute'
 import { classifyFailure, INTERRUPTED, rateLimitResetAt, type Failure } from '@/lib/failure'
+import { toast } from '@/lib/toast'
+import { retryTurn } from '@/panels/tasks/retry-turn'
 import { useRestartAction } from '@/panels/tasks/useSessionRestart'
 
 const ACCOUNT_KINDS: ReadonlySet<Failure['kind']> = new Set(['auth', 'billing'])
@@ -108,7 +109,7 @@ export function TaskFailure({
     sending.current = true
     setRetrying(true)
     try {
-      await apiPost(`/tasks/${task.id}/retry`)
+      await retryTurn(task.id)
       onChanged()
     } catch (e) {
       toast.error(errorText(e))

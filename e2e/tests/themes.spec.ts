@@ -217,7 +217,7 @@ test("a theme mod turned off shows the default at once, and the user's theme ret
   await expect(html).not.toHaveAttribute('data-flavour')
   await expect(html).not.toHaveAttribute('data-accent')
   expect(await recordedThemes(page)).toEqual(['default'])
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+  await expect(page.locator('[data-notice="toast"]')).toHaveCount(0)
 
   await page.goto('/#settings/general')
   const themes = general(page).getByRole('group', { name: 'Theme' })

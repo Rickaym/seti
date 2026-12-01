@@ -1,6 +1,5 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ShellToaster } from '@/components/ShellToaster'
 import { SignInGate } from '@/components/SignIn'
 import { EaCallProvider } from '@/components/ea/EaCallProvider'
 import { ShortcutProvider } from '@/components/shortcuts/ShortcutProvider'
@@ -39,7 +38,6 @@ createRoot(rootEl, { onCaughtError: () => undefined }).render(
                   <App />
                 </TeamChatProvider>
               </EaCallProvider>
-              <ShellToaster />
             </ConfirmProvider>
           </SignInGate>
         </TooltipProvider>

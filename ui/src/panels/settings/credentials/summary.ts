@@ -1,5 +1,5 @@
 import { profileInput, type CredentialProfile } from '@seti/shared'
-import { toast } from 'sonner'
+import { toast } from '@/lib/toast'
 
 const count = (n: number, noun: string) => `${String(n)} ${noun}${n === 1 ? '' : 's'}`
 

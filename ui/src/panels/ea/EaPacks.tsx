@@ -1,12 +1,12 @@
 import type { AccessItem, ContextPack, ContextPackSummary, EaPackPrompt, TaskContextPacksInput } from '@seti/shared'
 import { BookOpen, Pencil, Search, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/lib/toast'
 import { AccessList } from '@/panels/access/AccessList'
 
 const APPLIES = "Applies from the EA's next turn"

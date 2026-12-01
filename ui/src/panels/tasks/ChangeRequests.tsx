@@ -27,7 +27,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGetValid, apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -35,6 +34,7 @@ import { refreshRequests } from '@/hooks/useRequests'
 import { useSeenCard } from '@/hooks/useSeenCard'
 import { refreshTasks } from '@/hooks/useTasks'
 import { changeCardKey } from '@/lib/request-notices'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { SharedToolProposal } from './SharedToolProposal'
 

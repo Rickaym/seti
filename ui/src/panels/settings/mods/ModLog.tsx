@@ -1,9 +1,9 @@
 import type { ModLogLine } from '@seti/shared'
 import { ScrollText } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 
 /** A third-party mod's newest log lines, read when the user asks for them. */
 export function ModLog({ id }: { id: string }) {

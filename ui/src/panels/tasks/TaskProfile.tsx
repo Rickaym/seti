@@ -1,12 +1,12 @@
 import { DEFAULT_PROFILE_ID, type ProfileSummary, type Task } from '@seti/shared'
 import { RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { SettingsLink } from '@/components/SettingsLink'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { toast } from '@/lib/toast'
 import { SourceMark } from '@/panels/access/SourceMark'
 import { useCredentialSwitch } from './useCredentialSwitch'
 

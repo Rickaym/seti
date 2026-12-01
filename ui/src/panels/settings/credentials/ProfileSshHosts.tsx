@@ -1,11 +1,11 @@
 import type { CredentialProfile, SshHost, SshStatus } from '@seti/shared'
 import { TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, apiGet, apiPut, errorText } from '@/api'
 import { SettingsLink } from '@/components/SettingsLink'
 import { Switch } from '@/components/ui/switch'
 import { navigate } from '@/lib/route'
+import { toast } from '@/lib/toast'
 import { SettingsCard } from '../layout'
 
 function HostRow({

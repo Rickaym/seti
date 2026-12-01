@@ -1,7 +1,7 @@
 import type { EaHistoryPage } from '@seti/shared'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, apiGet } from '@/api'
+import { toast } from '@/lib/toast'
 import { CallSession } from './CallSession'
 import { browserPrefsStorage, canSetSink, phoneOutput } from './audio-prefs'
 import { AudioDeviceStore, micKey } from './audio-store'

@@ -1,6 +1,5 @@
 import type { AttachmentRef, StagedUpload, UploadSource } from '@seti/shared'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiDelete } from '@/api'
 import {
   attachmentStore,
@@ -12,6 +11,7 @@ import {
   withoutToken,
   type DraftAttachment,
 } from '@/lib/attachments'
+import { toast } from '@/lib/toast'
 import { sendUpload } from '@/lib/upload-request'
 import type { UploadFailure, UploadState, UploadTotals } from '@/lib/upload-state'
 import { NO_UPLOADS, Uploader, type UploadView } from '@/lib/uploader'
