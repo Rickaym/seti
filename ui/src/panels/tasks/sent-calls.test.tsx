@@ -23,6 +23,7 @@ const request = (over: Partial<PermissionRequest>): PermissionRequest => ({
   suggestions: [],
   editable: true,
   prs: [],
+  plain: null,
   state: 'allowed',
   message: null,
   edited: ['text'],

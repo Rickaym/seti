@@ -48,9 +48,23 @@ export interface QuestionSecret {
   /** The hosts the secret store sends it to; empty for a file. */
   hosts: string[]
   delivery: SecretDelivery
+  /** Why the agent asks again for a variable its credential already has; absent on a first ask. */
+  reason?: string
+  /**
+   * Added for the user's view while the connection holds a value: the connection a Save replaces
+   * and how many other agents use it. Agents never get it.
+   */
+  replaces?: SecretReplacement
+}
+
+/** The stored value a secret question's answer replaces, without the value. */
+export interface SecretReplacement {
+  connection: string
+  others: number
 }
 
 export const SECRET_PURPOSE_MAX = 300
+export const SECRET_REASON_MAX = 200
 export const SECRET_HOSTS_MAX = 5
 
 /** What an agent's ask_secret call takes. */
@@ -58,6 +72,7 @@ export const askSecretInput = z.object({
   name: connectionEnv,
   purpose: z.string().trim().min(1).max(SECRET_PURPOSE_MAX),
   hosts: z.array(connectionHost).max(SECRET_HOSTS_MAX).default([]),
+  reason: z.string().trim().min(1).max(SECRET_REASON_MAX).optional(),
 })
 export type AskSecretInput = z.infer<typeof askSecretInput>
 

@@ -10,6 +10,7 @@ import { INPUT_CHARS, isEditable } from './permission-edits.js'
 import { callHash, takeGrant } from './permission-grants.js'
 import { alwaysRules } from './permission-policy.js'
 import { ASK_TOOL, askQuestions } from './questions.js'
+import { plainWords, refreshPlain, writesUnsaid } from './request-plain.js'
 import { addRequestPrs, shellCommand, type PrSource } from './request-prs.js'
 import { describe, reasonOf, summarize } from './request-text.js'
 import { stoppingForRestart } from './restart-state.js'
@@ -196,6 +197,7 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
   inputs.set(id, ask.input)
   const answer = answerOf(id, signals)
   try {
+    const { plain, caution } = await wordsOf(taskId, ask)
     const request = await permissionRequests.open({
       id,
       task_id: taskId,
@@ -206,9 +208,10 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
       description: describe(ask),
       input: inputText(ask.input),
       reason: ask.reason,
-      caution: ask.caution ?? null,
+      caution,
       suggestions: ask.suggestions,
       editable: ask.kind !== 'repeat' && (ask.rewrites ?? rewritesInput()) && isEditable(ask.tool, ask.input),
+      plain,
       input_hash: hash,
       timeout_minutes: (await timeoutSettings.get()).request_timeout_minutes,
     })
@@ -226,14 +229,30 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
   }
 }
 
+/** The call in plain words, and its caution: a code-host write without them asks for care too. */
+async function wordsOf(taskId: string, ask: Ask) {
+  const plain = await plainWords(taskId, shellOf(ask))
+  const unsaid = plain === null && writesUnsaid(shellOf(ask))
+  return { plain, caution: ask.caution ?? (unsaid ? 'write' : null) }
+}
+
+/** The shell command a call runs and where, if it runs one. */
+function shellOf(ask: Ask): PrSource | undefined {
+  const command = shellCommand(ask.tool, ask.input)
+  return ask.shell ?? (command === undefined ? undefined : { command })
+}
+
 /** Adds the PRs the call's command names once the request shows, never holding it up. */
 function showPrs(request: PermissionRequest, ask: Ask): void {
-  const command = shellCommand(ask.tool, ask.input)
-  const source = ask.shell ?? (command === undefined ? undefined : { command })
+  const source = shellOf(ask)
   if (source !== undefined) {
-    addRequestPrs(request, source, announce).catch((e: unknown) => {
-      process.stderr.write(`permissions: no PRs for request ${request.id}: ${e instanceof Error ? e.name : 'error'}\n`)
-    })
+    addRequestPrs(request, source, announce)
+      .then(async () => refreshPlain(request, source, announce))
+      .catch((e: unknown) => {
+        process.stderr.write(
+          `permissions: no PRs for request ${request.id}: ${e instanceof Error ? e.name : 'error'}\n`,
+        )
+      })
   }
 }
 

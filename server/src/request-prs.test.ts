@@ -85,7 +85,7 @@ vi.mock('./pr-details.js', async (importOriginal) => ({
   prDetails: async (urls: readonly string[]): Promise<DetailAnswer> => {
     lookup.calls.push([...urls])
     await lookup.held()
-    const pr = { title: 'Fix lease renewal after TTL', ci: 'success' }
+    const pr = { title: 'Fix lease renewal after TTL', ci: 'success', review_decision: 'approved', draft: false }
     const dash = { title: 'Add the lease renewal test', ci: 'pending' }
     const known: Record<string, unknown> = { 'acme/tool/pull/2136': pr, 'acme/dash/pull/3782': dash }
     const detail = (url: string) => known[url.replace('https://github.com/', '')] ?? null
@@ -207,9 +207,9 @@ describe('the PRs a request names', () => {
   it("keeps the agent's description as one plain, short line, and the reason line reads it", async () => {
     const task = await newTask()
     const said = `Merge \u202Etool#5\n  now${'!'.repeat(300)}`
-    await runTurn(task.id, `gh pr merge 5 -R acme/tool ## ${said}`)
+    await runTurn(task.id, `gh pr lock 5 -R acme/tool ## ${said}`)
     const request = await pending(task.id)
-    expect(request.summary).toBe('gh pr merge 5 -R acme/tool')
+    expect(request.summary).toBe('gh pr lock 5 -R acme/tool')
     expect(request.description?.startsWith('Merge tool#5 now!!!')).toBe(true)
     expect(request.description).toHaveLength(200)
     const blocked = await vi.waitFor(async () => {
@@ -278,5 +278,43 @@ describe('the PRs a request names', () => {
     await runTurn(none.id, 'gh pr view 8')
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect((await pending(none.id)).prs).toEqual([])
+  })
+
+  it('says a merge in plain words at once, then with its title and checks once GitHub answers', async () => {
+    lookup.hold()
+    const task = await newTask()
+    await runTurn(task.id, 'gh pr merge 2136 -R acme/tool --squash 2>&1 | tail -3')
+    const first = await pending(task.id)
+    expect(first.plain).toEqual({
+      actions: [{ text: 'Merge acme/tool#2136 by squash', title: null, quoted: false }],
+      note: null,
+      warn: false,
+      quick: false,
+    })
+    lookup.release()
+    const filled = await pending(task.id, (request) => request.plain?.note !== null)
+    expect(filled.plain).toEqual({
+      actions: [{ text: 'Merge acme/tool#2136 by squash', title: 'Fix lease renewal after TTL', quoted: false }],
+      note: 'CI passing, approved',
+      warn: false,
+      quick: true,
+    })
+    await vi.waitFor(async () => {
+      const line = (await tasks.get(task.id))?.blocked
+      expect(line).toBe('Asks to merge acme/tool#2136 by squash: Fix lease renewal after TTL')
+    })
+  })
+
+  it('shows a line it cannot account for as written, and a pending merge without Yes', async () => {
+    lookup.release()
+    const chained = await newTask()
+    await runTurn(chained.id, 'gh pr merge 2136 -R acme/tool; rm -rf build')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(await pending(chained.id)).toMatchObject({ plain: null, caution: 'write' })
+
+    const waiting = await newTask()
+    await runTurn(waiting.id, 'gh pr merge 3782 -R acme/dash')
+    const shown = await pending(waiting.id, (request) => request.plain?.note !== null)
+    expect(shown.plain).toMatchObject({ note: 'CI running', warn: false, quick: false })
   })
 })

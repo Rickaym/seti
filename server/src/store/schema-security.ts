@@ -151,3 +151,7 @@ ALTER TABLE permission_request ADD COLUMN call_id TEXT;
 export const PERMISSION_REQUEST_CAUTION = `
 ALTER TABLE permission_request ADD COLUMN caution TEXT;
 `
+
+export const PERMISSION_REQUEST_PLAIN = `
+ALTER TABLE permission_request ADD COLUMN plain TEXT;
+`

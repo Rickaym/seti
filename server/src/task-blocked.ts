@@ -1,4 +1,11 @@
-import { describeChange, timesOutSoon, type ChangeRequest, type PermissionRequest, type Question } from '@seti/shared'
+import {
+  describeChange,
+  plainAsk,
+  timesOutSoon,
+  type ChangeRequest,
+  type PermissionRequest,
+  type Question,
+} from '@seti/shared'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
 import { changeRequests } from './store/change-requests.js'
@@ -26,7 +33,8 @@ function permissionLine(pending: readonly PermissionRequest[]): string | null {
   }
   const what = first.tool_name === 'ExitPlanMode' ? 'Asks to approve its plan' : `Asks to use ${first.tool_name}`
   const said = first.description ?? first.summary
-  const asked = said === '' || first.tool_name === 'ExitPlanMode' ? what : `${what}: ${said}`
+  const used = said === '' || first.tool_name === 'ExitPlanMode' ? what : `${what}: ${said}`
+  const asked = first.plain === null ? used : `Asks to ${plainAsk(first.plain)}`
   const line = first.kind === 'repeat' ? (first.reason ?? asked) : asked
   const more = pending.length > 1 ? ` (+${String(pending.length - 1)} more)` : ''
   const soon = timesOutSoon(first) ? ', times out soon' : ''
@@ -40,8 +48,18 @@ function questionLine(open: readonly Question[]): string | null {
     return null
   }
   const count = open.length === 1 ? 'Asks a question' : `Asks ${String(open.length)} questions`
-  const what = first.kind === 'secret' ? `the secret ${first.header}, ${first.prompt}` : first.prompt
-  return clip(`${count}: ${what.replace(/\s+/g, ' ')}`, LINE_CHARS)
+  return clip(`${count}: ${questionWhat(first).replace(/\s+/g, ' ')}`, LINE_CHARS)
+}
+
+/** What a question asks in a few words: a secret by its name, and a new value with the reason. */
+function questionWhat(question: Question): string {
+  if (question.kind !== 'secret') {
+    return question.prompt
+  }
+  const again = question.secret?.reason
+  return again === undefined
+    ? `the secret ${question.header}, ${question.prompt}`
+    : `a new value of the secret ${question.header}, ${again}`
 }
 
 /** The reason line of the oldest change the agent asked for, with how many more wait. */

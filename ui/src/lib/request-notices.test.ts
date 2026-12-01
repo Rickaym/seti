@@ -26,6 +26,7 @@ const permission = (id: string, taskId: string, at: string = AT): DigestedReques
   suggestions: [],
   editable: false,
   prs: [],
+  plain: null,
   state: 'pending',
   message: null,
   edited: [],

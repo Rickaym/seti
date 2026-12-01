@@ -71,7 +71,7 @@ test('a command an ask rule holds offers no Always; one without a PR shows no PR
     const held = await startAsking(request, MERGE)
     await page.goto(`/#agents/${held}`)
     await expect(requestCard(page).getByRole('group', { name: 'Pull request tool#2136' })).toBeVisible()
-    await expect(requestCard(page).getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
+    await expect(requestCard(page).getByRole('button', { name: 'Yes', exact: true })).toBeVisible()
     await expect(requestCard(page).getByRole('button', { name: 'Always' })).toHaveCount(0)
     await expect(requestCard(page).getByText('Always adds')).toHaveCount(0)
   } finally {

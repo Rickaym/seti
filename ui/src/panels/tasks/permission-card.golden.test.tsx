@@ -23,6 +23,7 @@ const REQUEST: PermissionRequest = {
   suggestions: [`Bash(${COMMAND})`],
   editable: false,
   prs: [],
+  plain: null,
   state: 'pending',
   message: null,
   edited: [],

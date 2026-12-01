@@ -20,7 +20,7 @@ import {
 } from '@seti/shared'
 import { PROBE_DELAY_MS } from './config.js'
 import { cache } from './redis.js'
-import { loadsSamePlugins, pluginPaths, probeSetup, type ProbeSetup } from './runtimes/claude/probe-plugins.js'
+import { pluginPaths, probeSetup, sameInputs, type ProbeSetup } from './runtimes/claude/probe-plugins.js'
 import { openFolderProbe } from './runtimes/claude/probes.js'
 
 /** The slice of an SDK Query the probe uses, so tests can inject a fake. */
@@ -133,12 +133,13 @@ function buildSnapshot(
   cwd: string,
   init: SDKControlInitializeResponse,
   servers: McpServerStatus[],
-  timing: { startedAt: number; pendingTimedOut: boolean; plugins: readonly SdkPluginConfig[]; dirs: string[] },
+  timing: { startedAt: number; pendingTimedOut: boolean } & ProbeSetup,
 ): CapabilitiesSnapshot {
   return {
     cwd,
     plugins: pluginPaths(timing.plugins),
     ...(timing.dirs.length === 0 ? {} : { dirs: timing.dirs }),
+    ...(timing.inputs === undefined ? {} : { inputs: timing.inputs }),
     probed_at: new Date().toISOString(),
     duration_ms: Date.now() - timing.startedAt,
     pending_timed_out: timing.pendingTimedOut,
@@ -188,11 +189,11 @@ export async function probe(
   cwd: string,
   start: StartProbe,
   timing: ProbeTiming = DEFAULT_TIMING,
-  { plugins, dirs }: ProbeSetup = { plugins: [], dirs: [] },
+  setup: ProbeSetup = { plugins: [], dirs: [] },
 ): Promise<CapabilitiesSnapshot> {
   const startedAt = Date.now()
   const abort = new AbortController()
-  const session = await start(cwd, abort.signal, plugins, dirs)
+  const session = await start(cwd, abort.signal, setup.plugins, setup.dirs)
   try {
     const init = await withTimeout(session.initializationResult(), timing.callTimeoutMs, 'Claude Code to start')
     const status = async () => withTimeout(session.mcpServerStatus(), timing.callTimeoutMs, 'MCP server status')
@@ -202,7 +203,7 @@ export async function probe(
       await sleep(timing.pollMs)
       servers = await status()
     }
-    return buildSnapshot(cwd, init, servers, { startedAt, pendingTimedOut: hasPending(servers), plugins, dirs })
+    return buildSnapshot(cwd, init, servers, { startedAt, pendingTimedOut: hasPending(servers), ...setup })
   } finally {
     abort.abort()
     session.close()
@@ -284,7 +285,7 @@ export interface CapabilityLookup {
   snapshot: CapabilitiesSnapshot
   /** The snapshot is of the directory asked about, not a stand-in from a nearby one. */
   exact: boolean
-  /** Exact, under FRESH_MS old and of the current plugins; else a probe is on its way. */
+  /** Exact, under FRESH_MS old and of the current inputs; else a probe is on its way. */
   fresh: boolean
 }
 
@@ -440,7 +441,7 @@ export function createCapabilityCache(start: StartProbe = startSdkProbe, timing:
     lookup: async (cwd: string, nearby: readonly string[]): Promise<CapabilityLookup> => {
       const own = await stored(cwd)
       if (own !== undefined) {
-        const fresh = isFresh(own) && (await loadsSamePlugins(own))
+        const fresh = isFresh(own) && (await sameInputs(own))
         if (!fresh) {
           revalidate(cwd)
         }

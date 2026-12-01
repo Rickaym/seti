@@ -96,6 +96,14 @@ export const questions = {
       await sql<QuestionRecord[]>`${SELECT} WHERE q.task_id = ${taskId}
         ORDER BY q.created_at DESC, q.position LIMIT ${TASK_LIMIT}`,
     ),
+  /** The agent's asks again for a variable it has: open ones, and ones dismissed since then. */
+  asksAgain: async (taskId: string, name: string, since: string): Promise<Question[]> =>
+    list(
+      await sql<QuestionRecord[]>`${SELECT} WHERE q.task_id = ${taskId} AND q.kind = 'secret'
+        AND q.secret::jsonb ->> 'name' = ${name} AND q.secret::jsonb ->> 'reason' IS NOT NULL
+        AND (q.status = 'open' OR (q.status = 'dismissed' AND q.settled_at >= ${since}))
+        ORDER BY q.created_at DESC`,
+    ),
   byIds: async (ids: readonly string[]): Promise<Question[]> =>
     list(await sql<QuestionRecord[]>`${SELECT} WHERE q.id = ANY(${[...ids]})`),
   group: async (groupId: string): Promise<Question[]> =>

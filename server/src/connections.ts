@@ -312,8 +312,19 @@ function checkValues(values: Partial<Record<ConnectionSlot, string>>): void {
   }
 }
 
+/** The agent whose request the user answered with a value, for the audit entry. */
+interface ValueAsker {
+  task_id: string
+  title: string
+}
+
 /** Sets one value of a connection; the value never comes back. */
-export async function setConnectionValue(id: string, slot: ConnectionSlot, value: string): Promise<Connection> {
+export async function setConnectionValue(
+  id: string,
+  slot: ConnectionSlot,
+  value: string,
+  asker?: ValueAsker,
+): Promise<Connection> {
   const row = await requireConnection(id)
   requireSlot(row, slot)
   checkValues({ [slot]: value })
@@ -321,11 +332,12 @@ export async function setConnectionValue(id: string, slot: ConnectionSlot, value
     await storeValue(tx, row, slot, value)
     await connectionRows.touch(tx, id)
   })
+  const forWhom = asker === undefined ? '' : ` for "${asker.title}"`
   await auditConnection({
     kind: 'system.secret_set',
     row,
-    summary: `Set the ${slot} of the connection ${row.name}`,
-    detail: { slot },
+    summary: `Set the ${slot} of the connection ${row.name}${forWhom}`,
+    detail: asker === undefined ? { slot } : { slot, asked_by: asker.task_id, asked_by_title: asker.title },
   })
   return getConnection(id)
 }

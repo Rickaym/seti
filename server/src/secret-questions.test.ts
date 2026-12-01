@@ -250,7 +250,7 @@ describe('ask_secret in the sandbox', () => {
 
 describe('the agent instruction', () => {
   it('sends secrets to ask_secret and recommendations first', () => {
-    expect(questionsContext()).toContain('To ask the user for a secret, token or password, use ask_secret')
+    expect(questionsContext()).toContain('or a new value of one the service refuses, use ask_secret')
     expect(questionsContext()).toContain('end its label with (Recommended)')
   })
 })

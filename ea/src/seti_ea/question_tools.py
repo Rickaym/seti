@@ -100,7 +100,11 @@ def _question_line(question: Mapping[str, Any]) -> str:
     prompt = data(question.get("prompt", ""))
     if question.get("kind") == "secret":
         header = question.get("header")
-        return f"- [{short}] secret {header} (the user enters it in Seti, never through you): {prompt}"
+        secret = question.get("secret")
+        reason = secret.get("reason") if isinstance(secret, Mapping) else None
+        what = f"secret {header}" if reason is None else f"new value of secret {header}"
+        said = prompt if reason is None else data(reason)
+        return f"- [{short}] {what} (the user enters it in Seti, never through you): {said}"
     return f"- [{short}] {question.get('header')} ({answer_type(question)}, or own words): {prompt}"
 
 
