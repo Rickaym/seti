@@ -1,8 +1,7 @@
 import type { ModAsk, ModAskDecision } from '@seti/shared'
 import { Check, Puzzle, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { apiPost, errorText } from '@/api'
-import { Button } from '@/components/ui/button'
 import { useMods } from '@/hooks/useMods'
 import { usePolled } from '@/hooks/usePolled'
 import { createPolledResource } from '@/lib/polled'
@@ -42,15 +41,8 @@ async function decide(ask: ModAsk, decision: ModAskDecision, modName: string): P
   }
 }
 
-function AskBody({ ask, modName }: { ask: ModAsk; modName: string }) {
-  const [busy, setBusy] = useState(false)
+function AskBody({ ask }: { ask: ModAsk }) {
   const prompt = fullPrompt(ask)
-  const answer = (decision: ModAskDecision) => () => {
-    setBusy(true)
-    void decide(ask, decision, modName).finally(() => {
-      setBusy(false)
-    })
-  }
   return (
     <div className="space-y-2">
       <p className="whitespace-pre-line">{headline(ask, prompt)}</p>
@@ -62,16 +54,6 @@ function AskBody({ ask, modName }: { ask: ModAsk; modName: string }) {
           {prompt}
         </blockquote>
       )}
-      <div className="flex items-center gap-2" role="group" aria-label={`Answer ${modName}`}>
-        <Button size="sm" disabled={busy} onClick={answer('allow')}>
-          <Check />
-          Allow
-        </Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={answer('deny')}>
-          <X />
-          Deny
-        </Button>
-      </div>
     </div>
   )
 }
@@ -101,7 +83,11 @@ export function ModAskToasts() {
         label: 'Mod',
         icon: Puzzle,
         duration: Number.POSITIVE_INFINITY,
-        description: <AskBody ask={ask} modName={modName} />,
+        description: <AskBody ask={ask} />,
+        actions: [
+          { label: 'Deny', icon: X, onClick: () => void decide(ask, 'deny', modName) },
+          { label: 'Allow', icon: Check, onClick: () => void decide(ask, 'allow', modName) },
+        ],
         onDismiss: () => {
           dismissed.current.add(ask.id)
         },

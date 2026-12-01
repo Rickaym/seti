@@ -66,6 +66,7 @@ const TICK_MS = 250
 
 let notices: readonly ToastNotice[] = []
 let pausedAt: number | null = null
+let held: () => boolean = () => false
 let ticker: ReturnType<typeof setInterval> | undefined
 let serial = 0
 const listeners = new Set<() => void>()
@@ -78,11 +79,27 @@ function publish(next: readonly ToastNotice[]): void {
   syncTicker()
 }
 
-function expire(): void {
+/** While held, notes when the hold began; once it ends, gives every notice that time back. */
+function holding(now: number): boolean {
+  if (held()) {
+    pausedAt ??= now
+    return true
+  }
   if (pausedAt !== null) {
+    const gap = now - pausedAt
+    pausedAt = null
+    notices = notices.map((notice) =>
+      notice.leavesAt === null ? notice : { ...notice, leavesAt: notice.leavesAt + gap },
+    )
+  }
+  return false
+}
+
+function expire(): void {
+  const now = Date.now()
+  if (holding(now)) {
     return
   }
-  const now = Date.now()
   const kept = notices.filter((notice) => notice.leavesAt === null || notice.leavesAt > now)
   if (kept.length !== notices.length) {
     publish(kept)
@@ -192,17 +209,7 @@ export const toastNotices = {
   get: (): readonly ToastNotice[] => notices,
 }
 
-/** Holds every notice's time while the pointer or focus is on the stack, then gives it back. */
-export function pauseToasts(paused: boolean): void {
-  if (paused && pausedAt === null) {
-    pausedAt = Date.now()
-    return
-  }
-  if (!paused && pausedAt !== null) {
-    const held = Date.now() - pausedAt
-    pausedAt = null
-    publish(
-      notices.map((notice) => (notice.leavesAt === null ? notice : { ...notice, leavesAt: notice.leavesAt + held })),
-    )
-  }
+/** Holds every notice's time while `check` says the user is on the stack; null lets it run. */
+export function holdToasts(check: (() => boolean) | null): void {
+  held = check ?? (() => false)
 }

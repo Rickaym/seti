@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FocusEvent, type RefObject } from 'react'
-import { pauseToasts } from '@/lib/toast'
+import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
+import { holdToasts } from '@/lib/toast'
 
 /** The stack's bottom edge beside a mouse: clear of the status bar. */
 const STATUS_CLEAR = 44
@@ -93,33 +93,21 @@ export function useStack(
   return { ref, bottom, layout: resized }
 }
 
-/** Holds the notices' time while the pointer rests on the stack or the focus is in it. */
-export function usePause() {
-  const held = useRef({ pointer: false, focus: false })
-  const hold = (part: 'pointer' | 'focus', on: boolean) => {
-    held.current[part] = on
-    pauseToasts(held.current.pointer || held.current.focus)
-  }
-  useEffect(
-    () => () => {
-      pauseToasts(false)
-    },
-    [],
-  )
+/** Holds the notices' time while a mouse rests on the stack or the focus is in it. */
+export function usePause(ref: RefObject<HTMLElement | null>) {
+  const hover = useRef(false)
+  useEffect(() => {
+    holdToasts(() => hover.current || (ref.current?.contains(document.activeElement) ?? false))
+    return () => {
+      holdToasts(null)
+    }
+  }, [ref])
   return {
-    onPointerEnter: () => {
-      hold('pointer', true)
+    onPointerEnter: (event: PointerEvent<HTMLElement>) => {
+      hover.current = event.pointerType === 'mouse'
     },
     onPointerLeave: () => {
-      hold('pointer', false)
-    },
-    onFocus: () => {
-      hold('focus', true)
-    },
-    onBlur: (event: FocusEvent<HTMLElement>) => {
-      if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
-        hold('focus', false)
-      }
+      hover.current = false
     },
   }
 }

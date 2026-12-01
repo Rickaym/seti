@@ -15,7 +15,7 @@ import {
 } from '@seti/shared'
 import { EA_HEADERS } from './support/env.js'
 import { setiPrompt } from './support/fake-claude.js'
-import { apiData, expect, toasts, unique } from './support/fixtures.js'
+import { apiData, armed, expect, toasts, unique } from './support/fixtures.js'
 import { builderAgent, KITCHEN_SINK, sinkConnection } from './support/kitchen-sink.js'
 import { fixtureCopy, installFolder, removeMod } from './support/mod-fixtures.js'
 import { openModsInDevMode } from './support/mod-packages.js'
@@ -202,7 +202,7 @@ test('asks before it starts an agent, and only the Allow on the toast in Seti st
   const before = await apiData<Task[]>(request, '/tasks')
   expect(before.some((task) => task.title === 'Sink helper')).toBe(false)
 
-  await ask.getByRole('button', { name: 'Allow' }).click()
+  await (await armed(ask.getByRole('button', { name: 'Allow' }))).click()
   await expect(toasts(page).filter({ hasText: /Started "Sink helper"/ })).toBeVisible()
   await expect(ask).toHaveCount(0)
   const started = (await apiData<Task[]>(request, '/tasks')).find((task) => task.title === 'Sink helper')

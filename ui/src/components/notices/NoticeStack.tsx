@@ -52,7 +52,7 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
     [drop],
   )
   const { ref, bottom, layout } = useStack(dismiss, anchor, onHeight)
-  const pause = usePause()
+  const pause = usePause(ref)
   const visible = expanded ? items : items.slice(-NOTICES_SHOWN)
   const hidden = items.slice(0, items.length - visible.length)
   if (expanded && items.length <= NOTICES_SHOWN) {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ACTION_MS, pauseToasts, settleToast, toast, TOAST_MS, toastNotices } from '@/lib/toast'
+import { ACTION_MS, holdToasts, settleToast, toast, TOAST_MS, toastNotices } from '@/lib/toast'
 
 const shown = () => toastNotices.get()
 const titleOf = (title: unknown) => (typeof title === 'string' ? title : '')
@@ -31,14 +31,18 @@ describe('toast', () => {
     expect(shown().map((notice) => titleOf(notice.title))).toEqual(['A new version of Seti is ready'])
   })
 
-  it('holds the time while paused and gives it back after', () => {
+  it('holds the time while the user is on the stack and gives it back after', () => {
+    let on = true
+    holdToasts(() => on)
     toast.success('Saved')
-    pauseToasts(true)
     vi.advanceTimersByTime(TOAST_MS * 2)
     expect(shown()).toHaveLength(1)
-    pauseToasts(false)
-    vi.advanceTimersByTime(TOAST_MS + 500)
+    on = false
+    vi.advanceTimersByTime(TOAST_MS - 500)
+    expect(shown()).toHaveLength(1)
+    vi.advanceTimersByTime(1000)
     expect(shown()).toHaveLength(0)
+    holdToasts(null)
   })
 
   it('collapses repeats of one kind about one agent into one notice with a count', () => {
