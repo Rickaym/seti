@@ -108,6 +108,13 @@ describe('plainSlack facts that ask for a careful read', () => {
     },
   )
 
+  it('broadcast markup reads as its readers see it', () => {
+    const text = '<!here> and <!channel|channel> then <!subteam^S0123|devs>'
+    expect(plainSlack(SEND, { channel_id: CHANNEL, message: text }, look())?.message).toBe(
+      '@here and @channel then @user-group',
+    )
+  })
+
   it('an email address is not a broadcast', () => {
     expect(plainSlack(SEND, { channel_id: CHANNEL, message: 'mail ops@here.com' }, look())?.quick).toBe(true)
   })

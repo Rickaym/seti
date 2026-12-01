@@ -7,10 +7,10 @@ const MARKDOWN_LINK = /\[([^\]\n]{0,500})\]\(([^)\s]{1,2000})\)/g
 const SLACK_LINK = /<((?:https?|mailto):[^|>\s]+)(?:\|([^>\n]*))?>/g
 
 /** The most text a plain message keeps; the call as written holds all of it. */
-export const MESSAGE_CHARS = 5000
+const MESSAGE_CHARS = 5000
 
 /** Text with hidden characters removed, and whether it had any. */
-export function visible(text: string): { text: string; hid: boolean } {
+function visible(text: string): { text: string; hid: boolean } {
   const shown = text.replace(HIDDEN, '').replace(CONTROL, ' ')
   return { text: shown, hid: shown !== text.replace(CONTROL, ' ') }
 }
@@ -28,7 +28,7 @@ function linkText(label: string | undefined, url: string): string {
 }
 
 /** Links written in Slack's or Markdown's form, each followed by the address it really opens. */
-export const realLinks = (text: string): string =>
+const realLinks = (text: string): string =>
   text
     .replace(SLACK_LINK, (_whole, url: string, label: string | undefined) => linkText(label, url))
     .replace(MARKDOWN_LINK, (_whole, label: string, url: string) => linkText(label, url))

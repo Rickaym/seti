@@ -166,7 +166,7 @@ const toolCallOf = (prompt: string) =>
     tool: string
     input: Record<string, unknown>
   }
-export const TOOL_CALL_DONE = 'Made the call.'
+const TOOL_CALL_DONE = 'Made the call.'
 
 /** Asks Seti for the call the prompt names; on a yes, answers that it was made. */
 async function askToCall(

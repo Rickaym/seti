@@ -27,7 +27,7 @@ test('a Slack send says where it goes and quotes its message, with Send and No a
   await expect(card).not.toContainText('slack_send_message')
   const message = card.getByTestId('plain-message')
   await expect(message).toContainText('Deploy 482 is live on staging.')
-  await card.getByRole('button', { name: 'More' }).click()
+  await card.getByRole('button', { name: 'More', exact: true }).click()
   await expect(message).toContainText('release notes (https://notes.example/482)')
   await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toBeVisible()
   await expect(card.getByRole('button', { name: `No: ${task.title}` })).toBeVisible()
