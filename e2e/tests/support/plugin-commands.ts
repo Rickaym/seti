@@ -26,7 +26,7 @@ function writePlugin(): string {
 }
 
 /** An idle agent in its own directory, written straight into the database. */
-async function seedAgent(): Promise<string> {
+export async function seedAgent(): Promise<string> {
   const cwd = path.join(paths.root, `plugin-agent-${randomUUID().slice(0, 8)}`)
   fs.mkdirSync(cwd)
   const db = openSeedDb()
@@ -45,7 +45,7 @@ async function seedAgent(): Promise<string> {
   return id
 }
 
-const commandNames = async (request: APIRequestContext, taskId: string) => {
+export const commandNames = async (request: APIRequestContext, taskId: string) => {
   const catalog = await apiData<CommandCatalog>(request, `/tasks/${taskId}/commands`)
   return catalog.fresh && !catalog.approximate ? catalog.commands.map((command) => command.name) : []
 }
