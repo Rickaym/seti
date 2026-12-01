@@ -2,8 +2,9 @@ import {
   createShareInput,
   emptyShareInput,
   shareFileQuery,
+  shareFollowInput,
   shareLinkPreviewInput,
-  shareRenderInput,
+  sharePublishInput,
   sharingInput,
   updateShareInput,
   type ShareScanRefusal,
@@ -14,6 +15,8 @@ import type { PublicAccess } from '../config.js'
 import { refuseEa } from '../ea-guard.js'
 import { fail, ok, valid, validJson } from '../http.js'
 import { publicAddresses } from '../public-addresses.js'
+import { ShareScanError } from '../share-content.js'
+import { publishHeld, setShareFollow } from '../share-follow.js'
 import {
   createShare,
   fileShare,
@@ -22,9 +25,7 @@ import {
   revokeShare,
   rotateShare,
   setShareLinkPreview,
-  setShareRender,
   setSharing,
-  ShareScanError,
   updateShare,
 } from '../shares.js'
 
@@ -99,7 +100,10 @@ export const shareRoutes = (access: PublicAccess | null) =>
     .put('/:id/link-preview', validJson(shareLinkPreviewInput), async (c) =>
       ok(c, await setShareLinkPreview(c.req.param('id'), c.req.valid('json').link_preview)),
     )
-    .put('/:id/render', validJson(shareRenderInput), async (c) =>
-      ok(c, await setShareRender(c.req.param('id'), c.req.valid('json').render)),
+    .put('/:id/follow', validJson(shareFollowInput), async (c) =>
+      ok(c, await setShareFollow(c.req.param('id'), c.req.valid('json').follow)),
+    )
+    .post('/:id/publish', validJson(sharePublishInput), async (c) =>
+      ok(c, await publishHeld(c.req.param('id'), c.req.valid('json').sha256)),
     )
     .delete('/:id', async (c) => ok(c, await revokeShare(c.req.param('id'))))

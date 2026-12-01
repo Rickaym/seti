@@ -1,4 +1,4 @@
-import type { FileKind, ShareView } from '@seti/shared'
+import type { FileKind, ShareFinding, ShareHeld, ShareView } from '@seti/shared'
 import { sql, transaction, type Db } from '../db.js'
 
 export interface ShareRow {
@@ -21,11 +21,23 @@ export interface ShareRow {
   link_preview: boolean
   render: boolean
   unfurl_count: number
+  follow: boolean
+  published_at: string
+}
+
+/** A change the link did not publish, as stored: its reason and hash, never its content. */
+interface HeldColumns {
+  held_reason: string | null
+  held_sha256: string | null
+  held_findings: ShareFinding[] | null
+  held_at: string | null
 }
 
 /** A share with its agent's title and the size of what it holds now. */
-export interface ShareListRow extends ShareRow {
+export interface ShareListRow extends ShareRow, HeldColumns {
   task_title: string
+  /** The hash of the content the link serves; null once revoked or expired. */
+  sha256: string | null
   size: number
   assets: number
   preview_label: string | null
@@ -83,7 +95,7 @@ const RECENT_VIEWS = 5
 
 const LIST_COLUMNS = sql`s.id, s.task_id, s.root, s.path, s.real_path, s.name, s.kind, s.mime, s.created_at,
   s.updated_at, s.expires_at, s.revoked_at, s.version, s.view_count, s.scan_override, s.link_preview, s.render,
-  s.unfurl_count,
+  s.unfurl_count, s.follow, s.published_at, s.held_reason, s.held_sha256, s.held_findings, s.held_at, b.sha256,
   t.title AS task_title, coalesce(b.size, 0)::int AS size,
   (SELECT count(*)::int FROM share_asset a WHERE a.share_id = s.id) AS assets,
   b.preview_label, b.preview_note, b.preview_error, coalesce(b.card IS NOT NULL, false) AS card,
@@ -147,19 +159,30 @@ export const shareRows = {
   insert: async (row: ShareRow & { token_hash: string }, body: ShareContent): Promise<void> =>
     transaction(async (tx) => {
       await tx`INSERT INTO share (id, token_hash, task_id, root, path, real_path, name, kind, mime, created_at,
-          updated_at, expires_at, revoked_at, version, view_count, scan_override, link_preview, render, unfurl_count)
+          updated_at, expires_at, revoked_at, version, view_count, scan_override, link_preview, render, unfurl_count,
+          follow, published_at)
         VALUES (${row.id}, ${row.token_hash}, ${row.task_id}, ${row.root}, ${row.path}, ${row.real_path}, ${row.name},
           ${row.kind}, ${row.mime}, ${row.created_at}, ${row.updated_at}, ${row.expires_at}, ${row.revoked_at},
           ${row.version}, ${row.view_count}, ${row.scan_override}, ${row.link_preview}, ${row.render},
-          ${row.unfurl_count})`
+          ${row.unfurl_count}, ${row.follow}, ${row.published_at})`
       await writeContent(tx, row.id, body)
     }),
-  /** Swaps in a new snapshot and bumps the version, while the share is still open. */
-  replace: async (id: string, fields: ShareFields, body: ShareContent, at: string): Promise<boolean> =>
+  /** Swaps in a new snapshot and drops any held change; a refresh only while the link follows. */
+  replace: async (
+    id: string,
+    {
+      fields,
+      body,
+      at,
+      following = false,
+    }: { fields: ShareFields; body: ShareContent; at: string; following?: boolean },
+  ): Promise<boolean> =>
     transaction(async (tx) => {
       const updated = await tx`UPDATE share SET name = ${fields.name}, kind = ${fields.kind}, mime = ${fields.mime},
-          scan_override = ${fields.scan_override}, version = version + 1, updated_at = ${at}
-        WHERE id = ${id} AND revoked_at IS NULL AND expires_at > ${at} RETURNING id`
+          scan_override = ${fields.scan_override}, version = version + 1, updated_at = ${at}, published_at = ${at},
+          held_reason = NULL, held_sha256 = NULL, held_findings = NULL, held_at = NULL
+        WHERE id = ${id} AND revoked_at IS NULL AND expires_at > ${at} AND (follow OR NOT ${following})
+        RETURNING id`
       if (updated.length === 0) {
         return false
       }
@@ -177,11 +200,35 @@ export const shareRows = {
       await sql`UPDATE share SET link_preview = ${on}
         WHERE id = ${id} AND revoked_at IS NULL AND expires_at > ${at} RETURNING id`
     ).length > 0,
-  /** Shows the file as its page or as code, while the share is still open. */
-  setRender: async (id: string, on: boolean, at: string): Promise<boolean> =>
+  /** Follows the file or freezes the link; either way the next check starts with nothing held. */
+  setFollow: async (id: string, on: boolean, at: string): Promise<boolean> =>
     (
-      await sql`UPDATE share SET render = ${on} WHERE id = ${id} AND revoked_at IS NULL AND expires_at > ${at} RETURNING id`
+      await sql`UPDATE share SET follow = ${on}, held_reason = NULL, held_sha256 = NULL, held_findings = NULL,
+          held_at = NULL
+        WHERE id = ${id} AND revoked_at IS NULL AND expires_at > ${at} RETURNING id`
     ).length > 0,
+  /** Records a change the link did not publish, while the share is open and follows its file. */
+  hold: async (id: string, held: ShareHeld): Promise<boolean> =>
+    (
+      await sql`UPDATE share SET held_reason = ${held.reason}, held_sha256 = ${held.sha256},
+          held_findings = ${sql.json(held.findings)}, held_at = ${held.at}
+        WHERE id = ${id} AND follow AND revoked_at IS NULL AND expires_at > ${held.at} RETURNING id`
+    ).length > 0,
+  /** Drops the held change once the file is back to what the link serves. */
+  clearHeld: async (id: string): Promise<void> => {
+    await sql`UPDATE share SET held_reason = NULL, held_sha256 = NULL, held_findings = NULL, held_at = NULL
+      WHERE id = ${id}`
+  },
+  /** The open shares that follow their files. */
+  following: async (at: string): Promise<ShareListRow[]> =>
+    sql<ShareListRow[]>`SELECT ${LIST_COLUMNS} FROM ${LIST_FROM}
+      WHERE s.follow AND s.revoked_at IS NULL AND s.expires_at > ${at} ORDER BY s.created_at, s.id`,
+  /** The open shares with a held change, of one agent or all, oldest change first. */
+  held: async (at: string, taskId?: string): Promise<ShareListRow[]> =>
+    sql<ShareListRow[]>`SELECT ${LIST_COLUMNS} FROM ${LIST_FROM}
+      WHERE s.held_at IS NOT NULL AND s.revoked_at IS NULL AND s.expires_at > ${at}
+        AND (${taskId ?? null}::text IS NULL OR s.task_id = ${taskId ?? null})
+      ORDER BY s.held_at, s.id`,
   /** Ends the share and drops its bytes; the row stays for the list and the audit trail. */
   revoke: async (id: string, at: string): Promise<boolean> =>
     transaction(async (tx) => {
@@ -240,7 +287,7 @@ export const shareRows = {
 /** The only reads the public share route makes. */
 export type PublicShareRow = Pick<
   ShareRow,
-  'id' | 'name' | 'kind' | 'mime' | 'updated_at' | 'expires_at' | 'revoked_at' | 'link_preview' | 'render'
+  'id' | 'name' | 'kind' | 'mime' | 'version' | 'published_at' | 'expires_at' | 'revoked_at' | 'link_preview' | 'render'
 >
 
 /** The stored page and what its head tells link previews. */
@@ -255,8 +302,8 @@ export interface PublicPage {
 export const publicShares = {
   byTokenHash: async (hash: string): Promise<PublicShareRow | undefined> =>
     (
-      await sql<PublicShareRow[]>`SELECT id, name, kind, mime, updated_at, expires_at, revoked_at, link_preview,
-          render FROM share WHERE token_hash = ${hash}`
+      await sql<PublicShareRow[]>`SELECT id, name, kind, mime, version, published_at, expires_at, revoked_at,
+          link_preview, render FROM share WHERE token_hash = ${hash}`
     ).at(0),
   content: async (id: string): Promise<Buffer | undefined> =>
     (await sql<{ content: Buffer }[]>`SELECT content FROM share_blob WHERE share_id = ${id}`).at(0)?.content,

@@ -52,6 +52,11 @@ jobs:
     needs: changes
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      GITLEAKS_VERSION: 8.24.3
+      GITLEAKS_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
+      SYFT_VERSION: 1.52.0
+      SYFT_SHA256: caeedb81fb0491615f1ebd1761e4145d41ee86dd2cc7bf80669f9f5ad9d6133d
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -73,30 +78,38 @@ jobs:
         if: needs.changes.outputs.node == 'true'
       - run: pnpm build
         if: needs.changes.outputs.node == 'true'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/seti-ci-tools
+          key: ci-tools-${{ runner.os }}-${{ runner.arch }}-gitleaks-${{ env.GITLEAKS_VERSION }}-${{ env.GITLEAKS_SHA256 }}-syft-${{ env.SYFT_VERSION }}-${{ env.SYFT_SHA256 }}
       - env:
-          GITLEAKS_VERSION: 8.24.3
-          GITLEAKS_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          archive="$HOME/.cache/seti-ci-tools/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          bash scripts/ci-fetch.sh "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" "$GITLEAKS_SHA256" "$archive"
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
           range="$HEAD"
           if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             range="$BASE..$HEAD"
           fi
           "$RUNNER_TEMP/gitleaks" git --redact -v --exit-code 2 --log-opts="--no-merges --first-parent $range" .
-      - uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
+      - continue-on-error: ${{ github.event_name == 'push' }}
+        env:
+          SYFT_CHECK_FOR_APP_UPDATE: 'false'
+        run: |
+          archive="$HOME/.cache/seti-ci-tools/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          bash scripts/ci-fetch.sh "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz" "$SYFT_SHA256" "$archive"
+          tar -xzf "$archive" -C "$RUNNER_TEMP" syft
+          "$RUNNER_TEMP/syft" scan dir:. -o "cyclonedx-json=$RUNNER_TEMP/seti-sbom.cdx.json"
+          jq -r '"\(.bomFormat) \(.specVersion): \(.components | length) components"' "$RUNNER_TEMP/seti-sbom.cdx.json"
+      - if: github.event_name == 'push'
         continue-on-error: ${{ github.event_name == 'push' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          path: .
-          format: cyclonedx-json
-          artifact-name: seti-sbom.cdx.json
-          upload-artifact: ${{ github.event_name == 'push' }}
-          upload-artifact-retention: 1
-          syft-version: v1.52.0
-          upload-release-assets: false
+          name: seti-sbom.cdx.json
+          path: ${{ runner.temp }}/seti-sbom.cdx.json
+          retention-days: 1
 
   lint:
     name: lint

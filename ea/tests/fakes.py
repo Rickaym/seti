@@ -732,6 +732,7 @@ class FakeSeti:
     live_context: dict[str, Any] | None = None
     search_hits: list[dict[str, Any]] = field(default_factory=list)
     knowledge: list[dict[str, Any]] = field(default_factory=list)
+    held_shares: list[dict[str, Any]] = field(default_factory=list)
     questions: list[dict[str, Any]] = field(default_factory=list)
     change_requests: list[dict[str, Any]] = field(default_factory=list)
     permission_requests: list[dict[str, Any]] = field(default_factory=list)
@@ -1450,6 +1451,7 @@ class FakeSeti:
                         "access": [r for r in self.change_requests if _for_task(r, params)],
                         "permissions": [r for r in self.permission_requests if _for_task(r, params)],
                         "notes": [n for n in self.knowledge if n["status"] == "proposed"],
+                        "shares": [s for s in self.held_shares if _for_task(s, params)],
                     }
                 )
             case ["ea", "search"]:

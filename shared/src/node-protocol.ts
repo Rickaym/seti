@@ -262,7 +262,13 @@ const askSchemas = {
   },
   /** Runs one of those tools as the agent and answers its MCP result. */
   'tool.call': {
-    ask: z.object({ server: z.string(), tool: z.string(), args: z.record(z.string(), z.unknown()) }),
+    ask: z.object({
+      server: z.string(),
+      tool: z.string(),
+      args: z.record(z.string(), z.unknown()),
+      /** The runtime's id of the call, so a record it makes names the call the transcript shows. */
+      call_id: z.string().max(200).exactOptional(),
+    }),
     answer: z.object({ result: z.unknown() }),
   },
 }

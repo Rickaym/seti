@@ -301,7 +301,7 @@ class FakeClaude {
     const id = `toolu_${server}_${randomUUID().slice(0, 8)}`
     const input = JSON.parse(args) as unknown
     this.assistant([{ type: 'tool_use', id, name: `mcp__${server}__${tool}`, input }])
-    this.toolResult(id, await client.call(tool, input))
+    this.toolResult(id, await client.call(tool, input, id))
     this.assistant([{ type: 'text', text: `Called ${server} ${tool}.` }])
     if (hold) {
       await this.hold()

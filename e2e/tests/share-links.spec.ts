@@ -106,13 +106,14 @@ test('a file the secret scan flags names its lines, and shares only on Share any
   await expect(dialog.getByRole('textbox', { name: 'Share link' })).toHaveValue(/\/share\//)
 })
 
-test('Update republishes the same link with the file as it is now', async ({ page, browser, request }) => {
+test('Update republishes a frozen link with the file as it is now', async ({ page, browser, request }) => {
   const { id, dir } = await seedShareAgent()
-  const url = await shareByApi(request, id, 'notes.md')
+  const url = await shareByApi(request, id, 'notes.md', { follow: false })
   fs.writeFileSync(path.join(dir, 'docs', 'notes.md'), '# Launch notes, take two\n')
   const dialog = await openShareDialog(page, id, 'notes.md')
+  await expect(dialog.getByTestId('share-follow-state')).toHaveText('Frozen at version 1')
   await dialog.getByRole('button', { name: 'Update' }).click()
-  await expect(dialog.getByTestId('share-facts')).toContainText('Version 2')
+  await expect(dialog.getByTestId('share-follow-state')).toHaveText('Frozen at version 2')
   const viewer = await stranger(browser)
   try {
     await openShare(viewer.page, url)

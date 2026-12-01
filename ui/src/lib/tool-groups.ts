@@ -1,4 +1,5 @@
 import { eventsOf, isRuntimeRow, rowEvents, type WireRow, type TaskRewind, type ToolCall } from '@seti/shared'
+import { isQuestionCall } from '@/lib/question-calls'
 import type { TranscriptItem } from '@/lib/rewind'
 import { isAgentTool } from '@/lib/subtasks'
 import { rendersContent, rowCalls, rowResults, subagentOf } from '@/lib/transcript'
@@ -20,7 +21,7 @@ export interface RoleContext {
 }
 
 /** Subagents and monitors keep a row of their own, so a running one is never folded away. */
-const foldable = (call: ToolCall) => !isAgentTool(call) && call.shell?.action !== 'watch' && call.kind !== 'question'
+const foldable = (call: ToolCall) => !isAgentTool(call) && call.shell?.action !== 'watch' && !isQuestionCall(call)
 
 export function rowRole(row: WireRow, context: RoleContext): RowRole {
   if (context.notes.has(row.id) || !isRuntimeRow(row)) {

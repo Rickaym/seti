@@ -15,10 +15,7 @@ g.fillStyle = 'rgb(20, 90, 160)'
 ;[40, 90, 65, 110, 80].forEach(function (h, i) { g.fillRect(16 + i * 60, 120 - h, 40, h) })</script></body></html>
 `
 
-export const RENDER_LINE =
-  "Runs this page's scripts in the visitor's browser, isolated from Seti. The page can still reach the internet."
-
-export const CODE_LINE = 'Visitors see the file as code.'
+export const FOLLOW_LINE = 'Each change of the file goes out once the secret scan passes.'
 
 /** Writes the dashboard beside the agent's other docs. */
 export function seedDashboard(dir: string): void {

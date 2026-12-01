@@ -1,13 +1,15 @@
-import { Check, Trash2, X } from 'lucide-react'
+import { Check, Loader2, Trash2, X } from 'lucide-react'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ConfirmContext, type ConfirmFn, type ConfirmOptions } from '@/components/ui/confirm-context'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useSingleFlight } from '@/hooks/useSingleFlight'
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [options, setOptions] = useState<ConfirmOptions>({ message: '' })
   const resolveRef = useRef<((value: boolean) => void) | null>(null)
+  const [pending, run] = useSingleFlight()
 
   const confirm: ConfirmFn = useCallback(async (next) => {
     setOptions(next)
@@ -26,13 +28,20 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     resolveRef.current = null
   }
 
+  const accept = async () => {
+    const worked = await run(options.action ?? (async () => Promise.resolve(true)))
+    if (worked === true) {
+      close(true)
+    }
+  }
+
   return (
     <ConfirmContext value={confirm}>
       {children}
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (!next) {
+          if (!next && !pending) {
             close(false)
           }
         }}
@@ -51,6 +60,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <Button
               variant="outline"
               size="sm"
+              disabled={pending}
               onClick={() => {
                 close(false)
               }}
@@ -61,11 +71,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <Button
               variant={options.variant === 'destructive' ? 'destructive' : 'default'}
               size="sm"
-              onClick={() => {
-                close(true)
-              }}
+              disabled={pending}
+              aria-busy={pending}
+              onClick={() => void accept()}
             >
-              <ConfirmIcon />
+              {pending ? <Loader2 className="animate-spin" /> : <ConfirmIcon />}
               {options.confirmLabel ?? 'Confirm'}
             </Button>
           </DialogFooter>

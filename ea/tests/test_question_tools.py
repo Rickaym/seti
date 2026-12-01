@@ -171,6 +171,13 @@ async def test_search_seti_lists_every_request_and_says_which_only_the_user_answ
     fake_seti.knowledge = [
         {"title": "Build first", "status": "proposed", "created_at": "2026-09-27T11:00:00.000Z"}
     ]
+    fake_seti.held_shares = [
+        {
+            "task_title": "Writer",
+            "path": "report.md",
+            "held": {"reason": "it looks like it holds secrets on line 4"},
+        }
+    ]
     result = await tools.call("search_seti", {"in": "requests"})
     lines = result.text.splitlines()
     assert lines[0] == DATA_NOTE
@@ -186,7 +193,12 @@ async def test_search_seti_lists_every_request_and_says_which_only_the_user_answ
     assert lines[7] == '  Its reason: <data from="the agent">The tests download fixtures.</data>'
     assert lines[8] == "1 knowledge note only the user approves, in Seti, Requests:"
     assert lines[9].startswith('- <data from="the agent">Build first</data>, proposed')
-    assert result.summary == "4 requests waiting"
+    assert lines[10].startswith("1 shared file changed and Seti held the change back; each link keeps")
+    assert lines[11] == (
+        '- <data from="the agent">report.md</data> of Writer: '
+        '<data from="the agent">it looks like it holds secrets on line 4</data>'
+    )
+    assert result.summary == "5 requests waiting"
 
 
 async def test_search_seti_reads_an_access_change_in_seti_s_words_with_its_label(

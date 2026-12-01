@@ -389,7 +389,9 @@ between two steps; an interrupt; a hook at subagent start.
 - TURN-14: Retry resends the last real message, with its attachments and `from` mark, as a new
   turn. 409 while a turn runs or when no message exists.
 - TURN-15: Session restart keeps the session id and opens the next process at once; it MUST be
-  refused while a turn runs unless `interrupt` is set. The reopened process leaves an idle agent
+  refused while a turn runs unless `interrupt` is set. A restart asked for while one of the same
+  agent is in progress MUST return that one's result and MUST NOT restart again. The reopened
+  process leaves an idle agent
   idle: what a runtime reports on opening is no work until the next input or background work. Rewind restores `conversation`, `code` or
   `both` to an earlier prompt; it MUST be refused while a turn or background work runs.
 - TURN-17: The stored result MUST carry the turn's own cost; `cost_usd` accumulates it. A runtime
@@ -624,7 +626,12 @@ interrupted only for that.
   pending requests the Requests section lists (ENT-20), whatever raised it (the agent, a subagent,
   `ask_question`, a push check, a review rule or a runtime gate) and whichever workspace is open:
   ATT-35 never applies to it. A request the client cannot read in full still shows a minimal card
-  that opens the agent's requests, and the fault is logged to the browser console once.
+  that opens the agent's requests, and the fault is logged to the browser console once. Open
+  questions show their full form there, as the Requests section does (options, the user's own
+  words, a secret's field) with one Submit, unless the agent's Requests drawer holds them. The
+  question call in the transcript shows each question and, once settled, its answer: a call's
+  questions are those recorded with the runtime's id of that call, which `ask_question` takes from
+  the call's MCP `_meta` when the runtime sends it.
 
 ## 7. Trust and permissions
 
@@ -2009,18 +2016,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   links (`GET`, `HEAD`) and the static client shell.
 - PUB-3: Each public route MUST match an exact anchored path, read only the database, and be rate
   limited per client address (IPv6 by /64), with no shared cap others can drain.
-- PUB-4: A share link is a frozen copy of one file behind a 32-byte random token, shown once and
-  stored as SHA-256. Sharing is off by default; unknown, revoked, expired and disabled links give
+- PUB-4: A share link serves a stored copy of one file behind a 32-byte random token, shown once
+  and stored as SHA-256; the copy changes only as PUB-12 says. Sharing is off by default; unknown, revoked, expired and disabled links give
   the same 404, and `share_rate` applies.
-- PUB-7: A share page is rendered once, at share time, with no script or cookie, `no-store`,
-  `noindex`, `no-referrer`, `nosniff` and `default-src 'none'`; downloads are never HTML or SVG. A
-  file is shared only after path checks, a key and credential name deny list, `share_size` and a
-  secret scan.
+- PUB-7: A share page is rendered once per published version, never on request, with no script
+  or cookie, `no-store`, `noindex`, `no-referrer`, `nosniff` and `default-src 'none'`; downloads
+  are never HTML or SVG. A file is shared only after path checks, a key and credential name deny
+  list, `share_size` and a secret scan.
   This holds for every share but a rendered HTML share's page (PUB-10), whose code view at `/code`
   is this page.
-- PUB-10: An HTML file's share renders as a page by default; the user may turn Render off per link,
-  and then the link shows the PUB-7 page. A file that is not HTML never renders, and the EA and
-  agents cannot share or change Render. A rendered link answers a page with no script around a
+- PUB-10: An HTML file's share always renders as a page; there is no setting to turn it off. A
+  link stored with rendering off before this rule keeps showing the PUB-7 page until it is revoked.
+  A file that is not HTML never renders, and the EA and agents cannot share. A rendered link answers a page with no script around a
   frame (`sandbox allow-scripts`) holding the stored copy, plus the code view at `/code`. The
   frame's document is served only to a frame (`Sec-Fetch-Dest: iframe`; else the same 404) and is
   sandboxed by its own policy too: an opaque origin with no cookies or storage (an in-memory stand-in
@@ -2039,6 +2046,21 @@ Optional and off by default: a maintenance session per agent that consolidates i
   redirect or cookie, and no cookie is read. Links Seti makes and the webhook URLs it shows use
   the address when set; Seti's own host keeps serving both. A share page names its card, images
   and frame on the host it was asked for.
+- PUB-12: A link MAY follow its file (Follow file, on for a new link, off for links made before
+  this rule; only the user changes it, and each change is audited). Seti notices changes through
+  a non-recursive watcher on each followed file's folder and a sweep of size, inode and times
+  every five minutes, waits for two quiet seconds (at most thirty), and reads a file only when its
+  stamp moved; public requests never read or trigger anything. A change is snapshotted with the
+  same checks as PUB-7: a clean one replaces what the link serves, `task.share_refreshed`; one with
+  scan findings, over a limit, gone, outside the agent's folders, leading to another file or of
+  another type is held, `task.share_refresh_held` with the reason and finding lines only, and the
+  link keeps its last clean version. A held change stores no content: its hash, reason and
+  findings show in the share dialog, Settings, Sharing, Requests (`shares`) and as an Open-only
+  notification. Publish this version is the user's act alone: it names the held hash, and Seti
+  publishes only if the file still has that hash, else it checks the new version and refuses. A
+  link publishes or holds at most 20 changes an hour; later ones wait. A refreshed Markdown file
+  shows fences as code until the user presses Update, since only the browser draws diagrams. The
+  card's address carries the version so chat apps fetch the new one.
 
 ## 19. Client contract
 
@@ -2144,7 +2166,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   muted with its reason and MUST NOT be picked. Archive, restart, Bypass on, sandbox off, a raised
   Seti control and access that widens MUST ask the settings' own question inline with Confirm and
   Cancel first; a credential that changes access opens the dialog the settings open. Esc closes
-  the card and leaves the draft.
+  the card and leaves the draft. A command MUST be sent once however fast it is confirmed: the
+  card's buttons are disabled until it settles, a failure closes the card and leaves the draft, and
+  focus returns where it was before the card, the reply box with the caret at its end.
 - CMD-4: A Seti command line starts `/seti:` and MUST be read by one grammar built from the list of
   the agent's settings: each setting's words, each item from the agent's own state, and each
   operation the setting allows. The control room MUST refuse a line the grammar does not define,
@@ -2198,7 +2222,7 @@ An implementation is SETI-compatible when it meets all of:
 | Assistant     | all EA; LVL-6                                                                          |
 | Separate node | all NODE                                                                               |
 | Mods          | all MOD                                                                                |
-| Sharing       | PUB-4, PUB-7, PUB-10                                                                   |
+| Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
 | Storage       | RES-16 to RES-19                                                                       |
 
