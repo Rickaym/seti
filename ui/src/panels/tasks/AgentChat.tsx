@@ -3,16 +3,16 @@ import { useEffect, useMemo, type ComponentProps } from 'react'
 import { usePendingSends } from '@/hooks/usePendingSends'
 import { useTranscriptBlocks } from '@/hooks/useTranscriptBlocks'
 import { confirmedIds } from '@/lib/pending-sends'
-import { ChangeRequests } from '@/panels/tasks/ChangeRequests'
 import { CompactingNote } from '@/panels/tasks/CompactingNote'
 import { Composer } from '@/panels/tasks/Composer'
 import { TaskFailure } from '@/panels/tasks/FailureNotice'
 import { PendingSends } from '@/panels/tasks/PendingSends'
-import { PermissionRequests } from '@/panels/tasks/PermissionRequests'
 import { QuickReplies } from '@/panels/tasks/QuickReplies'
+import { RequestCards } from '@/panels/tasks/RequestCards'
 import { ShellLive } from '@/panels/tasks/ShellEntry'
 import { QueuedInputs } from '@/panels/tasks/TaskInputs'
 import { TranscriptPane } from '@/panels/tasks/TranscriptPane'
+import { WaitingRequests } from '@/panels/tasks/WaitingRequests'
 import type { CommandHost } from '@/panels/tasks/commands/types'
 
 type TranscriptProps = ComponentProps<typeof TranscriptPane>
@@ -74,8 +74,8 @@ export function AgentChat({
         running={running}
         empty="No messages yet. A reply below starts this agent's first turn."
       >
-        <PermissionRequests taskId={task.id} blocked={task.blocked} version={permissions} />
-        <ChangeRequests taskId={task.id} blocked={task.blocked} version={permissions} />
+        <RequestCards taskId={task.id} blocked={task.blocked} version={permissions} />
+        <WaitingRequests taskId={task.id} />
         {task.asking && status === 'idle' && (
           <QuickReplies key={task.updated_at} taskId={task.id} messages={messages} />
         )}
