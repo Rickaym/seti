@@ -1,14 +1,12 @@
 import { RUNTIME_NAMES, type ContextPack, type RoleRuntimeInput } from '@seti/shared'
-import { BrainCircuit } from 'lucide-react'
 import { useState } from 'react'
 import { apiPut, errorText } from '@/api'
-import { NativeSelectOptGroup, NativeSelectOption } from '@/components/ui/native-select'
+import { ModelSelect, type LeadChoice } from '@/components/ModelSelect'
 import { useRuntimes } from '@/hooks/useRuntimes'
 import { modelGroups, pickOf, pickValue } from '@/lib/runtime-pick'
 import { toast } from '@/lib/toast'
-import { IconSelect } from '@/panels/tasks/ModelPicker'
 
-const ANY = ''
+const ANY = 'any'
 
 const valueOf = (pack: ContextPack) =>
   pack.runtime === null && pack.model === null
@@ -22,7 +20,8 @@ const hintOf = (pack: ContextPack) =>
 
 /** The runtime and model an agent started in this role runs on unless its start names one. */
 export function RoleRuntime({ pack, onChanged }: { pack: ContextPack; onChanged: (pack: ContextPack) => void }) {
-  const offers = useRuntimes().data?.offers ?? []
+  const runtimes = useRuntimes().data
+  const offers = runtimes?.offers ?? []
   const [busy, setBusy] = useState(false)
   const value = valueOf(pack)
   const groups = modelGroups(offers)
@@ -39,30 +38,23 @@ export function RoleRuntime({ pack, onChanged }: { pack: ContextPack; onChanged:
       setBusy(false)
     }
   }
+  const lead: LeadChoice[] = [{ value: ANY, label: 'Any model' }]
+  if (!offered) {
+    lead.push({ value, label: pack.model ?? RUNTIME_NAMES[pack.runtime ?? 'claude'] })
+  }
   return (
-    <IconSelect
-      icon={BrainCircuit}
+    <ModelSelect
       label="Runs on"
       hint={hintOf(pack)}
       value={value}
+      lead={lead}
+      groups={groups}
+      unproven={runtimes?.unproven ?? []}
       disabled={busy}
+      size="default"
       onChange={(next) => {
         void save(next)
       }}
-    >
-      <NativeSelectOption value={ANY}>Any model</NativeSelectOption>
-      {offered ? null : (
-        <NativeSelectOption value={value}>{pack.model ?? RUNTIME_NAMES[pack.runtime ?? 'claude']}</NativeSelectOption>
-      )}
-      {groups.map((group) => (
-        <NativeSelectOptGroup key={group.runtime} label={group.label}>
-          {group.options.map((option) => (
-            <NativeSelectOption key={option.value} value={option.value}>
-              {option.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelectOptGroup>
-      ))}
-    </IconSelect>
+    />
   )
 }

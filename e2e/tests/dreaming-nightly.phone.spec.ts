@@ -3,6 +3,7 @@ import { dreams, idleAgent } from './support/dreams.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { tapOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, timezoneId: 'Europe/Berlin' })
 
@@ -22,7 +23,7 @@ test('Dreaming is configured in full on a phone, on a night the clocks change', 
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await card.getByLabel('Window start').fill('02:30')
   await card.getByLabel('Window end').fill('04:30')
-  await card.getByLabel('Model').selectOption('claude-haiku-5-5')
+  await tapOption(card.getByRole('combobox', { name: 'Model' }), 'Haiku 5.5')
   await card.getByLabel('Per dream').fill('0.50')
   await card.getByLabel('Per night').fill('3')
   await card.getByLabel('At once').selectOption('2')

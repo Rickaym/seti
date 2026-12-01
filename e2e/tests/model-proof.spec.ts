@@ -1,4 +1,3 @@
-import type { Locator } from '@playwright/test'
 import { noProvenModel, type Task } from '@seti/shared'
 import { openAgentSettings } from './support/agent-settings.js'
 import { codexOff, codexReady } from './support/codex.js'
@@ -6,11 +5,9 @@ import { SESSION_PROMPT } from './support/fake-claude.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { SOME_PROVEN_ENV, seedUnofferedAgent, UNOFFERED } from './support/proven-models.js'
 import { transcript } from './support/restart.js'
+import { closeList, openList } from './support/select.js'
 
 test.use({ serverEnv: SOME_PROVEN_ENV, allowedHttpStatuses: [400] })
-
-const groupsOf = async (model: Locator) =>
-  model.locator('optgroup').evaluateAll((all) => all.map((group) => group.getAttribute('label')))
 
 test('the start box lists only the models that passed the checks, and the API refuses the rest', async ({
   page,
@@ -20,9 +17,15 @@ test('the start box lists only the models that passed the checks, and the API re
   try {
     await page.goto('/#agents/new')
     const model = page.getByRole('main').getByRole('combobox', { name: 'Model' })
-    await expect.poll(async () => groupsOf(model)).toEqual(['Claude Code', 'Codex'])
-    await expect(model.locator('optgroup').first().locator('option')).toHaveText(['Default', 'Opus', 'Haiku'])
-    await expect(model.locator('optgroup').last().locator('option')).toHaveText(['gpt-5.5'])
+    const list = await openList(model)
+    await expect(list.locator('[data-slot=select-label]')).toHaveText(['Claude Code', 'Codex'])
+    await expect(list.getByRole('group', { name: 'Claude Code' }).getByRole('option')).toHaveText([
+      'Default',
+      'Opus',
+      'Haiku',
+    ])
+    await expect(list.getByRole('group', { name: 'Codex' }).getByRole('option')).toHaveText(['gpt-5.5'])
+    await closeList(page)
     await expect(page.getByRole('main')).not.toContainText('unproven')
 
     const refused = await request.post('/api/tasks', { data: { title: 'Unproven', prompt: 'hi', model: 'gpt-6-luna' } })

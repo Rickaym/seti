@@ -2,6 +2,7 @@ import type { ContextPack, ContextPackSummary, Task } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { newRole, openRole, removePacks, roleNow } from './support/roles.js'
+import { pickOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -15,13 +16,13 @@ test('a role takes a model, which agents started in it run on, and goes back to 
   const role = await newRole(request, 'Reviewer', 'you review PRs.')
   made.push(role)
   const picker = await openRole(page, role.name)
-  await expect(picker).toHaveValue('')
-  await picker.selectOption({ label: 'Opus' })
+  await expect(picker).toHaveText('Any model')
+  await pickOption(picker, 'Opus')
   await expect.poll(async () => (await roleNow(request, role.id)).model).toBe('opus')
   expect((await roleNow(request, role.id)).runtime).toBe('claude')
   await page.reload()
-  await expect(page.getByRole('main').getByRole('combobox', { name: 'Runs on' })).toHaveValue('claude:opus')
-  await page.getByRole('main').getByRole('combobox', { name: 'Runs on' }).selectOption({ label: 'Any model' })
+  await expect(page.getByRole('main').getByRole('combobox', { name: 'Runs on' })).toHaveText('Opus')
+  await pickOption(page.getByRole('main').getByRole('combobox', { name: 'Runs on' }), 'Any model')
   await expect.poll(async () => (await roleNow(request, role.id)).runtime).toBeNull()
 })
 

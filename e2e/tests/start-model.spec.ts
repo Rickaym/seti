@@ -5,6 +5,7 @@ import { SESSION_PROMPT } from './support/fake-claude.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { transcript } from './support/restart.js'
+import { closeList, groupNames, openList, pickOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -17,11 +18,11 @@ test('a new agent starts on the Claude model picked for it and keeps it across a
   await page.goto('/#agents/new')
   const main = page.getByRole('main')
   const model = main.getByRole('combobox', { name: 'Model' })
-  await expect(model).toHaveValue('claude:')
-  expect(await model.locator('optgroup').evaluateAll((all) => all.map((g) => g.getAttribute('label')))).toEqual([
-    'Claude Code',
-  ])
-  await model.selectOption('claude:sonnet')
+  await expect(model).toHaveText('Default')
+  expect(await groupNames(await openList(model))).toEqual(['Claude Code'])
+  await closeList(page)
+  await pickOption(model, 'Sonnet')
+  await expect(model).toHaveText('Sonnet')
   await expect(main.getByRole('button', { name: 'Sandbox', exact: true })).toBeVisible()
   await main.getByLabel('Message').fill(`Please, ${SESSION_PROMPT}?`)
   await main.getByLabel('Message').press('Enter')
