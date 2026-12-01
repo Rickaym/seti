@@ -1,7 +1,7 @@
 import type { ClaudeSession, ClaudeSessionDetail, ClaudeSessionPage } from '@seti/shared'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 const PAGE_SIZE = 50
 const SEARCH_DELAY_MS = 250

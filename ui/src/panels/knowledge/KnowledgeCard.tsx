@@ -7,11 +7,11 @@ import {
 } from '@seti/shared'
 import { Archive, Check, FileText, Link, ListChecks, Pencil, Save, SquareTerminal, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
 import { apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 import { KnowledgeForm } from '@/panels/knowledge/KnowledgeForm'
 
 const SOURCE_ICONS = { path: FileText, url: Link, command: SquareTerminal } as const

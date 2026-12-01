@@ -1,7 +1,7 @@
 import { NO_REQUESTS, noteTaskId, requestCount, type PendingRequests } from '@seti/shared'
 import { useMemo } from 'react'
 import { usePolled } from '@/hooks/usePolled'
-import { createPolledResource, polledCount } from '@/lib/polled'
+import { createPolledResource } from '@/lib/polled'
 
 const pending = createPolledResource<PendingRequests>('/requests', 5_000)
 
@@ -35,9 +35,6 @@ export function useAgentRequestCount(taskId: string): number {
 export function useAgentQuestionCount(taskId: string): number {
   return useRequests().requests.questions.filter((question) => question.task_id === taskId).length
 }
-
-/** How many requests wait, as the Requests section's count. */
-export const pendingRequestCount = polledCount(pending, (data) => requestCount(data))
 
 /** Reads the pending requests again now, as after the user answered some. */
 export function refreshRequests(): void {

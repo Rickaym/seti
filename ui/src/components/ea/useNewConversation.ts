@@ -1,8 +1,8 @@
 import { EA_CLIENT_MESSAGES } from '@seti/shared'
 import { useCallback } from 'react'
-import { toast } from 'sonner'
 import { errorText } from '@/api'
 import { useConfirm } from '@/components/ui/confirm-context'
+import { toast } from '@/lib/toast'
 import { useEaCallStore, useEaHistoryStore } from './call-context'
 
 /** Starts a new conversation once the user confirms; the EA forgets the old one, calls too. */

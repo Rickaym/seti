@@ -9,18 +9,17 @@ import {
   MessageCircleQuestion,
   Plug,
   TriangleAlert,
-  X,
   type LucideIcon,
 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Hint } from '@/components/Hint'
+import { NoticeCard } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
-import { ageLabel } from '@/lib/time'
 import { cn } from '@/lib/utils'
-import { NOTICE_BUTTON, NoticeActions, type Settled } from './NoticeActions'
+import { NoticeActions, type Settled } from './NoticeActions'
 
 const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
   secret: KeyRound,
@@ -60,38 +59,20 @@ export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, on
   const [expanded, setExpanded] = useState(false)
   const textId = useId()
   const ask = noticeAsk(item.notice)
-  const Icon = ASK_ICONS[ask]
   const label = REQUEST_ASK_LABELS[ask]
   const full = noticeText(item.notice)
   const line = middleTruncate(full)
   const answers = quickAnswers(item.notice)
   const done = settled?.ok === true
   return (
-    <section
-      aria-label={`${label} from ${item.agent}`}
-      aria-describedby={textId}
-      data-notice-key={item.key}
-      className="pointer-events-auto flex flex-col gap-1.5 border border-border bg-popover px-3 py-2 text-popover-foreground shadow-md"
+    <NoticeCard
+      kind="request"
+      head={{ icon: ASK_ICONS[ask], label, tone: 'info', source: item.agent, at: item.at, count: 1 }}
+      noticeKey={item.key}
+      describedBy={textId}
+      dismissHint="Dismiss; the request still waits"
+      onDismiss={onDismiss}
     >
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Icon className="size-3.5 shrink-0" aria-hidden />
-        <span className="shrink-0">{label}</span>
-        <span aria-hidden>&middot;</span>
-        <span className="min-w-0 truncate font-medium text-foreground">{item.agent}</span>
-        <time dateTime={item.at} className="ml-auto shrink-0 tabular-nums">
-          {ageLabel(item.at)}
-        </time>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          className={cn('-mr-1.5', NOTICE_BUTTON)}
-          aria-label={`Dismiss: ${item.agent}`}
-          title="Dismiss; the request still waits"
-          onClick={onDismiss}
-        >
-          <X />
-        </Button>
-      </div>
       <Hint text={<span className="break-all">{full}</span>}>
         <button
           id={textId}
@@ -132,6 +113,6 @@ export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, on
           onSettled={onSettled}
         />
       )}
-    </section>
+    </NoticeCard>
   )
 }

@@ -4,7 +4,7 @@ import type { ArchivedTaskEntry, TaskListEntry } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { HOLD_PROMPT } from './support/fake-claude.js'
-import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { apiData, armed, expect, test, toasts, unique } from './support/fixtures.js'
 import { setModEnabled } from './support/mods.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { startSessionAgent } from './support/restart.js'
@@ -67,7 +67,7 @@ test('a row shows Archive on hover, archives the open agent in one click and Und
   await expect(main(page).getByRole('status', { name: 'Archived agent' })).toContainText('Read-only until restored')
   expect(await archivedIds(request)).toContain(id)
 
-  await toast.getByRole('button', { name: 'Undo' }).click()
+  await (await armed(toast.getByRole('button', { name: 'Undo' }))).click()
   await expect(toasts(page).filter({ hasText: `Restored "${title}"` })).toBeVisible()
   await expect(row(page, id)).toBeVisible()
   await expect(main(page).getByRole('combobox', { name: 'Reply' })).toBeVisible()

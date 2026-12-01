@@ -1,6 +1,6 @@
 import type { SettingsPatchInput, SettingsPatchResult, SettingsWriteRefusal } from '@seti/shared'
-import { toast } from 'sonner'
 import { apiPatch, apiPost, errorText, RequestError } from '@/api'
+import { toast } from '@/lib/toast'
 
 /** What a JSON write came to: saved, or refused with the reasons the server gave. */
 export type WriteOutcome = { saved: SettingsPatchResult } | { refused: SettingsWriteRefusal }

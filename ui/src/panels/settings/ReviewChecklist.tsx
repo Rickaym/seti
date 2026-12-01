@@ -1,12 +1,12 @@
 import { type PermissionRule, type ReviewCoverage, type ReviewTool } from '@seti/shared'
 import { Plus, X } from 'lucide-react'
 import { useId, useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
+import { toast } from '@/lib/toast'
 import { basisLine } from './review-coverage'
 
 function noteOf(tool: Pick<ReviewTool, 'basis' | 'reviewed'>, locked: boolean): string | null {

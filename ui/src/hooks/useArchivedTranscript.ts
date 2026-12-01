@@ -1,7 +1,7 @@
 import type { WirePage, WireRow } from '@seti/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 import { asEvents } from '@/lib/wire'
 import type { TranscriptSource } from '@/panels/tasks/TranscriptPane'
 

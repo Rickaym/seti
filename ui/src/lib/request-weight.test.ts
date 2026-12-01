@@ -112,18 +112,32 @@ describe('quickAnswers', () => {
   })
 
   it('answers a single question with up to three fixed options from its buttons', () => {
-    expect(quickAnswers(asked(question()))).toEqual({ weight: 'light', kind: 'question', options: ['Yes', 'No'] })
+    expect(quickAnswers(asked(question()))).toEqual({
+      weight: 'light',
+      kind: 'question',
+      options: ['Yes', 'No'],
+      menu: false,
+    })
     const three = question({ kind: 'choice', options: options(3) })
     expect(quickAnswers(asked(three))).toEqual({
       weight: 'light',
       kind: 'question',
       options: ['Option 1', 'Option 2', 'Option 3'],
+      menu: false,
     })
   })
 
-  it('sends free text, many options, several picks, several questions and secrets to Open only', () => {
-    expect(quickAnswers(asked(question({ kind: 'choice', options: [] })))).toEqual({ weight: 'serious' })
-    expect(quickAnswers(asked(question({ kind: 'choice', options: options(4) })))).toEqual({ weight: 'serious' })
+  it('puts more than three options in a menu and takes free text in a one-line field', () => {
+    expect(quickAnswers(asked(question({ kind: 'choice', options: options(4) })))).toEqual({
+      weight: 'light',
+      kind: 'question',
+      options: ['Option 1', 'Option 2', 'Option 3', 'Option 4'],
+      menu: true,
+    })
+    expect(quickAnswers(asked(question({ kind: 'choice', options: [] })))).toEqual({ weight: 'light', kind: 'text' })
+  })
+
+  it('sends several picks, several questions and secrets to Open only', () => {
     expect(quickAnswers(asked(question({ kind: 'choice', multi: true, options: options(2) })))).toEqual({
       weight: 'serious',
     })

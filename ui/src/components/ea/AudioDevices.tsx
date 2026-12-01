@@ -1,9 +1,9 @@
 import { AudioWaveform, Gauge, Mic, Volume2, Wind, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
 import { ToggleButton } from '@/components/ToggleButton'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { toast } from '@/lib/toast'
 import { MeterBars } from './MeterBars'
 import {
   micConstraints,

@@ -1,13 +1,13 @@
 import { isRemovableScope, type McpServer } from '@seti/shared'
 import { KeyRound, Loader2, RotateCw } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { DeleteIconButton } from '@/components/ui/table-action-buttons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { toast } from '@/lib/toast'
 
 function removeBlocker(server: McpServer, repoId: string | undefined): string | null {
   if (server.scope === 'dynamic' || server.source === 'plugin') {

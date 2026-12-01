@@ -1,10 +1,10 @@
 import type { Task } from '@seti/shared'
 import { FolderX } from 'lucide-react'
-import { toast } from 'sonner'
 import { apiPatch, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
+import { toast } from '@/lib/toast'
 
 const HINT =
   'This older agent can read and write the folders in your home from its sandbox. New agents see only their own folder.'

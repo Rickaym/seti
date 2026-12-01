@@ -58,7 +58,6 @@ test('an agent that finishes off screen toasts its closing line, and Open shows 
   const id = await startAgent(request, title)
   const toast = toasts(page).filter({ hasText: title })
   await expect(toast).toContainText('done')
-  await expect(toast).not.toContainText('Finished')
   await expectFitsPhone(page, 'finished toast')
 
   await toast.getByRole('button', { name: 'Open' }).click()

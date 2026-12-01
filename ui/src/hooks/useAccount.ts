@@ -5,10 +5,10 @@ import {
   type ClaudeLogins,
   type SignInStart,
 } from '@seti/shared'
-import { toast } from 'sonner'
 import { apiDelete, apiPatch, apiPost, errorText } from '@/api'
 import { usePolled } from '@/hooks/usePolled'
 import { createPolledResource } from '@/lib/polled'
+import { toast } from '@/lib/toast'
 
 const accountResource = createPolledResource('/account', 60_000, { schema: accountStatusSchema })
 

@@ -532,8 +532,8 @@ interrupted only for that.
 - ATT-16: A device hears about an agent when the event concerns no agent, the device reported no
   workspace, its "Active workspace only" setting (default on) is off, or the agent is in the
   workspace it has open. The mute and the tiers apply first. A device MUST be skipped while its
-  page shows the agent or has focus (report at most `focus_ttl` old). Counts the user reads on
-  purpose (status bar, app icon, workspace switcher) MUST cover every workspace. A page reports
+  page shows the agent or has focus (report at most `focus_ttl` old). The app icon's count covers
+  every workspace; a page's own surfaces about agents follow ATT-35. A page reports
   its open workspace once when it loads, and after that only when it differs from the one its
   browser last reported: on a switch, or on showing again after another of the browser's pages
   reported a different one.
@@ -557,7 +557,7 @@ interrupted only for that.
   waiting brief grows across absences, is held in memory only, and closes on every device when
   dismissed or when a call takes it.
 
-### 6.5 Request notifications
+### 6.5 Notifications
 
 - ATT-29: A page MUST show a notification for each request that holds an agent (ENT-20, one per
   tool call, plan, change request or question call) that arrived after the browser first watched,
@@ -568,28 +568,53 @@ interrupted only for that.
   `urgent` is never below `toast` (ATT-13).
 - ATT-30: One function decides each request's weight. Light requests get their own answers: a
   tool call gets Allow (once) and Deny, plus Always allow behind a menu where the card offers it in
-  one step; a single question with one to three fixed options and one pick gets those options.
-  Every other request is serious and gets only Open: a change request, a secret, a plan approval
-  or a permission mode change, a call a review rule holds, and a call Seti marked with a
-  `caution` when it asked: a write outside the user's organisations (the push check), a path
-  outside the agent's directories, or a call one of the user's Ask rules holds. A question that
-  wants free text, several picks or more than three options, or comes with other questions, is
-  serious too. A serious notification is not styled as an error. The summary wraps to two lines
-  before its middle is cut, so a command's start and end both show.
+  one step; a single question with one pick gets its options as buttons up to three and in one
+  compact menu past that, and a single question without options gets a one-line answer field
+  with Send (Enter sends) beside Open. Every other request is serious and gets only Open: a
+  change request, a secret, a plan approval or a permission mode change, a call a review rule
+  holds, and a call Seti marked with a `caution` when it asked: a write outside the user's
+  organisations (the push check), a path outside the agent's directories, or a call one of the
+  user's Ask rules holds. A question that wants several picks or comes with other questions is
+  serious too, and a secret is never typed into a notification. A serious notification is not
+  styled as an error. The summary wraps to two lines before its middle is cut, so a command's
+  start and end both show.
 - ATT-31: A notification answers through the same route and function as the request's card, so
   the answer is audited the same. It leaves as soon as the request is settled anywhere. After an
   answer from it, it shows the outcome briefly; a failed answer stays, with the reason, until
   dismissed. Dismissing it does not answer the request, which stays in Needs you.
-- ATT-32: At most three notifications show, newest last, with a "+N more" that opens Needs you.
-  Beside a mouse they stack in the bottom right corner, above the status bar and any composer in
-  that column, and other toasts stack above them; on a phone they are a banner stack above the
+- ATT-32: At most three notifications show, newest last, with a "+N more" that opens Needs you
+  when a hidden one is a request or an agent's failure, and otherwise shows them all. Beside a
+  mouse they stack in the bottom right corner, above the status bar and any composer in that
+  column, and above dialogs; on a phone they are a banner stack above the
   status bar that takes its own room, so it covers no composer, call control or send button, and
   gives way to the keyboard. Each is reachable by Tab,
   Esc dismisses the one holding the focus, buttons are named with the action and the agent, and a
   polite live region announces a new one. No single-key shortcut acts on them.
 - ATT-33: An answer button on a notification acts only once the notification has stood still on
   screen for 700 ms, and again 700 ms after the stack moved or resized; a click or key press before
-  then does nothing. Until then the buttons show quietly dimmed. Open and dismiss act at once.
+  then does nothing. Until then the buttons show quietly dimmed. Open, Reload and dismiss act at
+  once; Retry, Undo, Send and every other button that acts waits.
+- ATT-34: Every notice a page raises is a notification of this section, in one look: a header
+  with an icon, the kind (such as Permission, Failed, Finished, Update or Done), the source (the
+  agent's or mod's name, none for the user's own actions), a repeat count past one, the age and
+  dismiss; one body line, with a second muted line where the notice has detail; and a button row.
+  This covers request notifications, failures of agents and of the user's own actions, finished
+  turns, the new build, EA messages, call notices and mod toasts (the mod API keeps its calls). A
+  failure reads as one through its icon and label in the theme's destructive colour, stays until
+  dismissed, and a failed or interrupted turn carries Open and Retry, which sends the turn again
+  as its card does. A finished turn of an agent off screen carries Open; the new build carries
+  Reload and stays until it is taken or dismissed. A success or info notice leaves after four
+  seconds, or ten when it carries an action such as Undo or Open, and the pointer or the focus on
+  the stack holds that time. Raising the same kind about the same agent,
+  or the same text about nothing, again while it shows counts up on the one notice. Nothing about
+  an agent on screen notifies, and a notice about it leaves when it comes into view.
+- ATT-35: With "Active workspace only" on (ATT-16), a page's notification stack, Needs you, the
+  status bar's "N need you", the Requests section, its count and its cards show only agents in
+  the open workspace; a notice about no agent always shows. Nothing is lost: the workspace
+  switcher shows on each other workspace, and on itself in total, a quiet count of its agents
+  that need the user, with a tooltip and never in an error colour, and switching shows that
+  workspace's pending notifications. The EA's chat and inbox span every workspace (ATT-11), and
+  push follows ATT-16.
 
 ## 7. Trust and permissions
 

@@ -1,8 +1,8 @@
 import type { FileEntry, FileRoot } from '@seti/shared'
 import { Link } from 'lucide-react'
-import { toast } from 'sonner'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { relativeTime } from '@/lib/time'
+import { toast } from '@/lib/toast'
 import { FILE_ICONS, fileLook } from '@/panels/files/file-icon'
 import { bytesLabel } from '@/panels/resources/format'
 

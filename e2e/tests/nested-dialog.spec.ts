@@ -46,7 +46,7 @@ test('a nested dialog dims the dialog under it, and its tooltips and failure toa
 
   await failAccessChange(page)
   await access.getByRole('switch', { name: 'AWS', exact: true }).click()
-  const failure = page.locator('[data-sonner-toast]').filter({ hasText: 'Access store unavailable' })
+  const failure = page.locator('[data-notice="toast"]').filter({ hasText: 'Access store unavailable' })
   await expect(failure).toBeVisible()
   await expectOnTop(failure)
   await request.delete(`/api/credentials/profiles/${profile.id}`)

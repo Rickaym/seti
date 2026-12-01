@@ -1,9 +1,9 @@
 import type { AutoArchiveStatus } from '@seti/shared'
 import { Repeat, RotateCcw, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPut, errorText } from '@/api'
 import { ToggleButton } from '@/components/ToggleButton'
+import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from './layout'
 
 /** An on/off lifecycle setting stored with the archive settings. */

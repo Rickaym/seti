@@ -7,9 +7,9 @@ import type {
   TaskAccessView,
 } from '@seti/shared'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPut, errorText } from '@/api'
 import { useMcpReports } from '@/lib/mcp-reports'
+import { toast } from '@/lib/toast'
 
 const KIND_WORD: Record<AccessKind, string> = { ssh: 'SSH', aws: 'AWS', mcp: 'MCP', pack: 'Pack', plugin: 'Plugin' }
 

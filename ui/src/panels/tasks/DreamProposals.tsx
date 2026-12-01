@@ -1,10 +1,10 @@
 import type { DreamProposal } from '@seti/shared'
 import { Check, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { toast } from '@/lib/toast'
 
 const KIND_WORDS: Record<DreamProposal['kind'], string> = {
   trash: 'Trash',

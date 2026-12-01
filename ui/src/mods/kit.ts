@@ -1,5 +1,4 @@
 import type { ModKit } from '@seti/mod-api'
-import { toast } from 'sonner'
 import { errorText } from '@/api'
 import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
@@ -20,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { ViewerActionsSlot } from '@/panels/files/ViewerActionsSlot'
 import { fetchRaw } from '@/panels/files/files-api'

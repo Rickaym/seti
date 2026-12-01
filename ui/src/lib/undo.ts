@@ -1,5 +1,5 @@
-import { toast } from 'sonner'
 import { errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 /** Confirms a one-tap removal with a toast whose Undo puts it back. */
 export function toastUndo(message: string, undo: () => Promise<void>): void {

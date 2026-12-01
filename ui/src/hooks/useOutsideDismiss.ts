@@ -7,7 +7,7 @@ const KEEP = [
   '[role="menu"]',
   '[role="listbox"]',
   '[data-radix-popper-content-wrapper]',
-  '[data-sonner-toaster]',
+  '[data-notice-stack]',
   '[aria-pressed="true"]',
 ].join(', ')
 

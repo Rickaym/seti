@@ -199,6 +199,7 @@ function LinkedPrsSheet({ title, open, onOpenChange, action, children }: SheetPr
         aria-describedby={undefined}
         className="max-h-[calc(var(--app-height,100dvh)-env(safe-area-inset-top)-1.5rem)] gap-0"
         onPointerDownOutside={keepForToasts}
+        onFocusOutside={keepForToasts}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1 pr-1 pl-4">
           <SheetTitle className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</SheetTitle>

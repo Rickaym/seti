@@ -109,7 +109,7 @@ export async function sample(page: Page): Promise<Sample> {
       })
     }
     const mic = state.mics.at(-1)
-    const toasts = [...document.querySelectorAll('[data-sonner-toast]')].map((each) => each.textContent)
+    const toasts = [...document.querySelectorAll('[data-notice="toast"]')].map((each) => each.textContent)
     return {
       t: Date.now(),
       status:

@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPatch, errorText } from '@/api'
 import { refreshMods } from '@/hooks/useMods'
 import { withStepUp } from '@/lib/passkeys'
+import { toast } from '@/lib/toast'
 
 /** Runs a change to mods with a passkey step-up when Seti asks for one, and refreshes the list. */
 export function useModChange() {

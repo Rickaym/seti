@@ -1,12 +1,12 @@
 import type { ChannelSecret, WebhookChannelInfo } from '@seti/shared'
 import { Check, KeyRound } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { CopyButton } from '@/components/CopyButton'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/lib/toast'
 import { hookUrl } from './hook-url'
 
 /** How to point the app at the webhook: its numbered steps, or one paragraph. */

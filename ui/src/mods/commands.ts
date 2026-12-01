@@ -1,10 +1,10 @@
 import type { ModCommandContext, ModCommandWaits, ModIcon, ModUiCommand } from '@seti/mod-api'
 import { modScoped, Registry, type ModActionResult, type ModCommand, type ModInfo } from '@seti/shared'
-import { toast } from 'sonner'
 import { apiPatch, apiPost, errorText } from '@/api'
 import { isNarrow } from '@/hooks/useMedia'
 import { refreshMods } from '@/hooks/useMods'
 import { navigate, parseHash } from '@/lib/route'
+import { toast } from '@/lib/toast'
 import { modsSettled } from './synced'
 
 /** What a mod's UI half added to one of its commands: an icon, and a run in place of the server's. */

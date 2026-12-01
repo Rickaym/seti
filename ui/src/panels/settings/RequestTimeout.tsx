@@ -6,10 +6,10 @@ import {
   type PermissionTimeoutMinutes,
 } from '@seti/shared'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGetValid, apiPut, errorText } from '@/api'
 import { InfoTip } from '@/components/InfoTip'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from './layout'
 
 const HINT =

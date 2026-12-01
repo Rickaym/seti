@@ -1,6 +1,6 @@
 import { claimFileViewers, disposeAll, type Disposer, type ModInfo, type ModList, type ModManifest } from '@seti/shared'
-import { toast } from 'sonner'
 import { errorText } from '@/api'
+import { toast } from '@/lib/toast'
 import { ModSettingsPage } from '@/panels/settings/mods/ModSettingsPage'
 import { modIconComponent } from '@/panels/settings/mods/mod-icon'
 import { modSettingsKey } from '@/panels/settings/mods/mod-settings-key'

@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { DetailHeader } from '@/components/SplitPane'
 import { Button } from '@/components/ui/button'
-import { useRequests } from '@/hooks/useRequests'
+import { useScopedRequests } from '@/hooks/useScope'
 import { goBack } from '@/lib/route'
 import { RequestsView } from '@/panels/requests/RequestsView'
 import { REQUESTS } from '@/panels/requests/label'
@@ -11,9 +11,9 @@ const back = () => {
   goBack('agents')
 }
 
-/** Every agent's pending requests in one place; it goes back once everything in it is settled. */
+/** The open workspace's pending requests in one place; it goes back once all are settled. */
 export function RequestsPage() {
-  const { requests } = useRequests()
+  const { requests } = useScopedRequests()
   return (
     <div className="flex h-full min-h-0 flex-col">
       <DetailHeader>

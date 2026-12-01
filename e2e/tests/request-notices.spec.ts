@@ -92,6 +92,6 @@ test('an answer given elsewhere removes the notification, and Esc dismisses one'
   await other.getByRole('button', { name: `Deny: ${second.title}` }).focus()
   await page.keyboard.press('Escape')
   await expect(other).toHaveCount(0)
-  await expect(notices(page)).toBeHidden()
+  await expect(notices(page).locator('[data-notice="request"]')).toHaveCount(0)
   expect((await apiData<Task>(request, `/tasks/${second.id}`)).blocked).not.toBeNull()
 })

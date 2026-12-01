@@ -1,7 +1,7 @@
 import type { ModDetail } from '@seti/shared'
 import { useCallback } from 'react'
-import { toast } from 'sonner'
 import { apiPatch, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 import { refreshModSettings } from '@/mods/mod-settings'
 
 export type Save = (change: { settings?: Record<string, unknown>; notifications?: Record<string, boolean> }) => void

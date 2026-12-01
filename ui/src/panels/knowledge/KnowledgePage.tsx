@@ -1,12 +1,12 @@
 import type { KnowledgeNote, KnowledgeSummary } from '@seti/shared'
 import { CheckCheck, Hourglass, Inbox } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, errorText } from '@/api'
 import { BackButton, DetailHeader, DetailTitle } from '@/components/SplitPane'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { refreshKnowledgeWaiting } from '@/hooks/useKnowledgeWaiting'
 import { navigate } from '@/lib/route'
+import { toast } from '@/lib/toast'
 import { KNOWLEDGE_VIEWS, knowledgeSelection, type KnowledgeView } from '@/panels/context/selection'
 import { KnowledgeCard } from '@/panels/knowledge/KnowledgeCard'
 

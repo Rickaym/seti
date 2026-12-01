@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { expect, loadAssetsThroughNode, test, unique } from './support/fixtures.js'
+import { armed, expect, loadAssetsThroughNode, test, unique } from './support/fixtures.js'
 import {
   boxOf,
   focusedPanel,
@@ -247,7 +247,7 @@ test('lock holds the layout, tidy evens it out, and clear empties it with undo',
   await expect(bar).toContainText('No panels')
   await expect(bar.getByRole('button', { name: 'Tidy', exact: true })).toBeDisabled()
   await expect(bar.getByRole('button', { name: 'Clear', exact: true })).toBeDisabled()
-  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await (await armed(page.getByRole('button', { name: 'Undo', exact: true }))).click()
   await expect(page.locator('[data-grid-panel]')).toHaveCount(3)
 })
 

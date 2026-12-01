@@ -15,15 +15,17 @@ export type RequestNotice =
 
 /**
  * What a notification may answer on the spot. A light request gets its real actions; a serious
- * one, which changes what an agent can reach, handles a secret, writes outward or wants the
- * user's own words, gets only Open.
+ * one, which changes what an agent can reach, handles a secret, writes outward or asks several
+ * things at once, gets only Open. A single question's options show as buttons up to three and
+ * in a menu past that; one without options takes a one-line answer.
  */
 export type QuickAnswers =
   | { weight: 'serious' }
   | { weight: 'light'; kind: 'permission'; always: boolean }
-  | { weight: 'light'; kind: 'question'; options: readonly string[] }
+  | { weight: 'light'; kind: 'question'; options: readonly string[]; menu: boolean }
+  | { weight: 'light'; kind: 'text' }
 
-/** The most options a question may have and still be answered from its notification. */
+/** The most options a question shows as buttons; more go in a menu. */
 const QUICK_OPTIONS_MAX = 3
 
 const SERIOUS: QuickAnswers = { weight: 'serious' }
@@ -46,10 +48,11 @@ function questionAnswers(questions: readonly Question[]): QuickAnswers {
     return SERIOUS
   }
   const { options } = question
-  if (options.length === 0 || options.length > QUICK_OPTIONS_MAX) {
-    return SERIOUS
+  if (options.length === 0) {
+    return { weight: 'light', kind: 'text' }
   }
-  return { weight: 'light', kind: 'question', options: options.map((option) => option.label) }
+  const labels = options.map((option) => option.label)
+  return { weight: 'light', kind: 'question', options: labels, menu: labels.length > QUICK_OPTIONS_MAX }
 }
 
 /** Decides, for every request kind in one place, which actions its notification offers. */

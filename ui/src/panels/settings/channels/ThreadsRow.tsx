@@ -1,9 +1,9 @@
 import type { ChannelInfo, WebhookChannelInfo, WebhookThreads } from '@seti/shared'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Switch } from '@/components/ui/switch'
+import { toast } from '@/lib/toast'
 import { SettingRow } from '../layout'
 
 const MESSAGE_EVENTS = 'message.channels, message.groups, message.im and message.mpim'

@@ -165,7 +165,7 @@ test('spoken turns are marked, a question to act offers yes, and a draft survive
   await expect(page.getByRole('button', { name: 'Stop the reply' })).toHaveCount(0)
   // The toast covers the New conversation button and stays while the pointer rests on it.
   const failed = toasts(page).filter({ hasText: 'The EA could not answer' })
-  await failed.getByRole('button', { name: 'Close toast' }).click()
+  await failed.getByRole('button', { name: 'Dismiss' }).click()
   await expect(failed).toHaveCount(0)
 
   await expect(main(page).getByRole('button', { name: 'New conversation' })).toHaveText('New')

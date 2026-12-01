@@ -1,9 +1,9 @@
 import { Check, Power, PowerOff, RotateCcw, X } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { refreshMods, useMods } from '@/hooks/useMods'
+import { toast } from '@/lib/toast'
 
 /** While a mod bisect runs, a bar on every page asks whether the problem is still there. */
 export function BisectBar() {

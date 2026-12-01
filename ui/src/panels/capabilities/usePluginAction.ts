@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 /** Agents read Claude Code plugins when a session starts, so changes reach running ones later. */
 export const NEXT_SESSION_NOTE = 'Running agents pick this up in their next session.'

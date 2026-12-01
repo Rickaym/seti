@@ -1,7 +1,7 @@
 import { fixCiNudge, type FixCiPr, type TaskListEntry } from '@seti/shared'
-import { toast } from 'sonner'
 import { sendAsUser } from '@/hooks/usePendingSends'
 import { navigate, parseHash } from '@/lib/route'
+import { toast } from '@/lib/toast'
 import { useAgentFrame } from '@/panels/tasks/agent-frame'
 
 /** The agent a PR belongs to: the one it is linked to, or the parent of the subagent it is. */

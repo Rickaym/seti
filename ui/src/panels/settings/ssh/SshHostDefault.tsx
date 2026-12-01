@@ -1,7 +1,7 @@
 import type { AccessDefaultInput, SshHost, SshStatus } from '@seti/shared'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPut, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 import { DefaultSwitch } from '@/panels/access/DefaultSwitch'
 
 /** Whether every agent without its own choice reaches this host; new hosts start off. */

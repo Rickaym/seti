@@ -1,11 +1,11 @@
 import type { McpServer, McpServerChange } from '@seti/shared'
 import { Loader2, Save } from 'lucide-react'
 import { useState, type SyntheticEvent } from 'react'
-import { toast } from 'sonner'
 import { apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/lib/toast'
 
 /** The card's note for a server whose own OAuth client needs a secret Claude Code does not hold. */
 export function ClientSecretNote({

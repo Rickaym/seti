@@ -1,13 +1,13 @@
 import { githubOwnerName, secretSetInput, type CredentialProfile, type GitHubOwnerToken } from '@seti/shared'
 import { Plus, Save, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { apiDelete, apiPut, errorText } from '@/api'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { Input } from '@/components/ui/input'
 import { refreshSystem } from '@/hooks/useSystem'
+import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from '../layout'
 
 type Changed = () => void

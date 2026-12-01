@@ -1,5 +1,5 @@
-import { toast } from 'sonner'
 import { apiPost, errorText, RequestError } from '@/api'
+import { toast } from '@/lib/toast'
 
 /** Terminals that may start a shell as they connect: new ones, or ones asked for a new shell. */
 const fresh = new Set<string>()

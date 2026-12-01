@@ -1,7 +1,7 @@
 import type { TaskRewind, TaskStatus } from '@seti/shared'
 import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, errorText } from '@/api'
+import { toast } from '@/lib/toast'
 
 const NONE: readonly TaskRewind[] = []
 

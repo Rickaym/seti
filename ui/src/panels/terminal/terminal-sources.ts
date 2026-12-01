@@ -1,7 +1,7 @@
 import { Registry, type Disposer, type TerminalRef } from '@seti/shared'
 import { useSyncExternalStore } from 'react'
-import { toast } from 'sonner'
 import { navigate, TERMINAL_ROUTE } from '@/lib/route'
+import { toast } from '@/lib/toast'
 import type { TerminalPlace } from '@/panels/terminal/terminal-list'
 import { terminalStore } from '@/panels/terminal/terminal-store'
 

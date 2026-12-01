@@ -1,15 +1,19 @@
 import { NO_CLOSING_LINE } from '@seti/shared'
+import { CircleCheck } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { toast } from 'sonner'
 import { useAttention } from '@/hooks/useAttention'
 import { useFocusReport, useNotifications } from '@/hooks/useNotifications'
 import { useNotifyScope, useWorkspaceReport } from '@/hooks/useNotifyScope'
 import { useShownAgents } from '@/hooks/useShownAgents'
 import { useTasks } from '@/hooks/useTasks'
 import { failuresSince } from '@/lib/failure-toasts'
+import { toastActions, type NoticeSubject } from '@/lib/notice-actions'
 import { playSound, soundOn } from '@/lib/notify-sound'
 import { navigate, type Route } from '@/lib/route'
+import { toast } from '@/lib/toast'
 import { turnEvents, wantedEvents, type Seen } from '@/lib/turn-events'
+
+const FINISHED: NoticeSubject = { kind: 'finished' }
 
 /**
  * Whether the page came back after being hidden for the away time, once: what changed since is
@@ -42,8 +46,9 @@ function useReturned(awayMs: number): () => boolean {
 }
 
 /**
- * Raises a toast with the closing line of each agent that finished a turn off screen, and plays
- * a short sound for those and for agents that need you, whose toasts FailureToasts shows. Agents
+ * Raises a notice with the closing line of each agent that finished a turn off screen, and
+ * plays a short sound for those and for agents that need you, whose notices FailureToasts raises.
+ * Agents
  * the EA reports on are left to its inbox, so each event surfaces once, and agents in a workspace
  * this device is not notified about stay quiet.
  */
@@ -73,15 +78,18 @@ export function TurnNotices({ route }: { route: Route }) {
     const wanted = wantedEvents(events, { settings, shown, eaTasks, hears })
     for (const { task, kind } of wanted) {
       if (kind === 'finished') {
-        toast(task.title, {
-          id: `finished:${task.id}`,
-          description: task.closing_line ?? NO_CLOSING_LINE,
-          action: {
-            label: 'Open',
-            onClick: () => {
+        toast(task.closing_line ?? NO_CLOSING_LINE, {
+          label: 'Finished',
+          icon: CircleCheck,
+          at: task.updated_at,
+          source: task.title,
+          taskId: task.id,
+          workspaceId: task.workspace_id,
+          actions: toastActions(FINISHED, {
+            open: () => {
               navigate('agents', task.id)
             },
-          },
+          }),
         })
       }
     }

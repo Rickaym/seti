@@ -1,11 +1,11 @@
 import type { Task, TaskFolderInput } from '@seti/shared'
 import { FolderPlus, Lock } from 'lucide-react'
 import { useState, type SyntheticEvent } from 'react'
-import { toast } from 'sonner'
 import { apiPost, errorText } from '@/api'
 import { ToggleButton } from '@/components/ToggleButton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/lib/toast'
 import { FOLDERS_APPLY } from '@/panels/tasks/folder-actions'
 
 /** Gives the agent another folder by its absolute path, read only unless the user turns that off. */
