@@ -26,8 +26,8 @@ const FACT_KEYS = [
   'status',
   'state',
 ]
-/** Argument keys that carry the text a call writes. */
-const BODY_KEYS = ['body', 'description', 'content', 'text', 'message', 'comment', 'markdown']
+/** Argument keys that carry the text a call writes, such as `body` or `comment_text`. */
+const BODY_KEY = /^(?:\w+_)?(?:body|description|content|text|message|comment|markdown)$/
 const FACTS_SHOWN = 3
 /** Words that make a call more than a read wherever they stand in its name. */
 const WRITE_WORDS =
@@ -76,7 +76,9 @@ export function plainMcp(tool: string, input: Record<string, unknown>): RequestP
     return null
   }
   const action = actionWords(toolAction(server, name))
-  const key = BODY_KEYS.find((one) => typeof input[one] === 'string' && input[one].trim() !== '')
+  const key = Object.keys(input).find(
+    (one) => BODY_KEY.test(one) && typeof input[one] === 'string' && input[one].trim() !== '',
+  )
   const body = key === undefined ? null : String(input[key])
   const message = body === null ? null : shownMessage(body)
   const facts = factsOf(input, body)

@@ -43,6 +43,15 @@ describe('the generic form of an MCP call', () => {
     expect(plain?.note).toContain('Hidden characters removed here')
   })
 
+  it('takes the text of a key such as comment_text as the message', () => {
+    expect(
+      plainMcp('mcp__clickup__clickup_create_task_comment', { task_id: 't', comment_text: 'Shipped.' }),
+    ).toMatchObject({
+      message: 'Shipped.',
+      note: 'task_id: "t"',
+    })
+  })
+
   it('never names an argument it does not show, and says how many it left out', () => {
     const plain = plainMcp('mcp__payments__transfer', { amount: 900, to_account: 'X', memo: 'rent' })
     expect(plain?.note).toBe('3 more arguments under Details')
