@@ -3,6 +3,7 @@ import {
   describeChange,
   fileChangeInput,
   hostEntry,
+  REQUEST_RATE_WINDOW_MS,
   urlAllowed,
   type AllowRefusedHostInput,
   type AnswerChangeInput,
@@ -34,7 +35,6 @@ export const REQUEST_TTL_MS = 24 * 60 * 60_000
 /** Requests one agent may have waiting at once, and may make in an hour. */
 export const PENDING_MAX = 5
 const HOURLY_MAX = 10
-const HOUR_MS = 60 * 60_000
 const EXPIRY_SWEEP_MS = 60_000
 
 /** What filing a request came to: a new request, the same one still waiting, or nothing to ask. */
@@ -80,7 +80,7 @@ async function checkRate(task: Task): Promise<void> {
   if ((await changeRequests.pending(task.id)).length >= PENDING_MAX) {
     throw new HttpError(429, `At most ${String(PENDING_MAX)} of your requests can wait at once; wait for answers.`)
   }
-  const since = new Date(Date.now() - HOUR_MS).toISOString()
+  const since = new Date(Date.now() - REQUEST_RATE_WINDOW_MS).toISOString()
   if ((await changeRequests.countSince(task.id, since)) >= HOURLY_MAX) {
     throw new HttpError(429, `At most ${String(HOURLY_MAX)} requests an hour; ask the user in chat instead.`)
   }

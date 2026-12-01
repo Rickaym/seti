@@ -1,4 +1,4 @@
-import { REQUEST_ASK_LABELS, type RequestAsk } from '@seti/shared'
+import { plainLine, REQUEST_ASK_LABELS, type RequestAsk, type RequestPlain } from '@seti/shared'
 import {
   ChevronDown,
   ChevronUp,
@@ -21,6 +21,7 @@ import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notic
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { cn } from '@/lib/utils'
 import { NoticeActions, type Settled } from './NoticeActions'
+import { PlainWords } from './PlainWords'
 
 const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
   secret: KeyRound,
@@ -33,7 +34,7 @@ const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
 
 interface CardProps {
   item: NoticeItem
-  /** Changes each time the stack moves, which arms the answer buttons again. */
+  /** Changes each time the stack moves, which arms the answer buttons again, as new buttons do. */
   layout: number
   /** How an answer from this notification ended; null while none was sent. */
   settled: Settled | null
@@ -55,31 +56,25 @@ function Outcome({ settled }: { settled: Settled }) {
   )
 }
 
-/** One request as a calm notification: who asks, what, when, and the buttons its weight allows. */
-export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, onDismiss }: CardProps) {
-  const gate = useArming(layout)
+interface TextProps {
+  id: string
+  agent: string
+  /** The request as written: the tool and its command. */
+  full: string
+  onOpen: () => void
+}
+
+/** The request as written, cut to two lines with More to show all of it. */
+function WrittenText({ id, agent, full, onOpen }: TextProps) {
   const [expanded, setExpanded] = useState(false)
-  const textId = useId()
-  const ask = noticeAsk(item.notice)
-  const label = REQUEST_ASK_LABELS[ask]
-  const full = noticeText(item.notice)
   const line = middleTruncate(full)
-  const answers = quickAnswers(item.notice)
-  const done = settled?.ok === true
   return (
-    <NoticeCard
-      kind="request"
-      head={{ icon: ASK_ICONS[ask], label, tone: 'info', source: item.agent, at: item.at, count: 1 }}
-      noticeKey={item.key}
-      describedBy={textId}
-      dismissHint="Dismiss; the request still waits"
-      onDismiss={onDismiss}
-    >
+    <>
       <Hint text={<span className="break-all">{full}</span>}>
         <button
-          id={textId}
+          id={id}
           type="button"
-          aria-label={`Open ${item.agent}: ${full}`}
+          aria-label={`Open ${agent}: ${full}`}
           className={cn(
             'text-left text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
             expanded ? 'break-all whitespace-pre-wrap' : 'line-clamp-2 break-all',
@@ -103,6 +98,64 @@ export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, on
           {expanded ? 'Less' : 'More'}
         </Button>
       )}
+    </>
+  )
+}
+
+/** The request in Seti's plain words, with the command as written under Command. */
+function PlainText({ id, agent, full, onOpen, plain }: TextProps & { plain: RequestPlain }) {
+  const [shown, setShown] = useState(false)
+  const said = plain.actions.map(plainLine).join('; ')
+  return (
+    <>
+      <button
+        id={id}
+        type="button"
+        aria-label={`Open ${agent}: ${said}`}
+        className="text-left text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={onOpen}
+      >
+        <PlainWords plain={plain} />
+      </button>
+      <Button
+        size="xs"
+        variant="ghost"
+        className="-ml-2 w-fit text-muted-foreground"
+        aria-expanded={shown}
+        title="The command as the agent wrote it"
+        onClick={() => {
+          setShown((was) => !was)
+        }}
+      >
+        {shown ? <ChevronUp /> : <ChevronDown />}
+        Command
+      </Button>
+      {shown && <code className="bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap">{full}</code>}
+    </>
+  )
+}
+
+/** One request as a calm notification: who asks, what, when, and the buttons its weight allows. */
+export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, onDismiss }: CardProps) {
+  const answers = quickAnswers(item.notice)
+  const gate = useArming(`${String(layout)}:${answers.weight}`)
+  const textId = useId()
+  const ask = noticeAsk(item.notice)
+  const label = REQUEST_ASK_LABELS[ask]
+  const full = noticeText(item.notice)
+  const plain = item.notice.kind === 'permission' ? item.notice.request.plain : null
+  const done = settled?.ok === true
+  const text = { id: textId, agent: item.agent, full, onOpen }
+  return (
+    <NoticeCard
+      kind="request"
+      head={{ icon: ASK_ICONS[ask], label, tone: 'info', source: item.agent, at: item.at, count: 1 }}
+      noticeKey={item.key}
+      describedBy={textId}
+      dismissHint="Dismiss; the request still waits"
+      onDismiss={onDismiss}
+    >
+      {plain === null ? <WrittenText {...text} /> : <PlainText {...text} plain={plain} />}
       {settled !== null && <Outcome settled={settled} />}
       {!done && (
         <NoticeActions

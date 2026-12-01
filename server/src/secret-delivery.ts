@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import type { QuestionSecret, Task } from '@seti/shared'
 import { HttpError } from './http.js'
-import { hasKey, placeKeyRequest } from './key-requests.js'
+import { placeKeyRequest } from './key-requests.js'
 import { gitCheckoutAbove, writePrivateFile } from './private-file.js'
 import { liveVariableText } from './sandbox-env-file.js'
 import { connectionRows } from './store/connections.js'
@@ -35,15 +35,12 @@ export function writeSecretFile(taskId: string, name: string, value: string): st
 }
 
 /** Why the secret store cannot take the secret for these hosts, or null when it can. */
-export async function secretStoreProblem(task: Task, name: string, hosts: readonly string[]): Promise<string | null> {
+export async function secretStoreProblem(name: string, hosts: readonly string[]): Promise<string | null> {
   if (hosts.length === 0) {
     return (
       'You run in the sandbox, so Seti keeps the secret in its secret store and its proxy adds it on the ' +
       'hosts you name. Call ask_secret again with the hosts that need it.'
     )
-  }
-  if (await hasKey(task, { kind: 'api_key', env: name, hosts: [...hosts] })) {
-    return `Your credential already has $${name}; its placeholder is in your environment.`
   }
   const existing = (await connectionRows.list()).find((row) => row.env === name)
   if (existing === undefined) {

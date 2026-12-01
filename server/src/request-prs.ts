@@ -28,7 +28,7 @@ function githubRepo(given: string): string | null {
  * The github.com repository gh acts on in a folder: the remote `gh repo set-default` chose, else
  * the one GitHub repository its remotes name; null where that is not one repository.
  */
-async function folderRepo(task: Task, dir: string): Promise<string | null> {
+export async function folderRepo(task: Task, dir: string): Promise<string | null> {
   const view = await agentGitView(task)
   const at = { dir, place: view.folder }
   const git = async (...args: string[]) => agentGitSeen(GIT_TIMEOUT_MS, at, view.globals, ...args)

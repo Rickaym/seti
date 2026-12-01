@@ -1,4 +1,10 @@
-import { QUESTION_OTHER_MAX, type PermissionDecision, type PermissionRequest, type Question } from '@seti/shared'
+import {
+  answerWords,
+  QUESTION_OTHER_MAX,
+  type PermissionDecision,
+  type PermissionRequest,
+  type Question,
+} from '@seti/shared'
 import { Check, CheckCheck, ChevronDown, ListChecks, SendHorizontal, SquareArrowOutUpRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { errorText } from '@/api'
@@ -64,6 +70,7 @@ interface PermissionProps {
 /** Allow once and Deny, with Always allow under the chevron where the card offers it in one step. */
 function PermissionButtons({ request, agent, always, gate, onSettled }: PermissionProps) {
   const { busy, run } = useAnswer(onSettled, gate)
+  const words = answerWords(request.plain)
   const answer = (decision: PermissionDecision) => {
     run(async () => answerPermission(request, { decision, scope: 'agent' }), OUTCOMES[decision])
   }
@@ -75,13 +82,13 @@ function PermissionButtons({ request, agent, always, gate, onSettled }: Permissi
         className={`${NOTICE_BUTTON} ${ARMING}`}
         disabled={busy}
         {...gated(gate)}
-        aria-label={`Deny: ${agent}`}
+        aria-label={`${words.deny}: ${agent}`}
         onClick={() => {
           answer('deny')
         }}
       >
         <X />
-        Deny
+        {words.deny}
       </Button>
       <span className="flex">
         <Button
@@ -89,14 +96,14 @@ function PermissionButtons({ request, agent, always, gate, onSettled }: Permissi
           className={`${NOTICE_BUTTON} ${ARMING}`}
           disabled={busy}
           {...gated(gate)}
-          aria-label={`Allow: ${agent}`}
+          aria-label={`${words.allow}: ${agent}`}
           title="Allow this call once"
           onClick={() => {
             answer('allow')
           }}
         >
           <Check />
-          Allow
+          {words.allow}
         </Button>
         {always && (
           <DropdownMenu>

@@ -28,7 +28,7 @@ const READ_TOOLS = [
  * --output and --pre, which a prefix rule lets through, and Claude Code already runs their safe
  * forms without asking.
  */
-const GH_READS = [
+export const GH_READS = [
   'gh pr view',
   'gh pr list',
   'gh pr diff',

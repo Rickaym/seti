@@ -84,6 +84,8 @@ export interface CapabilitiesSnapshot {
   plugins?: string[]
   /** Further folders the probe offered, sorted, whose skills it lists; missing when none. */
   dirs?: string[]
+  /** Fingerprint of the plugins, folders, skills, commands and settings it lists; may be missing. */
+  inputs?: string
   probed_at: string
   duration_ms: number
   pending_timed_out: boolean

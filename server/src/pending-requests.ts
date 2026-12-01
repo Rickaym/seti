@@ -11,6 +11,7 @@ import {
 } from '@seti/shared'
 import { tasks } from './db.js'
 import { requestDigest } from './ea-authority.js'
+import { withReplacements } from './secret-again.js'
 import { heldShares } from './share-follow.js'
 import { changeRequests } from './store/change-requests.js'
 import { knowledge } from './store/knowledge.js'
@@ -55,4 +56,10 @@ export async function pendingRequests(taskId?: string): Promise<PendingRequests>
     notes: notes.filter((note) => mine(note.proposer_task_id)).toReversed(),
     shares,
   }
+}
+
+/** The pending requests as the user's views and the EA read them, with what an ask again replaces. */
+export async function userPendingRequests(taskId?: string): Promise<PendingRequests> {
+  const pending = await pendingRequests(taskId)
+  return { ...pending, questions: await withReplacements(pending.questions) }
 }

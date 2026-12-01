@@ -21,6 +21,9 @@ function OneQuestion({ question, answers }: { question: Question; answers: Answe
           answers.onSecret(question.id, value)
         }}
         onDismiss={dismiss}
+        onSave={() => {
+          answers.dispatch([], [{ id: question.id, value: answers.secrets[question.id] ?? '' }])
+        }}
       />
     )
   }
