@@ -1376,8 +1376,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   with credentials or private paths. Only a bounded index of approved titles reaches prompts,
   framed as reference, not instructions. Notes go stale by `note_stale`.
 - LVL-16: The tools agents call most (`set_status`, `link_pr`, `post_team_chat`, `send_file`,
-  `request_change`) MUST be listed as always loaded, so a runtime that defers tools behind a tool
-  search never has an agent call them without their input schema. `set_status` keeps the first
+  `request_change`) and every seti tool Seti's instructions to agents name (`ask_question`,
+  `ask_secret`, `await_agent`) MUST be listed as always loaded, so a runtime that defers tools
+  behind a tool search never has an agent call them without their input schema. `set_status` keeps the first
   60 characters of a longer text instead of refusing it.
 - DLG-1: An agent's `start_task` MAY name `wait_minutes`, at most `delegate_wait`. The call MUST
   return the helper's first turn end framed as an `agent-turn` update with a preface that it is

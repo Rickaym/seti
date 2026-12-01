@@ -115,7 +115,16 @@ describe('set_status', () => {
   })
 
   it('is in the prompt at every level with the other tools agents call most', () => {
-    const always = ['set_status', 'link_pr', 'post_team_chat', 'send_file', 'request_change']
+    const always = [
+      'set_status',
+      'link_pr',
+      'post_team_chat',
+      'send_file',
+      'request_change',
+      'ask_question',
+      'ask_secret',
+      'await_agent',
+    ]
     for (const level of ['off', 'self', 'full'] as const) {
       const loaded = toolsFor(level).filter((entry) => entry.alwaysLoad === true)
       const offered = always.filter((name) => toolsFor(level).some((entry) => entry.name === name))
