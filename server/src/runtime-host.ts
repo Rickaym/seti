@@ -21,6 +21,7 @@ import { bashGuard, guardRefuses, type GuardScope } from './permission-guard.js'
 import { ASK_TIMEOUT_S, asRecord, repeatHooks } from './repeat-hooks.js'
 import { folderConfigHook } from './runtimes/claude/config-hook.js'
 import { editNoteHooks } from './runtimes/claude/edit-note-hooks.js'
+import { callIdOf } from './runtimes/claude/tool-server.js'
 import type { DefaultHost, DefaultShapes } from './runtimes/registry.js'
 import type { SandboxDirs } from './sandbox-own-dirs.js'
 import { sandboxHooks } from './sandbox.js'
@@ -197,7 +198,13 @@ function hostedServer(taskId: string, { name, tools }: ListedServer): McpServerC
   const listed = { tools } as ListToolsResult
   instance.server.setRequestHandler(ListToolsRequestSchema, () => listed)
   instance.server.setRequestHandler(CallToolRequestSchema, async ({ params }, { signal }) => {
-    const call = { server: name, tool: params.name, args: params.arguments ?? {} }
+    const callId = callIdOf(params._meta)
+    const call = {
+      server: name,
+      tool: params.name,
+      args: params.arguments ?? {},
+      ...(callId === undefined ? {} : { call_id: callId }),
+    }
     // The control plane answered with the server's own MCP result.
     return (await nodeLink.ask(taskId, 'tool.call', call, signal)).result as CallToolResult
   })

@@ -61,11 +61,11 @@ async function call<T>(method: string, path: string, body?: unknown, auth: objec
 }
 
 /** Calls ask_question as the agent's runtime does through Seti's tool server. */
-async function ask(task: Task, signal?: AbortSignal, input: unknown = INPUT) {
+async function ask(task: Task, signal?: AbortSignal, input: unknown = INPUT, callId?: string) {
   if (tool === undefined) {
     throw new Error('ask_question is missing')
   }
-  return callSetiTool(tool, task.id, input, signal)
+  return callSetiTool(tool, task.id, input, { signal, callId })
 }
 
 /** The agent's open questions once its call holds it in Needs you. */
@@ -120,6 +120,15 @@ describe('ask_question', () => {
     expect(done.isError).toBeUndefined()
     expect(JSON.parse(textOf(done))).toEqual({ answers: { [PUSH]: 'Yes', [CHECKS]: ['Unit', 'and the smoke run'] } })
     expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
+  })
+
+  it("names the runtime's call id on its questions, so the transcript shows them at the call", async () => {
+    const task = await newTask()
+    const result = ask(task, undefined, INPUT, 'toolu_01AskCall')
+    const open = await asked(task.id)
+    expect(open.map((q) => q.tool_use_id)).toEqual(['ask_question:toolu_01AskCall', 'ask_question:toolu_01AskCall'])
+    await pick(open)
+    await result
   })
 
   it('takes the answer the EA relays', async () => {

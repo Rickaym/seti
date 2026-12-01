@@ -30,7 +30,7 @@ const sdk = await vi.hoisted(async () => {
     const id = `toolu_${taskId}`
     const call = { type: 'tool_use', id, name: 'mcp__seti__ask_secret', input }
     yield fakeMessage('assistant', { parent_tool_use_id: null, message: { content: [call] } })
-    const result = tool === undefined ? null : await server.callSetiTool(tool, taskId, input, turn.signal)
+    const result = tool === undefined ? null : await server.callSetiTool(tool, taskId, input, { signal: turn.signal })
     const text = result?.content[0]?.text ?? ''
     const answer = { type: 'tool_result', tool_use_id: id, content: text, is_error: result?.isError === true }
     yield fakeMessage('user', { parent_tool_use_id: null, message: { role: 'user', content: [answer] } })
@@ -203,7 +203,8 @@ describe('ask_secret outside the sandbox', () => {
     const task = await newTask()
     const cancel = new AbortController()
     const call =
-      askSecretTool && callSetiTool(askSecretTool, task.id, { name: 'API_TOKEN', purpose: 'x' }, cancel.signal)
+      askSecretTool &&
+      callSetiTool(askSecretTool, task.id, { name: 'API_TOKEN', purpose: 'x' }, { signal: cancel.signal })
     const question = await openSecret(task.id)
     cancel.abort()
     expect((await call)?.isError).toBe(true)

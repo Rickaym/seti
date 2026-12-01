@@ -40,6 +40,8 @@ interface AgentChatProps {
   shell: ShellProgress | null
   /** Changes each time the agent's permission requests may have changed. */
   permissions: number
+  /** Whether the agent's Requests drawer is open, which then holds its questions instead. */
+  requestsOpen: boolean
   /** When the conversation started compacting, while it does. */
   compacting: string | null
   draft: string
@@ -56,6 +58,7 @@ export function AgentChat({
   messages,
   shell,
   permissions,
+  requestsOpen,
   compacting,
   draft,
   onDraftChange,
@@ -75,7 +78,7 @@ export function AgentChat({
         empty="No messages yet. A reply below starts this agent's first turn."
       >
         <RequestCards taskId={task.id} blocked={task.blocked} version={permissions} />
-        <WaitingRequests taskId={task.id} />
+        {!requestsOpen && <WaitingRequests taskId={task.id} title={task.title} />}
         {task.asking && status === 'idle' && (
           <QuickReplies key={task.updated_at} taskId={task.id} messages={messages} />
         )}

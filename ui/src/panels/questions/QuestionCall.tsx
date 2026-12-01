@@ -3,24 +3,25 @@ import { MessageCircleQuestion } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet } from '@/api'
 import { useAgentQuestionCount } from '@/hooks/useRequests'
+import { callQuestions } from '@/lib/question-calls'
 import type { ToolUseBlock } from '@/lib/transcript'
 
 const STATUS_TEXT: Record<Question['status'], string> = {
-  open: 'Waiting for you',
+  open: 'Waiting for your answer below',
   answered: 'Answered',
   dismissed: 'Dismissed',
   expired: 'Expired: the agent stopped waiting',
 }
 
 /** The questions an agent asked in one call, from its records, read again as its state changes. */
-function useCallQuestions(taskId: string, toolUseId: string, changed: string): Question[] {
+function useCallQuestions(taskId: string, toolUseId: string, prompts: string, changed: string): Question[] {
   const [found, setFound] = useState<Question[]>([])
   useEffect(() => {
     let live = true
     apiGet<Question[]>(`/questions?task_id=${encodeURIComponent(taskId)}&all=true`)
       .then((all) => {
         if (live) {
-          setFound(all.filter((question) => question.tool_use_id === toolUseId).sort((a, b) => a.position - b.position))
+          setFound(callQuestions(all, toolUseId, prompts.split('\n')))
         }
       })
       .catch(() => {
@@ -29,7 +30,7 @@ function useCallQuestions(taskId: string, toolUseId: string, changed: string): Q
     return () => {
       live = false
     }
-  }, [taskId, toolUseId, changed])
+  }, [taskId, toolUseId, prompts, changed])
   return found
 }
 
@@ -64,11 +65,12 @@ const answerLine = (question: Question | undefined) => {
   return `${answerText(question.answer)}${relayed}`
 }
 
-/** An AskUserQuestion call in the transcript: each question and, once settled, its answer. */
+/** A question call in the transcript: each question and, once settled, its answer. */
 export function QuestionCall({ taskId, block, done }: { taskId: string; block: ToolUseBlock; done: boolean }) {
   const open = useAgentQuestionCount(taskId)
-  const records = useCallQuestions(taskId, block.callId, `${String(done)}/${String(open)}`)
   const asked = askedOf(block.input)
+  const prompts = asked.map((question) => question.prompt).join('\n')
+  const records = useCallQuestions(taskId, block.callId, prompts, `${String(done)}/${String(open)}`)
   return (
     <div className="space-y-1.5 border border-border px-3 py-2 text-xs" data-testid="question-call">
       <div className="flex items-center gap-1.5 font-semibold">
