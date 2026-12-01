@@ -16,10 +16,9 @@ test("two questions from ask_question are answered in the agent's chat, and the 
   await expect(call).toContainText(`Ship: ${SHIP_QUESTION}`)
   await expect(call).toContainText('Waiting for your answer below')
   const form = agentQuestions(page, asker)
-  await expect(form.getByRole('radiogroup', { name: 'Ship' }).getByRole('radio')).toHaveText([
-    /^Yes.*Tag and publish it/,
-    /^No.*Wait for the next batch/,
-  ])
+  await expect(form.getByRole('radiogroup', { name: 'Ship' }).getByRole('radio')).toHaveText(['Yes', 'No'])
+  await expect(form.getByRole('radio', { name: /^Yes/ })).toHaveAttribute('title', 'Tag and publish it')
+  await expect(form.getByRole('checkbox', { name: /^(Unit|Lint|E2E)$/ })).toHaveCount(3)
   await form.getByRole('radio', { name: /^Yes/ }).click()
   await form.getByRole('checkbox', { name: /Lint/ }).click()
   await form.getByRole('textbox', { name: 'Other answer to Checks' }).fill('and the smoke run')
