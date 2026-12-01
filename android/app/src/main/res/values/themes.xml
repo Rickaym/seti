@@ -15,4 +15,8 @@
     </style>
 
     <style name="Theme.Seti.Twa" parent="android:Theme.Translucent.NoTitleBar" />
+
+    <style name="Theme.Seti.Hold" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

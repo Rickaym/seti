@@ -74,6 +74,7 @@ describe('a push outside the user organisations', () => {
     expect(request.call_id).toBe('toolu_push')
     expect(request.reason).toBe('Push to other/tool, outside your organisations')
     expect(request.suggestions).toEqual(['PushTo(other)'])
+    expect(request.caution).toBe('outward')
     await answerPermission(claude, request.id, { decision: 'deny' })
     expect(await held).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } })
 
@@ -102,6 +103,7 @@ describe('a push outside the user organisations', () => {
     await codexSettings.set({ ...(await codexSettings.get()), evaluator_decides: false })
     const held = decideCodexCall(codex.id, shell('git push theirs main'), signal)
     const request = await pending(codex.id)
+    expect(request.caution).toBe('outward')
     await updateCodexSettings({ evaluator_decides: true })
     expect((await permissionRequests.get(request.id))?.state).toBe('pending')
     await answerPermission(codex, request.id, { decision: 'deny' })

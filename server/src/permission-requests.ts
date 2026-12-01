@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { CanUseTool, PermissionMode, PermissionResult, PermissionUpdate } from '@anthropic-ai/claude-agent-sdk'
-import type { PermissionRequest, PermissionRequestKind } from '@seti/shared'
+import type { PermissionCaution, PermissionRequest, PermissionRequestKind } from '@seti/shared'
 import { askRuleHolds } from './ask-rule-held.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { tasks } from './db.js'
@@ -142,6 +142,8 @@ interface Ask {
   input: Record<string, unknown>
   kind: PermissionRequestKind
   reason: string | null
+  /** Why the call wants a careful read, where a check of Seti's marked it. */
+  caution?: PermissionCaution
   suggestions: string[]
   /** Whether the agent's runtime would run the call with input the user edited. */
   rewrites?: boolean
@@ -204,6 +206,7 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
       description: describe(ask),
       input: inputText(ask.input),
       reason: ask.reason,
+      caution: ask.caution ?? null,
       suggestions: ask.suggestions,
       editable: ask.kind !== 'repeat' && (ask.rewrites ?? rewritesInput()) && isEditable(ask.tool, ask.input),
       input_hash: hash,
@@ -250,6 +253,14 @@ const signInMessage = (server: string) =>
   `The ${server} MCP server needs a sign-in, which only the user does, in Seti under Settings, MCP ` +
   'servers. Tell the user, carry on without it where you can, and end your turn if you cannot.'
 
+/** The mark of a call an Ask rule of the user's holds, or that names a path outside the agent. */
+function cautionOf(held: string | null, blockedPath: string | undefined): { caution?: PermissionCaution } {
+  if (held !== null) {
+    return { caution: 'ask_rule' }
+  }
+  return blockedPath === undefined ? {} : { caution: 'folder' }
+}
+
 /** Decides each tool call Claude Code would ask about: the user answers a request or a question. */
 export const canUseToolFor =
   (taskId: string, session: AbortSignal) =>
@@ -270,6 +281,7 @@ export const canUseToolFor =
       input,
       kind: 'tool',
       reason: held ?? reasonOf(options, input),
+      ...cautionOf(held, options.blockedPath),
       suggestions: held === null ? alwaysRules(tool, input, options) : [],
       ...(command === undefined || cwd === undefined ? {} : { shell: { command, cwd } }),
     }
@@ -292,7 +304,7 @@ export const askAboutPush = async (
   signals: readonly AbortSignal[],
 ): Promise<PermissionResult> => {
   const owners = [...new Set(call.owners)].map((owner) => `PushTo(${owner})`)
-  return (await askUser(taskId, { ...call, kind: 'tool', suggestions: owners }, signals)).result
+  return (await askUser(taskId, { ...call, kind: 'tool', caution: 'outward', suggestions: owners }, signals)).result
 }
 
 const REVIEW_REASON = 'A review rule holds this call for you to check, and edit, before it runs'
@@ -315,7 +327,7 @@ export type UserAnswer =
  */
 export async function askCodexUser(
   taskId: string,
-  call: Pick<Ask, 'tool' | 'callId' | 'input' | 'reason' | 'opened' | 'shell' | 'description'> & {
+  call: Pick<Ask, 'tool' | 'callId' | 'input' | 'reason' | 'caution' | 'opened' | 'shell' | 'description'> & {
     review: boolean
     rewrites?: boolean
   },

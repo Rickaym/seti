@@ -1,0 +1,46 @@
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
+import type { Envelope, Task } from '@seti/shared'
+import { COMMAND_PROMPT } from './fake-permission.js'
+import { apiData, expect, unique } from './fixtures.js'
+
+/** The stack of request notifications. */
+export const notices = (page: Page): Locator => page.getByRole('region', { name: 'Request notifications' })
+
+/** One request notification, by the shared label of what it asks and the agent that asks. */
+export const notice = (page: Page, label: string, agent: string): Locator =>
+  notices(page).getByRole('region', { name: `${label} from ${agent}`, exact: true })
+
+/** A benign command no rule allows, so its agent waits on the user. */
+export const BENIGN_COMMAND = 'pnpm test --filter ui'
+
+/** Starts a fake agent whose Bash call of `command` waits on the user. */
+export async function commandAgent(request: APIRequestContext, name: string, command: string): Promise<Task> {
+  const response = await request.post('/api/tasks', {
+    data: { title: unique(name), prompt: `Please ${COMMAND_PROMPT} ${command}`, sandbox: false },
+  })
+  expect(response.ok(), 'POST /api/tasks').toBe(true)
+  const { id } = ((await response.json()) as Envelope<Task>).data
+  await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).blocked).toMatch(/^Asks to use Bash/)
+  return apiData<Task>(request, `/tasks/${id}`)
+}
+
+/** Whether two boxes share any area. */
+function overlaps(a: { x: number; y: number; width: number; height: number }, b: typeof a): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+/** Expects no notification to cover a visible composer or the status bar. */
+export async function expectClearOfComposers(page: Page): Promise<void> {
+  const cards = await notices(page).locator('[data-notice-key]').all()
+  const covered = [...(await page.locator('[data-composer]').all()), page.getByRole('contentinfo')]
+  for (const card of cards) {
+    const box = await card.boundingBox()
+    expect(box, 'a notification shows').not.toBeNull()
+    for (const other of covered) {
+      const under = (await other.isVisible()) ? await other.boundingBox() : null
+      if (box !== null && under !== null) {
+        expect(overlaps(box, under), 'a notification covers a composer or the status bar').toBe(false)
+      }
+    }
+  }
+}

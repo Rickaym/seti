@@ -189,6 +189,7 @@ export const AUDIT_KINDS = [
   'ea.ask_allowed',
   'ea.ask_denied',
   'ea.call_ended',
+  'ea.call_hold',
   'ea.thought',
   'ea.inbox_relays',
   'ea.relay_sent',

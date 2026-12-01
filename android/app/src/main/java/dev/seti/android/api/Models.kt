@@ -76,6 +76,9 @@ internal data class PairResponse(@SerialName("device_id") val deviceId: String)
 
 /** Seti's success body: `{"data": ..., "meta": {...}}`. */
 @Serializable
+internal data class DeviceCall(val live: Boolean)
+
+@Serializable
 internal data class Envelope<T>(val data: T)
 
 @Serializable

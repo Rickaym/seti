@@ -55,7 +55,7 @@ export async function loadAssetsThroughNode(context: BrowserContext, baseURL: st
   await context.route(isAsset, async (route) => route.fulfill({ response: await fetchOnLiveSocket(route) }))
 }
 
-/** Failure toasts only raise failures after this time, so a far future keeps them quiet. */
+/** Failure toasts and request notifications show only what came later; a far future quiets them. */
 function silenceFailureToasts(): void {
   try {
     localStorage.setItem('seti.failures.since', '9999-12-31T00:00:00.000Z')
@@ -71,7 +71,7 @@ interface Fixtures {
   allowedConsoleErrors: RegExp[]
   /** CSP violations a test provokes on purpose, such as a sandboxed page reaching for the web. */
   allowedCspViolations: RegExp[]
-  /** Failure toasts stay off unless a spec turns them on, since many specs leave failed agents. */
+  /** Failure toasts and request notifications stay off unless a spec turns them on. */
   failureToasts: boolean
   failOnBrowserErrors: undefined
   leaveFocus: undefined

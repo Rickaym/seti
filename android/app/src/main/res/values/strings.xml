@@ -31,6 +31,10 @@
     <string name="shortcut_pair_short">Pair again</string>
     <string name="shortcut_pair_long">Pair again or switch Seti</string>
 
+    <string name="call_channel">Calls</string>
+    <string name="call_title">Call with the EA</string>
+    <string name="call_hang_up">Hang up</string>
+
     <string name="widget_needs_you">Needs you</string>
     <string name="widget_needs_you_description">Agents waiting for you, why and for how long</string>
     <string name="widget_agents">Agents</string>

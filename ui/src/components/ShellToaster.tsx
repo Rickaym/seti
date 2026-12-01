@@ -1,14 +1,23 @@
 import { Toaster } from '@/components/ui/sonner'
 import { useCoarsePointer } from '@/hooks/useMedia'
 import { useTyping } from '@/hooks/useTypingMode'
+import { useNoticeHeight } from '@/lib/notice-height'
 
 /** Clears the status bar, which on touch screens is a 44px row above the home indicator. */
-const TOUCH_BOTTOM = 'calc(env(safe-area-inset-bottom) + 3.5rem)'
+const touchBottom = (above: number) => `calc(env(safe-area-inset-bottom) + 3.5rem + ${String(above)}px)`
 
-/** Toasts move to the top while a phone keyboard is up, clear of it and of the reply box. */
+/** Clears the desktop status bar. */
+const DESKTOP_BOTTOM = 36
+
+/**
+ * Toasts move to the top while a phone keyboard is up, clear of it and of the reply box, and
+ * otherwise stack above the request notifications.
+ */
 export function ShellToaster() {
   const typing = useTyping()
-  const bottom = useCoarsePointer() ? TOUCH_BOTTOM : 36
+  const notices = useNoticeHeight()
+  const above = notices === 0 ? 0 : notices + 8
+  const bottom = useCoarsePointer() ? touchBottom(above) : DESKTOP_BOTTOM + above
   return (
     <Toaster
       richColors

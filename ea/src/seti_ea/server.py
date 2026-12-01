@@ -398,6 +398,16 @@ def create_app(
             headers={"cache-control": "no-store", "x-accel-buffering": "no"},
         )
 
+    @app.get("/call")
+    async def call_state() -> dict[str, bool]:
+        return {"live": sessions.current is not None}
+
+    @app.delete("/call")
+    async def call_end() -> dict[str, bool]:
+        live = sessions.current is not None
+        await sessions.end()
+        return {"live": False, "ended": live}
+
     @app.patch("/offer")
     async def candidates(request: Request) -> dict[str, str]:
         await sessions.patch(parse_patch(await _json_object(request)))

@@ -36,15 +36,19 @@ cd android
 `bundleRelease` writes the App Bundle for Google Play to
 `app/build/outputs/bundle/release/app-release.aab`. Optional build settings:
 
-| Setting                                    | Effect                                                                    |
-| ------------------------------------------ | ------------------------------------------------------------------------- |
-| `-Pseti.host=seti.example.com`             | Verified app links: that host's `/pair` and `/agent/<id>` open the app.   |
-| `~/.seti/android/signing.properties`       | Release signing: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`. |
-| `SETI_ANDROID_SIGNING=<path>`              | Reads the signing properties from another file.                           |
-| `-Pseti.versionCode`, `-Pseti.versionName` | The version; plain builds use 1 and 0.1.0.                                |
+| Setting                                    | Effect                                                                       |
+| ------------------------------------------ | ---------------------------------------------------------------------------- |
+| `-Pseti.host=seti.example.com`             | Verified app links: that host's `/`, `/pair` and `/agent/<id>` open the app. |
+| `~/.seti/android/signing.properties`       | Release signing: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.    |
+| `SETI_ANDROID_SIGNING=<path>`              | Reads the signing properties from another file.                              |
+| `-Pseti.versionCode`, `-Pseti.versionName` | The version; plain builds use 1 and 0.1.0.                                   |
 
 Without `seti.host` the app claims no links: a tapped Seti link opens in Chrome, and pairing goes
 through the app's scanner or a pasted pairing link. Build with `seti.host` only for your own server.
+An EA call keeps its background microphone in any build: the app holds the call as a foreground
+service and asks Seti whether it is live, which needs neither verified links nor Chrome's
+notifications. Pair again after updating from a build older than this, so the device gets the
+`call` scope.
 
 `storeFile` is relative to the properties file. CI can instead set `SETI_ANDROID_KEYSTORE`,
 `SETI_ANDROID_KEYSTORE_PASSWORD`, `SETI_ANDROID_KEY_ALIAS` and `SETI_ANDROID_KEY_PASSWORD`. Without

@@ -2,25 +2,14 @@ import { NO_CLOSING_LINE } from '@seti/shared'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useAttention } from '@/hooks/useAttention'
-import { useNarrow } from '@/hooks/useMedia'
 import { useFocusReport, useNotifications } from '@/hooks/useNotifications'
 import { useNotifyScope, useWorkspaceReport } from '@/hooks/useNotifyScope'
+import { useShownAgents } from '@/hooks/useShownAgents'
 import { useTasks } from '@/hooks/useTasks'
 import { failuresSince } from '@/lib/failure-toasts'
 import { playSound, soundOn } from '@/lib/notify-sound'
 import { navigate, type Route } from '@/lib/route'
 import { turnEvents, wantedEvents, type Seen } from '@/lib/turn-events'
-import { useActiveLayout, useLayoutAgents } from '@/panels/tasks/agents-layouts'
-
-/** The agents this page shows now: the open one, and the active layout's. */
-function useShownAgents(route: Route): string[] {
-  const panels = useLayoutAgents(useActiveLayout(useNarrow()))
-  if (route.section !== 'agents') {
-    return []
-  }
-  const shown = route.id === null ? panels : [route.id, ...panels]
-  return [...new Set(shown)].toSorted((a, b) => a.localeCompare(b))
-}
 
 /**
  * Whether the page came back after being hidden for the away time, once: what changed since is

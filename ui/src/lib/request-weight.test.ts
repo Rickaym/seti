@@ -1,0 +1,164 @@
+import type { ListedChange, PermissionRequest, Question, RequestedChange } from '@seti/shared'
+import { describe, expect, it } from 'vitest'
+import { noticeAsk, quickAnswers, type RequestNotice } from '@/lib/request-weight'
+
+const call = (over: Partial<PermissionRequest> = {}): RequestNotice => ({
+  kind: 'permission',
+  request: {
+    id: 'p1',
+    task_id: 't1',
+    tool_name: 'Bash',
+    call_id: null,
+    kind: 'tool',
+    summary: 'pnpm test',
+    description: null,
+    input: '{}',
+    reason: 'No rule allows this command',
+    caution: null,
+    suggestions: ['Bash(pnpm test:*)'],
+    editable: false,
+    prs: [],
+    state: 'pending',
+    message: null,
+    edited: [],
+    created_at: '2026-11-30T10:00:00.000Z',
+    decided_at: null,
+    timeout_at: null,
+    timed_out: false,
+    ...over,
+  },
+})
+
+const question = (over: Partial<Question> = {}): Question => ({
+  id: 'q1',
+  group_id: 'g1',
+  task_id: 't1',
+  task_title: 'Pusher',
+  subagent_id: null,
+  tool_use_id: 'toolu_1',
+  position: 0,
+  header: 'Push',
+  prompt: 'Push the fix?',
+  kind: 'yes_no',
+  multi: false,
+  options: [
+    { label: 'Yes', description: null },
+    { label: 'No', description: null },
+  ],
+  secret: null,
+  status: 'open',
+  answer: null,
+  answered_by: null,
+  created_at: '2026-11-30T10:00:00.000Z',
+  settled_at: null,
+  ...over,
+})
+
+const asked = (...questions: Question[]): RequestNotice => ({ kind: 'question', questions })
+
+const change = (requested: RequestedChange, existing: ListedChange['existing'] = null): RequestNotice => ({
+  kind: 'change',
+  request: {
+    id: 'c1',
+    task_id: 't1',
+    task_title: 'Agent',
+    change: requested,
+    reason: 'Needs it',
+    profile_id: 'default',
+    state: 'pending',
+    flags: [],
+    scope: null,
+    existing,
+    created_at: '2026-11-30T10:00:00.000Z',
+    expires_at: '2026-11-30T11:00:00.000Z',
+    answered_at: null,
+    label: 'Allow host',
+    summary: 'api.example.com',
+  },
+})
+
+const KEY: RequestedChange = { kind: 'api_key', env: 'API_KEY', hosts: ['api.example.com'] }
+
+const options = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({ label: `Option ${String(i + 1)}`, description: null }))
+
+describe('quickAnswers', () => {
+  it('lets a plain tool call be allowed once, denied, or always allowed where the card offers it', () => {
+    expect(quickAnswers(call())).toEqual({ weight: 'light', kind: 'permission', always: true })
+    expect(quickAnswers(call({ suggestions: [] }))).toEqual({ weight: 'light', kind: 'permission', always: false })
+    expect(quickAnswers(call({ kind: 'repeat', suggestions: [] }))).toEqual({
+      weight: 'light',
+      kind: 'permission',
+      always: true,
+    })
+  })
+
+  it('sends a push or other outward write the push check found to Open only', () => {
+    expect(quickAnswers(call({ caution: 'outward', suggestions: ['PushTo(acme)'] }))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(call({ caution: 'outward', suggestions: [] }))).toEqual({ weight: 'serious' })
+  })
+
+  it("sends a call a review rule or one of the user's Ask rules holds, or a path outside the agent, to Open only", () => {
+    expect(quickAnswers(call({ kind: 'review', tool_name: 'mcp__slack__send_message' }))).toEqual({
+      weight: 'serious',
+    })
+    expect(quickAnswers(call({ caution: 'folder', tool_name: 'Read' }))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(call({ caution: 'ask_rule', suggestions: [] }))).toEqual({ weight: 'serious' })
+  })
+
+  it('sends plan approvals and permission mode changes to Open only', () => {
+    expect(quickAnswers(call({ tool_name: 'ExitPlanMode', suggestions: [] }))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(call({ tool_name: 'EnterPlanMode', suggestions: [] }))).toEqual({ weight: 'serious' })
+  })
+
+  it('answers a single question with up to three fixed options from its buttons', () => {
+    expect(quickAnswers(asked(question()))).toEqual({ weight: 'light', kind: 'question', options: ['Yes', 'No'] })
+    const three = question({ kind: 'choice', options: options(3) })
+    expect(quickAnswers(asked(three))).toEqual({
+      weight: 'light',
+      kind: 'question',
+      options: ['Option 1', 'Option 2', 'Option 3'],
+    })
+  })
+
+  it('sends free text, many options, several picks, several questions and secrets to Open only', () => {
+    expect(quickAnswers(asked(question({ kind: 'choice', options: [] })))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(asked(question({ kind: 'choice', options: options(4) })))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(asked(question({ kind: 'choice', multi: true, options: options(2) })))).toEqual({
+      weight: 'serious',
+    })
+    expect(quickAnswers(asked(question(), question({ id: 'q2', position: 1 })))).toEqual({ weight: 'serious' })
+    const secret = question({ kind: 'secret', options: [], secret: { name: 'KEY', hosts: [], delivery: 'file' } })
+    expect(quickAnswers(asked(secret))).toEqual({ weight: 'serious' })
+    expect(quickAnswers(asked())).toEqual({ weight: 'serious' })
+  })
+
+  it('sends every access change to Open only', () => {
+    const changes: RequestedChange[] = [
+      { kind: 'allow_host', host: 'api.example.com', port: 443 },
+      { kind: 'mcp_server', server: 'linear' },
+      KEY,
+      { kind: 'command', line: 'restart', description: 'Restarts the agent' },
+    ]
+    for (const requested of changes) {
+      expect(quickAnswers(change(requested))).toEqual({ weight: 'serious' })
+    }
+    expect(quickAnswers(change(KEY, { name: 'Example', hosts: ['api.example.com'], replaceable: true }))).toEqual({
+      weight: 'serious',
+    })
+  })
+})
+
+describe('noticeAsk', () => {
+  it('names each request with the shared ask', () => {
+    expect(noticeAsk(call())).toBe('permission')
+    expect(noticeAsk(asked(question()))).toBe('question')
+    const secret = question({ kind: 'secret', options: [], secret: { name: 'KEY', hosts: [], delivery: 'file' } })
+    expect(noticeAsk(asked(secret))).toBe('secret')
+    expect(noticeAsk(change({ kind: 'mcp_server', server: 'linear' }))).toBe('change')
+    expect(noticeAsk(change(KEY))).toBe('secret')
+    expect(noticeAsk(change(KEY, { name: 'Example', hosts: ['api.example.com'], replaceable: false }))).toBe(
+      'connection',
+    )
+  })
+})

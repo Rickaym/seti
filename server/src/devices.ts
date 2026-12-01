@@ -79,7 +79,7 @@ export async function pairDevice(input: DevicePairInput, at: Date = new Date()):
     name: input.name,
     platform: input.platform,
     public_key: input.public_key,
-    scopes: JSON.stringify(['widget'] satisfies DeviceScope[]),
+    scopes: JSON.stringify(['widget', 'call'] satisfies DeviceScope[]),
     created_at: at.toISOString(),
     last_seen_at: null,
     show_names: true,
