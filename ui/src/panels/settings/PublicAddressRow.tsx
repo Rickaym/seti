@@ -1,11 +1,11 @@
 import type { PublicAddresses, PublicSurface } from '@seti/shared'
 import { Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { toast } from 'sonner'
 import { apiGet, apiPut, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useBusy } from '@/hooks/useBusy'
+import { toast } from '@/lib/toast'
 import { SettingRow } from './layout'
 
 const COPY: Readonly<Record<PublicSurface, { example: string; description: string; what: string }>> = {
