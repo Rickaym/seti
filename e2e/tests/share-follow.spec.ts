@@ -10,6 +10,8 @@ import {
 import { setSharing, shareByApi, stranger } from './support/shares.js'
 import { filesPanel, openViewerFile } from './support/viewer-files.js'
 
+test.use({ failureToasts: true })
+
 test.beforeEach(async ({ request }) => {
   await setSharing(request, true)
 })
@@ -61,7 +63,7 @@ test('a change with a secret is held, noticed, and published only by the user', 
     await expect(page).toHaveURL(/#settings\/sharing$/)
     const row = page.getByTestId('share-row').filter({ hasText: 'docs/status.md' })
     const held = row.getByTestId('share-held')
-    await expect(held).toContainText('looks like it holds secrets on line 3')
+    await expect(held).toContainText('it looks like it holds secrets on line 3')
     await page.screenshot({ path: test.info().outputPath('held-sharing.png') })
     await held.getByRole('button', { name: 'Publish this version' }).click()
     await expect(held).toHaveCount(0)

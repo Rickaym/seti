@@ -11,6 +11,8 @@ import {
 import { setSharing, shareByApi, stranger } from './support/shares.js'
 import { filesPanel, openViewerFile } from './support/viewer-files.js'
 
+test.use({ failureToasts: true })
+
 test.beforeEach(async ({ request }) => {
   await setSharing(request, true)
 })

@@ -116,7 +116,7 @@ describe('a link that follows its file', () => {
     expect(await refreshShare(id)).toBe('held')
     expect(await served(token)).toBe('clean\n')
     const held = (await shareOf(id))?.held
-    expect(held).toMatchObject({ reason: 'leaky.txt looks like it holds secrets on line 2', findings: [{ line: 2 }] })
+    expect(held).toMatchObject({ reason: 'it looks like it holds secrets on line 2', findings: [{ line: 2 }] })
     expect(held?.sha256).toBe(sha256(Buffer.from(`clean\ntoken ${TOKEN}\n`)))
     const audited = await auditEvents.latest('task.share_refresh_held')
     expect(audited).toMatchObject({ actor: 'system', detail: { path: 'leaky.txt', lines: ['2'] } })
@@ -133,25 +133,25 @@ describe('a link that follows its file', () => {
     const big = await share('grows.txt', 'small\n')
     write('grows.txt', Buffer.alloc(10 * 1024 * 1024 + 1))
     expect(await refreshShare(big.id)).toBe('held')
-    expect((await shareOf(big.id))?.held?.reason).toBe('grows.txt is larger than the 10 MB a share holds')
+    expect((await shareOf(big.id))?.held?.reason).toBe('it is larger than the 10 MB a share holds')
 
     const gone = await share('gone.txt', 'here\n')
     fs.rmSync(file('gone.txt'))
     expect(await refreshShare(gone.id)).toBe('held')
-    expect((await shareOf(gone.id))?.held).toMatchObject({ reason: 'gone.txt does not exist', sha256: null })
+    expect((await shareOf(gone.id))?.held).toMatchObject({ reason: 'it does not exist', sha256: null })
     expect(await served(gone.token)).toBe('here\n')
 
     const typed = await share('blob', 'plain words\n')
     write('blob', Buffer.from([0, 1, 2, 3, 0, 255, 0, 7]))
     expect(await refreshShare(typed.id)).toBe('held')
-    expect((await shareOf(typed.id))?.held?.reason).toBe('blob is now another type of file')
+    expect((await shareOf(typed.id))?.held?.reason).toBe('it is now another type of file')
 
     const linked = await share('linked.txt', 'mine\n')
     write('target.txt', 'another file\n')
     fs.rmSync(file('linked.txt'))
     fs.symlinkSync(file('target.txt'), file('linked.txt'))
     expect(await refreshShare(linked.id)).toBe('held')
-    expect((await shareOf(linked.id))?.held?.reason).toBe('linked.txt now leads to another file')
+    expect((await shareOf(linked.id))?.held?.reason).toBe('it now leads to another file')
     fs.rmSync(file('linked.txt'))
     fs.symlinkSync(path.join(outside, 'elsewhere.txt'), file('linked.txt'))
     expect(await refreshShare(linked.id)).toBe('held')
@@ -211,7 +211,7 @@ describe('Publish this version', () => {
     expect(await detailOf(res)).toBe('race.txt changed again since you looked; review it now')
     expect(await served(token)).toBe('plain\n')
     expect((await shareOf(id))?.held).toMatchObject({
-      reason: 'race.txt looks like it holds secrets on line 3',
+      reason: 'it looks like it holds secrets on line 3',
       sha256: sha256(Buffer.from(`other\nmore\n${OTHER_TOKEN}\n`)),
     })
   })

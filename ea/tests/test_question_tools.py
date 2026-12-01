@@ -163,7 +163,7 @@ async def test_search_seti_lists_every_request_and_says_which_only_the_user_answ
         {
             "task_title": "Writer",
             "path": "report.md",
-            "held": {"reason": "report.md looks like it holds secrets on line 4"},
+            "held": {"reason": "it looks like it holds secrets on line 4"},
         }
     ]
     result = await tools.call("search_seti", {"in": "requests"})
@@ -184,7 +184,7 @@ async def test_search_seti_lists_every_request_and_says_which_only_the_user_answ
     assert lines[10].startswith("1 shared file changed and Seti held the change back; each link keeps")
     assert lines[11] == (
         '- <data from="the agent">report.md</data> of Writer: '
-        '<data from="the agent">report.md looks like it holds secrets on line 4</data>'
+        '<data from="the agent">it looks like it holds secrets on line 4</data>'
     )
     assert result.summary == "5 requests waiting"
 

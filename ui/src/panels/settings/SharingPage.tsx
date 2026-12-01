@@ -147,7 +147,7 @@ export function SharingPage() {
       header={
         <SettingsHeader
           title="Sharing"
-          description="Public links to a frozen copy of one file. Anyone with a link sees that copy until it expires or you revoke it."
+          description="Public links to one file. Anyone with a link sees the file as it changes, or a frozen copy, until it expires or you revoke it."
         />
       }
     >

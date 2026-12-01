@@ -32,7 +32,12 @@ function changeProblem(row: ShareListRow, snapshot: Snapshot): string | null {
   return null
 }
 
-async function holdBack(row: ShareListRow, held: Omit<ShareHeld, 'at'>): Promise<RefreshOutcome> {
+/** The reason as a clause about the file, since every place that shows it names the file first. */
+const aboutIt = (row: ShareListRow, reason: string) =>
+  reason.startsWith(`${row.path} `) ? `it ${reason.slice(row.path.length + 1)}` : reason
+
+async function holdBack(row: ShareListRow, found: Omit<ShareHeld, 'at'>): Promise<RefreshOutcome> {
+  const held = { ...found, reason: aboutIt(row, found.reason) }
   if (row.held_reason === held.reason && row.held_sha256 === held.sha256) {
     return 'unchanged'
   }
