@@ -184,6 +184,8 @@ describe('a call Seti says in plain words', () => {
     note: quick ? 'CI passing' : 'CI failing',
     warn: !quick,
     quick,
+    message: null,
+    sends: false,
   })
 
   it('gets Yes and No when quick, even when it writes outside the organisations', () => {
@@ -206,5 +208,34 @@ describe('a call Seti says in plain words', () => {
     expect(quickAnswers(call({ plain: merge(true), caution: 'ask_rule' }))).toEqual({ weight: 'serious' })
     expect(quickAnswers(call({ plain: merge(true), caution: 'folder' }))).toEqual({ weight: 'serious' })
     expect(quickAnswers(call({ plain: merge(true), kind: 'review' }))).toEqual({ weight: 'serious' })
+  })
+})
+
+describe('a send or read Seti says in plain words', () => {
+  const words = (quick: boolean, sends: boolean) => ({
+    actions: [{ text: sends ? 'Send to #deploys' : 'Read your WhatsApp chat list', title: null, quoted: false }],
+    note: null,
+    warn: false,
+    quick,
+    message: sends ? 'Deploy done' : null,
+    sends,
+  })
+  const tool = 'mcp__plugin_slack_slack__slack_send_message'
+
+  it('a read gets Yes and No', () => {
+    expect(quickAnswers(call({ tool_name: 'mcp__whatsapp__list_chats', plain: words(true, false) }))).toMatchObject({
+      weight: 'light',
+    })
+  })
+
+  it('a send Seti found quick gets answers unless a review rule holds it', () => {
+    expect(quickAnswers(call({ tool_name: tool, plain: words(true, true) }))).toMatchObject({ weight: 'light' })
+    expect(quickAnswers(call({ tool_name: tool, plain: words(true, true), kind: 'review' }))).toEqual({
+      weight: 'serious',
+    })
+  })
+
+  it('a broadcast, an attachment or an unknown name gets only Open', () => {
+    expect(quickAnswers(call({ tool_name: tool, plain: words(false, true) }))).toEqual({ weight: 'serious' })
   })
 })

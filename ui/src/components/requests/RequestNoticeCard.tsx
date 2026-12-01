@@ -1,4 +1,4 @@
-import { plainLine, REQUEST_ASK_LABELS, type RequestAsk, type RequestPlain } from '@seti/shared'
+import { plainLine, REQUEST_ASK_LABELS, type PermissionRequest, type RequestAsk, type RequestPlain } from '@seti/shared'
 import {
   ChevronDown,
   ChevronUp,
@@ -20,7 +20,7 @@ import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notic
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { cn } from '@/lib/utils'
 import { NoticeActions, type Settled } from './NoticeActions'
-import { PlainWords } from './PlainWords'
+import { PlainMessage, PlainWords } from './PlainWords'
 
 const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
   secret: KeyRound,
@@ -100,8 +100,8 @@ function WrittenText({ id, agent, full, onOpen }: TextProps) {
   )
 }
 
-/** The request in Seti's plain words, with the command as written under Command. */
-function PlainText({ id, agent, full, onOpen, plain }: TextProps & { plain: RequestPlain }) {
+/** The request in Seti's plain words, with the call as written under Command or Details. */
+function PlainText({ id, agent, full, onOpen, plain, raw }: TextProps & { plain: RequestPlain; raw: Raw }) {
   const [shown, setShown] = useState(false)
   const said = plain.actions.map(plainLine).join('; ')
   return (
@@ -113,24 +113,47 @@ function PlainText({ id, agent, full, onOpen, plain }: TextProps & { plain: Requ
         className="text-left text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onOpen}
       >
-        <PlainWords plain={plain} />
+        <PlainWords plain={plain} bare />
       </button>
+      {plain.message !== null && <PlainMessage text={plain.message} clamp />}
       <Button
         size="xs"
         variant="ghost"
         className="-ml-2 w-fit text-muted-foreground"
         aria-expanded={shown}
-        title="The command as the agent wrote it"
+        title={raw.hint}
         onClick={() => {
           setShown((was) => !was)
         }}
       >
         {shown ? <ChevronUp /> : <ChevronDown />}
-        Command
+        {raw.label}
       </Button>
-      {shown && <code className="bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap">{full}</code>}
+      {shown && (
+        <code className="max-h-48 overflow-auto bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap">
+          {raw.text ?? full}
+        </code>
+      )}
     </>
   )
+}
+
+/** What the Command or Details toggle reveals: a shell line as written, or a tool and its input. */
+interface Raw {
+  label: string
+  hint: string
+  text: string | null
+}
+
+function rawOf(request: PermissionRequest): Raw {
+  if (request.tool_name.startsWith('mcp__')) {
+    return {
+      label: 'Details',
+      hint: 'The tool and its arguments as the agent sent them',
+      text: `${request.tool_name}\n${request.input}`,
+    }
+  }
+  return { label: 'Command', hint: 'The command as the agent wrote it', text: null }
 }
 
 /** One request as a calm notification: who asks, what, when, and the buttons its weight allows. */
@@ -153,7 +176,11 @@ export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, on
       dismissHint="Dismiss; the request still waits"
       onDismiss={onDismiss}
     >
-      {plain === null ? <WrittenText {...text} /> : <PlainText {...text} plain={plain} />}
+      {plain === null || item.notice.kind !== 'permission' ? (
+        <WrittenText {...text} />
+      ) : (
+        <PlainText {...text} plain={plain} raw={rawOf(item.notice.request)} />
+      )}
       {settled !== null && <Outcome settled={settled} />}
       {!done && (
         <NoticeActions

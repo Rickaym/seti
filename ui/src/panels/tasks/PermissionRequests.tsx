@@ -1,6 +1,7 @@
 import {
   answerWords,
   DEFAULT_RUNTIME,
+  plainLine,
   type AnswerPermissionInput,
   type PermissionDecision,
   type PermissionRequest,
@@ -46,18 +47,24 @@ function titleOf(request: PermissionRequest): string {
   if (isPlan(request)) {
     return 'Approve the plan?'
   }
+  const first = request.plain?.actions[0]
+  if (first !== undefined) {
+    return plainLine(first)
+  }
   return request.kind === 'review' ? `Review ${toolLabel(request.tool_name)}` : `Allow ${toolLabel(request.tool_name)}?`
 }
 
 function Details({ request }: { request: PermissionRequest }) {
   const plan = isPlan(request) ? planText(request) : null
+  const worded = request.plain !== null && request.tool_name.startsWith('mcp__')
+  const label = worded ? 'Details' : 'Full input'
   return (
     <details open={plan !== null}>
       <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
-        {plan === null ? 'Full input' : 'Plan'}
+        {plan === null ? label : 'Plan'}
       </summary>
       <pre className="mt-1 max-h-60 overflow-auto bg-muted p-2 font-mono text-2xs break-all whitespace-pre-wrap text-muted-foreground">
-        {plan ?? request.input}
+        {plan ?? (worded ? `${request.tool_name}\n${request.input}` : request.input)}
       </pre>
     </details>
   )
@@ -65,9 +72,9 @@ function Details({ request }: { request: PermissionRequest }) {
 
 const COMMAND = 'bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap'
 
-/** The command as written, under Command when Seti says it in plain words above. */
+/** The command as written, under Command when Seti words it above; a worded tool call has Details. */
 function Command({ request }: { request: PermissionRequest }) {
-  if (request.summary === '') {
+  if (request.summary === '' || (request.plain !== null && request.tool_name.startsWith('mcp__'))) {
     return null
   }
   if (request.plain === null) {
@@ -90,7 +97,9 @@ function CallLines({ request }: { request: PermissionRequest }) {
   }
   return (
     <>
-      {request.plain !== null && <PlainWords plain={request.plain} className="text-sm" />}
+      {request.plain !== null && (
+        <PlainWords plain={{ ...request.plain, actions: request.plain.actions.slice(1) }} className="text-sm" />
+      )}
       {request.description !== null && (
         <Hint text={request.description}>
           <p className="line-clamp-2 break-words text-foreground">{request.description}</p>
@@ -185,7 +194,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const plain = usePlainAnswers(request.task_id)
   const scopeId = useId()
   const fields = useCallFields(request)
-  const [editing, setEditing] = useState(request.editable && request.kind === 'review')
+  const [editing, setEditing] = useState(request.editable && request.kind === 'review' && request.plain === null)
   const edited = Object.keys(fields.changed)
   const plan = isPlan(request)
   const rules = request.suggestions.length > 0

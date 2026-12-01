@@ -10,6 +10,7 @@ import { INPUT_CHARS, isEditable } from './permission-edits.js'
 import { callHash, takeGrant } from './permission-grants.js'
 import { alwaysRules } from './permission-policy.js'
 import { ASK_TOOL, askQuestions } from './questions.js'
+import { plainCall } from './request-plain-call.js'
 import { plainWords, refreshPlain, writesUnsaid } from './request-plain.js'
 import { addRequestPrs, shellCommand, type PrSource } from './request-prs.js'
 import { describe, reasonOf, summarize } from './request-text.js'
@@ -231,8 +232,9 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
 
 /** The call in plain words, and its caution: a code-host write without them asks for care too. */
 async function wordsOf(taskId: string, ask: Ask) {
-  const plain = await plainWords(taskId, shellOf(ask))
-  const unsaid = plain === null && writesUnsaid(shellOf(ask))
+  const shell = shellOf(ask)
+  const plain = shell === undefined ? await plainCall(taskId, ask.tool, ask.input) : await plainWords(taskId, shell)
+  const unsaid = plain === null && writesUnsaid(shell)
   return { plain, caution: ask.caution ?? (unsaid ? 'write' : null) }
 }
 
