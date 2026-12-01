@@ -116,8 +116,11 @@ export function NoticeStackView({ route, narrow, anchor, onHeight }: ViewProps) 
               notice={entry.notice}
               layout={layout}
               onAct={(action) => {
-                settleToast(entry.key)
                 action.onClick()
+                // Outside-click checks of open popovers run after this; the button must still be there.
+                window.setTimeout(() => {
+                  settleToast(entry.key)
+                }, 0)
               }}
               onDismiss={() => {
                 dismiss(entry.key)
