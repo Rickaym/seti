@@ -1870,6 +1870,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   off and `X-DNS-Prefetch-Control: off`. Known limit: browsers let a script reach the internet
   through WebRTC, so a rendered page can send what it holds and what a visitor types to a host it
   names; rendering promises isolation from Seti, not the absence of network.
+- PUB-11: The user MAY give share links and webhooks each a public address of its own, a bare
+  https origin on a public hostname other than Seti's; the EA and agents cannot set one, and each
+  change is audited with the origin alone. A request whose `Host` is such an address is served
+  only if it is a `GET` or `HEAD` of a share path (share address) or a `POST` to exactly
+  `/hooks/<id>` (webhook address); everything else gets a bare 404 with no client shell, sign-in,
+  redirect or cookie, and no cookie is read. Links Seti makes and the webhook URLs it shows use
+  the address when set; Seti's own host keeps serving both. A share page names its card, images
+  and frame on the host it was asked for.
 
 ## 19. Client contract
 

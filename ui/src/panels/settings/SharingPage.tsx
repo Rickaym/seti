@@ -10,6 +10,7 @@ import { useBusy } from '@/hooks/useBusy'
 import { useNow } from '@/hooks/useNow'
 import { unfurlerNames } from '@/lib/share-views'
 import { durationLabel } from '@/lib/time'
+import { PublicAddressRow } from './PublicAddressRow'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from './layout'
 
 const ROW = 'flex items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0 max-md:flex-wrap'
@@ -154,6 +155,7 @@ export function SharingPage() {
                 onCheckedChange={(enabled) => void toggle(enabled)}
               />
             </SettingRow>
+            <PublicAddressRow surface="share" />
           </SettingsCard>
           <SharesCard list={list} onChange={load} />
         </div>

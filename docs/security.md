@@ -119,6 +119,12 @@ static `/pair` page and `/.well-known/assetlinks.json`; `POST /hooks/<id>`; and 
 `/code`. The app's own page and static files need no API credential; on a public hostname they
 sit behind Access when Access is set up.
 
+A public address for share links or webhooks (Settings, Sharing and Channels) is a hostname that
+answers only that surface: the share paths above with `GET` or `HEAD`, or `POST /hooks/<id>`, and
+a bare 404 for every other path and method, with no app shell, sign-in, redirect or cookie. Only
+you set one; the EA and agents are refused, and each change is audited with the origin alone.
+The decision is made in one place, `server/src/public-surface.ts`.
+
 ## The settings document
 
 `GET /api/settings-doc` gives every stored setting as one JSON document. A secret appears only as
@@ -254,7 +260,8 @@ What a rendered page can still do:
 
 What a reverse proxy in front must keep: the `Content-Security-Policy`, `Permissions-Policy` and
 `X-Frame-Options` headers of `/share/` responses as Seti sends them, the visitor's
-`Sec-Fetch-Dest` request header, and the original `Host`. Removing `Sec-Fetch-Dest` or rewriting
+`Sec-Fetch-Dest` request header, and the original `Host`. The frame's isolation comes from its
+sandbox, not from a hostname of its own, so it holds the same on a share address. Removing `Sec-Fetch-Dest` or rewriting
 `Host` only stops HTML pages from rendering; removing `Content-Security-Policy` would let a
 rendered page reach the network and navigate its frame away.
 

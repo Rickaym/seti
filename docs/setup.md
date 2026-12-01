@@ -211,7 +211,8 @@ systemctl --user enable --now cloudflared.service
 ```
 
 Seti refuses to start with half the Access settings, and it refuses requests that come through
-Cloudflare on any other hostname. Then sign in through Access, open Settings, Sign-in, add a
+Cloudflare on any other hostname but a public address
+([Separate public hostnames](#separate-public-hostnames)). Then sign in through Access, open Settings, Sign-in, add a
 passkey and turn on Require passkey: from then on the public hostname needs a passkey session as
 well.
 
@@ -229,6 +230,27 @@ renders it as a page by default, its scripts running in the visitor's browser in
 from Seti; the page can still reach the internet, and Render in the share dialog turns this off
 ([security](security.md#html-share-links)). The proxy must pass Seti's `Content-Security-Policy`
 header and the visitor's `Sec-Fetch-Dest` header unchanged.
+
+### Separate public hostnames
+
+Share links and webhooks can each have a hostname of their own, for a Seti whose own hostname is
+private, such as one reachable only on a VPN:
+
+1. In the tunnel (or proxy), add a public hostname per surface, such as `share.example.com` and
+   `hooks.example.com`, with the service `http://127.0.0.1:3006`. Leave the HTTP Host Header
+   empty, so Seti sees the hostname the visitor used. A path rule, `share/*` or `hooks/*`, keeps
+   the rest at the edge.
+2. Put no Access application in front of these hostnames, and skip Bot Fight Mode or WAF
+   challenges for them.
+3. Type each address in Seti: Settings, Sharing, Public address for share links, and Settings,
+   Channels, Webhook address for webhooks, such as `https://share.example.com`.
+
+On these hostnames Seti answers only a share's public paths, or only `POST /hooks/<id>`, and a
+bare 404 for everything else: no app, no sign-in and no cookie. New links and each webhook's URL
+use the address; links made before keep their old hostname and still open there, and the same
+link with the hostname swapped opens on the new one. A tunnel entry that rewrites the Host header
+to Seti's own hostname still works for webhooks, but not for share links, whose pages name their
+images and frame on the hostname Seti sees.
 
 The phone app cannot pass Access, so with the app in use add Bypass applications the same way for
 `api/devices/pair`, `api/widget/` and `.well-known/assetlinks.json`; Seti still refuses them
