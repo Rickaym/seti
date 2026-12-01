@@ -2058,6 +2058,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   has (KIT-4): its folder is probed with them as further directories, and a list probed with other
   folders MUST be probed again on the next request, so adding or removing a folder changes its list
   without a restart.
+- CMD-7: A list MUST record a fingerprint of everything it depends on besides the session: the
+  plugins and further folders it was probed with, and the names and change times of the skills and
+  commands of the user's own folder (KIT-2), the agent's folders and its plugins, and of the
+  settings files that add commands or tool servers. A request whose fingerprint differs MUST get
+  the old list at once, marked not fresh, and a new probe behind it, so a skill or command added
+  anywhere an agent loads it is listed without waiting for the list to age.
 
 ## 20. Conformance
 
