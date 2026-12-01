@@ -4,6 +4,7 @@ import { expect, test, toasts, unique } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { transcript } from './support/restart.js'
+import { tapOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -17,7 +18,7 @@ test('continuing on another runtime fits a phone, from the cog to the transcript
   const box = await picker.boundingBox()
   expect(box?.height ?? 0, 'a 44 px touch target').toBeGreaterThanOrEqual(44)
   await expectFitsPhone(page, 'agent settings with Continue on')
-  await picker.selectOption({ label: 'Default' })
+  await tapOption(picker, 'Default')
   const dialog = page.getByRole('dialog', { name: 'Continue on Claude Code' })
   await expect(dialog).toContainText('The conversation stays here.')
   await expectFitsPhone(page, 'continue on confirmation')

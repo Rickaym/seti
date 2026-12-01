@@ -2,6 +2,7 @@ import { DREAM_MODELS, type DreamModel, type DreamNight, type DreamSettings } fr
 import { Moon, Save, Trash2 } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { apiGet, apiPut, errorText } from '@/api'
+import { ModelSelect } from '@/components/ModelSelect'
 import { ToggleButton } from '@/components/ToggleButton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -172,19 +173,16 @@ function DreamingForm({ initial, night }: { initial: DreamSettings; night: Dream
         </datalist>
       </Field>
       <Field label="Model">
-        <NativeSelect
-          aria-label="Model"
+        <ModelSelect
+          label="Model"
+          hint="The model a dream runs on"
           value={form.model}
-          onChange={(e) => {
-            set({ model: e.target.value as DreamModel })
+          lead={DREAM_MODELS.map((model) => ({ value: model, label: MODEL_NAMES[model] }))}
+          size="default"
+          onChange={(value) => {
+            set({ model: DREAM_MODELS.find((model) => model === value) ?? form.model })
           }}
-        >
-          {DREAM_MODELS.map((model) => (
-            <NativeSelectOption key={model} value={model}>
-              {MODEL_NAMES[model]}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+        />
       </Field>
       <Field label="Budget">
         <Input

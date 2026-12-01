@@ -3,6 +3,7 @@ import { SESSION_PROMPT } from './support/fake-claude.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { tapOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -11,9 +12,10 @@ test('a phone picks a Claude model for a new agent and the agent starts on it', 
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'New agent' }).tap()
   const model = main.getByRole('combobox', { name: 'Model' })
-  await expect(model).toHaveValue('claude:')
+  await expect(model).toHaveText('Default')
   await expectTouchTarget(model, 'model select')
-  await model.selectOption('claude:sonnet')
+  await tapOption(model, 'Sonnet')
+  await expect(model).toHaveText('Sonnet')
   await expectFitsPhone(page, 'start page with a Claude model picked')
 
   await main.getByLabel('Message').fill(`Please, ${SESSION_PROMPT}?`)

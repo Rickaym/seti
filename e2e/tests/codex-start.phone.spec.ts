@@ -1,6 +1,7 @@
 import { codexOff, codexReady } from './support/codex.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
+import { closeList, groupNames, listOf, tapOption } from './support/select.js'
 
 test('a phone picks a Codex model for a new agent with touch-sized selects', async ({ page, request }) => {
   await codexOff(request)
@@ -9,16 +10,21 @@ test('a phone picks a Codex model for a new agent with touch-sized selects', asy
     const main = page.getByRole('main')
     await main.getByRole('button', { name: 'New agent' }).tap()
     await expect(main.getByLabel('Message')).toBeVisible()
-    await expect(main.getByRole('combobox', { name: 'Model' }).locator('optgroup')).toHaveCount(1)
+    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default')
+    await main.getByRole('combobox', { name: 'Model' }).tap()
+    await expect(listOf(page)).toBeVisible()
+    expect(await groupNames(listOf(page))).toEqual(['Claude Code'])
+    await closeList(page)
 
     await codexReady(request)
     await page.reload()
     const model = main.getByRole('combobox', { name: 'Model' })
-    await expect(model).toHaveValue('claude:')
+    await expect(model).toHaveText('Default')
     await expectTouchTarget(model, 'model select')
     await expectFitsPhone(page, 'start page with the model selector')
 
-    await model.selectOption({ label: 'gpt-5.5' })
+    await tapOption(model, 'gpt-5.5')
+    await expect(model).toHaveText('gpt-5.5')
     const effort = main.getByRole('combobox', { name: 'Effort' })
     await expectTouchTarget(effort, 'effort select')
     await expect(main.getByRole('button', { name: 'Sandbox', exact: true })).toHaveCount(0)

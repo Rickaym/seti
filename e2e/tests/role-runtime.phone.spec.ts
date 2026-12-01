@@ -2,6 +2,7 @@ import type { ContextPack } from '@seti/shared'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { newRole, openRole, removePacks, roleNow } from './support/roles.js'
+import { tapOption } from './support/select.js'
 
 const made: ContextPack[] = []
 
@@ -15,6 +16,6 @@ test("a role's model picker fits a phone and is big enough to tap", async ({ pag
   const picker = await openRole(page, role.name)
   await expectFitsPhone(page, 'role with its model picker')
   expect((await picker.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-  await picker.selectOption({ label: 'Haiku' })
+  await tapOption(picker, 'Haiku')
   await expect.poll(async () => (await roleNow(request, role.id)).model).toBe('haiku')
 })

@@ -1,10 +1,12 @@
 import { CODEX_EFFORTS, CODEX_MODELS, type CodexSettingsInput, type CodexStatus } from '@seti/shared'
-import { ChevronRight, Save } from 'lucide-react'
+import { ChevronRight, Gauge, Save } from 'lucide-react'
 import { useState } from 'react'
+import { ModelSelect, TOUCH_OPTION } from '@/components/ModelSelect'
+import { RuntimeIcon } from '@/components/RuntimeIcon'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
 import { useOfferedModels } from '@/hooks/useModelProof'
 import { SettingRow } from './layout'
@@ -15,7 +17,7 @@ export interface CodexRowProps {
   put: (body: CodexSettingsInput) => Promise<void>
 }
 
-const DEFAULT = ''
+const DEFAULT = 'default'
 
 /** The listed value the select chose, or null for the default. */
 const pick = <T extends string>(list: readonly T[], value: string): T | null =>
@@ -64,33 +66,37 @@ function DefaultsRow({ status, busy, put }: CodexRowProps) {
       stack
       description={`The model and effort a new Codex agent starts with unless it picks its own. Cost is an estimate from prices as of ${status.pricesAsOf}.`}
     >
-      <div className="flex items-center gap-2">
-        <NativeSelect
-          aria-label="Default model"
+      <div className="flex flex-wrap items-center gap-2">
+        <ModelSelect
+          label="Default model"
+          hint="The model a new Codex agent starts with"
+          icon={<RuntimeIcon runtime="codex" className="size-3.5" />}
           value={model ?? DEFAULT}
+          lead={[{ value: DEFAULT, label: 'Default model' }, ...offered.map((id) => ({ value: id, label: id }))]}
           disabled={busy}
-          onChange={(e) => void put({ default_model: pick(CODEX_MODELS, e.target.value) })}
-        >
-          <NativeSelectOption value={DEFAULT}>Default model</NativeSelectOption>
-          {offered.map((id) => (
-            <NativeSelectOption key={id} value={id}>
-              {id}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <NativeSelect
-          aria-label="Default effort"
+          size="default"
+          onChange={(value) => void put({ default_model: pick(CODEX_MODELS, value) })}
+        />
+        <Select
           value={effort ?? DEFAULT}
           disabled={busy}
-          onChange={(e) => void put({ default_effort: pick(CODEX_EFFORTS, e.target.value) })}
+          onValueChange={(value) => void put({ default_effort: pick(CODEX_EFFORTS, value) })}
         >
-          <NativeSelectOption value={DEFAULT}>Default effort</NativeSelectOption>
-          {CODEX_EFFORTS.map((id) => (
-            <NativeSelectOption key={id} value={id}>
-              {id}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          <SelectTrigger aria-label="Default effort" className="pointer-coarse:h-11">
+            <Gauge aria-hidden className="size-3.5 text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            <SelectItem value={DEFAULT} className={TOUCH_OPTION}>
+              Default effort
+            </SelectItem>
+            {CODEX_EFFORTS.map((id) => (
+              <SelectItem key={id} value={id} className={TOUCH_OPTION}>
+                {id}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
     </SettingRow>
   )
