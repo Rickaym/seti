@@ -12,6 +12,7 @@ const NO_SETTINGS: Record<string, string> = {
   skills: "Claude Code's skill files, read by the probe",
   tools: 'scripts agents proposed and the user published, not settings',
   audit: 'a log, not settings',
+  usage: 'counts of what agents used, not settings',
   json: 'this view of the document itself',
   mods: 'each mod is its own section under mods',
 }

@@ -312,7 +312,7 @@ export function App() {
         </main>
         <TeamChatPanel overlay={chatOverLayout} />
       </div>
-      <NoticeStack route={route} narrow={narrow} />
+      <NoticeStack route={route} narrow={narrow} main={main} />
       <StatusBar />
       <CommandPalette route={route} />
       <WorkspaceCommands />
