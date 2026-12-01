@@ -79,6 +79,15 @@ not applicable with the reason, the date and the runtime's version.
 The private Seti offers every model it knows, proven or not, since its run is what proves one.
 Only a development or test server takes that, and only from `pnpm prove`.
 
+## Scenarios
+
+A scenario proves a flow across runtimes rather than one model, so its result never decides which
+models Seti offers. `pnpm prove --runtime <a>,<b> --scenario workers --pair <a>:<model>,<b>:<model>`
+runs `workers` each way: a lead at Seti control Workers starts a worker on the other side with a
+tiny task and waits for it in the call, waits on the worker's next turn with `await_agent`, sends
+it a direct message, and archives it when the user asks. Each run is recorded in
+`shared/src/runtimes/proof-scenarios.json` with its outcome, reason and cost.
+
 ## Tests
 
 The unit tests and the end-to-end suite run scripted runtimes, so they read a proof file of their
