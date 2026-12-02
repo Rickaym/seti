@@ -26,7 +26,7 @@ const switches = async (channel: WebhookChannelInfo, change: object) =>
 describe('Slack message events at the webhook', () => {
   it('with replies on and no filter, pass mentions either way and hold other messages', async () => {
     const channel = await slackWebhook('Slack mentions')
-    expect(channel.threads).toEqual({ replies: false, dms: false, message_seen_at: null })
+    expect(channel.threads).toEqual({ service: 'slack', replies: false, dms: false, message_seen_at: null })
     await switches(channel, { replies: true })
     const owned = (fields: Record<string, unknown>) => ({ ...OWNER, ...message({ channel: 'C0PROJ1234', ...fields }) })
     const ignored = await deliver(channel, owned({ ts: '1700000001.000100' }))

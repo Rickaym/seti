@@ -51,3 +51,6 @@ ALTER TABLE channel ADD COLUMN thread_replies BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE channel ADD COLUMN thread_dms BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE channel ADD COLUMN message_seen_at TEXT;
 `
+
+/** The service a webhook of a sender with no thread source of its own carries, once seen. */
+export const CHANNEL_THREAD_SERVICE = `ALTER TABLE channel ADD COLUMN thread_service TEXT;`

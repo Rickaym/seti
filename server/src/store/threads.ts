@@ -8,7 +8,8 @@ export interface SentMessage {
   space: string
   container: string
   thread: string
-  message: string
+  /** The message's id; null where the service answers none, as WhatsApp's bridge does. */
+  message: string | null
   url: string | null
 }
 
@@ -34,11 +35,13 @@ export const threadFollows = {
   /** Records the agent's message and follows its thread, afresh if it had stopped. */
   recordSend: async (taskId: string, sent: SentMessage, at: string): Promise<Recorded> => {
     const before = await follow(taskId, sent)
-    await sql`INSERT INTO thread_send (service, container, message, task_id, sent_at)
-      VALUES (${sent.service}, ${sent.container}, ${sent.message}, ${taskId}, ${at}) ON CONFLICT DO NOTHING`
+    if (sent.message !== null) {
+      await sql`INSERT INTO thread_send (service, container, message, task_id, sent_at)
+        VALUES (${sent.service}, ${sent.container}, ${sent.message}, ${taskId}, ${at}) ON CONFLICT DO NOTHING`
+    }
     const [row] = await sql<FollowedThread[]>`INSERT INTO thread_follow
         (task_id, service, space, container, thread, since, url, last_sent_at, last_activity_at, created_at)
-      VALUES (${taskId}, ${sent.service}, ${sent.space}, ${sent.container}, ${sent.thread}, ${sent.message},
+      VALUES (${taskId}, ${sent.service}, ${sent.space}, ${sent.container}, ${sent.thread}, ${sent.message ?? at},
         ${sent.url}, ${at}, ${at}, ${at})
       ON CONFLICT (task_id, service, container, thread) DO UPDATE SET
         space = CASE WHEN thread_follow.space = '' THEN excluded.space ELSE thread_follow.space END,
@@ -53,11 +56,11 @@ export const threadFollows = {
     return { follow: row, started: before?.stopped_at !== null }
   },
 
-  /** Threads live agents follow, and webhooks with thread replies on (THR-8). */
+  /** Slack threads live agents follow, and webhooks with thread replies on (THR-8). */
   reach: async (): Promise<ThreadReach> => {
     const [row] = await sql<ThreadReach[]>`SELECT
         (SELECT count(*)::int FROM thread_follow f JOIN task t ON t.id = f.task_id
-          WHERE f.stopped_at IS NULL AND t.archived_at IS NULL) AS following,
+          WHERE f.stopped_at IS NULL AND t.archived_at IS NULL AND f.service = 'slack') AS following,
         (SELECT count(*)::int FROM channel WHERE thread_replies) AS reading`
     return row ?? { following: 0, reading: 0 }
   },

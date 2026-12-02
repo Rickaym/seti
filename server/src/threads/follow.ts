@@ -1,16 +1,22 @@
 import type { FollowedThread, RuntimeEvent } from '@seti/shared'
 import { audit } from '../audit.js'
 import { now, tasks } from '../db.js'
-import { threadFollows } from '../store/threads.js'
+import { messagingService } from '../mcp-identity.js'
+import { threadFollows, type SentMessage } from '../store/threads.js'
 import { createSlackSendWatcher } from './slack-send.js'
+import { createWhatsappSendWatcher } from './whatsapp-send.js'
 
 /** How many threads one agent follows at once; a new one stops the least recently active. */
 export const THREAD_CAP = 50
 
 const watchSlackSends = createSlackSendWatcher()
+const watchWhatsappSends = createWhatsappSendWatcher()
 
 /** Where a thread is, as the audit log names it, such as `slack C123 thread 1700000000.000100`. */
-const threadPlace = (follow: FollowedThread) => `${follow.service} ${follow.channel} thread ${follow.thread}`
+const threadPlace = (follow: FollowedThread) =>
+  follow.thread === follow.channel
+    ? `${follow.service} chat ${follow.channel}`
+    : `${follow.service} ${follow.channel} thread ${follow.thread}`
 
 const ids = (follow: FollowedThread) => ({
   follow_id: follow.id,
@@ -41,9 +47,20 @@ async function auditCapStop(taskId: string, title: string, follow: FollowedThrea
   })
 }
 
-/** Follows the thread of every Slack message the agent sent in these events (THR-1). */
+/** The WhatsApp sends in these events whose server proves to be the user's WhatsApp bridge. */
+async function whatsappSends(taskId: string, events: readonly RuntimeEvent[]): Promise<SentMessage[]> {
+  const sent: SentMessage[] = []
+  for (const send of watchWhatsappSends(taskId, events)) {
+    if ((await messagingService(send.server)) === 'whatsapp') {
+      sent.push(send.sent)
+    }
+  }
+  return sent
+}
+
+/** Follows the thread of every Slack message and the WhatsApp chat of every send in these events. */
 export async function followSentThreads(taskId: string, events: readonly RuntimeEvent[]): Promise<void> {
-  const sent = watchSlackSends(taskId, events)
+  const sent = [...watchSlackSends(taskId, events), ...(await whatsappSends(taskId, events))]
   if (sent.length === 0) {
     return
   }

@@ -10,8 +10,23 @@ import { useThreadReach } from '@/hooks/useThreadReach'
 import { fullTime, untilLabel } from '@/lib/time'
 import { toast } from '@/lib/toast'
 
-const where = (thread: ListedThread) =>
-  thread.channel_name === null ? `channel ${thread.channel}` : `#${thread.channel_name}`
+const WHATSAPP_PERSON = /^(\d+)@/
+
+/** Where a follow is: a Slack channel by name, or a WhatsApp chat by number. */
+function where(thread: ListedThread): string {
+  if (thread.service === 'whatsapp') {
+    const person = WHATSAPP_PERSON.exec(thread.channel)?.[1]
+    return thread.channel.endsWith('@g.us') || person === undefined ? 'WhatsApp group' : `WhatsApp +${person}`
+  }
+  return thread.channel_name === null ? `channel ${thread.channel}` : `#${thread.channel_name}`
+}
+
+const hintOf = (thread: ListedThread) => {
+  if (thread.service === 'whatsapp') {
+    return `The chat ${thread.channel}`
+  }
+  return thread.channel_name === null ? 'Seti has not seen this channel name yet' : thread.channel
+}
 
 const TICK_MS = 60_000
 
@@ -59,7 +74,7 @@ export function TaskThreads({ taskId }: { taskId: string }) {
           <li key={thread.id} className="flex min-w-0 items-center gap-2">
             <MessageSquareReply className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             <span className="grid min-w-0">
-              <Hint text={thread.channel_name === null ? 'Seti has not seen this channel name yet' : thread.channel}>
+              <Hint text={hintOf(thread)}>
                 <span className="truncate">{where(thread)}</span>
               </Hint>
               <span className="truncate text-xs text-muted-foreground">
@@ -97,7 +112,7 @@ export function TaskThreads({ taskId }: { taskId: string }) {
           </li>
         ))}
       </ul>
-      {reach?.reading === 0 && <RepliesNeedWebhook />}
+      {reach?.reading === 0 && live.some((thread) => thread.service === 'slack') && <RepliesNeedWebhook />}
     </div>
   )
 }

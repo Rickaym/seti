@@ -8,12 +8,47 @@ import { SettingRow } from '../layout'
 
 const MESSAGE_EVENTS = 'message.channels, message.groups, message.im and message.mpim'
 
+/** How each service's switches read; Slack's unless the webhook carries WhatsApp. */
+const WORDS = {
+  slack: {
+    summary:
+      'Replies in Slack threads an agent posted in reach that agent; DM replies also hands it the next messages in a ' +
+      'direct message it wrote in, for 24 hours.',
+    replies: {
+      label: 'Threads',
+      name: 'thread replies',
+      hint: 'Replies in threads agents posted in reach those agents',
+    },
+    dms: {
+      label: 'DMs',
+      name: 'DM replies',
+      hint: 'After an agent writes in a direct message, the next messages there reach it for 24 hours',
+    },
+  },
+  whatsapp: {
+    summary:
+      'After an agent writes in a WhatsApp chat, the next messages there also reach that agent for 24 hours, even ' +
+      'ones your filter keeps out of the inbox; in a group, only replies that quote your messages.',
+    replies: {
+      label: 'Groups',
+      name: 'group replies',
+      hint: 'In a group an agent wrote in, replies quoting your messages reach it for 24 hours',
+    },
+    dms: {
+      label: 'Chats',
+      name: 'chat replies',
+      hint: 'After an agent writes in a direct chat, the next messages there reach it for 24 hours',
+    },
+  },
+}
+
+const wordsOf = (threads: WebhookThreads) => (threads.service === 'whatsapp' ? WORDS.whatsapp : WORDS.slack)
+
 function Summary({ threads }: { threads: WebhookThreads }) {
   return (
     <>
-      Replies in Slack threads an agent posted in reach that agent; DM replies also hands it the next messages in a
-      direct message it wrote in, for 24 hours.
-      {(threads.replies || threads.dms) && threads.message_seen_at === null && (
+      {wordsOf(threads).summary}
+      {threads.service === 'slack' && (threads.replies || threads.dms) && threads.message_seen_at === null && (
         <span className="mt-1 block text-muted-foreground" data-testid="no-message-events">
           No message events yet: subscribe to {MESSAGE_EVENTS} in your Slack app.
         </span>
@@ -22,7 +57,7 @@ function Summary({ threads }: { threads: WebhookThreads }) {
   )
 }
 
-/** A Slack webhook's two switches: thread replies and DM replies, both the user's alone. */
+/** A webhook's reply switches: Slack threads and DMs, or WhatsApp groups and chats; the user's. */
 export function ThreadsRow({ info, onChange }: { info: WebhookChannelInfo; onChange: (next: ChannelInfo) => void }) {
   const [busy, setBusy] = useState(false)
   const { threads } = info
@@ -39,28 +74,29 @@ export function ThreadsRow({ info, onChange }: { info: WebhookChannelInfo; onCha
       setBusy(false)
     }
   }
+  const words = wordsOf(threads)
   return (
     <SettingRow label="Replies" stack description={<Summary threads={threads} />}>
-      <Hint text="Replies in threads agents posted in reach those agents">
+      <Hint text={words.replies.hint}>
         <span className="flex min-h-11 items-center gap-2 text-xs">
           <Switch
-            aria-label={`${info.name} thread replies`}
+            aria-label={`${info.name} ${words.replies.name}`}
             checked={threads.replies}
             disabled={busy}
             onCheckedChange={(replies) => void set({ replies })}
           />
-          Threads
+          {words.replies.label}
         </span>
       </Hint>
-      <Hint text="After an agent writes in a direct message, the next messages there reach it for 24 hours">
+      <Hint text={words.dms.hint}>
         <span className="flex min-h-11 items-center gap-2 text-xs">
           <Switch
-            aria-label={`${info.name} DM replies`}
+            aria-label={`${info.name} ${words.dms.name}`}
             checked={threads.dms}
             disabled={busy}
             onCheckedChange={(dms) => void set({ dms })}
           />
-          DMs
+          {words.dms.label}
         </span>
       </Hint>
     </SettingRow>
