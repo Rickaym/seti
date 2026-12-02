@@ -1,4 +1,11 @@
-import { askQuestionInput, askSecretInput, fileChangeInput, HTTPS_PORT, REQUEST_REASON_MAX } from '@seti/shared'
+import {
+  askQuestionInput,
+  askSecretInput,
+  fileChangeInput,
+  HTTPS_PORT,
+  REQUEST_REASON_MAX,
+  widensKey,
+} from '@seti/shared'
 import { z } from 'zod'
 import { fileChangeRequest, PENDING_MAX, REQUEST_TTL_MS } from '../change-requests.js'
 import { askThroughSeti, QUESTION_TOOL } from '../question-tool.js'
@@ -55,8 +62,14 @@ const requestChange = setiTool({
         return done(filed.text)
       case 'waiting':
         return done('The same request already waits for the user; Seti tells you the answer.')
-      case 'filed':
+      case 'filed': {
+        const { change } = filed.request
+        if (widensKey(change)) {
+          const asked = `Asked the user to let ${change.env} be sent to ${change.hosts.join(', ')}`
+          return { ...done(`${asked}; you will be told.`), request: { id: filed.request.id, change } }
+        }
         return { ...done('Filed; the user sees it in Seti now. Seti tells you the answer.'), request: filed.request }
+      }
     }
   },
 })

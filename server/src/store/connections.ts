@@ -98,6 +98,13 @@ export const connectionRows = {
     sql<{ id: string; name: string }[]>`SELECT p.id, p.name FROM credential_profile p
       JOIN credential_profile_connection pc ON pc.profile_id = p.id
       WHERE pc.connection_id = ${id} ORDER BY (p.id = 'default') DESC, lower(p.name)`,
+  /** How many agents use the connection, through any credential carrying it. */
+  agentCount: async (id: string): Promise<number> => {
+    const [row] = await sql<{ count: number }[]>`SELECT count(*)::int AS count FROM task t
+      JOIN credential_profile_connection pc ON pc.profile_id = t.profile_id
+      WHERE pc.connection_id = ${id} AND t.archived_at IS NULL`
+    return row?.count ?? 0
+  },
   envTaken: async (env: string, except: string | null): Promise<string | null> => {
     const [row] = await sql<{ name: string }[]>`SELECT name FROM connection
       WHERE env = ${env} AND id IS DISTINCT FROM ${except}`

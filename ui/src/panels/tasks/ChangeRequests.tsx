@@ -9,6 +9,7 @@ import {
   type ChangeRequest,
   type ExistingConnection,
   type HostScope,
+  widensKey,
 } from '@seti/shared'
 import {
   Check,
@@ -37,6 +38,7 @@ import { refreshTasks } from '@/hooks/useTasks'
 import { changeCardKey } from '@/lib/request-notices'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { KeyReach } from './KeyReach'
 import { SharedToolProposal } from './SharedToolProposal'
 
 const ACTION = 'pointer-coarse:h-11'
@@ -50,7 +52,12 @@ const KIND_ICONS: Record<ChangeRequest['change']['kind'], LucideIcon> = {
   command: SlidersHorizontal,
 }
 
-const title = (request: ChangeRequest, scope: HostScope) => `${changeTitle(request, scope === 'all')}?`
+function title(request: ChangeRequest, scope: HostScope): string {
+  const { change } = request
+  return widensKey(change)
+    ? `This agent asks to send ${change.env} to ${change.hosts.join(', ')} as well`
+    : `${changeTitle(request, scope === 'all')}?`
+}
 
 type ListChange = Exclude<ChangeRequest['change'], { kind: 'shared_tool' }>
 
@@ -94,6 +101,18 @@ function Diff({
       )}
     </div>
   )
+}
+
+/** What the request changes: a proposed tool's code, a key's wider reach, or the line it adds. */
+function ChangeDetail({ request, scope }: { request: ChangeRequest; scope: HostScope }) {
+  const { change, existing } = request
+  if (change.kind === 'shared_tool') {
+    return <SharedToolProposal change={change} />
+  }
+  if (change.kind === 'api_key' && change.widen === true) {
+    return <KeyReach change={change} existing={existing} />
+  }
+  return <Diff change={change} scope={scope} existing={change.kind === 'api_key' ? existing : null} />
 }
 
 function ScopeChoice({ scope, onChange }: { scope: HostScope; onChange: (scope: HostScope) => void }) {
@@ -219,7 +238,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
 
   const host = request.change.kind === 'allow_host'
   const existing = request.change.kind === 'api_key' ? request.existing : null
-  const keyed = request.change.kind === 'api_key' && (existing === null || replacing)
+  const keyed = request.change.kind === 'api_key' && !widensKey(request.change) && (existing === null || replacing)
   const allow = (): AnswerChangeInput =>
     keyed && key !== '' ? { decision: 'allow', scope, value: key } : { decision: 'allow', scope }
   return (
@@ -235,11 +254,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="font-medium text-foreground">{title(request, scope)}</p>
           <p className="text-muted-foreground">{request.reason}</p>
-          {request.change.kind === 'shared_tool' ? (
-            <SharedToolProposal change={request.change} />
-          ) : (
-            <Diff change={request.change} scope={scope} existing={existing} />
-          )}
+          <ChangeDetail request={request} scope={scope} />
           {request.flags.map((flag) => (
             <p key={flag} className="flex items-center gap-1 text-warning-text">
               <TriangleAlert className="size-3 shrink-0" aria-hidden />

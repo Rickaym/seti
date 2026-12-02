@@ -5,7 +5,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from './access.js'
 import { createApp } from './app.js'
 import { sql, tasks } from './db.js'
-import { hasKey } from './key-requests.js'
+import { keyAsk } from './key-requests.js'
 import { questionsContext } from './questions.js'
 import { endSession, runTurn } from './runner.js'
 import { supplySecret } from './secret-questions.js'
@@ -242,7 +242,7 @@ describe('ask_secret in the sandbox', () => {
     const row = (await connectionRows.list()).find((entry) => entry.env === name)
     expect(row?.hosts).toEqual(['api.example.com'])
     expect(row?.slots.value === undefined ? null : await secret(row.slots.value)).toBe(value)
-    expect(await hasKey(task, { kind: 'api_key', env: name, hosts: ['api.example.com'] })).toBe(true)
+    expect(await keyAsk(task, { kind: 'api_key', env: name, hosts: ['api.example.com'] })).toHaveProperty('already')
     expect(await toolResult(task.id)).toContain(`stored ${name} in Seti's secret store for api.example.com`)
     expect(fs.existsSync(`${process.env.SETI_HOME ?? ''}/workspace/${task.id}/secrets`)).toBe(false)
     expect(await storedText(task.id)).not.toContain(value)

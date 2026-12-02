@@ -61,6 +61,12 @@ function suffixWildcardRefusal(base: string): string | null {
     : null
 }
 
+/** The registrable domain a host or host pattern belongs to, such as example.co.uk. */
+export const siteOf = (host: string): string => {
+  const bare = host.replace(/^\*\./, '')
+  return getDomain(bare, { allowPrivateDomains: true }) ?? bare
+}
+
 /** What makes a requested host broader than one name, for the card to show before Allow. */
 export function hostFlags(host: string): string[] {
   return [
@@ -82,6 +88,17 @@ export const requestHost = z
     }
   })
 
+/** The most hosts one connection request names. */
+const KEY_HOSTS_MAX = 5
+
+/** A host a connection request names: a connection's host that an agent may also ask for. */
+const requestKeyHost = connectionHost.superRefine((host, ctx) => {
+  const refusal = hostRefusal(host)
+  if (refusal !== null) {
+    ctx.addIssue({ code: 'custom', message: refusal })
+  }
+})
+
 /** The change itself, exactly as it would apply; the agent never gives a secret value. */
 export const requestedChange = z.discriminatedUnion('kind', [
   z.object({
@@ -92,7 +109,7 @@ export const requestedChange = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('api_key'),
     env: connectionEnv,
-    hosts: z.array(connectionHost).min(1).max(5),
+    hosts: z.array(requestKeyHost).min(1).max(KEY_HOSTS_MAX),
     /** The value also goes into request bodies, as a login that posts it needs. */
     body: z.boolean().optional(),
   }),
@@ -103,6 +120,11 @@ export const requestedChange = z.discriminatedUnion('kind', [
 ])
 /** A change as the agent asks for it; a shared tool is still a path Seti has not read. */
 export type AskedChange = z.output<typeof requestedChange>
+/**
+ * A connection request as Seti stores it; `widen` when the asker's credential already has the
+ * variable and the hosts are the ones Allow adds to that connection.
+ */
+export type KeyChange = Extract<AskedChange, { kind: 'api_key' }> & { widen?: true }
 /** A Seti command as Seti stores it: the canonical line and Seti's own words for it. */
 export interface CommandChange {
   kind: 'command'
@@ -114,7 +136,11 @@ export interface CommandChange {
  * command the line Seti read and its description.
  */
 export type RequestedChange =
-  Exclude<AskedChange, { kind: 'shared_tool' | 'command' }> | SharedToolChange | CommandChange
+  Exclude<AskedChange, { kind: 'shared_tool' | 'command' | 'api_key' }> | KeyChange | SharedToolChange | CommandChange
+
+/** Whether the request asks to send a key the agent has to more hosts. */
+export const widensKey = (change: RequestedChange): change is KeyChange & { widen: true } =>
+  change.kind === 'api_key' && change.widen === true
 
 export const REQUEST_REASON_MAX = 500
 /** The window of an agent's hourly request rate; a denied ask again for a secret waits it out. */
@@ -134,15 +160,17 @@ export const hostEntry = (change: Extract<RequestedChange, { kind: 'allow_host' 
 /**
  * The connection that already holds the value a connection request names, so Allow lets the agent
  * use it and asks for no value; `replaceable` when it holds one value the user may paste over.
+ * `others` counts the other agents that use it, for a request to send it to more hosts only.
  */
 export interface ExistingConnection {
   name: string
   hosts: string[]
   replaceable: boolean
+  others: number | null
 }
 
-const keyHosts = (change: Extract<RequestedChange, { kind: 'api_key' }>) =>
-  `${change.hosts.join(', ')}${change.body === true ? ', in request bodies too' : ''}`
+const bodiesToo = (change: KeyChange) => (change.body === true ? ', in request bodies too' : '')
+const keyHosts = (change: KeyChange) => `${change.hosts.join(', ')}${bodiesToo(change)}`
 
 /** The change in a few words, for reason lines, notes, the audit log and the EA. */
 export function describeChange(change: RequestedChange, existing: ExistingConnection | null = null): string {
@@ -150,6 +178,9 @@ export function describeChange(change: RequestedChange, existing: ExistingConnec
     case 'allow_host':
       return `access to ${hostEntry(change)}`
     case 'api_key':
+      if (change.widen === true) {
+        return `${change.env} sent to ${change.hosts.join(', ')} as well${bodiesToo(change)}`
+      }
       return existing === null
         ? `a new secret ${change.env} for ${keyHosts(change)}`
         : `use of the existing connection ${existing.name} for ${keyHosts(change)}`
@@ -175,6 +206,9 @@ export function changeTitle(
     case 'allow_host':
       return `Let ${everyAgent ? 'every agent' : 'this agent'} reach ${hostEntry(change)}`
     case 'api_key':
+      if (change.widen === true) {
+        return `Send ${change.env} to ${change.hosts.join(', ')} too${bodiesToo(change)}`
+      }
       return existing === null
         ? `Add the secret ${change.env} for ${keyHosts(change)}`
         : `Let this agent use ${existing.name} for ${keyHosts(change)}`
@@ -263,7 +297,14 @@ export const changeRequestSchema = z.object({
   scope: orDefault<HostScope | null>('scope', z.enum(HOST_SCOPES).nullable(), null),
   existing: orDefault<ExistingConnection | null>(
     'existing',
-    z.object({ name: z.string(), hosts: z.array(z.string()), replaceable: z.boolean() }).nullable(),
+    z
+      .object({
+        name: z.string(),
+        hosts: z.array(z.string()),
+        replaceable: z.boolean(),
+        others: z.number().nullable().default(null),
+      })
+      .nullable(),
     null,
   ),
   created_at: z.string(),
