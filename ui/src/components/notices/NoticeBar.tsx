@@ -42,7 +42,7 @@ function useBarRoom(shown: boolean) {
 /** The longest answer the bar offers in place; longer words wait for the sheet. */
 const ANSWER_MAX = 6
 
-/** A light tool call whose whole ask fits the line, with no message to read first, and its word. */
+/** A light call Seti put in plain words, with no message to read first, and its answer's word. */
 function barAnswer(entry: StackItem): { request: PermissionRequest; agent: string; label: string } | null {
   if (entry.type !== 'request' || entry.item.notice.kind !== 'permission') {
     return null
@@ -50,7 +50,7 @@ function barAnswer(entry: StackItem): { request: PermissionRequest; agent: strin
   const { request } = entry.item.notice
   const answers = quickAnswers(entry.item.notice)
   const label = answerWords(request.plain).allow
-  const quiet = (request.plain?.message ?? null) === null
+  const quiet = request.plain !== null && request.plain.message === null
   return answers.weight === 'light' && quiet && label.length <= ANSWER_MAX
     ? { request, agent: entry.item.agent, label }
     : null
