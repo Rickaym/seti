@@ -6,7 +6,7 @@ import { EA_HEADERS, paths } from './support/env.js'
 import { botClosed, botReceived, botSays, fakeEa } from './support/fake-ea.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
 
-test.use({ permissions: ['microphone'] })
+test.use({ permissions: ['microphone'], ownSeti: 'ea' })
 
 const READY: EaHealth = { ok: true, configured: true, missing: [], model: 'gpt-4.1-mini', turn: true }
 
