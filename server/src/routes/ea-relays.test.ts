@@ -114,16 +114,23 @@ beforeEach(async () => {
 })
 
 const SWITCHES = [
-  { name: 'inbox_relays', path: 'inbox-relays', label: 'Inbox relays', what: 'turn inbox relays on or off' },
+  {
+    name: 'inbox_relays',
+    path: 'inbox-relays',
+    label: 'Inbox relays',
+    on: 'Inbox relays on',
+    what: 'turn inbox relays on or off',
+  },
   {
     name: 'pass_tasks_on',
     path: 'pass-tasks-on',
     label: 'Pass tasks on',
+    on: 'EA passes tasks on without asking',
     what: 'change whether the EA passes tasks on',
   },
 ] as const
 
-describe.each(SWITCHES)('the $label switch', ({ name, path, label, what }) => {
+describe.each(SWITCHES)('the $label switch', ({ name, path, on, what }) => {
   it('starts off, and only the user turns it on or off', async () => {
     await sql`UPDATE ea_settings SET ${sql(name)} = false WHERE id = 1`
     expect((await data<EaSettings>(await send(USER, 'GET', '/settings')))[name]).toBe(false)
@@ -139,7 +146,7 @@ describe.each(SWITCHES)('the $label switch', ({ name, path, label, what }) => {
 
     expect((await data<EaSettings>(await send(USER, 'PUT', `/settings/${path}`, { on: true })))[name]).toBe(true)
     const event = await lastAudit(`ea.${name}`)
-    expect(event?.summary).toBe(`${label} on`)
+    expect(event?.summary).toBe(on)
   })
 })
 

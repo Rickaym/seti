@@ -5,15 +5,13 @@ import {
   type EaLlmMessage,
   type EaNotice,
   type EaSettings,
+  type EaSwitch,
 } from '@seti/shared'
 import { now, sql, transaction, type Db } from '../db.js'
 import { relaysByEntry } from './ea-relays.js'
 import { markReply, type AppendBatch } from './ea-replies.js'
 
 export type HistoryRecord = Omit<EaHistoryEntry, 'message'> & { message: string }
-
-/** The EA settings only the user turns on or off, each audited. */
-export type EaSwitch = 'inbox_relays' | 'pass_tasks_on'
 
 type SettingsRecord = Omit<EaSettings, 'wake_enabled'> & { wake_enabled: number }
 

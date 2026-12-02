@@ -279,6 +279,9 @@ export interface EaSettings extends Omit<EaSettingsInput, 'form_of_address' | 'l
   updated_at: string | null
 }
 
+/** The EA settings only the user turns on or off, each on a route of its own and audited. */
+export type EaSwitch = 'inbox_relays' | 'pass_tasks_on'
+
 export const EA_SETTINGS_DEFAULT: EaSettings = {
   wake_enabled: false,
   wake_phrase: 'Hey Seti',
