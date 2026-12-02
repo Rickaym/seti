@@ -56,10 +56,31 @@ function RowButton({
   )
 }
 
-/** One entry: its title and tags over the command, masked while a secret one is not picked. */
-function Row({ kit, entry, actions }: { kit: ModKit; entry: RunbookEntry; actions: ListActions }) {
-  const named = entry.title === '' ? entry.command.split('\n')[0] : entry.title
+/** The command, or the hidden one under its mask while a secret entry is not picked. */
+function CommandText({ entry, className }: { entry: RunbookEntry; className: string }) {
   const masked = entry.secret ? entry.masked : null
+  if (masked === null) {
+    return <code className={`block ${className}`}>{entry.command}</code>
+  }
+  return (
+    <>
+      <code className={`block group-data-[selected=true]:hidden ${className}`}>{masked}</code>
+      <code className={`hidden group-data-[selected=true]:block ${className}`}>{entry.command}</code>
+    </>
+  )
+}
+
+function Tags({ tags }: { tags: readonly string[] }) {
+  return tags.map((tag) => (
+    <span key={tag} className="shrink-0 rounded-sm bg-muted px-1 text-2xs text-muted-foreground">
+      {tag}
+    </span>
+  ))
+}
+
+/** One entry: its title and tags over the command, or the command alone when it has no title. */
+function Row({ kit, entry, actions }: { kit: ModKit; entry: RunbookEntry; actions: ListActions }) {
+  const titled = entry.title !== ''
   return (
     <kit.Command.Item
       value={entry.id}
@@ -70,25 +91,14 @@ function Row({ kit, entry, actions }: { kit: ModKit; entry: RunbookEntry; action
     >
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm">{named}</span>
-          {entry.tags.map((tag) => (
-            <span key={tag} className="shrink-0 rounded-sm bg-muted px-1 text-2xs text-muted-foreground">
-              {tag}
-            </span>
-          ))}
+          {titled ? (
+            <span className="truncate text-sm">{entry.title}</span>
+          ) : (
+            <CommandText entry={entry} className="min-w-0 truncate font-mono text-xs" />
+          )}
+          <Tags tags={entry.tags} />
         </div>
-        {masked === null ? (
-          <code className="block truncate font-mono text-xs text-muted-foreground">{entry.command}</code>
-        ) : (
-          <>
-            <code className="block truncate font-mono text-xs text-muted-foreground group-data-[selected=true]:hidden">
-              {masked}
-            </code>
-            <code className="hidden truncate font-mono text-xs text-muted-foreground group-data-[selected=true]:block">
-              {entry.command}
-            </code>
-          </>
-        )}
+        {titled && <CommandText entry={entry} className="truncate font-mono text-xs text-muted-foreground" />}
       </div>
       <div className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex group-data-[selected=true]:flex pointer-coarse:flex">
         <RowButton
@@ -155,7 +165,7 @@ export function RunbookList({ kit, entries, ranked, query, onQuery, target, acti
   const search = useFocusOnShow<HTMLInputElement>()
   return (
     <kit.Command.Root shouldFilter={false} loop label="Runbook" className="flex min-h-0 flex-1 flex-col bg-transparent">
-      <div className="flex items-center gap-1 border-b border-border pr-1">
+      <div className="flex items-center gap-1 border-b border-border pr-1 [&_[data-slot=command-input-wrapper]]:border-b-0">
         <div className="min-w-0 flex-1">
           <kit.Command.Input ref={search} value={query} onValueChange={onQuery} placeholder="Search commands" />
         </div>

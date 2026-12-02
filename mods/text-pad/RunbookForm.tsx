@@ -65,16 +65,6 @@ export function RunbookForm({ kit, entry, scan, onBack, onSave }: FormProps) {
         void save(false)
       }}
     >
-      {!split && (
-        <kit.Input
-          aria-label="Title"
-          placeholder="Title (optional)"
-          value={title}
-          onChange={(e) => {
-            setTitle(e.target.value)
-          }}
-        />
-      )}
       <kit.PlainTextarea
         aria-label="Command"
         ref={field}
@@ -88,6 +78,16 @@ export function RunbookForm({ kit, entry, scan, onBack, onSave }: FormProps) {
           setWarning(null)
         }}
       />
+      {!split && (
+        <kit.Input
+          aria-label="Title"
+          placeholder="Title (optional)"
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value)
+          }}
+        />
+      )}
       <kit.Input
         aria-label="Tags"
         placeholder="Tags, such as prod, pods"

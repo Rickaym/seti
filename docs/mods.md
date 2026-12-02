@@ -728,7 +728,8 @@ opens over an agent whose runtime lacks one. `api.agents.send` messages an agent
 the user, and `api.stream` reads one of the mod's `stream` routes. `mods/side-chat/` is the example. `registerSettingsPage` replaces the page Seti
 draws from the mod's settings. `api.request` calls the mod's own routes, `api.poll` polls one
 while a view reads it, `api.useSettings` and `api.saveSettings` read and save its settings on the
-server, `api.kit` holds Seti's buttons, fields, toggles, dialog, status item, markdown, transcript lines and failure toast,
+server, `api.kit` holds Seti's buttons, fields, toggles, dialog (which gives focus back to where it was when
+it closes), status item, markdown, transcript lines and failure toast,
 and `api.onDispose` takes anything else to undo. `registerAgentsLayout` adds a way to show several
 agents at once for a view in `agentsLayout`: the Agents section shows it instead of one agent while
 it is on, at most one layout is on, and a view with `phone: false` never shows on a narrow screen.
