@@ -538,7 +538,7 @@ CHAT_INBOX_NOTE = (
     "For an alert that asks the user for something, say who asks what and which agent should take "
     "it, then pass it on or ask as passing a task says. You cannot stop tasks, post to everyone or "
     'change anything else here. When you ask, end with exactly "Shall I go ahead?"; when nothing '
-    'needs the user, ask nothing.'
+    "needs the user, ask nothing."
 )
 
 

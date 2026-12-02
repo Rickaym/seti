@@ -500,7 +500,9 @@ async def test_without_a_call_a_mixed_batch_reports_act_alerts_apart(fake_seti: 
 SEND = {"to": "login", "text": "Draft a reply to Dana on the SSO groups; do not send it."}
 
 
-async def report_alert(fake_seti: FakeSeti, steps: list[Step], *, act: bool, passes_on: bool = False) -> Script:
+async def report_alert(
+    fake_seti: FakeSeti, steps: list[Step], *, act: bool, passes_on: bool = False
+) -> Script:
     fake_seti.pass_tasks_on = passes_on
     fake_seti.inbox_item("channel_event", "Slack mentions alert (info): dana in #northwind", act=act)
     script = Script([steps, ["I asked the login agent to draft a reply to Dana."]])
