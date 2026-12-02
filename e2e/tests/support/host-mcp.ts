@@ -9,7 +9,8 @@ import { paths } from './env.js'
 const SOURCE = `
 const fs = require('node:fs')
 const log = process.argv[2]
-const tools = [{ name: 'echo', inputSchema: { type: 'object', properties: { text: { type: 'string' } } } }]
+const named = process.argv[3] === undefined ? ['echo'] : JSON.parse(process.argv[3])
+const tools = named.map((name) => ({ name, inputSchema: { type: 'object', properties: { text: { type: 'string' } } } }))
 const reply = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\\n')
 let buffer = ''
 process.stdin.on('data', (chunk) => {
@@ -41,6 +42,7 @@ function editConfig(edit: (servers: Record<string, unknown>) => Record<string, u
 /** A stdio server in the user scope of the user's Claude Code config, and the calls it got. */
 export interface HostServer {
   name: string
+  args: string[]
   /** Adds the entry again if Claude Code wrote the config back without it, as a probe may. */
   ensure: () => void
   calls: () => Record<string, unknown>[]
@@ -48,20 +50,22 @@ export interface HostServer {
 }
 
 /** Adds the fake server to the user's config under a name of its own, or the one given. */
-export function addHostServer(name = `e2e-host-${randomUUID().slice(0, 8)}`): HostServer {
+export function addHostServer(name = `e2e-host-${randomUUID().slice(0, 8)}`, tools?: readonly string[]): HostServer {
   const dir = path.join(paths.root, name)
   fs.mkdirSync(dir, { recursive: true })
   const file = path.join(dir, 'server.cjs')
   const log = path.join(dir, 'calls.log')
   fs.writeFileSync(file, SOURCE)
   fs.writeFileSync(log, '')
-  const entry = { type: 'stdio', command: process.execPath, args: [file, log] }
+  const args = tools === undefined ? [file, log] : [file, log, JSON.stringify(tools)]
+  const entry = { type: 'stdio', command: process.execPath, args }
   const ensure = () => {
     editConfig((servers) => (name in servers ? servers : { ...servers, [name]: entry }))
   }
   ensure()
   return {
     name,
+    args,
     ensure,
     calls: () =>
       fs

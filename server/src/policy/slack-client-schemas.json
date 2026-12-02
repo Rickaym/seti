@@ -1,0 +1,23 @@
+{
+  "server": "slack-mcp-server 1.3.0",
+  "tools": {
+    "conversations_add_message": {
+      "required": ["channel_id"],
+      "properties": {
+        "channel_id": "string",
+        "thread_ts": "string",
+        "text": "string",
+        "content_type": "string",
+        "blocks": "string"
+      }
+    },
+    "reactions_add": {
+      "required": ["channel_id", "timestamp", "emoji"],
+      "properties": { "channel_id": "string", "timestamp": "string", "emoji": "string" }
+    },
+    "reactions_remove": {
+      "required": ["channel_id", "timestamp", "emoji"],
+      "properties": { "channel_id": "string", "timestamp": "string", "emoji": "string" }
+    }
+  }
+}

@@ -5,6 +5,7 @@ import {
   CREDENTIAL_PROFILES,
   MCP_HOST_SERVERS,
   MCP_SELECTION,
+  MCP_SLACK_CLIENTS,
 } from './schema-access.js'
 import { AGENT_GUIDE, SETI_GUIDE_PACK } from './schema-agent-guide.js'
 import { ARCHIVE_FILES, REPEAT_GUARD, RESTART_RESUME, TASK_ARCHIVE } from './schema-archive.js'
@@ -51,7 +52,7 @@ import { NOTIFY_SCOPE, NOTIFICATIONS } from './schema-notifications.js'
 import { POLICY_SHADOW } from './schema-policy.js'
 import { CHANNEL_EVENT_ROUTING, CHANNEL_RUN_DUE, POLLER_CHANNELS } from './schema-pollers.js'
 import { PR_LIST_CACHE } from './schema-prs.js'
-import { QUESTION_SECRETS, QUESTIONS } from './schema-questions.js'
+import { QUESTION_SECRETS, QUESTION_SERVER, QUESTIONS } from './schema-questions.js'
 import { DROP_ROUTINES, REMINDER_CHANNELS, REMINDER_CRON } from './schema-reminders.js'
 import { SESSION_RESCRUB } from './schema-rescrub.js'
 import { RESTART_CUTS } from './schema-restart.js'
@@ -131,6 +132,7 @@ import {
   WEBHOOK_CHANNELS,
   WEBHOOK_FILTERS,
 } from './schema-webhooks.js'
+import { WHATSAPP_NAMES } from './schema-whatsapp-names.js'
 import { WORKSPACE_GRIDS, WORKSPACES } from './schema-workspaces.js'
 
 /** A schema change; startup applies the pending ones in version order, all in one transaction. */
@@ -301,6 +303,9 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 160, name: 'share_follow', sql: SHARE_FOLLOW },
   { version: 161, name: 'task_seti_level_workers', sql: TASK_SETI_LEVEL_WORKERS },
   { version: 162, name: 'workers_level_to_self', sql: '', run: workersLevelToSelf },
-  { version: 163, name: 'channel_thread_service', sql: CHANNEL_THREAD_SERVICE },
-  { version: 164, name: 'thread_readers', sql: THREAD_READERS },
+  { version: 163, name: 'mcp_slack_clients', sql: MCP_SLACK_CLIENTS },
+  { version: 164, name: 'question_server', sql: QUESTION_SERVER },
+  { version: 165, name: 'whatsapp_names', sql: WHATSAPP_NAMES },
+  { version: 166, name: 'channel_thread_service', sql: CHANNEL_THREAD_SERVICE },
+  { version: 167, name: 'thread_readers', sql: THREAD_READERS },
 ]

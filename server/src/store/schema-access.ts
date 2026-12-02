@@ -159,3 +159,11 @@ CREATE TABLE mcp_host_server (
   enabled_at TEXT NOT NULL
 );
 `
+
+export const MCP_SLACK_CLIENTS = `
+CREATE TABLE mcp_slack_client (
+  name TEXT PRIMARY KEY,
+  fingerprint TEXT NOT NULL,
+  marked_at TEXT NOT NULL
+);
+`

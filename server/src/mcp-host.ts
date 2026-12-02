@@ -41,7 +41,7 @@ function entryOf(name: string, server: unknown): HostEntry | null {
  * The stdio servers of the user scope of the user's own config, by name. Project files and
  * per-folder entries never count: an agent can write a folder's `.mcp.json`.
  */
-function userStdioServers(host: Record<string, unknown> = readHostConfig()): Map<string, HostEntry> {
+export function userStdioServers(host: Record<string, unknown> = readHostConfig()): Map<string, HostEntry> {
   const servers = isRecord(host.mcpServers) ? host.mcpServers : {}
   const entries = Object.entries(servers).flatMap(([name, server]) => {
     const entry = entryOf(name, server)
@@ -51,7 +51,7 @@ function userStdioServers(host: Record<string, unknown> = readHostConfig()): Map
 }
 
 /** What the switch pins: the program, its arguments, the names of its variables and its folder. */
-function fingerprint(entry: HostEntry): string {
+export function fingerprint(entry: HostEntry): string {
   const pinned = [
     entry.command,
     entry.args,

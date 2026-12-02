@@ -1,5 +1,6 @@
 import { defineMod, type ModRequest, type ModResponse, type ServerModApi } from '@seti/mod-api'
 import { PAD_MAX, padTooLong, withLine } from './pad-text.js'
+import { runbookServer } from './runbook-server.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
 const KEY = 'text'
@@ -30,7 +31,7 @@ async function save(api: ServerModApi, { caller, body }: ModRequest): Promise<Mo
   return { body: { text } }
 }
 
-/** Keeps the pad's text in the mod's storage: the user's devices replace it, the EA adds lines. */
+/** Keeps the pad's text and the runbook in the mod's storage; the EA adds lines and entries. */
 export const textPadServer = defineMod({
   manifest,
   server: (api) => {
@@ -57,5 +58,6 @@ export const textPadServer = defineMod({
       await api.audit('appended', 'Added a line to the pad', { characters: line.length })
       return { text: 'Added the line to the pad.' }
     })
+    runbookServer(api)
   },
 })

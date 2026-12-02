@@ -35,3 +35,6 @@ ALTER TABLE question DROP CONSTRAINT question_kind_check;
 ALTER TABLE question ADD CONSTRAINT question_kind_check CHECK (kind IN ('choice', 'yes_no', 'secret'));
 ALTER TABLE question ADD COLUMN secret TEXT;
 `
+
+/** The MCP server that asks a question during one of the agent's calls; null for the agent's own. */
+export const QUESTION_SERVER = `ALTER TABLE question ADD COLUMN server TEXT;`

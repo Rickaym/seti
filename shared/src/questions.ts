@@ -128,6 +128,8 @@ export interface Question {
   options: QuestionOption[]
   /** What a secret question asks for; null for every other kind. */
   secret: QuestionSecret | null
+  /** The MCP server whose question this is, in its own words; null for the agent's own. */
+  server: string | null
   status: QuestionStatus
   answer: QuestionAnswer | null
   answered_by: QuestionAnswerer | null

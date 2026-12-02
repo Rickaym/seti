@@ -5,7 +5,7 @@ import { asAgent } from './access.js'
 import { createApp } from './app.js'
 import { tasks } from './db.js'
 import { answerQuestions, SECRET_ANSWER } from './question-answers.js'
-import { expireLeftoverSecrets, questionsContext } from './questions.js'
+import { expireCallBoundLeftovers, questionsContext } from './questions.js'
 import { endSession, runTurn, stopTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { questions } from './store/questions.js'
@@ -322,7 +322,7 @@ describe('leftover questions', () => {
     })
     const [kept] = await questions.open([left('yes_no', 'Left')])
     const [secret] = await questions.open([left('secret', 'Token')])
-    await expireLeftoverSecrets()
+    await expireCallBoundLeftovers()
     expect((await questions.byIds([kept?.id ?? ''])).map((q) => q.status)).toEqual(['open'])
     expect((await questions.byIds([secret?.id ?? ''])).map((q) => q.status)).toEqual(['expired'])
     await questions.expireGroup(kept?.group_id ?? '')

@@ -1,6 +1,6 @@
 import { isRecord, type ToolCall } from '@seti/shared'
+import { whatsappJid } from '../whatsapp/jid.js'
 import type { McpSend, McpSendReader } from './mcp-sends.js'
-import { whatsappChat } from './whatsapp-source.js'
 
 function succeeded(result: string): boolean {
   try {
@@ -13,7 +13,7 @@ function succeeded(result: string): boolean {
 
 /** The chat a successful send wrote in; with no message id answered, the chat is the thread. */
 function sentIn(call: ToolCall, result: string): McpSend | null {
-  const chat = isRecord(call.input) ? whatsappChat(call.input.recipient) : null
+  const chat = isRecord(call.input) ? (whatsappJid(call.input.recipient)?.jid ?? null) : null
   if (call.mcp === undefined || chat === null || !succeeded(result)) {
     return null
   }

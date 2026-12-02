@@ -1,23 +1,11 @@
 import { isRecord } from '@seti/shared'
+import { whatsappJid } from '../whatsapp/jid.js'
 import type { InboundMessage, ThreadSource } from './sources.js'
 
-const PERSON = /^(\d{6,15})@(?:s\.whatsapp\.net|lid)$/
-const GROUP = /^\d{6,30}(?:-\d{1,20})?@g\.us$/
-const PHONE = /^\+?(\d{6,15})$/
 const MESSAGE_ID = /^[A-Za-z0-9]{6,64}$/
 
-/** The chat a WhatsApp recipient names, as the bridge's chatJID spells it; null for anything else. */
-export function whatsappChat(recipient: unknown): string | null {
-  if (typeof recipient !== 'string') {
-    return null
-  }
-  const value = recipient.trim()
-  const phone = PHONE.exec(value)?.[1]
-  if (phone !== undefined) {
-    return `${phone}@s.whatsapp.net`
-  }
-  return PERSON.test(value) || GROUP.test(value) ? value : null
-}
+/** The chat id a value names, as the bridge's chatJID spells it; null for anything else. */
+const chatOf = (value: unknown): string | null => whatsappJid(value)?.jid ?? null
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
 
@@ -27,14 +15,14 @@ const bridgeMessage = (payload: unknown) =>
   typeof payload.isFromMe === 'boolean' &&
   typeof payload.sender === 'string' &&
   typeof payload.content === 'string' &&
-  whatsappChat(payload.chatJID) !== null
+  chatOf(payload.chatJID) !== null
     ? payload
     : null
 
 /** A new message someone else wrote; null for the user's own, reactions and anything else. */
 function readBridge(payload: unknown): InboundMessage | null {
   const msg = bridgeMessage(payload)
-  const chat = msg === null ? null : whatsappChat(msg.chatJID)
+  const chat = msg === null ? null : chatOf(msg.chatJID)
   const id = msg === null ? null : text(msg.messageId)
   if (msg === null || chat === null || id === null || !MESSAGE_ID.test(id)) {
     return null
@@ -51,15 +39,18 @@ function readBridge(payload: unknown): InboundMessage | null {
     author_name: text(msg.senderName),
     bot: false,
     text: String(msg.content),
-    direct: !GROUP.test(chat),
+    direct: whatsappJid(chat)?.group === false,
     quotes_own: msg.quotedIsFromMe === true,
   }
 }
 
 /** A chat as an update names it: the person's number, or a group without its name. */
 function chatPlace(chat: string): string {
-  const person = PERSON.exec(chat)?.[1]
-  return person === undefined ? 'a WhatsApp group' : `WhatsApp +${person}`
+  const id = whatsappJid(chat)
+  if (id === null || id.group) {
+    return 'a WhatsApp group'
+  }
+  return id.phone === null ? `a WhatsApp chat with ID ending ${id.tail}` : `WhatsApp ${id.phone}`
 }
 
 /** Messages the local WhatsApp bridge posts to a webhook, read for chats agents wrote in. */

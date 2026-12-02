@@ -38,6 +38,7 @@ test('the sidebar button opens a guide that lists every chord and no bare letter
     'Alt+N New agent',
     'Alt+A Switch Claude login',
     'Alt+G Agent grid',
+    'Alt+R Runbook',
   ])
   expect(await rows(guide(page).getByRole('region', { name: 'Agents' }))).toEqual([
     'Alt+I Import sessions',

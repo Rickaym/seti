@@ -67,7 +67,7 @@ function CompactEditor({ initial }: { initial: CompactSettings }) {
     >
       <div className="space-y-2 px-3 py-3">
         <p className="text-muted-foreground">
-          How Claude Code summarises an agent&apos;s conversation as its context fills, and what each summary keeps. An
+          How an agent&apos;s runtime summarises its conversation as its context fills, and what each summary keeps. An
           agent&apos;s settings can give it a rule of its own. Agents start their next turn with a change; instructions
           apply at once.
         </p>

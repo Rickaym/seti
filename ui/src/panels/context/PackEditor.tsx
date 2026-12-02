@@ -103,7 +103,7 @@ const COPY: Record<PackKind, KindCopy> = {
     name: 'acme-infra',
     description: 'When to attach this pack',
     body: 'Pack content',
-    placeholder: 'Facts, conventions or references Claude should see when this pack is attached.',
+    placeholder: 'Facts, conventions or references the agent should see when this pack is attached.',
   },
   role: {
     title: 'New role',

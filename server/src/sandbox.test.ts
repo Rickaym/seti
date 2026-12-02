@@ -182,6 +182,7 @@ describe('sessionOptions', () => {
       'mcp__.*',
       'Bash',
       undefined,
+      'mcp__.*',
       'Bash',
       undefined,
     ])
@@ -223,6 +224,7 @@ describe('sessionOptions', () => {
       'mcp__.*',
       'Bash',
       undefined,
+      'mcp__.*',
       'Bash',
       undefined,
     ])

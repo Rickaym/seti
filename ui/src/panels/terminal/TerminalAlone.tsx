@@ -15,6 +15,7 @@ import {
 import { useNarrow } from '@/hooks/useMedia'
 import { PANEL } from '@/lib/panels'
 import { navigate } from '@/lib/route'
+import { ModTerminalActions } from '@/mods/ModTerminalActions'
 import { setLayoutActive, useLayouts, type AgentsLayout } from '@/panels/tasks/agents-layouts'
 import { TerminalName } from './TerminalName'
 import { TerminalView } from './TerminalView'
@@ -193,6 +194,7 @@ function TerminalAlone({ id }: { id: string }) {
           {layouts.map((layout) => (
             <AdoptButton key={layout.key} layout={layout} terminal={terminal} />
           ))}
+          <ModTerminalActions terminal={terminal.id} />
           <Hint text="Find in the output (Ctrl+Shift+F)">
             <Button
               variant="ghost"

@@ -7,6 +7,7 @@ import type { CallToolResult, ListToolsResult } from '@modelcontextprotocol/sdk/
 import { audit } from './audit.js'
 import type { HostEntry } from './mcp-host.js'
 import { SCOPE_INSTANCE, scopeArgs, scopeHost, userBus, type ScopeHost } from './memory-scope.js'
+import { answerServerQuestions, type RelayNotes } from './relay-elicit.js'
 import { redactSecrets } from './scrub.js'
 
 /** The variables of Seti's own environment a host server gets; nothing else of Seti's reaches it. */
@@ -46,7 +47,11 @@ export function launchOf(
 }
 
 /** Starts the entry's program and connects to it; it is the user's program from the user's config. */
-async function connect(entry: HostEntry, onClose: () => void): Promise<{ client: Client; stop: () => void }> {
+async function connect(
+  entry: HostEntry,
+  onClose: () => void,
+  prepare: (client: Client) => void,
+): Promise<{ client: Client; stop: () => void }> {
   const host = await scopeHost()
   const { command, args, unit } = launchOf(entry, host)
   const transport = new StdioClientTransport({
@@ -58,6 +63,7 @@ async function connect(entry: HostEntry, onClose: () => void): Promise<{ client:
   })
   const client = new Client({ name: 'seti-host-relay', version: '1.0.0' })
   client.onclose = onClose
+  prepare(client)
   const stop = () => {
     void client.close()
     if (host !== null && unit !== null) {
@@ -102,14 +108,19 @@ export async function startHostProcess(taskId: string, entry: HostEntry): Promis
   const stops: (() => void)[] = []
   let starts = 0
   let closing = false
+  let notes: RelayNotes | null = null
+  const prepare = (fresh: Client) => {
+    notes = answerServerQuestions(fresh, taskId, entry.name)
+  }
   const open = async (): Promise<Client> => {
     starts += 1
-    const opened = await connect(entry, () => {
+    const ended = () => {
       client = null
       if (!closing) {
         void recordStop(taskId, entry.name, 'its process ended')
       }
-    })
+    }
+    const opened = await connect(entry, ended, prepare)
     stops.push(opened.stop)
     client = opened.client
     return opened.client
@@ -146,7 +157,8 @@ export async function startHostProcess(taskId: string, entry: HostEntry): Promis
       const options = { signal, timeout: CALL_TIMEOUT_MS }
       try {
         // The server answered with its own MCP result.
-        return (await live.callTool({ name: tool, arguments: args }, undefined, options)) as CallToolResult
+        const result = (await live.callTool({ name: tool, arguments: args }, undefined, options)) as CallToolResult
+        return notes === null ? result : notes.beside(result)
       } catch (e) {
         return failed(`The ${entry.name} MCP server on the host failed this call: ${reasonOf(e)}`)
       }
