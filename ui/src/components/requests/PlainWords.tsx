@@ -48,8 +48,8 @@ export function PlainMessage({ text, clamp = false, onRead }: MessageProps) {
 }
 
 /** What a line adds muted beside it, such as the number a WhatsApp name belongs to. */
-function PlainDetail({ detail }: { detail: string | null }) {
-  if (detail === null) {
+function PlainDetail({ detail }: { detail: string | undefined }) {
+  if (detail === undefined) {
     return null
   }
   return (
@@ -79,7 +79,7 @@ const settles = (plain: RequestPlain) => (plain.note === null ? 'line-clamp-2' :
  */
 export function ActionLine({ action }: { action: PlainAction }) {
   const line = plainLine(action)
-  const detail = <PlainDetail detail={action.detail ?? null} />
+  const detail = <PlainDetail detail={action.detail} />
   if (action.hint === undefined) {
     return (
       <>

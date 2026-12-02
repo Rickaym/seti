@@ -39,7 +39,7 @@ describe('a WhatsApp send names its chat by what Seti learned', () => {
       edit: { field: 'message' },
     })
     expect(send({ recipient: GROUP, message: 'Deploy done' })?.actions).toEqual([
-      { text: 'Send to Ops team on WhatsApp', title: null, quoted: false, detail: null },
+      { text: 'Send to Ops team on WhatsApp', title: null, quoted: false },
     ])
   })
 

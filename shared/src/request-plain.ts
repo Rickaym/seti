@@ -12,7 +12,7 @@ export interface PlainAction {
   /** What the text names, for its tooltip: the id behind a Slack channel given by name. */
   hint?: string
   /** What a view shows muted beside the line, such as the number a WhatsApp name belongs to. */
-  detail?: string | null
+  detail?: string
 }
 
 /** One step of a shell line as written, and whether it is a write the actions name. */
@@ -107,7 +107,7 @@ const plainActionSchema = z.object({
   title: orDefault('title', z.string().nullable(), null),
   quoted: orDefault('quoted', z.boolean(), false),
   hint: z.string().exactOptional(),
-  detail: orDefault('detail', z.string().nullable(), null),
+  detail: z.string().exactOptional(),
 }) satisfies ResponseSchema<PlainAction>
 
 export const requestPlainSchema = z.object({

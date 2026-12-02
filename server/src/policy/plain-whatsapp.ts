@@ -57,7 +57,7 @@ function whatsappTool(tool: string): string | undefined {
 }
 
 const plainOf = (text: string, detail: string | null, rest: Partial<RequestPlain>): RequestPlain => ({
-  actions: [{ text, title: null, quoted: false, detail }],
+  actions: [{ text, title: null, quoted: false, ...(detail === null ? {} : { detail }) }],
   note: null,
   warn: false,
   quick: false,
