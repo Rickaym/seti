@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { NOTICE_SURFACES } from '@/lib/notice-stack'
 
 /** Clicks here belong to the drawer's own flow: its dialogs, menus, toasts, or its pressed toggle. */
 const KEEP = [
@@ -7,7 +8,7 @@ const KEEP = [
   '[role="menu"]',
   '[role="listbox"]',
   '[data-radix-popper-content-wrapper]',
-  '[data-notice-stack]',
+  NOTICE_SURFACES,
   '[aria-pressed="true"]',
 ].join(', ')
 

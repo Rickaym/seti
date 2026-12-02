@@ -1,5 +1,6 @@
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
+import { showNotices } from './support/request-notices.js'
 import {
   CHANGE_MS,
   editStatus,
@@ -53,6 +54,8 @@ test('a phone sees a held change, opens it and publishes it', async ({ page, req
   const url = await shareByApi(request, id, 'status.md')
   await page.goto('/#settings')
   editStatus(dir, `Deploy key ${FAKE_TOKEN}`)
+  await expect(page.locator('[data-notice-bar]')).toContainText(title, { timeout: CHANGE_MS })
+  await showNotices(page)
   const card = heldNotice(page, title)
   await expect(card).toContainText('status.md changed and was not published', { timeout: CHANGE_MS })
   await card.getByRole('button', { name: `Open: ${title}` }).tap()

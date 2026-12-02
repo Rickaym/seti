@@ -12,6 +12,7 @@ test('on a phone a confirm dims the dialog it opens from', async ({ page }) => {
   const confirm = page.getByRole('dialog', { name: 'Reset access' })
   await expect(confirm).toBeVisible()
   await shootSchemes(page, 'confirm-over-access-phone')
+  await expect(page.locator('[data-notice-line]'), 'the switch notice passes').toHaveCount(0)
   await expectCovered(coveredDialog(page, /^Access of /), confirm)
 
   await confirm.getByRole('button', { name: 'Cancel' }).tap()

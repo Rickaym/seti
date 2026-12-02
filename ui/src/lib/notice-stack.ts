@@ -3,6 +3,9 @@ import { noticeText, type NoticeItem } from '@/lib/request-notices'
 import type { NoticeTone, ToastNotice } from '@/lib/toast'
 import type { AttentionScope } from '@/lib/workspace-scope'
 
+/** Every surface that shows notices: the stack beside a mouse, and a phone's line, bar and count. */
+export const NOTICE_SURFACES = '[data-notice-stack], [data-notice-line], [data-notice-bar], [data-notice-chip]'
+
 /** One entry of the notification stack: a request that holds an agent, or any other notice. */
 export type StackItem =
   | { type: 'request'; key: string; at: string; item: NoticeItem }
