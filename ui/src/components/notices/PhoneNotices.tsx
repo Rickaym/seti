@@ -15,6 +15,12 @@ export function PhoneNotices({ route, main }: { route: Route; main: RefObject<HT
   const entries = useNoticeEntries(route)
   const split = useMemo(() => phoneSplit(entries.items), [entries.items])
   const [open, setOpen] = useState(false)
+  const place = [route.section, route.id, route.sub, route.detail, route.terminal].join('/')
+  const [shownAt, setShownAt] = useState(place)
+  if (shownAt !== place) {
+    setShownAt(place)
+    setOpen(false)
+  }
   const pending = split.waiting.filter((entry) => !entries.answered.has(entry.key))
   if (open && split.waiting.length === 0) {
     setOpen(false)

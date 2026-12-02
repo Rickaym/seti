@@ -642,7 +642,7 @@ interrupted only for that.
   message to read and a word of six letters or fewer (Yes or Send), armed as ATT-33 says, or Dismiss on a
   failure. Tapping the bar opens a sheet from the bottom with every waiting item as its full
   card (ATT-30, ATT-34), newest first, where messages are read, options picked and free text
-  typed; answering one keeps the sheet open on the rest, it closes when empty, by Esc or by a
+  typed; answering one keeps the sheet open on the rest, it closes when empty, when the page changes, by Esc or by a
   swipe down on its handle. While the keyboard is up for a field on the page the bar steps aside
   and a count at the top right stands in for it, opening the same sheet; the bar returns when the
   keyboard closes. A notice that leaves by itself is one line under the header, over the content
