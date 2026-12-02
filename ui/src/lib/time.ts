@@ -43,3 +43,17 @@ export function durationLabel(ms: number): string {
   }
   return `${String(Math.floor(hours / 24))}d ${String(hours % 24)}h`
 }
+
+/** How long until `iso`, rounded down to the largest whole unit: "35 min", "21 h", "3 d". */
+export function untilLabel(iso: string, now: number = Date.now()): string {
+  const minutes = Math.max(0, Math.floor((Date.parse(iso) - now) / 60_000))
+  if (minutes < 60) {
+    return `${String(minutes)} min`
+  }
+  const hours = Math.floor(minutes / 60)
+  return hours < 48 ? `${String(hours)} h` : `${String(Math.floor(hours / 24))} d`
+}
+
+/** A moment in full, for a tooltip beside a relative label. */
+export const fullTime = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })

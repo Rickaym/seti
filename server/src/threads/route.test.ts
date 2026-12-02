@@ -8,6 +8,7 @@ import { REPLY_SETTLE_MS, THREAD_RATE, expireThreads, routeDueReplies } from './
 import { agentSends, api, data, deliver, message, quietTask, slackWebhook } from './test-slack-kit.js'
 
 const ROOT = '1700000000.000100'
+const HOUR = 3_600_000
 const ts = (n: number) => `17000001${String(n).padStart(2, '0')}.000100`
 const reply = (n: number, fields: Record<string, unknown> = {}) =>
   message({ channel: 'C0PROJ1234', ts: ts(n), thread_ts: ROOT, ...fields })
@@ -120,15 +121,45 @@ describe('routing Slack thread replies', () => {
     expect((await threadFollows.forTask(task))[0]).toMatchObject({ stop_reason: 'archived' })
   })
 
-  it('stops threads that went quiet for 7 days or were followed for 30', async () => {
-    const [quiet, old] = [await quietTask(), await quietTask()]
+  it('ends a follow 24 hours after its last message, or 7 days after it started', async () => {
+    const [quiet, busy, old] = [await quietTask(), await quietTask(), await quietTask()]
     await agentSends(quiet, 'C0QUIET123', ROOT)
+    await agentSends(busy, 'C0BUSY1234', ROOT)
     await agentSends(old, 'C0AGED1234', ROOT)
-    const days = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
-    await sql`UPDATE thread_follow SET last_activity_at = ${days(8)} WHERE task_id = ${quiet}`
-    await sql`UPDATE thread_follow SET created_at = ${days(31)} WHERE task_id = ${old}`
-    await expireThreads()
+    const start = Date.now() - HOUR
+    const later = (hours: number) => new Date(start + hours * HOUR).toISOString()
+    await sql`UPDATE thread_follow SET created_at = ${later(0)}, last_activity_at = ${later(0)}
+      WHERE task_id IN ${sql([quiet, busy, old])}`
+    await sql`UPDATE thread_follow SET last_activity_at = ${later(150)} WHERE task_id = ${busy}`
+    await sql`UPDATE thread_follow SET last_activity_at = ${later(160)} WHERE task_id = ${old}`
+    expect((await threadFollows.forTask(quiet))[0]?.ends_at).toBe(later(24))
+    expect((await threadFollows.forTask(old))[0]?.ends_at).toBe(later(168))
+
+    await expireThreads(later(23))
+    expect((await threadFollows.forTask(quiet))[0]?.stopped_at).toBeNull()
+    await expireThreads(later(25))
     expect((await threadFollows.forTask(quiet))[0]).toMatchObject({ stop_reason: 'quiet' })
+    expect((await threadFollows.forTask(busy))[0]?.stopped_at).toBeNull()
+    await expireThreads(later(169))
+    expect((await threadFollows.forTask(busy))[0]).toMatchObject({ stop_reason: 'age' })
     expect((await threadFollows.forTask(old))[0]).toMatchObject({ stop_reason: 'age' })
+    const stops = (await auditEvents.page({ kind: 'task.thread_stopped', limit: 50 })).events
+    const expired = stops.find((e) => e.subject_id === quiet)
+    expect(expired?.actor).toBe('system')
+    expect(expired?.detail).toMatchObject({ reason: 'quiet' })
+    expect(expired?.summary).toContain('expired 24 hours after its last message')
+  })
+
+  it('starts the 7 days afresh when the agent posts again in a thread whose follow ended', async () => {
+    const task = await quietTask()
+    await agentSends(task, 'C0AGAIN123', ROOT)
+    await sql`UPDATE thread_follow SET created_at = ${new Date(Date.now() - 8 * 24 * HOUR).toISOString()}
+      WHERE task_id = ${task}`
+    await expireThreads()
+    await agentSends(task, 'C0AGAIN123', ts(5), ROOT)
+    await expireThreads()
+    const [follow] = await threadFollows.forTask(task)
+    expect(follow?.stopped_at).toBeNull()
+    expect(Date.parse(follow?.created_at ?? '')).toBeGreaterThan(Date.now() - HOUR)
   })
 })
