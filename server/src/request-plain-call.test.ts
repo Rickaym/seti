@@ -32,4 +32,14 @@ describe('plain words for a send follow the server identity, never its name', ()
     })
     expect(await plainCall('t1', 'mcp__x__list_chats', {}, as('slack'))).toMatchObject({ accounted: false })
   })
+
+  it('words a Gmail send only on the server Seti knows as Gmail, and an unknown argument in the generic form', async () => {
+    const mail = { to: ['ada@example.com'], subject: 'Test', body: 'Hi' }
+    const sent = await plainCall('t1', 'mcp__mail__send_message', mail, as('gmail'))
+    expect(sent).toMatchObject({ actions: [{ text: 'Email ada@example.com' }], accounted: true })
+    const lookAlike = await plainCall('t1', 'mcp__gmail__send_message', mail, as(null))
+    expect(lookAlike).toMatchObject({ email: null, accounted: false, quick: false })
+    const unknown = await plainCall('t1', 'mcp__mail__send_message', { ...mail, replyTo: 'x@example.org' }, as('gmail'))
+    expect(unknown).toMatchObject({ email: null, accounted: false, quick: false })
+  })
 })

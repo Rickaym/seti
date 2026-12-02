@@ -211,6 +211,7 @@ export type PermissionScope = (typeof PERMISSION_SCOPES)[number]
 const MESSAGE_MAX = 2000
 const FIELD_MAX = 100_000
 const FIELDS_MAX = 50
+const SUBJECT_MAX = 1000
 
 export const answerPermissionInput = z.object({
   decision: z.enum(PERMISSION_DECISIONS),
@@ -227,6 +228,8 @@ export const answerPermissionInput = z.object({
     .optional(),
   /** The send's message as the user edited it where the request quotes it; nothing else changes. */
   text: z.string().max(FIELD_MAX).optional(),
+  /** An email's subject as the user edited it where the request shows it; empty for none. */
+  subject: z.string().max(SUBJECT_MAX).optional(),
   /** The user saw the edited send's careful state, as its card shows it; a notification never does. */
   careful: z.boolean().default(false),
 })

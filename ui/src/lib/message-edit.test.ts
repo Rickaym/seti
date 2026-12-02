@@ -2,7 +2,7 @@ import type { PermissionRequest } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { editableMessage, messageState, sendsOnKey } from '@/lib/message-edit'
 
-const EDIT = { field: 'message', max: 20, broadcasts: true }
+const EDIT = { field: 'message', max: 20, broadcasts: true, subject: null, html: null, simplifies: false }
 
 const request = (patch: Partial<PermissionRequest> = {}): PermissionRequest =>
   ({
@@ -16,6 +16,7 @@ const request = (patch: Partial<PermissionRequest> = {}): PermissionRequest =>
       message: 'Hi @Dana',
       sends: true,
       edit: EDIT,
+      email: null,
       others: 0,
       steps: null,
       accounted: true,
@@ -25,7 +26,7 @@ const request = (patch: Partial<PermissionRequest> = {}): PermissionRequest =>
 
 describe('a message edited in place', () => {
   it('starts from the text the call sends, not the words the quote shows', () => {
-    expect(editableMessage(request())).toEqual({ edit: EDIT, original: 'Hi <@U0123456789>' })
+    expect(editableMessage(request())).toEqual({ edit: EDIT, original: 'Hi <@U0123456789>', subject: null })
   })
 
   it('is offered only where the server lets the call be edited and words its message', () => {
@@ -35,13 +36,36 @@ describe('a message edited in place', () => {
   })
 
   it('stops an empty or too long message, and marks a broadcast the edit adds', () => {
-    const message = { edit: EDIT, original: 'Hi' }
-    expect(messageState(message, 'Hi')).toEqual({ edited: false, problem: null, careful: null })
+    const message = { edit: EDIT, original: 'Hi', subject: null }
+    expect(messageState(message, 'Hi')).toEqual({
+      edited: false,
+      body: false,
+      problem: null,
+      careful: null,
+      simplified: null,
+    })
     expect(messageState(message, ' ').problem).toBe('A message cannot be empty')
     expect(messageState(message, 'x'.repeat(25)).problem).toBe('5 characters over the limit of 20')
     expect(messageState(message, 'Hi @here').careful).toBe('Your edit notifies everyone in the channel')
-    expect(messageState({ edit: EDIT, original: 'Hi @here' }, 'Hey @here').careful).toBeNull()
-    expect(messageState({ edit: { ...EDIT, broadcasts: false }, original: 'Hi' }, 'Hi @here').careful).toBeNull()
+    expect(messageState({ edit: EDIT, original: 'Hi @here', subject: null }, 'Hey @here').careful).toBeNull()
+    expect(
+      messageState({ edit: { ...EDIT, broadcasts: false }, original: 'Hi', subject: null }, 'Hi @here').careful,
+    ).toBeNull()
+  })
+
+  it("counts an email's subject as an edit and says when the text loses its formatting", () => {
+    const email = {
+      edit: { ...EDIT, subject: 'subject', html: 'htmlBody', simplifies: true },
+      original: 'Hi',
+      subject: 'Tset',
+    }
+    expect(messageState(email, 'Hi', 'Test')).toMatchObject({ edited: true, body: false, simplified: null })
+    expect(messageState(email, 'Hi there', 'Tset')).toMatchObject({
+      edited: true,
+      body: true,
+      simplified: 'Formatting will be simplified to paragraphs',
+    })
+    expect(messageState(email, 'Hi', '')).toMatchObject({ edited: true, problem: null })
   })
 
   it('sends on Ctrl or Cmd with Enter only', () => {

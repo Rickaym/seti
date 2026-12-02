@@ -25,6 +25,25 @@ export interface MessageEdit {
   max: number
   /** Whether a mention such as @here in the text notifies everyone, which asks for a careful read. */
   broadcasts: boolean
+  /** The subject argument the user may edit beside the message; null when the call sets none. */
+  subject: string | null
+  /** The HTML argument Seti writes again from the edited text; null when the call has none. */
+  html: string | null
+  /** Whether that HTML formats beyond paragraphs and line breaks, which an edit simplifies. */
+  simplifies: boolean
+}
+
+/** An email a request sends, saves or forwards, as its header reads; every address in full. */
+export interface PlainEmail {
+  to: string[]
+  cc: string[]
+  bcc: string[]
+  /** The subject as sent, empty for none; null when the tool sets none, as on a reply. */
+  subject: string | null
+  /** The names of the files it attaches. */
+  attachments: string[]
+  /** Whether Gmail adds the user's signature under the text. */
+  signature: boolean
 }
 
 /**
@@ -46,6 +65,8 @@ export interface RequestPlain {
   sends: boolean
   /** The message argument the user may edit in place; null when the call has none. */
   edit: MessageEdit | null
+  /** The email's header for a mail call; null for any other call. */
+  email: PlainEmail | null
   /** How many steps of the line the actions leave out; 0 when they account for all of it. */
   others: number
   /** Every step of a line Seti cannot account for in full, as written; null otherwise. */
@@ -58,7 +79,19 @@ const messageEditSchema = z.object({
   field: z.string(),
   max: z.number().int().positive(),
   broadcasts: orDefault('broadcasts', z.boolean(), false),
+  subject: orDefault('subject', z.string().nullable(), null),
+  html: orDefault('html', z.string().nullable(), null),
+  simplifies: orDefault('simplifies', z.boolean(), false),
 }) satisfies ResponseSchema<MessageEdit>
+
+const plainEmailSchema = z.object({
+  to: orDefault('to', z.array(z.string()), []),
+  cc: orDefault('cc', z.array(z.string()), []),
+  bcc: orDefault('bcc', z.array(z.string()), []),
+  subject: orDefault('subject', z.string().nullable(), null),
+  attachments: orDefault('attachments', z.array(z.string()), []),
+  signature: orDefault('signature', z.boolean(), false),
+}) satisfies ResponseSchema<PlainEmail>
 
 const plainStepSchema = z.object({
   text: z.string(),
@@ -79,6 +112,7 @@ export const requestPlainSchema = z.object({
   message: orDefault('message', z.string().nullable(), null),
   sends: orDefault('sends', z.boolean(), false),
   edit: orDefault('edit', messageEditSchema.nullable(), null),
+  email: orDefault('email', plainEmailSchema.nullable(), null),
   others: orDefault('others', z.number().int().nonnegative(), 0),
   steps: orDefault('steps', z.array(plainStepSchema).nullable(), null),
   accounted: orDefault('accounted', z.boolean(), true),
@@ -109,7 +143,10 @@ export function otherSteps(plain: Pick<RequestPlain, 'others'>): string {
   return `, and ${String(plain.others)} other step${plain.others === 1 ? '' : 's'}`
 }
 
-/** Yes or Send, and No, for words that state the whole call; Allow and Deny for any other. */
+/**
+ * Yes, Send or Save draft, and No, for words that state the whole call; Allow and Deny for any
+ * other. An email that does not leave, a draft, is saved.
+ */
 export function answerWords(plain: RequestPlain | null) {
   if (plain === null) {
     return { allow: 'Allow', deny: 'Deny' }
@@ -117,7 +154,10 @@ export function answerWords(plain: RequestPlain | null) {
   if (!plain.accounted) {
     return { allow: 'Allow', deny: 'Deny' }
   }
-  return { allow: plain.sends ? 'Send' : 'Yes', deny: 'No' }
+  if (plain.sends) {
+    return { allow: 'Send', deny: 'No' }
+  }
+  return { allow: plain.email === null ? 'Yes' : 'Save draft', deny: 'No' }
 }
 
 /** Slack's broadcast markup, a user group mention, and the plain words Slack turns into them. */
@@ -129,3 +169,16 @@ const BROADCASTS = [
 
 /** Whether a Slack message notifies everyone in its channel or a whole user group. */
 export const notifiesEveryone = (text: string) => BROADCASTS.some((pattern) => pattern.test(text))
+
+const escapedHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+
+/** Plain text as HTML paragraphs: a blank line starts one, a single break stays a `<br>`. */
+export function emailHtml(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n{2,}/)
+    .filter((paragraph) => paragraph.trim() !== '')
+    .map((paragraph) => `<p>${escapedHtml(paragraph).replace(/\n/g, '<br>')}</p>`)
+    .join('')
+}

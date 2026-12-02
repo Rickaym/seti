@@ -72,7 +72,7 @@ export function PlainWords({ plain, className, bare = false }: Props) {
       {plain.note !== null && (
         <p className={cn('text-xs', plain.warn ? 'text-warning-text' : 'text-muted-foreground')}>{plain.note}</p>
       )}
-      {!bare && plain.message !== null && <PlainMessage text={plain.message} />}
+      {!bare && plain.email === null && plain.message !== null && <PlainMessage text={plain.message} />}
     </div>
   )
 }

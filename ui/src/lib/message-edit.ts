@@ -4,6 +4,18 @@ import { notifiesEveryone, type MessageEdit, type PermissionRequest } from '@set
 export interface EditableMessage {
   edit: MessageEdit
   original: string
+  /** An email's subject as the call sends it, empty for none; null when the call sets none. */
+  subject: string | null
+}
+
+/** The call's arguments as the request carries them; empty when they do not parse. */
+function argumentsOf(request: PermissionRequest): Record<string, unknown> {
+  try {
+    const input: unknown = JSON.parse(request.input)
+    return typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
 }
 
 /** The send's message as the call carries it, where the request lets the user edit it in place. */
@@ -12,22 +24,30 @@ export function editableMessage(request: PermissionRequest | null): EditableMess
   if (request === null || edit === null || !request.editable || request.plain?.message === null) {
     return null
   }
-  try {
-    const input: unknown = JSON.parse(request.input)
-    const value = typeof input === 'object' && input !== null ? (input as Record<string, unknown>)[edit.field] : null
-    return typeof value === 'string' ? { edit, original: value } : null
-  } catch {
+  const call = argumentsOf(request)
+  const value = call[edit.field]
+  if (typeof value !== 'string') {
     return null
   }
+  if (edit.subject === null) {
+    return { edit, original: value, subject: null }
+  }
+  const subject = call[edit.subject]
+  return { edit, original: value, subject: typeof subject === 'string' ? subject : '' }
 }
 
 /** What an edit did to the message: changed, stopped it from sending, or asked for a careful read. */
 export interface MessageState {
+  /** Whether the message or the subject changed. */
   edited: boolean
+  /** Whether the message itself changed. */
+  body: boolean
   /** Why the message cannot go as it is; null when it can. */
   problem: string | null
   /** A line about a broadcast the edit added, which only the card's Send may send. */
   careful: string | null
+  /** What an edited email loses: its HTML formatting, which Seti writes again as paragraphs. */
+  simplified: string | null
 }
 
 const count = (n: number) => n.toLocaleString('en-US')
@@ -40,14 +60,18 @@ function problemOf(value: string, max: number): string | null {
   return over > 0 ? `${count(over)} characters over the limit of ${count(max)}` : null
 }
 
-export function messageState(message: EditableMessage, value: string): MessageState {
-  const edited = value !== message.original
-  if (!edited) {
-    return { edited, problem: null, careful: null }
+const SIMPLIFIED = 'Formatting will be simplified to paragraphs'
+
+export function messageState(message: EditableMessage, value: string, subject: string | null = null): MessageState {
+  const body = value !== message.original
+  const edited = body || (subject !== null && subject !== message.subject)
+  if (!body) {
+    return { edited, body, problem: null, careful: null, simplified: null }
   }
   const problem = problemOf(value, message.edit.max)
   const added = message.edit.broadcasts && notifiesEveryone(value) && !notifiesEveryone(message.original)
-  return { edited, problem, careful: added ? 'Your edit notifies everyone in the channel' : null }
+  const careful = added ? 'Your edit notifies everyone in the channel' : null
+  return { edited, body, problem, careful, simplified: message.edit.simplifies ? SIMPLIFIED : null }
 }
 
 /** Whether a key press sends: Ctrl or Cmd with Enter. Enter alone adds a line. */

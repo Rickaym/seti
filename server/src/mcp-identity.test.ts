@@ -35,4 +35,20 @@ describe('which messaging service a server is', () => {
     const home = pluginHome('other', { tools: { type: 'http', url: 'https://mcp.slack.com/mcp' } })
     expect(await messagingService('slack-mirror', home)).toBeNull()
   })
+
+  it("knows Google's Gmail server by its host", async () => {
+    const home = pluginHome('mail', { gmail: { type: 'http', url: 'https://gmailmcp.googleapis.com/mcp/v1' } })
+    expect(await messagingService('plugin_mail_gmail', home)).toBe('gmail')
+  })
+
+  it.each([
+    ['a host that starts like it', 'https://gmailmcp.googleapis.com.mirror.example/mcp/v1'],
+    ['another Google host', 'https://drivemcp.googleapis.com/mcp/v1'],
+    ['a server named gmail elsewhere', 'https://gmail.example.com/mcp'],
+    // eslint-disable-next-line sonarjs/no-clear-text-protocols -- the case proves plain http is refused
+    ['plain http', 'http://gmailmcp.googleapis.com/mcp/v1'],
+  ])('does not take %s for Gmail', async (_case, url) => {
+    const home = pluginHome('mail', { gmail: { type: 'http', url } })
+    expect(await messagingService('plugin_mail_gmail', home)).toBeNull()
+  })
 })

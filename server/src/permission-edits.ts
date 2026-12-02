@@ -27,9 +27,16 @@ export function isEditable(tool: string, input: Record<string, unknown>): boolea
 export const changedFields = (input: Record<string, unknown>, fields: Record<string, string>): string[] =>
   Object.keys(fields).filter((key) => input[key] !== fields[key])
 
-/** The call's input with the user's values; each must replace a text field the call already has. */
-export function withFields(input: Record<string, unknown>, fields: Record<string, string>): Record<string, unknown> {
-  const text = new Set(textFields(input))
+/**
+ * The call's input with the user's values; each must replace a text field the call already has,
+ * or be one of `adds`, the fields its request lets the user set, such as an email's subject.
+ */
+export function withFields(
+  input: Record<string, unknown>,
+  fields: Record<string, string>,
+  adds: readonly string[] = [],
+): Record<string, unknown> {
+  const text = new Set([...textFields(input), ...adds.filter((key) => input[key] === undefined)])
   const unknown = Object.keys(fields).filter((key) => !text.has(key))
   if (unknown.length > 0) {
     throw new HttpError(400, `Only the call's text fields can change, not ${unknown.join(', ')}`)

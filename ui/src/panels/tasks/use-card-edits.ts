@@ -1,7 +1,21 @@
-import type { AnswerPermissionInput, PermissionRequest } from '@seti/shared'
+import { emailHtml, type AnswerPermissionInput, type PermissionRequest } from '@seti/shared'
 import { useState } from 'react'
-import { useMessageEdit } from '@/hooks/useMessageEdit'
+import { useMessageEdit, type MessageDraft } from '@/hooks/useMessageEdit'
 import { useCallFields } from '@/panels/tasks/use-call-fields'
+
+/** The in-place edits the full form starts from: the message, its HTML written again, the subject. */
+function carryOver(draft: MessageDraft, set: (field: string, value: string) => void): void {
+  const { edit, subject } = draft.message
+  if (draft.state.body) {
+    set(edit.field, draft.value)
+    if (edit.html !== null) {
+      set(edit.html, emailHtml(draft.value))
+    }
+  }
+  if (edit.subject !== null && draft.subject !== null && draft.subject !== subject) {
+    set(edit.subject, draft.subject)
+  }
+}
 
 /**
  * A card's edits: the message edited where it is quoted, or every text field once Edit opens the
@@ -21,8 +35,8 @@ export function useCardEdits(request: PermissionRequest) {
     /** The edited message cannot go as it is, so Send waits. */
     stopped: inPlace !== null && inPlace.state.problem !== null,
     open: () => {
-      if (draft?.state.edited === true) {
-        fields.set(draft.message.edit.field, draft.value)
+      if (draft !== null) {
+        carryOver(draft, fields.set)
       }
       setEditing(true)
     },
