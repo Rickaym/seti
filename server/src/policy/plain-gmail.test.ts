@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { plainGmail } from './plain-gmail-manage.js'
 import { GMAIL_TOOLS, type GmailField } from './plain-gmail-table.js'
+import type { GmailLookup } from './plain-gmail.js'
 
 /** The argument names and types Gmail's MCP server lists for each tool, as recorded from it. */
 const SCHEMAS = JSON.parse(fs.readFileSync(new URL('gmail-schemas.json', import.meta.url), 'utf8')) as {
@@ -20,8 +21,8 @@ const TYPE_OF: Record<GmailField, string> = {
   action: 'FilterAction',
 }
 
-const none = { message: () => null }
-const words = (tool: string, input: Record<string, unknown>, look = none) =>
+const none: GmailLookup = { message: () => null }
+const words = (tool: string, input: Record<string, unknown>, look: GmailLookup = none) =>
   plainGmail(`mcp__gmail__${tool}`, input, look)
 
 /** The owner's own request: a send with text, the same text as HTML, and the signature. */
