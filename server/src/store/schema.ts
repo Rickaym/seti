@@ -5,6 +5,7 @@ import {
   CREDENTIAL_PROFILES,
   MCP_HOST_SERVERS,
   MCP_SELECTION,
+  MCP_SLACK_CLIENTS,
 } from './schema-access.js'
 import { AGENT_GUIDE, SETI_GUIDE_PACK } from './schema-agent-guide.js'
 import { ARCHIVE_FILES, REPEAT_GUARD, RESTART_RESUME, TASK_ARCHIVE } from './schema-archive.js'
@@ -301,4 +302,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 160, name: 'share_follow', sql: SHARE_FOLLOW },
   { version: 161, name: 'task_seti_level_workers', sql: TASK_SETI_LEVEL_WORKERS },
   { version: 162, name: 'workers_level_to_self', sql: '', run: workersLevelToSelf },
+  { version: 163, name: 'mcp_slack_clients', sql: MCP_SLACK_CLIENTS },
 ]

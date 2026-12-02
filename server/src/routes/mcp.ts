@@ -28,6 +28,7 @@ import { listConnectors } from '../mcp-connectors.js'
 import { setHostServer } from '../mcp-host.js'
 import { mcpCatalog, setMcpDefault } from '../mcp-selection.js'
 import { noteSignedIn } from '../mcp-session-status.js'
+import { setSlackClient, slackClientStates } from '../mcp-slack-client.js'
 
 const failureText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -49,6 +50,14 @@ export const mcpRoutes = new Hono()
       await setHostServer(c.req.valid('param').name, c.req.valid('json').on)
       return ok(c, await mcpCatalog(false))
     },
+  )
+  .get('/slack-clients', async (c) => ok(c, await slackClientStates()))
+  .put(
+    '/slack-clients/:name',
+    notEa('mark an MCP server as your Slack'),
+    valid('param', mcpDefaultParams),
+    validJson(mcpHostInput),
+    async (c) => ok(c, await setSlackClient(c.req.valid('param').name, c.req.valid('json').on)),
   )
   .post('/servers', validJson(mcpServerInput), async (c) => {
     const input = c.req.valid('json')

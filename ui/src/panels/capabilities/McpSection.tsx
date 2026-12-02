@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { DefaultSwitch } from '@/panels/access/DefaultSwitch'
 import { useMcpSelection } from '@/panels/mcp/selection'
+import { useSlackClients } from '@/panels/mcp/slack-clients'
 import { ClientSecretNote } from './ClientSecretNote'
 import { ConnectorCatalogDialog } from './ConnectorCatalogDialog'
 import { HostSwitch } from './HostSwitch'
@@ -14,6 +15,7 @@ import { McpServerDialog } from './McpServerDialog'
 import { EmptyRow, Section } from './Section'
 import { ServerActions } from './ServerActions'
 import { ServerList } from './ServerList'
+import { SlackClientSwitch } from './SlackClientSwitch'
 import type { ServerView } from './filter'
 
 export function McpSection({
@@ -33,6 +35,7 @@ export function McpSection({
   const [adding, setAdding] = useState<'catalog' | { preset: McpConnector | undefined } | null>(null)
   const [signingIn, setSigningIn] = useState<McpServer | null>(null)
   const selection = useMcpSelection()
+  const slack = useSlackClients()
   const entries = new Map((selection.entries ?? []).map((entry) => [entry.name, entry]))
 
   const toggle = (name: string) => {
@@ -78,12 +81,20 @@ export function McpSection({
               const entry = entries.get(server.name)
               const localTo = entry?.local_to ?? []
               const host = entry?.host ?? null
+              const marked = slack.clients.get(server.name)
               return (
                 <>
                   {localTo.length > 0 && (
                     <span className="mr-2 max-w-56 truncate text-2xs text-muted-foreground">
                       {localServerNote(localTo, entry?.default_enabled ?? false)}
                     </span>
+                  )}
+                  {marked !== undefined && (
+                    <SlackClientSwitch
+                      name={server.name}
+                      state={marked}
+                      onChange={(on) => void slack.save(server.name, on)}
+                    />
                   )}
                   {host !== null && (
                     <HostSwitch
