@@ -47,6 +47,7 @@ const question = (over: Partial<Question> = {}): Question => ({
     { label: 'No', description: null },
   ],
   secret: null,
+  server: null,
   status: 'open',
   answer: null,
   answered_by: null,

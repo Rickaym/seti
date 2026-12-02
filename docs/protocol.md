@@ -1108,6 +1108,27 @@ interrupted only for that.
   or `forward` on that server is tagged `sends` (PERM-24).
   Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
   and wanted it to read as an email.
+- PERM-26: A question an MCP server asks its client during one of the agent's calls (MCP
+  `elicitation/create`) MUST reach Seti on every runtime that lets a client answer it: Claude
+  Code through an `Elicitation` hook, Codex through `mcpServer/elicitation/request`, and the host
+  relay, where Seti is the client. A plain confirmation (no fields, or one boolean field) of the
+  one running call of that server that the user allowed in a request (or the EA allowed on the
+  user's own word) is accepted once on that Allow, and the audit records
+  `mcp.confirmation_answered` with the server, tool and call id, never the question. Every other
+  question, a confirmation of a call an Allow rule ran included, becomes a question of the
+  agent's (`server` set) that only the user answers: the server's words shown as plain text and
+  marked as the server's, one field per question, Yes and No for a confirmation, Decline as
+  dismiss, waiting at most the request timeout. A field that looks like a secret, or a form Seti
+  cannot show, is declined without asking (`mcp.question_refused`). Nothing that asks for input
+  is accepted without the user, and the EA and agents MUST be refused. A decline puts one
+  sentence for the agent beside the call's result ("The gmail MCP server asked the user to
+  confirm, and the user declined."). A restart expires such questions, as the server's call ends
+  with it.
+  Why: Claude Code declines every server question that its SDK client does not answer, so Gmail
+  cancelled each send the user had just allowed.
+- PERM-27: Gemini CLI's MCP client does not offer to answer server questions, so a server cannot
+  ask one of a Gemini agent; a server that needs a confirmation works for a Gemini agent only
+  when it runs on the host relay (PERM-26).
 
 ### 7.5 Guards
 

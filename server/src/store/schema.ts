@@ -51,7 +51,7 @@ import { NOTIFY_SCOPE, NOTIFICATIONS } from './schema-notifications.js'
 import { POLICY_SHADOW } from './schema-policy.js'
 import { CHANNEL_EVENT_ROUTING, CHANNEL_RUN_DUE, POLLER_CHANNELS } from './schema-pollers.js'
 import { PR_LIST_CACHE } from './schema-prs.js'
-import { QUESTION_SECRETS, QUESTIONS } from './schema-questions.js'
+import { QUESTION_SECRETS, QUESTION_SERVER, QUESTIONS } from './schema-questions.js'
 import { DROP_ROUTINES, REMINDER_CHANNELS, REMINDER_CRON } from './schema-reminders.js'
 import { SESSION_RESCRUB } from './schema-rescrub.js'
 import { RESTART_CUTS } from './schema-restart.js'
@@ -301,4 +301,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 160, name: 'share_follow', sql: SHARE_FOLLOW },
   { version: 161, name: 'task_seti_level_workers', sql: TASK_SETI_LEVEL_WORKERS },
   { version: 162, name: 'workers_level_to_self', sql: '', run: workersLevelToSelf },
+  { version: 163, name: 'question_server', sql: QUESTION_SERVER },
 ]
