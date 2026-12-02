@@ -50,7 +50,7 @@ test('a Slack send says where it goes and quotes its message; Send waits until a
   const chat = sendCard(page)
   await expect(chat).toContainText('Send to #deploys')
   await expect(chat.getByTestId('plain-message')).toContainText('Rollback plan unchanged.')
-  await expect(chat.getByRole('button', { name: 'Edit' })).toBeVisible()
+  await expect(chat.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await chat.screenshot({ path: test.info().outputPath('send-card-desktop.png') })
   await chat.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(chat).toHaveCount(0)

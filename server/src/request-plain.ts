@@ -141,7 +141,7 @@ async function described(writes: readonly Named[], lookup: Lookup): Promise<Word
   const first = writes.find((one) => one.write.merges === true) ?? writes.find((one) => one.write.number !== null)
   const pr = first === undefined ? undefined : prOf(first)
   const quick = writes.every((one) => !one.write.careful && (one.write.merges !== true || mergeReady(prOf(one))))
-  const facts = { message: null, sends: false, others: 0, steps: null, accounted: true }
+  const facts = { message: null, sends: false, edit: null, others: 0, steps: null, accounted: true }
   return { plain: { ...facts, actions, note: noteOf(pr), warn: pr?.ci === 'failure', quick }, prs: urls.length > 0 }
 }
 

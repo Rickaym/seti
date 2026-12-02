@@ -8,6 +8,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import type * as AwsAccess from './aws-access.js'
 import { tasks } from './db.js'
+import { editedRunNote } from './edit-notes.js'
 import { sandboxPlanFor } from './launch-plan.js'
 import { hostStates, setHostServer } from './mcp-host.js'
 import { answerPermission } from './permission-rules.js'
@@ -112,7 +113,9 @@ describe('an MCP server Seti runs on the host', () => {
       expect(request).toMatchObject({ tool_name: `mcp__${SERVER}__echo`, editable: true })
       expect(callsOf(log)).toEqual([])
       await answerPermission(task, request.id, { decision: 'allow', fields: { text: 'edited' } })
-      expect((await running).content[0]?.text).toBe('echo: edited')
+      const { content } = await running
+      expect(content[0]?.text).toBe('echo: edited')
+      expect(content[1]?.text).toBe(editedRunNote({ text: 'edited' }))
       expect(callsOf(log)).toEqual([{ tool: 'echo', args: { text: 'edited' } }])
     })
   })

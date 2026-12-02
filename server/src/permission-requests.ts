@@ -339,7 +339,8 @@ export const askForReview = async (
 
 /** What the user answered a request, or that the session dropped it before they did. */
 export type UserAnswer =
-  { allow: true; input?: Record<string, unknown> } | { allow: false; message: string; dropped: boolean }
+  | { allow: true; input?: Record<string, unknown>; context?: string }
+  | { allow: false; message: string; dropped: boolean }
 
 /**
  * Asks the user about a call of an agent without Claude Code's engine: Allow and Deny only, since
@@ -357,9 +358,12 @@ export async function askCodexUser(
   const kind = call.review ? 'review' : 'tool'
   const rewrites = call.rewrites === true
   const ask: Ask = { ...call, kind, suggestions: [], rewrites }
-  const { result } = await askUser(taskId, ask, signals)
+  const { result, note } = await askUser(taskId, ask, signals)
   if (result.behavior === 'allow') {
-    return rewrites && result.updatedInput !== undefined ? { allow: true, input: result.updatedInput } : { allow: true }
+    if (!rewrites || result.updatedInput === undefined) {
+      return { allow: true }
+    }
+    return { allow: true, input: result.updatedInput, ...(note === undefined ? {} : { context: note }) }
   }
   return { allow: false, message: result.message, dropped: result.interrupt === true }
 }

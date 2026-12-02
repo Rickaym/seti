@@ -83,7 +83,12 @@ describe('a request for a connection that already holds its value', () => {
       hosts: ['app.held.example.com'],
       body: true,
     })
-    expect(request.existing).toEqual({ name: held.name, hosts: ['app.held.example.com'], replaceable: true })
+    expect(request.existing).toEqual({
+      name: held.name,
+      hosts: ['app.held.example.com'],
+      replaceable: true,
+      others: null,
+    })
     expect((await answer(caller, request.id, { decision: 'allow' })).status).toBe(200)
     expect((await connectionRows.profilesOf(held.id)).map((profile) => profile.id)).toContain(caller.profile_id)
     expect(await connectionValue(held)).toBe(before)

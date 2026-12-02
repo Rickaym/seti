@@ -271,7 +271,10 @@ async function askAbout(
     if (!result.allow) {
       return { allow: false, message: result.message }
     }
-    return result.input === undefined ? { allow: true } : { allow: true, input: result.input }
+    if (result.input === undefined) {
+      return { allow: true }
+    }
+    return { allow: true, input: result.input, ...(result.context === undefined ? {} : { context: result.context }) }
   } finally {
     for (const id of ids) {
       waitingCalls.delete(id)

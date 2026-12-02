@@ -252,11 +252,16 @@ const askSchemas = {
   /**
    * Decides a call a runtime without Claude Code's engine asks about, given as its neutral call:
    * allowed, with the user's answers for a question, or refused with a message for the model.
+   * `context` is Seti's note of the user's edits, for the agent beside the edited call's result.
    */
   'call.decide': {
     ask: z.object({ call: z.unknown() }),
     answer: z.discriminatedUnion('allow', [
-      z.object({ allow: z.literal(true), input: z.record(z.string(), z.unknown()).exactOptional() }),
+      z.object({
+        allow: z.literal(true),
+        input: z.record(z.string(), z.unknown()).exactOptional(),
+        context: z.string().exactOptional(),
+      }),
       z.object({ allow: z.literal(false), message: z.string() }),
     ]),
   },

@@ -108,7 +108,7 @@ test('an edited Slack send says, under its row, that the message was sent', asyn
   await page.goto(`/#agents/${id}`)
   const main = page.getByRole('main')
   const card = main.getByRole('region', { name: /^Permission request for/ })
-  await card.getByRole('button', { name: 'Edit' }).click()
+  await card.getByRole('button', { name: 'Edit', exact: true }).click()
   await card
     .getByRole('group', { name: 'Call fields' })
     .getByRole('textbox', { name: 'message' })

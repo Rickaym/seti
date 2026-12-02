@@ -377,3 +377,7 @@ export function hostMatches(pattern: string, host: string): boolean {
   }
   return pattern === host
 }
+
+/** Whether a connection on these host patterns already reaches the host or host pattern. */
+export const coversHost = (patterns: readonly string[], host: string): boolean =>
+  patterns.some((pattern) => hostMatches(pattern, host))

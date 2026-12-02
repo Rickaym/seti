@@ -158,7 +158,10 @@ describe('quickAnswers', () => {
     for (const requested of changes) {
       expect(quickAnswers(change(requested))).toEqual({ weight: 'serious' })
     }
-    expect(quickAnswers(change(KEY, { name: 'Example', hosts: ['api.example.com'], replaceable: true }))).toEqual({
+    const existing = { name: 'Example', hosts: ['api.example.com'], replaceable: true, others: null }
+    expect(quickAnswers(change(KEY, existing))).toEqual({ weight: 'serious' })
+    const widen = { ...existing, replaceable: false, others: 2 }
+    expect(quickAnswers(change({ ...KEY, hosts: ['gw.example.com'], widen: true }, widen))).toEqual({
       weight: 'serious',
     })
   })
@@ -172,9 +175,10 @@ describe('noticeAsk', () => {
     expect(noticeAsk(asked(secret))).toBe('secret')
     expect(noticeAsk(change({ kind: 'mcp_server', server: 'linear' }))).toBe('change')
     expect(noticeAsk(change(KEY))).toBe('secret')
-    expect(noticeAsk(change(KEY, { name: 'Example', hosts: ['api.example.com'], replaceable: false }))).toBe(
-      'connection',
-    )
+    const existing = { name: 'Example', hosts: ['api.example.com'], replaceable: false, others: null }
+    expect(noticeAsk(change(KEY, existing))).toBe('connection')
+    const widen = { ...existing, others: 0 }
+    expect(noticeAsk(change({ ...KEY, hosts: ['gw.example.com'], widen: true }, widen))).toBe('send_key')
   })
 })
 
@@ -188,6 +192,7 @@ describe('a call Seti says in plain words', () => {
     sends: false,
     others: 0,
     steps: null,
+    edit: null,
     accounted: true,
   })
 
@@ -230,6 +235,7 @@ describe('a send or read Seti says in plain words', () => {
     sends,
     others: 0,
     steps: null,
+    edit: null,
     accounted: true,
   })
   const tool = 'mcp__plugin_slack_slack__slack_send_message'

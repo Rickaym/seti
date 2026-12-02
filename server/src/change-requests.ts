@@ -5,6 +5,7 @@ import {
   hostEntry,
   REQUEST_RATE_WINDOW_MS,
   urlAllowed,
+  widensKey,
   type AllowRefusedHostInput,
   type AnswerChangeInput,
   type ChangeRequest,
@@ -20,7 +21,7 @@ import { inBackground } from './background.js'
 import { closeRequest } from './change-request-notes.js'
 import { refuseAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
-import { hasKey, placeKeyRequest } from './key-requests.js'
+import { keyAsk, placeKeyRequest } from './key-requests.js'
 import { allowForEveryAgent } from './sandbox-policy.js'
 import { applyCommand, proposedChange } from './seti-commands/propose.js'
 import { publishedAlready, snapshotProposal } from './shared-tool-proposals.js'
@@ -56,10 +57,10 @@ async function mcpItem(task: Task, server: string) {
 }
 
 /** Why the agent need not ask, or null when the change is new to it; refuses what cannot apply. */
-async function alreadyHas(task: Task, change: Exclude<RequestedChange, { kind: 'command' }>): Promise<string | null> {
-  if ((change.kind === 'allow_host' || change.kind === 'api_key') && !(await sandboxed(task))) {
-    throw new HttpError(409, SANDBOX_ONLY)
-  }
+async function alreadyHas(
+  task: Task,
+  change: Exclude<RequestedChange, { kind: 'command' | 'api_key' }>,
+): Promise<string | null> {
   switch (change.kind) {
     case 'allow_host': {
       const entries = await allowedFor(task.id)
@@ -67,8 +68,6 @@ async function alreadyHas(task: Task, change: Exclude<RequestedChange, { kind: '
       const covered = !change.host.startsWith('*.') && urlAllowed(`https://${hostEntry(change)}/`, entries)
       return exact || covered ? `You can already reach ${hostEntry(change)}.` : null
     }
-    case 'api_key':
-      return (await hasKey(task, change)) ? `Your credential already has ${change.env}.` : null
     case 'mcp_server':
       return (await mcpItem(task, change.server)).enabled ? `You already have the MCP server ${change.server}.` : null
     case 'shared_tool':
@@ -98,14 +97,26 @@ async function storedChange(task: Task, asked: FileChangeRequest['change']): Pro
   return asked.kind === 'mcp_server' ? { ...asked, server: (await mcpItem(task, asked.server)).name } : asked
 }
 
+/** The change to file, or why the agent need not ask; refuses what cannot apply. */
+async function toAsk(task: Task, change: RequestedChange): Promise<{ already: string } | { change: RequestedChange }> {
+  if ((change.kind === 'allow_host' || change.kind === 'api_key') && !(await sandboxed(task))) {
+    throw new HttpError(409, SANDBOX_ONLY)
+  }
+  if (change.kind === 'api_key') {
+    return keyAsk(task, change)
+  }
+  const already = change.kind === 'command' ? null : await alreadyHas(task, change)
+  return already === null ? { change } : { already }
+}
+
 /** Files the agent's request for the user to allow or deny, once per pending change. */
 export async function fileChangeRequest(task: Task, input: FileChangeRequest): Promise<Filed> {
   refuseArchived(task)
-  const change = await storedChange(task, input.change)
-  const already = change.kind === 'command' ? null : await alreadyHas(task, change)
-  if (already !== null) {
-    return { outcome: 'already', text: already }
+  const asked = await toAsk(task, await storedChange(task, input.change))
+  if ('already' in asked) {
+    return { outcome: 'already', text: asked.already }
   }
+  const { change } = asked
   const waiting = await changeRequests.pendingSame(task.id, change)
   if (waiting !== undefined) {
     return { outcome: 'waiting', request: waiting }
@@ -185,6 +196,9 @@ function pastedKey(request: ChangeRequest, answer: AnswerChangeInput): string | 
   const value = answer.decision === 'allow' ? answer.value : undefined
   if (value !== undefined && request.change.kind !== 'api_key') {
     throw new HttpError(400, 'Only a connection request takes a key')
+  }
+  if (value !== undefined && widensKey(request.change)) {
+    throw new HttpError(400, 'Sending a key to more hosts keeps its value; Allow it without one')
   }
   return value
 }

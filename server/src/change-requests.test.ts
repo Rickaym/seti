@@ -189,7 +189,9 @@ describe('answering a request', () => {
     await setConnectionValue(made?.id ?? '', 'value', value)
     expect(JSON.stringify(await messages.page(caller.id, 50))).not.toContain(value)
     expect(JSON.stringify(await auditEvents.page(auditQuery.parse({ limit: 20 })))).not.toContain(value)
-    expect((await ask(caller, change)).text).toContain('Your credential already has FIXTURE_API_KEY.')
+    expect((await ask(caller, change)).text).toContain(
+      "Seti's proxy already sends FIXTURE_API_KEY to api.fixture.example.com",
+    )
   })
 
   it('tells the agent it can use the variable in this turn once its running sandbox took it', async () => {
@@ -220,13 +222,15 @@ describe('answering a request', () => {
     expect(made?.body).toBe(false)
     const bodies = { ...change, body: true }
     const asked = await ask(caller, bodies)
-    expect(asked.text).not.toContain('already has')
+    expect(asked.text).not.toContain('already sends')
     const { request } = asked.json()
     expect(request.change).toEqual(bodies)
     expect((await answer(caller, request.id, { decision: 'allow' })).status).toBe(200)
     expect((await connectionRows.list()).find((row) => row.env === 'LOGIN_PASSWORD')?.body).toBe(true)
     expect(await lastAudit('system.connection_changed')).toMatchObject({ actor: 'user', detail: { body: true } })
-    expect((await ask(caller, bodies)).text).toContain('Your credential already has LOGIN_PASSWORD.')
+    expect((await ask(caller, bodies)).text).toContain(
+      'already sends LOGIN_PASSWORD to app.login.example.com, in request bodies too',
+    )
     const fresh = await newTask()
     const other = { kind: 'api_key', env: 'OTHER_LOGIN', hosts: ['other.login.example.com'], body: true }
     const filed = (await ask(fresh, other)).json()
@@ -304,7 +308,12 @@ describe('answering a request', () => {
     const second = { ...(await newTask()), profile_id: other.id }
     await sql`UPDATE task SET profile_id = ${other.id} WHERE id = ${second.id}`
     const { request } = (await ask(second, { ...change, body: true })).json()
-    expect(request.existing).toEqual({ name: 'named_login', hosts: ['app.named.example.com'], replaceable: true })
+    expect(request.existing).toEqual({
+      name: 'named_login',
+      hosts: ['app.named.example.com'],
+      replaceable: true,
+      others: null,
+    })
     expect((await pendingRequests(second.id)).access).toEqual([
       expect.objectContaining({
         label: 'Use connection',
