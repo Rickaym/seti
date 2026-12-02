@@ -1,5 +1,6 @@
-import { idsIn, slackSendTarget, type PermissionRequest } from '@seti/shared'
-import { announce, waitingInput } from '../permission-requests.js'
+import { idsIn, slackSendTarget } from '@seti/shared'
+import { pendingInput } from '../pending-input.js'
+import { announce } from '../permission-requests.js'
 import { plainCall } from '../request-plain-call.js'
 import { summarize } from '../request-text.js'
 import { permissionRequests } from '../store/permissions.js'
@@ -17,24 +18,10 @@ function agreed(names: readonly SlackName[]): SlackName[] {
   return [...byId.values()].filter((entry): entry is SlackName => entry !== null)
 }
 
-/** The full input of a waiting call, else the input the request stored when it still parses. */
-function inputOf(request: PermissionRequest): Record<string, unknown> {
-  const waiting = waitingInput(request.id)
-  if (Object.keys(waiting).length > 0) {
-    return waiting
-  }
-  try {
-    const stored: unknown = JSON.parse(request.input)
-    return typeof stored === 'object' && stored !== null ? (stored as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
-}
-
 /** Rewrites the summary and plain words of each pending send to or mentioning these ids. */
 async function renamePendingSends(ids: ReadonlySet<string>): Promise<void> {
   for (const request of await permissionRequests.allPending()) {
-    const input = inputOf(request)
+    const input = pendingInput(request)
     const target = slackSendTarget(request.tool_name, input)
     if (target === null || ![target, ...idsIn(messageOf(input))].some((id) => ids.has(id))) {
       continue
