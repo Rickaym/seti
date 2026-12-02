@@ -14,7 +14,7 @@ import { linkTaskPr } from '../tasks.js'
 import { withBundledMods } from '../test-mods.js'
 import { SETI_TOOLS } from './catalog.js'
 import { KNOWLEDGE_TOOLS } from './knowledge.js'
-import { EVERY_AGENT, ON_ONE_AGENT, READS_SETI, toolsFor } from './levels.js'
+import { EVERY_AGENT, ON_ONE_AGENT, READS_SETI, toolsFor, toolsForAgent } from './levels.js'
 import { REQUEST_TOOLS } from './requests.js'
 import { OPINION_TOOLS } from './second-opinion.js'
 import { callSetiTool, sessionTools } from './server.js'
@@ -22,7 +22,7 @@ import { callSetiTool, sessionTools } from './server.js'
 createApp()
 withBundledMods()
 
-async function newTask(level?: SetiControlLevel): Promise<Task> {
+async function newTask(level?: SetiControlLevel, by?: string): Promise<Task> {
   const id = randomUUID()
   await tasks.insert({
     id,
@@ -32,6 +32,7 @@ async function newTask(level?: SetiControlLevel): Promise<Task> {
     worktree: false,
     pr_urls: [],
     ...(level === undefined ? {} : { seti_control: level }),
+    ...(by === undefined ? {} : { delegated_by: by }),
   })
   const task = await tasks.get(id)
   if (!task) {
@@ -56,8 +57,9 @@ async function call(caller: Task, name: string, args: unknown) {
 const OUTSIDE = 'At Seti control Self your seti tools act only on you'
 
 describe('the Self level', () => {
-  it('is what a new agent gets, with tools that read Seti and act on the agent', async () => {
-    const task = await newTask()
+  it('gives a worker the tools that read Seti and act on itself, and a message to its lead', async () => {
+    const lead = await newTask()
+    const task = await newTask(undefined, lead.id)
     expect(task.seti_control).toBe('self')
     const names = sessionTools(task).map((entry) => entry.name)
     expect(names).toEqual(
@@ -65,16 +67,18 @@ describe('the Self level', () => {
     )
     const own = Object.keys(ON_ONE_AGENT).length + READS_SETI.length
     const asks = REQUEST_TOOLS.length + OPINION_TOOLS.length
-    expect(names).toHaveLength(EVERY_AGENT.length + asks + KNOWLEDGE_TOOLS.length + own)
+    expect(names).toHaveLength(EVERY_AGENT.length + asks + KNOWLEDGE_TOOLS.length + own + 1)
     expect(names).toContain('request_change')
     expect(names).toContain('propose_knowledge')
-    for (const name of ['start_task', 'post_team_chat', 'list_tasks', 'stop_task', 'create_channel', 'add_repo']) {
+    expect(names).toContain('post_team_chat')
+    for (const name of ['start_task', 'list_tasks', 'stop_task', 'await_agent', 'create_channel', 'add_repo']) {
       expect(names).not.toContain(name)
     }
   })
 
-  it('takes no argument naming an agent in the tools that act on one', () => {
-    const self = new Map(toolsFor('self').map((entry) => [entry.name, entry]))
+  it('takes no argument naming an agent in the tools that act on one, for a worker', () => {
+    const worker = toolsForAgent({ seti_control: 'self', delegated_by: randomUUID() })
+    const self = new Map(worker.map((entry) => [entry.name, entry]))
     for (const [name, key] of Object.entries(ON_ONE_AGENT)) {
       expect(fullTool(name).input, name).toHaveProperty(key)
       expect(self.get(name)?.input, name).not.toHaveProperty(key)
@@ -99,9 +103,9 @@ describe('the Self level', () => {
     const caller = await newTask('full')
     const target = await newTask()
     await tasks.setSetiControl(caller.id, 'self')
-    const sent = await call(caller, 'stop_task', { task: target.id })
+    const sent = await call(caller, 'delete_agent', { task: target.id })
     expect(sent).toMatchObject({ isError: true })
-    expect(sent.text).toContain('stop_task reaches past you, and your Seti control is Self')
+    expect(sent.text).toContain('delete_agent reaches past you and your workers, and your Seti control is Self')
   })
 
   it('acts on the caller whatever agent a call names', async () => {

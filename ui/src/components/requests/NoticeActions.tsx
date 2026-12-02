@@ -6,11 +6,12 @@ import {
   type Question,
 } from '@seti/shared'
 import { Check, CheckCheck, ChevronDown, ListChecks, SendHorizontal, SquareArrowOutUpRight, X } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import type { MessageDraft } from '@/hooks/useMessageEdit'
 import type { QuickAnswers } from '@/lib/request-weight'
 import { Z_NOTICE_MENU } from '@/lib/stacking'
 import { shownLabel } from '@/panels/questions/drafts'
@@ -28,16 +29,31 @@ interface PermissionProps {
   always: boolean
   /** The message is cut short and not opened yet, so Send waits until the user reads it all. */
   unread: boolean
+  /** The message as the user edited it in place, or null when the notification offers no edit. */
+  draft: MessageDraft | null
+  /** The Send button, which Ctrl or Cmd+Enter in the message presses. */
+  sendRef?: Ref<HTMLButtonElement> | undefined
   gate: AnswerGate
   onSettled: (settled: Settled) => void
 }
 
+/** Why Send waits: the message is unread, its edit cannot go, or only the card may send it. */
+function sendHold(unread: boolean, draft: MessageDraft | null): string | null {
+  if (unread) {
+    return 'Read the whole message first'
+  }
+  const careful = draft?.state.careful ?? null
+  return draft?.state.problem ?? (careful === null ? null : `${careful}; open the request to send it`)
+}
+
 /** Allow once and Deny, with Always allow under the chevron where the card offers it in one step. */
-function PermissionButtons({ request, agent, always, unread, gate, onSettled }: PermissionProps) {
+function PermissionButtons({ request, agent, always, unread, draft, sendRef, gate, onSettled }: PermissionProps) {
   const { busy, run } = useAnswer(onSettled, gate)
   const words = answerWords(request.plain)
+  const hold = sendHold(unread, draft)
   const answer = (decision: PermissionDecision) => {
-    run(async () => answerPermission(request, { decision, scope: 'agent' }), OUTCOMES[decision])
+    const text = draft?.answer() ?? {}
+    run(async () => answerPermission(request, { decision, scope: 'agent', ...text }), OUTCOMES[decision])
   }
   return (
     <>
@@ -60,11 +76,12 @@ function PermissionButtons({ request, agent, always, unread, gate, onSettled }: 
           size="sm"
           className={`${NOTICE_BUTTON} ${ARMING}`}
           disabled={busy}
-          {...gated({ ...gate, armed: gate.armed && !unread })}
+          ref={sendRef}
+          {...gated({ ...gate, armed: gate.armed && hold === null })}
           aria-label={`${words.allow}: ${agent}`}
-          title={unread ? 'Read the whole message first' : 'Allow this call once'}
+          title={hold ?? 'Allow this call once'}
           onClick={() => {
-            if (!unread) {
+            if (hold === null) {
               answer('allow')
             }
           }}
@@ -78,7 +95,7 @@ function PermissionButtons({ request, agent, always, unread, gate, onSettled }: 
               <Button
                 size="icon-sm"
                 className={`border-l border-primary-foreground/20 ${NOTICE_BUTTON} ${ARMING}`}
-                {...gated(gate)}
+                {...gated({ ...gate, armed: gate.armed && hold === null })}
                 disabled={busy}
                 aria-label={`More answers: ${agent}`}
               >
@@ -233,6 +250,8 @@ interface ActionsProps {
   answers: QuickAnswers
   /** A message the notification cut short is not opened yet. */
   unread: boolean
+  draft: MessageDraft | null
+  sendRef?: Ref<HTMLButtonElement>
   agent: string
   permission: PermissionRequest | null
   question: Question | null
@@ -242,7 +261,8 @@ interface ActionsProps {
 }
 
 /** The notification's buttons: Open always, and a light request's own answers beside it. */
-export function NoticeActions({ answers, unread, agent, permission, question, gate, onOpen, onSettled }: ActionsProps) {
+export function NoticeActions(props: ActionsProps) {
+  const { answers, unread, draft, sendRef, agent, permission, question, gate, onOpen, onSettled } = props
   const light = answers.weight === 'light'
   return (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -262,6 +282,8 @@ export function NoticeActions({ answers, unread, agent, permission, question, ga
           agent={agent}
           always={answers.always}
           unread={unread}
+          draft={draft}
+          sendRef={sendRef}
           gate={gate}
           onSettled={onSettled}
         />

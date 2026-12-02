@@ -1093,6 +1093,18 @@ interrupted only for that.
   shell; any unknown name. Every outward call MUST be audited and counted on the agent.
 - GRD-12: Only a tool-server call's input MAY be edited (GRD-8); a shell command never is, so no
   edit passes the shell guard.
+- GRD-13: Where Seti words a send and the call MAY be edited (GRD-8), its quoted message MUST be
+  editable where it stands, on the card and on a notification that offers Send: the text the call
+  sends (Slack's markup as written), with "Edited" and Reset once changed, Enter adding a line and
+  Ctrl or Cmd+Enter sending. The answer carries only the new text; the server puts it in the one
+  argument that holds the message (a Slack `message` or upload `initial_comment`, a WhatsApp
+  `message` or `caption`) and takes every other argument from the call as asked. An allow MUST
+  refuse an empty message or one over the destination's length, and MUST word the edited call
+  again: an edit that turns a quick send careful (such as an added @here) is refused unless the
+  answer came from the card, which shows that state. The audit adds each edited field's length
+  before and after, never its text. It applies the edit in one step wherever Seti decides the call
+  on the input it runs (Claude Code's permission answer, or the host relay for any runtime, whose
+  result then carries the GRD-8 note); a call a runtime runs as it asked offers no edit.
 
 ### 7.6 Change requests
 
@@ -1479,38 +1491,40 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 
 ## 13. Agent-to-platform tools
 
-- LVL-1: Each agent has a level, `off`, `self` (default), `workers` or `full`, that only the user
-  changes.
+- LVL-1: Each agent has a level, `off`, `self` (default) or `full`, that only the user changes.
   Tools run in the control room as that agent, with no token in the sandbox, audited by agent.
 
-| Level     | Tools                                                                                                                                                                                                                                               |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `off`     | own status line; own working directory; file handoff; `ask_question`; `ask_secret`                                                                                                                                                                  |
-| `self`    | + `request_change`; knowledge propose, search, verify; read platform state; change only itself (title, colour, pin, update mode, PR links, context, role, handle, own subscriptions)                                                                |
-| `workers` | + `start_task` on any offered runtime and model; on its own workers only: `await_agent`, `stop_task`, `hand_over_updates`, `restart_agent_session`, `archive_agent`, a direct message (`post_team_chat`), and reads (status, transcript, subagents) |
-| `full`    | + every action the EA has, on any agent                                                                                                                                                                                                             |
+| Level  | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `off`  | own status line; own working directory; file handoff; `ask_question`; `ask_secret`                                                                                                                                                                                                                                                                                                                                                                                     |
+| `self` | + `request_change`; knowledge propose, search, verify; read platform state; change only itself (title, colour, pin, update mode, PR links, context, role, handle, own subscriptions); unless an agent started it, `start_task` on any offered runtime and model and, on its own workers only, `await_agent`, `stop_task`, `hand_over_updates`, `restart_agent_session`, `archive_agent`, a direct message (`post_team_chat`) and reads (status, transcript, subagents) |
+| `full` | + every action the EA has, on any agent                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 - LVL-3: The level MUST be checked on every call, not only in the tool list.
-- LVL-4: At `self`, tools take no argument naming an agent; the caller is filled in. A reference to
-  another agent is refused without revealing which agents exist.
+- LVL-4: At `self`, the tools that change an agent take no argument naming one; the caller is
+  filled in. A reference to another agent is refused without revealing which agents exist.
 - LVL-5: At `full` an agent MUST NOT stop, archive, delete, rewind, restart or retry itself.
-- LVL-17: At `workers` an agent's own workers are the agents whose `delegated_by` is the agent
+- LVL-21: At `self` an agent's own workers are the agents whose `delegated_by` is the agent
   (DLG-2), archived or not; a worker's own workers are not. Before a tool that names an agent runs,
   the control plane MUST resolve the name among the caller and its own workers and refuse any
   other agent without revealing which agents exist. Actions MUST take an unarchived worker; reads
   MAY take an archived one. The tools that change an agent's own setup (title, colour, PR links,
-  role, subscriptions) act only on the caller, as at `self`. `delete_agent` stays at `full`.
-- LVL-18: A worker started at `workers` MUST get what a start by an agent gives (DLG-2, SEC-*):
-  sandboxed, on the lead's credential with at most the lead's access and approvals, at `self`, in
-  the lead's workspace. It MUST NOT start agents, whatever level the user later gives it.
-- LVL-20: Below `full`, `post_team_chat` sends only a direct message, and only from a lead to an
-  unarchived worker it started or from a worker to the agent that started it; the control plane
-  MUST refuse any other recipient before the tool runs. An agent at `self` that no agent started
-  is not offered it. Such a message is delivered, paced and audited as any direct message
-  (CHAT-6). A worker's questions, permission requests and secret requests go to the user as any
-  agent's; no agent MAY answer them.
-- LVL-19: A lead at `workers` MUST be refused a start while it has `workers_live` unarchived
-  workers or started `workers_hour` in the last hour, besides the limits of DLG-2.
+  role, subscriptions) act only on the caller. `delete_agent` stays at `full`.
+- LVL-18: A worker MUST get what a start by an agent gives (DLG-2, SEC-*): sandboxed, on the
+  lead's credential with at most the lead's access and approvals, no folder or home access the
+  lead grants, at `self`, in the lead's workspace. An agent that another agent started MUST NOT be
+  offered `start_task` or the tools on own workers at `self`, and MUST be refused a start at any
+  level the user later gives it.
+- LVL-20: Below `full`, the tool `post_team_chat` sends only a direct message, and only from a lead
+  to an unarchived worker it started or from a worker to the agent that started it; the control
+  plane MUST refuse any other recipient before the tool runs. Such a message is delivered, paced
+  and audited as any direct message (CHAT-6). This limits the tool only: every agent at every level
+  is in the group chat through its chat file and `send_file` mentions (CHAT-8), paced, capped at
+  4000 characters, audited and marked as from that agent, with no limit on which agents it reaches
+  and no redaction. A worker's questions, permission requests and secret requests go to the user
+  as any agent's; no agent MAY answer them.
+- LVL-19: A lead at `self` MUST be refused a start while it has `workers_live` unarchived workers
+  or started `workers_hour` in the last hour, besides the limits of DLG-2.
 - LVL-6: Parity: every platform action that is not a reserved power MUST exist for the EA and at
   `full`, exceptions listed on each side. No tool on either side may approve, allow, bypass, share
   or publish.
@@ -1547,8 +1561,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   60 characters of a longer text instead of refusing it.
 - LVL-17: An agent at `self` or `full` MUST be able to read every runtime and model the control
   room offers new agents now. Tool texts about starting or moving an agent MUST NOT name runtimes
-  or models by a fixed list. An agent at `self` is told that starting agents, on any offered
-  runtime, comes with `full`, which the user sets.
+  or models by a fixed list. An agent at `self` that no agent started is told it may start workers
+  on any offered runtime and model when a task splits well, not otherwise, and that it manages
+  only the workers it started.
 - DLG-1: An agent's `start_task` MAY name `wait_minutes`, at most `delegate_wait`. The call MUST
   return the helper's first turn end framed as an `agent-turn` update with a preface that it is
   data, and that end MUST NOT also arrive as an update. At the limit, or when the call is
@@ -2363,7 +2378,7 @@ others.
 | Uploads      | `upload_file` 25 MB. `upload_stall` 30 s. `upload_idle` 60 s. `upload_time` 30 min.                                                                                                                                                                                                                                                                                                                                             |
 | Opinions     | `opinion_sizes`: question 8,000, context 60,000, files 40,000 in all, answer 8,000 characters. `opinion_files` 5. `opinion_rate` 1 at a time, 20 an hour, 60 a day an agent. Time 5 min. 4,000 output tokens. $1 a call.                                                                                                                                                                                                        |
 | Briefs       | `brief_chars` 12,000. Built from the first 20 and the newest 1,200 transcript rows.                                                                                                                                                                                                                                                                                                                                             |
-| Delegates    | `delegate_wait` 60 min. `delegates_running` 4 a caller. `delegates_install` 12. `delegate_budget` $10 a caller in 24 hours. Depth 1. At `workers`: `workers_live` 6, `workers_hour` 8.                                                                                                                                                                                                                                          |
+| Delegates    | `delegate_wait` 60 min. `delegates_running` 4 a caller. `delegates_install` 12. `delegate_budget` $10 a caller in 24 hours. Depth 1. At `self`: `workers_live` 6, `workers_hour` 8.                                                                                                                                                                                                                                             |
 | Dreams       | Window 01:00 to 05:00. `dream_gap` 2 min. `dream_retry` 10 min. `dream_steps` 60. `dream_time` 20 min. `dream_budget` $1. Night budget $5. `dream_gates`: five-hour use 60%, weekly 85%, load 0.75 x cores, 5 GB free. `dream_digest` 40,000 characters. Memory folder 512 KB, 100 files. `dream_proposals` 10. `dream_quiet` 30 days. `dream_tidies` 5. `proposal_expiry` 7 days. `trash_keep` 14 days. `trash_item_max` 5 GB. |
 
 ## Appendix B. Retired identifiers

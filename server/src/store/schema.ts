@@ -74,6 +74,7 @@ import {
   SECRETS,
 } from './schema-security.js'
 import { CLIENT_SENDS } from './schema-sends.js'
+import { workersLevelToSelf } from './schema-seti-levels.js'
 import { SHARED_TOOLS } from './schema-shared-tools.js'
 import { PUBLIC_ADDRESSES, SHARE_FOLLOW, SHARE_LIVE, SHARE_PREVIEWS, SHARE_RENDER, SHARES } from './schema-shares.js'
 import { SLACK_NAMES } from './schema-slack-names.js'
@@ -299,4 +300,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 159, name: 'permission_request_plain', sql: PERMISSION_REQUEST_PLAIN },
   { version: 160, name: 'share_follow', sql: SHARE_FOLLOW },
   { version: 161, name: 'task_seti_level_workers', sql: TASK_SETI_LEVEL_WORKERS },
+  { version: 162, name: 'workers_level_to_self', sql: '', run: workersLevelToSelf },
 ]

@@ -188,6 +188,7 @@ describe('a call Seti says in plain words', () => {
     sends: false,
     others: 0,
     steps: null,
+    edit: null,
     accounted: true,
   })
 
@@ -230,6 +231,7 @@ describe('a send or read Seti says in plain words', () => {
     sends,
     others: 0,
     steps: null,
+    edit: null,
     accounted: true,
   })
   const tool = 'mcp__plugin_slack_slack__slack_send_message'

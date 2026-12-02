@@ -11,12 +11,14 @@ import { Check, CheckCheck, Hand, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { MessageEditor } from '@/components/requests/MessageEditor'
 import { PlainWords } from '@/components/requests/PlainWords'
 import { ScriptSteps } from '@/components/requests/ScriptSteps'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useCapabilities } from '@/hooks/useCapabilities'
+import type { MessageDraft } from '@/hooks/useMessageEdit'
 import { useSeenCard } from '@/hooks/useSeenCard'
 import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { useTasks } from '@/hooks/useTasks'
@@ -29,7 +31,7 @@ import { CallFields, EditButton, EditedNote } from '@/panels/tasks/CallFields'
 import { PermissionCountdown } from '@/panels/tasks/PermissionCountdown'
 import { RequestPrs } from '@/panels/tasks/RequestPrs'
 import { SlackLookUp } from '@/panels/tasks/SlackLookUp'
-import { useCallFields } from '@/panels/tasks/use-call-fields'
+import { useCardEdits } from '@/panels/tasks/use-card-edits'
 
 const isPlan = (request: PermissionRequest) => request.tool_name === 'ExitPlanMode'
 
@@ -97,15 +99,30 @@ function Command({ request }: { request: PermissionRequest }) {
   )
 }
 
+interface LinesProps {
+  request: PermissionRequest
+  /** The send's message to edit in place, while the full Edit form is closed; else null. */
+  draft: MessageDraft | null
+  onSend: () => void
+}
+
 /** Seti's plain words, what the agent says the call is for, then the call; a plan shows none. */
-function CallLines({ request }: { request: PermissionRequest }) {
+function CallLines({ request, draft, onSend }: LinesProps) {
   if (isPlan(request)) {
     return null
   }
+  const shown = request.plain?.message ?? null
   return (
     <>
       {request.plain !== null && (
-        <PlainWords plain={{ ...request.plain, actions: request.plain.actions.slice(1) }} className="text-sm" />
+        <PlainWords
+          plain={{ ...request.plain, actions: request.plain.actions.slice(1) }}
+          bare={draft !== null}
+          className="text-sm"
+        />
+      )}
+      {draft !== null && shown !== null && (
+        <MessageEditor draft={draft} shown={shown} tool={request.tool_name} onSubmit={onSend} />
       )}
       {request.description !== null && (
         <Hint text={request.description}>
@@ -199,9 +216,8 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const [note, setNote] = useState('')
   const plain = usePlainAnswers(request.task_id)
   const scopeId = useId()
-  const fields = useCallFields(request)
-  const [editing, setEditing] = useState(request.editable && request.kind === 'review' && request.plain?.sends !== true)
-  const edited = Object.keys(fields.changed)
+  const edits = useCardEdits(request)
+  const { fields, editing, edited, inPlace, stopped } = edits
   const plan = isPlan(request)
   const rules = request.suggestions.length > 0
   const repeat = request.kind === 'repeat'
@@ -215,7 +231,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
         decision,
         scope: everyAgent ? 'global' : 'agent',
         ...denial(decision, plain, lookUp ?? note.trim()),
-        ...(edited.length > 0 ? { fields: fields.changed } : {}),
+        ...edits.answer(),
       }
       try {
         await answerPermission(request, body)
@@ -240,13 +256,21 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
             <p className="font-medium text-foreground">{titleOf(request)}</p>
             <PermissionCountdown request={request} />
           </div>
-          <CallLines request={request} />
+          <CallLines
+            request={request}
+            draft={inPlace}
+            onSend={() => {
+              if (!stopped) {
+                void answer('allow')
+              }
+            }}
+          />
           <Reason request={request} />
           <CallFields tool={request.tool_name} fields={fields} editing={editing} />
           <Details request={request} />
           {plain === null && <DenyNote note={note} onChange={setNote} />}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <Button size="sm" className={ACTION} disabled={busy} onClick={() => void answer('allow')}>
+            <Button size="sm" className={ACTION} disabled={busy || stopped} onClick={() => void answer('allow')}>
               <Check />
               {plan ? 'Approve' : words.allow}
             </Button>
@@ -255,7 +279,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
                 size="sm"
                 variant="outline"
                 className={ACTION}
-                disabled={busy}
+                disabled={busy || stopped}
                 title={alwaysHint}
                 onClick={() => void answer('always')}
               >
@@ -276,9 +300,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
               editing={editing}
               busy={busy}
               className={ACTION}
-              onEdit={() => {
-                setEditing(true)
-              }}
+              onEdit={edits.open}
             />
             {rules && (
               <span className="flex items-center gap-1.5 text-muted-foreground">

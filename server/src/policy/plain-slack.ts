@@ -1,4 +1,4 @@
-import { readableSlack, slackPlace, type RequestPlain } from '@seti/shared'
+import { notifiesEveryone, readableSlack, slackPlace, type MessageEdit, type RequestPlain } from '@seti/shared'
 import { oneLineName, shownMessage } from './plain-message.js'
 
 /** What Seti knows when it words a Slack call: names by id, and file names from earlier calls. */
@@ -51,13 +51,6 @@ const TOOLS: Readonly<Record<string, { verb: Verb; fields: Readonly<Record<strin
 const SLACK_ID = /^[CGDUW][A-Z0-9]{8,11}$/
 const FILE_ID = /^F[A-Z0-9]{8,11}$/
 const TS = /^\d{6,12}\.\d{1,8}$/
-/** Slack's broadcast markup, a user group mention, and the plain words Slack turns into them. */
-const BROADCASTS = [
-  /<!(?:here|channel|everyone)(?:\|[^>]*)?>/i,
-  /<!subteam\^[A-Z0-9]+(?:\|[^>]*)?>/,
-  /(?<![\w@])@(?:here|channel|everyone)\b/i,
-]
-
 const VALID: Readonly<Record<Field, (value: unknown) => boolean>> = {
   id: (value) => typeof value === 'string' && SLACK_ID.test(value),
   file: (value) => typeof value === 'string' && FILE_ID.test(value),
@@ -126,7 +119,7 @@ interface Facts {
 /** The facts a send states under its headline, and whether any of them asks for a careful read. */
 function factsOf(verb: Verb, input: Record<string, unknown>, place: string, raw: string): Facts {
   const files = Array.isArray(input.file_ids) ? input.file_ids.length : 0
-  const broadcast = BROADCASTS.some((pattern) => pattern.test(raw))
+  const broadcast = notifiesEveryone(raw)
   const notes = [
     typeof input.post_at === 'number' ? when(input.post_at) : '',
     broadcast ? `Notifies everyone in ${place}` : '',
@@ -151,10 +144,15 @@ const readableBroadcasts = (body: string) =>
     .replace(/<!(here|channel|everyone)(?:\|[^>]*)?>/gi, (_whole, word: string) => `@${word.toLowerCase()}`)
     .replace(/<!subteam\^[A-Z0-9]+(?:\|[^>]*)?>/g, '@user-group')
 
+/** The most characters Slack keeps of one message's text. */
+const MESSAGE_MAX = 40_000
+
+const bodyField = (verb: Verb) => (verb === 'upload' ? 'initial_comment' : 'message')
+
 /** The send's parts Seti needs: its destination, and its message or an upload's comment. */
 function partsOf(verb: Verb, input: Record<string, unknown>) {
   const target = text(input, 'channel_id')
-  const body = text(input, verb === 'upload' ? 'initial_comment' : 'message')
+  const body = text(input, bodyField(verb))
   const complete = verb === 'upload' || (target !== null && body !== null)
   return complete ? { target, body } : null
 }
@@ -200,11 +198,13 @@ export function plainSlack(tool: string, input: Record<string, unknown>, look: S
   const file = spec.verb === 'upload' ? fileOf(input, look) : ''
   const shown = { raw: parts.body ?? '', message: message?.text ?? null, hid: message?.hid === true, file }
   const sends = spec.verb !== 'draft'
+  const edit: MessageEdit | null =
+    parts.body === null ? null : { field: bodyField(spec.verb), max: MESSAGE_MAX, broadcasts: true }
   if (parts.target === null) {
     const action = { text: `Upload ${file} without sharing it`, title: null, quoted: false }
     const bare = { note: null, warn: false, others: 0, steps: null, accounted: true }
-    return { ...bare, actions: [action], quick: !shown.hid, message: shown.message, sends: false }
+    return { ...bare, actions: [action], quick: !shown.hid, message: shown.message, sends: false, edit }
   }
   const where = placed(spec.verb, input, look, { ...shown, target: parts.target })
-  return { ...where, message: shown.message, sends, others: 0, steps: null, accounted: true }
+  return { ...where, message: shown.message, sends, edit, others: 0, steps: null, accounted: true }
 }

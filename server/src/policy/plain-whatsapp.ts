@@ -47,6 +47,18 @@ const SENDS: Readonly<Record<string, readonly string[]>> = {
   send_reaction: ['recipient', 'message_id', 'emoji', 'from_me', 'sender_jid'],
 }
 
+/** The longest text WhatsApp takes: a message, or a file's caption. */
+const MESSAGE_MAX = 65_536
+const CAPTION_MAX = 1024
+
+/** The argument holding the text a send carries, which the user may edit in place. */
+function editOf(input: Record<string, unknown>) {
+  if (textOf(input.message) !== null) {
+    return { field: 'message', max: MESSAGE_MAX, broadcasts: false }
+  }
+  return textOf(input.caption) === null ? null : { field: 'caption', max: CAPTION_MAX, broadcasts: false }
+}
+
 /** Whether an argument has the type the tool takes; a wrong type shows the call as written. */
 function typed(key: string, value: unknown): boolean {
   if (key === 'mentions') {
@@ -68,6 +80,7 @@ const plainOf = (text: string, rest: Partial<RequestPlain>): RequestPlain => ({
   quick: false,
   message: null,
   sends: false,
+  edit: null,
   others: 0,
   steps: null,
   accounted: true,
@@ -150,6 +163,7 @@ function sendOf(name: string, keys: readonly string[], input: Record<string, unk
     quick: chat.known && !facts.careful,
     message: message?.text ?? null,
     sends: true,
+    edit: editOf(input),
   })
 }
 

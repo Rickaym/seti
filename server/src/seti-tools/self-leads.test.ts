@@ -8,7 +8,7 @@ import { callSessionTool, listSessionTools } from '../session-tools.js'
 import { permissionRules } from '../store/permissions.js'
 import { withBundledMods } from '../test-mods.js'
 import { SETI_TOOLS, setiToolNamed } from './catalog.js'
-import { EVERY_AGENT, ON_ONE_AGENT, READS_SETI, toolsFor } from './levels.js'
+import { EVERY_AGENT, ON_ONE_AGENT, READS_SETI, toolsFor, toolsForAgent } from './levels.js'
 import { callSetiTool } from './server.js'
 import { ON_OWN_WORKER, ON_SELF_OR_WORKER } from './workers.js'
 
@@ -24,7 +24,7 @@ async function newTask(
   const id = randomUUID()
   await tasks.insert({
     id,
-    title: `Workers ${id.slice(0, 8)}`,
+    title: `Lead ${id.slice(0, 8)}`,
     repo_id: null,
     cwd: '/tmp',
     worktree: false,
@@ -58,38 +58,39 @@ const OUTSIDE = 'act only on you and the workers you started'
 /** Tools that refuse an idle worker with nothing waiting for their own reasons, not ownership. */
 const IDLE_REFUSES = new Set(['stop_task', 'hand_over_updates'])
 
-const ADDED_AT_WORKERS = [
-  'start_task',
-  'list_tasks',
-  'post_team_chat',
-  ...Object.keys(ON_OWN_WORKER),
-  'read_transcript',
-]
+/** What Self gives an agent no agent started beyond what it gives a worker. */
+const LEAD_ONLY = ['start_task', 'list_tasks', ...Object.keys(ON_OWN_WORKER), 'read_transcript']
 
-describe('the Workers level', () => {
-  it('sits between Self and Full', () => {
-    expect(SETI_CONTROL_LEVELS).toEqual(['off', 'self', 'workers', 'full'])
+const workerTools = () =>
+  new Set(toolsForAgent({ seti_control: 'self', delegated_by: randomUUID() }).map((e) => e.name))
+
+describe('the Self level, with workers', () => {
+  it('is one of three levels', () => {
+    expect(SETI_CONTROL_LEVELS).toEqual(['off', 'self', 'full'])
   })
 
-  it('offers each seti tool at the levels that can use it, and no other', () => {
+  it('offers each seti tool at the levels that can use it, a worker none that start agents', () => {
     const at = Object.fromEntries(SETI_CONTROL_LEVELS.map((level) => [level, namesAt(level)]))
+    const worker = workerTools()
     const every = new Set([...SETI_TOOLS, ...toolsFor('full')].map((entry) => entry.name))
     for (const name of every) {
       const off = EVERY_AGENT.some((entry) => entry.name === name)
-      const self = at.self?.has(name) === true
       expect(at.off?.has(name), `${name} at off`).toBe(off)
-      expect(!off || self, `${name} at self`).toBe(true)
-      expect(at.workers?.has(name), `${name} at workers`).toBe(self || ADDED_AT_WORKERS.includes(name))
+      expect(!off || worker.has(name), `${name} for a worker`).toBe(true)
+      expect(at.self?.has(name), `${name} at self`).toBe(worker.has(name) || LEAD_ONLY.includes(name))
       expect(at.full?.has(name), `${name} at full`).toBe(true)
     }
-    for (const name of ['delete_agent', 'restore_agent', 'rewind_agent', 'read_team_chat', 'add_repo']) {
-      expect(at.workers?.has(name), name).toBe(false)
+    for (const name of LEAD_ONLY) {
+      expect(worker.has(name), name).toBe(false)
     }
-    expect(at.self?.has('read_transcript')).toBe(false)
+    expect(worker.has('post_team_chat')).toBe(true)
+    for (const name of ['delete_agent', 'restore_agent', 'rewind_agent', 'read_team_chat', 'add_repo']) {
+      expect(at.self?.has(name), name).toBe(false)
+    }
   })
 
   it('keeps the tools that change an agent on the caller and lets the reads name a worker', () => {
-    const workers = new Map(toolsFor('workers').map((entry) => [entry.name, entry]))
+    const workers = new Map(toolsFor('self').map((entry) => [entry.name, entry]))
     for (const [name, key] of Object.entries(ON_ONE_AGENT)) {
       const reads = ON_SELF_OR_WORKER[name] !== undefined
       expect(Object.hasOwn(workers.get(name)?.input ?? {}, key), name).toBe(reads)
@@ -100,13 +101,13 @@ describe('the Workers level', () => {
     expect(workers.get('start_task')?.input).not.toHaveProperty('workspace')
   })
 
-  it('caps live workers and starts an hour for a lead at Workers', async () => {
-    const lead = await newTask({ level: 'workers' })
+  it('caps live workers and starts an hour for a lead at Self', async () => {
+    const lead = await newTask({ level: 'self' })
     for (let i = 0; i < WORKER_LIMITS.live; i += 1) {
       await newTask({ by: lead.id })
     }
     await expect(withinDelegateLimits(lead.id, async () => Promise.resolve('started'))).rejects.toThrow(/not archived/)
-    const busy = await newTask({ level: 'workers' })
+    const busy = await newTask({ level: 'self' })
     for (let i = 0; i < WORKER_LIMITS.perHour; i += 1) {
       await newTask({ by: busy.id, archived: true })
     }
@@ -119,17 +120,19 @@ describe('the Workers level', () => {
   })
 
   it('refuses a start by a worker, whatever level the user gave it', async () => {
-    const lead = await newTask({ level: 'workers' })
-    const worker = await newTask({ level: 'workers', by: lead.id })
-    await expect(withinDelegateLimits(worker.id, async () => Promise.resolve('started'))).rejects.toThrow(
-      /Another agent started you/,
-    )
+    const lead = await newTask({ level: 'self' })
+    for (const level of SETI_CONTROL_LEVELS) {
+      const worker = await newTask({ level, by: lead.id })
+      await expect(withinDelegateLimits(worker.id, async () => Promise.resolve('started'))).rejects.toThrow(
+        /Another agent started you/,
+      )
+    }
   })
 })
 
-describe.each(RUNTIMES)('a %s lead at Workers, through the gate', (runtime) => {
+describe.each(RUNTIMES)('a %s lead at Self, through the gate', (runtime) => {
   async function world() {
-    const lead = await newTask({ level: 'workers', runtime })
+    const lead = await newTask({ level: 'self', runtime })
     await listSessionTools(lead)
     const other = await newTask({ level: 'full' })
     return {
@@ -166,9 +169,19 @@ describe.each(RUNTIMES)('a %s lead at Workers, through the gate', (runtime) => {
     const gone = await newTask({ by: lead.id, archived: true })
     expect((await viaGate(lead, 'delete_agent', { task: gone.id })).text).toContain('delete_agent not found')
     const unlisted = await callSetiTool(setiToolNamed('delete_agent'), lead.id, { task: gone.id })
-    expect(unlisted.content[0]?.text).toContain('your Seti control is Workers')
+    expect(unlisted.content[0]?.text).toContain('your Seti control is Self')
     expect((await viaGate(lead, 'read_transcript', { task: gone.id })).isError).toBe(false)
     expect((await viaGate(lead, 'stop_task', { task: gone.id })).isError).toBe(true)
+  })
+
+  it('gives its worker no tool that starts or manages agents', async () => {
+    const { lead } = await world()
+    const worker = await newTask({ by: lead.id, runtime })
+    await listSessionTools(worker)
+    for (const tool of ['start_task', 'await_agent', 'stop_task', 'archive_agent', 'list_tasks']) {
+      const refused = await viaGate(worker, tool, { task: lead.id, prompt: 'look around' })
+      expect(refused.isError, `${tool}: ${refused.text}`).toBe(true)
+    }
   })
 
   it('lists only itself and its workers', async () => {

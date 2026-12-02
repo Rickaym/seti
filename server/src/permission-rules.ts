@@ -25,6 +25,7 @@ import { controlLink } from './node-link.js'
 import { changedFields, withFields } from './permission-edits.js'
 import { builtInRules, GUARDS } from './permission-policy.js'
 import { allowed, denied, inputText, resolveRequest, waitingInput, waitsFor } from './permission-requests.js'
+import { answerFields } from './permission-text.js'
 import { deliverLateDecision, isLateRequest } from './restart-waits.js'
 import { reviewCoverage, reviewGaps } from './review-coverage.js'
 import { permissionRequests, permissionRules } from './store/permissions.js'
@@ -170,9 +171,9 @@ async function auditAnswer(
   task: Task,
   request: PermissionRequest,
   input: AnswerPermissionInput,
-  how: { edited: readonly string[]; onWord: number | null },
+  how: { edited: readonly string[]; lengths: EditedLengths; onWord: number | null },
 ): Promise<void> {
-  const { edited, onWord } = how
+  const { edited, lengths, onWord } = how
   const allow = input.decision !== 'deny'
   const kept =
     request.kind === 'repeat'
@@ -195,36 +196,45 @@ async function auditAnswer(
       decision: input.decision,
       ...(request.kind === 'repeat' ? { repeat: true } : {}),
       ...(request.kind === 'review' ? { review: true } : {}),
-      ...(edited.length > 0 ? { edited: [...edited] } : {}),
+      ...(edited.length > 0 ? { edited: [...edited], edited_lengths: [...lengths] } : {}),
       ...(input.decision === 'always' ? { scope: input.scope ?? 'agent', rules: request.suggestions } : {}),
       ...(input.message === undefined || input.message === '' ? {} : { message: input.message }),
     },
   })
 }
 
+/** Each edited field's length before and after the edit, for the audit log; never the text. */
+type EditedLengths = readonly string[]
+
+const lengthOf = (value: unknown) => (typeof value === 'string' ? value.length : 0)
+
 /**
  * The input an allowed call runs with, the fields the user's edits change with their new values,
- * and the input the request keeps when an allowed call runs changed.
+ * their lengths before and after, and the input the request keeps when an edited call runs.
  */
-function callOf(request: PermissionRequest, input: AnswerPermissionInput) {
+async function callOf(request: PermissionRequest, input: AnswerPermissionInput) {
   const original = waitingInput(request.id)
-  const fields = input.fields ?? {}
+  const unchanged = { call: original, edited: {}, lengths: [], shown: undefined }
   if (isLateRequest(request.id)) {
-    if (Object.keys(fields).length > 0) {
+    if (Object.keys(input.fields ?? {}).length > 0 || input.text !== undefined) {
       throw new HttpError(409, 'A restart ended this call, so it cannot be edited; allow or deny it as it is')
     }
-    return { call: original, edited: {}, shown: undefined }
+    return unchanged
   }
+  const fields = await answerFields(request, original, input)
   const changed = changedFields(original, fields)
   if (changed.length === 0) {
-    return { call: original, edited: {}, shown: undefined }
+    return unchanged
   }
   if (!request.editable) {
     throw new HttpError(409, 'This call cannot be edited; allow or deny it as it is')
   }
   const call = withFields(original, fields)
   const edited: EditedValues = Object.fromEntries(changed.map((key) => [key, fields[key] ?? '']))
-  return { call, edited, shown: input.decision === 'deny' ? undefined : inputText(call) }
+  const lengths: EditedLengths = changed.map(
+    (key) => `${key}: ${String(lengthOf(original[key]))} to ${String(lengthOf(fields[key]))} characters`,
+  )
+  return { call, edited, lengths, shown: input.decision === 'deny' ? undefined : inputText(call) }
 }
 
 /** The task's request the answer is for; refused unless a call or a restart's leftover waits. */
@@ -273,7 +283,7 @@ export async function answerPermission(
   const late = isLateRequest(request.id)
   const deny = input.decision === 'deny'
   const message = deny ? (input.message ?? null) : null
-  const { call, edited, shown } = callOf(request, input)
+  const { call, edited, lengths, shown } = await callOf(request, input)
   const names = Object.keys(edited)
   const settled = await permissionRequests.settle(request.id, deny ? 'denied' : 'allowed', message, {
     input: shown,
@@ -285,7 +295,7 @@ export async function answerPermission(
   if (input.decision === 'always') {
     await keepRules(task, settled, input.scope ?? 'agent')
   }
-  await auditAnswer(task, settled, input, { edited: names, onWord })
+  await auditAnswer(task, settled, input, { edited: names, lengths, onWord })
   const result = deny
     ? denied(message, edited)
     : allowed(settled, call, await permissionModeOf(task), input.decision === 'always')

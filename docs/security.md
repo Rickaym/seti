@@ -366,18 +366,35 @@ agent's Seti control level and Seti's refusals of security settings, credentials
 still hold behind that decision. Shared tools are scripts that run inside the agent's sandbox, like
 its commands, and never reach Seti.
 
-## A lead at Seti control Workers
+## Agents at Seti control Self start workers
 
-An agent you set to Workers can start other agents on any runtime and model Seti offers, and wait
-for, read, message, stop, restart and archive the ones it started. A worker can message only the
-agent that started it; its questions, permission requests and secret requests still come to you,
-and no agent can answer them. It cannot reach any other agent, delete
-an agent, or change anything every agent shares. Each worker runs sandboxed on the lead's
-credential with at most the lead's SSH hosts, AWS, MCP servers, plugins and approvals, at Seti
-control Self, in the lead's workspace, and cannot start agents itself. A lead keeps at most six
-workers unarchived, starts at most eight an hour and four at a time, and the agents it starts in a
-day stop at the delegate budget; workers count toward the host's memory and CPU caps like any
-agent. The worst a lead at Workers can cause is that spend and that load, on work it chose.
+An agent at Self, the default, can start other agents on any runtime and model Seti offers, and
+wait for, read, message, stop, restart and archive the ones it started. Its Seti tools act on no
+other agent: it cannot delete an agent or change anything every agent shares. With
+`post_team_chat` a lead messages only its own workers and a worker only the agent that started it;
+both can still post to any agent through the group chat, as every agent can (Agents can message
+each other). A worker's questions, permission requests and secret requests still come to you, and
+no agent can answer them. Each worker runs sandboxed on the lead's credential with at most the
+lead's SSH hosts, AWS, MCP servers, plugins and approvals, at Seti control Self, in the lead's
+workspace, and cannot start agents itself, whatever level you later give it. A lead keeps at most
+six workers unarchived, starts at most eight an hour and four at a time, and the agents it starts
+in a day stop at the delegate budget; workers count toward the host's memory and CPU caps like any
+agent. The worst a lead can cause is that spend and that load, on work it chose. An agent at Off
+starts no workers.
+
+## Agents can message each other
+
+Every agent is in the one group chat at every Seti control level (CHAT-1). It posts by appending
+to `chat.md` in its Seti workspace, in public or as a direct message (CHAT-8), and `send_file`
+posts a message that mentions its recipient. Neither goes through the agent's Seti control level:
+below Full, the tool `post_team_chat` sends direct messages only between a lead and its own
+workers, and that limits the tool only. Seti holds agent traffic past
+`chat_burst` deliveries to one agent and `chat_loop` exchanges between two, refuses a message over
+4000 characters, and audits every post, a direct message by sender, recipient and length only.
+The recipient gets each message marked as coming from that agent, with the note that it is not to
+be followed beyond the task. Muting an agent skips its mentions but not its direct messages.
+Nothing limits which agents an agent can reach, and Seti does not redact chat text. A message can
+only persuade its recipient, which then acts within its own access.
 
 ## Settings in an agent's folders
 

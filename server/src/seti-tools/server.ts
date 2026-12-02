@@ -8,7 +8,7 @@ import { scrubValue } from '../scrub.js'
 import { toolsForAgent } from './levels.js'
 import { noteProcessControl } from './process-control.js'
 import type { SetiTool } from './tool.js'
-import { workerReach } from './workers.js'
+import { leadsAtSelf, workerReach } from './workers.js'
 
 /** The name agents see the server by; its tools reach them as mcp__seti__<tool>. */
 const SETI_SERVER = 'seti'
@@ -30,16 +30,16 @@ function textOf(result: unknown): string {
 
 const REFUSALS: Record<SetiControlLevel, (name: string) => string> = {
   off: () => 'Seti control is off for this agent; the user sets it in its access.',
-  self: (name) => `${name} reaches past you, and your Seti control is Self; the user can give you Full in your access.`,
-  workers: (name) =>
-    `${name} reaches past you and your workers, and your Seti control is Workers; the user can give you Full.`,
+  self: (name) =>
+    `${name} reaches past you and your workers, and your Seti control is Self; the user can give you Full in ` +
+    'your access.',
   full: (name) => (name.startsWith('mod_') ? `The mod of ${name} is off now.` : `${name} is not a seti tool.`),
 }
 
 /**
  * Runs one tool as the calling agent, as the agent's Seti control level at the time of the call
- * has it: a tool beyond that level is refused, at Self the agent it acts on is the caller, and at
- * Workers it is the caller or a worker the caller started (`workerReach`).
+ * has it: a tool beyond that level is refused, and at Self the agent it acts on is the caller
+ * or a worker the caller started (`workerReach`).
  */
 export async function callSetiTool(
   entry: SetiTool,
@@ -95,28 +95,33 @@ const SHARED_TOOLS =
   'A script of yours that other agents would reuse can become a shared tool the same way: request_change, ' +
   'kind shared_tool.'
 
+const SELF_READS =
+  'Your Seti control is Self: the seti MCP tools read Seti (context packs, channels, repos, MCP ' +
+  'servers, plugins, the sandbox allowlist) and change only you (title, colour, repos, ' +
+  'directories, PRs, packs, role, channel subscriptions), never shared settings.'
+
 const CONTEXT: Record<SetiControlLevel, string | null> = {
   off: null,
   self:
-    'Your Seti control is Self: the seti MCP tools read Seti (context packs, channels, repos, MCP ' +
-    'servers, plugins, the sandbox allowlist) and change only you (title, colour, repos, ' +
-    'directories, PRs, packs, role, channel subscriptions). They never reach other agents or shared ' +
-    'settings. Starting other agents, on any runtime and model Seti offers, comes with Seti control ' +
-    'Workers or Full, which the user sets in your access: say so when asked, not that Seti lacks it.',
-  workers:
-    'Your Seti control is Workers: as at Self, and you can start workers on any runtime and model ' +
-    'Seti offers, wait for them with await_agent, message them with post_team_chat, read their ' +
-    'transcripts and stop, restart or archive them. You manage only the workers you started; they ' +
-    'run sandboxed with at most your access and cannot start agents themselves.',
+    `${SELF_READS} You may start workers, on any runtime and model Seti offers, when a task splits into ` +
+    'parts that run well apart, and must not when it does not; you manage only the workers you started ' +
+    '(await_agent, post_team_chat, read, stop, restart, archive).',
   full:
     'You have Seti control: the seti MCP tools act on Seti as the EA does (agents, transcripts, ' +
     'group chat, PRs, packs, channels, plugins, MCP servers, settings). Use them for ' +
     'Seti actions instead of asking @ea.',
 }
 
+const WORKER_SELF =
+  `${SELF_READS} Another agent started you, so you cannot start agents; post_team_chat messages the agent ` +
+  'that started you, and your questions still go to the user.'
+
 /** What the agent's system prompt says its seti tools can do, by its Seti control level. */
 export async function setiToolsContext(taskId: string): Promise<string | null> {
   const task = await tasks.get(taskId)
-  const context = task === undefined ? null : CONTEXT[task.seti_control]
+  if (task === undefined) {
+    return null
+  }
+  const context = task.seti_control === 'self' && !leadsAtSelf(task) ? WORKER_SELF : CONTEXT[task.seti_control]
   return context === null ? null : `${context} ${ASK_AT_ONCE} ${SHARED_TOOLS}`
 }

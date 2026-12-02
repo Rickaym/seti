@@ -17,7 +17,7 @@ const startingFor = (callerId: string | null) =>
 
 const runningFor = async (callerId: string | null) => (await delegates.running(callerId)) + startingFor(callerId)
 
-/** At Seti control Workers: at most `live` unarchived workers and `perHour` starts an hour. */
+/** At Seti control Self: at most `live` unarchived workers and `perHour` starts an hour. */
 async function checkWorkerLimits(caller: Task): Promise<void> {
   const { live, perHour } = WORKER_LIMITS
   if ((await delegates.live(caller.id)) + startingFor(caller.id) >= live) {
@@ -32,14 +32,14 @@ async function checkWorkerLimits(caller: Task): Promise<void> {
 /**
  * Refuses an agent's start of another agent past the limits: none by an agent another agent
  * started, `running` running per caller and `install` in all, `budgetUsd` a day per caller, and
- * at Seti control Workers the worker limits.
+ * at Seti control Self the worker limits.
  */
 async function checkDelegateLimits(callerId: string): Promise<void> {
   const caller = await tasks.get(callerId)
   if (caller !== undefined && caller.delegated_by !== null) {
     throw refuse('Another agent started you, so you cannot start agents; do the work yourself or ask the user')
   }
-  if (caller?.seti_control === 'workers') {
+  if (caller?.seti_control === 'self') {
     await checkWorkerLimits(caller)
   }
   const { running, install, budgetUsd } = DELEGATE_LIMITS

@@ -93,6 +93,7 @@ export function plainMcp(tool: string, input: Record<string, unknown>): RequestP
     quick: reads && message === null,
     message: message?.text ?? null,
     sends: false,
+    edit: null,
     others: 0,
     steps: null,
     accounted: false,

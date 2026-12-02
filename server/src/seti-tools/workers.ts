@@ -1,14 +1,14 @@
 import type { Task } from '@seti/shared'
 import { z } from 'zod'
 import { tasks } from '../db.js'
-import { OUTSIDE_WORKERS } from '../ea-guard.js'
+import { OUTSIDE_REACH } from '../ea-guard.js'
 import { HttpError } from '../http.js'
 import { ensureMember } from '../team.js'
 import { setiToolNamed as named } from './catalog.js'
 import { pickOne } from './refs.js'
 import type { SetiTool } from './tool.js'
 
-/** Reads that at Seti control Workers take the caller or a worker it started, by this argument. */
+/** Reads that at Seti control Self take the caller or a worker it started, by this argument. */
 export const ON_SELF_OR_WORKER: Readonly<Record<string, string>> = {
   get_task: 'task',
   list_subtasks: 'task',
@@ -17,7 +17,7 @@ export const ON_SELF_OR_WORKER: Readonly<Record<string, string>> = {
   read_transcript: 'task',
 }
 
-/** Tools that at Seti control Workers act only on a worker the caller started, by this argument. */
+/** Tools that at Seti control Self act only on a worker the caller started, by this argument. */
 export const ON_OWN_WORKER: Readonly<Record<string, string>> = {
   await_agent: 'task',
   stop_task: 'task',
@@ -37,7 +37,7 @@ function onSelfOrWorker(entry: SetiTool, key: string): SetiTool {
   const given = entry.input[key]
   return {
     ...entry,
-    description: `${entry.description} At Seti control Workers: you, or a worker you started; left out, you.`,
+    description: `${entry.description} At Seti control Self: you, or a worker you started; left out, you.`,
     input: given === undefined ? entry.input : { ...entry.input, [key]: z.optional(given) },
     call: async (args, ctx) => {
       const sent = argsOf(args)
@@ -47,7 +47,7 @@ function onSelfOrWorker(entry: SetiTool, key: string): SetiTool {
 }
 
 function onOwnWorker(entry: SetiTool): SetiTool {
-  return { ...entry, description: `${entry.description} At Seti control Workers: only a worker you started.` }
+  return { ...entry, description: `${entry.description} At Seti control Self: only a worker you started.` }
 }
 
 /** start_task without a workspace: a worker joins its lead's, where the user sees both. */
@@ -55,7 +55,7 @@ function startInOwnWorkspace(entry: SetiTool): SetiTool {
   return {
     ...entry,
     description:
-      `${entry.description} At Seti control Workers it joins your workspace, and you manage only the ` +
+      `${entry.description} At Seti control Self it joins your workspace, and you manage only the ` +
       'workers you start: wait for, read, stop, restart and archive them.',
     input: without(entry.input, 'workspace'),
     call: async (args, ctx) => entry.call(without(argsOf(args), 'workspace'), ctx),
@@ -78,17 +78,21 @@ function listOwnWorkers(entry: SetiTool): SetiTool {
   }
 }
 
-/** The tools Seti control Workers adds to Self's: starting workers and acting on its own. */
+/** The tools Self gives an agent no agent started: starting workers and acting on its own. */
 export const WORKER_TOOLS: readonly SetiTool[] = [
   startInOwnWorkspace(named('start_task')),
   listOwnWorkers(named('list_tasks')),
   ...Object.keys(ON_OWN_WORKER).map((name) => onOwnWorker(named(name))),
 ]
 
-/** The reads that at Workers name the caller or a worker, which replace their Self forms. */
+/** The reads that at Self name the caller or a worker, which replace their caller-only forms. */
 export const WORKER_READS: readonly SetiTool[] = Object.entries(ON_SELF_OR_WORKER).map(([name, key]) =>
   onSelfOrWorker(named(name), key),
 )
+
+/** Whether the agent leads workers at Self: one another agent started never does. */
+export const leadsAtSelf = (task: Pick<Task, 'seti_control' | 'delegated_by'>): boolean =>
+  task.seti_control === 'self' && task.delegated_by === null
 
 /** Every agent the caller started, archived or not; a worker's workers are not its own. */
 async function workersOf(callerId: string): Promise<Task[]> {
@@ -125,7 +129,7 @@ export async function messageTarget(caller: Task, ref: unknown): Promise<Task> {
 const targetKey = (tool: string): string | undefined => ON_SELF_OR_WORKER[tool] ?? ON_OWN_WORKER[tool]
 
 /**
- * The workers a call at Seti control Workers may act on besides the caller: the one its agent
+ * The workers a call at Seti control Self may act on besides the caller: the one its agent
  * argument names when the caller started it, and below Full the agent a message goes to. A
  * reference to any other agent is refused here, before the tool runs, without saying which agents
  * exist; every other call reaches none.
@@ -136,7 +140,7 @@ export async function workerReach(caller: Task, tool: string, args: unknown): Pr
   }
   const key = targetKey(tool)
   const ref = key === undefined ? undefined : argsOf(args)[key]
-  if (caller.seti_control !== 'workers' || typeof ref !== 'string' || ref === caller.id) {
+  if (!leadsAtSelf(caller) || typeof ref !== 'string' || ref === caller.id) {
     return []
   }
   const candidates = [caller, ...(await workersOf(caller.id))]
@@ -144,6 +148,6 @@ export async function workerReach(caller: Task, tool: string, args: unknown): Pr
     const target = pickOne(candidates, ref, 'agent', (task) => [task.id, task.title])
     return target.id === caller.id ? [] : [target.id]
   } catch {
-    throw new HttpError(403, OUTSIDE_WORKERS)
+    throw new HttpError(403, OUTSIDE_REACH)
   }
 }
