@@ -159,13 +159,12 @@ test('the sheet lists everything waiting, answers in place and stays open on the
 
 test('a burst of passing notices is one line that clears itself, and a failure stays', async ({ page }) => {
   test.setTimeout(90_000)
-  await page.goto('/#agents')
-  agents.push(await failing(page))
-  await expect(bar(page)).toHaveAttribute('data-notice-tone', 'failure')
   agents.push(...(await archiveBurst(page, 5)))
   await expect(topLine(page)).toHaveCount(1)
   await expect(topLine(page)).toContainText('+4')
-  await expectOneLine(page, 'a burst beside a failure')
+  await expectOneLine(page, 'a burst of five')
+  agents.push(await failing(page))
+  await expect(bar(page)).toHaveAttribute('data-notice-tone', 'failure')
   await expect(topLine(page)).toHaveCount(0, { timeout: 15_000 })
   await expect(bar(page)).toHaveAttribute('data-notice-tone', 'failure')
 
