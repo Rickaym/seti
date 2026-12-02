@@ -1518,7 +1518,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   `[direct message hidden]`, and the audit keeps sender, recipient and length only.
 - CHAT-8: Agents MAY post by appending to a chat file in their workspace, first line
   `direct @handle` or `public`. While the last message is direct, an unmarked append MUST be
-  refused.
+  refused. An append MUST be posted even when it lands while Seti rewrites the file or before
+  Seti starts watching it.
   Why: a private answer must not land in public by default.
 - CHAT-9: A side question forks the session read-only, without tool servers, and writes nothing
   back.
