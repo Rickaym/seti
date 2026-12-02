@@ -22,7 +22,7 @@ test('on a phone an email reads as one in the sheet and its subject edits in pla
     to: ['ada@example.com', 'bo@example.com', 'cy@example.com', 'dee@example.com'],
   })
   await expect(card.getByText('Email ada@example.com and 3 more')).toBeVisible()
-  await expect(card.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toHaveCount(0)
   await expectFitsPhone(page, 'an email notification')
   await card.screenshot({ path: test.info().outputPath('sheet.png') })
   await page.goto(`/#agents/${task.id}`)
@@ -47,8 +47,8 @@ test('on a phone a reply and a draft show their answers in the sheet', async ({ 
     to: ['bo@example.com'],
     body: 'Thanks!',
   })
-  await expect(reply.card.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+  await expect(reply.card.getByRole('button', { name: `Send: ${reply.task.title}` })).toBeVisible()
   const draft = await askedFor(page, request, GMAIL_DRAFT, TEST_EMAIL)
-  await expect(draft.card.getByRole('button', { name: 'Save draft', exact: true })).toBeVisible()
+  await expect(draft.card.getByRole('button', { name: `Save draft: ${draft.task.title}` })).toBeVisible()
   await expectFitsPhone(page, 'email notifications')
 })

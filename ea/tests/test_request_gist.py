@@ -226,3 +226,26 @@ def test_the_generic_form_names_the_action_and_is_read_first_unless_it_only_read
     assert said(save) == [
         "Humbaba wants to save issue in Linear (title Fix login). Shall I read it, or allow it?"
     ]
+
+
+def test_an_email_names_its_recipient_and_subject_and_offers_to_read_the_text() -> None:
+    mail = {"to": ["ada@example.com"], "subject": "Test", "body": "Hi Ada"}
+    email = {
+        "to": ["ada@example.com"],
+        "cc": [],
+        "bcc": [],
+        "subject": "Test",
+        "attachments": [],
+        "signature": False,
+    }
+    send = call("mcp__mail__send_message", mail, plain={**sent("Email ada@example.com"), "email": email})
+    assert said(send) == [
+        "Humbaba wants to email ada@example.com, subject 'Test'. Shall I read it, or allow it?"
+    ]
+    assert body_of(send) == "Hi Ada"
+    bare = call(
+        "mcp__mail__send_message",
+        {**mail, "subject": ""},
+        plain={**sent("Email ada@example.com"), "email": {**email, "subject": ""}},
+    )
+    assert said(bare) == ["Humbaba wants to email ada@example.com. Shall I read it, or allow it?"]

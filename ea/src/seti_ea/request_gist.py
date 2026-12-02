@@ -212,6 +212,10 @@ def plain_words(request: Mapping[str, Any]) -> str | None:
         title = action.get("title")
         named = f", '{spoken(title, TITLE_CHARS)}'" if isinstance(title, str) and title else ""
         lines.append(f"{text[:1].lower()}{text[1:]}{named}")
+    email = plain.get("email")
+    subject = email.get("subject") if isinstance(email, dict) else None
+    if isinstance(subject, str) and subject.strip() and lines:
+        lines[-1] += f", subject '{spoken(subject, TITLE_CHARS)}'"
     note = plain.get("note")
     facts = f" ({spoken(note, TITLE_CHARS)})" if isinstance(note, str) and note else ""
     others = plain.get("others")
