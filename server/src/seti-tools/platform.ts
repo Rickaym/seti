@@ -48,6 +48,7 @@ const serverLine = (server: McpServer) => ({
   tools: toolCount(server),
   sign_in: server.sign_in,
   ...(server.client_secret_missing === true ? { client_secret_missing: true } : {}),
+  ...(server.short_sign_in === true ? { short_sign_in: true } : {}),
   ...(server.error === null ? {} : { error: server.error }),
 })
 

@@ -93,6 +93,25 @@ function SignInNote({ server, onAuthenticate }: { server: McpServer; onAuthentic
   )
 }
 
+const isGoogle = (target: string) => URL.canParse(target) && new URL(target).hostname.endsWith('.googleapis.com')
+
+function ShortSignInNote({ server, onAuthenticate }: { server: McpServer; onAuthenticate: () => void }) {
+  const text = isGoogle(server.transport?.target ?? '')
+    ? 'Signed in for one hour: Google gave no long-lived sign-in.'
+    : `Short sign-in: ${server.name} gave no long-lived sign-in.`
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pl-9 max-md:pl-4">
+      <span className="bg-warning/20 px-1.5 py-0.5">{text}</span>
+      <Hint text={`Sign in to ${server.name} again for a sign-in that renews itself`}>
+        <Button type="button" size="xs" className="pointer-coarse:h-11" onClick={onAuthenticate}>
+          <KeyRound />
+          Sign in
+        </Button>
+      </Hint>
+    </div>
+  )
+}
+
 function ErrorNote({ error }: { error: string }) {
   return (
     <div className="space-y-1 px-3 pb-2 pl-9">
@@ -129,6 +148,14 @@ function StatusNote({ server, onAuthenticate, secretNote }: NoteProps) {
     return (
       <>
         <SignInNote server={server} onAuthenticate={onAuthenticate} />
+        {error}
+      </>
+    )
+  }
+  if (server.short_sign_in === true) {
+    return (
+      <>
+        <ShortSignInNote server={server} onAuthenticate={onAuthenticate} />
         {error}
       </>
     )

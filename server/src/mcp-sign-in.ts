@@ -78,11 +78,21 @@ export const tokenServers = (tokens: McpTokens = mcpTokens): Set<string> =>
       .map((login) => login.name),
   )
 
+/** Servers signed in with an access token and no refresh token anywhere, so it cannot renew. */
+export function shortSignIns(tokens: McpTokens = mcpTokens): Set<string> {
+  const logins = tokens.logins()
+  const renewable = new Set(logins.filter((login) => login.refreshToken !== undefined).map((login) => login.name))
+  return new Set(
+    logins.filter((login) => login.accessToken !== undefined && !renewable.has(login.name)).map((login) => login.name),
+  )
+}
+
 /** What the host's Claude Code config and credentials say about each server's sign-in. */
 export interface SignInFacts {
   clientIds: ReadonlySet<string>
   tokens: ReadonlySet<string>
   secretsMissing: ReadonlySet<string>
+  shortLived: ReadonlySet<string>
 }
 
 function hostFacts(cwd: string, tokens: McpTokens = mcpTokens): SignInFacts {
@@ -91,6 +101,7 @@ function hostFacts(cwd: string, tokens: McpTokens = mcpTokens): SignInFacts {
     clientIds: clientIdServers(cwd, host),
     tokens: tokenServers(tokens),
     secretsMissing: secretMissingServers(cwd, host, tokens.secretServers()),
+    shortLived: shortSignIns(tokens),
   }
 }
 
@@ -110,6 +121,7 @@ export function withSignIn(
         tokenStored: facts.tokens.has(server.name),
       }),
       ...(facts.secretsMissing.has(server.name) ? { client_secret_missing: true } : {}),
+      ...(facts.shortLived.has(server.name) ? { short_sign_in: true } : {}),
     })),
   }
 }

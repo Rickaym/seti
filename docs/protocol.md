@@ -1254,6 +1254,10 @@ interrupted only for that.
   before the user is sent to the provider. Only the user MAY store that secret; the runtime keeps
   it, the control room never shows it again, and the audit records that it changed, never its
   value. A host-side token refresh MUST send the client's stored secret.
+- HST-12: A sign-in through Google's authorization page MUST ask for offline access with the
+  consent shown (`access_type=offline`, `prompt=consent`, unless the runtime set them), so Google
+  issues a refresh token. A server whose sign-in holds an access token and no refresh token MUST
+  say so on its card at once, "Signed in for one hour" for Google, with a sign-in beside it.
 
 ### 7.8 Resource caps
 

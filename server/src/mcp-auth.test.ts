@@ -1,7 +1,14 @@
 import { callbackUrlIssue, mcpAuthCompleteInput } from '@seti/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HttpError } from './http.js'
-import { createMcpAuth, findAuthorizationUrl, scrubOutput, type AuthTiming, type LoginProcess } from './mcp-auth.js'
+import {
+  createMcpAuth,
+  findAuthorizationUrl,
+  scrubOutput,
+  withOfflineAccess,
+  type AuthTiming,
+  type LoginProcess,
+} from './mcp-auth.js'
 
 const AUTH_URL = 'https://oauth.example.com/authorize?client_id=abc&state=s1&redirect_uri=http%3A%2F%2Flocalhost%3A1'
 const CALLBACK = 'http://localhost:41234/callback?code=c1&state=s1'
@@ -101,6 +108,23 @@ describe('findAuthorizationUrl', () => {
     ['other schemes', 'javascript:alert(1)\n'],
   ])('ignores %s', (_label, output) => {
     expect(findAuthorizationUrl(output)).toBeNull()
+  })
+})
+
+describe('withOfflineAccess', () => {
+  it("asks Google for offline access with consent, keeping the CLI's own parameters", () => {
+    const google = 'https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=c&state=s'
+    const asked = new URL(withOfflineAccess(google))
+    expect(asked.searchParams.get('access_type')).toBe('offline')
+    expect(asked.searchParams.get('prompt')).toBe('consent')
+    expect(asked.searchParams.get('state')).toBe('s')
+    expect(asked.searchParams.get('client_id')).toBe('c')
+  })
+
+  it('keeps parameters the CLI set, and leaves other providers alone', () => {
+    const chosen = 'https://accounts.google.com/o/oauth2/v2/auth?prompt=select_account&access_type=online'
+    expect(withOfflineAccess(chosen)).toBe(chosen)
+    expect(withOfflineAccess(AUTH_URL)).toBe(AUTH_URL)
   })
 })
 
