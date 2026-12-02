@@ -1,6 +1,6 @@
 import { answerWords, type PermissionRequest } from '@seti/shared'
 import { Bell, Check, X } from 'lucide-react'
-import { createElement, type RefObject } from 'react'
+import { createElement, useEffect, type RefObject } from 'react'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { TONE_ICONS } from '@/components/notices/ToastNoticeCard'
 import { ASK_ICONS } from '@/components/requests/RequestNoticeCard'
@@ -12,12 +12,32 @@ import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { Z_NOTICES } from '@/lib/stacking'
 import { cn } from '@/lib/utils'
 import { answerPermission } from '@/panels/requests/answer'
-import { STACK_OBSTACLES } from './stack-place'
+import { STACK_GAP, STACK_OBSTACLES } from './stack-place'
 import type { NoticeEntries } from './use-notice-entries'
 import { useStack } from './use-stack'
 
 /** What the bar stays clear of: composers, live call controls and sheets rising from the bottom. */
 const BAR_OBSTACLES = `${STACK_OBSTACLES}, [data-slot="sheet-content"][data-side="bottom"]`
+
+/** What the bar takes above what it stands on: its 44 px line and the gap under it. */
+const BAR_ROOM = 44 + STACK_GAP
+
+/**
+ * Publishes the bar's room as `--notice-bar-room` while it shows, so a transcript can scroll its
+ * last line and its floating buttons clear of the bar.
+ */
+function useBarRoom(shown: boolean) {
+  useEffect(() => {
+    if (!shown) {
+      return undefined
+    }
+    const root = document.documentElement
+    root.style.setProperty('--notice-bar-room', `${String(BAR_ROOM)}px`)
+    return () => {
+      root.style.removeProperty('--notice-bar-room')
+    }
+  }, [shown])
+}
 
 /** The longest answer the bar offers in place; longer words wait for the sheet. */
 const ANSWER_MAX = 6
@@ -132,6 +152,7 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
   const answer = newest === undefined ? null : barAnswer(newest)
   const line = newest === undefined ? '' : entryLine(newest)
   const more = pending.length - 1
+  useBarRoom(newest !== undefined && !hidden)
   const name = more > 0 ? `Notifications: ${line}, ${String(more)} more` : `Notifications: ${line}`
   return (
     <div

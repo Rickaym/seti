@@ -61,7 +61,7 @@ export function OwnMessageNav({
       role="group"
       aria-label="Your messages"
       data-testid="own-message-nav"
-      className="absolute right-3 bottom-3 flex flex-col items-center border border-border bg-background shadow-md"
+      className="absolute right-3 bottom-[calc(0.75rem+var(--notice-bar-room,0px))] flex flex-col items-center border border-border bg-background shadow-md"
     >
       <StepButton
         direction="back"
