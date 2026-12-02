@@ -39,7 +39,8 @@ test("an agent's call of a host server waits for the user, and the server gets w
     await text.fill('edited by you')
     await card.getByRole('button', { name: 'Allow', exact: true }).click()
     await expect.poll(() => server.calls()).toEqual([{ text: 'edited by you' }])
-    await expect(page.getByRole('main').getByText('echo: edited by you', { exact: true })).toBeAttached()
+    await expect(page.getByRole('main').getByText(/^echo: edited by you/)).toBeAttached()
+    await expect(page.getByRole('main').getByText(/The user edited this call in Seti/)).toBeAttached()
     await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).status).toBe('idle')
   } finally {
     await server.remove(request)
