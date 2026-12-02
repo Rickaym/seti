@@ -228,7 +228,7 @@ export async function archiveTask(taskId: string, options: ArchiveOptions): Prom
   await auditArchived(report, options)
   inBackground('archive files', async () => {
     await bundleTaskFiles(task.id)
-    return options.removeWorktree ? freeArchivedClones(task.id) : []
+    return options.removeWorktree && options.ruleDays === undefined ? freeArchivedClones(task.id) : []
   })
   return report
 }

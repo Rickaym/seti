@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import type { Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { SCRATCH_ROOT } from './config.js'
 import { now } from './db.js'
@@ -24,7 +25,7 @@ export interface ProcessReader {
   args: (pid: number) => readonly string[]
 }
 
-export const procReader: ProcessReader = {
+const procReader: ProcessReader = {
   cwd: (pid) => {
     try {
       return fs.readlinkSync(`/proc/${String(pid)}/cwd`).replace(/ \(deleted\)$/, '')
@@ -54,7 +55,7 @@ function topIn(root: string, target: string): string | null {
 }
 
 /** The folders of `root` a tree's processes work in or name in their arguments. */
-export function foldersTouched(pids: readonly number[], reader: ProcessReader, root: string): Set<string> {
+function foldersTouched(pids: readonly number[], reader: ProcessReader, root: string): Set<string> {
   const found = new Set<string>()
   for (const pid of pids) {
     const cwd = reader.cwd(pid)
@@ -96,9 +97,13 @@ function candidates(trees: readonly AgentTree[], reader: ProcessReader, root: st
   return found
 }
 
+/** A folder some agent was given to read, which its sandbox names without having made it. */
+const readByAny = (dir: string, all: readonly Task[]) =>
+  all.some((task) => task.read_dirs.some((read) => within(read, dir) || within(dir, read)))
+
 /**
  * Records a folder in the work root as the agent's when its processes made it or work in it
- * within an hour of its birth, unless the folder already belongs to an agent by name or use.
+ * within an hour of its birth, unless an agent owns it by name or use or was given it to read.
  */
 export async function noteWorkFolders(
   trees: readonly AgentTree[],
@@ -115,6 +120,7 @@ export async function noteWorkFolders(
     if (
       task === undefined ||
       owned(dir, who) ||
+      readByAny(dir, who.all) ||
       !(await folderClaims.add({ dir, task_id: taskId, born_ms: born }, now()))
     ) {
       continue

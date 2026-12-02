@@ -2009,8 +2009,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   of the folder's birth, and no agent owns it already by name or use. Each claim is audited. A
   folder two agents claimed, or one whose filesystem keeps no birth time, stays an orphan. A
   claimed folder is listed with its agent, and Clean works in it as in the agent's other folders.
-  Archiving with the agent's worktrees freed also removes the folder whole when no other agent
-  uses it, nothing works in it and it holds no unsaved work, and keeps it listed otherwise.
+  Archiving the agent by hand with its worktrees freed also removes the folder whole when no other
+  agent uses it, nothing works in it and it holds no unsaved work, and keeps it listed otherwise;
+  the auto-archive rule leaves it.
   Deleting the agent makes it an orphan.
 - RES-25: A repository holds unsaved work when it has uncommitted changes, untracked files git
   does not ignore, a stash, a worktree outside the folder being removed, or a branch or detached
