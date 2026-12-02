@@ -6,7 +6,7 @@ import { apiData, expect } from './fixtures.js'
 import { BENIGN_COMMAND, commandAgent } from './request-notices.js'
 
 /** One line of the phone's notification layer: a 44 px row, give or take its border. */
-export const LINE_PX = 48
+const LINE_PX = 48
 
 type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>
 
@@ -63,7 +63,7 @@ export async function settle(request: APIRequestContext, ids: readonly string[])
 const LAYER = '[data-notice], [data-notice-bar], [data-notice-chip], [data-notice-stack] > button'
 
 /** The boxes of the notification layer outside any dialog. */
-export async function layerBoxes(page: Page): Promise<Box[]> {
+async function layerBoxes(page: Page): Promise<Box[]> {
   return page.evaluate((selector) => {
     return [...document.querySelectorAll(selector)]
       .filter((el) => el.closest('[role="dialog"]') === null)
@@ -77,7 +77,7 @@ export async function layerBoxes(page: Page): Promise<Box[]> {
  * The tallest stretch of the screen the layer covers at its top edge and at its bottom edge, each
  * measured from the first box to the last on that half.
  */
-export async function layerSpans(page: Page): Promise<{ top: number; bottom: number }> {
+async function layerSpans(page: Page): Promise<{ top: number; bottom: number }> {
   const boxes = await layerBoxes(page)
   const middle = (page.viewportSize()?.height ?? 800) / 2
   const span = (half: Box[]) =>
@@ -95,7 +95,7 @@ export async function expectOneLine(page: Page, what: string): Promise<void> {
   expect(spans.bottom, `${what}: the notifications at the bottom`).toBeLessThanOrEqual(LINE_PX)
 }
 
-export const composer = (page: Page): Locator => page.locator('[data-composer]').first()
+const composer = (page: Page): Locator => page.locator('[data-composer]').first()
 export const bar = (page: Page): Locator => page.locator('[data-notice-bar]')
 
 /** The reply box's box, rounded to whole pixels. */
@@ -134,7 +134,7 @@ export async function keyboard(page: Page, open: boolean, full: { width: number;
 }
 
 /** Whether two boxes share any area. */
-export function overlaps(a: Box, b: Box): boolean {
+function overlaps(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 }
 
