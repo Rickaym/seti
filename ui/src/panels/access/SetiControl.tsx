@@ -55,7 +55,7 @@ export function SetiControlRow({
       className="flex min-w-0 flex-wrap items-center gap-2 border border-input px-2.5 py-1.5 text-xs"
     >
       <Joystick className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-48 flex-1">
         <div className="font-medium">Seti control</div>
         <div className="text-2xs text-muted-foreground">{SETI_CONTROL_HINTS[level]}</div>
       </div>
