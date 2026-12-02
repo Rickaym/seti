@@ -226,7 +226,9 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }
             {view.toolHit ? `${String(tools.length)} of ${String(server.tools.length)}` : server.tools.length} tools
           </span>
         </button>
-        <div className="flex shrink-0 items-center max-md:ml-auto">{actions}</div>
+        <div className="flex shrink-0 items-center max-md:ml-auto max-md:max-w-full max-md:flex-wrap max-md:justify-end max-md:gap-y-1">
+          {actions}
+        </div>
       </div>
       <StatusNote server={server} onAuthenticate={onAuthenticate} secretNote={secretNote} />
       {open && <ToolList tools={tools} />}

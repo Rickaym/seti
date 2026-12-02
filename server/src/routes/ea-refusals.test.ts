@@ -256,6 +256,7 @@ describe('security settings stay with the user', () => {
     const callback = { callback_url: 'http://localhost:1234/callback?code=abc&state=def' }
     await refused(await send(EA, 'POST', '/mcp/auth/some-session/complete', callback))
     await refused(await send(EA, 'PUT', '/mcp/host/tracker', { on: true }))
+    await refused(await send(EA, 'PUT', '/mcp/slack-clients/tracker', { on: true }))
     await refused(await send(EA, 'PUT', '/mcp/tracker/client-secret', { client_secret: 'value' }))
     expect((await send(USER, 'POST', '/mcp/auth/some-session/complete', callback)).status).not.toBe(403)
   })

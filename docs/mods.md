@@ -600,7 +600,7 @@ the side chat's Ask aside needs `side_chat`. The palette and menus show a comman
 slash command that runs it. A slash command may not take the name of one of an agent's settings,
 such as `restart`, `mcp` or `settings`, and no mod name holds `seti:`. While a bundled
 mod is off its slash commands and palette commands say it is off, with a Turn on button, and never
-reach Claude Code.
+reach the agent's runtime.
 
 A bundled mod's command may carry a `chord` such as `"Alt+G"`: Alt or Ctrl (Cmd on Apple), maybe
 Shift, then a letter, digit, arrow or bracket. Seti binds it while the mod runs and shows it in the

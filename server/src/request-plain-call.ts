@@ -4,6 +4,7 @@ import { seenMessage } from './gmail/reads.js'
 import { messagingService, type MessagingService } from './mcp-identity.js'
 import { plainGmail } from './policy/plain-gmail-manage.js'
 import { plainMcp } from './policy/plain-mcp.js'
+import { clientTarget, plainSlackClient, slackClientTool } from './policy/plain-slack-client.js'
 import { plainSlack, slackTool } from './policy/plain-slack.js'
 import { plainWhatsapp, whatsappKnows } from './policy/plain-whatsapp.js'
 import { NAME_STALE_MS } from './slack/destination.js'
@@ -12,27 +13,45 @@ import { slackNames } from './store/slack-names.js'
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
+/** When Seti last saw a name, if that is long enough ago that it may have changed; else null. */
+async function staleSince(id: string | null): Promise<string | null> {
+  const seen = id === null ? undefined : await slackNames.seen(id)
+  const old = seen !== undefined && Date.parse(now()) - Date.parse(seen.learned_at) > NAME_STALE_MS
+  return old ? seen.learned_at.slice(0, 10) : null
+}
+
 /** A Slack call in plain words, with the names Seti learned from Slack for its ids. */
 async function slackWords(taskId: string, tool: string, input: Record<string, unknown>): Promise<RequestPlain | null> {
   const target = textOf(input.channel_id)
   const body = `${textOf(input.message)}\n${textOf(input.initial_comment)}`
   const names = await slackNames.of([...(target === '' ? [] : [target]), ...idsIn(body)])
-  const seen = target === '' ? undefined : await slackNames.seen(target)
-  const old = seen !== undefined && Date.parse(now()) - Date.parse(seen.learned_at) > NAME_STALE_MS
   const look = {
     names,
-    staleSince: old ? seen.learned_at.slice(0, 10) : null,
+    staleSince: await staleSince(target === '' ? null : target),
     fileName: (fileId: string) => uploadName(taskId, fileId),
   }
   return plainSlack(tool, input, look)
 }
 
 /**
+ * A call of the user's own Slack server in plain words, a destination given by name resolved
+ * against the names Seti holds: one id, or none when it knows none or several.
+ */
+async function slackClientWords(tool: string, input: Record<string, unknown>): Promise<RequestPlain | null> {
+  const target = clientTarget(input)
+  const named = target === null || 'id' in target ? [] : await slackNames.named(target.name, target.kind)
+  const resolved = named.length === 1 ? (named[0] ?? null) : null
+  const id = target !== null && 'id' in target ? target.id : resolved
+  const names = await slackNames.of([...(id === null ? [] : [id]), ...idsIn(textOf(input.text))])
+  return plainSlackClient(tool, input, { names, resolved, staleSince: await staleSince(id) })
+}
+
+/**
  * An MCP call in plain words: a Slack or WhatsApp send, upload or read from their entries when
  * Seti knows the server as that service by where it connects (null, so it shows as written,
- * when an entry cannot account for it); a Gmail call from its table, or in the generic form when
- * an argument is one its schema lacks; any other call, a look-alike server's included, in the
- * tidy generic form.
+ * when an entry cannot account for it); a send or reaction of a Slack server the user marked as
+ * theirs, or a Gmail call, from its table, or in the generic form when an argument is one the
+ * table lacks; any other call, a look-alike server's included, in the tidy generic form.
  */
 export async function plainCall(
   taskId: string,
@@ -45,6 +64,9 @@ export async function plainCall(
     const service = prefix === 'mcp' ? await identify(server) : null
     if (service === 'slack' && slackTool(tool) !== undefined) {
       return await slackWords(taskId, tool, input)
+    }
+    if (service === 'slack-client' && slackClientTool(tool) !== undefined) {
+      return (await slackClientWords(tool, input)) ?? plainMcp(tool, input)
     }
     if (service === 'whatsapp' && whatsappKnows(tool)) {
       return plainWhatsapp(tool, input)

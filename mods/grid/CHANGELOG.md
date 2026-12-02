@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.3
+
+An agent opened from the palette onto a screen below scrolls into view even when its panel
+renders a moment after the address changes.
+
 ## 1.2.2
 
 Each grid command and the layout route say why the EA does not run them: they arrange the panels

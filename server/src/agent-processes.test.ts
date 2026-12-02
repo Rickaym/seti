@@ -79,7 +79,7 @@ describe('the process tree of a task', () => {
     expect(view.sandboxed).toBe(false)
   })
 
-  it('refuses pids outside the tree, a reused pid, Claude Code itself and Seti helpers', async () => {
+  it("refuses pids outside the tree, a reused pid, the agent's runtime itself and Seti helpers", async () => {
     agent('sleep 304 & wait')
     const { processes } = await treeOf('bash', 'sleep')
     const [top, sleeper] = processes
@@ -88,7 +88,7 @@ describe('the process tree of a task', () => {
     }
     expect(() => stoppable(processes, process.pid, 0)).toThrow('not running in this agent')
     expect(() => stoppable(processes, sleeper.pid, sleeper.start_ticks + 1)).toThrow('not running in this agent')
-    expect(() => stoppable(processes, top.pid, top.start_ticks)).toThrow('Claude Code itself')
+    expect(() => stoppable(processes, top.pid, top.start_ticks)).toThrow("the agent's runtime itself")
     expect(() => stoppable([{ ...sleeper, kind: 'seti' }], sleeper.pid, sleeper.start_ticks)).toThrow("Seti's own")
     expect(stoppable(processes, sleeper.pid, sleeper.start_ticks)).toBe(sleeper)
   })

@@ -184,13 +184,14 @@ function sessionHooks(
   const elicit = elicitHooks(async (asked, signal) =>
     nodeLink.ask(taskId, 'call.decide', { call: elicitationCall(asked) }, AbortSignal.any([signal, session])),
   )
-  return withHooks(elicit, {
+  const own = {
     ...repeat,
     PreToolUse,
     SubagentStart: [subagentRules()],
     PreCompact: [compactHook(instructions)],
     ...(sandboxed ? { ConfigChange: [folderConfigHook] } : {}),
-  })
+  }
+  return withHooks(own, elicit)
 }
 
 type ListedServer = NodeAnswer<'tools.list'>['servers'][number]

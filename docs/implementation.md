@@ -11,7 +11,7 @@ their own. Seti uses the reference values in the protocol's Appendix A.
 ```
  browser --HTTP, SSE--> seti server (Node, 127.0.0.1:3006)
                           |-- routes, store (PostgreSQL), audit chain
-                          |-- runner: one Claude Code process per open agent, each under bwrap
+                          |-- runner: one runtime process per open agent, each under bwrap
                           |   in a systemd scope, with an egress proxy reached by a unix socket
                           |-- poller and webhook filter worker threads (QuickJS in WebAssembly)
                           |-- schedulers: PR poller, reminders, backups, retention, EA inbox
@@ -191,7 +191,7 @@ with another top-level folder.
 
 ## Sandbox mechanism
 
-Each agent's Claude Code process, each `!` command, its terminal and the rewind helper run under
+Each agent's runtime process, each `!` command, its terminal and the rewind helper run under
 bubblewrap with their own PID, network, IPC and UTS namespaces. `server/src/sandbox-mounts.ts`
 builds the mount list of SBX-2: a private home under `~/.seti/sandbox`, the agent's folder under
 `SETI_SCRATCH_ROOT`, its workspace and package caches read-write; the system, toolchains, Claude

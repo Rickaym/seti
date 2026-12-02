@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageLabel, durationLabel, elapsedLabel, relativeTime } from '@/lib/time'
+import { ageLabel, durationLabel, elapsedLabel, relativeTime, untilLabel } from '@/lib/time'
 
 describe('elapsedLabel', () => {
   it.each([
@@ -37,5 +37,18 @@ describe('ageLabel', () => {
   ])('%s -> %s', (iso, label) => {
     expect(ageLabel(iso, now)).toBe(label)
     expect(relativeTime(iso, now)).toBe(`${label} ago`)
+  })
+})
+
+describe('untilLabel', () => {
+  const now = Date.parse('2026-12-02T12:00:00Z')
+  it.each([
+    ['2026-12-02T11:00:00Z', '0 min'],
+    ['2026-12-02T12:35:30Z', '35 min'],
+    ['2026-12-03T09:00:00Z', '21 h'],
+    ['2026-12-04T11:59:00Z', '47 h'],
+    ['2026-12-07T12:00:00Z', '5 d'],
+  ])('%s -> %s', (iso, label) => {
+    expect(untilLabel(iso, now)).toBe(label)
   })
 })
