@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { ELICIT_PROMPT, sendConfirmed } from './fake-elicit.js'
 import { OUTSIDE_PUSH_PROMPT, pushElsewhere } from './fake-push.js'
 import { REPEAT_PROMPT, repeatBuild, type FakeHooks } from './fake-repeat.js'
 import type { StepActor } from './fake-steps.js'
@@ -51,6 +52,9 @@ type HookTurn = (hooks: FakeHooks | undefined, act: StepActor) => Promise<void>
 export function hookTurnOf(prompt: string): HookTurn | undefined {
   if (prompt.includes(REPEAT_PROMPT)) {
     return repeatBuild
+  }
+  if (prompt.includes(ELICIT_PROMPT)) {
+    return sendConfirmed
   }
   if (prompt.includes(OUTSIDE_PUSH_PROMPT)) {
     return async (hooks, act) => pushElsewhere(hooks, prompt, act)

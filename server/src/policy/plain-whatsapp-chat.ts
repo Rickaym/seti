@@ -1,7 +1,7 @@
 import { whatsappJid } from '../whatsapp/jid.js'
 import { oneLineName } from './plain-message.js'
 
-/** What Seti knows of one chat when it words a call, from the names it learned (PERM-26). */
+/** What Seti knows of one chat when it words a call, from the names it learned (PERM-29). */
 export interface WhatsappChatFacts {
   name: string | null
   /** The day Seti last saw the name, when that is long ago; null otherwise. */

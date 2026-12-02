@@ -299,7 +299,7 @@ export function stoppable(processes: readonly AgentProcess[], pid: number, start
     throw new HttpError(404, 'That process is not running in this agent')
   }
   if (target.kind === 'agent') {
-    throw new HttpError(409, 'That is Claude Code itself; stop the agent or end its session instead')
+    throw new HttpError(409, "That is the agent's runtime itself; stop the agent or end its session instead")
   }
   if (target.kind === 'seti') {
     throw new HttpError(409, "That is one of Seti's own helpers for this agent")

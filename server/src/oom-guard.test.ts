@@ -188,12 +188,12 @@ describe('memory notes', () => {
     )
   })
 
-  it('says the turn ended when the cap stopped Claude Code itself', () => {
+  it('says the turn ended when the cap stopped the agent itself', () => {
     expect(report({ root: true, names: [] })).toBe(
-      'Claude Code was stopped: its process tree hit its 6 GB memory cap; the turn ended',
+      'The agent was stopped: its process tree hit its 6 GB memory cap; the turn ended',
     )
     expect(report({ root: true, names: ['tsc'] })).toBe(
-      "Claude Code and tsc were stopped: the agent's process tree hit its 6 GB memory cap; the turn ended",
+      "The agent and tsc were stopped: the agent's process tree hit its 6 GB memory cap; the turn ended",
     )
   })
 

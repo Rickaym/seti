@@ -36,5 +36,5 @@ export async function stopFollowing(taskId: string, followId: number): Promise<L
     summary: `Stopped task "${task.title}" following a thread in ${where}`,
     detail: { title: task.title, follow_id: follow.id, service: follow.service, channel: follow.channel, reason },
   })
-  return { ...stopped, channel_name: follow.channel_name }
+  return { ...stopped, channel_name: follow.channel_name, ends_at: follow.ends_at }
 }

@@ -28,6 +28,12 @@ export const slackNames = {
       WHERE id = ${id}`
     return row
   },
+  /** The ids Seti knows by this exact name and kind, at most three. */
+  named: async (name: string, kind: SlackName['kind']): Promise<string[]> =>
+    (
+      await sql<{ id: string }[]>`SELECT id FROM slack_name WHERE name = ${name} AND kind = ${kind}
+        ORDER BY id LIMIT 3`
+    ).map((row) => row.id),
   /** The names Seti knows for these ids; an unknown id is absent. */
   of: async (ids: readonly string[]): Promise<Map<string, string>> => {
     const unique = [...new Set(ids)]

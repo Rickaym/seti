@@ -193,6 +193,19 @@ export type McpHostInput = z.infer<typeof mcpHostInput>
  */
 export type McpHostState = 'off' | 'on' | 'changed'
 
+/**
+ * A stdio server of the user's own config that offers Slack's tools, and whether the user marked
+ * it as their Slack: off, on, or marked for a config entry that has changed since.
+ */
+export interface McpSlackClient {
+  name: string
+  state: McpHostState
+}
+
+/** What marking a server as the user's Slack means, as the user reads it before marking it. */
+export const MCP_SLACK_CLIENT_NOTE =
+  "Seti words this server's sends and reactions as Slack messages, lets you edit a message in place, and follows the threads it posts in. Mark it only if it is your Slack MCP server; a change to its command unmarks it."
+
 /** What turning on Runs on the host means, as the user reads it before turning it on. */
 export const MCP_HOST_WARNING =
   "Runs outside the sandbox and acts with your account's own reach. Agents get its tools, not its files or network, so you trust every tool it offers."

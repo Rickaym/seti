@@ -1,5 +1,5 @@
 import { QUESTION_OTHER_MAX, type Question, type QuestionOption } from '@seti/shared'
-import { Check, ShieldAlert, X } from 'lucide-react'
+import { Check, Server, ShieldAlert, X } from 'lucide-react'
 import { useId } from 'react'
 import { Hint } from '@/components/Hint'
 import { Markdown } from '@/components/Markdown'
@@ -139,12 +139,30 @@ function SecretNote() {
   )
 }
 
+/** Marks a question as an MCP server's own words, which neither Seti nor the agent wrote. */
+function FromServer({ server }: { server: string }) {
+  return (
+    <Hint text={`The ${server} MCP server wrote this question while running the agent's call; read it with care`}>
+      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+        <Server aria-hidden className="size-3.5" />
+        From {server}
+      </span>
+    </Hint>
+  )
+}
+
 /** One open question with the control its type takes, its own-words field and Dismiss. */
 export function QuestionField({ question, draft, onDraft, onDismiss }: FieldProps & { onDismiss: () => void }) {
   const choice = question.multi ? MultiChoice : SingleChoice
   const Control = question.kind === 'yes_no' ? YesNo : choice
   const heading = useId()
   const seen = useSeenCard<HTMLElement>(questionCardKey(question.id))
+  const server = question.server
+  const ownWords = server === null || question.options.length === 0
+  const dismiss =
+    server === null
+      ? 'Dismiss this question without answering; the agent decides itself'
+      : `Decline: the ${server} server gets no answer`
   return (
     <section ref={seen} aria-labelledby={heading} data-question-id={question.id} className="space-y-2 py-3">
       <div className="flex items-start gap-2">
@@ -154,27 +172,39 @@ export function QuestionField({ question, draft, onDraft, onDismiss }: FieldProp
             {question.multi && <span className="font-normal"> (any that apply)</span>}
             {question.subagent_id !== null && <span className="font-normal"> (from a subagent)</span>}
           </h3>
+          {server !== null && <FromServer server={server} />}
           <div className="text-sm">
-            <Markdown text={question.prompt} />
+            {server === null ? (
+              <Markdown text={question.prompt} />
+            ) : (
+              <p className="whitespace-pre-wrap break-words">{question.prompt}</p>
+            )}
           </div>
         </div>
-        <Hint text="Dismiss this question without answering; the agent decides itself">
-          <Button variant="ghost" size="icon-sm" aria-label={`Dismiss ${question.header}`} onClick={onDismiss}>
+        <Hint text={dismiss}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`${server === null ? 'Dismiss' : 'Decline'} ${question.header}`}
+            onClick={onDismiss}
+          >
             <X />
           </Button>
         </Hint>
       </div>
       {asksForSecret(question) && <SecretNote />}
       <Control question={question} draft={draft} onDraft={onDraft} />
-      <Input
-        aria-label={`Other answer to ${question.header}`}
-        placeholder="Other: in your own words"
-        value={draft.other}
-        maxLength={QUESTION_OTHER_MAX}
-        onChange={(event) => {
-          onDraft(writeOther(question, draft, event.target.value))
-        }}
-      />
+      {ownWords && (
+        <Input
+          aria-label={`Other answer to ${question.header}`}
+          placeholder={server === null ? 'Other: in your own words' : 'Your answer'}
+          value={draft.other}
+          maxLength={QUESTION_OTHER_MAX}
+          onChange={(event) => {
+            onDraft(writeOther(question, draft, event.target.value))
+          }}
+        />
+      )}
     </section>
   )
 }

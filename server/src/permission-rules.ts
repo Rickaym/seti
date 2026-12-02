@@ -15,6 +15,7 @@ import {
 import { claudeRules } from './approval-ceiling.js'
 import { audit } from './audit.js'
 import { permissionModeOf } from './bypass-mode.js'
+import { noteUserAllowed } from './call-allowed.js'
 import { tasks } from './db.js'
 import { refuseAgent } from './ea-guard.js'
 import { noteEdit } from './edit-marks.js'
@@ -317,6 +318,9 @@ export async function answerPermission(
     await keepRules(task, settled, input.scope ?? 'agent')
   }
   await auditAnswer(task, settled, input, { edited: names, lengths, onWord })
+  if (!deny) {
+    noteUserAllowed(task.id, settled.call_id)
+  }
   const result = deny
     ? denied(message, edited)
     : allowed(settled, call, await permissionModeOf(task), input.decision === 'always')

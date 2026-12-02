@@ -9,6 +9,8 @@ export interface PlainAction {
   title: string | null
   /** Whether the title is the agent's own words from the command rather than GitHub's. */
   quoted: boolean
+  /** What the text names, for its tooltip: the id behind a Slack channel given by name. */
+  hint?: string
   /** What a view shows muted beside the line, such as the number a WhatsApp name belongs to. */
   detail?: string | null
 }
@@ -104,6 +106,7 @@ const plainActionSchema = z.object({
   text: z.string(),
   title: orDefault('title', z.string().nullable(), null),
   quoted: orDefault('quoted', z.boolean(), false),
+  hint: z.string().exactOptional(),
   detail: orDefault('detail', z.string().nullable(), null),
 }) satisfies ResponseSchema<PlainAction>
 

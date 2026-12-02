@@ -1,3 +1,5 @@
+import type { McpElicitation } from './elicitation.js'
+
 /** What a tool call does, the same on every runtime; the vendor's own name stays on the call. */
 export type ToolKind =
   'shell' | 'read' | 'edit' | 'search' | 'web' | 'mcp' | 'subagent' | 'question' | 'plan' | 'think' | 'other'
@@ -62,6 +64,8 @@ export interface ToolCall {
   send?: { to: string }
   question?: { questions: Question[] }
   plan?: PlanChange
+  /** A question an MCP server asks during a call, which Seti answers or puts to the user. */
+  elicit?: McpElicitation
 }
 
 /** What a subagent call returned: its id, its text without the id line, and its report once done. */

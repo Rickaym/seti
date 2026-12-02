@@ -1,0 +1,139 @@
+import {
+  MCP_SLACK_CLIENT_NOTE,
+  type AuditPage,
+  type McpSlackClient,
+  type MessagePage,
+  type PermissionRequest,
+} from '@seti/shared'
+import { apiData, expect, test, toasts } from './support/fixtures.js'
+import type { HostServer } from './support/host-mcp.js'
+import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { archiveSenders, askedFor, sendCard } from './support/request-sends.js'
+import { addSlackClient, clientTool, markedSlackClient, removeSlackClient, TEAM_CORE } from './support/slack-client.js'
+
+test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
+
+const servers: HostServer[] = []
+
+test.afterEach(async ({ page, request }) => {
+  await page.goto('about:blank')
+  await archiveSenders(request)
+  for (const server of servers.splice(0)) {
+    await removeSlackClient(request, server)
+  }
+})
+
+const TYPO = 'Release 91 is lvie for everyone.'
+const FIXED = 'Release 91 is live for everyone.'
+const REACTION = { channel_id: '#team-core', timestamp: '1796235705.689969', emoji: 'white_check_mark' }
+
+async function marked(): Promise<HostServer> {
+  const server = await markedSlackClient()
+  servers.push(server)
+  return server
+}
+
+/** What the stand-in agent's tool result says it ran, as it appears inside the transcript's JSON. */
+const ranWith = (input: Record<string, unknown>) => JSON.stringify(`ran with ${JSON.stringify(input)}`).slice(1, -1)
+
+test("a send of the user's own Slack server reads Send to #team-core and goes out once, edited in place", async ({
+  page,
+  request,
+}) => {
+  const server = await marked()
+  await page.goto('/#settings')
+  const input = { channel_id: '#team-core', text: TYPO, content_type: 'text/plain' }
+  const { task, card } = await askedFor(page, request, clientTool(server, 'conversations_add_message'), input)
+  await expect(card).toContainText('Send to #team-core')
+  await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toBeVisible()
+  await card.screenshot({ path: test.info().outputPath('notification.png') })
+  await page.goto(`/#agents/${task.id}`)
+  const chat = sendCard(page)
+  await expect(chat.getByTestId('plain-message')).toHaveText(TYPO)
+  await chat.getByTestId('plain-action-hint').hover()
+  await expect(page.getByRole('tooltip')).toContainText(`Channel ${TEAM_CORE}`)
+  await chat.screenshot({ path: test.info().outputPath('card-resting.png') })
+  await chat.getByRole('button', { name: /^Edit message/ }).click()
+  await chat.getByRole('textbox', { name: 'Message' }).fill(FIXED)
+  await expect(chat.getByText('Edited', { exact: true })).toBeVisible()
+  await chat.screenshot({ path: test.info().outputPath('card-edited.png') })
+  await chat.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chat).toHaveCount(0)
+
+  const { messages } = await apiData<MessagePage>(request, `/tasks/${task.id}/messages?limit=100`)
+  expect(JSON.stringify(messages).match(/ran with/g) ?? []).toHaveLength(1)
+  expect(JSON.stringify(messages)).toContain(ranWith({ ...input, text: FIXED }))
+  const asked = await apiData<PermissionRequest[]>(request, `/tasks/${task.id}/permission-requests`)
+  expect(asked.map((one) => [one.state, one.edited])).toEqual([['allowed', ['text']]])
+})
+
+test('a #name Seti does not know shows as given, Markdown as its source, and only opens from the notification', async ({
+  page,
+  request,
+}) => {
+  const server = await marked()
+  await page.goto('/#settings')
+  const input = { channel_id: '#elsewhere', text: '*Release 91* is live' }
+  const { task, card } = await askedFor(page, request, clientTool(server, 'conversations_add_message'), input)
+  await expect(card).toContainText('Send to #elsewhere')
+  await expect(card).toContainText('Seti does not know this channel. Markdown')
+  await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toHaveCount(0)
+  await expect(card.getByRole('button', { name: `Open: ${task.title}` })).toBeVisible()
+  await card.screenshot({ path: test.info().outputPath('unknown-channel.png') })
+})
+
+test('a reaction reads as React :emoji: with Yes and No and nothing to edit', async ({ page, request }) => {
+  const server = await marked()
+  await page.goto('/#settings')
+  const { task, card } = await askedFor(page, request, clientTool(server, 'reactions_add'), REACTION)
+  await expect(card).toContainText('React :white_check_mark: to a message in #team-core')
+  await expect(card.getByRole('button', { name: /^Edit message/ })).toHaveCount(0)
+  await card.screenshot({ path: test.info().outputPath('reaction.png') })
+  await card.getByRole('button', { name: `Yes: ${task.title}` }).click()
+  await expect(card).toHaveCount(0)
+  const asked = await apiData<PermissionRequest[]>(request, `/tasks/${task.id}/permission-requests`)
+  expect(asked.map((one) => one.state)).toEqual(['allowed'])
+})
+
+test('an unmarked server with the same tools stays in the generic form', async ({ page, request }) => {
+  const server = addSlackClient()
+  servers.push(server)
+  await page.goto('/#settings')
+  const input = { channel_id: '#team-core', text: TYPO, content_type: 'text/plain' }
+  const { task, card } = await askedFor(page, request, clientTool(server, 'conversations_add_message'), input)
+  await expect(card).not.toContainText('Send to #team-core')
+  await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toHaveCount(0)
+})
+
+const PROBE_TIMEOUT_MS = 60_000
+
+test('the Slack switch marks a server as your Slack once you read what it means', async ({ page, request }) => {
+  test.setTimeout(PROBE_TIMEOUT_MS * 3)
+  const server = addSlackClient()
+  servers.push(server)
+  await expect
+    .poll(
+      async () => {
+        server.ensure()
+        await request.post('/api/capabilities/refresh', { data: {}, timeout: PROBE_TIMEOUT_MS })
+        const clients = await apiData<McpSlackClient[]>(request, '/mcp/slack-clients')
+        return clients.find((client) => client.name === server.name)?.state
+      },
+      { timeout: PROBE_TIMEOUT_MS * 2 },
+    )
+    .toBe('off')
+  await page.goto('/#settings/mcp')
+  const main = page.getByRole('main')
+  const mark = main.getByRole('switch', { name: `${server.name} is your Slack` })
+  await expect(mark).not.toBeChecked({ timeout: PROBE_TIMEOUT_MS })
+  await mark.click()
+  const dialog = page.getByRole('dialog', { name: 'Mark as your Slack' })
+  await expect(dialog).toContainText(MCP_SLACK_CLIENT_NOTE)
+  await dialog.screenshot({ path: test.info().outputPath('mark-dialog.png') })
+  await dialog.getByRole('button', { name: 'Mark' }).click()
+  await expect(toasts(page).filter({ hasText: `${server.name} is your Slack` })).toBeVisible()
+  await expect(mark).toBeChecked()
+  await main.screenshot({ path: test.info().outputPath('mcp-settings.png') })
+  const audit = await apiData<AuditPage>(request, `/audit?kind=mcp.slack_client_changed&q=${server.name}&limit=5`)
+  expect(audit.events.map((event) => event.summary)).toContain(`Marked MCP server ${server.name} as your Slack`)
+})

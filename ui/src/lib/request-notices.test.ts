@@ -51,6 +51,7 @@ const question = (id: string, group: string, position: number): Question => ({
   multi: false,
   options: [],
   secret: null,
+  server: null,
   status: 'open',
   answer: null,
   answered_by: null,

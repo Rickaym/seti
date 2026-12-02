@@ -240,6 +240,14 @@ export interface ModTranscriptApi {
   refresh: (task: string) => Promise<void>
 }
 
+/** Seti's secret scan of some text: where it found credentials, and the text with them replaced. */
+export interface ModCredentialScan {
+  /** Each finding by 1-based line and kind, never its value. */
+  found: { line: number; kind: string }[]
+  /** The text with each credential replaced by the stand-in. */
+  replaced: string
+}
+
 /**
  * What a bundled mod's server half reaches of Seti, and nothing more. Every call runs as the mod,
  * is checked against the capabilities it was granted and is audited as `mod:<id>`.
@@ -304,6 +312,8 @@ export interface ServerModApi {
   registerWebhookSource: (id: string, handler: WebhookSourceHandler) => Disposer
   /** Gives the script of a poller template its manifest declares. */
   registerPollerTemplate: (id: string, template: { script: string }) => Disposer
+  /** Runs Seti's share secret scan on text, replacing each credential with `standIn`. */
+  scanCredentials: (text: string, standIn: string) => ModCredentialScan
   /** Runs when the mod is turned off, for timers and the like. */
   onDispose: (dispose: Disposer) => void
 }

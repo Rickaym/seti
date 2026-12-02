@@ -358,7 +358,7 @@ mount it into the sandbox.
 To name the chat a WhatsApp send goes to, Seti keeps a small directory in its own database: each
 chat's JID, its name, the name it had before a change, when Seti first and last saw the name,
 and whether a message passed in the chat
-([PERM-26](protocol.md#74-permission-rules-and-requests)). It fills the directory only from what
+([PERM-29](protocol.md#74-permission-rules-and-requests)). It fills the directory only from what
 already reaches it: the WhatsApp bridge's signed webhook deliveries (the chat's JID with the chat
 name, and in a direct chat the sender's name) and the answers of the WhatsApp server's own
 listing tools when an agent calls them. Seti never asks WhatsApp for a name, never sends the
