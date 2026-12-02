@@ -95,7 +95,7 @@ const rest = async (ms: number) =>
  * Walks a folder to the end, resting between slices; until it ends, a folder never measured shows
  * the floor so far. The size then stands for longer the longer the walk took.
  */
-export async function measureFully(dir: string): Promise<FolderSize> {
+async function measureFully(dir: string): Promise<FolderSize> {
   const started = Date.now()
   const onSlice = (partial: Walked) => {
     if (!sizes.has(dir) || sizes.get(dir)?.size.capped === true) {

@@ -20,7 +20,7 @@ const CHECK_MS = 10 * 60_000
 /** A level notifies once a day at most, however often the disk crosses it. */
 const NOTIFY_EVERY_MS = 24 * 60 * 60_000
 /** Seti's own optional jobs that write to disk, held back while a disk is nearly full. */
-export const PAUSED_JOBS = ['nightly dreams', 'EA search indexing'] as const
+const PAUSED_JOBS = ['nightly dreams', 'EA search indexing'] as const
 
 let health: DiskHealth = NO_DISK_HEALTH
 let postgresDir: { dir: string | null } | null = null
