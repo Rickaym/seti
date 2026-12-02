@@ -83,8 +83,7 @@ for (const open of [false, true]) {
       await expect(chip(page)).toHaveText('4')
       await expect(bar(page)).toBeHidden()
     } else {
-      await expect(bar(page).getByRole('button', { name: /, 2 more$/ })).toBeVisible()
-      await expect(topLine(page)).toHaveAttribute('data-notice-tone', 'failure')
+      await expect(bar(page).getByRole('button', { name: /, 3 more$/ })).toBeVisible()
       await expectClearOf(page, CONTROLS, 'the reply box, the send button or the status bar')
     }
     await expectOneLine(page, 'three requests and a failure')
@@ -95,7 +94,7 @@ for (const open of [false, true]) {
     if (open) {
       await expect(chip(page)).toHaveText('1')
     } else {
-      await expect(bar(page)).toBeHidden()
+      await expect(bar(page)).toHaveAttribute('data-notice-tone', 'failure')
     }
     expect(await replyBox(page), 'the reply box once they left').toEqual(box)
     expect(await transcriptScroll(page), 'the transcript once they left').toBe(scroll)
@@ -122,7 +121,7 @@ test('the notifications cover one line at most, with 1, 3 and 8 waiting and a bu
 
   agents.push(await failing(page))
   agents.push(await failing(page))
-  await expect(topLine(page)).toHaveAttribute('data-notice-tone', 'failure')
+  await expect(bar(page).getByRole('button', { name: /, 9 more$/ })).toBeVisible()
   await expectOneLine(page, 'two failures beside 8 waiting')
   agents.push(...(await archiveBurst(page, 5)))
   await expect(topLine(page)).toContainText('Archived')
@@ -150,6 +149,7 @@ test('the sheet lists everything waiting, answers in place and stays open on the
 
   const field = opened.getByRole('textbox', { name: `Answer: ${asker.title}` })
   await field.fill('After the tests pass')
+  await armed(opened.getByRole('button', { name: `Send: ${asker.title}` }))
   await field.press('Enter')
   await expect.poll(async () => lastReply(request, asker.id)).toContain(`${PUSH_QUESTION} After the tests pass`)
   await expect(cards).toHaveCount(1)
@@ -162,17 +162,19 @@ test('a burst of passing notices is one line that clears itself, and a failure s
   test.setTimeout(90_000)
   await page.goto('/#agents')
   agents.push(await failing(page))
-  await expect(topLine(page)).toHaveAttribute('data-notice-tone', 'failure')
+  await expect(bar(page)).toHaveAttribute('data-notice-tone', 'failure')
   agents.push(...(await archiveBurst(page, 5)))
   await expect(topLine(page)).toHaveCount(1)
   await expect(topLine(page)).toContainText('+4')
-  await expect(topLine(page)).toHaveAttribute('data-notice-tone', 'failure', { timeout: 15_000 })
+  await expectOneLine(page, 'a burst beside a failure')
+  await expect(topLine(page)).toHaveCount(0, { timeout: 15_000 })
+  await expect(bar(page)).toHaveAttribute('data-notice-tone', 'failure')
 
-  await topLine(page).getByRole('button', { name: 'Details' }).tap()
+  await openSheet(page)
   await expect(sheet(page).locator('[data-notice-tone="failure"]')).toBeVisible()
   await page.keyboard.press('Escape')
-  await topLine(page).getByRole('button', { name: 'Dismiss' }).tap()
-  await expect(topLine(page)).toHaveCount(0)
+  await bar(page).getByRole('button', { name: 'Dismiss' }).tap()
+  await expect(bar(page)).toBeHidden()
 })
 
 test('with the keyboard up nothing covers the reply box, and the bar returns once it closes', async ({
@@ -204,7 +206,7 @@ test('the open agent raises nothing, its own question included, and a finished t
   const asker = await askingAgent(request, 'Own question', PUSH_PROMPT)
   agents.push(asker.id)
   await page.goto(`/#agents/${asker.id}`)
-  await expect(page.getByRole('main').getByText(PUSH_QUESTION).first()).toBeVisible()
+  await expect(page.getByRole('contentinfo').getByRole('button', { name: /needs? you/ })).toBeVisible()
   await expect(bar(page)).toBeHidden()
   agents.push(await startAgent(request, unique('Finisher')))
   await expect(page.locator('[data-notice]')).toHaveCount(0)

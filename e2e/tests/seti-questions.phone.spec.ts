@@ -3,7 +3,7 @@ import { apiData, expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions, openRequestsFromMenu, sentLine } from './support/questions.js'
-import { notice } from './support/request-notices.js'
+import { notice, showNotices } from './support/request-notices.js'
 import { CHECKS_QUESTION, SHIP_QUESTION, setiAnswers, setiAsker } from './support/seti-questions.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
@@ -26,6 +26,7 @@ test("on a phone the card answers an agent's ask_question", async ({ page, reque
 test('on a phone a question banner answers an ask_question with one tap', async ({ page, request }) => {
   await page.goto('/#settings')
   const asker = await setiAsker(request, 'Phone Seti notified')
+  await showNotices(page)
   const banner = notice(page, 'Question', asker.title)
   const yes = banner.getByRole('button', { name: `Yes: ${asker.title}` })
   await expectFitsPhone(page, 'question banner')

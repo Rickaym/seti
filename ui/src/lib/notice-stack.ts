@@ -56,29 +56,21 @@ export const toastLabel = (notice: ToastNotice): string => notice.label ?? TONE_
 export const needsYouItem = (item: StackItem): boolean =>
   item.type === 'request' || (item.notice.tone === 'failure' && item.notice.taskId !== null)
 
-/** How a phone splits the notices: one bar for what waits, one top line for the rest. */
+/** How a phone splits the notices: one bar for what waits, one brief top line for the rest. */
 export interface PhoneSplit {
-  /** Requests and notices that stay until answered or dismissed, oldest first: the bar and sheet. */
+  /** Requests, failures and notices that stay until answered or dismissed, oldest first. */
   waiting: StackItem[]
-  /** Failures, oldest first: a top line that stays until dismissed, and cards in the sheet. */
-  failures: StackItem[]
   /** Notices that leave by themselves, oldest first: one brief top line, the newest. */
   passing: ToastNotice[]
 }
 
 /** Sorts the stack for a phone, leaving out notices whose result the screen already shows. */
 export function phoneSplit(items: readonly StackItem[]): PhoneSplit {
-  const split: PhoneSplit = { waiting: [], failures: [], passing: [] }
+  const split: PhoneSplit = { waiting: [], passing: [] }
   for (const item of items) {
-    if (item.type === 'request') {
+    if (item.type === 'request' || item.notice.leavesAt === null) {
       split.waiting.push(item)
-    } else if (item.notice.phoneQuiet) {
-      continue
-    } else if (item.notice.tone === 'failure') {
-      split.failures.push(item)
-    } else if (item.notice.leavesAt === null) {
-      split.waiting.push(item)
-    } else {
+    } else if (!item.notice.phoneQuiet) {
       split.passing.push(item.notice)
     }
   }
@@ -102,6 +94,6 @@ export function entryLine(item: StackItem): string {
     return requestLine(item.item)
   }
   const { notice } = item
-  const what = typeof notice.title === 'string' ? notice.title : toastLabel(notice)
+  const what = typeof notice.title === 'string' ? notice.title : (notice.line ?? toastLabel(notice))
   return notice.source === null ? what : `${notice.source}: ${what}`
 }

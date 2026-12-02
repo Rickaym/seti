@@ -3,6 +3,7 @@ import { apiData, armed, expect, toasts } from './support/fixtures.js'
 import { builderAgent, KITCHEN_SINK, sinkConnection } from './support/kitchen-sink.js'
 import { fixtureCopy, installFolder, removeMod } from './support/mod-fixtures.js'
 import { VIEW_CONSOLE_ERRORS, VIEW_HTTP_STATUSES, VIEW_VIOLATIONS } from './support/mod-views.js'
+import { showNotices } from './support/request-notices.js'
 import { sinkTest as test } from './support/sink-upstream.js'
 
 test.use({
@@ -37,6 +38,8 @@ test("on a phone the kitchen sink's view runs its command, and its ask is answer
   const asked = await request.post(`/api/mods/${KITCHEN_SINK}/actions/ask-start`, { data: { args: {} } })
   expect(asked.status(), await asked.text()).toBe(200)
   await page.reload()
+  await expect(page.locator('[data-notice-bar]')).toContainText('Kitchen sink asks you', { timeout: 15_000 })
+  await showNotices(page)
   const ask = toasts(page).filter({ hasText: 'Kitchen sink asks you' })
   await expect(ask).toContainText('Start an agent "Sink helper" with this prompt:', { timeout: 15_000 })
   await (await armed(ask.getByRole('button', { name: 'Deny' }))).click()

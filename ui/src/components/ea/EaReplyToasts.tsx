@@ -193,6 +193,7 @@ function show(item: ReplyToast, closing: Set<string>) {
     const { brief, seen: folded } = item
     toast(<BriefToast brief={brief} replies={item.replies} beyond={item.beyond} />, {
       id: item.key,
+      line: `EA: ${brief?.summary ?? item.replies.at(-1)?.text ?? 'new messages'}`,
       duration: Number.POSITIVE_INFINITY,
       onDismiss: () => {
         if (closing.delete(item.key)) {
@@ -216,6 +217,7 @@ function show(item: ReplyToast, closing: Set<string>) {
   const { reply } = item
   toast(<ReplyBody id={reply.id} text={reply.text} />, {
     id: item.key,
+    line: `EA: ${reply.text}`,
     duration: Number.POSITIVE_INFINITY,
     onDismiss: onDismiss({ ids: [reply.id] }),
   })

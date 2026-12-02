@@ -50,16 +50,17 @@ test('the phone turns on push, sends a test and changes where a tier goes', asyn
   await main.getByRole('region', { name: 'Tiers' }).screenshot({ path: test.info().outputPath('tiers.png') })
 })
 
-test('an agent that finishes off screen toasts its closing line, and Open shows it', async ({ page, request }) => {
+test('an agent that finishes off screen raises no notice on a phone; the agent list shows it', async ({
+  page,
+  request,
+}) => {
   test.setTimeout(90_000)
   await page.goto('/#context')
   await expect(page.getByRole('main')).toBeVisible()
   const title = unique('Phone finished')
   const id = await startAgent(request, title)
-  const toast = toasts(page).filter({ hasText: title })
-  await expect(toast).toContainText('done')
-  await expectFitsPhone(page, 'finished toast')
-
-  await toast.getByRole('button', { name: 'Open' }).click()
-  await expect(page).toHaveURL(new RegExp(`#agents/${id}$`))
+  await page.goto('/#agents')
+  await expect(page.getByRole('main').locator(`[data-task-id="${id}"]`).first()).toContainText(title)
+  await expect(toasts(page).filter({ hasText: title })).toHaveCount(0)
+  await expect(page.locator('[data-notice-bar]')).toBeHidden()
 })

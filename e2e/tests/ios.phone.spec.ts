@@ -3,7 +3,7 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
 import { expectClear, homeScreenApp, PORTRAIT, recordBadges, safeAreas } from './support/ios.js'
-import { edgesAtRest, expectFitsPhone } from './support/phone-layout.js'
+import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { mockPushManager, PUSH_ENV, startPushService, type PushService } from './support/push.js'
 import { terminalIn, terminalInput } from './support/terminal.js'
@@ -65,7 +65,9 @@ test('Safari on iPhone says push needs the Home Screen; Android asks for nothing
   await expectFitsPhone(page, 'notifications with the Home Screen hint')
 })
 
-test('the Home Screen app asks for push on the tap and toasts above the home indicator', async ({ page }) => {
+test('the Home Screen app asks for push on the tap, and the pressed switch says so without a notice', async ({
+  page,
+}) => {
   await homeScreenApp(page)
   await safeAreas(page, PORTRAIT)
   await page.goto('/#settings/notifications')
@@ -75,10 +77,7 @@ test('the Home Screen app asks for push on the tap and toasts above the home ind
   await expect(pushToggle(page)).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-permission-asked', 'on-tap')
 
-  const toast = toasts(page).filter({ hasText: 'Push on for this device' })
-  await expect(toast).toBeVisible()
-  const shown = await edgesAtRest(page, toast)
-  expect(shown.bottom).toBeLessThanOrEqual((await edgesAtRest(page, statusBar(page))).top)
+  await expect(toasts(page).filter({ hasText: 'Push on for this device' })).toHaveCount(0)
 })
 
 test('the header, drawer and status bar clear the notch and the home indicator', async ({ page }) => {

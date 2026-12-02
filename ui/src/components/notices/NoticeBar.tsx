@@ -1,5 +1,5 @@
 import { answerWords, type PermissionRequest } from '@seti/shared'
-import { Bell, Check } from 'lucide-react'
+import { Bell, Check, X } from 'lucide-react'
 import { createElement, type RefObject } from 'react'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { TONE_ICONS } from '@/components/notices/ToastNoticeCard'
@@ -64,10 +64,49 @@ function BarAnswer({ answer, layout, onSettled }: AnswerProps) {
   )
 }
 
-const iconOf = (entry: StackItem) =>
-  entry.type === 'request'
+/** What the bar says about its newest entry to tests and styles: a request, or the notice's tone. */
+function entryData(entry: StackItem | undefined) {
+  if (entry?.type !== 'toast') {
+    return { 'data-notice': 'bar' }
+  }
+  return { 'data-notice': 'toast', 'data-notice-key': entry.key, 'data-notice-tone': entry.notice.tone }
+}
+
+const failed = (entry: StackItem | undefined): boolean => entry?.type === 'toast' && entry.notice.tone === 'failure'
+
+function iconOf(entry: StackItem | undefined) {
+  if (entry === undefined) {
+    return Bell
+  }
+  return entry.type === 'request'
     ? ASK_ICONS[noticeAsk(entry.item.notice)]
     : (entry.notice.icon ?? TONE_ICONS[entry.notice.tone])
+}
+
+function BarIcon({ entry }: { entry: StackItem | undefined }) {
+  const icon = iconOf(entry)
+  return createElement(icon, {
+    className: cn('size-4 shrink-0 text-muted-foreground', failed(entry) && 'text-destructive'),
+    'aria-hidden': true,
+  })
+}
+
+/** A failure in the bar is dismissed in place; it stays until then. */
+function BarDismiss({ entry, onDismiss }: { entry: StackItem; onDismiss: (key: string) => void }) {
+  return failed(entry) ? (
+    <Button
+      size="icon-sm"
+      variant="ghost"
+      className={cn('mr-1 shrink-0', NOTICE_BUTTON)}
+      aria-label="Dismiss"
+      onClick={() => {
+        onDismiss(entry.key)
+      }}
+    >
+      <X />
+    </Button>
+  ) : null
+}
 
 interface BarProps {
   /** What waits on the user and was not answered here yet, oldest first. */
@@ -98,6 +137,7 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
       aria-label="Waiting"
       aria-live="polite"
       data-notice-bar
+      {...entryData(newest)}
       className={cn(
         'fixed left-[calc(1rem+env(safe-area-inset-left))] flex h-11 items-center border border-border bg-popover text-popover-foreground shadow-md typing:hidden',
         (newest === undefined || hidden) && 'hidden',
@@ -110,15 +150,13 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
         aria-label={name}
         onClick={onOpen}
       >
-        {createElement(newest === undefined ? Bell : iconOf(newest), {
-          className: 'size-4 shrink-0 text-muted-foreground',
-          'aria-hidden': true,
-        })}
+        <BarIcon entry={newest} />
         <span className="min-w-0 flex-1 truncate">{line}</span>
         {more > 0 && (
           <span className="shrink-0 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums">+{more}</span>
         )}
       </button>
+      {newest !== undefined && <BarDismiss entry={newest} onDismiss={entries.dismiss} />}
       {newest !== undefined && answer !== null && (
         <BarAnswer
           key={newest.key}

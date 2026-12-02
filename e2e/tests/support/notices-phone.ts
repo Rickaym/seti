@@ -48,13 +48,15 @@ export async function askers(request: APIRequestContext, count: number): Promise
   return ids
 }
 
-/** Archives agents, which settles their requests, and waits until none waits. */
+/** Denies every request of the agents, as the user answering elsewhere does. */
 export async function settle(request: APIRequestContext, ids: readonly string[]): Promise<void> {
-  const response = await request.post('/api/tasks/archive', { data: { task_ids: ids, remove_worktree: false } })
-  expect(response.ok(), 'POST /api/tasks/archive').toBe(true)
-  await expect
-    .poll(async () => (await apiData<{ permissions: { task_id: string }[] }>(request, '/requests')).permissions)
-    .toEqual(expect.not.arrayContaining(ids.map((id) => expect.objectContaining({ task_id: id }))))
+  const pending = (await apiData<{ permissions: { id: string; task_id: string }[] }>(request, '/requests')).permissions
+  for (const call of pending.filter((each) => ids.includes(each.task_id))) {
+    const response = await request.post(`/api/tasks/${call.task_id}/permission-requests/${call.id}`, {
+      data: { decision: 'deny', scope: 'agent' },
+    })
+    expect(response.ok(), 'POST permission-requests').toBe(true)
+  }
 }
 
 /** Everything of the notification layer on the page itself, outside a sheet the user opened. */

@@ -2,7 +2,6 @@ import { test } from './support/fixtures.js'
 import {
   answersFreeTextFromNotice,
   failureStaysUntilDismissed,
-  finishedOnlyOutOfView,
   requestWaitsInItsWorkspace,
 } from './support/notices-unified.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -28,10 +27,6 @@ test('on a phone, a free-text question is answered from its notification and the
   agents = [await answersFreeTextFromNotice(page, request)]
 })
 
-test('on a phone, a finished turn notifies only while its agent is out of view', async ({ page, request }) => {
-  agents = [await finishedOnlyOutOfView(page, request)]
-})
-
-test('on a phone, a failure stays in the notification look until dismissed', async ({ page, request }) => {
+test('on a phone, a failure waits in the bar until dismissed', async ({ page, request }) => {
   agents = [await failureStaysUntilDismissed(page, request)]
 })

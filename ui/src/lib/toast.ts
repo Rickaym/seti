@@ -37,6 +37,8 @@ export interface ToastOptions {
   closeButton?: boolean
   /** The screen already shows it, as a moved switch or a copy check does; a phone skips it. */
   phoneQuiet?: boolean
+  /** The notice in plain words where its title is not text, for a phone's one line. */
+  line?: string
 }
 
 /** One notice in the stack. */
@@ -58,6 +60,7 @@ export interface ToastNotice {
   leavesAt: number | null
   onDismiss: (() => void) | null
   phoneQuiet: boolean
+  line: string | null
 }
 
 /** How long a success or info notice without an action stays. */
@@ -153,6 +156,7 @@ const about = (options: ToastOptions) => ({
   taskId: options.taskId ?? null,
   workspaceId: options.workspaceId ?? null,
   phoneQuiet: options.phoneQuiet === true,
+  line: options.line ?? null,
 })
 
 function raise(tone: NoticeTone, title: ReactNode, options: ToastOptions = {}): string {
