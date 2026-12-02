@@ -121,7 +121,7 @@ export async function expectFieldNames(page: Page, request: APIRequestContext): 
   const card = page.getByRole('main').getByRole('region', { name: /^Permission request for/ })
   await expect(card).toContainText(`Send to channel ${channel}, name not known`)
   await expect(card.getByTestId('plain-message')).toHaveText('Deploy done, cc @Dana')
-  await card.getByRole('button', { name: 'Edit' }).click()
+  await card.getByRole('button', { name: 'Edit', exact: true }).click()
   const fields = card.getByRole('group', { name: 'Call fields' })
   const id = fields.getByRole('textbox', { name: 'channel_id' })
   const notes = fields.getByTestId('slack-field-note')
