@@ -6,8 +6,12 @@ import { rememberWhatsappChats } from './directory.js'
 import { whatsappJid } from './jid.js'
 import { chatName } from './names.js'
 
-/** The WhatsApp server's tools whose answers state chats by JID with their names. */
-const LISTINGS = new Set(['list_chats', 'search_contacts', 'get_chat'])
+/** Tools answering with chats by JID: a name, and a last message time when the chat exists. */
+const CHAT_ANSWERS = new Set(['list_chats', 'get_chat', 'get_direct_chat_by_contact', 'get_contact_chats'])
+/** Tools answering with messages: each shows a chat that has one, never a name. */
+const MESSAGE_ANSWERS = new Set(['list_messages', 'get_last_interaction'])
+/** The tools whose answers Seti reads; a contact search names people but proves no chat. */
+const LISTINGS = new Set([...CHAT_ANSWERS, ...MESSAGE_ANSWERS, 'search_contacts'])
 
 /** The most chats Seti reads from one answer. */
 const ANSWER_MAX = 500
@@ -32,12 +36,20 @@ function answerValues(text: string): unknown[] {
 
 /** A chat an answer lists: its JID with its name, and for a chat listing whether it has messages. */
 function listed(tool: string, entry: unknown): WhatsappSighting[] {
-  const id = isRecord(entry) ? whatsappJid(entry.jid) : null
-  if (!isRecord(entry) || id === null || id.jid !== entry.jid) {
+  if (!isRecord(entry)) {
+    return []
+  }
+  if (MESSAGE_ANSWERS.has(tool)) {
+    const chat = whatsappJid(entry.chat_jid)
+    const real = chat !== null && chat.jid === entry.chat_jid && typeof entry.timestamp === 'string'
+    return real ? [{ jid: chat.jid, group: chat.group, name: null, chatted: true }] : []
+  }
+  const id = whatsappJid(entry.jid)
+  if (id === null || id.jid !== entry.jid) {
     return []
   }
   const name = chatName(entry.name, id.jid)
-  const chatted = tool !== 'search_contacts' && typeof entry.last_message_time === 'string'
+  const chatted = CHAT_ANSWERS.has(tool) && typeof entry.last_message_time === 'string'
   return name === null && !chatted ? [] : [{ jid: id.jid, group: id.group, name, chatted }]
 }
 

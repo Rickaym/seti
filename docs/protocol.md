@@ -1113,11 +1113,13 @@ interrupted only for that.
   passed in the chat. It learns only from what reaches it anyway: a signed webhook delivery shaped
   like the WhatsApp bridge's (`chatJID` with `chatName`; in a direct chat whose `chatName` is the
   bridge's stand-in, the sender's `senderName`, never the user's own), and the successful answers
-  of `list_chats`, `search_contacts` and `get_chat` from the server PERM-20 proves is WhatsApp. A
-  name equal to the chat's number or the bridge's "Group <id>" stand-in names nothing. A delivery,
-  or a chat listing with a last message, marks that a message passed. Seti never asks WhatsApp
-  for a name and never sends the directory anywhere. A send to a named chat reads "Message Dana
-  Kaya on WhatsApp" with the number muted beside it (a linked id shows "ID ending 0123", since it
+  of `list_chats`, `search_contacts`, `get_chat`, `get_direct_chat_by_contact` and
+  `get_contact_chats` from the server PERM-20 proves is WhatsApp. A name equal to the chat's
+  number or the bridge's "Group <id>" stand-in names nothing. A delivery, a chat answer of that
+  server with a last message time, or a `list_messages` or `get_last_interaction` answer with a
+  message in the chat marks that a message passed; a contact search never does. Seti never asks
+  WhatsApp for a name and never sends the directory anywhere. A send to a named chat reads
+  "Message Dana Kaya on WhatsApp" with the number muted beside it (a linked id shows "ID ending 0123", since it
   hides the number), "Send to Ops team on WhatsApp" for a group, "Reply to Dana Kaya on WhatsApp",
   "Reply to Emre in Ops team" when the call quotes a named person in a group, and a reaction
   "React <emoji> to Dana Kaya's message", which takes Yes and No. A chat Seti has no name for

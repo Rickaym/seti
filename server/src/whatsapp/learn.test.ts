@@ -71,6 +71,38 @@ describe('chat names from the WhatsApp server answers', () => {
   })
 })
 
+describe('whether a chat had a message before, from what the proved server answers', () => {
+  const chatted = async (n: number) => (await whatsappLookup({ recipient: jid(n) })).get(jid(n))?.chatted
+
+  it('a contact search names the person but leaves the send a first message', async () => {
+    const task = await quietTask()
+    const found = JSON.stringify([{ phone_number: '905550000080', name: 'Ilker', jid: jid(80) }])
+    await learnWhatsappChats(task, listing('search_contacts', { query: 'Ilker' }, found))
+    expect(await chatted(80)).toBe(false)
+  })
+
+  it.each([
+    ['get_direct_chat_by_contact', 81, { jid: jid(81), name: 'Nil', last_message_time: '2026-11-30T09:00:00' }],
+    ['get_contact_chats', 82, [{ jid: jid(82), name: 'Oya', last_message_time: '2026-11-30T09:00:00' }]],
+    ['get_last_interaction', 83, { id: 'AB12', timestamp: '2026-11-30T09:00:00', chat_jid: jid(83), content: 'x' }],
+    ['list_messages', 84, [{ id: 'AB13', timestamp: '2026-11-30T09:00:00', chat_jid: jid(84), content: 'x' }]],
+  ])('%s showing the chat with a message marks it chatted', async (tool, n, answer) => {
+    const task = await quietTask()
+    const found = JSON.stringify([{ phone_number: String(n), name: `Person ${String(n)}`, jid: jid(n) }])
+    await learnWhatsappChats(task, listing('search_contacts', { query: 'x' }, found))
+    expect(await chatted(n)).toBe(false)
+    await learnWhatsappChats(task, listing(tool, {}, JSON.stringify(answer)))
+    expect(await chatted(n)).toBe(true)
+  })
+
+  it('a chat answer without a last message proves no chat', async () => {
+    const task = await quietTask()
+    const empty = JSON.stringify({ jid: jid(85), name: 'Tuna', last_message_time: null })
+    await learnWhatsappChats(task, listing('get_direct_chat_by_contact', {}, empty))
+    expect(await chatted(85)).toBe(false)
+  })
+})
+
 describe('chat names from the bridge deliveries', () => {
   const base = { messageId: 'ABCDEF123', content: 'hi', isFromMe: false }
 
