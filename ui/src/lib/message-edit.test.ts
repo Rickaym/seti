@@ -2,7 +2,7 @@ import type { PermissionRequest } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { editableMessage, messageState, sendsOnKey } from '@/lib/message-edit'
 
-const EDIT = { field: 'message', max: 20, broadcasts: true }
+const EDIT = { field: 'message', max: 20, broadcasts: true, subject: null, html: null, simplifies: false }
 
 const request = (patch: Partial<PermissionRequest> = {}): PermissionRequest =>
   ({
@@ -16,6 +16,7 @@ const request = (patch: Partial<PermissionRequest> = {}): PermissionRequest =>
       message: 'Hi @Dana',
       sends: true,
       edit: EDIT,
+      email: null,
       others: 0,
       steps: null,
       accounted: true,

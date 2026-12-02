@@ -7,7 +7,10 @@ import { hostedEntries } from './mcp-host.js'
 import { mcpToolPrefix } from './mcp-off-context.js'
 
 /** A messaging service Seti can put a call of in plain words, known by where its server connects. */
-export type MessagingService = 'slack' | 'whatsapp'
+export type MessagingService = 'slack' | 'whatsapp' | 'gmail'
+
+/** The host Google runs its Gmail MCP server on, as the connector catalogue declares it. */
+const GMAIL_HOST = 'gmailmcp.googleapis.com'
 
 type Json = Record<string, unknown>
 
@@ -52,28 +55,38 @@ function pluginEntry(server: string, home: string): unknown {
   return undefined
 }
 
-/** Whether a declared remote server connects to Slack itself: its URL's host is slack.com. */
-function slackUrl(entry: unknown): boolean {
+/** The host a declared remote server connects to over https; null for any other server. */
+function remoteHost(entry: unknown): string | null {
   if (!isRecord(entry) || (entry.type !== 'http' && entry.type !== 'sse') || typeof entry.url !== 'string') {
-    return false
+    return null
   }
   try {
     const { protocol, hostname } = new URL(entry.url)
-    return protocol === 'https:' && (hostname === 'slack.com' || hostname.endsWith('.slack.com'))
+    return protocol === 'https:' ? hostname : null
   } catch {
-    return false
+    return null
   }
+}
+
+/** The service a remote server's host proves it is: Slack on slack.com, Gmail on Google's host. */
+function remoteService(host: string | null): MessagingService | null {
+  if (host === 'slack.com' || host?.endsWith('.slack.com') === true) {
+    return 'slack'
+  }
+  return host === GMAIL_HOST ? 'gmail' : null
 }
 
 /**
  * The messaging service a tool call's server is, by its identity rather than its name: Slack for
- * a server the user's config or an installed plugin declares at an https URL on slack.com, and
+ * a server the user's config or an installed plugin declares at an https URL on slack.com, Gmail
+ * for one at Google's Gmail MCP host, and
  * WhatsApp for a stdio server of the user's own config whose program is a WhatsApp bridge and
  * which the user switched on to run on the host, pinned to that program. Null for any other.
  */
 export async function messagingService(server: string, home: string = CLAUDE_HOME): Promise<MessagingService | null> {
-  if (slackUrl(userEntry(server, readHostConfig()) ?? pluginEntry(server, home))) {
-    return 'slack'
+  const remote = remoteService(remoteHost(userEntry(server, readHostConfig()) ?? pluginEntry(server, home)))
+  if (remote !== null) {
+    return remote
   }
   const hosted = await hostedEntries()
   const bridge = hosted.find((entry) => mcpToolPrefix(entry.name) === `mcp__${server}__`)

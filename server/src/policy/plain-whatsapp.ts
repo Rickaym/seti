@@ -51,12 +51,15 @@ const SENDS: Readonly<Record<string, readonly string[]>> = {
 const MESSAGE_MAX = 65_536
 const CAPTION_MAX = 1024
 
+/** A message edit with no subject and no HTML beside it. */
+const ONLY_TEXT = { subject: null, html: null, simplifies: false }
+
 /** The argument holding the text a send carries, which the user may edit in place. */
 function editOf(input: Record<string, unknown>) {
   if (textOf(input.message) !== null) {
-    return { field: 'message', max: MESSAGE_MAX, broadcasts: false }
+    return { field: 'message', max: MESSAGE_MAX, broadcasts: false, ...ONLY_TEXT }
   }
-  return textOf(input.caption) === null ? null : { field: 'caption', max: CAPTION_MAX, broadcasts: false }
+  return textOf(input.caption) === null ? null : { field: 'caption', max: CAPTION_MAX, broadcasts: false, ...ONLY_TEXT }
 }
 
 /** Whether an argument has the type the tool takes; a wrong type shows the call as written. */
@@ -81,6 +84,7 @@ const plainOf = (text: string, rest: Partial<RequestPlain>): RequestPlain => ({
   message: null,
   sends: false,
   edit: null,
+  email: null,
   others: 0,
   steps: null,
   accounted: true,

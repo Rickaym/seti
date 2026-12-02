@@ -10,7 +10,7 @@ const SLACK_LINK = /<((?:https?|mailto):[^|>\s]+)(?:\|([^>\n]*))?>/g
 const MESSAGE_CHARS = 5000
 
 /** Text with hidden characters removed, and whether it had any. */
-function visible(text: string): { text: string; hid: boolean } {
+export function visible(text: string): { text: string; hid: boolean } {
   const shown = text.replace(HIDDEN, '').replace(CONTROL, ' ')
   return { text: shown, hid: shown !== text.replace(CONTROL, ' ') }
 }

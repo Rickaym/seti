@@ -10,6 +10,7 @@ const words = (note: string, quick: boolean): RequestPlain => ({
   message: null,
   sends: false,
   edit: null,
+  email: null,
   others: 0,
   steps: null,
   accounted: true,

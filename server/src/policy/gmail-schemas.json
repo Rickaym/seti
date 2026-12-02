@@ -1,0 +1,96 @@
+{
+  "$defs": {
+    "Attachment": {
+      "content": "string",
+      "filename": "string",
+      "id": "string",
+      "inline": "boolean",
+      "mimeType": "string"
+    },
+    "FilterCriteria": {
+      "containWords": "string[]",
+      "doesNotContainWords": "string[]",
+      "from": "string",
+      "hasAttachment": "boolean",
+      "query": "string",
+      "size": "integer",
+      "sizeComparison": "string",
+      "subject": "string",
+      "to": "string"
+    },
+    "FilterAction": { "addLabelIds": "string[]", "removeLabelIds": "string[]" }
+  },
+  "tools": {
+    "send_message": {
+      "attachments": "Attachment[]",
+      "bcc": "string[]",
+      "body": "string",
+      "cc": "string[]",
+      "draftId": "string",
+      "htmlBody": "string",
+      "includeSignature": "boolean",
+      "replyThreadId": "string",
+      "replyToMessageId": "string",
+      "subject": "string",
+      "to": "string[]"
+    },
+    "reply": {
+      "attachments": "Attachment[]",
+      "bcc": "string[]",
+      "body": "string",
+      "cc": "string[]",
+      "htmlBody": "string",
+      "includeSignature": "boolean",
+      "messageId": "string",
+      "replyAll": "boolean",
+      "to": "string[]"
+    },
+    "forward": {
+      "attachments": "Attachment[]",
+      "bcc": "string[]",
+      "cc": "string[]",
+      "forwardText": "string",
+      "htmlBody": "string",
+      "includeSignature": "boolean",
+      "messageId": "string",
+      "to": "string[]"
+    },
+    "create_draft": {
+      "attachments": "Attachment[]",
+      "bcc": "string[]",
+      "body": "string",
+      "cc": "string[]",
+      "htmlBody": "string",
+      "includeSignature": "boolean",
+      "replyToMessageId": "string",
+      "subject": "string",
+      "to": "string[]"
+    },
+    "update_draft": {
+      "attachments": "Attachment[]",
+      "bcc": "string[]",
+      "body": "string",
+      "cc": "string[]",
+      "draftId": "string",
+      "htmlBody": "string",
+      "subject": "string",
+      "to": "string[]"
+    },
+    "create_filter": { "action": "FilterAction", "criteria": "FilterCriteria" },
+    "trash_message": { "messageId": "string" },
+    "trash_thread": { "threadId": "string" },
+    "untrash_message": { "messageId": "string" },
+    "untrash_thread": { "threadId": "string" },
+    "mark_message_spam": { "messageId": "string" },
+    "mark_thread_spam": { "threadId": "string" },
+    "unmark_message_spam": { "messageId": "string" },
+    "unmark_thread_spam": { "threadId": "string" },
+    "apply_sensitive_message_label": { "labelOption": "string", "messageId": "string" },
+    "apply_sensitive_thread_label": { "labelOption": "string", "threadId": "string" },
+    "label_message": { "labelIds": "string[]", "messageId": "string" },
+    "label_thread": { "labelIds": "string[]", "threadId": "string" },
+    "unlabel_message": { "labelIds": "string[]", "messageId": "string" },
+    "unlabel_thread": { "labelIds": "string[]", "threadId": "string" },
+    "update_message_labels": { "addLabelIds": "string[]", "messageId": "string", "removeLabelIds": "string[]" }
+  }
+}

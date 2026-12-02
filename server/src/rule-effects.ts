@@ -1,5 +1,6 @@
 import type { McpServer, RuleEffect, RuleEffectOf } from '@seti/shared'
 import { messagingService, type MessagingService } from './mcp-identity.js'
+import { gmailSends } from './policy/plain-gmail-table.js'
 import { slackSends } from './policy/plain-slack.js'
 import { whatsappSends } from './policy/plain-whatsapp.js'
 import { toolServers } from './review-coverage.js'
@@ -7,7 +8,9 @@ import { toolServers } from './review-coverage.js'
 type Identify = (server: string) => Promise<MessagingService | null>
 
 const sendsBy = (service: MessagingService | null, rule: string) =>
-  (service === 'slack' && slackSends(rule)) || (service === 'whatsapp' && whatsappSends(rule))
+  (service === 'slack' && slackSends(rule)) ||
+  (service === 'whatsapp' && whatsappSends(rule)) ||
+  (service === 'gmail' && gmailSends(rule))
 
 /** The tool's own MCP annotations mark it destructive, and not read-only. */
 const deletes = (servers: ReadonlyMap<string, McpServer>, server: string, tool: string) =>
@@ -22,9 +25,9 @@ function effectOf(sends: boolean, destructive: boolean): RuleEffect | null {
 }
 
 /**
- * What Seti already knows each MCP tool rule does: a send from its Slack or WhatsApp entries when
- * the server is known as that service, or a delete from the server's own annotations. A rule
- * nothing tells about gets no entry; names alone are never read.
+ * What Seti already knows each MCP tool rule does: a send from its Slack, WhatsApp or Gmail
+ * entries when the server is known as that service, or a delete from the server's own
+ * annotations. A rule nothing tells about gets no entry; names alone are never read.
  */
 export async function ruleEffects(
   rules: readonly string[],
