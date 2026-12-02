@@ -101,6 +101,39 @@ async function keptRule(tx: Db, taskId: string | null, behavior: PermissionBehav
   return kept
 }
 
+/** Puts one rule in `behavior`, moving it from another of allow, ask and deny. */
+async function putRule(tx: Db, taskId: string | null, behavior: PermissionBehavior, rule: string): Promise<AddedRules> {
+  const replaced = exclusiveBehavior(behavior)
+    ? await tx<PermissionRule[]>`DELETE FROM permission_rule
+        WHERE COALESCE(task_id, '') = ${taskId ?? ''} AND rule = ${rule}
+          AND behavior <> ${behavior} AND behavior = ANY(${[...CLAUDE_BEHAVIORS]}) RETURNING *`
+    : []
+  const [added] = await tx<PermissionRule[]>`INSERT INTO permission_rule (task_id, behavior, rule, created_at)
+    VALUES (${taskId}, ${behavior}, ${rule}, ${now()}) ON CONFLICT DO NOTHING RETURNING *`
+  return {
+    rules: [added ?? (await keptRule(tx, taskId, behavior, rule))],
+    added: added === undefined ? [] : [added],
+    replaced: [...replaced],
+  }
+}
+
+/** Puts each rule in its mode in turn, gathering what each did after `first`. */
+async function putRules(
+  tx: Db,
+  taskId: string | null,
+  rules: readonly { behavior: PermissionBehavior; rule: string }[],
+  first: AddedRules = { rules: [], added: [], replaced: [] },
+): Promise<AddedRules> {
+  const result = first
+  for (const { behavior, rule } of rules) {
+    const one = await putRule(tx, taskId, behavior, rule)
+    result.rules.push(...one.rules)
+    result.added.push(...one.added)
+    result.replaced.push(...one.replaced)
+  }
+  return result
+}
+
 export const permissionRules = {
   /** Every agent's rules with `taskId` null, else that agent's own, oldest first. */
   list: async (taskId: string | null): Promise<PermissionRule[]> => [
@@ -131,23 +164,26 @@ export const permissionRules = {
    * of allow, ask and deny moves to this behavior; one already there is returned as it is.
    */
   addMany: async (taskId: string | null, behavior: PermissionBehavior, rules: readonly string[]): Promise<AddedRules> =>
+    transaction(async (tx) =>
+      putRules(
+        tx,
+        taskId,
+        rules.map((rule) => ({ behavior, rule })),
+      ),
+    ),
+  /**
+   * Takes a batch back in one transaction: removes the rules of `remove` in this scope and puts
+   * each rule of `restore` back in its mode, moving it as addMany does.
+   */
+  revert: async (
+    taskId: string | null,
+    remove: readonly number[],
+    restore: readonly { behavior: PermissionBehavior; rule: string }[],
+  ): Promise<AddedRules> =>
     transaction(async (tx) => {
-      const result: AddedRules = { rules: [], added: [], replaced: [] }
-      for (const rule of rules) {
-        if (exclusiveBehavior(behavior)) {
-          result.replaced.push(
-            ...(await tx<PermissionRule[]>`DELETE FROM permission_rule
-              WHERE COALESCE(task_id, '') = ${taskId ?? ''} AND rule = ${rule}
-                AND behavior <> ${behavior} AND behavior = ANY(${[...CLAUDE_BEHAVIORS]}) RETURNING *`),
-          )
-        }
-        const [added] = await tx<PermissionRule[]>`INSERT INTO permission_rule (task_id, behavior, rule, created_at)
-          VALUES (${taskId}, ${behavior}, ${rule}, ${now()}) ON CONFLICT DO NOTHING RETURNING *`
-        const kept = added ?? (await keptRule(tx, taskId, behavior, rule))
-        result.rules.push(kept)
-        result.added.push(...(added === undefined ? [] : [added]))
-      }
-      return result
+      const removed = await tx<PermissionRule[]>`DELETE FROM permission_rule
+        WHERE id = ANY(${[...remove]}::bigint[]) AND COALESCE(task_id, '') = ${taskId ?? ''} RETURNING *`
+      return putRules(tx, taskId, restore, { rules: [], added: [], replaced: [...removed] })
     }),
   /** Removes the rule of that scope; returns it, or undefined when there was none. */
   remove: async (taskId: string | null, id: number): Promise<PermissionRule | undefined> =>

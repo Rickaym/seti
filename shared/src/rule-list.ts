@@ -1,9 +1,34 @@
+import { z } from 'zod'
 import {
   addPermissionRuleInput,
   CLAUDE_BEHAVIORS,
+  PERMISSION_BEHAVIORS,
+  permissionRuleText,
   type PermissionBehavior,
   type PermissionRule,
 } from './permissions.js'
+
+const LIST_MAX = 300
+
+/** What Seti already knows a tool does that the user should see before allowing it. */
+export const RULE_EFFECTS = ['sends', 'deletes'] as const
+export type RuleEffect = (typeof RULE_EFFECTS)[number]
+
+export interface RuleEffectOf {
+  rule: string
+  effect: RuleEffect
+}
+
+export const ruleEffectsInput = z.object({ rules: z.array(permissionRuleText).min(1).max(LIST_MAX) })
+
+/** Takes back a batch: removes the rules it made and puts back the modes it changed. */
+export const undoPermissionRulesInput = z
+  .object({
+    remove: z.array(z.number().int().positive()).max(LIST_MAX),
+    restore: z.array(z.object({ behavior: z.enum(PERMISSION_BEHAVIORS), rule: permissionRuleText })).max(LIST_MAX),
+  })
+  .refine((input) => input.remove.length + input.restore.length > 0, { message: 'Nothing to undo' })
+export type UndoPermissionRulesInput = z.input<typeof undoPermissionRulesInput>
 
 /** One rule of a pasted list, with where it stands in the text so the list can drop it. */
 export interface ListedRule {

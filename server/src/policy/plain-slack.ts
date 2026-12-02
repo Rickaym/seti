@@ -68,6 +68,12 @@ export function slackTool(tool: string): string | undefined {
   return prefix === 'mcp' && server !== undefined && name in TOOLS ? name : undefined
 }
 
+/** Whether the Slack entry for this tool puts something in front of people: all but a draft. */
+export function slackSends(tool: string): boolean {
+  const name = slackTool(tool)
+  return name !== undefined && TOOLS[name]?.verb !== 'draft'
+}
+
 /** Every argument is one the tool's entry accounts for, of the type it expects. */
 function accounted(fields: Readonly<Record<string, Field>>, input: Record<string, unknown>): boolean {
   return Object.entries(input).every(([key, value]) => {

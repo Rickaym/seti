@@ -1,5 +1,5 @@
 import type { PermissionPolicy } from '@seti/shared'
-import { apiData, expect, test } from './support/fixtures.js'
+import { apiData, armed, expect, test } from './support/fixtures.js'
 import { GMAIL_PASTE, GMAIL_RULES, removeGmailRules } from './support/rule-paste.js'
 import { pickOption } from './support/select.js'
 
@@ -37,10 +37,19 @@ test('a pasted list of ten Gmail tools becomes ten allow rules', async ({ page, 
     await expect(allowed.getByText(rule, { exact: true })).toBeVisible()
   }
   await expect(field).toHaveValue('')
-  const policy = await apiData<PermissionPolicy>(request, '/permissions')
-  const gmail = policy.rules.filter((rule) => GMAIL_RULES.includes(rule.rule))
-  expect(gmail.map((rule) => rule.behavior)).toEqual(GMAIL_RULES.map(() => 'allow'))
+  await expect(preview.getByText(/^(sends|deletes)$/)).toHaveCount(0)
+  const gmail = async () =>
+    (await apiData<PermissionPolicy>(request, '/permissions')).rules
+      .filter((rule) => GMAIL_RULES.includes(rule.rule))
+      .map((rule) => `${rule.behavior} ${rule.rule}`)
+  expect(await gmail()).toEqual(GMAIL_RULES.map((rule) => `allow ${rule}`))
 
+  await (await armed(page.getByRole('button', { name: 'Undo', exact: true }))).click()
+  await expect.poll(gmail).toEqual(['ask mcp__gmail__reply'])
+  await expect(allowed).toBeHidden()
+
+  await request.post('/api/permissions/rules/batch', { data: { behavior: 'allow', rules: GMAIL_RULES } })
+  await page.reload()
   await field.fill(GMAIL_PASTE)
   await expect(preview.getByRole('listitem').first()).toContainText('already there')
   await expect(rules.getByRole('button', { name: 'Add', exact: true })).toBeDisabled()

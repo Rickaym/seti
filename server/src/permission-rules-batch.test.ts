@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
 import { tasks } from './db.js'
-import { addPermissionRules } from './permission-rules.js'
+import { addPermissionRules, undoPermissionRules } from './permission-rules.js'
 import { auditEvents } from './store/audit.js'
 import { permissionRules } from './store/permissions.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
@@ -104,5 +104,38 @@ describe('adding a batch of rules', () => {
       'Agents cannot change permission rules',
     )
     expect(await own()).not.toContain('allow mcp__gmail__get_message')
+  })
+
+  it('undo a batch: remove the rules it made and put back the mode it changed', async () => {
+    const before = await own()
+    const extra = 'mcp__gmail__get_thread'
+    const res = await send(path, { behavior: 'deny', rules: ['mcp__gmail__reply', extra] })
+    const made = ((await res.json()) as { data: PermissionRule[] }).data
+    expect(await own()).toContain('deny mcp__gmail__reply')
+    const undo = await send(`/tasks/${TASK}/permissions/rules/undo`, {
+      remove: made.map((rule) => rule.id),
+      restore: [{ behavior: 'allow', rule: 'mcp__gmail__reply' }],
+    })
+    expect(undo.status).toBe(200)
+    expect(new Set(await own())).toEqual(new Set(before))
+    await auditEvents.settled()
+    const removed = await auditEvents.page({ kind: 'task.permission_rule_removed', limit: 5 })
+    expect(removed.events.some((event) => event.detail.rule === extra)).toBe(true)
+  })
+
+  it('undo nothing outside its scope, and refuse the EA and agents', async () => {
+    const { rule: global } = await permissionRules.add(null, 'allow', 'mcp__gmail__scope_check')
+    const before = await own()
+    const body = { remove: [global.id], restore: [] }
+    expect((await send(`/tasks/${TASK}/permissions/rules/undo`, body)).status).toBe(200)
+    expect(await permissionRules.list(null)).toContainEqual(expect.objectContaining({ id: global.id }))
+    expect((await send(`/tasks/${TASK}/permissions/rules/undo`, body, EA_AUTH)).status).toBe(403)
+    expect((await send('/permissions/rules/undo', body, EA_AUTH)).status).toBe(403)
+    const agent = await task()
+    await expect(asAgent(agent, async () => undoPermissionRules(agent, body))).rejects.toThrow(
+      'Agents cannot change permission rules',
+    )
+    expect(await own()).toEqual(before)
+    await permissionRules.remove(null, global.id)
   })
 })

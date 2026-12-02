@@ -1,10 +1,15 @@
-import { withoutRule, type PermissionBehavior, type RuleOutcome } from '@seti/shared'
+import { withoutRule, type PermissionBehavior, type RuleEffect, type RuleOutcome } from '@seti/shared'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { RuleDraft } from './rule-draft'
 
 const TITLE: Record<PermissionBehavior, string> = { allow: 'Allow', ask: 'Ask', deny: 'Deny', review: 'Review' }
+
+const EFFECT_TIP: Record<RuleEffect, string> = {
+  sends: 'Seti knows this tool sends messages for you',
+  deletes: 'Its server marks this tool as deleting or overwriting',
+}
 
 const NOTE_TONE: Record<RuleOutcome['kind'], string> = {
   invalid: 'text-destructive',
@@ -31,11 +36,14 @@ export function RulePreview({
   draft,
   text,
   behavior,
+  effects,
   onText,
 }: {
   draft: RuleDraft
   text: string
   behavior: PermissionBehavior
+  /** What Seti knows the rules being allowed do, such as sends. */
+  effects: ReadonlyMap<string, RuleEffect>
   onText: (text: string) => void
 }) {
   const count = draft.items.length
@@ -53,6 +61,7 @@ export function RulePreview({
             {draft.items.map(({ listed, outcome }) => {
               const note = outcomeText(outcome, behavior)
               const invalid = outcome.kind === 'invalid'
+              const effect = outcome.kind === 'there' ? undefined : effects.get(listed.rule)
               return (
                 <li
                   key={listed.rule}
@@ -66,6 +75,11 @@ export function RulePreview({
                   <code className="min-w-0 truncate font-mono text-2xs" title={listed.rule}>
                     {listed.rule}
                   </code>
+                  {effect !== undefined && (
+                    <span title={EFFECT_TIP[effect]} className="shrink-0 text-2xs text-muted-foreground">
+                      {effect}
+                    </span>
+                  )}
                   {note !== null && (
                     <span title={note} className={cn('max-w-48 shrink-0 truncate text-2xs', NOTE_TONE[outcome.kind])}>
                       {note}

@@ -9,6 +9,7 @@ import {
   type PermissionScope,
   type ReviewCoverage,
   type Task,
+  type UndoPermissionRulesInput,
   RUNTIME_NAMES,
 } from '@seti/shared'
 import { claudeRules } from './approval-ceiling.js'
@@ -111,22 +112,40 @@ const RULES_ARE_THE_USERS = 'change permission rules'
  */
 export async function addPermissionRules(task: Task | null, input: AddPermissionRulesInput): Promise<PermissionRule[]> {
   refuseAgent(RULES_ARE_THE_USERS)
-  const { rules, added, replaced } = await permissionRules.addMany(task?.id ?? null, input.behavior, [
-    ...new Set(input.rules),
-  ])
-  if (added.length + replaced.length > 0) {
-    try {
-      for (const rule of replaced) {
-        await auditRule(task, rule, 'removed')
-      }
-      for (const rule of added) {
-        await auditRule(task, rule, 'added')
-      }
-    } finally {
-      await refreshPermissions(task?.id)
-    }
+  const changed = await permissionRules.addMany(task?.id ?? null, input.behavior, [...new Set(input.rules)])
+  await recordChanges(task, changed)
+  return changed.rules
+}
+
+/** Audits what a change removed and added, then hands open sessions the rules they have now. */
+async function recordChanges(
+  task: Task | null,
+  { added, replaced }: { added: PermissionRule[]; replaced: PermissionRule[] },
+) {
+  if (added.length + replaced.length === 0) {
+    return
   }
-  return rules
+  try {
+    for (const rule of replaced) {
+      await auditRule(task, rule, 'removed')
+    }
+    for (const rule of added) {
+      await auditRule(task, rule, 'added')
+    }
+  } finally {
+    await refreshPermissions(task?.id)
+  }
+}
+
+/** Takes back a batch, all or none, auditing each rule; returns the rules it put back. */
+export async function undoPermissionRules(
+  task: Task | null,
+  input: UndoPermissionRulesInput,
+): Promise<PermissionRule[]> {
+  refuseAgent(RULES_ARE_THE_USERS)
+  const changed = await permissionRules.revert(task?.id ?? null, input.remove, input.restore)
+  await recordChanges(task, changed)
+  return changed.rules
 }
 
 /** Adds one rule, as addPermissionRules does. */

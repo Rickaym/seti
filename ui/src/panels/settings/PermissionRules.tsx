@@ -6,6 +6,7 @@ import {
   type PermissionRule,
   type ReviewCoverage,
   type ReviewGap,
+  type UndoPermissionRulesInput,
 } from '@seti/shared'
 import { Plus, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
@@ -15,12 +16,14 @@ import { OptionSelect } from '@/components/OptionSelect'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
+import { toastUndo } from '@/lib/undo'
 import { cn } from '@/lib/utils'
 import { ReviewChecklist } from './ReviewChecklist'
 import { ReviewGaps } from './ReviewGaps'
 import { RulePreview } from './RulePreview'
 import { hasSiblings, loadCoverage } from './review-coverage'
 import { readDraft } from './rule-draft'
+import { useRuleEffects } from './use-rule-effects'
 
 const BEHAVIOR_TITLE: Record<PermissionBehavior, string> = {
   allow: 'Allow',
@@ -132,6 +135,15 @@ export function RuleGroups({ entries, label }: { entries: readonly RuleEntry[]; 
   )
 }
 
+/** The notice after a batch, whose Undo removes the rules it made and puts back changed modes. */
+function offerUndo(path: string, behavior: PermissionBehavior, undo: UndoPermissionRulesInput, onChange: () => void) {
+  const count = undo.remove.length
+  toastUndo(`Added ${String(count)} ${behavior} ${count === 1 ? 'rule' : 'rules'}`, async () => {
+    await apiPost(`${path}/undo`, undo)
+    onChange()
+  })
+}
+
 /** The rules the user added for one scope, each removable, and a form to add one. */
 export function RuleEditor({
   rules,
@@ -157,14 +169,19 @@ export function RuleEditor({
   const behaviorId = useId()
   const tip = TIPS[behavior]
   const draft = readDraft(text, behavior, rules)
+  const effects = useRuleEffects(
+    draft.items.flatMap(({ listed, outcome }) => (outcome.kind === 'invalid' ? [] : [listed.rule])),
+    behavior === 'allow' && draft.listed,
+  )
   const canAdd = !busy && text.trim() !== '' && !(draft.listed && draft.blocked)
 
   const addAll = async () => {
     setBusy(true)
     try {
-      await apiPost(`${path}/batch`, { behavior, rules: draft.sending })
+      const made = await apiPost<PermissionRule[]>(`${path}/batch`, { behavior, rules: draft.sending })
       setText('')
       onChange()
+      offerUndo(path, behavior, { remove: made.map((rule) => rule.id), restore: draft.restore }, onChange)
     } catch (e) {
       toast.error(errorText(e))
     } finally {
@@ -286,7 +303,7 @@ export function RuleEditor({
           {draft.listed && draft.sending.length > 0 ? `Add ${String(draft.sending.length)}` : 'Add'}
         </Button>
       </form>
-      {draft.listed && <RulePreview draft={draft} text={text} behavior={behavior} onText={setText} />}
+      {draft.listed && <RulePreview draft={draft} text={text} behavior={behavior} effects={effects} onText={setText} />}
       {unlisted !== '' && (
         <p role="status" className="px-3 pb-2.5 text-2xs text-muted-foreground">
           {unlisted}
