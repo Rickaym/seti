@@ -10,7 +10,7 @@ import { outwardCalls } from './policy/outward.js'
 import { plainCommand, type PlainContext, type PlainWrite } from './policy/plain-command.js'
 import { partialCommand } from './policy/plain-partial.js'
 import { readOnly } from './policy/read-only.js'
-import { knownDetail, prDetails } from './pr-details.js'
+import { freshDetail, prDetails } from './pr-details.js'
 import { folderRepo, type PrSource } from './request-prs.js'
 import { workingDirs } from './session-options.js'
 import { permissionRequests } from './store/permissions.js'
@@ -18,8 +18,8 @@ import { permissionRequests } from './store/permissions.js'
 const GIT_TIMEOUT_MS = 5000
 /** How long a new request waits for its plain words, read on this machine, before it shows. */
 const FIRST_WAIT_MS = 5000
-/** How long the second look waits for a PR's title and checks. */
-const LATER_WAIT_MS = 15_000
+/** How long a look waits for GitHub's answer on a PR's title and checks before it says so. */
+const LATER_WAIT_MS = 10_000
 
 /**
  * What GitHub says of each PR URL: null for one it did not show as an open PR, and no entry for
@@ -27,10 +27,10 @@ const LATER_WAIT_MS = 15_000
  */
 type Lookup = (urls: readonly string[]) => Promise<Map<string, OpenPr | null>>
 
-/** Only the open PRs this process already holds, so a new request never waits on GitHub. */
+/** Only what this process read of the PRs within the last minute, so a new request never waits. */
 const held: Lookup = async (urls) => {
-  const known = urls.map((url) => [url, knownDetail(url)] as const)
-  return Promise.resolve(new Map(known.filter(([, pr]) => pr !== null)))
+  const known = urls.map((url) => [url, freshDetail(url)] as const)
+  return Promise.resolve(new Map(known.flatMap(([url, pr]) => (pr === undefined ? [] : [[url, pr] as const]))))
 }
 
 /** GitHub's answer within the wait, read again where Seti's copy is older than a minute. */
@@ -95,6 +95,8 @@ const CI_WORDS: Readonly<Record<string, string>> = {
   neutral: 'CI neutral',
 }
 /** The note of a PR GitHub did not show to the host's `gh`, which needs access to the repository. */
+/** The note while GitHub has not answered for the PR yet; the request has no Yes meanwhile. */
+export const READING = 'Reading the PR...'
 const UNREAD = "Seti could not read this PR as open; the host's gh login may not see its repository"
 const REVIEW_WORDS: Readonly<Record<string, string>> = {
   approved: 'approved',
@@ -102,10 +104,10 @@ const REVIEW_WORDS: Readonly<Record<string, string>> = {
   review_required: 'review required',
 }
 
-/** What the PR's checks and reviews say, as facts; none for a PR Seti has not read yet. */
-function noteOf(pr: OpenPr | null | undefined): string | null {
+/** What the PR's checks and reviews say, as facts, or that Seti is still reading them. */
+function noteOf(pr: OpenPr | null | undefined): string {
   if (pr === undefined) {
-    return null
+    return READING
   }
   if (pr === null) {
     return UNREAD
@@ -139,10 +141,13 @@ async function described(writes: readonly Named[], lookup: Lookup): Promise<Word
     return { text, title: title === null ? null : oneLine(title), quoted: one.write.quoted !== null }
   })
   const first = writes.find((one) => one.write.merges === true) ?? writes.find((one) => one.write.number !== null)
-  const pr = first === undefined ? undefined : prOf(first)
+  const pr = first === undefined ? null : prOf(first)
   const quick = writes.every((one) => !one.write.careful && (one.write.merges !== true || mergeReady(prOf(one))))
   const facts = { message: null, sends: false, edit: null, others: 0, steps: null, accounted: true }
-  return { plain: { ...facts, actions, note: noteOf(pr), warn: pr?.ci === 'failure', quick }, prs: urls.length > 0 }
+  return {
+    plain: { ...facts, actions, note: first === undefined ? null : noteOf(pr), warn: pr?.ci === 'failure', quick },
+    prs: urls.length > 0,
+  }
 }
 
 /** What a headline adds to its PR facts: that other steps write too, in the warning tone. */
@@ -226,6 +231,8 @@ export async function refreshPlain(
 
 /** How long a waiting request's PR facts stand before Seti reads them again. */
 const REREAD_MS = 30_000
+/** How soon Seti asks again for a PR GitHub has not answered for yet. */
+const READING_RETRY_MS = 3000
 
 /**
  * Reads the words and hands them to `keep` when they changed, null when not; `keep` says whether
@@ -244,7 +251,8 @@ export async function watchPlain(
   const changed = JSON.stringify(worded.plain) !== JSON.stringify(shown)
   const waiting = await keep(changed ? worded.plain : null)
   if (waiting && worded.prs) {
-    await sleep(everyMs, undefined, { ref: false })
+    const reading = worded.plain.note?.startsWith(READING) === true
+    await sleep(reading ? Math.min(everyMs, READING_RETRY_MS) : everyMs, undefined, { ref: false })
     await watchPlain(worded.plain, read, keep, everyMs)
   }
 }

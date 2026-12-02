@@ -7,6 +7,8 @@ interface FakeGhState {
   prs: Record<string, unknown>
   /** The open PR nodes the search for the login's own PRs returns. */
   authored?: unknown[]
+  /** How long a PR lookup takes to answer, as a slow GitHub would. */
+  delayMs?: number
 }
 
 function readState(): FakeGhState {
@@ -62,5 +64,5 @@ if (output === null) {
   process.stderr.write(`the fake gh cannot answer: gh ${args.join(' ')}\n`)
   process.exitCode = 1
 } else {
-  process.stdout.write(output)
+  setTimeout(() => process.stdout.write(output), args[1] === 'graphql' ? (readState().delayMs ?? 0) : 0)
 }

@@ -958,9 +958,13 @@ interrupted only for that.
   notification answers it with Yes and No only when `quick` holds: no forced push, no admin merge,
   and a merge's PR open, not a draft, with passing checks or none at all ("No checks on this
   PR"). A PR the host's `gh` does not show as open reads "Seti could not read this PR as open"
-  and is never `quick`. While the request waits, Seti reads its PRs' facts again every half
-  minute and updates `plain`, so a merge gains Yes once its checks pass and loses it once they
-  fail.
+  and is never `quick`. The request shows at once with what Seti read of the PR in the last
+  minute; until GitHub answers, its `note` reads "Reading the PR..." and it has no Yes. Seti asks
+  GitHub as the request opens, waits at most 10 seconds per look and asks again every 3 seconds
+  until it answers. While the request waits, Seti reads its PRs' facts again every half minute
+  and updates `plain`, so a merge gains Yes once its checks pass and loses it once they fail. On a
+  notification the line keeps room for the PR's title, so its buttons stay where they are when
+  the facts land.
   Why: the owner reads a merge as its repository, number and title, and a summary that hides any
   part of the line would let a chained command run on a yes to something else.
 - PERM-20: A Slack or WhatsApp call's request carries `plain` (PERM-19) too, built by the control
@@ -998,6 +1002,10 @@ interrupted only for that.
   admin or draft merge, checks failing or running, a PR Seti could not read, an unnamed destination, a path
   outside the agent's directories, a mode change. Such a notification never offers Always. A
   held call without whole words gets only Open, and its card is unchanged.
+  When several of Seti's checks would ask about one call (the push check of PERM-15, a review
+  rule, an Ask rule), the user MUST be asked once: the request carries the strictest caution of
+  them (an Ask rule's over the push check's, with both reasons) and one Allow lets the call
+  through every check that wanted only the user's yes. A deny rule still refuses it.
   Why: a review asks that the user read the call before it happens, which a notification
   satisfies by showing all of it; nothing partial is ever answerable from a notification.
 - PERM-22: A shell line Seti cannot account for in full (PERM-19) still gets a headline when it

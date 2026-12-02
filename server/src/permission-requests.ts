@@ -246,17 +246,15 @@ function shellOf(ask: Ask): PrSource | undefined {
   return ask.shell ?? (command === undefined ? undefined : { command })
 }
 
-/** Adds the PRs the call's command names once the request shows, never holding it up. */
+/** Reads the PRs the call's command names as soon as the request shows, never holding it up. */
 function showPrs(request: PermissionRequest, ask: Ask): void {
   const source = shellOf(ask)
+  const failed = (e: unknown) => {
+    process.stderr.write(`permissions: no PRs for request ${request.id}: ${e instanceof Error ? e.name : 'error'}\n`)
+  }
   if (source !== undefined) {
-    addRequestPrs(request, source, announce)
-      .then(async () => refreshPlain(request, source, announce))
-      .catch((e: unknown) => {
-        process.stderr.write(
-          `permissions: no PRs for request ${request.id}: ${e instanceof Error ? e.name : 'error'}\n`,
-        )
-      })
+    addRequestPrs(request, source, announce).catch(failed)
+    refreshPlain(request, source, announce).catch(failed)
   }
 }
 

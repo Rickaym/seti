@@ -58,7 +58,7 @@ async function onlyRequest(taskId: string): Promise<PermissionRequest> {
 }
 
 const claudeAsks = async (tool: string, input: Record<string, unknown>, toolUseID: string) =>
-  canUseToolFor(claude.id, signal)(tool, input, { signal, toolUseID, suggestions: [] }, root)
+  canUseToolFor(claude.id, signal)(tool, input, { signal, toolUseID, requestId: 'req_once', suggestions: [] }, root)
 
 afterEach(async () => {
   for (const task of [claude, codex, gemini]) {

@@ -69,9 +69,17 @@ export function prNode(
   }
 }
 
-/** What the fake gh answers from now on: who is signed in, each PR by URL, the login's open PRs. */
-export function setFakeGh(viewer: string, prs: Record<string, unknown>, authored: readonly unknown[] = []): void {
+/**
+ * What the fake gh answers from now on: who is signed in, each PR by URL, the login's open PRs,
+ * and how long a PR lookup takes.
+ */
+export function setFakeGh(
+  viewer: string,
+  prs: Record<string, unknown>,
+  authored: readonly unknown[] = [],
+  delayMs = 0,
+): void {
   const next = `${stateFile}.next`
-  fs.writeFileSync(next, JSON.stringify({ viewer, prs, authored }))
+  fs.writeFileSync(next, JSON.stringify({ viewer, prs, authored, delayMs }))
   fs.renameSync(next, stateFile)
 }

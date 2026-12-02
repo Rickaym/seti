@@ -3,7 +3,15 @@ import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { askedNotice, CHAINED, checkedMerge, MERGE_WORDS } from './support/request-plain.js'
-import { archiveStarted, BARE_TITLE, LEASE_TITLE, MERGE, requestCard, seedLeasePr } from './support/request-prs.js'
+import {
+  archiveStarted,
+  BARE_TITLE,
+  LEASE_TITLE,
+  MERGE,
+  requestCard,
+  seedLeasePr,
+  SLOW_TITLE,
+} from './support/request-prs.js'
 
 test.use({ serverEnv: { ...FAKE_CLAUDE_ENV, ...fakeGhEnv() }, failureToasts: true })
 
@@ -76,4 +84,24 @@ test('on a phone a merge read back through --jq takes Yes and No when its checks
     await card.getByRole('button', { name: `No: ${task.title}` }).click()
     await expect(card).toBeHidden()
   }
+})
+
+test('on a phone a merge says it reads the PR, then takes Yes in place once GitHub answers', async ({
+  page,
+  request,
+}) => {
+  seedLeasePr(6000)
+  await page.goto('/#settings')
+  const { task, card } = await askedNotice(page, request, checkedMerge(2160))
+  await expect(card).toContainText('Reading the PR...')
+  await expect(card.getByRole('button', { name: `Yes: ${task.title}` })).toHaveCount(0)
+  await card.screenshot({ path: test.info().outputPath('reading-phone.png') })
+  const open = card.getByRole('button', { name: `Open: ${task.title}` })
+  const before = { card: await card.boundingBox(), open: await open.boundingBox() }
+  await expect(card).toContainText(`Merge acme/tool#2160 by squash: ${SLOW_TITLE}`, { timeout: 20_000 })
+  await expect(card).toContainText('CI passing')
+  await expect(card.getByRole('button', { name: `Yes: ${task.title}` })).toBeVisible()
+  expect((await open.boundingBox())?.y).toBe(before.open?.y)
+  expect((await card.boundingBox())?.height).toBe(before.card?.height)
+  await card.screenshot({ path: test.info().outputPath('read-phone.png') })
 })

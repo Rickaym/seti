@@ -33,14 +33,24 @@ const BARE_URL = 'https://github.com/acme/tool/pull/2150'
 export const BARE_TITLE = 'Bump the lease docs'
 export const RETRY_TITLE = 'Retry lease renewal on 503'
 
+/** A green PR no other spec reads, so Seti has nothing of it cached. */
+const SLOW_URL = 'https://github.com/acme/tool/pull/2160'
+export const SLOW_TITLE = 'Retry the lease fetch'
+
 /** GitHub as the fake gh answers it: the lease fix green, the retry merged, the docs PR unchecked. */
-export function seedLeasePr(): void {
-  setFakeGh('e2e', {
-    [LEASE_URL]: { ...prNode(LEASE_URL, 'OPEN'), title: LEASE_TITLE, commits: rollup('SUCCESS') },
-    [RETRY_URL]: { ...prNode(RETRY_URL, 'MERGED'), title: RETRY_TITLE, commits: rollup('SUCCESS') },
-    [DASH_URL]: { ...prNode(DASH_URL, 'OPEN'), title: DASH_TITLE, commits: rollup('SUCCESS') },
-    [BARE_URL]: { ...prNode(BARE_URL, 'OPEN'), title: BARE_TITLE, commits: rollup(null) },
-  })
+export function seedLeasePr(delayMs = 0): void {
+  setFakeGh(
+    'e2e',
+    {
+      [LEASE_URL]: { ...prNode(LEASE_URL, 'OPEN'), title: LEASE_TITLE, commits: rollup('SUCCESS') },
+      [RETRY_URL]: { ...prNode(RETRY_URL, 'MERGED'), title: RETRY_TITLE, commits: rollup('SUCCESS') },
+      [DASH_URL]: { ...prNode(DASH_URL, 'OPEN'), title: DASH_TITLE, commits: rollup('SUCCESS') },
+      [BARE_URL]: { ...prNode(BARE_URL, 'OPEN'), title: BARE_TITLE, commits: rollup(null) },
+      [SLOW_URL]: { ...prNode(SLOW_URL, 'OPEN'), title: SLOW_TITLE, commits: rollup('SUCCESS') },
+    },
+    [],
+    delayMs,
+  )
 }
 
 /** The command with the description the agent gives it. */
