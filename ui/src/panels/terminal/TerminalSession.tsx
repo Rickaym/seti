@@ -16,6 +16,7 @@ import { FIND_EVENT, findKeys } from './terminal-find'
 import { fontKeys, terminalFont } from './terminal-font'
 import { isOneChar, newlineKeys, withModifiers } from './terminal-keys'
 import { copyFromPrograms } from './terminal-osc52'
+import { chooseTerminal, showPasteTerminal } from './terminal-paste'
 import { keepKeys, leavesTerminal } from './terminal-shortcut'
 import { terminalTheme } from './terminal-theme'
 import { pinchToZoom } from './touch-pinch'
@@ -165,6 +166,31 @@ function ConnectionNote({ connection, onRestart }: { connection: Connection; onR
   )
 }
 
+/** Lists the terminal for a paste from the runbook while it shows and its shell is connected. */
+function usePasteTarget(id: string, term: Terminal | null, connection: Connection, focus: () => void): void {
+  const state = useRef(connection.state)
+  const focusRef = useRef(focus)
+  useEffect(() => {
+    state.current = connection.state
+    focusRef.current = focus
+  })
+  useEffect(() => {
+    if (term === null) {
+      return undefined
+    }
+    return showPasteTerminal(id, {
+      paste: (text) => {
+        term.paste(text)
+      },
+      bracketed: () => term.modes.bracketedPasteMode,
+      open: () => state.current === 'open',
+      focus: () => {
+        focusRef.current()
+      },
+    })
+  }, [id, term])
+}
+
 export interface TerminalSessionProps {
   tab: ShellTarget
   /** The terminal shows: it takes focus on a desktop and shows the soft keys on a phone. */
@@ -204,6 +230,18 @@ export function TerminalSession({
   const { connection, send, restart } = useTerminalSocket(tab, term, active, hooks)
   const lined = useCoarsePointer() && active
   const { line, focusInput } = useLineFocus(term, lined)
+  const root = useRef<HTMLDivElement>(null)
+  usePasteTarget(tab.id, term, connection, focusInput)
+  useEffect(() => {
+    const element = root.current
+    const choose = () => {
+      chooseTerminal(tab.id)
+    }
+    element?.addEventListener('focusin', choose)
+    return () => {
+      element?.removeEventListener('focusin', choose)
+    }
+  }, [tab.id])
 
   const [picked, setPicked] = useState<string | null>(null)
   useEffect(() => {
@@ -260,7 +298,7 @@ export function TerminalSession({
   }, [primary, lined, term])
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col bg-background">
+    <div ref={root} className="flex h-full min-h-0 min-w-0 flex-col bg-background">
       <div className="relative min-h-0 flex-1">
         <div className="absolute inset-0 py-1 pl-2">
           <div ref={ref} className="size-full font-mono" />

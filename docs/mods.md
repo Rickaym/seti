@@ -465,7 +465,9 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.29.0, which drops the token sender 1.28.0 added (`signature.scheme:
+This Seti offers mod API 1.30.0, which adds the `terminalBar` command place, `api.terminals.target`
+and `api.terminals.paste`, and `api.scanCredentials` in the server half; 1.29.0 drops the token
+sender 1.28.0 added (`signature.scheme:
 token`, `deliveryField`, `steps` and `secretLabel` on a webhook source); 1.27.0 drops the panel
 a `navBottom` rail view could open beside the rail (`panel` and the `panel` layout), as a rail
 view floats its own window instead; 1.26.0 added the `navBottom` view place under the sidebar's sections (see The UI half); 1.25.0 added `eaReason` to commands and routes and `command` to
@@ -564,6 +566,9 @@ asked the mod, the caller of its route or command. Seti stores each answered que
 of the agent, which `aside.list` reads and `aside.remove` and `aside.clear` delete, and stops every
 answer being written when the mod is turned off. `transcript.refresh(task)` tells the mod's UI half
 that its transcript blocks for the agent changed (see Transcript blocks below). `env('URL')` reads the mod's own `SETI_<ID>_URL` and nothing else of the environment.
+`scanCredentials(text, standIn)` runs Seti's share secret scan: it names each credential by line
+and kind, never its value, and gives the text with each one replaced by the stand-in, such as
+`<token>`.
 Registrations are undone when the mod is turned off; `api.onDispose` takes anything else to undo,
 such as a timer. A route marked `"demo": true` answers in the public demo, so a mod lists there
 exactly the routes the demo may use.
@@ -573,7 +578,9 @@ exactly the routes the demo may use.
 A command is an action with typed arguments, declared once in the manifest and offered where its
 `for` says: `palette` (and any slash command whose `command` names it), `agentHeader` (an icon in
 the desktop agent header, run on that agent), `agentMenu` (a row in an agent's More actions menu on
-a phone and in a layout's panel, run on that agent), `ea` (the EA's `run_mod_action`, listed in its
+a phone and in a layout's panel, run on that agent), `terminalBar` (an icon in the bar of a terminal
+shown alone, on a phone too, for bundled mods only; clicking it makes that terminal the paste target
+and focuses it before the command runs), `ea` (the EA's `run_mod_action`, listed in its
 prompt while the mod is on) and `agents` (the seti tool `mod_<mod>_<command>`). The server half
 answers it:
 
@@ -725,7 +732,15 @@ server, `api.kit` holds Seti's buttons, fields, toggles, dialog, status item, ma
 and `api.onDispose` takes anything else to undo. `registerAgentsLayout` adds a way to show several
 agents at once for a view in `agentsLayout`: the Agents section shows it instead of one agent while
 it is on, at most one layout is on, and a view with `phone: false` never shows on a narrow screen.
-`registerTerminalSource` lists the mod's terminals beside the device's own. `api.agents` and
+`registerTerminalSource` lists the mod's terminals beside the device's own.
+`api.terminals.target()` names the terminal the user works in: the one they last focused or used
+the bar of while it shows, else the only one showing. `api.terminals.paste(terminal, text)` puts
+text at that terminal's prompt and never presses Enter. It refuses, with a reason and a line to
+show, unless it runs inside the user's own click or key press (`gesture`), names `target()`
+(`target`), has text (`empty`) without control characters (`control`), finds the shell connected
+(`closed`), and, for several lines, finds bracketed paste on so the shell runs nothing as it lands
+(`lines`). A timer, a stream event, an agent or the EA therefore never types into a shell; only
+the user does, and the runbook in `mods/text-pad/` copies the text when a paste is refused. `api.agents` and
 `api.terminals` give a layout Seti's agent view, frame, Files dock, list pieces and terminal
 views; `api.panels.markers` mark its panels for the focus API. A layout's
 `hidesList` hides the agents list while it shows. The server half's

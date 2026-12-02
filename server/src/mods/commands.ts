@@ -59,13 +59,19 @@ const WHERE_NAMES = {
   palette: 'the user',
   agentHeader: 'the user',
   agentMenu: 'the user',
+  terminalBar: 'the user',
   agents: 'agents',
   ea: 'the EA',
   view: "the mod's views",
 } as const
 
 /** Places where the user runs a command in Seti's own UI. */
-const USER_PLACES: ReadonlySet<ModCommand['for'][number]> = new Set(['palette', 'agentHeader', 'agentMenu'])
+const USER_PLACES: ReadonlySet<ModCommand['for'][number]> = new Set([
+  'palette',
+  'agentHeader',
+  'agentMenu',
+  'terminalBar',
+])
 
 const runBySlash = ({ mod, command }: ModCommandEntry) =>
   modHost.get(mod)?.manifest?.contributes.slashCommands.some((slash) => slash.command === command.id) === true

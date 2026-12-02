@@ -1,4 +1,4 @@
-import { MOD_POINTS, usedPoints } from './mod-contributions.js'
+import { MOD_POINTS, usedPoints, type ModCommand } from './mod-contributions.js'
 import { thirdPartyHostProblem } from './mod-scopes.js'
 import type { ModActivation, ModManifest } from './mods.js'
 import { secretNameProblem } from './secret-names.js'
@@ -60,6 +60,12 @@ const capabilities: Rule = (manifest) => {
   return null
 }
 
+/** Command places in Seti's own bars, which only bundled mods add to. */
+const SHIPPED_PLACES: Partial<Record<ModCommand['for'][number], string>> = {
+  agentHeader: 'the agent header',
+  terminalBar: "a terminal's bar",
+}
+
 const points: Rule = (manifest) => {
   const closed = usedPoints(manifest.contributes).find((point) => !MOD_POINTS[point].thirdParty)
   return closed === undefined ? null : `It adds ${closed}, which this Seti cannot take from third-party mods yet`
@@ -84,9 +90,11 @@ const files: Rule = (manifest) => {
   if (chorded !== undefined) {
     return `${chorded.title} binds a key chord, which only mods Seti ships do`
   }
-  const header = manifest.contributes.commands.find((command) => command.for.includes('agentHeader'))
-  if (header !== undefined) {
-    return `${header.title} sits in the agent header, which only mods Seti ships add to`
+  const placed = manifest.contributes.commands
+    .map((command) => ({ command, place: command.for.map((where) => SHIPPED_PLACES[where]).find(Boolean) }))
+    .find(({ place }) => place !== undefined)
+  if (placed !== undefined) {
+    return `${placed.command.title} sits in ${placed.place ?? ''}, which only mods Seti ships add to`
   }
   const poller = manifest.contributes.channelSources.find((source) => source.kind !== 'webhook')
   return poller === undefined ? null : `${poller.title} is a poller template, which only mods Seti ships add`

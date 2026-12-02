@@ -79,3 +79,27 @@ describe('the bundled mods', () => {
     }
   })
 })
+
+describe('the credential scan', () => {
+  const token = ['sha256', '~', 'Q1w2E3r4T5y6'.repeat(4)].join('')
+
+  it('names each credential by line and kind and puts the stand-in in its place, with no grant', () => {
+    const text = [
+      'oc get pods -n <namespace>',
+      `oc login --token=${token} --server=https://api.example.test:6443`,
+    ].join('\n')
+    const scan = probe([]).scanCredentials(text, '<token>')
+    expect(scan.found).toEqual([{ line: 2, kind: 'OpenShift token' }])
+    expect(scan.replaced).toBe(
+      'oc get pods -n <namespace>\noc login --token=<token> --server=https://api.example.test:6443',
+    )
+    expect(JSON.stringify(scan.found)).not.toContain(token)
+  })
+
+  it('finds nothing in a command whose secret is a blank', () => {
+    expect(probe([]).scanCredentials('oc login --token=<token>', '<token>')).toEqual({
+      found: [],
+      replaced: 'oc login --token=<token>',
+    })
+  })
+})

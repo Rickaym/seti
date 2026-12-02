@@ -16,6 +16,7 @@ const listOf = (items: readonly string[]) =>
 const COMMAND_PLACES: Readonly<Record<string, string>> = {
   palette: 'the command palette',
   agentHeader: "an agent's header",
+  terminalBar: "a terminal's bar",
   agents: 'agents',
   ea: 'the EA',
   view: 'its own views',
