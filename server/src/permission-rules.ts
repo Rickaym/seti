@@ -105,22 +105,24 @@ async function auditRule(task: Task | null, rule: PermissionRule, change: 'added
 
 const RULES_ARE_THE_USERS = 'change permission rules'
 
-/** Adds rules for every agent with `task` null, else for that agent; open sessions take them now. */
+/**
+ * Adds rules for every agent with `task` null, else for that agent, all or none; a rule in
+ * another of allow, ask and deny moves. Each change is audited; open sessions take them now.
+ */
 export async function addPermissionRules(task: Task | null, input: AddPermissionRulesInput): Promise<PermissionRule[]> {
   refuseAgent(RULES_ARE_THE_USERS)
-  const rules: PermissionRule[] = []
-  let changed = false
-  try {
-    for (const text of new Set(input.rules)) {
-      const { rule, added } = await permissionRules.add(task?.id ?? null, input.behavior, text)
-      rules.push(rule)
-      if (added) {
-        changed = true
+  const { rules, added, replaced } = await permissionRules.addMany(task?.id ?? null, input.behavior, [
+    ...new Set(input.rules),
+  ])
+  if (added.length + replaced.length > 0) {
+    try {
+      for (const rule of replaced) {
+        await auditRule(task, rule, 'removed')
+      }
+      for (const rule of added) {
         await auditRule(task, rule, 'added')
       }
-    }
-  } finally {
-    if (changed) {
+    } finally {
       await refreshPermissions(task?.id)
     }
   }
