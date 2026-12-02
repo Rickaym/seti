@@ -10,6 +10,7 @@ import {
   type Route,
 } from '@playwright/test'
 import type { Envelope, Repo } from '@seti/shared'
+import { markFile } from '../../../server/src/test-leaks.js'
 import { startCodexRegistry, stopCodexRegistry } from './codex-registry.js'
 import { openSeedDb } from './db.js'
 import { paths, USER_HEADERS } from './env.js'
@@ -78,6 +79,7 @@ interface Fixtures {
   leaveFocus: undefined
   assetsOutsideChromium: undefined
   emptyGrids: undefined
+  leakGuardFile: undefined
   quietEa: undefined
 }
 
@@ -91,7 +93,8 @@ interface WorkerFixtures {
 export const test = base.extend<Fixtures, WorkerFixtures>({
   serverEnv: [{}, { scope: 'worker', option: true }],
   setiServer: [
-    async ({ serverEnv }, use) => {
+    async ({ serverEnv }, use, workerInfo) => {
+      markFile(`the Seti of e2e worker ${String(workerInfo.workerIndex)}`)
       const demo = serverEnv.SETI_DEMO === '1'
       const registry = demo ? {} : { ...(await startCodexRegistry()), ...(await startGeminiRegistry()) }
       const server = await (demo ? startDemoServer() : startWorkerServer({ ...registry, ...serverEnv }))
@@ -116,6 +119,14 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     await use(request)
     await request.dispose()
   },
+  /** A process a spec starts itself names the spec if it outlives the run. */
+  leakGuardFile: [
+    async ({ setiServer: _server }, use, testInfo) => {
+      markFile(`tests/${testInfo.titlePath[0] ?? testInfo.file}`)
+      await use(undefined)
+    },
+    { auto: true },
+  ],
   allowedHttpStatuses: [[], { option: true }],
   allowedConsoleErrors: [[], { option: true }],
   allowedCspViolations: [[], { option: true }],

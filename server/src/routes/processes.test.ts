@@ -82,8 +82,12 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  for (const child of spawned) {
-    child.kill('SIGKILL')
+  for (const { pid } of spawned) {
+    try {
+      process.kill(-(pid ?? 0), 'SIGKILL')
+    } catch {
+      // The group already ended.
+    }
   }
   await endSession(TASK)
   fs.rmSync(TMP, { recursive: true, force: true })
@@ -138,6 +142,7 @@ describe('process routes', () => {
     const claude = spawn('/bin/bash', ['-c', `bash -c 'echo serving; sleep 320; true' > ${target} & wait`], {
       env: { ...process.env, SETI_TASK_ID: TASK },
       stdio: 'ignore',
+      detached: true,
     })
     spawned.push(claude)
     const pid = await vi.waitFor(async () => {
