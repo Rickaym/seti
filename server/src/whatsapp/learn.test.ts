@@ -24,8 +24,8 @@ const listing = (tool: string, input: object, text: string, server = 'whatsapp')
   const callId = randomUUID()
   const call = { callId, kind: 'mcp' as const, name: `mcp__${server}__${tool}`, input, mcp: { server, tool } }
   return [
-    { type: 'tool.started', call },
-    { type: 'tool.ended', callId, status: 'ok', result: { text } },
+    { v: 1, thread: '', type: 'tool.started', call },
+    { v: 1, thread: '', type: 'tool.ended', callId, status: 'ok', result: { text, images: 0 } },
   ]
 }
 
