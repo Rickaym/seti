@@ -1,0 +1,161 @@
+import { answerWords, type PermissionRequest } from '@seti/shared'
+import { Bell, Check } from 'lucide-react'
+import { createElement, type RefObject } from 'react'
+import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
+import { TONE_ICONS } from '@/components/notices/ToastNoticeCard'
+import { ASK_ICONS } from '@/components/requests/RequestNoticeCard'
+import { useAnswer, type Settled } from '@/components/requests/use-answer'
+import { Button } from '@/components/ui/button'
+import { useArming } from '@/hooks/useArming'
+import { entryLine, type StackItem } from '@/lib/notice-stack'
+import { noticeAsk, quickAnswers } from '@/lib/request-weight'
+import { Z_NOTICES } from '@/lib/stacking'
+import { cn } from '@/lib/utils'
+import { answerPermission } from '@/panels/requests/answer'
+import { STACK_OBSTACLES } from './stack-place'
+import type { NoticeEntries } from './use-notice-entries'
+import { useStack } from './use-stack'
+
+/** What the bar stays clear of: composers, live call controls and sheets rising from the bottom. */
+const BAR_OBSTACLES = `${STACK_OBSTACLES}, [data-slot="sheet-content"][data-side="bottom"]`
+
+/** The longest answer the bar offers in place; longer words wait for the sheet. */
+const ANSWER_MAX = 6
+
+/** A light tool call whose whole ask fits the line, with no message to read first, and its word. */
+function barAnswer(entry: StackItem): { request: PermissionRequest; agent: string; label: string } | null {
+  if (entry.type !== 'request' || entry.item.notice.kind !== 'permission') {
+    return null
+  }
+  const { request } = entry.item.notice
+  const answers = quickAnswers(entry.item.notice)
+  const label = answerWords(request.plain).allow
+  const quiet = (request.plain?.message ?? null) === null
+  return answers.weight === 'light' && quiet && label.length <= ANSWER_MAX
+    ? { request, agent: entry.item.agent, label }
+    : null
+}
+
+interface AnswerProps {
+  answer: { request: PermissionRequest; agent: string; label: string }
+  /** Changes when the bar moves or shows another entry, which arms the answer again. */
+  layout: string
+  onSettled: (settled: Settled) => void
+}
+
+/** The one answer the bar offers, armed as a notification's answers are. */
+function BarAnswer({ answer, layout, onSettled }: AnswerProps) {
+  const gate = useArming(layout)
+  const { busy, run } = useAnswer(onSettled, gate)
+  return (
+    <Button
+      size="sm"
+      className={cn('mr-1 shrink-0', NOTICE_BUTTON, ARMING)}
+      disabled={busy}
+      aria-disabled={!gate.armed}
+      aria-label={`${answer.label}: ${answer.agent}`}
+      onClick={() => {
+        run(async () => answerPermission(answer.request, { decision: 'allow', scope: 'agent' }), 'Allowed')
+      }}
+    >
+      <Check />
+      {answer.label}
+    </Button>
+  )
+}
+
+const iconOf = (entry: StackItem) =>
+  entry.type === 'request'
+    ? ASK_ICONS[noticeAsk(entry.item.notice)]
+    : (entry.notice.icon ?? TONE_ICONS[entry.notice.tone])
+
+interface BarProps {
+  /** What waits on the user and was not answered here yet, oldest first. */
+  pending: readonly StackItem[]
+  entries: NoticeEntries
+  main: RefObject<HTMLElement | null>
+  /** True while the sheet is open, which then holds every notice. */
+  hidden: boolean
+  onOpen: () => void
+}
+
+/**
+ * A phone's one notification line: the newest waiting item, a count of the rest and at most one
+ * safe answer, low over the content, clear of the reply box and the status bar. It gives way to
+ * the keyboard; tapping it opens the sheet.
+ */
+export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) {
+  const { ref, spot, layout } = useStack(entries.dismiss, main, BAR_OBSTACLES)
+  const newest = pending.at(-1)
+  const answer = newest === undefined ? null : barAnswer(newest)
+  const line = newest === undefined ? '' : entryLine(newest)
+  const more = pending.length - 1
+  const name = more > 0 ? `Notifications: ${line}, ${String(more)} more` : `Notifications: ${line}`
+  return (
+    <div
+      ref={ref}
+      role="region"
+      aria-label="Waiting"
+      aria-live="polite"
+      data-notice-bar
+      className={cn(
+        'fixed left-[calc(1rem+env(safe-area-inset-left))] flex h-11 items-center border border-border bg-popover text-popover-foreground shadow-md typing:hidden',
+        (newest === undefined || hidden) && 'hidden',
+      )}
+      style={{ bottom: spot.bottom, right: spot.right, zIndex: Z_NOTICES }}
+    >
+      <button
+        type="button"
+        className="flex h-full min-w-0 flex-1 items-center gap-2 pr-2 pl-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={name}
+        onClick={onOpen}
+      >
+        {createElement(newest === undefined ? Bell : iconOf(newest), {
+          className: 'size-4 shrink-0 text-muted-foreground',
+          'aria-hidden': true,
+        })}
+        <span className="min-w-0 flex-1 truncate">{line}</span>
+        {more > 0 && (
+          <span className="shrink-0 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums">+{more}</span>
+        )}
+      </button>
+      {newest !== undefined && answer !== null && (
+        <BarAnswer
+          key={newest.key}
+          answer={answer}
+          layout={`${String(layout)}:${newest.key}`}
+          onSettled={(settled) => {
+            if (newest.type === 'request') {
+              entries.settle(newest.item, settled)
+            }
+            if (!settled.ok) {
+              onOpen()
+            }
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** While the keyboard is up the bar steps aside; this count keeps what waits in sight. */
+export function NoticeChip({ count, onOpen }: { count: number; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      data-notice-chip
+      aria-label={`${String(count)} notifications`}
+      className={cn(
+        'fixed top-[env(safe-area-inset-top)] right-[calc(0.25rem+env(safe-area-inset-right))] hidden size-11 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        count > 0 && 'typing:flex',
+      )}
+      style={{ zIndex: Z_NOTICES }}
+      onClick={onOpen}
+    >
+      <span className="flex items-center gap-1 border border-border bg-popover px-1.5 py-0.5 text-xs text-popover-foreground tabular-nums shadow-sm">
+        <Bell className="size-3.5" aria-hidden />
+        {count}
+      </span>
+    </button>
+  )
+}

@@ -31,11 +31,6 @@ function cornerSpot(stack: HTMLElement, main: HTMLElement | null, obstacles: Ele
   }
 }
 
-/** On a phone: on top of the room its layout keeps for the stack, so it covers nothing. */
-function roomSpot(room: HTMLElement): Spot {
-  return { bottom: Math.max(0, Math.round(window.innerHeight - room.getBoundingClientRect().bottom)), right: 0 }
-}
-
 /** Whether a point lies in the stack's box before or after it moves down by `down`. */
 function under(point: { x: number; y: number } | null, box: Edges, down: number): boolean {
   const across = point !== null && point.x >= box.left && point.x <= box.right
@@ -69,7 +64,7 @@ function sizeWatch(stack: HTMLElement | null, change: () => void) {
  * The stack's spot, rechecked while it shows, as it or an obstacle resizes, and a count that
  * changes when a move carries the stack under or away from the mouse.
  */
-function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLElement | null> | null, narrow: boolean) {
+function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLElement | null> | null, avoid: string) {
   const [spot, setSpot] = useState<Spot>({ bottom: STACK_GAP, right: STACK_RIGHT })
   const [shifts, setShifts] = useState(0)
   const last = useRef(spot)
@@ -79,13 +74,12 @@ function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLEle
     const look = () => {
       frame = 0
       const el = stack.current
-      const room = anchor?.current ?? null
       if (el === null) {
         return
       }
-      const obstacles = [...document.querySelectorAll(STACK_OBSTACLES)]
+      const obstacles = [...document.querySelectorAll(avoid)]
       sizes.watch(obstacles)
-      const next = narrow && room !== null ? roomSpot(room) : cornerSpot(el, room, obstacles)
+      const next = cornerSpot(el, anchor?.current ?? null, obstacles)
       const was = last.current
       if (was.bottom === next.bottom && was.right === next.right) {
         return
@@ -116,31 +110,29 @@ function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLEle
       window.removeEventListener('resize', soon)
       document.removeEventListener('pointermove', track, true)
     }
-  }, [stack, anchor, narrow])
+  }, [stack, anchor, avoid])
   return { spot, shifts }
 }
 
 /**
- * The stack's element, where it stands, and a count that changes each time it resizes or moves
- * under the mouse, which re-arms the answer buttons; it reports its height. Esc dismisses the
- * focused one.
+ * The stack's element, where it stands clear of what `avoid` matches, and a count that changes
+ * each time it resizes or moves under the mouse, which re-arms the answer buttons. Esc dismisses
+ * the focused one.
  */
 export function useStack(
   dismiss: (key: string) => void,
   anchor: RefObject<HTMLElement | null> | null,
-  narrow: boolean,
-  onHeight: (height: number) => void,
+  avoid: string = STACK_OBSTACLES,
 ) {
   const ref = useRef<HTMLDivElement>(null)
   const [resized, setResized] = useState(0)
-  const { spot, shifts } = useSpot(ref, anchor, narrow)
+  const { spot, shifts } = useSpot(ref, anchor, avoid)
   useEffect(() => {
     const el = ref.current
     if (el === null) {
       return undefined
     }
     const report = () => {
-      onHeight(el.offsetHeight)
       setResized((count) => count + 1)
     }
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(report)
@@ -158,7 +150,7 @@ export function useStack(
       observer?.disconnect()
       el.removeEventListener('keydown', onKey)
     }
-  }, [dismiss, onHeight])
+  }, [dismiss])
   return { ref, spot, layout: resized + shifts }
 }
 

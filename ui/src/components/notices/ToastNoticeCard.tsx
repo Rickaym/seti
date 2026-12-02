@@ -6,7 +6,7 @@ import { toastLabel } from '@/lib/notice-stack'
 import type { NoticeTone, ToastAction, ToastNotice } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
-const TONE_ICONS: Record<NoticeTone, LucideIcon> = {
+export const TONE_ICONS: Record<NoticeTone, LucideIcon> = {
   info: Bell,
   success: CircleCheck,
   warning: TriangleAlert,

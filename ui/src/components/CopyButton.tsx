@@ -6,19 +6,41 @@ import { cn } from '@/lib/utils'
 
 const copyFailed = () => toast.error('Copy failed; select the text instead')
 
+/** How long the check mark stays after a copy. */
+const COPIED_MS = 1500
+
+/** Shows a check mark for a moment once set, as the copied state of a copy button. */
+function useCopied() {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) {
+      return undefined
+    }
+    const timer = setTimeout(() => {
+      setCopied(false)
+    }, COPIED_MS)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [copied])
+  return [copied, setCopied] as const
+}
+
+/** A copy icon that turns into a check, with a notice a phone skips since the check says it. */
 export function CopyButton({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useCopied()
   const copy = () => {
-    navigator.clipboard.writeText(text).then(() => toast.success(`${label} copied`), copyFailed)
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true)
+      toast.success(`${label} copied`, { phoneQuiet: true })
+    }, copyFailed)
   }
   return (
     <Button size="icon-xs" variant="ghost" aria-label={`Copy ${label.toLowerCase()}`} onClick={copy}>
-      <Copy />
+      {copied ? <Check /> : <Copy />}
     </Button>
   )
 }
-
-/** How long the check mark stays after a copy. */
-const COPIED_MS = 1500
 
 /** A quiet copy icon that turns into a check for a moment once the text is on the clipboard. */
 export function CopyIconButton({
@@ -33,18 +55,7 @@ export function CopyIconButton({
   /** outline matches the bordered icon buttons of a header. */
   variant?: 'ghost' | 'outline'
 }) {
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) {
-      return undefined
-    }
-    const timer = setTimeout(() => {
-      setCopied(false)
-    }, COPIED_MS)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [copied])
+  const [copied, setCopied] = useCopied()
   return (
     <Button
       size={variant === 'ghost' ? 'icon-xs' : 'icon-sm'}

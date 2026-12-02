@@ -28,10 +28,11 @@ import { messageClamps } from '@/lib/plain-message'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { cn } from '@/lib/utils'
-import { NoticeActions, type Settled } from './NoticeActions'
+import { NoticeActions } from './NoticeActions'
 import { PlainMessage, PlainWords } from './PlainWords'
+import type { Settled } from './use-answer'
 
-const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
+export const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
   secret: KeyRound,
   connection: Plug,
   permission: Hand,

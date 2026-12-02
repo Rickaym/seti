@@ -8,7 +8,7 @@ export function usePin(task: Task, onChanged: () => void): (pinned: boolean) => 
   return async (pinned: boolean) => {
     try {
       await apiPatch<Task>(`/tasks/${task.id}`, { pinned })
-      toast.success(pinned ? `Pinned "${task.title}"` : `Unpinned "${task.title}"`)
+      toast.success(pinned ? `Pinned "${task.title}"` : `Unpinned "${task.title}"`, { phoneQuiet: true })
       onChanged()
       refreshTaskLists()
     } catch (e) {

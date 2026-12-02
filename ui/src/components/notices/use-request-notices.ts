@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { Settled } from '@/components/requests/NoticeActions'
+import type { Settled } from '@/components/requests/use-answer'
 import { useRequests } from '@/hooks/useRequests'
 import { useScope } from '@/hooks/useScope'
 import { useShownAgents } from '@/hooks/useShownAgents'

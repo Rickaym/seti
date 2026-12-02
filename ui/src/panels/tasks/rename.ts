@@ -7,7 +7,7 @@ import { toast } from '@/lib/toast'
 export async function renameTask(task: Pick<Task, 'id'>, title: string, onChanged: () => void): Promise<boolean> {
   try {
     await apiPatch<Task>(`/tasks/${task.id}`, { title })
-    toast.success(`Renamed to "${title}"`)
+    toast.success(`Renamed to "${title}"`, { phoneQuiet: true })
     onChanged()
     refreshTaskLists()
     return true
