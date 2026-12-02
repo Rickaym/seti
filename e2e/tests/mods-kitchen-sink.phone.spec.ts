@@ -38,6 +38,7 @@ test("on a phone the kitchen sink's view runs its command, and its ask is answer
   const asked = await request.post(`/api/mods/${KITCHEN_SINK}/actions/ask-start`, { data: { args: {} } })
   expect(asked.status(), await asked.text()).toBe(200)
   await page.reload()
+  await expect(region).toContainText('Kitchen sink')
   await expect(page.locator('[data-notice-bar]')).toContainText('Kitchen sink asks you', { timeout: 15_000 })
   await showNotices(page)
   const ask = toasts(page).filter({ hasText: 'Kitchen sink asks you' })
