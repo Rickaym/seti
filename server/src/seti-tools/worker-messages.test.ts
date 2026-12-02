@@ -70,9 +70,9 @@ const directsTo = async (task: Task) =>
 
 describe.each(RUNTIMES)('messages between a %s lead and its workers, through the gate', (runtime) => {
   it('reach its own worker and refuse the worker of another lead and a user-started agent', async () => {
-    const lead = await newTask({ level: 'workers', runtime })
+    const lead = await newTask({ level: 'self', runtime })
     const own = await newTask({ by: lead.id })
-    const otherLead = await newTask({ level: 'workers' })
+    const otherLead = await newTask({ level: 'self' })
     const othersWorker = await newTask({ by: otherLead.id })
     const users = await newTask()
     expect(await send(lead, own.id)).toMatchObject({ isError: false })
@@ -86,7 +86,7 @@ describe.each(RUNTIMES)('messages between a %s lead and its workers, through the
   })
 
   it('let a worker reply to its lead and to nobody else', async () => {
-    const lead = await newTask({ level: 'workers' })
+    const lead = await newTask({ level: 'self' })
     const worker = await newTask({ by: lead.id, runtime })
     const sibling = await newTask({ by: lead.id })
     const users = await newTask()
@@ -100,14 +100,18 @@ describe.each(RUNTIMES)('messages between a %s lead and its workers, through the
 })
 
 describe('a lead and its workers', () => {
-  it('get no message tool at Self unless another agent started them', async () => {
+  it('get no message tool at Off, and at Self reach no agent but their own', async () => {
+    const off = await newTask({ level: 'off' })
+    expect(sessionTools(off).map((entry) => entry.name)).not.toContain('post_team_chat')
+    expect((await send(off, 'anyone')).isError).toBe(true)
     const plain = await newTask()
-    expect(sessionTools(plain).map((entry) => entry.name)).not.toContain('post_team_chat')
-    expect((await send(plain, 'anyone')).isError).toBe(true)
+    const other = await newTask()
+    expect(sessionTools(plain).map((entry) => entry.name)).toContain('post_team_chat')
+    expect((await send(plain, other.id)).text).toContain(OUTSIDE)
   })
 
   it('never answer the permission requests, questions or secret requests of a worker', async () => {
-    const lead = await newTask({ level: 'workers' })
+    const lead = await newTask({ level: 'self' })
     const worker = await newTask({ by: lead.id })
     const asLead = async <T>(fn: () => Promise<T>) => asAgent(lead, fn)
     await expect(asLead(async () => answerPermission(worker, 'any', { decision: 'allow' }))).rejects.toThrow(
@@ -115,7 +119,7 @@ describe('a lead and its workers', () => {
     )
     await expect(asLead(async () => answerQuestions({ items: [] }))).rejects.toThrow(/Agents cannot/)
     await expect(asLead(async () => supplySecret('any', 'value'))).rejects.toThrow(/Agents cannot/)
-    const names = toolsFor('workers').map((entry) => entry.name)
+    const names = toolsFor('self').map((entry) => entry.name)
     expect(names.filter((name) => /answer|approve|allow|supply|secret_value/.test(name))).toEqual([])
   })
 })
