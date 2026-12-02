@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { NO_LOGINS, type AccountStatus, type SystemInfo } from '@seti/shared'
+import { NO_DISK_HEALTH, NO_LOGINS, type AccountStatus, type SystemInfo } from '@seti/shared'
 import { expect, test } from './support/fixtures.js'
 
 const MINUTE = 60_000
@@ -46,7 +46,12 @@ function account(windows: [key: string, label: string, used: number][]): Account
 test('sandbox off is a warning icon and auto permission mode is a plain one, each says its state on hover', async ({
   page,
 }) => {
-  const system: SystemInfo = { permission_mode: 'auto', sandbox: { enabled: false, token_mode: 'none' }, build: null }
+  const system: SystemInfo = {
+    permission_mode: 'auto',
+    sandbox: { enabled: false, token_mode: 'none' },
+    build: null,
+    disk: NO_DISK_HEALTH,
+  }
   await serve(page, '/system', system)
   await page.goto('/#agents')
 
@@ -206,7 +211,12 @@ test('warnings colour their item on the bar, only a critical one fills it, and i
   await page.route('**/api/resources/summary', async (route) =>
     route.fulfill({ json: { data: summary(severity), meta: {} } }),
   )
-  const system: SystemInfo = { permission_mode: 'auto', sandbox: { enabled: true, token_mode: 'agent' }, build: null }
+  const system: SystemInfo = {
+    permission_mode: 'auto',
+    sandbox: { enabled: true, token_mode: 'agent' },
+    build: null,
+    disk: NO_DISK_HEALTH,
+  }
   await serve(page, '/system', system)
   await page.goto('/#agents')
 

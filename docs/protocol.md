@@ -2002,8 +2002,25 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   unsaved work (RES-25) MUST NOT be removed; it is listed with the reason.
 - RES-18: The automatic clean is off by default. When on, it cleans agents idle past 7, 14 or 30
   days and archived agents, never a running one, and records what it freed.
-- RES-19: Sizes are measured in the background within `size_walk`; a read MUST NOT wait for a walk,
-  and a walk cut short reports its size as a floor.
+- RES-19: Sizes are measured in the background; a read MUST NOT wait for a walk. The background walk
+  runs to the end within `size_walk_full`, resting after each slice as long as the slice took, and a
+  size then stands for `size_ttl` or 30 times its walk's length, whichever is longer. A walk on a
+  request's path stops at `size_walk`. A size from a walk that has not ended is a floor and MUST be
+  shown as "at least", never as a total; each size carries when its walk ended.
+- RES-20: An agent's size counts every folder of it: its sandbox, including the sandbox's own `/tmp`,
+  its scratch folder, clones it made (RES-24), worktrees the control room made, its workspace, its
+  archive and the folders it was given.
+- RES-21: The control room reads the free space of the disks holding its data, the work root and
+  PostgreSQL's data every `disk_check`, keeps a week of readings, and states a daily loss and the
+  days until full only when free space falls steadily since the last clean. A disk is `warning`
+  under 10% free or when that trend fills it within 3 days, and `failure` under 5% free. The status
+  bar's health shows the worst level, and the EA's storage read states the same lines.
+- RES-22: While a disk is at `failure`, the control room pauses its own optional jobs that write to
+  disk (nightly dreams, EA search indexing) and says so on the Storage page. A disk getting worse
+  sends one notification to every device that opens Storage, and an audit entry; each level does
+  so at most once a day.
+- RES-23: A backup run removes all but the newest `SETI_BACKUP_KEEP` backups and any dump left
+  half-written by a stop more than 6 hours earlier.
 - RES-24: A folder an agent makes directly in the work root is that agent's when the control room
   sees one of the agent's processes work in it, or name it in its arguments, within `claim_window`
   of the folder's birth, and no agent owns it already by name or use. Each claim is audited. A
@@ -2534,7 +2551,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-19                                                                       |
+| Storage       | RES-16 to RES-23                                                                       |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.
@@ -2611,7 +2628,7 @@ others.
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.     |
 | Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                |
-| Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder.                                                                                                                                                                                                                                                                                                                                         |
+| Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `disk_check` 10 min.                                                                                                                                                                                                               |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                          |
 | Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Update delay 24 h. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                            |

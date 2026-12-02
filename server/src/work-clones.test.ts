@@ -114,7 +114,7 @@ describe('folders agents make in the work root', () => {
     expect(outcomes.find((o) => o.dir === unsaved)?.kept_because).toBe(`${unsaved} has uncommitted changes`)
     expect(fs.existsSync(clone)).toBe(false)
     expect(fs.existsSync(path.join(unsaved, 'src', 'main.ts'))).toBe(true)
-    expect((await auditEvents.latest('task.clones_removed'))?.detail).toMatchObject({
+    expect((await auditEvents.latest('task.files_archived'))?.detail).toMatchObject({
       removed: [expect.stringContaining(clone)],
     })
   })

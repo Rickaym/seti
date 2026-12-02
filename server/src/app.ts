@@ -34,6 +34,7 @@ import { cpuPrompt } from './cpu-cap.js'
 import { continuedPreface } from './crew/continue-on.js'
 import { deviceRefused } from './device-scopes.js'
 import { assetLinks } from './devices.js'
+import { diskHealth } from './disk-watch.js'
 import { dreamPreface } from './dreams/preface.js'
 import { watchDroppedPrompts } from './dropped-prompt.js'
 import { watchBlocked, watchTurnEnd } from './ea-turn-watch.js'
@@ -275,7 +276,8 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.get('/api/ping', (c) => c.body(null, 204))
   app.get('/api/system', async (c) => {
     const sandbox = { enabled: (await sandboxPolicy.get()).enabled, token_mode: await githubTokenMode() }
-    return ok(c, { permission_mode: PERMISSION_MODE, sandbox, build: shell.build() } satisfies SystemInfo)
+    const info = { permission_mode: PERMISSION_MODE, sandbox, build: shell.build(), disk: diskHealth() }
+    return ok(c, info satisfies SystemInfo)
   })
   app.use('/api/tasks/:id', archivedGuard)
   app.use('/api/tasks/:id/*', archivedGuard)

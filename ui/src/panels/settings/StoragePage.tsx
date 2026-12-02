@@ -1,5 +1,6 @@
 import { useStorage } from '@/hooks/useStorage'
-import { bytesLabel } from '@/panels/resources/format'
+import { bytesLabel, sizeLabel } from '@/panels/resources/format'
+import { DisksSection } from './DisksSection'
 import { OrphansCard } from './OrphansCard'
 import { StorageAgentsCard } from './StorageAgentsCard'
 import { StorageScheduleCard } from './StorageScheduleCard'
@@ -9,7 +10,6 @@ import { SettingsBody, SettingsHeader } from './layout'
 /** What each agent's folders take on disk, what Clean can free, and folders no agent owns. */
 export function StoragePage() {
   const { data, error } = useStorage()
-  const disk = data?.disk ?? null
   return (
     <SettingsBody
       header={
@@ -30,19 +30,17 @@ export function StoragePage() {
         <div className="space-y-4">
           <section aria-label="Totals" className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
             <span>
-              <span className="font-semibold tabular-nums">{bytesLabel(data.total_bytes)}</span> in agents' folders
+              <span className="font-semibold tabular-nums">
+                {sizeLabel({ bytes: data.total_bytes, capped: data.total_capped })}
+              </span>{' '}
+              in agents' folders
             </span>
             <span>
               <span className="font-semibold tabular-nums">{bytesLabel(data.rebuildable_bytes)}</span> rebuildable
             </span>
-            {disk !== null && (
-              <span title={disk.path}>
-                <span className="font-semibold tabular-nums">{bytesLabel(disk.free_bytes)}</span> free of{' '}
-                {bytesLabel(disk.total_bytes)}
-              </span>
-            )}
             {data.measuring && <span className="text-xs text-muted-foreground">Measuring...</span>}
           </section>
+          <DisksSection health={data.health} />
           <StorageScheduleCard schedule={data.schedule} />
           <StorageAgentsCard agents={data.agents} />
           <OrphansCard orphans={data.orphans} />

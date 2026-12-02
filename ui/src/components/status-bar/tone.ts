@@ -1,4 +1,4 @@
-import type { CapabilitiesSummary, ChannelsSummary, ResourceSummary } from '@seti/shared'
+import type { CapabilitiesSummary, ChannelsSummary, DiskLevel, ResourceSummary } from '@seti/shared'
 import { createContext } from 'react'
 import type { Connection } from '@/components/status-bar/connection'
 
@@ -36,6 +36,11 @@ export function channelsTone(summary: ChannelsSummary): StatusTone {
 
 export const mcpTone = (summary: CapabilitiesSummary): StatusTone =>
   summary.servers['needs-auth'] + summary.servers.failed > 0 ? 'warning' : 'default'
+
+const DISK_TONES: Record<DiskLevel, StatusTone> = { ok: 'default', warning: 'warning', failure: 'danger' }
+
+/** A disk filling within days is amber; one nearly full is red, as Seti then pauses its own jobs. */
+export const diskTone = (level: DiskLevel): StatusTone => DISK_TONES[level]
 
 export const sandboxTone = (enabled: boolean): StatusTone => (enabled ? 'default' : 'warning')
 

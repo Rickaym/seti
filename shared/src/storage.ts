@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { DiskHealth } from './disk.js'
 import { fileListQuery } from './files.js'
 
 /** Folders a reinstall, a build or the tool that made them makes again; rebuildable by name. */
@@ -29,12 +30,14 @@ export const REBUILDABLE_IF_IGNORED = ['dist', 'build', 'target', 'coverage'] as
 /** The Files view's root id that shows every root as one tree, never the id of a real root. */
 export const FILES_TREE_ROOT = 'tree'
 
-/** A folder's size from a walk; `capped` when the walk stopped at its time or entry limit. */
+/** A folder's size from a walk; `capped` when the walk has not finished or stopped at its limit. */
 export interface FolderSize {
   bytes: number
   files: number
-  /** The walk stopped early, so bytes and files are a floor: show them as "about". */
+  /** The walk did not finish, so bytes and files are a floor: show them as "at least". */
   capped: boolean
+  /** When the walk ended, or the oldest of a sum's walks; null for a file's own size. */
+  measured_at: string | null
 }
 
 /** A repository's state at a glance, read without contacting its remotes. */
@@ -84,7 +87,15 @@ export type AgentStorageState = (typeof AGENT_STORAGE_STATES)[number]
  * Where a folder of an agent comes from: one Seti made for it, a clone the agent made in the work
  * root, or a checkout the agent was given.
  */
-export const STORAGE_FOLDER_KINDS = ['scratch', 'clone', 'worktree', 'workspace', 'sandbox', 'checkout'] as const
+export const STORAGE_FOLDER_KINDS = [
+  'scratch',
+  'clone',
+  'worktree',
+  'workspace',
+  'sandbox',
+  'archive',
+  'checkout',
+] as const
 export type StorageFolderKind = (typeof STORAGE_FOLDER_KINDS)[number]
 
 export interface StorageFolder {
@@ -155,16 +166,13 @@ export const storageScheduleInput = z
 export type StorageScheduleInput = z.input<typeof storageScheduleInput>
 export type StorageScheduleChange = z.output<typeof storageScheduleInput>
 
-export interface DiskSpace {
-  path: string
-  total_bytes: number
-  free_bytes: number
-}
-
 export interface StorageOverview {
-  disk: DiskSpace | null
+  /** The disks holding Seti's data, the agents' work and PostgreSQL, with their trend. */
+  health: DiskHealth
   /** Every agent's folders and the orphans, as far as measured. */
   total_bytes: number
+  /** Some of them are not measured to the end, so the total is a floor. */
+  total_capped: boolean
   rebuildable_bytes: number
   agents: AgentStorage[]
   orphans: Orphan[]

@@ -35,7 +35,12 @@ async function rebuildable(dir: string, root: string): Promise<boolean> {
 async function treeEntry(entry: FileEntry, at: Located & { real: string }): Promise<TreeEntry> {
   const base = { name: entry.name, path: entry.path, type: entry.type, mtime: entry.mtime }
   if (entry.type === 'file') {
-    return { ...base, size: { bytes: entry.size, files: 1, capped: false }, git: null, rebuildable: false }
+    return {
+      ...base,
+      size: { bytes: entry.size, files: 1, capped: false, measured_at: null },
+      git: null,
+      rebuildable: false,
+    }
   }
   const real = fs.realpathSync(path.join(at.real, entry.name))
   return {

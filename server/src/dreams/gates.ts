@@ -3,6 +3,7 @@ import os from 'node:os'
 import type { UsageWindow } from '@seti/shared'
 import { accountStatus } from '../account.js'
 import { SETI_HOME } from '../config.js'
+import { diskPause } from '../disk-watch.js'
 
 /** When a nightly dream waits (`dream_gates`): plan use, host load and free disk. */
 const DREAM_GATES = { fiveHour: 60, weekly: 85, loadPerCore: 0.75, freeBytes: 5 * 1024 ** 3 }
@@ -32,6 +33,10 @@ export function loadGate(load = os.loadavg()[0] ?? 0, cores = os.availableParall
  * PostgreSQL on many hosts) and the one with Seti's data and the agents' folders, needs room.
  */
 export async function diskGate(paths: readonly string[] = ['/', os.homedir(), SETI_HOME]): Promise<string | null> {
+  const paused = diskPause()
+  if (paused !== null) {
+    return `disk low: ${paused}`
+  }
   for (const path of [...new Set(paths)]) {
     const stat = await fs.statfs(path).catch(() => null)
     if (stat !== null && stat.bavail * stat.bsize < DREAM_GATES.freeBytes) {

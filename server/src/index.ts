@@ -33,6 +33,7 @@ import {
 } from './config.js'
 import { openDatabase, sql, tasks } from './db.js'
 import { settleDefaultModels } from './default-models.js'
+import { startDiskWatch } from './disk-watch.js'
 import { cutDreamsAtStart } from './dreams/start.js'
 import { startDreamTicker } from './dreams/ticker.js'
 import { startTrashSweep } from './dreams/trash.js'
@@ -247,6 +248,7 @@ startTaskRetention(TASK_RETENTION_DAYS)
 startAutoArchive()
 startArchiveLifecycle()
 startStorageSchedule()
+startDiskWatch()
 shareFollower.start()
 startDreamTicker()
 startTrashSweep()

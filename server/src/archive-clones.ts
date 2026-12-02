@@ -39,7 +39,7 @@ async function auditFreed(task: Task, outcomes: readonly CloneOutcome[]): Promis
   const freed = removed.reduce((sum, outcome) => sum + (outcome.bytes ?? 0), 0)
   await audit.record({
     actor: 'system',
-    kind: 'task.clones_removed',
+    kind: 'task.files_archived',
     subject_type: 'task',
     subject_id: task.id,
     summary: `Removed ${String(removed.length)} clone(s) of archived agent "${task.title}", ${String(freed)} bytes`,

@@ -497,7 +497,31 @@ class SettingsFake(FakeSeti):
 
 
 STORAGE = {
-    "disk": {"path": "/home/u/work", "total_bytes": 500_000_000_000, "free_bytes": 120_000_000_000},
+    "health": {
+        "level": "warning",
+        "checked_at": "2026-12-02T22:00:00.000Z",
+        "paused": [],
+        "disks": [
+            {
+                "path": "/home/u/.seti",
+                "holds": ["data", "work"],
+                "total_bytes": 500_000_000_000,
+                "free_bytes": 42_000_000_000,
+                "loss_per_day": 14_000_000_000,
+                "days_left": 3,
+                "level": "warning",
+            },
+            {
+                "path": "/var/lib/postgresql",
+                "holds": ["postgres"],
+                "total_bytes": 120_000_000_000,
+                "free_bytes": 70_000_000_000,
+                "loss_per_day": None,
+                "days_left": None,
+                "level": "ok",
+            },
+        ],
+    },
     "total_bytes": 40_000_000_000,
     "rebuildable_bytes": 9_000_000_000,
     "agents": [
@@ -1499,8 +1523,10 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
     read = await tools.call("resource_usage", {"storage": True})
     assert read.text.splitlines() == [
         "Agents' folders and orphans take 40 GB; Clean could free 9 GB of rebuildable folders.",
-        "The disk holding /home/u/work has 120 GB free of 500 GB.",
-        "Largest agents: Fix the logout button about 30 GB, 9 GB rebuildable, 1 clone it made "
+        "The disk holding Seti's data and the agents' work has 42 GB free of 500 GB, losing about 14 GB "
+        "a day; full in about 3 days. It is filling up.",
+        "The disk holding PostgreSQL has 70 GB free of 120 GB.",
+        "Largest agents: Fix the logout button at least 30 GB, 9 GB rebuildable, 1 clone it made "
         "(idle, last active 2 hours ago).",
         "1 orphan folder no agent owns, 3 GB in all. 1 of them stays when orphans are removed, such as "
         "/home/u/work/old-clone because it has 2 commit(s) that are not pushed. Only the user removes "
@@ -1513,9 +1539,9 @@ async def test_an_agents_tree_is_read_with_sizes_and_git(tools: EaTools) -> None
     read = await tools.call("resource_usage", {"agent": "logout button", "path": "logout"})
     assert read.text.splitlines() == [
         "Folders of Fix the logout button:",
-        "logout: about 3 GB, 3 entries.",
+        "logout: at least 3 GB, 3 entries.",
         "- node_modules/: 900 MB, 12000 files, rebuildable",
-        "- app/: about 2 GB, 30 files, git on main, 2 changed files, 1 ahead",
+        "- app/: at least 2 GB, 30 files, git on main, 2 changed files, 1 ahead",
         "- notes.md: 2 KB",
     ]
     missing = await tools.call("resource_usage", {"agent": "logout button", "path": "Nowhere/x"})

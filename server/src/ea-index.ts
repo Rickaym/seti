@@ -1,6 +1,7 @@
 import type { EaIndexStatus, EaSearchHit, EaSearchResult, eaSearchQuery } from '@seti/shared'
 import type { z } from 'zod'
 import { tasks } from './db.js'
+import { diskPause } from './disk-watch.js'
 import { prDocs, subagentNames, taskDocs } from './ea-index-docs.js'
 import { openAiEmbedder, queryEmbedder, readEmbeddingKey, type Embedder } from './embeddings.js'
 import type { OpenPr } from './github.js'
@@ -243,6 +244,9 @@ export async function backfillIndex(onProgress: (done: number, total: number) =>
 
 /** One catch-up at a time; a pass asked for meanwhile is covered by the next timer. */
 async function runPass(): Promise<void> {
+  if (diskPause() !== null) {
+    return
+  }
   passing ??= backfillIndex()
     .then(() => undefined, logError)
     .finally(() => {

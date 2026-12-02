@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { StorageFolderKind, Task } from '@seti/shared'
-import { WORKTREE_ROOT } from './config.js'
+import { ARCHIVE_ROOT, WORKTREE_ROOT } from './config.js'
 import { sandboxDirOf, scratchDirOf, usedDirs, within, type NestedIn } from './owned-dirs.js'
 import { taskLocation } from './store/task-location.js'
 import { clonesOf } from './work-clones.js'
@@ -22,7 +22,7 @@ export interface KnownFolders {
   clones: readonly string[]
 }
 
-/** The folders Seti made or claimed for the agent: scratch, clones, worktrees, workspace, sandbox. */
+/** The folders Seti made or claimed for the agent, and its archive. */
 async function ownedFolders(task: Task, known?: KnownFolders): Promise<AgentFolder[]> {
   const scratch = scratchDirOf(task)
   const worktrees = (
@@ -39,6 +39,7 @@ async function ownedFolders(task: Task, known?: KnownFolders): Promise<AgentFold
     ...worktrees.map((dir) => ({ kind: 'worktree', path: dir, owned: { base: dir, root: 'worktrees' } }) as const),
     { kind: 'workspace', path: workspace, owned: { base: workspace, root: 'workspace' } },
     { kind: 'sandbox', path: sandbox, owned: { base: sandbox, root: 'sandbox' } },
+    { kind: 'archive', path: path.join(ARCHIVE_ROOT, task.id), owned: null },
   ]
 }
 
