@@ -39,6 +39,7 @@ test('a nearly full disk fails on the bar and the Storage page lists the jobs it
 })
 
 test('a disk with room shows no item on the bar', async ({ page }) => {
+  await serveDiskHealth(page, { ...diskHealth('warning'), level: 'ok', disks: [] })
   await page.goto('/#agents')
   await expect(page.getByRole('contentinfo').getByRole('button', { name: /^Disk/ })).toHaveCount(0)
 })
