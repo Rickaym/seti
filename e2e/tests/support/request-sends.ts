@@ -1,5 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
+import { stopAndArchive } from './archive-agents.js'
 import { SLACK_CHANNEL, TOOL_CALL_PROMPT } from './fake-permission.js'
 import { apiData, expect, unique } from './fixtures.js'
 import { notice, showNotices } from './request-notices.js'
@@ -43,11 +44,7 @@ export async function askedFor(
 }
 
 export async function archiveSenders(request: APIRequestContext): Promise<void> {
-  const ids = started.splice(0)
-  if (ids.length > 0) {
-    const response = await request.post('/api/tasks/archive', { data: { task_ids: ids, remove_worktree: false } })
-    expect(response.ok(), 'POST /api/tasks/archive').toBe(true)
-  }
+  await stopAndArchive(request, started.splice(0))
 }
 
 /** The request's card in the agent's chat. */
