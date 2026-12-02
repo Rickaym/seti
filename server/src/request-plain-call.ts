@@ -10,6 +10,7 @@ import { plainWhatsapp, whatsappKnows } from './policy/plain-whatsapp.js'
 import { NAME_STALE_MS } from './slack/destination.js'
 import { uploadName } from './slack/uploads.js'
 import { slackNames } from './store/slack-names.js'
+import { whatsappLookup } from './whatsapp/lookup.js'
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
@@ -47,11 +48,12 @@ async function slackClientWords(tool: string, input: Record<string, unknown>): P
 }
 
 /**
- * An MCP call in plain words: a Slack or WhatsApp send, upload or read from their entries when
- * Seti knows the server as that service by where it connects (null, so it shows as written,
- * when an entry cannot account for it); a send or reaction of a Slack server the user marked as
- * theirs, or a Gmail call, from its table, or in the generic form when an argument is one the
- * table lacks; any other call, a look-alike server's included, in the tidy generic form.
+ * An MCP call in plain words: a Slack or WhatsApp send, upload or read from their entries with
+ * the names Seti learned, when Seti knows the server as that service by where it connects (null,
+ * so it shows as written, when an entry cannot account for it); a send or reaction of a Slack
+ * server the user marked as theirs, or a Gmail call, from its table, or in the generic form when
+ * an argument is one the table lacks; any other call, a look-alike server's included, in the
+ * tidy generic form.
  */
 export async function plainCall(
   taskId: string,
@@ -69,7 +71,7 @@ export async function plainCall(
       return (await slackClientWords(tool, input)) ?? plainMcp(tool, input)
     }
     if (service === 'whatsapp' && whatsappKnows(tool)) {
-      return plainWhatsapp(tool, input)
+      return plainWhatsapp(tool, input, await whatsappLookup(input))
     }
     if (service === 'gmail') {
       const look = { message: (id: string) => seenMessage(taskId, id) }

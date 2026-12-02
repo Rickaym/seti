@@ -42,7 +42,7 @@ describe('following WhatsApp chats agents write in', () => {
   it('follows the chat of a send that worked, by its chat id, and keeps no message', async () => {
     const task = await quietTask()
     const number = freshNumber()
-    await agentMessages(task, `+${number}`)
+    await agentMessages(task, number)
     const [follow] = await threadFollows.forTask(task)
     expect(follow).toMatchObject({ service: 'whatsapp', channel: person(number), thread: person(number), url: null })
     const sends = await sql`SELECT 1 FROM thread_send WHERE service = 'whatsapp' AND container = ${person(number)}`

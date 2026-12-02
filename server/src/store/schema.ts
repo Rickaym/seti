@@ -132,6 +132,7 @@ import {
   WEBHOOK_CHANNELS,
   WEBHOOK_FILTERS,
 } from './schema-webhooks.js'
+import { WHATSAPP_NAMES } from './schema-whatsapp-names.js'
 import { WORKSPACE_GRIDS, WORKSPACES } from './schema-workspaces.js'
 
 /** A schema change; startup applies the pending ones in version order, all in one transaction. */
@@ -304,5 +305,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 162, name: 'workers_level_to_self', sql: '', run: workersLevelToSelf },
   { version: 163, name: 'mcp_slack_clients', sql: MCP_SLACK_CLIENTS },
   { version: 164, name: 'question_server', sql: QUESTION_SERVER },
+  { version: 165, name: 'whatsapp_names', sql: WHATSAPP_NAMES },
   { version: 166, name: 'channel_thread_service', sql: CHANNEL_THREAD_SERVICE },
 ]
