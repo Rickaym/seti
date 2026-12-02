@@ -262,12 +262,12 @@ export function RuleEditor({
         </label>
         <FindableTextarea
           id={ruleId}
-          boxClassName="min-w-40 flex-1"
+          boxClassName="min-w-40 flex-1 max-sm:order-last max-sm:basis-full"
           value={text}
           rows={1}
           placeholder={PLACEHOLDER[behavior]}
           title="One rule, or a list separated by spaces, commas or new lines"
-          className="max-h-32 min-h-7 resize-none py-1 font-mono text-xs"
+          className="max-h-32 min-h-7 resize-none py-1 font-mono text-xs max-sm:max-h-20"
           onChange={(event) => {
             setText(event.target.value)
           }}
@@ -281,7 +281,7 @@ export function RuleEditor({
           }}
         />
         {tip !== undefined && <InfoTip label={tip.label} text={tip.text} />}
-        <Button type="submit" size="sm" variant="outline" disabled={!canAdd}>
+        <Button type="submit" size="sm" variant="outline" className="max-sm:ml-auto" disabled={!canAdd}>
           <Plus />
           {draft.listed && draft.sending.length > 0 ? `Add ${String(draft.sending.length)}` : 'Add'}
         </Button>

@@ -17,7 +17,7 @@ test('a pasted list of ten Gmail tools becomes ten allow rules', async ({ page, 
   const field = rules.getByRole('textbox', { name: 'New rule' })
   await field.fill(`${GMAIL_PASTE} Bash(git push`)
   await expect(rules.getByRole('alert')).toContainText('A "(" is never closed in Bash(git push')
-  await expect(rules.getByRole('button', { name: 'Add', exact: true })).toBeDisabled()
+  await expect(rules.getByRole('button', { name: /^Add/ })).toBeDisabled()
 
   await field.fill(`${GMAIL_PASTE} not-a-rule!`)
   const preview = rules.getByRole('list', { name: 'Rules to add' })
@@ -25,9 +25,10 @@ test('a pasted list of ten Gmail tools becomes ten allow rules', async ({ page, 
   await expect(preview.getByRole('listitem').filter({ hasText: 'mcp__gmail__reply' })).toContainText(
     'changes from Ask to Allow',
   )
-  await expect(rules.getByRole('button', { name: 'Add 11' })).toBeDisabled()
+  await expect(rules.getByRole('button', { name: 'Add 10' })).toBeDisabled()
   await preview.getByRole('button', { name: 'Drop not-a-rule!' }).click()
   await expect(rules.getByText('10 rules', { exact: true })).toBeVisible()
+  await expect(rules.getByRole('button', { name: 'Add 10' })).toBeEnabled()
   await page.screenshot({ path: test.info().outputPath('rule-paste.png') })
   await field.press('Enter')
 
