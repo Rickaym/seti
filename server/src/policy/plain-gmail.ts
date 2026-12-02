@@ -16,7 +16,7 @@ export interface GmailLookup {
 }
 
 /** The most recipients a notification may send to: three lines fit its card with no More. */
-export const QUICK_RECIPIENTS = 3
+const QUICK_RECIPIENTS = 3
 /** The most characters an edited email text may have; Gmail's own limit is its 25 MB message. */
 const BODY_MAX = 100_000
 
@@ -208,12 +208,24 @@ const isMail = (verb: GmailVerb): verb is MailVerb => verb in BODY_FIELD
  * most a few people it shows, with no Bcc and no files. A forward and a draft update never.
  */
 function quickOf(verb: MailVerb, input: Record<string, unknown>, content: ReturnType<typeof contentOf>): boolean {
-  const { email, all, problems } = content
   const sends = verb !== 'draft' && verb !== 'redraft'
-  const wide =
-    email.attachments.length > 0 || email.bcc.length > 0 || all.length > QUICK_RECIPIENTS || input.replyAll === true
-  const careful = problems.length > 0 || textOf(input, 'draftId') !== null
+  const careful = content.problems.length > 0 || textOf(input, 'draftId') !== null
+  const wide = input.replyAll === true || wideFacts(verb, content).length > 0
   return !careful && verb !== 'forward' && verb !== 'redraft' && (!sends || !wide)
+}
+
+const count = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? '' : 's'}`
+
+/** Why a send waits for its card: many recipients, a Bcc, attached files. None for a draft. */
+function wideFacts(verb: MailVerb, { email, all }: ReturnType<typeof contentOf>): string[] {
+  if (verb === 'draft' || verb === 'redraft') {
+    return []
+  }
+  return [
+    all.length > QUICK_RECIPIENTS ? count(all.length, 'recipient') : '',
+    email.bcc.length > 0 ? 'With a Bcc' : '',
+    email.attachments.length > 0 ? `With ${count(email.attachments.length, 'attached file')}` : '',
+  ].filter((fact) => fact !== '')
 }
 
 /**
@@ -227,7 +239,7 @@ export function plainEmail(spec: Spec, input: Record<string, unknown>, look: Gma
   }
   const content = contentOf(spec, verb, input, look)
   const { all, seen, body, message, problems, email } = content
-  const notes = factsOf(verb, input, seen, problems)
+  const notes = [...factsOf(verb, input, seen, problems), ...wideFacts(verb, content)]
   return {
     actions: [{ text: headline(verb, all, { input, seen }), title: null, quoted: false }],
     note: notes.length === 0 ? null : notes.join('. '),

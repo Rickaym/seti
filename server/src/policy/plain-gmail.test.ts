@@ -75,9 +75,13 @@ describe('an email in plain words', () => {
 
   it('takes no quick answer past three recipients, with a Bcc, or with an attachment', () => {
     const four = ['a@example.com', 'b@example.com', 'c@example.com', 'd@example.com']
-    expect(words('send_message', { ...OWNERS, to: four })?.quick).toBe(false)
+    expect(words('send_message', { ...OWNERS, to: four })).toMatchObject({
+      quick: false,
+      warn: false,
+      note: '4 recipients',
+    })
     const bcc = words('send_message', { ...OWNERS, bcc: ['hidden@example.org'] })
-    expect(bcc).toMatchObject({ quick: false, email: { bcc: ['hidden@example.org'] } })
+    expect(bcc).toMatchObject({ quick: false, note: 'With a Bcc', email: { bcc: ['hidden@example.org'] } })
     const file = [{ content: 'aGk=', filename: 'invoice.pdf' }]
     expect(words('send_message', { ...OWNERS, attachments: file })).toMatchObject({
       quick: false,

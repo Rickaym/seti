@@ -22,6 +22,7 @@ test('on a phone an email reads as one in the sheet and its subject edits in pla
     to: ['ada@example.com', 'bo@example.com', 'cy@example.com', 'dee@example.com'],
   })
   await expect(card.getByText('Email ada@example.com and 3 more')).toBeVisible()
+  await expect(card.getByText('4 recipients')).toBeVisible()
   await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toHaveCount(0)
   await expectFitsPhone(page, 'an email notification')
   await card.screenshot({ path: test.info().outputPath('sheet.png') })

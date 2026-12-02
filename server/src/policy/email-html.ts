@@ -10,7 +10,7 @@ interface Link {
 }
 
 /** What an email's HTML shows its readers, and what it holds that its text cannot show. */
-export interface HtmlRead {
+interface HtmlRead {
   /** The visible text with each link written as "text (url)". */
   text: string
   /** The visible text alone, as the comparison with the plain body reads it. */

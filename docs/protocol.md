@@ -1090,7 +1090,8 @@ interrupted only for that.
   is not plain, has international letters, or looks like another recipient's host (the
   look-alike test of CHG-17), removed hidden characters and a text cut short. An email is
   `quick` only with none of those, and a send, reply or forward only to at most three recipients
-  (as many as a notification shows without More), with no Bcc, no attachment and no reply-all; a
+  (as many as a notification shows without More), with no Bcc, no attachment and no reply-all,
+  and the note says which held it ("4 recipients", "With a Bcc", "With 1 attached file"); a
   forward, a draft update and a saved draft sent as is never are. A draft is light: its Allow
   reads Save draft and it MAY be `quick` with a Bcc or files, since nothing leaves. A filter reads
   "Create a filter: from X; then label Y", and one that moves mail to trash or spam or skips the
