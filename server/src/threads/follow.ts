@@ -1,9 +1,9 @@
 import type { FollowedThread, RuntimeEvent } from '@seti/shared'
 import { audit } from '../audit.js'
 import { now, tasks } from '../db.js'
-import { messagingService } from '../mcp-identity.js'
+import { messagingService, type MessagingService } from '../mcp-identity.js'
 import { threadFollows, type SentMessage } from '../store/threads.js'
-import { createSlackSendWatcher } from './slack-send.js'
+import { CLIENT_SEND, createSlackSendWatcher } from './slack-send.js'
 import { createWhatsappSendWatcher } from './whatsapp-send.js'
 
 /** How many threads one agent follows at once; a new one stops the least recently active. */
@@ -47,11 +47,33 @@ async function auditCapStop(taskId: string, title: string, follow: FollowedThrea
   })
 }
 
+type Identify = (server: string) => Promise<MessagingService | null>
+
+/** The servers of the client sends these events start that the user marked as their Slack. */
+async function markedClients(events: readonly RuntimeEvent[], identify: Identify): Promise<Set<string>> {
+  const servers = new Set(
+    events.flatMap((event) =>
+      event.type === 'tool.started' && event.call.mcp?.tool === CLIENT_SEND ? [event.call.mcp.server] : [],
+    ),
+  )
+  const marked = new Set<string>()
+  for (const server of servers) {
+    if ((await identify(server)) === 'slack-client') {
+      marked.add(server)
+    }
+  }
+  return marked
+}
+
 /** The WhatsApp sends in these events whose server proves to be the user's WhatsApp bridge. */
-async function whatsappSends(taskId: string, events: readonly RuntimeEvent[]): Promise<SentMessage[]> {
+async function whatsappSends(
+  taskId: string,
+  events: readonly RuntimeEvent[],
+  identify: Identify,
+): Promise<SentMessage[]> {
   const sent: SentMessage[] = []
   for (const send of watchWhatsappSends(taskId, events)) {
-    if ((await messagingService(send.server)) === 'whatsapp') {
+    if ((await identify(send.server)) === 'whatsapp') {
       sent.push(send.sent)
     }
   }
@@ -59,8 +81,15 @@ async function whatsappSends(taskId: string, events: readonly RuntimeEvent[]): P
 }
 
 /** Follows the thread of every Slack message and the WhatsApp chat of every send in these events. */
-export async function followSentThreads(taskId: string, events: readonly RuntimeEvent[]): Promise<void> {
-  const sent = [...watchSlackSends(taskId, events), ...(await whatsappSends(taskId, events))]
+export async function followSentThreads(
+  taskId: string,
+  events: readonly RuntimeEvent[],
+  identify: Identify = messagingService,
+): Promise<void> {
+  const sent = [
+    ...watchSlackSends(taskId, events, await markedClients(events, identify)),
+    ...(await whatsappSends(taskId, events, identify)),
+  ]
   if (sent.length === 0) {
     return
   }

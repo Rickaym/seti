@@ -1,6 +1,7 @@
 import type { McpServer, RuleEffect, RuleEffectOf } from '@seti/shared'
 import { messagingService, type MessagingService } from './mcp-identity.js'
 import { gmailSends } from './policy/plain-gmail-table.js'
+import { slackClientSends } from './policy/plain-slack-client.js'
 import { slackSends } from './policy/plain-slack.js'
 import { whatsappSends } from './policy/plain-whatsapp.js'
 import { toolServers } from './review-coverage.js'
@@ -9,6 +10,7 @@ type Identify = (server: string) => Promise<MessagingService | null>
 
 const sendsBy = (service: MessagingService | null, rule: string) =>
   (service === 'slack' && slackSends(rule)) ||
+  (service === 'slack-client' && slackClientSends(rule)) ||
   (service === 'whatsapp' && whatsappSends(rule)) ||
   (service === 'gmail' && gmailSends(rule))
 

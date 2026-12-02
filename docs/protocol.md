@@ -1077,6 +1077,22 @@ interrupted only for that.
   names alone are never read. The notice after adding offers Undo, which in one transaction
   removes the rules the batch made and puts back each mode it changed, audited the same way.
   Why: a server's tools came one paste at a time, and an Ask rule under a new Allow kept asking.
+- PERM-26: A send or reaction of a server marked as the user's Slack (TOOL-16) carries `plain`
+  (PERM-19) from a table of slack-mcp-server's tools: `conversations_add_message` with
+  `channel_id`, `text`, `content_type` and `thread_ts`, and `reactions_add` and `reactions_remove`
+  with `channel_id`, `timestamp` and `emoji`. Any other argument (`blocks` among them), a
+  `content_type` other than `text/plain` or `text/markdown`, an emoji with colons or a destination
+  that is neither a Slack id nor a `#name` or `@name` of letters, digits, `_`, `.` and `-` gets
+  the generic form (PERM-23), as do its reads and every call of an unmarked server. A destination
+  given by name shows exactly as given, since the server, not Seti, resolves it: Seti looks the
+  name up among the names it learned (CHN-33), and exactly one id shows in the line's tooltip;
+  none or several add "Seti does not know this channel" (or person) and the request gets only
+  Open. A send reads "Send to #team-core", "Message @dana" or "Reply in a thread in #team-core",
+  quotes `text` as the message, Markdown as its source with the fact "Markdown" (the server's
+  default), and takes notes, `quick` and broadcasts as PERM-20 and edits as GRD-13. A reaction
+  reads "React :eyes: to a message in #team-core" or "Remove your :eyes: reaction from a message
+  in #team-core", answers Yes or No and has nothing to edit. A rule for these tools is tagged
+  `sends` (PERM-24).
 - PERM-25: A Gmail call's request carries `plain` (PERM-19) from a table of the tools of Google's
   Gmail MCP server, with every argument its schema names and the type it takes; the server is
   known as Gmail only when the user's config or a plugin declares it at an https URL on
@@ -1161,8 +1177,9 @@ interrupted only for that.
   editable where it stands, on the card and on a notification that offers Send: the text the call
   sends (Slack's markup as written), with "Edited" and Reset once changed, Enter adding a line and
   Ctrl or Cmd+Enter sending. The answer carries only the new text; the server puts it in the one
-  argument that holds the message (a Slack `message` or upload `initial_comment`, a WhatsApp
-  `message` or `caption`) and takes every other argument from the call as asked. An allow MUST
+  argument that holds the message (a Slack `message` or upload `initial_comment`, the `text` of a
+  Slack server of PERM-26, a WhatsApp `message` or `caption`) and takes every other argument from
+  the call as asked. An allow MUST
   refuse an empty message or one over the destination's length, and MUST word the edited call
   again: an edit that turns a quick send careful (such as an added @here) is refused unless the
   answer came from the card, which shows that state. The audit adds each edited field's length
@@ -1406,6 +1423,16 @@ interrupted only for that.
   holds a request the user MAY edit; the arguments run are the arguments decided. The runtime's
   own ask MUST let such a call through, so it is asked once. Results pass the secret scrubber,
   and a host path a result names is text: it MUST NOT be mounted or exposed to the sandbox.
+- TOOL-16: The Slack switch marks a stdio MCP server of the user scope of the user's Claude Code
+  config as the user's own Slack server, off by default. It shows only for a server that is marked
+  or whose probed tools include `channels_list`, `conversations_history` and
+  `conversations_add_message` (the slack-mcp-server package), and the server MUST refuse to mark
+  any other. Only the user changes it; the EA, agents and mods MUST be refused. Marking pins a
+  SHA-256 of the command, arguments, variable names and folder, as TOOL-13 does; once the entry
+  differs the mark no longer counts until the user marks it again. A server's name never counts.
+  Each change is audited ("Marked MCP server slack-user as your Slack").
+  Why: a third-party Slack server proves nothing by its name or host, so only the user can vouch
+  for the program the entry runs.
 
 ## 10. Inbound events
 
@@ -1490,9 +1517,11 @@ interrupted only for that.
   `slack_name_stale` ago. A request for a Slack send to an id with no known name offers Look up,
   which denies the send with a note that asks the agent to read that channel or person and send
   again. Audit details keep the ids.
-- THR-1: A Slack message an agent sends, with an MCP `send_message` tool or `chat.postMessage`, is
-  recorded when its successful result names the channel and ts (a Slack message link, or the Web
-  API answer). Its thread is the link's or the call's `thread_ts`, else the message itself, and
+- THR-1: A Slack message an agent sends, with an MCP `send_message` tool, the
+  `conversations_add_message` of a server marked as the user's Slack (TOOL-16) or
+  `chat.postMessage`, is recorded when its successful result names the channel and ts (a Slack
+  message link, the Web API answer, or that server's whole answer "Successfully posted message to
+  channel C0123456789 (ts=1700000000.000100)", with "in thread" and the thread's ts for a reply). Its thread is the link's or the call's `thread_ts`, else the message itself, and
   the agent follows it; a later send there follows it again after a stop. Seti keeps ids and the
   link, never the text. An agent follows at most `thread_cap` threads; a new one stops the least
   recently active.

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
 import { tasks } from '../db.js'
 import { auditEvents } from '../store/audit.js'
+import { threadReplies } from '../store/thread-replies.js'
 import { threadFollows } from '../store/threads.js'
 import { USER_AUTH } from '../test-auth.js'
 import { followSentThreads, THREAD_CAP } from './follow.js'
@@ -86,5 +87,33 @@ describe('followSentThreads', () => {
     expect(threads.filter((t) => t.stopped_at === null)).toHaveLength(THREAD_CAP)
     expect(threads.find((t) => t.stopped_at !== null)).toMatchObject({ thread: ts(1), stop_reason: 'cap' })
     expect((await kinds(task)).filter((k) => k === 'task.thread_stopped')).toHaveLength(1)
+  })
+
+  it("follows a marked Slack client's send by the id its answer names, so replies there match", async () => {
+    const task = await newTask()
+    const id = `client-${task}`
+    const input = { channel_id: '#team-core', text: 'private words', content_type: 'text/plain' }
+    const name = 'mcp__slack-user__conversations_add_message'
+    const use = {
+      type: 'assistant',
+      parent_tool_use_id: null,
+      message: { content: [{ type: 'tool_use', id, name, input }] },
+    }
+    const content = `Successfully posted message to channel C0TEAMCORE1 (ts=${ts(7)})`
+    const result = {
+      type: 'user',
+      parent_tool_use_id: null,
+      message: { content: [{ type: 'tool_result', tool_use_id: id, content }] },
+    }
+    const identify = async (server: string) =>
+      Promise.resolve(server === 'slack-user' ? ('slack-client' as const) : null)
+    await followSentThreads(task, projectClaude(use as unknown as SDKMessage), identify)
+    await followSentThreads(task, projectClaude(result as unknown as SDKMessage), identify)
+    expect(await threadFollows.forTask(task)).toMatchObject([
+      { service: 'slack', channel: 'C0TEAMCORE1', thread: ts(7) },
+    ])
+    const reply = { service: 'slack', container: 'C0TEAMCORE1', thread: ts(7), message: ts(8), author: 'U0DANA12345' }
+    const inbound = { ...reply, author_name: 'Dana', bot: false, text: 'thanks', direct: false, quotes_own: false }
+    expect((await threadReplies.inThread(inbound, ts(7))).map((follow) => follow.task_id)).toEqual([task])
   })
 })
