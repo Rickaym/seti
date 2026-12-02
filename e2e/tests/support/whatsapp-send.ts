@@ -10,6 +10,12 @@ export const WHATSAPP_SEND = 'mcp__whatsapp__send_message'
 /** A number no other test uses, so Seti has never seen it named. */
 export const freshNumber = () => `90555${String(randomInt(10_000_000)).padStart(7, '0')}`
 
+const LETTERS = 'bcdfghkmnpqstxz'
+
+/** A contact name no other test uses, since two chats of one name lose Send on the notification. */
+export const freshName = (first: string) =>
+  `${first} ${Array.from({ length: 6 }, () => LETTERS.charAt(randomInt(LETTERS.length))).join('')}`
+
 /** The WhatsApp bridge as Seti knows it: a host server named for the bridge, switched on. */
 export async function pinBridge(request: APIRequestContext): Promise<HostServer> {
   const bridge = addHostServer('whatsapp')
