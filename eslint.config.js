@@ -97,7 +97,7 @@ export default defineConfig(
         'error',
         {
           ignore: [
-            String.raw`^@modelcontextprotocol/sdk/(client/index|client/stdio|inMemory|server/mcp|server/stdio|types)\.js$`,
+            String.raw`^@modelcontextprotocol/sdk/(client/index|client/stdio|client/streamableHttp|inMemory|server/mcp|server/stdio|types)\.js$`,
           ],
         },
       ],

@@ -10,7 +10,7 @@ const HOUR_MS = 3_600_000
 /** How long after an agent writes in a direct message the next messages there reach it. */
 export const DM_WINDOW_MS = 24 * HOUR_MS
 /** Characters of a reply Seti keeps until it hands the reply over; the update clips it again. */
-const TEXT_MAX = 8000
+export const TEXT_MAX = 8000
 
 const before = (at: string, ms: number) => new Date(Date.parse(at) - ms).toISOString()
 

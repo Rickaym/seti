@@ -59,3 +59,15 @@ export interface WebhookThreads {
 export const webhookThreadsInput = z
   .object({ replies: z.boolean().optional(), dms: z.boolean().optional() })
   .refine((change) => change.replies !== undefined || change.dms !== undefined, 'Give replies, dms or both')
+
+/** Whether Seti reads new mail in Gmail threads agents sent in; off until the user turns it on. */
+export interface MailReplies {
+  on: boolean
+  /** Whether the host holds a Gmail MCP sign-in Seti can read with. */
+  signed_in: boolean
+  /** When Seti last read the followed threads; null before the first read. */
+  read_at: string | null
+}
+
+/** Turns reading replies in followed Gmail threads on or off; only the user does. */
+export const mailRepliesInput = z.object({ on: z.boolean() })

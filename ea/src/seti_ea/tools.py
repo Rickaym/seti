@@ -350,7 +350,8 @@ TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         "get_task",
         "Details of one task: status, repos, cost, its todo list, linked PRs with CI and review, "
-        "updates waiting for the agent, Slack threads it posted in and follows for replies, what its "
+        "updates waiting for the agent, the Slack, WhatsApp and Gmail threads and chats it wrote in and "
+        "follows for replies, what its "
         "second opinions cost and the latest reviews of its PRs, its latest rewinds, and a condensed "
         "recent transcript, "
         "or with files the files it changed, or with window what it "

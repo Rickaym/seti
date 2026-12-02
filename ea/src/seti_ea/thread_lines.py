@@ -12,6 +12,8 @@ THREADS_SHOWN = 5
 
 
 def _where(thread: Mapping[str, Any]) -> str:
+    if thread.get("service") == "gmail":
+        return f"gmail thread {thread.get('thread')}"
     if thread.get("thread") == thread.get("channel"):
         return f"{thread.get('service')} chat {thread.get('channel')}"
     name = thread.get("channel_name")

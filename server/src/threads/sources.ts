@@ -1,6 +1,7 @@
 import { shownSlackName, slackPlace, idsIn, readableSlack } from '@seti/shared'
 import type { ChannelRecord } from '../store/channels.js'
 import { slackNames, type SlackName } from '../store/slack-names.js'
+import { GMAIL } from './gmail-source.js'
 import { WHATSAPP } from './whatsapp-source.js'
 
 /** A message a webhook delivered from a conversation agents may have posted in. */
@@ -151,7 +152,7 @@ const SLACK: ThreadSource = {
   link: slackLink,
 }
 
-const SOURCES: readonly ThreadSource[] = [SLACK, WHATSAPP]
+const SOURCES: readonly ThreadSource[] = [SLACK, WHATSAPP, GMAIL]
 
 /** The thread source of a service, such as slack or whatsapp; undefined for others. */
 export const threadSource = (service: string): ThreadSource | undefined =>

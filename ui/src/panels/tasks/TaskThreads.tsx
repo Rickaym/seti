@@ -14,6 +14,9 @@ const WHATSAPP_PERSON = /^(\d+)@/
 
 /** Where a follow is: a Slack channel by name, or a WhatsApp chat by number. */
 function where(thread: ListedThread): string {
+  if (thread.service === 'gmail') {
+    return 'Gmail thread'
+  }
   if (thread.service === 'whatsapp') {
     const person = WHATSAPP_PERSON.exec(thread.channel)?.[1]
     return thread.channel.endsWith('@g.us') || person === undefined ? 'WhatsApp group' : `WhatsApp +${person}`
@@ -24,6 +27,9 @@ function where(thread: ListedThread): string {
 const hintOf = (thread: ListedThread) => {
   if (thread.service === 'whatsapp') {
     return `The chat ${thread.channel}`
+  }
+  if (thread.service === 'gmail') {
+    return `The thread ${thread.thread}`
   }
   return thread.channel_name === null ? 'Seti has not seen this channel name yet' : thread.channel
 }

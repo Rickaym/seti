@@ -61,8 +61,11 @@ export const threadReplies = {
       VALUES (${followId}, ${msg.message}, ${msg.author}, ${msg.author_name}, ${msg.bot}, ${reply.text},
         ${reply.url}, ${Buffer.byteLength(msg.text)}, ${at})
       ON CONFLICT (follow_id, message) DO NOTHING RETURNING id`
+    if (added.length === 0) {
+      return false
+    }
     await sql`UPDATE thread_follow SET last_activity_at = ${at} WHERE id = ${followId}`
-    return added.length > 0
+    return true
   },
 
   /** Replies received before `before` that wait to be routed, oldest first. */

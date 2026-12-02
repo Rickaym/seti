@@ -14,7 +14,7 @@ import { isMarkedSlackClient } from './mcp-slack-client.js'
 export type MessagingService = 'slack' | 'slack-client' | 'whatsapp' | 'gmail'
 
 /** The host Google runs its Gmail MCP server on, as the connector catalogue declares it. */
-const GMAIL_HOST = 'gmailmcp.googleapis.com'
+export const GMAIL_HOST = 'gmailmcp.googleapis.com'
 
 type Json = Record<string, unknown>
 

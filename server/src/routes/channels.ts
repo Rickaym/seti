@@ -11,6 +11,7 @@ import {
   webhookFilterTestInput,
   slackNamesQuery,
   webhookThreadsInput,
+  mailRepliesInput,
 } from '@seti/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -42,7 +43,7 @@ import { ok, valid, validJson } from '../http.js'
 import { slackNames } from '../store/slack-names.js'
 import { threadFollows } from '../store/threads.js'
 import { requireTask } from '../tasks.js'
-import { setWebhookThreads, THREAD_SWITCHES } from '../threads/actions.js'
+import { MAIL_SWITCH, mailReplies, setMailReplies, setWebhookThreads, THREAD_SWITCHES } from '../threads/actions.js'
 import { stopFollowing } from '../threads/stop.js'
 import { pollerRoutes } from './pollers.js'
 import { reminderRoutes } from './reminders.js'
@@ -59,6 +60,10 @@ export const channelRoutes = new Hono()
   .get('/thread-reach', async (c) => ok(c, await threadFollows.reach()))
   .get('/slack-names', valid('query', slackNamesQuery), async (c) =>
     ok(c, Object.fromEntries(await slackNames.of(c.req.valid('query').ids))),
+  )
+  .get('/mail-replies', async (c) => ok(c, await mailReplies()))
+  .put('/mail-replies', notEa(MAIL_SWITCH), validJson(mailRepliesInput), async (c) =>
+    ok(c, await setMailReplies(c.req.valid('json').on)),
   )
   .route('/pollers', pollerRoutes)
   .route('/reminders', reminderRoutes)
