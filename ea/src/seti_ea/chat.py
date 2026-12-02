@@ -283,9 +283,10 @@ class TextChat:
     async def follow_up(self, delivered: Delivered) -> None:
         """Checks due follow-ups, triages channel alerts and answers mentions, then reports in the chat.
 
-        Only read-only tools and a reply to the agent that asked are open to it, and for alerts
-        from a channel the user set to act, a direct message to an agent or a new agent. With inbox
-        relays on, it may relay one item to the agent it is about (EA-19).
+        Only read-only tools and a reply to the agent that asked are open to it, and a direct message
+        to an agent or a new agent for alerts from a channel the user set to act, or for every item
+        while the user lets it pass tasks on. With inbox relays on, it may relay one item to the
+        agent it is about (EA-19).
         """
         items = delivered.for_model
         if not items:
@@ -300,9 +301,11 @@ class TextChat:
         async def report(_tool: str, _result: ToolResult, _call_id: str) -> None:
             return None
 
-        relaying = not delivered.act and await relays_on(self._tools.seti)
+        system = await self._packs.system_prompt()
+        acting = delivered.act or self._packs.passes_on
+        relaying = not acting and await relays_on(self._tools.seti)
         guard = RelayGuard([item.id for item in items]) if relaying else None
-        open_tools = INBOX_TOOLS | ACT_TOOLS if delivered.act else INBOX_TOOLS
+        open_tools = INBOX_TOOLS | ACT_TOOLS if acting else INBOX_TOOLS
         if relaying:
             open_tools = INBOX_TOOLS | {RELAY_TOOL}
         schemas = tool_schemas(
@@ -321,7 +324,6 @@ class TextChat:
                     chat_inbox_note(time_note(clock, self._now()), group_chat, act=delivered.act, relay=relay)
                 )
                 await self._live.refresh(context)
-                system = await self._packs.system_prompt()
                 error = await self._run(context, history, system, lambda _event: None, "inbox")
                 if error is not None:
                     logger.warning(f"EA inbox report failed: {error}")

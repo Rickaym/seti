@@ -75,6 +75,7 @@ describe('EA context packs', () => {
       mod_actions: '',
       form_of_address: '',
       language: 'en',
+      pass_tasks_on: false,
     })
   })
 

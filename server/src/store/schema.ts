@@ -34,6 +34,7 @@ import {
   EA_INBOX,
   EA_INBOX_COALESCE,
   EA_INBOX_RELAYS,
+  EA_PASS_TASKS_ON,
   EA_INBOX_URGENT,
   EA_INDEX,
   EA_JOIN_ON_OPEN,
@@ -308,4 +309,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 165, name: 'whatsapp_names', sql: WHATSAPP_NAMES },
   { version: 166, name: 'channel_thread_service', sql: CHANNEL_THREAD_SERVICE },
   { version: 167, name: 'thread_readers', sql: THREAD_READERS },
+  { version: 168, name: 'ea_pass_tasks_on', sql: EA_PASS_TASKS_ON },
 ]

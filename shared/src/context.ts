@@ -97,6 +97,8 @@ export interface EaPackPrompt {
   form_of_address: string
   /** The language the EA speaks and writes in, from its settings. */
   language: EaLanguage
+  /** Whether the EA passes tasks on without asking first, from its settings. */
+  pass_tasks_on: boolean
 }
 
 /** Who reads a pack: the agents it is linked to, archived ones aside, and the EA. */

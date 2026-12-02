@@ -1,4 +1,4 @@
-import type { EaSettings, EaSettingsInput } from '@seti/shared'
+import type { EaSettings, EaSettingsInput, EaSwitch } from '@seti/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiGet, apiPut, errorText } from '@/api'
 import { createPolledResource } from '@/lib/polled'
@@ -53,10 +53,10 @@ export function useEaSettings(onSaved: () => void) {
     [onSaved],
   )
 
-  /** Turns inbox relays on or off; only the user's own Seti may, so it has a route of its own. */
-  const setRelays = useCallback(async (on: boolean) => {
+  /** Turns a switch on or off; only the user's own Seti may, so each has a route of its own. */
+  const setSwitch = useCallback(async (name: EaSwitch, on: boolean) => {
     try {
-      setSettings(await apiPut<EaSettings>(`${SETTINGS_PATH}/inbox-relays`, { on }))
+      setSettings(await apiPut<EaSettings>(`${SETTINGS_PATH}/${SWITCH_PATHS[name]}`, { on }))
       setError(null)
       eaSettingsResource.refresh()
     } catch (e) {
@@ -64,7 +64,9 @@ export function useEaSettings(onSaved: () => void) {
     }
   }, [])
 
-  return { settings, error, save, setRelays }
+  return { settings, error, save, setSwitch }
 }
 
 export type EaSettingsState = ReturnType<typeof useEaSettings>
+
+const SWITCH_PATHS: Record<EaSwitch, string> = { inbox_relays: 'inbox-relays', pass_tasks_on: 'pass-tasks-on' }

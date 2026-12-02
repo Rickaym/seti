@@ -1,5 +1,5 @@
 import { EA_CLIENT_MESSAGES, callQualityText, type EaHealth } from '@seti/shared'
-import { VolumeX } from 'lucide-react'
+import { Forward, UserRoundCheck, VolumeX } from 'lucide-react'
 import { useCallback } from 'react'
 import { ToggleButton } from '@/components/ToggleButton'
 import { AddressSetting } from '@/components/ea/AddressSetting'
@@ -11,7 +11,7 @@ import {
   SpeakerPicker,
   TestSpeaker,
 } from '@/components/ea/AudioDevices'
-import { InboxRelaysSetting } from '@/components/ea/InboxRelaysSetting'
+import { EaSwitchSetting } from '@/components/ea/EaSwitchSetting'
 import { LanguageSetting } from '@/components/ea/LanguageSetting'
 import { LiveContextCard } from '@/components/ea/LiveContextCard'
 import { PromptCard } from '@/components/ea/PromptCard'
@@ -158,7 +158,26 @@ export function EaPage() {
             stack
             description="The EA may tell the agent an alert or message is about, in its own words, marked as not approved by you, and reports it in a line. Off, it asks you first."
           >
-            <InboxRelaysSetting state={settings} />
+            <EaSwitchSetting
+              state={settings}
+              name="inbox_relays"
+              icon={Forward}
+              label="Relays"
+              hint="The EA may pass an inbox item to the agent it is about, in its own words, and tells you"
+            />
+          </SettingRow>
+          <SettingRow
+            label="Pass tasks on"
+            stack
+            description="The EA gives work from you, alerts and agents to the agent that fits, or starts one, and tells you in a line. Off, it asks you first. Security, access, merges, deploys, deletes, spending, messages to people and anything for you personally always wait for your yes."
+          >
+            <EaSwitchSetting
+              state={settings}
+              name="pass_tasks_on"
+              icon={UserRoundCheck}
+              label="Pass on"
+              hint="The EA passes tasks to the fitting agent without asking first"
+            />
           </SettingRow>
         </SettingsCard>
         <SettingsCard title="Connection">
