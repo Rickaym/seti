@@ -48,15 +48,25 @@ export async function askers(request: APIRequestContext, count: number): Promise
   return ids
 }
 
-/** Denies every request of the agents, as the user answering elsewhere does. */
+/** Denies every tool call and dismisses every question of the agents, as answering elsewhere does. */
 export async function settle(request: APIRequestContext, ids: readonly string[]): Promise<void> {
-  const pending = (await apiData<{ permissions: { id: string; task_id: string }[] }>(request, '/requests')).permissions
-  for (const call of pending.filter((each) => ids.includes(each.task_id))) {
+  const pending = await apiData<{ permissions: Waiting[]; questions: Waiting[] }>(request, '/requests')
+  for (const call of pending.permissions.filter((each) => ids.includes(each.task_id))) {
     const response = await request.post(`/api/tasks/${call.task_id}/permission-requests/${call.id}`, {
       data: { decision: 'deny', scope: 'agent' },
     })
     expect(response.ok(), 'POST permission-requests').toBe(true)
   }
+  const asked = pending.questions.filter((each) => ids.includes(each.task_id))
+  if (asked.length > 0) {
+    const items = asked.map((question) => ({ action: 'dismiss', id: question.id }))
+    expect((await request.post('/api/questions/answers', { data: { items } })).ok()).toBe(true)
+  }
+}
+
+interface Waiting {
+  id: string
+  task_id: string
 }
 
 /** Everything of the notification layer on the page itself, outside a sheet the user opened. */

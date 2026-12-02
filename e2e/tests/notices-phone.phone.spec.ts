@@ -32,6 +32,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true, permissions: ['micro
 let agents: string[] = []
 
 test.afterEach(async ({ request }) => {
+  await settle(request, agents)
   await clearScenario(request, agents)
   agents = []
 })

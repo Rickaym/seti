@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test, unique } from './support/fixtures.js'
 import { startAgent } from './support/grid.js'
 import { failureShows, statusBar } from './support/notice-placement.js'
-import { askers, bar } from './support/notices-phone.js'
+import { askers, bar, settle } from './support/notices-phone.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { clearScenario } from './support/workspace-notify.js'
 
@@ -11,6 +11,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 let agents: string[] = []
 
 test.afterEach(async ({ request }) => {
+  await settle(request, agents)
   await clearScenario(request, agents)
   agents = []
 })
