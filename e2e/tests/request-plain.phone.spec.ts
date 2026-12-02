@@ -2,8 +2,8 @@ import { fakeGhEnv } from './support/fake-gh-env.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { askedNotice, CHAINED, MERGE_WORDS } from './support/request-plain.js'
-import { archiveStarted, MERGE, requestCard, seedLeasePr } from './support/request-prs.js'
+import { askedNotice, CHAINED, checkedMerge, MERGE_WORDS } from './support/request-plain.js'
+import { archiveStarted, BARE_TITLE, LEASE_TITLE, MERGE, requestCard, seedLeasePr } from './support/request-prs.js'
 
 test.use({ serverEnv: { ...FAKE_CLAUDE_ENV, ...fakeGhEnv() }, failureToasts: true })
 
@@ -54,4 +54,26 @@ test('on a phone a chained line names only its merge, counts the rest and gets o
   await expect(card.getByRole('button', { name: `Open: ${task.title}` })).toBeVisible()
   await expect(card.getByRole('button', { name: /^(Yes|No|Allow|Deny):/ })).toHaveCount(0)
   await expectFitsPhone(page, 'a chained request notification')
+})
+
+test('on a phone a merge read back through --jq takes Yes and No when its checks pass or it has none', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/#settings')
+  const cases = [
+    { number: 2136, title: LEASE_TITLE, note: 'CI passing' },
+    { number: 2150, title: BARE_TITLE, note: 'No checks on this PR' },
+  ]
+  for (const { number, title, note } of cases) {
+    const { task, card } = await askedNotice(page, request, checkedMerge(number))
+    await expect(card).toContainText(`Merge acme/tool#${String(number)} by squash: ${title}`)
+    await expect(card).toContainText(note)
+    await expectTouchTarget(card.getByRole('button', { name: `Yes: ${task.title}` }), 'Yes')
+    await expectTouchTarget(card.getByRole('button', { name: `No: ${task.title}` }), 'No')
+    await expectFitsPhone(page, `a ${note} merge notification`)
+    await card.screenshot({ path: test.info().outputPath(`jq-merge-${String(number)}-phone.png`) })
+    await card.getByRole('button', { name: `No: ${task.title}` }).click()
+    await expect(card).toBeHidden()
+  }
 })

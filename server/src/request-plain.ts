@@ -21,14 +21,20 @@ const FIRST_WAIT_MS = 5000
 /** How long the second look waits for a PR's title and checks. */
 const LATER_WAIT_MS = 15_000
 
-/** What GitHub says of each PR URL: null for one that is not an open PR Seti has read. */
+/**
+ * What GitHub says of each PR URL: null for one it did not show as an open PR, and no entry for
+ * one Seti has not read yet.
+ */
 type Lookup = (urls: readonly string[]) => Promise<Map<string, OpenPr | null>>
 
-/** Only what this process already holds, so a new request never waits on GitHub. */
-const held: Lookup = async (urls) => Promise.resolve(new Map(urls.map((url) => [url, knownDetail(url)])))
+/** Only the open PRs this process already holds, so a new request never waits on GitHub. */
+const held: Lookup = async (urls) => {
+  const known = urls.map((url) => [url, knownDetail(url)] as const)
+  return Promise.resolve(new Map(known.filter(([, pr]) => pr !== null)))
+}
 
-/** GitHub's answer within the wait, once the request shows. */
-const asked: Lookup = async (urls) => (await prDetails(urls, LATER_WAIT_MS)).details
+/** GitHub's answer within the wait, read again where Seti's copy is older than a minute. */
+const asked: Lookup = async (urls) => (await prDetails(urls, LATER_WAIT_MS, 'wait')).details
 const TITLE_CHARS = 200
 
 /** The line's folder, and its reads judged by Seti's read-only list in the agent's folders. */
@@ -88,43 +94,55 @@ const CI_WORDS: Readonly<Record<string, string>> = {
   pending: 'CI running',
   neutral: 'CI neutral',
 }
+/** The note of a PR GitHub did not show to the host's `gh`, which needs access to the repository. */
+const UNREAD = "Seti could not read this PR as open; the host's gh login may not see its repository"
 const REVIEW_WORDS: Readonly<Record<string, string>> = {
   approved: 'approved',
   changes_requested: 'changes requested',
   review_required: 'review required',
 }
 
-/** What the PR's checks and reviews say, as facts; none for a PR Seti has not read. */
-function noteOf(pr: OpenPr | null): string | null {
-  if (pr === null) {
+/** What the PR's checks and reviews say, as facts; none for a PR Seti has not read yet. */
+function noteOf(pr: OpenPr | null | undefined): string | null {
+  if (pr === undefined) {
     return null
   }
+  if (pr === null) {
+    return UNREAD
+  }
   const parts = [
-    CI_WORDS[pr.ci ?? ''] ?? 'No CI result',
+    CI_WORDS[pr.ci ?? ''] ?? 'No checks on this PR',
     REVIEW_WORDS[pr.review_decision ?? ''],
     pr.draft ? 'draft' : undefined,
   ]
   return parts.filter((part) => part !== undefined).join(', ')
 }
 
-/** Whether a merge may take Yes on a notification: its PR is open, ready and its checks pass. */
-const mergeReady = (pr: OpenPr | null) => pr !== null && !pr.draft && (pr.ci === 'success' || pr.ci === 'neutral')
+/** Whether a merge may take Yes: its PR is open, ready, and its checks pass or there are none. */
+const mergeReady = (pr: OpenPr | null | undefined) =>
+  pr !== null && pr !== undefined && !pr.draft && (pr.ci === null || pr.ci === 'success' || pr.ci === 'neutral')
+
+/** A command's plain words, and whether they state facts of PRs, which change while it waits. */
+export interface Worded {
+  plain: RequestPlain
+  prs: boolean
+}
 
 /** The plain words of a command whose writes Seti named, with what GitHub says of their PRs. */
-async function described(writes: readonly Named[], lookup: Lookup): Promise<RequestPlain> {
+async function described(writes: readonly Named[], lookup: Lookup): Promise<Worded> {
   const urls = writes.flatMap((one) => prUrl(one) ?? [])
   const details = urls.length === 0 ? new Map<string, OpenPr | null>() : await lookup(urls)
-  const prOf = (one: Named) => details.get(prUrl(one) ?? '') ?? null
+  const prOf = (one: Named) => details.get(prUrl(one) ?? '')
   const actions: PlainAction[] = writes.map((one) => {
     const title = one.write.quoted ?? prOf(one)?.title ?? null
     const text = one.write.say({ repo: one.repo, branch: one.branch })
     return { text, title: title === null ? null : oneLine(title), quoted: one.write.quoted !== null }
   })
   const first = writes.find((one) => one.write.merges === true) ?? writes.find((one) => one.write.number !== null)
-  const pr = first === undefined ? null : prOf(first)
+  const pr = first === undefined ? undefined : prOf(first)
   const quick = writes.every((one) => !one.write.careful && (one.write.merges !== true || mergeReady(prOf(one))))
   const facts = { message: null, sends: false, others: 0, steps: null, accounted: true }
-  return { ...facts, actions, note: noteOf(pr), warn: pr?.ci === 'failure', quick }
+  return { plain: { ...facts, actions, note: noteOf(pr), warn: pr?.ci === 'failure', quick }, prs: urls.length > 0 }
 }
 
 /** What a headline adds to its PR facts: that other steps write too, in the warning tone. */
@@ -134,23 +152,23 @@ const UNSAID = 'Other steps also write to GitHub'
  * A headline for a line Seti cannot account for in full: the writes it names, the count of every
  * other step and the steps as written; never quick. Null when it names no write.
  */
-async function headlineNow(task: Task, line: string, ctx: PlainContext, lookup: Lookup): Promise<RequestPlain | null> {
+async function headlineNow(task: Task, line: string, ctx: PlainContext, lookup: Lookup): Promise<Worded | null> {
   const partial = partialCommand(line, ctx)
   const found = partial === null ? [] : await Promise.all(partial.writes.map(async (write) => named(task, write)))
   const all = found.filter((one): one is Named => one !== null)
   if (partial === null || all.length === 0) {
     return null
   }
-  const plain = await described(all, lookup)
+  const { plain, prs } = await described(all, lookup)
   const unsaid = partial.unsaid || all.length < found.length
   const note = [plain.note, unsaid ? UNSAID : null].filter((part) => part !== null).join('. ')
   const steps = partial.steps.map((step) => ({ ...step, write: step.write && all.length === found.length }))
   const others = partial.others + found.length - all.length
   const shown = { note: note === '' ? null : note, warn: plain.warn || unsaid, quick: false, accounted: false }
-  return { ...plain, ...shown, others, steps }
+  return { plain: { ...plain, ...shown, others, steps }, prs }
 }
 
-async function plainNow(task: Task, source: PrSource, lookup: Lookup): Promise<RequestPlain | null> {
+async function plainNow(task: Task, source: PrSource, lookup: Lookup): Promise<Worded | null> {
   const cwd = source.cwd === undefined ? task.cwd : source.cwd
   const ctx = contextOf(task, cwd)
   const writes = plainCommand(source.command, ctx)
@@ -163,7 +181,7 @@ async function plainNow(task: Task, source: PrSource, lookup: Lookup): Promise<R
 }
 
 /** The work's answer, or null when it fails or takes longer than `ms`. */
-const within = async (work: Promise<RequestPlain | null>, ms: number): Promise<RequestPlain | null> =>
+const within = async (work: Promise<Worded | null>, ms: number): Promise<Worded | null> =>
   Promise.race([work.catch(() => null), sleep(ms, null, { ref: false })])
 
 /**
@@ -173,7 +191,9 @@ const within = async (work: Promise<RequestPlain | null>, ms: number): Promise<R
  */
 export async function plainWords(taskId: string, source: PrSource | undefined): Promise<RequestPlain | null> {
   const task = source === undefined ? undefined : await tasks.get(taskId)
-  return task === undefined || source === undefined ? null : within(plainNow(task, source, held), FIRST_WAIT_MS)
+  const worded =
+    task === undefined || source === undefined ? null : await within(plainNow(task, source, held), FIRST_WAIT_MS)
+  return worded?.plain ?? null
 }
 
 /** Whether the line writes to a code host, as the push check reads it. */
@@ -182,25 +202,49 @@ export const writesUnsaid = (source: PrSource | undefined): boolean =>
 
 /**
  * Reads a shown request's plain words again once its PRs' titles and checks had time to arrive,
- * and tells its views when they changed.
+ * then every half minute while it waits and they state PR facts, so a merge takes Yes once its
+ * checks pass and loses it once they fail; tells its views each time the words change.
  */
 export async function refreshPlain(
   request: PermissionRequest,
   source: PrSource,
   show: (request: PermissionRequest) => Promise<void>,
 ): Promise<void> {
-  if (request.plain?.note !== null) {
-    return
-  }
   const task = await tasks.get(request.task_id)
-  if (task === undefined) {
-    return
-  }
-  const plain = await within(plainNow(task, source, asked), 2 * LATER_WAIT_MS)
-  if (plain !== null && JSON.stringify(plain) !== JSON.stringify(request.plain)) {
+  const read = async () => (task === undefined ? null : within(plainNow(task, source, asked), 2 * LATER_WAIT_MS))
+  await watchPlain(request.plain, read, async (plain) => {
+    if (plain === null) {
+      return (await permissionRequests.get(request.id))?.state === 'pending'
+    }
     const updated = await permissionRequests.setPlain(request.id, plain)
     if (updated !== undefined) {
       await show(updated)
     }
+    return updated !== undefined
+  })
+}
+
+/** How long a waiting request's PR facts stand before Seti reads them again. */
+const REREAD_MS = 30_000
+
+/**
+ * Reads the words and hands them to `keep` when they changed, null when not; `keep` says whether
+ * the request still waits. Reads again after `everyMs` while it waits and they state PR facts.
+ */
+export async function watchPlain(
+  shown: RequestPlain | null,
+  read: () => Promise<Worded | null>,
+  keep: (plain: RequestPlain | null) => Promise<boolean>,
+  everyMs: number = REREAD_MS,
+): Promise<void> {
+  const worded = await read()
+  if (worded === null) {
+    return
+  }
+  const changed = JSON.stringify(worded.plain) !== JSON.stringify(shown)
+  const waiting = await keep(changed ? worded.plain : null)
+  if (waiting && worded.prs) {
+    await sleep(everyMs, undefined, { ref: false })
+    await watchPlain(worded.plain, read, keep, everyMs)
   }
 }

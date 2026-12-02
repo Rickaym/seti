@@ -8,8 +8,10 @@ export const LEASE_TITLE = 'Fix lease renewal after TTL'
 export const LEASE_URL = 'https://github.com/acme/tool/pull/2136'
 export const MERGE = 'gh pr merge 2136 -R acme/tool --merge 2>&1 | tail -2; gh pr view 2136 -R acme/tool --json state'
 
-const rollup = (state: 'SUCCESS' | 'FAILURE') => ({
-  nodes: [{ commit: { oid: 'abc1234def', statusCheckRollup: { state, contexts: { nodes: [] } } } }],
+const rollup = (state: 'SUCCESS' | 'FAILURE' | null) => ({
+  nodes: [
+    { commit: { oid: 'abc1234def', statusCheckRollup: state === null ? null : { state, contexts: { nodes: [] } } } },
+  ],
 })
 
 export const MERGE_DESCRIPTION = 'Merge tool#2136 once its checks pass'
@@ -26,14 +28,18 @@ export const LIVE_MERGE = [
 ].join(' ')
 
 const RETRY_URL = 'https://github.com/acme/tool/pull/2140'
+/** An open PR in a repository that runs no checks. */
+const BARE_URL = 'https://github.com/acme/tool/pull/2150'
+export const BARE_TITLE = 'Bump the lease docs'
 export const RETRY_TITLE = 'Retry lease renewal on 503'
 
-/** GitHub as the fake gh answers it: the lease fix open with green CI, and the retry merged. */
+/** GitHub as the fake gh answers it: the lease fix green, the retry merged, the docs PR unchecked. */
 export function seedLeasePr(): void {
   setFakeGh('e2e', {
     [LEASE_URL]: { ...prNode(LEASE_URL, 'OPEN'), title: LEASE_TITLE, commits: rollup('SUCCESS') },
     [RETRY_URL]: { ...prNode(RETRY_URL, 'MERGED'), title: RETRY_TITLE, commits: rollup('SUCCESS') },
     [DASH_URL]: { ...prNode(DASH_URL, 'OPEN'), title: DASH_TITLE, commits: rollup('SUCCESS') },
+    [BARE_URL]: { ...prNode(BARE_URL, 'OPEN'), title: BARE_TITLE, commits: rollup(null) },
   })
 }
 
