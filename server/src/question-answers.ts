@@ -189,6 +189,9 @@ export async function answerQuestions(input: AnswerQuestionsInput): Promise<Answ
   refuseAgent("answer the user's questions")
   const by: QuestionAnswerer = fromEa() ? 'ea' : 'user'
   const byId = new Map((await questions.byIds(input.items.map((item) => item.id))).map((q) => [q.id, q]))
+  if (by === 'ea' && [...byId.values()].some((question) => question.server !== null)) {
+    throw new HttpError(403, "Only the user answers an MCP server's question, in Seti")
+  }
   const open = input.items.flatMap((item) => {
     const question = byId.get(item.id)
     return question?.status === 'open' ? [{ question, item }] : []

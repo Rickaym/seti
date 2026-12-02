@@ -28,6 +28,7 @@ export interface NewQuestion {
   multi: boolean
   options: QuestionOption[]
   secret?: QuestionSecret
+  server?: string
 }
 
 const TASK_LIMIT = 100
@@ -53,13 +54,13 @@ const toQuestion = (row: QuestionRecord): Question => ({
 const list = (rows: readonly QuestionRecord[]) => rows.map(toQuestion)
 
 const SELECT = sql`SELECT q.id, q.group_id, q.task_id, t.title AS task_title, q.subagent_id, q.tool_use_id,
-    q.position, q.header, q.prompt, q.kind, q.multi, q.options, q.secret, q.status, q.answer, q.answered_by,
+    q.position, q.header, q.prompt, q.kind, q.multi, q.options, q.secret, q.server, q.status, q.answer, q.answered_by,
     q.created_at, q.settled_at
   FROM question q JOIN task t ON t.id = q.task_id`
 
 const RETURNING = sql`RETURNING id, group_id, task_id,
     (SELECT title FROM task WHERE task.id = question.task_id) AS task_title, subagent_id, tool_use_id,
-    position, header, prompt, kind, multi, options, secret, status, answer, answered_by, created_at, settled_at`
+    position, header, prompt, kind, multi, options, secret, server, status, answer, answered_by, created_at, settled_at`
 
 export const questions = {
   /** Records the questions of one tool call, in order. */
@@ -69,10 +70,11 @@ export const questions = {
     for (const row of rows) {
       const [record] = await sql<QuestionRecord[]>`INSERT INTO question
         (id, group_id, task_id, subagent_id, tool_use_id, position, header, prompt, kind, multi, options,
-          secret, status, created_at)
+          secret, server, status, created_at)
         VALUES (${row.id}, ${row.group_id}, ${row.task_id}, ${row.subagent_id}, ${row.tool_use_id},
           ${row.position}, ${row.header}, ${row.prompt}, ${row.kind}, ${row.multi},
-          ${JSON.stringify(row.options)}, ${row.secret === undefined ? null : JSON.stringify(row.secret)}, 'open',
+          ${JSON.stringify(row.options)}, ${row.secret === undefined ? null : JSON.stringify(row.secret)},
+          ${row.server ?? null}, 'open',
           ${at})
         ${RETURNING}`
       if (record === undefined) {
@@ -133,10 +135,14 @@ export const questions = {
       await sql<QuestionRecord[]>`UPDATE question SET status = 'expired', settled_at = ${now()}
         WHERE group_id = ${groupId} AND status = 'open' ${RETURNING}`,
     ),
-  /** Expires every open secret question but those of groups a call still waits on; returns them. */
-  expireSecrets: async (waited: readonly string[]): Promise<Question[]> =>
+  /**
+   * Expires every open question that cannot outlive its call, a secret's or an MCP server's, but
+   * those of groups a call still waits on; returns them.
+   */
+  expireCallBound: async (waited: readonly string[]): Promise<Question[]> =>
     list(
       await sql<QuestionRecord[]>`UPDATE question SET status = 'expired', settled_at = ${now()}
-        WHERE status = 'open' AND kind = 'secret' AND group_id <> ALL(${waited}::text[]) ${RETURNING}`,
+        WHERE status = 'open' AND (kind = 'secret' OR server IS NOT NULL)
+          AND group_id <> ALL(${waited}::text[]) ${RETURNING}`,
     ),
 }
