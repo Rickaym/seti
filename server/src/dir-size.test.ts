@@ -31,9 +31,10 @@ describe('folder sizes', () => {
 
     const walked = await walkSize(dir)
 
-    expect(walked.size).toEqual({ bytes: 1160, files: 4, capped: false })
-    expect(walked.children.get('src')).toEqual({ bytes: 150, files: 2, capped: false })
-    expect(walked.children.get('node_modules')).toEqual({ bytes: 1000, files: 1, capped: false })
+    expect(walked.size).toMatchObject({ bytes: 1160, files: 4, capped: false })
+    expect(typeof walked.size.measured_at).toBe('string')
+    expect(walked.children.get('src')).toMatchObject({ bytes: 150, files: 2, capped: false })
+    expect(walked.children.get('node_modules')).toMatchObject({ bytes: 1000, files: 1, capped: false })
     expect(walked.children.has('link')).toBe(false)
   })
 
@@ -51,7 +52,7 @@ describe('folder sizes', () => {
     expect(byTime.size.capped).toBe(true)
     expect([...byTime.children.values()].every((size) => size.capped)).toBe(true)
 
-    expect((await walkSize(dir)).size).toEqual({ bytes: 200, files: 20, capped: false })
+    expect((await walkSize(dir)).size).toMatchObject({ bytes: 200, files: 20, capped: false })
   })
 
   it('keeps the sizes of the folders a walk passed through', async () => {
@@ -61,16 +62,23 @@ describe('folder sizes', () => {
     await settled()
   })
 
-  it('sums sizes, "about" when one is capped or unknown', () => {
-    expect(sumSizes([])).toEqual({ bytes: 0, files: 0, capped: false })
+  it('sums sizes, a floor when one is capped or unknown, measured when the oldest walk ended', () => {
+    const early = '2026-12-01T10:00:00.000Z'
+    const late = '2026-12-02T10:00:00.000Z'
+    expect(sumSizes([])).toEqual({ bytes: 0, files: 0, capped: false, measured_at: null })
     expect(sumSizes([null])).toBeNull()
-    expect(sumSizes([{ bytes: 5, files: 1, capped: false }, null])).toEqual({ bytes: 5, files: 1, capped: true })
+    expect(sumSizes([{ bytes: 5, files: 1, capped: false, measured_at: late }, null])).toEqual({
+      bytes: 5,
+      files: 1,
+      capped: true,
+      measured_at: late,
+    })
     expect(
       sumSizes([
-        { bytes: 5, files: 1, capped: false },
-        { bytes: 2, files: 2, capped: false },
+        { bytes: 5, files: 1, capped: false, measured_at: late },
+        { bytes: 2, files: 2, capped: false, measured_at: early },
       ]),
-    ).toEqual({ bytes: 7, files: 3, capped: false })
+    ).toEqual({ bytes: 7, files: 3, capped: false, measured_at: early })
   })
 })
 

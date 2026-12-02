@@ -1,7 +1,6 @@
-import fs from 'node:fs'
-import type { AgentStorage, AgentStorageState, DiskSpace, FolderSize, StorageOverview, Task } from '@seti/shared'
-import { SCRATCH_ROOT, SETI_HOME } from './config.js'
+import type { AgentStorage, AgentStorageState, FolderSize, StorageOverview, Task } from '@seti/shared'
 import { tasks } from './db.js'
+import { checkDisks, diskHealth } from './disk-watch.js'
 import { isRunning } from './runner.js'
 import { BackgroundMemo, bySize, cachedSize, measuring } from './size-cache.js'
 import { planClean } from './storage-clean.js'
@@ -29,16 +28,20 @@ export function forgetStorage(taskId: string): void {
   plans.forget(taskId)
 }
 
-/** The sum of sizes, "about" when any was capped or is not measured yet; null when none is. */
+/** The sum of sizes, a floor when any was capped or is not measured yet; null when none is. */
 export function sumSizes(sizes: readonly (FolderSize | null)[]): FolderSize | null {
   const known = sizes.filter((size) => size !== null)
   if (known.length === 0 && sizes.length > 0) {
     return null
   }
+  const stamps = known
+    .flatMap((size) => (size.measured_at === null ? [] : [size.measured_at]))
+    .sort((a, b) => a.localeCompare(b))
   return {
     bytes: known.reduce((sum, size) => sum + size.bytes, 0),
     files: known.reduce((sum, size) => sum + size.files, 0),
     capped: known.length < sizes.length || known.some((size) => size.capped),
+    measured_at: stamps[0] ?? null,
   }
 }
 
@@ -69,16 +72,6 @@ async function agentStorage(task: Task, worktreeDirs: readonly string[]): Promis
   }
 }
 
-async function diskSpace(): Promise<DiskSpace | null> {
-  const where = fs.existsSync(SCRATCH_ROOT) ? SCRATCH_ROOT : SETI_HOME
-  try {
-    const stats = await fs.promises.statfs(where)
-    return { path: where, total_bytes: stats.blocks * stats.bsize, free_bytes: stats.bavail * stats.bsize }
-  } catch {
-    return null
-  }
-}
-
 /** Every agent's folders with sizes, the orphans and the disk, from what is measured so far. */
 export async function storageOverview(): Promise<StorageOverview> {
   const worktrees = await taskLocation.worktreeDirsByTask()
@@ -98,7 +91,7 @@ export async function storageOverview(): Promise<StorageOverview> {
     counted.set(orphan.path, orphan.size?.bytes ?? 0)
   }
   return {
-    disk: await diskSpace(),
+    health: diskHealth().checked_at === null ? await checkDisks() : diskHealth(),
     total_bytes: [...counted.values()].reduce((sum, bytes) => sum + bytes, 0),
     rebuildable_bytes: agents.reduce((sum, agent) => sum + (agent.rebuildable_bytes ?? 0), 0),
     agents,

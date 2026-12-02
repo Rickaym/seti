@@ -270,6 +270,7 @@ export const AUDIT_KINDS = [
   'system.channel_polled',
   'system.backup_created',
   'system.backup_failed',
+  'system.disk_level_changed',
   'system.auto_archive_changed',
   'system.repeat_guard_changed',
   'system.orphans_removed',

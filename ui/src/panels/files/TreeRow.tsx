@@ -10,12 +10,12 @@ const INDENT_LEVELS = 8
 
 const plural = (count: number, word: string) => `${String(count)} ${word}${count === 1 ? '' : 's'}`
 
-/** A size as the row shows it: "about" when the walk stopped early, "..." until one finished. */
+/** A size as the row shows it: "at least" until the walk ends, "measuring" before one ran. */
 function sizeText(size: FolderSize | null): string {
   if (size === null) {
     return 'measuring'
   }
-  return `${size.capped ? 'about ' : ''}${bytesLabel(size.bytes)}`
+  return `${size.capped ? 'at least ' : ''}${bytesLabel(size.bytes)}`
 }
 
 function sizeDetail(size: FolderSize | null, folder: boolean): string | undefined {

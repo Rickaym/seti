@@ -24,6 +24,7 @@ import {
 } from './schema-cost.js'
 import { CPU_CAPS } from './schema-cpu.js'
 import { ANDROID_OVERRIDE, DEVICE_SHOW_NAMES, DEVICES, dropOfficialAndroidRow } from './schema-devices.js'
+import { DISK_WATCH } from './schema-disk.js'
 import { DREAM_NIGHTS, DREAM_PROMPT_VERSION, DREAM_PROPOSALS, DREAM_RUNS, DREAM_TIDIES } from './schema-dreams.js'
 import {
   ATTENTION_TIERS,
@@ -308,4 +309,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 165, name: 'whatsapp_names', sql: WHATSAPP_NAMES },
   { version: 166, name: 'channel_thread_service', sql: CHANNEL_THREAD_SERVICE },
   { version: 167, name: 'thread_readers', sql: THREAD_READERS },
+  { version: 169, name: 'disk_watch', sql: DISK_WATCH },
 ]

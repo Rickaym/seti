@@ -4,6 +4,7 @@ import { useConnection, WAITING, type Connection } from '@/components/status-bar
 import {
   apiTone,
   channelsTone,
+  diskTone,
   mcpTone,
   resourcesTone,
   RowContext,
@@ -22,13 +23,15 @@ function useHealthTones(connection: Connection): StatusTone[] {
   const resources = useResourceSummary().data
   const mcp = useCapabilitySummary().data
   const channels = useChannelsSummary().data
-  const sandbox = useSystem().data?.sandbox
+  const system = useSystem().data
+  const sandbox = system?.sandbox
   return [
     resources ? resourcesTone(resources) : 'default',
     mcp ? mcpTone(mcp) : 'default',
     channels ? channelsTone(channels) : 'default',
     apiTone(connection),
     sandbox ? sandboxTone(sandbox.enabled) : 'default',
+    system ? diskTone(system.disk.level) : 'default',
   ]
 }
 
@@ -67,7 +70,9 @@ export function HealthItem({ children }: { children: ReactNode }) {
         <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto">
           <div className="border-b border-border px-4 py-3 pr-12">
             <SheetTitle>Health</SheetTitle>
-            <SheetDescription>Resources, MCP servers, the Seti server, sandbox and permissions.</SheetDescription>
+            <SheetDescription>
+              Resources, disk space, MCP servers, the Seti server, sandbox and permissions.
+            </SheetDescription>
           </div>
           <RowContext
             value={{

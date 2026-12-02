@@ -4,6 +4,7 @@ import { EaItem } from '@/components/ea/EaItem'
 import { AccountItem } from '@/components/status-bar/AccountItem'
 import { ApiStatusItem } from '@/components/status-bar/ApiStatusItem'
 import { ChannelsItem } from '@/components/status-bar/ChannelsItem'
+import { DiskItem } from '@/components/status-bar/DiskItem'
 import { McpItem } from '@/components/status-bar/McpItem'
 import { NeedsYouItem } from '@/components/status-bar/NeedsYouItem'
 import { PermissionModeItem } from '@/components/status-bar/PermissionModeItem'
@@ -31,6 +32,7 @@ for (const item of [
   { key: 'needs-you', name: 'Agents that need you', slot: 'work', view: NeedsYouItem },
   { key: 'account', name: 'Account', slot: 'account', view: AccountItem },
   { key: 'resources', name: 'Resources', slot: 'health', view: ResourcesItem },
+  { key: 'disk', name: 'Disk', slot: 'health', view: DiskItem },
   { key: 'mcp', name: 'MCP servers', slot: 'health', view: McpItem },
   { key: 'channels', name: 'Channels', slot: 'health', view: ChannelsItem },
   { key: 'api', name: 'API status', slot: 'health', view: ApiStatusItem },

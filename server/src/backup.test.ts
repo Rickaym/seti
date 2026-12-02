@@ -10,6 +10,7 @@ import {
   readBackupPrivateKey,
   readBackupPublicKey,
   restoreDump,
+  rotate,
   writeBackupKeyPair,
 } from './backup.js'
 import { sql } from './db.js'
@@ -137,6 +138,28 @@ describe('encrypted backups', () => {
     const other = path.join(root, 'other.key')
     fs.writeFileSync(other, 'SOMETHING_ELSE=1\n')
     expect(() => readBackupPrivateKey(other)).toThrow(/no SETI_BACKUP_PRIVATE_KEY line/)
+  })
+})
+
+describe('rotation', () => {
+  it('removes a dump a stop cut short once it is stale, never one being written', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-rotate-'))
+    const names = ['01', '02', '03'].map((day) => `seti-202609${day}T030000Z.pgdump.enc`)
+    for (const name of names) {
+      fs.writeFileSync(path.join(dir, name), 'dump')
+    }
+    const now = Date.parse('2026-09-03T12:00:00.000Z')
+    const stale = path.join(dir, '.seti-20260902T030000Z.pgdump.enc.partial')
+    const writing = path.join(dir, '.seti-20260903T115500Z.pgdump.enc.partial')
+    fs.writeFileSync(stale, 'cut short')
+    fs.writeFileSync(writing, 'in progress')
+    fs.utimesSync(stale, new Date('2026-09-02T03:10:00.000Z'), new Date('2026-09-02T03:10:00.000Z'))
+    fs.utimesSync(writing, new Date(now - 60_000), new Date(now - 60_000))
+
+    expect(rotate(dir, 2, now)).toEqual([names[0], path.basename(stale)])
+    const sorted = (list: (string | undefined)[]) => list.map(String).sort((a, b) => a.localeCompare(b))
+    expect(sorted(fs.readdirSync(dir))).toEqual(sorted([path.basename(writing), names[1], names[2]]))
+    fs.rmSync(dir, { recursive: true, force: true })
   })
 })
 
