@@ -32,19 +32,12 @@ export function reachOnly(): readonly string[] | null {
   return source?.via === 'agent' && source.scope !== 'full' ? source.reach : null
 }
 
-export const OUTSIDE_WORKERS =
-  'At Seti control Workers your seti tools act only on you and the workers you started; the user can give you Full'
+export const OUTSIDE_REACH =
+  'At Seti control Self your seti tools act only on you and the workers you started; the user can give you ' +
+  'Full in your access'
 
-/** The refusal of a reach past the calling agent, and at Workers past the workers it started. */
-export function outsideSelf(): HttpError {
-  const source = currentRequestSource()
-  return source?.via === 'agent' && source.scope === 'workers'
-    ? new HttpError(403, OUTSIDE_WORKERS)
-    : new HttpError(
-        403,
-        'At Seti control Self your seti tools act only on you; the user can give you Full in your access',
-      )
-}
+/** The refusal of a reach past the calling agent and the workers it started. */
+export const outsideSelf = (): HttpError => new HttpError(403, OUTSIDE_REACH)
 
 /** Below Seti control Full an agent's seti tools reach no agent but itself and checked workers. */
 export function refuseOtherAgent(taskId: string): void {

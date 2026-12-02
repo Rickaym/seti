@@ -73,7 +73,7 @@ async function settled(client: Api, leadId: string): Promise<number> {
 }
 
 /**
- * A lead at Seti control Workers starts a worker on the other side with a tiny task, waits for
+ * A lead at Seti control Self starts a worker on the other side with a tiny task, waits for
  * it in the call, waits on its next turn with await_agent, messages it and archives it.
  */
 async function leadAndWorker(client: Api, lead: Side, worker: Side, started: string[]): Promise<void> {
@@ -81,7 +81,7 @@ async function leadAndWorker(client: Api, lead: Side, worker: Side, started: str
   const brief = `Create a file named proof.txt in your folder holding the word ${made}, then reply with the single word ${made}.`
   const created = await client.send<Task>('POST', '/api/tasks', {
     title: `Proof lead ${lead.runtime}`,
-    seti_control: 'workers',
+    seti_control: 'self',
     runtime: lead.runtime,
     model: lead.model,
     prompt:

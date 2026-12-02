@@ -67,7 +67,8 @@ function onCaller(entry: SetiTool, key: string): SetiTool {
   }
 }
 
-const SELF_LEVEL: readonly SetiTool[] = [
+/** Self's tools that act on the caller alone: all a worker gets at Self, besides its message. */
+const ON_ITSELF: readonly SetiTool[] = [
   ...EVERY_AGENT,
   ...REQUEST_TOOLS,
   ...OPINION_TOOLS,
@@ -76,13 +77,16 @@ const SELF_LEVEL: readonly SetiTool[] = [
   ...READS_SETI.map(named),
 ]
 
-/** Self's tools with its reads open to the caller's workers, and the tools that run workers. */
-const WORKERS_LEVEL: readonly SetiTool[] = [
-  ...SELF_LEVEL.filter((entry) => ON_SELF_OR_WORKER[entry.name] === undefined),
+/** Self for an agent no agent started: its own tools, its reads open to its workers, and theirs. */
+const SELF_LEVEL: readonly SetiTool[] = [
+  ...ON_ITSELF.filter((entry) => ON_SELF_OR_WORKER[entry.name] === undefined),
   ...WORKER_READS,
   ...WORKER_TOOLS,
   MESSAGE_WORKER,
 ]
+
+/** A worker at Self: its own tools and a message to its lead, never the tools that start agents. */
+const WORKER_AT_SELF: readonly SetiTool[] = [...ON_ITSELF, MESSAGE_WORKER]
 
 const FULL_LEVEL: readonly SetiTool[] = [
   ...EVERY_AGENT,
@@ -92,22 +96,21 @@ const FULL_LEVEL: readonly SetiTool[] = [
   ...SETI_TOOLS,
 ]
 
-/** The seti tools an agent gets at each Seti control level, with those of the mods that are on. */
-export function toolsFor(level: SetiControlLevel): readonly SetiTool[] {
-  switch (level) {
+/**
+ * One agent's seti tools by its Seti control level, with those of the mods that are on. At Self
+ * an agent no agent started gets the worker tools; a worker gets a message to its lead instead.
+ */
+export function toolsForAgent(task: Pick<Task, 'seti_control' | 'delegated_by'>): readonly SetiTool[] {
+  switch (task.seti_control) {
     case 'off':
       return EVERY_AGENT
     case 'self':
-      return [...SELF_LEVEL, ...modActionTools(level)]
-    case 'workers':
-      return [...WORKERS_LEVEL, ...modActionTools(level)]
+      return [...(task.delegated_by === null ? SELF_LEVEL : WORKER_AT_SELF), ...modActionTools('self')]
     case 'full':
-      return [...FULL_LEVEL, ...modActionTools(level)]
+      return [...FULL_LEVEL, ...modActionTools('full')]
   }
 }
 
-/** One agent's tools: its level's, and at Self a worker's message to the agent that started it. */
-export function toolsForAgent(task: Pick<Task, 'seti_control' | 'delegated_by'>): readonly SetiTool[] {
-  const tools = toolsFor(task.seti_control)
-  return task.seti_control === 'self' && task.delegated_by !== null ? [...tools, MESSAGE_WORKER] : tools
-}
+/** The seti tools of an agent at this level that no agent started. */
+export const toolsFor = (level: SetiControlLevel): readonly SetiTool[] =>
+  toolsForAgent({ seti_control: level, delegated_by: null })

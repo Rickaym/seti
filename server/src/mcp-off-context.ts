@@ -54,7 +54,6 @@ export function toolHint(tools: readonly string[]): string | null {
 const HOW: Record<SetiControlLevel, string> = {
   off: 'The user can turn one on in your access.',
   self: 'Ask for one by this exact name with request_change, kind mcp_server.',
-  workers: 'Ask for one by this exact name with request_change, kind mcp_server.',
   full: 'Ask for one by this exact name with request_change, kind mcp_server.',
 }
 

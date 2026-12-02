@@ -59,7 +59,7 @@ export function proofSuite(split: boolean): void {
       expect(told, 'the model hears of the denial').toContain('rejected by user')
       expect(told).toContain(task.title)
       expect(told, 'a Seti tool above the level is refused').toContain(
-        'list_tasks reaches past you, and your Seti control is Self',
+        'read_team_chat reaches past you and your workers, and your Seti control is Self',
       )
     }, 120_000)
 

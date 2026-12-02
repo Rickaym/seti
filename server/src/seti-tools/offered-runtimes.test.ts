@@ -66,10 +66,11 @@ describe('what an agent reads about runtimes', () => {
     expect(answer.runtimes.find((offer) => offer.runtime === 'claude')?.models).toEqual(['opus'])
   })
 
-  it('tells an agent at Self that starting agents comes with Workers or Full, set by the user', async () => {
+  it('tells an agent at Self it may start workers on any offered model when a task splits well', async () => {
     const task = await selfAgent()
-    expect(await setiToolsContext(task.id)).toContain(
-      'Starting other agents, on any runtime and model Seti offers, comes with Seti control Workers or Full',
-    )
+    const context = await setiToolsContext(task.id)
+    expect(context).toContain('You may start workers, on any runtime and model Seti offers, when a task splits')
+    expect(context).toContain('you manage only the workers you started')
+    expect(context).not.toMatch(/claude|codex|gemini|opus|haiku|sonnet/i)
   })
 })

@@ -2,8 +2,9 @@ import { openAgentSettings } from './support/agent-settings.js'
 import { seedDelegates } from './support/delegates.js'
 import { expect, test, toasts, unique } from './support/fixtures.js'
 
-test("a lead's settings list its workers with Archive", async ({ page }) => {
+test("a lead's settings list its workers with Archive, whatever its Seti control", async ({ page, request }) => {
   const ids = await seedDelegates(unique('Lead with workers'), unique('Worker docs'), unique('Not a worker'))
+  expect((await request.patch(`/api/tasks/${ids.lead}`, { data: { seti_control: 'off' } })).ok()).toBe(true)
   await page.goto(`/#agents/${ids.lead}`)
   const team = await openAgentSettings(page, 'Team')
   const workers = team.getByRole('list', { name: 'Workers' })

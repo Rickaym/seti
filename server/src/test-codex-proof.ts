@@ -58,7 +58,7 @@ function firstTurn(task: Task, binary: string): Step[] {
     { call: { tool: 'add', args: { path: 'notes.txt', line: 'from codex' } } },
     { call: { tool: 'seti.ask_question', args: { questions: [COLOUR] } } },
     { call: { tool: 'seti.get_task', args: { task: task.id } } },
-    { call: { tool: 'seti.list_tasks', args: {} } },
+    { call: { tool: 'seti.read_team_chat', args: {} } },
     { call: { tool: 'sh', args: { cmd: 'rm keep.txt' } } },
     { call: { tool: 'sh', args: { cmd: `{ ${locked}; } > locked.txt 2>/dev/null` } } },
     { say: 'done' },
@@ -67,12 +67,12 @@ function firstTurn(task: Task, binary: string): Step[] {
 
 /**
  * Answers what the agent asks as a user would: allows every call but an `rm`, picks Blue.
- * Before it allows `list_tasks`, the user lowers the agent's Seti control to Self, which that
+ * Before it allows `read_team_chat`, the user lowers the agent's Seti control to Self, which that
  * tool exceeds.
  */
 async function answerWaits(task: Task): Promise<void> {
   for (const request of await permissionRequests.pending(task.id)) {
-    if (request.tool_name.includes('list_tasks')) {
+    if (request.tool_name.includes('read_team_chat')) {
       await sql`UPDATE task SET seti_level = 'self' WHERE id = ${task.id}`
     }
     const decision = request.summary.startsWith('rm ') ? 'deny' : 'allow'

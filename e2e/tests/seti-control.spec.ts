@@ -41,7 +41,7 @@ test('Seti control is Self by default; set to Full, the agent lists agents and m
   const seti = page.getByRole('list', { name: 'Access' }).getByRole('listitem').filter({ hasText: 'Seti' })
   await expect(seti).toContainText('Seti Self')
 
-  await send(request, caller.id, setiPrompt('list_tasks'))
+  await send(request, caller.id, setiPrompt('read_team_chat'))
   await expect(transcript(page)).toContainText(NO_SETI_TOOLS)
   await send(request, caller.id, setiPrompt('set_agent_color', { color: 'teal' }))
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${caller.id}`)).color).toBe('#3baca6')
@@ -50,7 +50,10 @@ test('Seti control is Self by default; set to Full, the agent lists agents and m
   const access = page.getByRole('dialog', { name: /^Access of / })
   const levels = access.getByRole('region', { name: 'Seti control' }).getByRole('group', { name: 'Seti control level' })
   await expect(levels.getByRole('button', { name: 'Self' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(levels.getByRole('button')).toHaveText(['Off', 'Self', 'Workers', 'Full'])
+  await expect(levels.getByRole('button')).toHaveText(['Off', 'Self', 'Full'])
+  await expect(access.getByRole('region', { name: 'Seti control' })).toContainText(
+    'Acts on itself and on workers it starts',
+  )
   await page.screenshot({ path: test.info().outputPath('seti-control-levels.png') })
   await levels.getByRole('button', { name: 'Full' }).click()
   await expect(toasts(page).filter({ hasText: 'Applies from the next turn' })).toBeVisible()
