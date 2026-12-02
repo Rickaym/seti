@@ -2,7 +2,7 @@ import { LoaderCircle } from 'lucide-react'
 import { useNow } from '@/hooks/useNow'
 import { elapsedLabel } from '@/lib/time'
 
-/** The compaction Claude Code is running, which sends nothing else until it finishes. */
+/** The compaction the agent's runtime is running, which sends nothing else until it finishes. */
 export function CompactingNote({ since }: { since: string }) {
   const now = useNow(true)
   return (
@@ -14,7 +14,7 @@ export function CompactingNote({ since }: { since: string }) {
       <LoaderCircle className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
       <span className="font-semibold text-foreground">Compacting the conversation</span>
       <span className="tabular-nums">{elapsedLabel(now - Date.parse(since))}</span>
-      <span>Claude Code is summarising earlier messages, which can take a few minutes.</span>
+      <span>The agent is summarising earlier messages, which can take a few minutes.</span>
     </div>
   )
 }

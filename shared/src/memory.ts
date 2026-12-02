@@ -110,9 +110,9 @@ const SCOPE_OWNERS: Record<MemoryReport['kind'], string> = {
 }
 
 const SCOPE_ROOTS: Record<MemoryReport['kind'], string> = {
-  agent: 'Claude Code',
-  side_chat: 'Claude Code',
-  dream: 'Claude Code',
+  agent: 'The agent',
+  side_chat: 'The side chat',
+  dream: 'The dream',
   shell: 'The shell command',
   terminal: 'The terminal shell',
 }
