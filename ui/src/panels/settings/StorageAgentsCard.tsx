@@ -39,7 +39,7 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
           <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate text-sm">{agent.title}</span>
         </a>
-        <div className="truncate text-2xs text-muted-foreground">
+        <div className="text-2xs text-muted-foreground">
           {STATE_WORDS[agent.state]}, active {relativeTime(agent.last_activity)}, {rebuildableWords(agent)}
           {clonesWords(agent)}
         </div>
