@@ -30,6 +30,7 @@ test('on a phone the brief fits, a tap opens the agent, and Close drops it', asy
 
   await brief.getByRole('button').filter({ hasText: doneTitle }).tap()
   await expect(page).toHaveURL(new RegExp(`#agents/${done}$`))
+  await expect(page.getByRole('dialog', { name: 'Notifications' }), 'the sheet closes on the way').toBeHidden()
   await showNotices(page)
   await toast.getByRole('button', { name: 'Dismiss' }).tap()
   await expect(brief).toBeHidden()
