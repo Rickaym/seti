@@ -168,7 +168,7 @@ const toolCallOf = (prompt: string) =>
   }
 const TOOL_CALL_DONE = 'Made the call.'
 
-/** Asks Seti for the call the prompt names; on a yes, answers that it was made. */
+/** Asks Seti for the call the prompt names; on a yes, answers that it ran and with what input. */
 async function askToCall(
   canUseTool: CanUseTool | undefined,
   toolUseId: string,
@@ -181,7 +181,7 @@ async function askToCall(
     requestId: `req_${toolUseId}`,
   })
   if (answer?.behavior === 'allow') {
-    return { result: 'ok', reply: TOOL_CALL_DONE }
+    return { result: `ran with ${JSON.stringify(answer.updatedInput ?? input)}`, reply: TOOL_CALL_DONE }
   }
   return { result: answer?.message ?? 'denied', reply: 'Did not make the call.' }
 }

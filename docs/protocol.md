@@ -1074,6 +1074,18 @@ interrupted only for that.
   shell; any unknown name. Every outward call MUST be audited and counted on the agent.
 - GRD-12: Only a tool-server call's input MAY be edited (GRD-8); a shell command never is, so no
   edit passes the shell guard.
+- GRD-13: Where Seti words a send and the call MAY be edited (GRD-8), its quoted message MUST be
+  editable where it stands, on the card and on a notification that offers Send: the text the call
+  sends (Slack's markup as written), with "Edited" and Reset once changed, Enter adding a line and
+  Ctrl or Cmd+Enter sending. The answer carries only the new text; the server puts it in the one
+  argument that holds the message (a Slack `message` or upload `initial_comment`, a WhatsApp
+  `message` or `caption`) and takes every other argument from the call as asked. An allow MUST
+  refuse an empty message or one over the destination's length, and MUST word the edited call
+  again: an edit that turns a quick send careful (such as an added @here) is refused unless the
+  answer came from the card, which shows that state. The audit adds each edited field's length
+  before and after, never its text. It applies the edit in one step wherever Seti decides the call
+  on the input it runs (Claude Code's permission answer, or the host relay for any runtime, whose
+  result then carries the GRD-8 note); a call a runtime runs as it asked offers no edit.
 
 ### 7.6 Change requests
 

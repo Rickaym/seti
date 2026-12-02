@@ -1,8 +1,9 @@
 import type { ToolCall } from '@seti/shared'
 import type { RelayedServer } from './tool-relay.js'
 
-/** Seti's verdict on one call: run it, with the user's edits if any, or refuse it with a reason. */
-type RelayVerdict = { allow: true; input?: Record<string, unknown> } | { allow: false; message: string }
+/** Seti's verdict on one call: run it, with the user's edits and a note of them, or refuse it. */
+type RelayVerdict =
+  { allow: true; input?: Record<string, unknown>; context?: string } | { allow: false; message: string }
 
 /** Seti's decision on one call, until the signal aborts because the call was cancelled. */
 export type RelayDecide = (call: ToolCall, signal: AbortSignal) => Promise<RelayVerdict>
@@ -18,6 +19,15 @@ const relayedCall = (server: string, tool: string, args: Record<string, unknown>
 
 /** A tool result that refuses the call with Seti's reason, which the agent reads. */
 export const refusal = (message: string) => ({ content: [{ type: 'text', text: message }], isError: true })
+
+/** The call's result with Seti's note of the user's edits after it, where it has content. */
+function withContext(result: unknown, context: string | undefined): unknown {
+  if (context === undefined || typeof result !== 'object' || result === null || !('content' in result)) {
+    return result
+  }
+  const content: unknown[] = Array.isArray(result.content) ? (result.content as unknown[]) : []
+  return { ...result, content: [...content, { type: 'text', text: context }] }
+}
 
 /**
  * The servers with Seti's decision taken in the relay, on the exact arguments each call runs
@@ -42,7 +52,10 @@ export function gatedServers(
       if (signal.aborted) {
         return refusal('The call was cancelled before Seti decided it.')
       }
-      return verdict.allow ? server.call(tool, verdict.input ?? args, signal) : refusal(verdict.message)
+      if (!verdict.allow) {
+        return refusal(verdict.message)
+      }
+      return withContext(await server.call(tool, verdict.input ?? args, signal), verdict.context)
     },
   }))
 }

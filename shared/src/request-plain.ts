@@ -17,6 +17,16 @@ export interface PlainScriptStep {
   write: boolean
 }
 
+/** The argument holding a send's message, which the user may edit where the request quotes it. */
+export interface MessageEdit {
+  /** The argument's name in the call, such as `message` or `initial_comment`. */
+  field: string
+  /** The most characters the destination takes in one message. */
+  max: number
+  /** Whether a mention such as @here in the text notifies everyone, which asks for a careful read. */
+  broadcasts: boolean
+}
+
 /**
  * A request's command in plain words, decided by Seti from the parsed command and present only
  * when that command is wholly accounted for; the command as written stays one tap away.
@@ -34,6 +44,8 @@ export interface RequestPlain {
   message: string | null
   /** Whether allowing it sends something to people, so Allow reads Send. */
   sends: boolean
+  /** The message argument the user may edit in place; null when the call has none. */
+  edit: MessageEdit | null
   /** How many steps of the line the actions leave out; 0 when they account for all of it. */
   others: number
   /** Every step of a line Seti cannot account for in full, as written; null otherwise. */
@@ -41,6 +53,12 @@ export interface RequestPlain {
   /** Whether the words state the whole call; a headline or the generic form does not. */
   accounted: boolean
 }
+
+const messageEditSchema = z.object({
+  field: z.string(),
+  max: z.number().int().positive(),
+  broadcasts: orDefault('broadcasts', z.boolean(), false),
+}) satisfies ResponseSchema<MessageEdit>
 
 const plainStepSchema = z.object({
   text: z.string(),
@@ -60,6 +78,7 @@ export const requestPlainSchema = z.object({
   quick: orDefault('quick', z.boolean(), false),
   message: orDefault('message', z.string().nullable(), null),
   sends: orDefault('sends', z.boolean(), false),
+  edit: orDefault('edit', messageEditSchema.nullable(), null),
   others: orDefault('others', z.number().int().nonnegative(), 0),
   steps: orDefault('steps', z.array(plainStepSchema).nullable(), null),
   accounted: orDefault('accounted', z.boolean(), true),
@@ -100,3 +119,13 @@ export function answerWords(plain: RequestPlain | null) {
   }
   return { allow: plain.sends ? 'Send' : 'Yes', deny: 'No' }
 }
+
+/** Slack's broadcast markup, a user group mention, and the plain words Slack turns into them. */
+const BROADCASTS = [
+  /<!(?:here|channel|everyone)(?:\|[^>]*)?>/i,
+  /<!subteam\^[A-Z0-9]+(?:\|[^>]*)?>/,
+  /(?<![\w@])@(?:here|channel|everyone)\b/i,
+]
+
+/** Whether a Slack message notifies everyone in its channel or a whole user group. */
+export const notifiesEveryone = (text: string) => BROADCASTS.some((pattern) => pattern.test(text))
