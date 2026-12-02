@@ -2,7 +2,7 @@ import { eaLanguageName, type EaSettings, type EaSettingsInput } from '@seti/sha
 import { audit } from './audit.js'
 import { refuseDelegates } from './ea-guard.js'
 import { DIRECT, type SettingsWrite } from './settings-write.js'
-import { eaSettings } from './store/ea.js'
+import { eaSettings, type EaSwitch } from './store/ea.js'
 
 /** The change a person cares about: the language, else the form of address, else the wake word. */
 function settingsSummary(before: EaSettings, saved: EaSettings): string {
@@ -51,17 +51,22 @@ export async function saveEaSettings(input: EaSettingsInput, write: SettingsWrit
   return saved
 }
 
-/** Turns inbox relays on or off; the EA, agents and mods are refused, so only the user does. */
-export async function setInboxRelays(on: boolean): Promise<EaSettings> {
-  refuseDelegates('turn inbox relays on or off')
+const SWITCHES: Record<EaSwitch, { label: string; refused: string }> = {
+  inbox_relays: { label: 'Inbox relays', refused: 'turn inbox relays on or off' },
+  pass_tasks_on: { label: 'Pass tasks on', refused: 'change whether the EA passes tasks on' },
+}
+
+/** Turns one EA switch on or off; the EA, agents and mods are refused, so only the user does. */
+export async function setEaSwitch(name: EaSwitch, on: boolean): Promise<EaSettings> {
+  refuseDelegates(SWITCHES[name].refused)
   const before = await eaSettings.get()
-  const saved = await eaSettings.setInboxRelays(on)
-  if (before.inbox_relays !== on) {
+  const saved = await eaSettings.setSwitch(name, on)
+  if (before[name] !== on) {
     await audit.record({
       actor: 'user',
-      kind: 'ea.inbox_relays',
+      kind: `ea.${name}`,
       subject_type: 'ea',
-      summary: `Inbox relays ${on ? 'on' : 'off'}`,
+      summary: `${SWITCHES[name].label} ${on ? 'on' : 'off'}`,
       detail: { on },
     })
   }

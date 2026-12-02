@@ -12,6 +12,9 @@ import { markReply, type AppendBatch } from './ea-replies.js'
 
 export type HistoryRecord = Omit<EaHistoryEntry, 'message'> & { message: string }
 
+/** The EA settings only the user turns on or off, each audited. */
+export type EaSwitch = 'inbox_relays' | 'pass_tasks_on'
+
 type SettingsRecord = Omit<EaSettings, 'wake_enabled'> & { wake_enabled: number }
 
 export const toEntry = (r: HistoryRecord): EaHistoryEntry => ({
@@ -107,11 +110,11 @@ export const eaHistory = {
 export const eaSettings = {
   get: async (db: Db = sql): Promise<EaSettings> => {
     const [record] = await db<SettingsRecord[]>`SELECT wake_enabled, wake_phrase, keep_awake_seconds, join_on_open,
-      form_of_address, language, inbox_relays, updated_at FROM ea_settings WHERE id = 1`
+      form_of_address, language, inbox_relays, pass_tasks_on, updated_at FROM ea_settings WHERE id = 1`
     return record ? { ...record, wake_enabled: record.wake_enabled === 1 } : EA_SETTINGS_DEFAULT
   },
-  /** Saves all but inbox relays, which only `setInboxRelays` changes. */
-  save: async (input: Omit<EaSettings, 'updated_at' | 'inbox_relays'>, db: Db = sql): Promise<EaSettings> => {
+  /** Saves all but the user's switches, which only `setSwitch` changes. */
+  save: async (input: Omit<EaSettings, 'updated_at' | EaSwitch>, db: Db = sql): Promise<EaSettings> => {
     await db`INSERT INTO ea_settings (id, wake_enabled, wake_phrase, keep_awake_seconds, join_on_open,
         form_of_address, language, updated_at)
       VALUES (1, ${input.wake_enabled ? 1 : 0}, ${input.wake_phrase}, ${input.keep_awake_seconds},
@@ -122,12 +125,12 @@ export const eaSettings = {
         updated_at = excluded.updated_at`
     return eaSettings.get(db)
   },
-  setInboxRelays: async (on: boolean): Promise<EaSettings> => {
+  setSwitch: async (name: EaSwitch, on: boolean): Promise<EaSettings> => {
     const current = await eaSettings.get()
     if (current.updated_at === null) {
       await eaSettings.save(current)
     }
-    await sql`UPDATE ea_settings SET inbox_relays = ${on}, updated_at = ${now()} WHERE id = 1`
+    await sql`UPDATE ea_settings SET ${sql(name)} = ${on}, updated_at = ${now()} WHERE id = 1`
     return eaSettings.get()
   },
 }

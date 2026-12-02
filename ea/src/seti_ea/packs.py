@@ -16,10 +16,15 @@ CHAT_TIMEOUT_SECS = 2.0
 
 
 def system_prompt(
-    packs: str, actions: str = "", form_of_address: str = "", language: str = DEFAULT_LANGUAGE
+    packs: str,
+    actions: str = "",
+    form_of_address: str = "",
+    language: str = DEFAULT_LANGUAGE,
+    *,
+    pass_tasks_on: bool = False,
 ) -> str:
     """The base prompt, the role and reference packs as Seti rendered them, then mod actions."""
-    base = base_prompt(form_of_address, language)
+    base = base_prompt(form_of_address, language, pass_tasks_on=pass_tasks_on)
     return "\n\n".join(part for part in (base, packs.strip(), actions.strip()) if part)
 
 
@@ -33,6 +38,12 @@ class PackPrompt:
         self._actions = ""
         self._address = ""
         self._language = DEFAULT_LANGUAGE
+        self._passes_on = False
+
+    @property
+    def passes_on(self) -> bool:
+        """Whether the user lets the EA pass tasks on without asking first."""
+        return self._passes_on
 
     @property
     def address(self) -> str:
@@ -51,10 +62,13 @@ class PackPrompt:
             self._actions = str(prompt.get("mod_actions") or "")
             self._address = str(prompt.get("form_of_address") or "")
             self._language = language_of(prompt)
+            self._passes_on = prompt.get("pass_tasks_on") is True
         return self._prompt()
 
     def _prompt(self) -> str:
-        return system_prompt(self._text, self._actions, self._address, self._language)
+        return system_prompt(
+            self._text, self._actions, self._address, self._language, pass_tasks_on=self._passes_on
+        )
 
 
 class SystemPromptUpdates:

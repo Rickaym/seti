@@ -274,6 +274,8 @@ export interface EaSettings extends Omit<EaSettingsInput, 'form_of_address' | 'l
   language: EaLanguage
   /** The EA may pass inbox items to the agent they are about; only the user changes it. */
   inbox_relays: boolean
+  /** The EA passes tasks to the fitting agent without asking first; only the user changes it. */
+  pass_tasks_on: boolean
   updated_at: string | null
 }
 
@@ -285,6 +287,7 @@ export const EA_SETTINGS_DEFAULT: EaSettings = {
   form_of_address: '',
   language: EA_LANGUAGE_DEFAULT,
   inbox_relays: false,
+  pass_tasks_on: false,
   updated_at: null,
 }
 

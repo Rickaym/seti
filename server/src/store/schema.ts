@@ -33,6 +33,7 @@ import {
   EA_INBOX,
   EA_INBOX_COALESCE,
   EA_INBOX_RELAYS,
+  EA_PASS_TASKS_ON,
   EA_INBOX_URGENT,
   EA_INDEX,
   EA_JOIN_ON_OPEN,
@@ -301,4 +302,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 160, name: 'share_follow', sql: SHARE_FOLLOW },
   { version: 161, name: 'task_seti_level_workers', sql: TASK_SETI_LEVEL_WORKERS },
   { version: 162, name: 'workers_level_to_self', sql: '', run: workersLevelToSelf },
+  { version: 163, name: 'ea_pass_tasks_on', sql: EA_PASS_TASKS_ON },
 ]

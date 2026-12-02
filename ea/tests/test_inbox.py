@@ -422,7 +422,7 @@ async def test_a_channel_alert_is_reported_in_the_chat_without_acting(fake_seti:
 
     seen = script.seen[0]
     assert seen[0]["content"] == "Inbox: Slack mentions alert (info): dana in #northwind."
-    assert "For a channel alert that asks the user for something" in seen[1]["content"]
+    assert "For an alert that asks the user for something" in seen[1]["content"]
     assert [kind for kind, _ in stored(fake_seti)] == ["inbox", "chat"]
 
 
@@ -500,7 +500,8 @@ async def test_without_a_call_a_mixed_batch_reports_act_alerts_apart(fake_seti: 
 SEND = {"to": "login", "text": "Draft a reply to Dana on the SSO groups; do not send it."}
 
 
-async def report_alert(fake_seti: FakeSeti, steps: list[Step], *, act: bool) -> Script:
+async def report_alert(fake_seti: FakeSeti, steps: list[Step], *, act: bool, passes_on: bool = False) -> Script:
+    fake_seti.pass_tasks_on = passes_on
     fake_seti.inbox_item("channel_event", "Slack mentions alert (info): dana in #northwind", act=act)
     script = Script([steps, ["I asked the login agent to draft a reply to Dana."]])
     chat = make_chat(fake_seti, script, Conversation())
@@ -541,4 +542,21 @@ async def test_an_act_alert_may_start_a_task(fake_seti: FakeSeti) -> None:
 
 async def test_a_report_alert_cannot_start_a_task(fake_seti: FakeSeti) -> None:
     await report_alert(fake_seti, [("call-1", "start_task", START)], act=False)
+    assert sent_to_agents(fake_seti) == []
+
+
+async def test_with_pass_tasks_on_any_alert_may_go_to_an_agent(fake_seti: FakeSeti) -> None:
+    script = await report_alert(fake_seti, [("call-1", "post_team_chat", SEND)], act=False, passes_on=True)
+    assert ACT_NOTE not in script.seen[0][1]["content"]
+    assert sent_to_agents(fake_seti) == [{"text": SEND["text"], "to": "bug"}]
+
+
+async def test_with_pass_tasks_on_any_alert_may_start_a_task(fake_seti: FakeSeti) -> None:
+    await report_alert(fake_seti, [("call-1", "start_task", START)], act=False, passes_on=True)
+    assert sent_to_agents(fake_seti) != []
+
+
+async def test_with_pass_tasks_on_an_alert_still_never_posts_to_everyone(fake_seti: FakeSeti) -> None:
+    public = {"text": "@all Dana asked about SSO groups"}
+    await report_alert(fake_seti, [("call-1", "post_team_chat", public)], act=False, passes_on=True)
     assert sent_to_agents(fake_seti) == []

@@ -5,7 +5,7 @@ import { asAgent } from '../access.js'
 import { createApp } from '../app.js'
 import { messages, now, sql, tasks } from '../db.js'
 import { relayFrame, takeBackRelay } from '../ea-relay.js'
-import { setInboxRelays } from '../ea-settings.js'
+import { setEaSwitch } from '../ea-settings.js'
 import { endSession } from '../runner.js'
 import { auditEvents } from '../store/audit.js'
 import { eaInbox, type NewInboxItem } from '../store/inbox.js'
@@ -113,29 +113,37 @@ beforeEach(async () => {
   await teamMembers.setMuted(api.id, false)
 })
 
-describe('the inbox relays switch', () => {
+const SWITCHES = [
+  { name: 'inbox_relays', path: 'inbox-relays', label: 'Inbox relays', what: 'turn inbox relays on or off' },
+  {
+    name: 'pass_tasks_on',
+    path: 'pass-tasks-on',
+    label: 'Pass tasks on',
+    what: 'change whether the EA passes tasks on',
+  },
+] as const
+
+describe.each(SWITCHES)('the $label switch', ({ name, path, label, what }) => {
   it('starts off, and only the user turns it on or off', async () => {
-    await sql`UPDATE ea_settings SET inbox_relays = false WHERE id = 1`
-    expect((await data<EaSettings>(await send(USER, 'GET', '/settings'))).inbox_relays).toBe(false)
-    const ea = await send(EA, 'PUT', '/settings/inbox-relays', { on: true })
+    await sql`UPDATE ea_settings SET ${sql(name)} = false WHERE id = 1`
+    expect((await data<EaSettings>(await send(USER, 'GET', '/settings')))[name]).toBe(false)
+    const ea = await send(EA, 'PUT', `/settings/${path}`, { on: true })
     expect(ea.status).toBe(403)
-    expect(await refusal(ea)).toBe('The EA cannot turn inbox relays on or off; the user does that in Seti')
-    await expect(asAgent(api, async () => setInboxRelays(true))).rejects.toThrow(
-      'Agents cannot turn inbox relays on or off',
-    )
+    expect(await refusal(ea)).toBe(`The EA cannot ${what}; the user does that in Seti`)
+    await expect(asAgent(api, async () => setEaSwitch(name, true))).rejects.toThrow(`Agents cannot ${what}`)
     const settings = await data<EaSettings>(await send(EA, 'GET', '/settings'))
-    expect(
-      (await send(EA, 'PUT', '/settings', { ...settings, inbox_relays: true, wake_phrase: 'Hey Seti' })).status,
-    ).toBe(200)
-    expect((await data<EaSettings>(await send(USER, 'GET', '/settings'))).inbox_relays).toBe(false)
-
-    expect((await data<EaSettings>(await send(USER, 'PUT', '/settings/inbox-relays', { on: true }))).inbox_relays).toBe(
-      true,
+    expect((await send(EA, 'PUT', '/settings', { ...settings, [name]: true, wake_phrase: 'Hey Seti' })).status).toBe(
+      200,
     )
-    const event = await lastAudit('ea.inbox_relays')
-    expect(event?.summary).toBe('Inbox relays on')
-  })
+    expect((await data<EaSettings>(await send(USER, 'GET', '/settings')))[name]).toBe(false)
 
+    expect((await data<EaSettings>(await send(USER, 'PUT', `/settings/${path}`, { on: true })))[name]).toBe(true)
+    const event = await lastAudit(`ea.${name}`)
+    expect(event?.summary).toBe(`${label} on`)
+  })
+})
+
+describe('inbox relays', () => {
   it('refuses every relay while it is off', async () => {
     await sql`UPDATE ea_settings SET inbox_relays = false WHERE id = 1`
     const res = await relay(await item(), api.id, OWN_WORDS)

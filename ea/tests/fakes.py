@@ -726,6 +726,7 @@ class FakeSeti:
     ea_settings: dict[str, Any] | None = None
     form_of_address: str = ""
     language: str = "en"
+    pass_tasks_on: bool = False
     followups: list[dict[str, Any]] = field(default_factory=list)
     watches: list[dict[str, Any]] = field(default_factory=list)
     inbox: list[dict[str, Any]] = field(default_factory=list)
@@ -887,6 +888,7 @@ class FakeSeti:
             "max_chars": self.ea_pack_max,
             "form_of_address": self.form_of_address,
             "language": self.language,
+            "pass_tasks_on": self.pass_tasks_on,
         }
 
     def _answer_questions(self, body: dict[str, Any]) -> httpx.Response:
