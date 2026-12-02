@@ -37,7 +37,7 @@ export interface ListedThread extends FollowedThread {
 
 /** Whether replies in followed threads have a way in, so a screen can say when none does. */
 export interface ThreadReach {
-  /** Threads agents that are not archived follow now. */
+  /** Slack threads agents that are not archived follow now. */
   following: number
   /** Webhooks with thread replies on: the only way a reply reaches an agent. */
   reading: number
@@ -45,9 +45,11 @@ export interface ThreadReach {
 
 /** A webhook's thread switches, for a sender Seti reads replies from; both start off. */
 export interface WebhookThreads {
-  /** Replies in threads agents posted in reach those agents. */
+  /** The service whose messages the webhook carries, such as slack or whatsapp. */
+  service: string
+  /** Replies in threads agents posted in reach those agents; on WhatsApp, quoting group replies. */
   replies: boolean
-  /** After an agent writes in a direct message, the next messages there reach it for 24 hours. */
+  /** After an agent writes in a direct message or chat, the next messages reach it for 24 hours. */
   dms: boolean
   /** When the sender last delivered a message event; null before the first. */
   message_seen_at: string | null

@@ -33,6 +33,15 @@ async def test_get_task_lists_the_threads_the_agent_follows(tools: EaTools, fake
     assert "000003" not in text
 
 
+async def test_get_task_names_a_followed_whatsapp_chat(tools: EaTools, fake_seti: FakeSeti) -> None:
+    chat = "491701234567@s.whatsapp.net"
+    fake_seti.task_threads[TASK_LOGOUT] = [
+        followed(1, service="whatsapp", channel=chat, thread=chat, url=None)
+    ]
+    text = (await tools.call("get_task", {"task": "logout"})).text
+    assert f"- whatsapp chat {chat} (id 1): 0 replies, last activity" in text
+
+
 async def test_get_task_says_nothing_of_threads_when_there_are_none(tools: EaTools) -> None:
     assert "threads it posted in" not in (await tools.call("get_task", {"task": "logout"})).text
 
@@ -44,7 +53,7 @@ async def test_get_task_counts_threads_beyond_the_first_five(tools: EaTools, fak
 
 async def test_unlink_pr_stops_following_a_thread_after_a_yes(tools: EaTools, fake_seti: FakeSeti) -> None:
     asked = await tools.call("unlink_pr", {"task": "logout", "thread": 2})
-    assert "stops Fix the logout button following that Slack thread" in asked.text
+    assert "stops Fix the logout button following that thread or chat" in asked.text
     assert fake_seti.writes() == []
     tools.user_turn("yes")
     done = await tools.call("unlink_pr", {"task": "logout", "thread": 2, "confirmed": True})

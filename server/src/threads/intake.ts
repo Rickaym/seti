@@ -3,7 +3,8 @@ import { redactSecrets } from '../scrub.js'
 import { rememberSlackNames } from '../slack/directory.js'
 import type { ChannelRecord } from '../store/channels.js'
 import { channelThreads, threadReplies } from '../store/thread-replies.js'
-import { threadSource, type InboundMessage, type ThreadSource } from './sources.js'
+import { channelThreadSource, type InboundMessage, type ThreadSource } from './sources.js'
+import { WHATSAPP } from './whatsapp-source.js'
 
 const HOUR_MS = 3_600_000
 /** How long after an agent writes in a direct message the next messages there reach it. */
@@ -19,20 +20,38 @@ export interface ThreadMessage {
   queued: number
   /** Whether it mentions the workspace user the sender's app is authorised for. */
   mentionsOwner: boolean
+  /** Whether, with no filter deciding, only a message that mentions the user reaches subscribers. */
+  mentionsOnly: boolean
 }
 
 /** Whether a webhook reads replies at all; with both switches off it works as it did before. */
 const reading = (channel: ChannelRecord) => channel.thread_replies || channel.thread_dms
 
-async function targets(channel: ChannelRecord, msg: InboundMessage, at: string): Promise<FollowedThread[]> {
+async function targets(
+  source: ThreadSource,
+  channel: ChannelRecord,
+  msg: InboundMessage,
+  at: string,
+): Promise<FollowedThread[]> {
   if (msg.thread !== null) {
     return channel.thread_replies ? threadReplies.inThread(msg, msg.thread) : []
   }
-  if (!msg.direct || !channel.thread_dms) {
+  const wanted = msg.direct ? channel.thread_dms : channel.thread_replies && msg.quotes_own
+  if (!wanted) {
     return []
   }
-  const latest = await threadReplies.latestDirect(msg, before(at, DM_WINDOW_MS))
+  const latest = await threadReplies.latestInChat(msg, before(at, DM_WINDOW_MS), source.ordered)
   return latest === undefined ? [] : [latest]
+}
+
+/** The thread source of a webhook, marking one WhatsApp once its sender posts a bridge message. */
+async function sourceOf(channel: ChannelRecord, payload: unknown): Promise<ThreadSource | undefined> {
+  const known = channelThreadSource(channel)
+  if (known !== undefined || channel.thread_service !== null || !WHATSAPP.isMessage(payload)) {
+    return known
+  }
+  await channelThreads.setService(channel.id, WHATSAPP.service)
+  return WHATSAPP
 }
 
 async function queue(source: ThreadSource, channel: ChannelRecord, msg: InboundMessage, at: string): Promise<number> {
@@ -41,7 +60,7 @@ async function queue(source: ThreadSource, channel: ChannelRecord, msg: InboundM
   }
   const text = redactSecrets(msg.text).slice(0, TEXT_MAX)
   let queued = 0
-  for (const follow of await targets(channel, msg, at)) {
+  for (const follow of await targets(source, channel, msg, at)) {
     const url = source.link(follow.space, msg.container, msg.message, msg.thread ?? msg.message)
     if (await threadReplies.add({ follow: follow.id, msg, text, url }, at)) {
       queued += 1
@@ -60,7 +79,7 @@ export async function takeThreadMessage(
   payload: unknown,
   at: string,
 ): Promise<ThreadMessage | null> {
-  const source = threadSource(channel.preset)
+  const source = await sourceOf(channel, payload)
   if (source === undefined || !reading(channel) || !source.isMessage(payload)) {
     return null
   }
@@ -71,7 +90,7 @@ export async function takeThreadMessage(
   await channelThreads.sawMessage(channel.id, at, before(at, HOUR_MS))
   const msg = source.read(payload)
   const queued = msg === null ? 0 : await queue(source, channel, msg, at)
-  return { queued, mentionsOwner: source.mentionsOwner(payload) }
+  return { queued, mentionsOwner: source.mentionsOwner(payload), mentionsOnly: source.mentionsOnlyUnfiltered }
 }
 
 /**
@@ -84,5 +103,7 @@ export function heldMessage(thread: ThreadMessage, filter: DeliveryFilter | null
   if (filter !== null && filter.outcome !== 'failed') {
     return filter.outcome === 'kept' || filter.outcome === 'changed' ? null : `a message ${routed}`
   }
-  return thread.mentionsOwner ? null : `a message ${routed}; without a filter, subscribers get mentions only`
+  return !thread.mentionsOnly || thread.mentionsOwner
+    ? null
+    : `a message ${routed}; without a filter, subscribers get mentions only`
 }

@@ -1,0 +1,84 @@
+import { randomUUID } from 'node:crypto'
+import type { APIRequestContext, Page } from '@playwright/test'
+import type { ChannelSecret } from '@seti/shared'
+import { openAgentSettings } from './agent-settings.js'
+import { openSeedDb } from './db.js'
+import { expect } from './fixtures.js'
+import { seedThreadAgent, shot } from './thread-replies.js'
+
+/** A generic webhook the fake WhatsApp bridge posted one message to; delete it when done. */
+export async function bridgeWebhook(request: APIRequestContext, baseURL: string, name: string): Promise<string> {
+  const created = await request.post('/api/channels', { data: { name, preset: 'generic' } })
+  expect(created.ok()).toBe(true)
+  const { channel, secret } = ((await created.json()) as { data: ChannelSecret }).data
+  const sent = await fetch(new URL(channel.path, baseURL), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${secret ?? ''}` },
+    body: JSON.stringify({
+      sender: '491709999999',
+      senderName: 'Dana',
+      content: 'Thursday works',
+      chatJID: '491709999999@s.whatsapp.net',
+      isFromMe: false,
+      messageId: `3EB0${randomUUID().replaceAll('-', '').slice(0, 16)}`,
+    }),
+  })
+  expect(sent.status).toBe(200)
+  return channel.id
+}
+
+/** The bridge's card shows Groups and Chats off; turning Groups on turns Chats on too. */
+export async function expectWhatsappSwitches(page: Page, name: string, tap: boolean): Promise<void> {
+  await page.goto('/#settings/channels')
+  const card = page.getByRole('main').getByRole('region', { name })
+  const groups = card.getByRole('switch', { name: `${name} group replies` })
+  const chats = card.getByRole('switch', { name: `${name} chat replies` })
+  await expect(groups).not.toBeChecked()
+  await expect(chats).not.toBeChecked()
+  await expect(card).toContainText('After an agent writes in a WhatsApp chat')
+  await groups.scrollIntoViewIfNeeded()
+  await shot(page, 'whatsapp-switches-off')
+  await (tap ? groups.tap() : groups.click())
+  await expect(groups).toBeChecked()
+  await expect(chats).toBeChecked()
+  await shot(page, 'whatsapp-switches-on')
+}
+
+/** An agent following one WhatsApp chat, last written in an hour ago. */
+export async function seedChatFollower(title: string, number: string): Promise<string> {
+  const id = await seedThreadAgent(title, `C0WA${number.slice(-7)}`)
+  const chat = `${number}@s.whatsapp.net`
+  const at = new Date(Date.now() - 3_600_000 + 60_000).toISOString()
+  const db = openSeedDb()
+  await db.run(
+    `INSERT INTO thread_follow (task_id, service, space, container, thread, since, url, last_sent_at,
+       last_activity_at, created_at) VALUES (?, 'whatsapp', '', ?, ?, ?, NULL, ?, ?, ?)`,
+    id,
+    chat,
+    chat,
+    at,
+    at,
+    at,
+    at,
+  )
+  await db.run(
+    `UPDATE thread_follow SET stopped_at = ?, stop_reason = 'user' WHERE task_id = ? AND service = 'slack'`,
+    at,
+    id,
+  )
+  await db.close()
+  return id
+}
+
+/** The Team tab lists the chat by number with when it ends; Stop removes it. */
+export async function stopFollowedChat(page: Page, id: string, number: string, tap: boolean): Promise<void> {
+  await page.goto(`/#agents/${id}`)
+  await openAgentSettings(page, 'Team')
+  const threads = page.getByTestId('task-threads')
+  await expect(threads).toContainText(`WhatsApp +${number}`)
+  await expect(threads).toContainText('ends in 23 h')
+  await shot(page, 'whatsapp-followed')
+  const stop = threads.getByRole('button', { name: `Stop following WhatsApp +${number}` })
+  await (tap ? stop.tap() : stop.click())
+  await expect(page.getByTestId('task-threads')).toHaveCount(0)
+}

@@ -1604,9 +1604,24 @@ interrupted only for that.
   with Stop, and a Slack webhook's card shows both switches and, while one is on and none has
   arrived, that no message event came yet.
 - THR-8: Replies reach agents only through a webhook (THR-2); a poller never reads them. While
-  agents that are not archived follow threads and no webhook has `thread_replies` on, an agent's
+  agents that are not archived follow Slack threads and no webhook has `thread_replies` on, an agent's
   list of followed threads and the card of a poller whose own hosts include Slack say, without
   styling it as an error, that replies need a Slack webhook.
+- THR-9: A WhatsApp message an agent sends with `send_message`, `send_file` or `send_audio_message`
+  of a server Seti identifies as the user's WhatsApp bridge, whose result reports success, makes
+  the agent follow that chat, named by the recipient as a chat id. The bridge answers no message
+  id, so the chat is the thread; each send there renews the follow, and THR-1's cap, THR-5's
+  expiry and THR-7's stop apply. The agent's settings list it as the number or as a WhatsApp group.
+- THR-10: A webhook whose sender has no thread source of its own is marked WhatsApp the first time
+  it delivers a message in the bridge's shape (`chatJID`, `sender`, `content`, `isFromMe`); its
+  card then shows the switches as Chats (`thread_dms`) and Groups (`thread_replies`), off until
+  the user turns them on (THR-6). With Chats on, a message someone else writes in a direct chat
+  goes to the agent that sent there last within `dm_window`; with Groups on, a group message that
+  quotes one of the user's account's messages goes to the agent that sent in that group last
+  within `dm_window`. The user's own messages, reactions and messages without an id are never
+  queued. Matching runs before the webhook's filter, so a followed message reaches its agent even
+  when the filter keeps it from the subscribers, and the subscribers get what the filter decides,
+  without THR-3's mentions-only rule. Queued text is redacted and routed as THR-4.
 
 ## 11. Pull requests
 

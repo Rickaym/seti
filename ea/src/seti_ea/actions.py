@@ -1196,7 +1196,7 @@ class AgentActions:
         path = f"/tasks/{task.get('id')}/threads/{thread}/stop"
         if not await self._cleared(args, gate_key("unlink_pr", path)):
             effect = (
-                f"This stops {title} following that Slack thread: replies there no longer reach the agent."
+                f"This stops {title} following that thread or chat: replies there no longer reach the agent."
             )
             return ask("unlink_pr", args, effect, "stop following the thread")
         await self._seti.post(path, {})

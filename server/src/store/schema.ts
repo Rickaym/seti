@@ -119,7 +119,7 @@ import {
   TEAM_DIRECT,
   TEAM_MESSAGE_SELF_HEADERS,
 } from './schema-team.js'
-import { THREAD_FOLLOWS } from './schema-threads.js'
+import { CHANNEL_THREAD_SERVICE, THREAD_FOLLOWS } from './schema-threads.js'
 import { TOOL_USAGE } from './schema-usage.js'
 import { DROP_ESLINTCACHE_DEFAULT, WARM_CACHES } from './schema-warm-caches.js'
 import {
@@ -306,4 +306,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 163, name: 'mcp_slack_clients', sql: MCP_SLACK_CLIENTS },
   { version: 164, name: 'question_server', sql: QUESTION_SERVER },
   { version: 165, name: 'whatsapp_names', sql: WHATSAPP_NAMES },
+  { version: 166, name: 'channel_thread_service', sql: CHANNEL_THREAD_SERVICE },
 ]
