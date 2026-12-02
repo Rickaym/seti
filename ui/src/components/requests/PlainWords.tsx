@@ -46,6 +46,18 @@ export function PlainMessage({ text, clamp = false, onRead }: MessageProps) {
   )
 }
 
+/** What a line adds muted beside it, such as the number a WhatsApp name belongs to. */
+export function PlainDetail({ detail }: { detail: string | null }) {
+  if (detail === null) {
+    return null
+  }
+  return (
+    <span data-testid="plain-detail" className="ml-1.5 font-normal text-muted-foreground">
+      {detail}
+    </span>
+  )
+}
+
 interface Props {
   plain: RequestPlain
   className?: string
@@ -66,11 +78,7 @@ export function PlainWords({ plain, className, bare = false }: Props) {
       {plain.actions.map((action) => (
         <p key={action.text} className={cn('font-medium break-words text-foreground', bare && settles(plain))}>
           {plainLine(action)}
-          {(action.detail ?? null) !== null && (
-            <span data-testid="plain-detail" className="ml-1.5 font-normal text-muted-foreground">
-              {action.detail}
-            </span>
-          )}
+          <PlainDetail detail={action.detail ?? null} />
         </p>
       ))}
       {plain.others > 0 && <p className="text-xs text-muted-foreground">{otherSteps(plain).replace(/^, /, '')}</p>}

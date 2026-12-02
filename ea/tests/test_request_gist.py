@@ -209,6 +209,16 @@ def test_a_whatsapp_read_in_plain_words_takes_a_plain_yes() -> None:
     assert said(read) == ["Humbaba wants to read your WhatsApp chat list. Shall I allow it?"]
 
 
+def test_a_whatsapp_send_names_the_chat_and_leaves_the_number_to_the_screen() -> None:
+    action = {"text": "Message Defne Aksoy on WhatsApp", "title": None, "detail": "+905550001234"}
+    send = call(
+        "mcp__whatsapp__send_message",
+        {"recipient": "905550001234@s.whatsapp.net", "message": "Running late"},
+        plain={**plain(action), "message": "Running late", "sends": True},
+    )
+    assert said(send) == ["Humbaba wants to message Defne Aksoy on WhatsApp. Shall I read it, or allow it?"]
+
+
 def test_a_headline_counts_the_other_steps_and_is_read_first() -> None:
     merge = call(
         "Bash",

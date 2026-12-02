@@ -1003,17 +1003,17 @@ interrupted only for that.
   Dana", "Draft a message to ...", "Schedule a message to ..." with when, and "Upload "report.pdf"
   to #deploys", naming the file by the call's `title`, else by the `filename` the same turn's
   upload-URL call gave the file id, else "a file"; never by the file id. WhatsApp's
-  `send_message`, `send_file`, `send_audio_message` and `send_reaction` name the number, or "a
-  group (name not known)"; its reads (`list_chats`, `list_messages`, `search_contacts` and the
+  `send_message`, `send_file`, `send_audio_message` and `send_reaction` name the chat as PERM-26
+  says; its reads (`list_chats`, `list_messages`, `search_contacts` and the
   other get tools) read "Read your WhatsApp chat list" and the like, with any search in the
   `note`. Every argument MUST be one the tool's entry accounts for, with the type it takes, and
-  the destination a Slack id or a WhatsApp number or group id; anything else has no plain words
-  and shows as written. The `note` states a broadcast (`<!here>`, `<!channel>`, `<!everyone>`, a
+  the destination a Slack id or a WhatsApp number, linked id (`<digits>@lid`) or group id;
+  anything else has no plain words and shows as written. The `note` states a broadcast (`<!here>`, `<!channel>`, `<!everyone>`, a
   user group, or the words `@here`, `@channel`, `@everyone`), a thread reply also posted to the
   channel, attached files, mentions, a name last seen long ago and removed hidden characters. A
   send is `quick` only to a channel or person Seti knows by name with none of those; an upload,
-  a file, a voice message, a WhatsApp number or group Seti has no name for or an unknown channel
-  gets only Open, and a review rule (PERM-1) holds the notification to PERM-21. A notification
+  a file, a voice message, a WhatsApp send PERM-26 keeps Open-only or an unknown channel gets
+  only Open, and a review rule (PERM-1) holds the notification to PERM-21. A notification
   never offers Always for a send, only its card does, beside the rule it adds; and when it cuts a
   long message short, Send stays disabled ("Read the whole message first") until More opens the
   whole message, which then stays open. The tool and its arguments stay
@@ -1108,6 +1108,31 @@ interrupted only for that.
   or `forward` on that server is tagged `sends` (PERM-24).
   Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
   and wanted it to read as an email.
+- PERM-26: Seti keeps a local directory of WhatsApp chats by JID (`whatsapp_name`): the name, the
+  name it replaced and when, when Seti first and last saw the name, and when a message first
+  passed in the chat. It learns only from what reaches it anyway: a signed webhook delivery shaped
+  like the WhatsApp bridge's (`chatJID` with `chatName`; in a direct chat whose `chatName` is the
+  bridge's stand-in, the sender's `senderName`, never the user's own), and the successful answers
+  of `list_chats`, `search_contacts` and `get_chat` from the server PERM-20 proves is WhatsApp. A
+  name equal to the chat's number or the bridge's "Group <id>" stand-in names nothing. A delivery,
+  or a chat listing with a last message, marks that a message passed. Seti never asks WhatsApp
+  for a name and never sends the directory anywhere. A send to a named chat reads "Message Dana
+  Kaya on WhatsApp" with the number muted beside it (a linked id shows "ID ending 0123", since it
+  hides the number), "Send to Ops team on WhatsApp" for a group, "Reply to Dana Kaya on WhatsApp",
+  "Reply to Emre in Ops team" when the call quotes a named person in a group, and a reaction
+  "React <emoji> to Dana Kaya's message", which takes Yes and No. A chat Seti has no name for
+  keeps the number, "a group (name not known)" or "a contact (name not known)". The `note` says
+  when a name was last seen over `slack_name_stale` ago, "Named "Dana K" until <day>" for a name
+  that changed in the last 7 days, "Another chat goes by a name like ..." when another JID's name
+  reads the same once case, accents, spacing and look-alike letters are folded, "First message to
+  this number" (or group) when no message passed in the chat, and "Mentions everyone in <group>"
+  for `@all` or `@everyone`; a rename or a shared name shows the number or the group id's end and
+  warns. A send is `quick` only to a named chat whose name is fresh and unflagged, where a message
+  passed before, with the whole message shown and no file, voice message, mention or hidden
+  character; everything else gets only Open, under PERM-21's rules. Newly learned names and first
+  messages word pending sends to those chats again at once.
+  Why: the owner reads a WhatsApp send by whom it reaches, and a name anyone can set needs its
+  number beside it.
 
 ### 7.5 Guards
 
