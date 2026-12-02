@@ -116,6 +116,7 @@ describe('tokenServers', () => {
       ],
       tokenFor: async () => Promise.resolve(null),
       state: () => 'ok',
+      expiredFor: () => null,
       secretServers: () => new Set(),
     }
     expect([...tokenServers(tokens)].toSorted((a, b) => a.localeCompare(b, 'en'))).toEqual(['access', 'refresh'])

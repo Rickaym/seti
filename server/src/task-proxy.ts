@@ -116,7 +116,13 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
     return existing
   }
   const reportRefused = refusalReporter((host, count) => {
+    process.stderr.write(`sandbox: task ${taskId} was refused ${host} (${String(count)} so far)\n`)
     void nodeLink.journal(taskId, { type: 'egress.refused', host, count }).catch(() => undefined)
+  })
+  const reportExpired = refusalReporter((server, count) => {
+    process.stderr.write(
+      `sandbox: task ${taskId} called MCP server ${server}, whose host sign-in expired (${String(count)} so far)\n`,
+    )
   })
   const started = startEgressProxy({
     socketPath: path.join(sandboxDirOf(taskId), 'run', 'proxy.sock'),
@@ -143,6 +149,7 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
       testEgress?.refused(host)
       reportRefused(host)
     },
+    onSignInExpired: reportExpired,
   })
   proxies.set(taskId, started)
   started.catch(() => proxies.delete(taskId))
@@ -152,7 +159,7 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
 /** Hands the agent's proxy what it applies from now on. */
 function applyGrant(taskId: string, grant: ProxyGrant): void {
   const value = connectionValueAsk(taskId)
-  const mcp = async (url: URL) => mint(taskId, { kind: 'mcp', url: url.href })
+  const mcp = async (url: URL) => askInTime(taskId, 'secret.mint', { kind: 'mcp', url: url.href })
   grants.set(taskId, grant)
   access.set(taskId, {
     rules: [...connectionRules(grant.connections, value), ...mcpLoginRules(grant.mcp, mcp)],

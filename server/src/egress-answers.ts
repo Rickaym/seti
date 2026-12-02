@@ -78,6 +78,15 @@ export async function answerLate(to: ServerResponse | Duplex, run: () => Promise
   })
 }
 
+/** A refused CONNECT's reason phrase, since some clients show the agent only the status line. */
+export const refusalReason = (host: string) => `Forbidden: Seti sandbox does not allow ${host} for this agent`
+
+/** Why the proxy answered an MCP request itself instead of sending it without the host's token. */
+export const signInExpiredText = (server: string) =>
+  `Seti sandbox: the host's sign-in to the MCP server ${server} expired and could not be refreshed, ` +
+  `so retrying will not help. Tell the user to sign in to ${server} again on its card in Settings, ` +
+  `MCP servers, and wait.`
+
 /** Why a host was refused, in the words a command's error output shows the agent. */
 export const refusalText = (host: string) =>
   `Seti sandbox: ${host} is not on the allowed hosts list, so retrying will not help. Ask for it with ` +
