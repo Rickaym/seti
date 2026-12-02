@@ -66,6 +66,11 @@ export function PlainWords({ plain, className, bare = false }: Props) {
       {plain.actions.map((action) => (
         <p key={action.text} className={cn('font-medium break-words text-foreground', bare && settles(plain))}>
           {plainLine(action)}
+          {(action.detail ?? null) !== null && (
+            <span data-testid="plain-detail" className="ml-1.5 font-normal text-muted-foreground">
+              {action.detail}
+            </span>
+          )}
         </p>
       ))}
       {plain.others > 0 && <p className="text-xs text-muted-foreground">{otherSteps(plain).replace(/^, /, '')}</p>}

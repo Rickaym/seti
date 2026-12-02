@@ -131,6 +131,7 @@ import {
   WEBHOOK_CHANNELS,
   WEBHOOK_FILTERS,
 } from './schema-webhooks.js'
+import { WHATSAPP_NAMES } from './schema-whatsapp-names.js'
 import { WORKSPACE_GRIDS, WORKSPACES } from './schema-workspaces.js'
 
 /** A schema change; startup applies the pending ones in version order, all in one transaction. */
@@ -301,4 +302,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 160, name: 'share_follow', sql: SHARE_FOLLOW },
   { version: 161, name: 'task_seti_level_workers', sql: TASK_SETI_LEVEL_WORKERS },
   { version: 162, name: 'workers_level_to_self', sql: '', run: workersLevelToSelf },
+  { version: 163, name: 'whatsapp_names', sql: WHATSAPP_NAMES },
 ]
