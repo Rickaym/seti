@@ -1124,6 +1124,27 @@ interrupted only for that.
   or `forward` on that server is tagged `sends` (PERM-24).
   Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
   and wanted it to read as an email.
+- PERM-27: A question an MCP server asks its client during one of the agent's calls (MCP
+  `elicitation/create`) MUST reach Seti on every runtime that lets a client answer it: Claude
+  Code through an `Elicitation` hook, Codex through `mcpServer/elicitation/request`, and the host
+  relay, where Seti is the client. A plain confirmation (no fields, or one boolean field) of the
+  one running call of that server that the user allowed in a request (or the EA allowed on the
+  user's own word) is accepted once on that Allow, and the audit records
+  `mcp.confirmation_answered` with the server, tool and call id, never the question. Every other
+  question, a confirmation of a call an Allow rule ran included, becomes a question of the
+  agent's (`server` set) that only the user answers: the server's words shown as plain text and
+  marked as the server's, one field per question, Yes and No for a confirmation, Decline as
+  dismiss, waiting at most the request timeout. A field that looks like a secret, or a form Seti
+  cannot show, is declined without asking (`mcp.question_refused`). Nothing that asks for input
+  is accepted without the user, and the EA and agents MUST be refused. A decline puts one
+  sentence for the agent beside the call's result ("The gmail MCP server asked the user to
+  confirm, and the user declined."). A restart expires such questions, as the server's call ends
+  with it.
+  Why: Claude Code declines every server question that its SDK client does not answer, so Gmail
+  cancelled each send the user had just allowed.
+- PERM-28: Gemini CLI's MCP client does not offer to answer server questions, so a server cannot
+  ask one of a Gemini agent; a server that needs a confirmation works for a Gemini agent only
+  when it runs on the host relay (PERM-27).
 
 ### 7.5 Guards
 
@@ -2216,6 +2237,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   sections scrolling first. In the icon rail of a wide screen it has the rail's width and MAY float
   a window over the page, above the page's own docks and panels and under the control room's
   dialogs, menus and toasts. A third-party mod MUST NOT place a view there.
+- MOD-29: A bundled mod MAY put a command in the bar of a terminal shown alone (`terminalBar`) and
+  MAY paste text at the prompt of the terminal the user works in: the one the user last focused or
+  used the bar of while it shows, else the only one showing. A paste MUST run only inside the
+  user's own click or key press, MUST NOT press Enter or send control characters, and MUST refuse
+  several lines unless the shell turned on bracketed paste. No route, agent, EA tool or background
+  code of a mod pastes into a terminal.
+- MOD-30: The Pad mod keeps a runbook of the user's commands (command, optional title and tags) in
+  its own storage. An entry in which the share secret scan finds a credential is saved only at the
+  user's word, flagged, masked in the list until picked, and never shown to the EA or agents. The
+  EA MAY search the runbook and add an entry without a credential; agents reach none of it. The
+  audit records each entry added, changed or deleted by its id, never its text.
 
 ## 18. Public surfaces
 

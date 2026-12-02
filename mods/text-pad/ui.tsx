@@ -1,10 +1,12 @@
 import { defineMod, type ModViewProps, type UiModApi } from '@seti/mod-api'
-import { NotepadText } from 'lucide-react'
+import { NotepadText, SquareTerminal } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react'
 import { PadWindow } from './PadWindow.js'
+import { RunbookOverlay } from './RunbookPalette.js'
 import { PadStore } from './pad-store.js'
 import { PAD_MAX } from './pad-text.js'
 import { PadWindowState } from './pad-window.js'
+import { runbookClient, RunbookPaletteState } from './runbook-client.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
 const BACKUP_KEY = 'seti.text-pad.unsaved'
@@ -133,6 +135,29 @@ const padView = (api: UiModApi, store: PadStore, place: PadWindowState) =>
     return <PadField store={store} api={api} className={FIELD_CLASS} />
   }
 
+/** Alt+R, which opens the runbook even from a terminal, so the shell does not get it. */
+const isRunbookChord = (e: KeyboardEvent) => e.code === 'KeyR' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
+
+/** Opens the runbook palette from its chord, the palette and a terminal's bar. */
+function registerRunbook(api: UiModApi, store: PadStore): void {
+  const palette = new RunbookPaletteState()
+  const client = runbookClient(api, async () => store.flush())
+  api.registerCommand({
+    id: 'runbook',
+    icon: SquareTerminal,
+    run: () => {
+      palette.toggle(api.terminals.target())
+    },
+  })
+  api.registerInputHook({
+    id: 'runbook',
+    takesTerminalKey: isRunbookChord,
+    overlay: function RunbookPalette() {
+      return <RunbookOverlay api={api} state={palette} client={client} />
+    },
+  })
+}
+
 /** A text pad at the bottom of the navigation, kept on the server and saved as the user types. */
 export const textPadUi = defineMod({
   manifest,
@@ -159,6 +184,7 @@ export const textPadUi = defineMod({
     document.addEventListener('visibilitychange', refresh)
     window.addEventListener('pagehide', flush)
     api.registerView({ id: 'pad', view: padView(api, store, new PadWindowState()) })
+    registerRunbook(api, store)
     api.onDispose(() => {
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', refresh)

@@ -30,6 +30,7 @@ const question = (extra: Partial<Question> = {}): Question => ({
     { label: 'Lint', description: null },
   ],
   secret: null,
+  server: null,
   status: 'open',
   answer: null,
   answered_by: null,

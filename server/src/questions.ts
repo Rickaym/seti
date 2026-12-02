@@ -254,19 +254,61 @@ export async function askQuestions(
 }
 
 /**
- * A secret question cannot outlive its call, which takes the value straight from the user's
- * field; startup expires those a restart left open. Other questions stay open for a late answer.
+ * A secret question and an MCP server's question cannot outlive their call, which takes the
+ * answer straight from the user; startup expires those a restart left open. Other questions stay
+ * open for a late answer.
  */
-export async function expireLeftoverSecrets(asked: ReadonlySet<string> = new Set()): Promise<void> {
-  const expired = await questions.expireSecrets([...asked])
+export async function expireCallBoundLeftovers(asked: ReadonlySet<string> = new Set()): Promise<void> {
+  const expired = await questions.expireCallBound([...asked])
   if (expired.length > 0) {
     await audit.record({
       actor: 'system',
       kind: 'task.question_expired',
       subject_type: 'system',
-      summary: `Expired ${plural(expired.length, 'secret question')} a restart cut off`,
+      summary: `Expired ${plural(expired.length, 'question')} a restart cut off`,
       detail: { questions: expired.length, reason: 'restart' },
     })
+  }
+}
+
+/** One question of an MCP server's, as Seti puts it to the user. */
+export type ServerQuestion = Pick<NewQuestion, 'header' | 'prompt' | 'kind' | 'multi' | 'options'>
+
+/**
+ * Records an MCP server's questions as a group the user answers and holds the server's call
+ * until they are settled; resolves with the settled group, or null when the call stopped waiting.
+ */
+export async function askServerQuestions(
+  taskId: string,
+  call: { server: string; callId: string },
+  asked: readonly ServerQuestion[],
+  signals: readonly AbortSignal[],
+): Promise<Question[] | null> {
+  const { again, groupId } = await groupFor()
+  const answer = answersOf(groupId, { taskId, input: {} }, signals)
+  try {
+    if (!again) {
+      const rows = asked.map((question, position): NewQuestion => ({
+        ...question,
+        id: randomUUID(),
+        group_id: groupId,
+        task_id: taskId,
+        subagent_id: null,
+        tool_use_id: call.callId,
+        position,
+        server: call.server,
+      }))
+      await questions.open(rows)
+    }
+    if (waiting.has(groupId)) {
+      await refreshBlocked(taskId)
+    } else if (!stoppingForRestart()) {
+      await expireGroup(groupId, 'the agent stopped waiting')
+    }
+    const result = await answer
+    return result === EXPIRED ? null : await questions.group(groupId)
+  } finally {
+    waiting.delete(groupId)
   }
 }
 

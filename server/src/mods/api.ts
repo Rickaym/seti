@@ -12,6 +12,8 @@ import { asMod, forAsker } from '../access.js'
 import { modWebhookAdapter, modWebhookInfo, pollerTemplates, webhookSources } from '../channels/sources.js'
 import { HttpError } from '../http.js'
 import { cache } from '../redis.js'
+import { REDACTED } from '../scrub-session.js'
+import { credentialFindings, redactCredentials } from '../scrub.js'
 import { MOD_DATA_KEY_MAX } from '../store/mods.js'
 import { asideApi } from './aside.js'
 import { requireOp } from './capabilities.js'
@@ -157,6 +159,10 @@ export function serverApi(target: ApiTarget): ServerModApi {
       const template = { id: modScoped(manifest.id, id), mod: manifest.id, label: title, description, script }
       return target.track(pollerTemplates.register(template))
     },
+    scanCredentials: (text, standIn) => ({
+      found: credentialFindings(text),
+      replaced: redactCredentials(text).replaceAll(REDACTED, standIn),
+    }),
     onDispose: (dispose) => {
       target.track(dispose)
     },

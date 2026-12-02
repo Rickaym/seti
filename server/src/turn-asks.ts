@@ -5,6 +5,7 @@ import { noteAllowedCall } from './call-allowed.js'
 import { decideCodexCall } from './codex-decide.js'
 import { effectiveCompact } from './compact.js'
 import { tasks } from './db.js'
+import { elicitVerdict } from './elicitation.js'
 import { askAboutRepeat, canUseToolFor } from './permission-requests.js'
 import { pushCall } from './push-asks.js'
 import { repeatReason } from './repeat-guard.js'
@@ -112,6 +113,9 @@ export const turnAnswers = {
   // The node handed on the neutral call its runtime's adapter made.
   'call.decide': async (taskId: string, { call }: NodeAsk<'call.decide'>, signal: AbortSignal) => {
     const asked = call as ToolCall
+    if (asked.elicit !== undefined) {
+      return elicitVerdict(taskId, asked.elicit, signal)
+    }
     const verdict = await decideCodexCall(taskId, asked, signal)
     if (verdict.allow && asked.kind === 'mcp') {
       noteSessionApproval(taskId, asked.name, verdict.input ?? asked.input)

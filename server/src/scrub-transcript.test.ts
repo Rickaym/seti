@@ -16,6 +16,7 @@ const AWS_KEY = fake('AKIA', 'IOSFODNN7', 'EXAMPLE')
 const GOOGLE_KEY = fake('AIza', 'SyD-abcdefghijklmnopqrstuvwxyz12345')
 const NPM_TOKEN = fake('npm', '_abcdefghijklmnopqrstuvwxyz0123456789')
 const KEY_KIND = fake('OPENSSH PRIVATE', ' KEY')
+const OC_TOKEN = fake('sha256', '~', 'Q1w2E3r4T5y6'.repeat(4))
 
 const ENV_FILE = [
   `DATABASE_URL=postgres://app:${DB_PASSWORD}@db.internal:5432/app`,
@@ -55,6 +56,7 @@ describe('redactCredentials', () => {
     ['an AWS access key', `aws_access_key_id = ${AWS_KEY}`, [AWS_KEY]],
     ['a Google API key', `key: ${GOOGLE_KEY}`, [GOOGLE_KEY]],
     ['an npm token', `//registry.npmjs.org/:_authToken=${NPM_TOKEN}`, [NPM_TOKEN]],
+    ['an OpenShift token', `oc login --token=${OC_TOKEN} --server=https://api.example.test:6443`, [OC_TOKEN]],
   ])('redacts %s', (_name, input, leaks) => {
     const out = redactCredentials(input)
     expect(out).toContain('[redacted]')
