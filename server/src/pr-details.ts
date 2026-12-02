@@ -131,16 +131,21 @@ export interface DetailAnswer {
 }
 
 /**
- * The detail of each URL: fresh for a minute, then served stale while it is read again. A URL
- * never read waits up to `waitMs` for GitHub and is pending past that.
+ * The detail of each URL: fresh for a minute, then served stale while it is read again, or read
+ * again first when `stale` is 'wait'. A URL never read waits up to `waitMs` for GitHub and is
+ * pending past that.
  */
-export async function prDetails(urls: readonly string[], waitMs: number): Promise<DetailAnswer> {
+export async function prDetails(
+  urls: readonly string[],
+  waitMs: number,
+  stale: 'serve' | 'wait' = 'serve',
+): Promise<DetailAnswer> {
   syncDecorators()
   await adoptShared(urls)
   const waits: Promise<void>[] = []
   for (const url of urls) {
     const detail = known.get(url)
-    if (detail === undefined) {
+    if (detail === undefined || (stale === 'wait' && !fresh(detail))) {
       waits.push(request(url))
     } else if (!fresh(detail)) {
       void request(url)

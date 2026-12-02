@@ -87,7 +87,12 @@ vi.mock('./pr-details.js', async (importOriginal) => ({
     await lookup.held()
     const pr = { title: 'Fix lease renewal after TTL', ci: 'success', review_decision: 'approved', draft: false }
     const dash = { title: 'Add the lease renewal test', ci: 'pending' }
-    const known: Record<string, unknown> = { 'acme/tool/pull/2136': pr, 'acme/dash/pull/3782': dash }
+    const bare = { title: 'Bump the lease docs', ci: null, review_decision: null, draft: false }
+    const known: Record<string, unknown> = {
+      'acme/tool/pull/2136': pr,
+      'acme/dash/pull/3782': dash,
+      'acme/tool/pull/2150': bare,
+    }
     const detail = (url: string) => known[url.replace('https://github.com/', '')] ?? null
     return { details: new Map(urls.map((url) => [url, detail(url)])), pending: [] } as never
   },
@@ -331,5 +336,19 @@ describe('the PRs a request names', () => {
     await runTurn(waiting.id, 'gh pr merge 3782 -R acme/dash')
     const shown = await pending(waiting.id, (request) => request.plain?.note !== null)
     expect(shown.plain).toMatchObject({ note: 'CI running', warn: false, quick: false })
+  })
+
+  it('lets a merge whose PR has no checks take Yes, and keeps one Seti could not read to Open', async () => {
+    lookup.release()
+    const bare = await newTask()
+    await runTurn(bare.id, 'gh pr merge 2150 -R acme/tool --squash --delete-branch=false')
+    const none = await pending(bare.id, (request) => request.plain?.note !== null)
+    expect(none.plain).toMatchObject({ note: 'No checks on this PR', warn: false, quick: true })
+
+    const unseen = await newTask()
+    await runTurn(unseen.id, 'gh pr merge 404 -R acme/tool --squash')
+    const unread = await pending(unseen.id, (request) => request.plain?.note !== null)
+    expect(unread.plain?.note).toMatch(/^Seti could not read this PR/)
+    expect(unread.plain?.quick).toBe(false)
   })
 })

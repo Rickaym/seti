@@ -975,7 +975,11 @@ interrupted only for that.
   shows as written; when the push check finds a write in it, the request carries the caution
   `write`, so a notification offers only Open. The command as written stays one tap away under Command, in full. A
   notification answers it with Yes and No only when `quick` holds: no forced push, no admin merge,
-  and a merge's PR open, not a draft, with passing checks.
+  and a merge's PR open, not a draft, with passing checks or none at all ("No checks on this
+  PR"). A PR the host's `gh` does not show as open reads "Seti could not read this PR as open"
+  and is never `quick`. While the request waits, Seti reads its PRs' facts again every half
+  minute and updates `plain`, so a merge gains Yes once its checks pass and loses it once they
+  fail.
   Why: the owner reads a merge as its repository, number and title, and a summary that hides any
   part of the line would let a chained command run on a yes to something else.
 - PERM-20: A Slack or WhatsApp call's request carries `plain` (PERM-19) too, built by the control
@@ -1010,7 +1014,7 @@ interrupted only for that.
   command worded in full (PERM-19) or a send whose destination is named and whose whole message
   shows (PERM-20), with Send disabled until a message the notification cut short is opened.
   Every standing reason for Open stays: a broadcast, an attachment or upload, a forced push, an
-  admin or draft merge, checks failing, running or unknown, an unnamed destination, a path
+  admin or draft merge, checks failing or running, a PR Seti could not read, an unnamed destination, a path
   outside the agent's directories, a mode change. Such a notification never offers Always. A
   held call without whole words gets only Open, and its card is unchanged.
   Why: a review asks that the user read the call before it happens, which a notification
