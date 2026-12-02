@@ -497,6 +497,14 @@ report, gives the model the relay rules and the report's item ids, and `RelayGua
 `post_team_chat` with `to` and `relay_of` once per report. A report never counts as the user's turn,
 so nothing in an item or a relay can answer an open ask. Reports on a call do not relay.
 
+### Pass tasks on
+
+`ea_settings.pass_tasks_on` (EA-25) changes only through `PUT /api/ea/settings/pass-tasks-on` by the
+user; `setEaSwitch` in `server/src/ea-settings.ts` refuses delegates and audits the change, as it
+does for inbox relays. `GET /api/ea/context-packs/prompt` carries the switch, so `PackPrompt` in
+`ea/src/seti_ea/packs.py` builds the base prompt with `PASS_ON_RULE` or `ASK_FIRST_RULE`, and a chat
+report opens `ACT_TOOLS` while it is on.
+
 ## Reference values
 
 Seti uses every value in [Appendix A](protocol.md#appendix-a-reference-constants) of the

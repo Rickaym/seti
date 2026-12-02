@@ -503,6 +503,18 @@ inside its own sandbox and permissions, marked as unapproved input. An agent may
 to a channel at Seti control Full; it then receives relays of that channel's items as well as the
 events themselves.
 
+## Pass tasks on
+
+Pass tasks on is off until you turn it on in Settings, EA; the EA, agents and mods cannot change
+the switch, and the audit log records each change ([EA-25](protocol.md#14-the-assistant)). Off, the
+EA asks before it gives work from an alert or an agent to an agent. On, an inbox report may send a
+direct message to any agent or start one, as reports on a channel set to act already may, and the
+EA's prompt tells it to pass work on without asking. The prompt keeps security, credentials,
+access, permission approvals, irreversible or outward work, spending, anything for you personally
+and work whose owner is unclear for your yes; that line is the model's judgement, measured in the
+EA's simulation suite, not a check in Seti. A message the EA sends this way reaches one agent,
+inside its own sandbox and permissions, and never posts to everyone.
+
 ## What is not protected
 
 - Redaction knows secrets by shape and name, so a secret in a format it does not know reaches the
