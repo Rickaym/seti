@@ -48,9 +48,9 @@ const TOOLS: Readonly<Record<string, { verb: Verb; fields: Readonly<Record<strin
   },
 }
 
-const SLACK_ID = /^[CGDUW][A-Z0-9]{8,11}$/
+export const SLACK_ID = /^[CGDUW][A-Z0-9]{8,11}$/
 const FILE_ID = /^F[A-Z0-9]{8,11}$/
-const TS = /^\d{6,12}\.\d{1,8}$/
+export const TS = /^\d{6,12}\.\d{1,8}$/
 const VALID: Readonly<Record<Field, (value: unknown) => boolean>> = {
   id: (value) => typeof value === 'string' && SLACK_ID.test(value),
   file: (value) => typeof value === 'string' && FILE_ID.test(value),
@@ -145,13 +145,13 @@ function fileOf(input: Record<string, unknown>, look: SlackLookup): string {
 }
 
 /** Slack's broadcast markup as its readers see it: `<!here>` reads `@here`. */
-const readableBroadcasts = (body: string) =>
+export const readableBroadcasts = (body: string) =>
   body
     .replace(/<!(here|channel|everyone)(?:\|[^>]*)?>/gi, (_whole, word: string) => `@${word.toLowerCase()}`)
     .replace(/<!subteam\^[A-Z0-9]+(?:\|[^>]*)?>/g, '@user-group')
 
 /** The most characters Slack keeps of one message's text. */
-const MESSAGE_MAX = 40_000
+export const MESSAGE_MAX = 40_000
 
 const bodyField = (verb: Verb) => (verb === 'upload' ? 'initial_comment' : 'message')
 
