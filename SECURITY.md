@@ -1,6 +1,6 @@
 # Security policy
 
-Seti runs Claude Code agents with shell access on your machine, so a flaw in it can hand that
+Seti runs coding agents with shell access on your machine, so a flaw in it can hand that
 access to someone else. Reports are welcome and handled privately.
 
 ## Reporting a vulnerability

@@ -30,9 +30,11 @@
 
 ## What is Seti?
 
-Seti is a self-hosted control room for [Claude Code](https://github.com/anthropics/claude-code).
-It runs your agents on your own Linux machine, each in a sandbox, and puts all of them in one web
-app you can open from a laptop or a phone.
+Seti is a self-hosted control room for coding agents, whichever runtime they run on:
+[Claude Code](https://github.com/anthropics/claude-code), [Codex](https://github.com/openai/codex)
+or [Gemini](https://github.com/google-gemini/gemini-cli). It is for developers who hand work to
+several agents at once and want to answer them from a laptop or a phone. It runs every agent on
+your own Linux machine, each in a sandbox, and puts all of them in one web app.
 
 Every screen answers one question first: what needs you? Agents that wait on a permission or ask
 a question go to the top. You answer them in a tap, or call the Executive Assistant (EA) and ask
@@ -138,7 +140,7 @@ the [install script](scripts/install.sh) before you run it.
 
 ## How it works
 
-1. **One server owns every session.** A Node server keeps one Claude Code process open per agent,
+1. **One server owns every session.** A Node server keeps one runtime process open per agent,
    so follow-ups, interrupts and PR updates reach the same session.
 2. **Each agent runs in a sandbox.** bubblewrap gives it its own PID and network namespaces and
    only its own folders, and a per-agent proxy is its only way out.
@@ -176,8 +178,10 @@ vulnerability, see [SECURITY.md](SECURITY.md).
 **Does Seti run on macOS or Windows?** The server needs Linux with systemd, because the sandbox is
 built on bubblewrap. You can use it from any browser on any device.
 
-**Which agents does it run?** Claude Code, through the Claude Agent SDK, signed in with your own
-Claude account.
+**Which agents does it run?** Claude Code by default, through the Claude Agent SDK and your own
+Claude account. OpenAI's Codex and Google's Gemini are off until you turn them on in Settings,
+Runtimes, and Seti offers a model on any runtime only once it passed the
+[model proof](docs/model-proof.md).
 
 **Do I need the voice assistant?** No. Seti works without it. Chat with the EA needs an OpenAI key,
 and voice also needs Deepgram and ElevenLabs keys.
@@ -188,8 +192,9 @@ the Home Screen. [iPhone and iPad](docs/ios.md) shows how.
 **How do I reach it away from home?** Put it behind Cloudflare Access, or forward the port over
 SSH. [Setup](docs/setup.md) covers both.
 
-**Where does my code go?** It stays on your machine. Agents send what they read to Anthropic as
-Claude Code does, and the EA sends what you say to the voice providers you set up.
+**Where does my code go?** It stays on your machine. Agents send what they read to their model's
+provider (Anthropic, OpenAI or Google), as their runtime does, and the EA sends what you say to
+the voice providers you set up.
 
 ## Contributing
 
