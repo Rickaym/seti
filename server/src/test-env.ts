@@ -2,9 +2,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { CLAUDE_ALIASES, CODEX_MODELS, GEMINI_MODELS, passingRows } from '@seti/shared'
-import { afterAll, vi } from 'vitest'
+import { afterAll, expect, vi } from 'vitest'
 import { dropDatabase } from './pg.js'
 import { cloneTestDatabase } from './test-db.js'
+import { markFile } from './test-leaks.js'
+
+markFile(path.relative(path.dirname(import.meta.dirname), expect.getState().testPath ?? ''))
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-test-'))
 process.env.SETI_HOME ??= path.join(root, 'seti')

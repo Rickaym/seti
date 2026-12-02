@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
+import { markerEnv } from '../../../server/src/test-leaks.js'
 import { SOURCE_HISTORY, UPSTREAM_HISTORY } from './changelog.js'
 import { dropDatabases } from './db.js'
 import { DEMO_DATABASE_URL, LOCAL_TOKENS, paths, PLUGIN, serverEnv, SPLIT_NODE } from './env.js'
@@ -257,6 +258,7 @@ export async function startDemoServer(): Promise<WorkerServer> {
   const env = {
     PATH: process.env.PATH ?? '',
     TZ: 'Europe/Berlin',
+    ...markerEnv(),
     SETI_DEMO: '1',
     SETI_HOME: path.join(paths.root, 'demo'),
     SETI_HOST: '127.0.0.1',

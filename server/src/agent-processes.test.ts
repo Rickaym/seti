@@ -19,9 +19,13 @@ const host = {
 }
 const spawned: ChildProcess[] = []
 
-/** A stand-in for Claude Code: a child of this process that names the task in its environment. */
+/**
+ * A stand-in for Claude Code: a child of this process that names the task in its environment. It
+ * leads its own process group, so a test's end takes everything it started along.
+ */
 function agent(script: string, taskId = TASK): ChildProcess {
-  const child = spawn('/bin/bash', ['-c', script], { env: { ...process.env, SETI_TASK_ID: taskId }, stdio: 'ignore' })
+  const env = { ...process.env, SETI_TASK_ID: taskId }
+  const child = spawn('/bin/bash', ['-c', script], { env, stdio: 'ignore', detached: true })
   spawned.push(child)
   return child
 }
@@ -42,8 +46,12 @@ async function treeOf(...names: string[]): Promise<AgentProcesses> {
 }
 
 afterEach(() => {
-  for (const child of spawned.splice(0)) {
-    child.kill('SIGKILL')
+  for (const { pid } of spawned.splice(0)) {
+    try {
+      process.kill(-(pid ?? 0), 'SIGKILL')
+    } catch {
+      // The group already ended.
+    }
   }
 })
 
@@ -118,7 +126,7 @@ describe('background shells in the tree', () => {
   it('ties a shell to its process by its output file or its command, and reads its output', async () => {
     await tasks.insert({ id: TASK, title: 'Processes', repo_id: null, cwd: tmp, worktree: false, pr_urls: [] })
     forgetShells(TASK)
-    const watch = 'while true; do sleep 0.3; done'
+    const watch = 'while [ $SECONDS -lt 120 ]; do sleep 0.3; done'
     const first = await messages.insert(TASK, shellCall('toolu_tick', { command: 'tick', run_in_background: true }), [])
     for (const body of [
       shellStarted({ shellId: 'btick', toolUseId: 'toolu_tick', description: 'Tick', background: true }),
@@ -135,7 +143,7 @@ describe('background shells in the tree', () => {
     fs.mkdirSync(path.dirname(file), { recursive: true })
     const secret = ['ghp', '_', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('')
     const root = agent(
-      `bash -c 'echo "token ${secret}"; while true; do echo tick; sleep 0.2; done' > ${file} 2>&1 & ` +
+      `bash -c 'echo "token ${secret}"; while [ $SECONDS -lt 120 ]; do echo tick; sleep 0.2; done' > ${file} 2>&1 & ` +
         `bash -c '${watch}' & wait`,
     )
     let view = (await readProcesses(TASK, first.id, host)).view
