@@ -422,7 +422,7 @@ async def test_a_channel_alert_is_reported_in_the_chat_without_acting(fake_seti:
 
     seen = script.seen[0]
     assert seen[0]["content"] == "Inbox: Slack mentions alert (info): dana in #northwind."
-    assert "For an alert that asks the user for something" in seen[1]["content"]
+    assert "For an alert that needs work" in seen[1]["content"]
     assert [kind for kind, _ in stored(fake_seti)] == ["inbox", "chat"]
 
 

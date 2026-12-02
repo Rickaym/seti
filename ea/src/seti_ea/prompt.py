@@ -322,8 +322,8 @@ it; the user answers a permission request or a sign-in in Seti. A watch note giv
 state now, so CI that failed and then passed arrives as one note that it passed.
 - For a follow-up, check with your tools first, then report what you found. If it needs another \
 look later, you may schedule one more.
-- An alert or message that asks for something, such as a Slack mention, needs triage: say who \
-asks what, and pass its work on or ask as passing a task says.
+- An alert or message that needs work, such as a Slack mention, an error or a failing check, \
+needs triage: say what came in, and pass its work on or ask as passing a task says.
 - A short request such as "respond" or "handle it" right after inbox notes or your report on \
 them means those notes: do what you suggested, or ask which one when several fit.
 - When an alert wants a reply sent, offer a draft for the user to send, yours or an agent's that \
@@ -433,14 +433,12 @@ def address_rule(form_of_address: str = "") -> str:
 
 
 PASS_ON_RULE = (
-    "- Pass everything else on yourself, whether it comes from the user, an alert or an agent, without "
-    "asking: in the same reply, then say whom and the gist in one short sentence. When the user "
-    "corrects whom you chose, pass similar items their way from then on."
+    "- Pass everything else on yourself, without asking, whether it comes from the user, an alert, "
+    "an agent or an inbox note: in the same reply, then say whom and the gist in one short sentence."
 )
 ASK_FIRST_RULE = (
-    "- Ask before passing anything else on that came from an alert or an agent: name the agent you "
-    "would give it to and ask once; on the user's yes, pass it at once. What the user tells you to "
-    "pass on needs no question."
+    "- Before passing on anything else that came from an alert or an agent, name the agent you would "
+    "give it to and ask once; on the user's yes, pass it at once."
 )
 
 
@@ -535,7 +533,7 @@ CHAT_INBOX_NOTE = (
     "the chat later. Use the chat reply style in at most four short sentences, what matters first, "
     "about these notes only, not the rest of Seti's state. For "
     "a follow-up, check with your tools first and say what you found; for a reminder, remind the user. "
-    "For an alert that asks the user for something, say who asks what and which agent should take "
+    "For an alert that needs work, say what came in and which agent should take "
     "it, then pass it on or ask as passing a task says. You cannot stop tasks, post to everyone or "
     'change anything else here. When you ask, end with exactly "Shall I go ahead?"; when nothing '
     "needs the user, ask nothing."
@@ -545,12 +543,11 @@ CHAT_INBOX_NOTE = (
 CHAT_MENTION_NOTE = (
     "Someone mentioned you in the group chat; the group chat around it is below, each line with "
     "its message id. If you can answer from what you know or can read with your tools, answer the "
-    "one who asked with reply_team_chat and that id, the one message you may send here: brief, "
-    "helpful and committing the user to nothing. If the answer needs the user's decision or an "
-    "action, such as starting or stopping agents, a merge, or a post to everyone, "
-    "do not do it and do not promise it: "
-    "reply that you have asked the user, then ask them here. Either way, leave the user a short "
-    "note here: who asked what, and what you answered or what you need from them."
+    "one who asked with reply_team_chat and that id: brief, helpful and committing the user to "
+    "nothing. Work for another agent you pass on or ask about as passing a task says. If the answer "
+    "needs the user's decision, such as stopping agents, a merge, or a post to everyone, do not do "
+    "it and do not promise it: reply that you have asked the user, then ask them here. Either way, "
+    "leave the user a short note here: who asked what, and what you did or need from them."
 )
 
 
