@@ -1,6 +1,7 @@
 import {
   hostFlags,
   sharedToolFlags,
+  widensKey,
   type ChangeRequest,
   type ChangeState,
   type ExistingConnection,
@@ -8,15 +9,19 @@ import {
   type RequestedChange,
 } from '@seti/shared'
 import { now, sql } from '../db.js'
+import { keyHostFlags } from '../key-host-flags.js'
 import { connectionRows, type ConnectionRow } from './connections.js'
 import { credentialHosts } from './credential-access.js'
 import { sandboxPolicy } from './sandbox.js'
 
 type RequestRecord = Omit<ChangeRequest, 'change' | 'flags' | 'existing'> & { change: string; change_key: string }
 
-function flagsOf(change: RequestedChange, existing: ExistingConnection | null): string[] {
+function flagsOf(change: RequestedChange, existing: ExistingConnection | null, known: readonly string[]): string[] {
   if (change.kind === 'shared_tool') {
     return sharedToolFlags(change)
+  }
+  if (widensKey(change)) {
+    return keyHostFlags(change.hosts, known)
   }
   if (change.kind === 'api_key' && existing !== null) {
     const other = change.hosts.filter((host) => !existing.hosts.includes(host))
@@ -25,13 +30,26 @@ function flagsOf(change: RequestedChange, existing: ExistingConnection | null): 
   return change.kind === 'allow_host' ? hostFlags(change.host) : []
 }
 
-/** The connection that already holds the value a connection request names; never the value. */
-function existingOf(change: RequestedChange, connections: readonly ConnectionRow[]): ExistingConnection | null {
+/**
+ * The connection that already holds the value a connection request names; never the value. A
+ * request to send a key to more hosts names its connection even while it holds no value.
+ */
+async function existingOf(
+  change: RequestedChange,
+  connections: readonly ConnectionRow[],
+): Promise<ExistingConnection | null> {
   const row = change.kind === 'api_key' ? connections.find((entry) => entry.env === change.env) : undefined
-  if (row === undefined || (row.kind === 'key' && row.slots.value === undefined)) {
+  if (row === undefined) {
     return null
   }
-  return { name: row.name, hosts: row.hosts, replaceable: row.kind === 'key' }
+  if (widensKey(change)) {
+    const others = Math.max(0, (await connectionRows.agentCount(row.id)) - 1)
+    return { name: row.name, hosts: row.hosts, replaceable: false, others }
+  }
+  if (row.kind === 'key' && row.slots.value === undefined) {
+    return null
+  }
+  return { name: row.name, hosts: row.hosts, replaceable: row.kind === 'key', others: null }
 }
 
 async function requests(rows: readonly RequestRecord[]): Promise<ChangeRequest[]> {
@@ -40,10 +58,13 @@ async function requests(rows: readonly RequestRecord[]): Promise<ChangeRequest[]
     change: JSON.parse(change) as RequestedChange,
   }))
   const connections = parsed.some((row) => row.change.kind === 'api_key') ? await connectionRows.list() : []
-  return parsed.map((row) => {
-    const existing = existingOf(row.change, connections)
-    return { ...row, flags: flagsOf(row.change, existing), existing }
-  })
+  const known = connections.flatMap((connection) => connection.hosts)
+  return Promise.all(
+    parsed.map(async (row) => {
+      const existing = await existingOf(row.change, connections)
+      return { ...row, flags: flagsOf(row.change, existing, known), existing }
+    }),
+  )
 }
 
 /** One string per distinct change, so the same change asked twice while pending is one request. */

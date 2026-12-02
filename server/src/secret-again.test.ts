@@ -59,7 +59,7 @@ const call = async (task: Task, input: object) => {
   if (askSecretTool === undefined) {
     throw new Error('no ask_secret tool')
   }
-  return callSetiTool(askSecretTool, task.id, { purpose: 'For the GPU rentals', hosts: ['x.example.com'], ...input })
+  return callSetiTool(askSecretTool, task.id, { purpose: 'For the GPU rentals', hosts: HOSTS, ...input })
 }
 const text = (result: Awaited<ReturnType<typeof call>>) => result.content.map((block) => block.text).join('')
 

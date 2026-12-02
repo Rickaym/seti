@@ -244,7 +244,7 @@ const sameSettings = (a: ConnectionSettings, b: ConnectionSettings) =>
   JSON.stringify([b.env, b.hosts, b.header, b.mint, b.body])
 
 /** Changes a connection's settings; its values, placeholder and credentials stay. */
-export async function updateConnection(id: string, input: ConnectionRequest): Promise<Connection> {
+export async function updateConnection(id: string, input: ConnectionRequest, asker?: ValueAsker): Promise<Connection> {
   const before = await requireConnection(id)
   if (input.kind !== before.kind) {
     throw new HttpError(409, 'A connection keeps its kind; add a new one instead')
@@ -264,11 +264,19 @@ export async function updateConnection(id: string, input: ConnectionRequest): Pr
     }
   })
   const after = await requireConnection(id)
+  const asked = asker === undefined ? {} : { asked_by: asker.task_id, asked_by_title: asker.title }
+  const forWhom = asker === undefined ? '' : ` for "${asker.title}"`
   await auditConnection({
     kind: 'system.connection_changed',
     row: after,
-    summary: `Changed the connection ${after.name}`,
-    detail: { change: 'settings', ...settingsLine(after), previous_env: before.env, previous_hosts: before.hosts },
+    summary: `Changed the connection ${after.name}${forWhom}`,
+    detail: {
+      change: 'settings',
+      ...settingsLine(after),
+      previous_env: before.env,
+      previous_hosts: before.hosts,
+      ...asked,
+    },
   })
   return view(after)
 }
@@ -312,7 +320,7 @@ function checkValues(values: Partial<Record<ConnectionSlot, string>>): void {
   }
 }
 
-/** The agent whose request the user answered with a value, for the audit entry. */
+/** The agent whose request the user answered, for the audit entry. */
 interface ValueAsker {
   task_id: string
   title: string

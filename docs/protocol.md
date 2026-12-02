@@ -1113,6 +1113,23 @@ interrupted only for that.
   Replace value toggle that reveals the input for one that holds a single value. A request for a
   variable no connection holds keeps the input. Only the user answers (CHG-7, ea-guard); no EA
   tool grants a connection or sets a value.
+- CHG-17: An `api_key` request for a variable the agent's credential already has MUST compare
+  hosts. When the connection's hosts cover every asked host (and Body, when asked), nothing is
+  filed and the agent is told the proxy already sends it there and its placeholder is in its
+  environment. Otherwise the request is filed for the uncovered hosts only, marked `widen`, and
+  the agent is told "Asked the user to let NAME be sent to HOST; you will be told", without the
+  connection's other hosts. Its ask is `send_key` ("Send key"), its title "Send NAME to HOST too",
+  and its card names the hosts added, where the key goes now, how many other agents use the
+  connection (they get the wider reach) and whether it asks for Body, with Allow and Deny and no
+  value input; a value with Allow is refused (400). Allow, by the user only, adds exactly those
+  hosts (and Body) to the connection, audited as `system.connection_changed` with the hosts and
+  the asking agent, never the value, and the agent hears that the proxy adds it there now or from
+  its next turn. Asked hosts pass CHG-2 and the connection host rules; a model provider's host or
+  this Seti's own public host is refused with the reason; at most five hosts per request. The
+  card flags wildcards, addresses, international names (with the letters they show) and hosts
+  that look like a host a connection uses, naming both. Editing the connection settles the
+  request only once its hosts cover the asked ones. `ask_secret` for a held variable on hosts its
+  connection does not cover is refused with words that point to `request_change`.
 - CHG-7: The pasted value MUST travel only in the user's Allow and MUST NOT enter the request, the
   update, the transcript, events, errors or the audit.
 - CHG-10: An agent at `self` or `full` is told: when a task needs access it lacks, file
@@ -1145,8 +1162,9 @@ interrupted only for that.
 - CHG-15: A request MUST be named for what it wants from the user, in one place every surface
   reads: an `api_key` request whose variable no connection holds a value for wants a secret value
   ("a new secret"); one whose variable a connection already holds (a value, or tokens it mints)
-  wants that connection's use and carries `existing {name, hosts, replaceable}`, never the value;
-  every other kind is a proposed change. The card, the reason line, the update, the audit, the
+  wants that connection's use and carries `existing {name, hosts, replaceable, others}`, never the
+  value; one to send a variable the agent has to more hosts wants that key sent (CHG-17); every
+  other kind is a proposed change. The card, the reason line, the update, the audit, the
   Requests list (`label`, `summary`) and the EA's list and announcements all use these words.
 
 ### 7.7 Hostile repositories

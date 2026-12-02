@@ -39,6 +39,15 @@ function serverText(server: string): string {
   )
 }
 
+/** What the agent learns once its key goes to more hosts: only the hosts it asked for. */
+function widenedText(env: string, hosts: readonly string[], live: boolean): { title: string; body: string } {
+  const when = live ? 'now adds it there, so retry in this turn' : 'adds it there from your next turn'
+  return {
+    title: `The user let Seti's proxy send ${env} to ${hosts.join(', ')} as well`,
+    body: `Your $${env} placeholder stays the same and Seti's proxy ${when}; never print it.`,
+  }
+}
+
 function allowedText(request: ChangeRequest, key: KeyState): { title: string; body: string } {
   const { change } = request
   switch (change.kind) {
@@ -50,6 +59,9 @@ function allowedText(request: ChangeRequest, key: KeyState): { title: string; bo
       }
     }
     case 'api_key':
+      if (change.widen === true) {
+        return widenedText(change.env, change.hosts, key.live)
+      }
       if (request.existing !== null) {
         return {
           title: `The user let you use the connection ${request.existing.name}${key.keySet ? ' with a new value' : ''}`,

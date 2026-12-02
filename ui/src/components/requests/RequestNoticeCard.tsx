@@ -15,6 +15,7 @@ import {
   KeyRound,
   MessageCircleQuestion,
   Plug,
+  Send,
   Share2,
   TriangleAlert,
   type LucideIcon,
@@ -36,6 +37,7 @@ import { PlainMessage, PlainWords } from './PlainWords'
 const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
   secret: KeyRound,
   connection: Plug,
+  send_key: Send,
   permission: Hand,
   question: MessageCircleQuestion,
   change: FilePen,

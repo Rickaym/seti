@@ -16,23 +16,30 @@ export type RequestKind = (typeof REQUEST_KINDS)[number]
 export type TitledRequest<T> = T & { task_title: string }
 
 /** What a request wants from the user, whichever list it is in. */
-export const REQUEST_ASKS = ['secret', 'connection', 'permission', 'question', 'change', 'share'] as const
+export const REQUEST_ASKS = ['secret', 'connection', 'send_key', 'permission', 'question', 'change', 'share'] as const
 export type RequestAsk = (typeof REQUEST_ASKS)[number]
 
 /** Each ask in a word or two, the same on the cards, in the EA's list and in its announcements. */
 export const REQUEST_ASK_LABELS: Record<RequestAsk, string> = {
   secret: 'Secret value',
   connection: 'Use connection',
+  send_key: 'Send key',
   permission: 'Permission',
   question: 'Question',
   change: 'Proposed change',
   share: 'Share held',
 }
 
-/** A connection request wants a value only while no connection holds one for its variable. */
+/**
+ * A connection request wants a value only while no connection holds one for its variable, and
+ * one to send a key the agent has to more hosts wants that key sent further.
+ */
 export function changeAsk(request: Pick<ChangeRequest, 'change' | 'existing'>): RequestAsk {
   if (request.change.kind !== 'api_key') {
     return 'change'
+  }
+  if (request.change.widen === true) {
+    return 'send_key'
   }
   return request.existing === null ? 'secret' : 'connection'
 }
