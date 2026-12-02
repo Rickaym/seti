@@ -83,7 +83,7 @@ import { SLACK_NAMES } from './schema-slack-names.js'
 import { SOURCE_ITEM_BRANCHES, SOURCE_ITEMS } from './schema-sources.js'
 import { loginsToHosts, SSH_HOST_KEYS } from './schema-ssh-keys.js'
 import { importSshHosts, SSH_HOSTS } from './schema-ssh.js'
-import { STORAGE_SETTINGS } from './schema-storage.js'
+import { STORAGE_SETTINGS, WORK_FOLDER_CLAIMS } from './schema-storage.js'
 import {
   AGENT_START,
   AGENT_WAITS,
@@ -310,4 +310,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 166, name: 'channel_thread_service', sql: CHANNEL_THREAD_SERVICE },
   { version: 167, name: 'thread_readers', sql: THREAD_READERS },
   { version: 168, name: 'ea_pass_tasks_on', sql: EA_PASS_TASKS_ON },
+  { version: 169, name: 'work_folder_claims', sql: WORK_FOLDER_CLAIMS },
 ]

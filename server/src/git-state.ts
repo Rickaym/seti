@@ -1,8 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { REBUILDABLE_DIRS, type GitBadge } from '@seti/shared'
-import { isRepoRoot } from './git-dirs.js'
+import { gitDirs, isRepoRoot } from './git-dirs.js'
 import { agentGitWithin } from './git.js'
+import { githubMergedPr, githubSlug, type MergedPrCheck } from './merged-prs.js'
+import { within } from './owned-dirs.js'
 
 const BADGE_TIMEOUT_MS = 3000
 const BADGE_TTL_MS = 30_000
@@ -91,45 +93,96 @@ export function reposWithin(dir: string): string[] | null {
   return found
 }
 
+const gitIn = async (repo: string, ...args: string[]) => agentGitWithin(SAFETY_TIMEOUT_MS, repo, ...args)
+
 const hasCommits = async (repo: string) =>
-  agentGitWithin(SAFETY_TIMEOUT_MS, repo, 'rev-parse', '--verify', '--quiet', 'HEAD').then(
+  gitIn(repo, 'rev-parse', '--verify', '--quiet', 'HEAD').then(
     () => true,
     () => false,
   )
 
-/** Why removing a repository loses work: uncommitted changes or commits on no remote; else null. */
-export async function unsavedWork(repo: string): Promise<string | null> {
+const lines = (text: string) => text.split('\n').filter((line) => line !== '')
+
+/** The tips of local branches and HEAD that hold commits no remote-tracking branch has. */
+async function unpushedTips(repo: string): Promise<string[]> {
+  const heads = lines(await gitIn(repo, 'for-each-ref', '--format=%(objectname)', 'refs/heads'))
+  const tips = [...new Set([await gitIn(repo, 'rev-parse', 'HEAD'), ...heads])]
+  const counts = await Promise.all(
+    tips.map(async (tip) => gitIn(repo, 'rev-list', '--count', tip, '--not', '--remotes')),
+  )
+  return tips.filter((_tip, i) => counts[i] !== '0')
+}
+
+/** The GitHub repositories the repository's remotes name. */
+async function remoteSlugs(repo: string): Promise<string[]> {
+  const urls = await gitIn(repo, 'config', '--get-regexp', String.raw`^remote\..*\.url$`).catch(() => '')
+  return [...new Set(lines(urls).flatMap((line) => githubSlug(line.split(' ').slice(1).join(' ')) ?? []))]
+}
+
+/** Whether a commit's whole tree is on a remote: the same tree there, or a merged pull request. */
+async function savedOnRemote(repo: string, tip: string, merged: MergedPrCheck): Promise<boolean> {
+  const tree = await gitIn(repo, 'rev-parse', `${tip}^{tree}`)
+  const remoteTrees = await gitIn(repo, 'log', '--format=%T', '--max-count=20000', '--remotes', '--not', tip)
+  return lines(remoteTrees).includes(tree) || merged(await remoteSlugs(repo), tip)
+}
+
+/** Linked worktrees of the repository that are on disk outside `dir`, which removing it breaks. */
+async function worktreesOutside(repo: string, dir: string): Promise<string[]> {
+  if (gitDirs(repo)?.linked !== false) {
+    return []
+  }
+  const listed = lines(await gitIn(repo, 'worktree', 'list', '--porcelain'))
+  return listed
+    .filter((line) => line.startsWith('worktree '))
+    .map((line) => line.slice('worktree '.length))
+    .filter((tree) => tree !== repo && !within(tree, dir) && fs.existsSync(tree))
+}
+
+/**
+ * Why removing a repository loses work, or null. Uncommitted or untracked files, a stash and
+ * commits on no remote keep it; a branch counts as pushed when its tree is on a remote or GitHub
+ * lists a merged pull request holding its tip, as after a squash or rebase merge.
+ */
+export async function unsavedWork(repo: string, merged: MergedPrCheck = githubMergedPr): Promise<string | null> {
   try {
-    if ((await agentGitWithin(SAFETY_TIMEOUT_MS, repo, 'status', '--porcelain')) !== '') {
+    if ((await gitIn(repo, 'status', '--porcelain', '--untracked-files=normal')) !== '') {
       return `${repo} has uncommitted changes`
+    }
+    if ((await gitIn(repo, 'stash', 'list')) !== '') {
+      return `${repo} has stashed changes`
     }
     if (!(await hasCommits(repo))) {
       return null
     }
-    const count = await agentGitWithin(
-      SAFETY_TIMEOUT_MS,
-      repo,
-      'rev-list',
-      '--count',
-      'HEAD',
-      '--branches',
-      '--not',
-      '--remotes',
-    )
-    return count === '0' ? null : `${repo} has ${count} commit(s) that are not pushed`
+    const count = await gitIn(repo, 'rev-list', '--count', 'HEAD', '--branches', '--not', '--remotes')
+    if (count === '0') {
+      return null
+    }
+    const unpushed = `${repo} has ${count} commit(s) that are not pushed`
+    if ((await gitIn(repo, 'remote')) === '') {
+      return unpushed
+    }
+    for (const tip of await unpushedTips(repo)) {
+      if (!(await savedOnRemote(repo, tip, merged))) {
+        return unpushed
+      }
+    }
+    return null
   } catch {
     return `git could not tell whether ${repo} holds unpushed work`
   }
 }
 
 /** Why a folder holds work removal would lose, in any repository a few levels down; else null. */
-export async function folderUnsavedWork(dir: string): Promise<string | null> {
+export async function folderUnsavedWork(dir: string, merged: MergedPrCheck = githubMergedPr): Promise<string | null> {
   const repos = reposWithin(dir)
   if (repos === null) {
     return 'it holds too many folders to check for unpushed work'
   }
   for (const repo of repos) {
-    const reason = await unsavedWork(repo)
+    const outside = await worktreesOutside(repo, dir).catch(() => [`${repo}'s worktrees`])
+    const reason =
+      outside.length > 0 ? `${repo} has a worktree outside it at ${outside[0] ?? ''}` : await unsavedWork(repo, merged)
     if (reason !== null) {
       return reason
     }

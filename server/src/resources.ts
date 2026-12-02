@@ -31,6 +31,7 @@ import { evaluateRules, type CpuPoint, type TaskCandidate } from './resource-rul
 import { TASK_ID_ENV } from './session-options.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { currentToolCall, type OpenToolCall } from './tool-calls.js'
+import { noteWorkFolders, type AgentTree } from './work-claims.js'
 
 const SAMPLE_INTERVAL_MS = 10_000
 const HISTORY_MS = 60 * 60_000
@@ -115,10 +116,17 @@ export class ResourceSampler {
   private costs: { wall: number; cpu: number }[] = []
   private latest: Resources | null = null
   private running: Promise<Resources> | null = null
+  private readonly onTrees: (trees: readonly AgentTree[]) => Promise<void>
 
-  constructor(proc = new Proc(), serverPid = process.pid, parents: () => readonly number[] = agentParents) {
+  constructor(
+    proc = new Proc(),
+    serverPid = process.pid,
+    parents: () => readonly number[] = agentParents,
+    onTrees: (trees: readonly AgentTree[]) => Promise<void> = async () => Promise.resolve(),
+  ) {
     this.proc = proc
     this.parents = parents
+    this.onTrees = onTrees
     this.components = new ComponentProbe(proc, serverPid)
   }
 
@@ -322,6 +330,14 @@ export class ResourceSampler {
     )
     const sandboxOn = (await sandboxPolicy.get().catch(() => null))?.enabled === true
     const measured = await Promise.all(found.map(async (claude) => this.taskRow(scan, claude, sandboxOn)))
+    const trees = found.flatMap(({ stat, taskId }) =>
+      taskId === null
+        ? []
+        : [{ taskId, pids: [stat.pid, ...descendants(scan.children, stat.pid).map((kid) => kid.pid)] }],
+    )
+    this.onTrees(trees).catch((e: unknown) => {
+      process.stderr.write(`noting agents' folders failed: ${e instanceof Error ? e.message : String(e)}\n`)
+    })
     this.cpuTrails = new Map(found.map(({ stat }, i) => [keyOf(stat), measured[i]?.candidate.cpu ?? []]))
     for (const key of this.taskOfProcess.keys()) {
       if (!this.readings.has(key)) {
@@ -332,4 +348,4 @@ export class ResourceSampler {
   }
 }
 
-export const resourceSampler = new ResourceSampler()
+export const resourceSampler = new ResourceSampler(new Proc(), process.pid, agentParents, noteWorkFolders)

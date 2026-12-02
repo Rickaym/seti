@@ -1999,11 +1999,26 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   file contents.
 - RES-17: An orphan is a folder in a control-room root that no agent, live or archived, owns, or a
   worktree record whose folder is gone. One that changed within `orphan_grace`, is in use, or holds
-  uncommitted changes or unpushed commits MUST NOT be removed; it is listed with the reason.
+  unsaved work (RES-25) MUST NOT be removed; it is listed with the reason.
 - RES-18: The automatic clean is off by default. When on, it cleans agents idle past 7, 14 or 30
   days and archived agents, never a running one, and records what it freed.
 - RES-19: Sizes are measured in the background within `size_walk`; a read MUST NOT wait for a walk,
   and a walk cut short reports its size as a floor.
+- RES-24: A folder an agent makes directly in the work root is that agent's when the control room
+  sees one of the agent's processes work in it, or name it in its arguments, within `claim_window`
+  of the folder's birth, and no agent owns it already by name or use. Each claim is audited. A
+  folder two agents claimed, or one whose filesystem keeps no birth time, stays an orphan. A
+  claimed folder is listed with its agent, and Clean works in it as in the agent's other folders.
+  Archiving with the agent's worktrees freed also removes the folder whole when no other agent
+  uses it, nothing works in it and it holds no unsaved work, and keeps it listed otherwise.
+  Deleting the agent makes it an orphan.
+- RES-25: A repository holds unsaved work when it has uncommitted changes, untracked files git
+  does not ignore, a stash, a worktree outside the folder being removed, or a branch or detached
+  HEAD with commits no remote-tracking branch holds. Such a branch counts as pushed only when its
+  tip's tree is the tree of a commit on a remote-tracking branch, or GitHub lists a merged pull
+  request that holds its tip, as after a squash or rebase merge. A branch name alone never counts.
+  A repository with no remote, a closed pull request, or a question git or GitHub cannot answer
+  keeps the folder.
 
 ### 15.1 A separate node
 
@@ -2124,13 +2139,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   or corrected, with the reason.
 - DRM-9: Clean-ups are off by default and a setting. When on, a dream MAY propose a clean-up
   (`trash`, `remove_worktree`, `delete_branch`) with a reason, at most `dream_proposals` a dream,
-  counting the unsubscribes of DRM-17 it proposes.
+  counting the unsubscribes of DRM-17 it proposes. The dream is told which clones of the agent
+  (RES-24) hold no unsaved work (RES-25), so it can offer them for the trash.
   The control room checks it when filed and again when the user allows it, and applies it only
   on the user's own Allow: the EA, agents and mods MUST be refused. An applied clean-up moves the
   target into the trash; a branch is deleted with its tip kept. A proposal not answered in
   `proposal_expiry` expires. Proposals hold no agent and never enter Needs you.
 - DRM-10: A proposal MUST be refused for: a path that is not plain or goes through a symlink; a
-  path outside the agent's folders, or the folder itself; the workspace's Seti files, uploads,
+  path outside the agent's folders, or the folder itself, except a whole clone the agent made
+  (RES-24) with no unsaved work (RES-25); the workspace's Seti files, uploads,
   inbox, secrets and dreams; files git tracks; untracked files git does not ignore; ignored files
   other than rebuildable output; a worktree with changes, untracked files or unpushed commits,
   or a repository with stashes; a branch not merged into the remote's default branch or checked
@@ -2593,7 +2610,7 @@ others.
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.     |
 | Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                |
-| Storage      | `orphan_grace` 1 h. `size_walk` 400,000 entries or 20 s per folder.                                                                                                                                                                                                                                                                                                                                                             |
+| Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder.                                                                                                                                                                                                                                                                                                                                         |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                          |
 | Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Update delay 24 h. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                            |

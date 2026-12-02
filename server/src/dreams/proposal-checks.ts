@@ -6,6 +6,7 @@ import { folderUnsavedWork } from '../git-state.js'
 import { agentGitWithin } from '../git.js'
 import { usedDirs, within } from '../owned-dirs.js'
 import { rebuildableKind } from '../rebuildable.js'
+import { clonesOf } from '../work-clones.js'
 import { SETI_FILES, workspaceDir } from '../workspace/dir.js'
 
 /** `trash_item_max`: the largest thing one clean-up may move into the trash. */
@@ -35,7 +36,12 @@ function splitBranch(target: string): { dir: string; branch: string } | null {
 }
 
 /** Why a path is not a plain, real path inside the agent's own folders; null when it is. */
-function placeRefusal(target: string, agent: Agent, others: readonly Agent[]): string | null {
+function placeRefusal(
+  target: string,
+  agent: Agent,
+  others: readonly Agent[],
+  clones: readonly string[],
+): string | null {
   if (!path.isAbsolute(target) || path.normalize(target) !== target || target.endsWith(path.sep)) {
     return `${target} is not a plain absolute path`
   }
@@ -52,15 +58,22 @@ function placeRefusal(target: string, agent: Agent, others: readonly Agent[]): s
     return target === workspace || SETI_HELD.has(first) ? `${target} is Seti's, not the agent's` : null
   }
   const roots = usedDirs(agent)
-  if (roots.includes(target) || !roots.some((root) => within(target, root))) {
+  const clone = clones.some((dir) => within(target, dir))
+  if (!clone && (roots.includes(target) || !roots.some((root) => within(target, root)))) {
     return `${target} is not inside the agent's own folders`
   }
   const other = others.find((o) => o.id !== agent.id && usedDirs(o).some((d) => within(d, target) || within(target, d)))
   return other === undefined ? null : `another agent (${other.id}) uses ${target}`
 }
 
-/** Why trashing a path would lose work git knows of; null for plain or rebuildable files. */
-async function trashGitRefusal(target: string): Promise<string | null> {
+/**
+ * Why trashing a path would lose work git knows of; null for plain or rebuildable files, and
+ * for a whole clone the agent made in the work root whose work is all on a remote.
+ */
+async function trashGitRefusal(target: string, clones: readonly string[]): Promise<string | null> {
+  if (clones.includes(target)) {
+    return folderUnsavedWork(target)
+  }
   const dir = fs.statSync(target).isDirectory() ? target : path.dirname(target)
   const top = await gitOrNull(dir, 'rev-parse', '--show-toplevel')
   if (top === null || top === target) {
@@ -129,14 +142,15 @@ export async function checkProposal(
   if (parts === null) {
     return 'A branch target is the checkout path, a colon and the branch name'
   }
-  const place = placeRefusal(parts.dir, agent, others)
+  const clones = await clonesOf(agent.id)
+  const place = placeRefusal(parts.dir, agent, others, clones)
   if (place !== null) {
     return place
   }
   if (input.kind === 'delete_branch') {
     return (await branchRefusal(parts.dir, parts.branch)) ?? { path: parts.dir, bytes: 0, branch: parts.branch }
   }
-  const git = input.kind === 'trash' ? await trashGitRefusal(parts.dir) : await worktreeRefusal(parts.dir)
+  const git = input.kind === 'trash' ? await trashGitRefusal(parts.dir, clones) : await worktreeRefusal(parts.dir)
   if (git !== null) {
     return git
   }

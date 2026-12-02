@@ -5,10 +5,11 @@ import { tasks } from './db.js'
 import { isRunning } from './runner.js'
 import { BackgroundMemo, bySize, cachedSize, measuring } from './size-cache.js'
 import { planClean } from './storage-clean.js'
-import { agentFolders } from './storage-folders.js'
+import { agentFolders, type KnownFolders } from './storage-folders.js'
 import { findOrphans, publicOrphan, workNow, type WorkCheck } from './storage-orphans.js'
 import { storageSettings } from './store/storage.js'
 import { taskLocation } from './store/task-location.js'
+import { clonesByTask } from './work-clones.js'
 
 const PLAN_TTL_MS = 10 * 60_000
 const WORK_CHECK_TTL_MS = 2 * 60_000
@@ -49,8 +50,8 @@ function stateOf(task: Task): AgentStorageState {
   return task.status === 'running' || isRunning(task.id) ? 'running' : 'idle'
 }
 
-async function agentStorage(task: Task, worktreeDirs: readonly string[]): Promise<AgentStorage> {
-  const folders = (await agentFolders(task, worktreeDirs)).map((folder) => ({
+async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStorage> {
+  const folders = (await agentFolders(task, known)).map((folder) => ({
     kind: folder.kind,
     path: folder.path,
     size: cachedSize(folder.path),
@@ -82,8 +83,11 @@ async function diskSpace(): Promise<DiskSpace | null> {
 /** Every agent's folders with sizes, the orphans and the disk, from what is measured so far. */
 export async function storageOverview(): Promise<StorageOverview> {
   const worktrees = await taskLocation.worktreeDirsByTask()
+  const clones = await clonesByTask()
   const agents = await Promise.all(
-    (await tasks.listAll()).map(async (task) => agentStorage(task, worktrees.get(task.id) ?? [])),
+    (await tasks.listAll()).map(async (task) =>
+      agentStorage(task, { worktrees: worktrees.get(task.id) ?? [], clones: clones.get(task.id) ?? [] }),
+    ),
   )
   agents.sort((a, b) => {
     const order = bySize(a.size, b.size)

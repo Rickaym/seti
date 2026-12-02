@@ -4,19 +4,14 @@ import type { Orphan, RemovalResult, Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
+import { owned, owners, type Owners } from './folder-owners.js'
 import { folderUnsavedWork } from './git-state.js'
 import { forgetWorktree } from './git.js'
-import {
-  busyReason,
-  OWNED_ROOTS,
-  removalRefusal,
-  removeOwnedDir,
-  usedDirs,
-  within,
-  type OwnedRoot,
-} from './owned-dirs.js'
+import { busyReason, OWNED_ROOTS, removalRefusal, removeOwnedDir, type OwnedRoot } from './owned-dirs.js'
 import { bySize, cachedSize, forgetSizes, freshSize } from './size-cache.js'
+import { folderClaims } from './store/folder-claims.js'
 import { taskLocation, type WorktreeRecord } from './store/task-location.js'
+import { ownedClones } from './work-clones.js'
 
 /** The roots Seti makes agents' folders in, which orphans are looked for in. */
 const ORPHAN_ROOTS = ['scratch', 'worktrees', 'workspace', 'sandbox', 'archive'] as const satisfies readonly OwnedRoot[]
@@ -24,50 +19,9 @@ const ORPHAN_ROOTS = ['scratch', 'worktrees', 'workspace', 'sandbox', 'archive']
 /** A folder that changed lately may belong to an agent still starting, so it stays this long. */
 const GRACE_MS = 60 * 60 * 1000
 
-/** A worktree name `<repo>-<id8>` or `<repo>-<id8>-<n>`, or a scratch name `<slug>-<id8>`. */
-const TASK_SUFFIX = /-([0-9a-f]{8})(?:-\d+)?$/
-
 const AUDIT_PATHS_MAX = 50
 
 const bytesText = (bytes: number) => `${String(bytes)} bytes`
-
-function realOrSelf(target: string): string {
-  try {
-    return fs.realpathSync(target)
-  } catch {
-    return target
-  }
-}
-
-interface Owners {
-  all: Task[]
-  used: string[]
-  ids: Set<string>
-  shortIds: Set<string>
-}
-
-async function owners(): Promise<Owners> {
-  const all = await tasks.listAll()
-  const used = [...all.flatMap(usedDirs), ...(await taskLocation.allWorktreeDirs())]
-  return {
-    all,
-    used: [...used, ...used.map(realOrSelf)],
-    ids: new Set(all.map((task) => task.id)),
-    shortIds: new Set(all.map((task) => task.id.slice(0, 8))),
-  }
-}
-
-/** Whether an agent, live or archived, is named in the folder, uses it or works inside it. */
-function owned(dir: string, who: Owners): boolean {
-  const name = path.basename(dir)
-  const short = TASK_SUFFIX.exec(name)?.[1]
-  const real = realOrSelf(dir)
-  return (
-    who.ids.has(name) ||
-    (short !== undefined && who.shortIds.has(short)) ||
-    who.used.some((p) => within(p, dir) || within(p, real))
-  )
-}
 
 /** When the folder or anything directly in it last changed. */
 function lastChange(dir: string): number {
@@ -155,7 +109,8 @@ async function staleRecords(): Promise<FoundOrphan[]> {
  * why a folder must stay; a listing passes a cached check, a removal the check made now.
  */
 export async function findOrphans(work: WorkCheck = workNow, at = Date.now()): Promise<FoundOrphan[]> {
-  const found = [...(await orphanFolders(await owners(), at, work)), ...(await staleRecords())]
+  const clones = [...(await ownedClones()).keys()]
+  const found = [...(await orphanFolders(await owners(clones), at, work)), ...(await staleRecords())]
   return found.sort((a, b) => {
     const order = bySize(a.size, b.size)
     return order !== 0 ? order : a.path.localeCompare(b.path)
@@ -179,6 +134,9 @@ async function removeOne(
   const bytes = (await freshSize(orphan.path)).bytes
   const refusal = await removeOwnedDir(orphan.path, orphan.root, all)
   forgetSizes(orphan.path)
+  if (refusal === null) {
+    await folderClaims.forget(orphan.path)
+  }
   return { refusal, bytes }
 }
 

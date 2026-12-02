@@ -508,7 +508,9 @@ STORAGE = {
             "last_activity": "2026-09-27T10:00:00.000Z",
             "size": {"bytes": 30_000_000_000, "files": 400_000, "capped": True},
             "rebuildable_bytes": 9_000_000_000,
-            "folders": [],
+            "folders": [
+                {"kind": "clone", "path": "/home/u/work/logout-fix", "size": None, "owned": True},
+            ],
         }
     ],
     "orphans": [
@@ -1498,7 +1500,7 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
     assert read.text.splitlines() == [
         "Agents' folders and orphans take 40 GB; Clean could free 9 GB of rebuildable folders.",
         "The disk holding /home/u/work has 120 GB free of 500 GB.",
-        "Largest agents: Fix the logout button about 30 GB, 9 GB rebuildable "
+        "Largest agents: Fix the logout button about 30 GB, 9 GB rebuildable, 1 clone it made "
         "(idle, last active 2 hours ago).",
         "1 orphan folder no agent owns, 3 GB in all. 1 of them stays when orphans are removed, such as "
         "/home/u/work/old-clone because it has 2 commit(s) that are not pushed. Only the user removes "

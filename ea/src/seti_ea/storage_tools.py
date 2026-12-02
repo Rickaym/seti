@@ -126,8 +126,10 @@ class StorageTools:
         for agent in agents[:SHOWN]:
             rebuildable = agent.get("rebuildable_bytes")
             free = f", {size_words(rebuildable)} rebuildable" if isinstance(rebuildable, int) else ""
+            clones = sum(1 for folder in dicts(agent.get("folders")) if folder.get("kind") == "clone")
+            made = f", {plural(clones, 'clone')} it made" if clones else ""
             named.append(
-                f"{title_of(agent)} {size_phrase(agent.get('size'))}{free} ({agent.get('state')}, "
+                f"{title_of(agent)} {size_phrase(agent.get('size'))}{free}{made} ({agent.get('state')}, "
                 f"last active {ago(agent.get('last_activity'), self._now())})"
             )
         more = f"; and {len(agents) - SHOWN} smaller" if len(agents) > SHOWN else ""

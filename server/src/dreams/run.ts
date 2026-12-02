@@ -10,6 +10,7 @@ import { projectSlug } from '../sandbox-mounts.js'
 import { isRunning, watchTurnStarts } from '../session-mirror.js'
 import { sandboxContext, workingDirs } from '../session-options.js'
 import { dreamRuns, type DreamEnd } from '../store/dreams.js'
+import { mergedClones } from '../work-clones.js'
 import { workspaceDir } from '../workspace/dir.js'
 import { applyConfig, configSnapshot, type ConfigOutcome, type ConfigSnapshot } from './config-apply.js'
 import { composeDigest, dayRows } from './digest.js'
@@ -277,6 +278,7 @@ async function dreamSession(job: DreamJob, tally: Tally, night: string, turns: T
       maxSteps: job.limits.steps,
       budgetUsd: job.limits.budgetUsd,
       cleanups: job.limits.cleanups === true,
+      mergedClones: job.limits.cleanups === true ? await mergedClones(job.task.id) : [],
     }),
     maxTurns: job.limits.steps,
     budgetUsd: job.limits.budgetUsd,

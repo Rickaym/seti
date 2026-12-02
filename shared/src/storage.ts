@@ -80,15 +80,18 @@ export const treeQuery = fileListQuery.omit({ sort: true })
 export const AGENT_STORAGE_STATES = ['running', 'idle', 'archived'] as const
 export type AgentStorageState = (typeof AGENT_STORAGE_STATES)[number]
 
-/** Where a folder of an agent comes from: one Seti made for it, or a checkout the agent was given. */
-export const STORAGE_FOLDER_KINDS = ['scratch', 'worktree', 'workspace', 'sandbox', 'checkout'] as const
+/**
+ * Where a folder of an agent comes from: one Seti made for it, a clone the agent made in the work
+ * root, or a checkout the agent was given.
+ */
+export const STORAGE_FOLDER_KINDS = ['scratch', 'clone', 'worktree', 'workspace', 'sandbox', 'checkout'] as const
 export type StorageFolderKind = (typeof STORAGE_FOLDER_KINDS)[number]
 
 export interface StorageFolder {
   kind: StorageFolderKind
   path: string
   size: FolderSize | null
-  /** Seti made it for this agent, so Clean may work in it. */
+  /** Seti made it for this agent or the agent made it in the work root, so Clean may work in it. */
   owned: boolean
 }
 
