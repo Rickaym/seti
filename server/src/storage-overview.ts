@@ -83,16 +83,15 @@ export async function storageOverview(): Promise<StorageOverview> {
     return order !== 0 ? order : a.title.localeCompare(b.title)
   })
   const orphans = (await findOrphans(cachedWork)).map(publicOrphan)
-  const counted = new Map<string, number>()
-  for (const folder of agents.flatMap((agent) => agent.folders)) {
-    counted.set(folder.path, folder.size?.bytes ?? 0)
+  const counted = new Map<string, FolderSize | null>()
+  for (const item of [...agents.flatMap((agent) => agent.folders), ...orphans]) {
+    counted.set(item.path, item.size)
   }
-  for (const orphan of orphans) {
-    counted.set(orphan.path, orphan.size?.bytes ?? 0)
-  }
+  const total = sumSizes([...counted.values()])
   return {
     health: diskHealth().checked_at === null ? await checkDisks() : diskHealth(),
-    total_bytes: [...counted.values()].reduce((sum, bytes) => sum + bytes, 0),
+    total_bytes: total?.bytes ?? 0,
+    total_capped: total === null || total.capped,
     rebuildable_bytes: agents.reduce((sum, agent) => sum + (agent.rebuildable_bytes ?? 0), 0),
     agents,
     orphans,

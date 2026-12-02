@@ -160,6 +160,8 @@ export interface StorageOverview {
   health: DiskHealth
   /** Every agent's folders and the orphans, as far as measured. */
   total_bytes: number
+  /** Some of them are not measured to the end, so the total is a floor. */
+  total_capped: boolean
   rebuildable_bytes: number
   agents: AgentStorage[]
   orphans: Orphan[]
