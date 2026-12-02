@@ -294,6 +294,7 @@ describe('the PRs a request names', () => {
       sends: false,
       others: 0,
       steps: null,
+      edit: null,
       accounted: true,
     })
     lookup.release()
@@ -307,6 +308,7 @@ describe('the PRs a request names', () => {
       sends: false,
       others: 0,
       steps: null,
+      edit: null,
       accounted: true,
     })
     await vi.waitFor(async () => {

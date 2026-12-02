@@ -59,7 +59,7 @@ test('an edited Slack send the user denies says on the phone that nothing was se
   await page.goto(`/#agents/${id}`)
   const main = page.getByRole('main')
   const card = main.getByRole('region', { name: /^Permission request for/ })
-  await card.getByRole('button', { name: 'Edit' }).tap()
+  await card.getByRole('button', { name: 'Edit', exact: true }).tap()
   await card
     .getByRole('group', { name: 'Call fields' })
     .getByRole('textbox', { name: 'message' })

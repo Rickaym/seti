@@ -225,6 +225,10 @@ export const answerPermissionInput = z.object({
     .record(z.string().max(200), z.string().max(FIELD_MAX))
     .refine((fields) => Object.keys(fields).length <= FIELDS_MAX, 'Too many fields')
     .optional(),
+  /** The send's message as the user edited it where the request quotes it; nothing else changes. */
+  text: z.string().max(FIELD_MAX).optional(),
+  /** The user saw the edited send's careful state, as its card shows it; a notification never does. */
+  careful: z.boolean().default(false),
 })
 export type AnswerPermissionInput = z.input<typeof answerPermissionInput>
 

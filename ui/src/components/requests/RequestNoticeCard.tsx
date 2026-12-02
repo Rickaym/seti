@@ -19,15 +19,17 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { NoticeCard } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
+import { useMessageEdit, type MessageDraft } from '@/hooks/useMessageEdit'
 import { messageClamps } from '@/lib/plain-message'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { cn } from '@/lib/utils'
+import { MessageEditor } from './MessageEditor'
 import { NoticeActions, type Settled } from './NoticeActions'
 import { PlainMessage, PlainWords } from './PlainWords'
 
@@ -110,8 +112,19 @@ function WrittenText({ id, agent, full, onOpen }: TextProps) {
   )
 }
 
+/** The send's message, to edit in place where the notification can send it, else quoted. */
+function Message({ plain, tool, draft, onRead, onSend }: Omit<PlainProps, 'raw'>) {
+  if (plain.message === null) {
+    return null
+  }
+  if (draft === null) {
+    return <PlainMessage text={plain.message} clamp onRead={onRead} />
+  }
+  return <MessageEditor draft={draft} shown={plain.message} tool={tool} clamp onRead={onRead} onSubmit={onSend} />
+}
+
 /** The request in Seti's plain words, with the call as written under Command or Details. */
-function PlainText({ id, agent, full, onOpen, plain, raw, onRead }: TextProps & PlainProps) {
+function PlainText({ id, agent, full, onOpen, plain, raw, ...message }: TextProps & PlainProps) {
   const [shown, setShown] = useState(false)
   const said = plain.actions.map(plainLine).join('; ')
   return (
@@ -125,7 +138,7 @@ function PlainText({ id, agent, full, onOpen, plain, raw, onRead }: TextProps & 
       >
         <PlainWords plain={plain} bare />
       </button>
-      {plain.message !== null && <PlainMessage text={plain.message} clamp onRead={onRead} />}
+      <Message plain={plain} {...message} />
       <Button
         size="xs"
         variant="ghost"
@@ -151,8 +164,13 @@ function PlainText({ id, agent, full, onOpen, plain, raw, onRead }: TextProps & 
 interface PlainProps {
   plain: RequestPlain
   raw: Raw
+  tool: string
+  /** The message as the user edits it in place; null where the notification cannot send it. */
+  draft: MessageDraft | null
   /** Called once the user opened a message the notification cut short. */
   onRead: () => void
+  /** Presses Send, as Ctrl or Cmd+Enter in the message does. */
+  onSend: () => void
 }
 
 /** What the Command or Details toggle reveals: a shell line as written, or a tool and its input. */
@@ -170,6 +188,19 @@ function rawOf(request: PermissionRequest): Raw {
   return { label: 'Command', hint: 'The command as the agent wrote it', text: null }
 }
 
+/**
+ * The permission a notification shows, its message as the user edits it where Send is offered,
+ * and whether a message cut short is still unread.
+ */
+function useNoticeMessage(item: NoticeItem, light: boolean) {
+  const request = item.notice.kind === 'permission' ? item.notice.request : null
+  const draft = useMessageEdit(light ? request : null)
+  const [read, setRead] = useState(false)
+  const message = request?.plain?.message ?? null
+  const unread = message !== null && !read && messageClamps(message)
+  return { request, plain: request?.plain ?? null, draft, unread, setRead }
+}
+
 /** One request as a calm notification: who asks, what, when, and the buttons its weight allows. */
 export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, onDismiss }: CardProps) {
   const answers = quickAnswers(item.notice)
@@ -178,11 +209,9 @@ export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, on
   const ask = noticeAsk(item.notice)
   const label = REQUEST_ASK_LABELS[ask]
   const full = noticeText(item.notice)
-  const plain = item.notice.kind === 'permission' ? item.notice.request.plain : null
+  const { request, plain, draft, unread, setRead } = useNoticeMessage(item, answers.weight === 'light')
+  const sendRef = useRef<HTMLButtonElement>(null)
   const done = settled?.ok === true
-  const [read, setRead] = useState(false)
-  const message = plain?.message ?? null
-  const unread = message !== null && !read && messageClamps(message)
   const text = { id: textId, agent: item.agent, full, onOpen }
   return (
     <NoticeCard
@@ -193,15 +222,20 @@ export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, on
       dismissHint="Dismiss; the request still waits"
       onDismiss={onDismiss}
     >
-      {plain === null || item.notice.kind !== 'permission' ? (
+      {plain === null || request === null ? (
         <WrittenText {...text} />
       ) : (
         <PlainText
           {...text}
           plain={plain}
-          raw={rawOf(item.notice.request)}
+          raw={rawOf(request)}
+          tool={request.tool_name}
+          draft={done ? null : draft}
           onRead={() => {
             setRead(true)
+          }}
+          onSend={() => {
+            sendRef.current?.click()
           }}
         />
       )}
@@ -210,8 +244,10 @@ export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, on
         <NoticeActions
           answers={answers}
           unread={unread}
+          draft={draft}
+          sendRef={sendRef}
           agent={item.agent}
-          permission={item.notice.kind === 'permission' ? item.notice.request : null}
+          permission={request}
           question={item.notice.kind === 'question' ? (item.notice.questions[0] ?? null) : null}
           gate={gate}
           onOpen={onOpen}
