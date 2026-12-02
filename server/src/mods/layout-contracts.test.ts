@@ -75,6 +75,9 @@ describe('layout, header and chord contributions', () => {
     expect(
       third({ ...logic, contributes: { commands: [{ id: 'o', title: 'Open', args: task, for: ['agentHeader'] }] } }),
     ).toBe('Open sits in the agent header, which only mods Seti ships add to')
+    expect(third({ ...logic, contributes: { commands: [{ id: 'r', title: 'Runbook', for: ['terminalBar'] }] } })).toBe(
+      "Runbook sits in a terminal's bar, which only mods Seti ships add to",
+    )
     expect(third({ contributes: { routes: [{ method: 'GET', path: '/layouts' }] } })).toContain('routes')
     expect(
       third({ ...logic, contributes: { commands: [{ id: 'o', title: 'Open', args: task, for: ['palette'] }] } }),

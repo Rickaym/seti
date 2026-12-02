@@ -142,7 +142,7 @@ function unregisteredSource(manifest: ModManifest): string | undefined {
 }
 
 /** Places the UI half may answer alone; the EA, agents and views reach only the server half. */
-const UI_PLACES: ReadonlySet<string> = new Set(['palette', 'agentHeader', 'agentMenu'])
+const UI_PLACES: ReadonlySet<string> = new Set(['palette', 'agentHeader', 'agentMenu', 'terminalBar'])
 
 /** A command for agents or the EA whose handler the server half did not register. */
 const unanswered = (manifest: ModManifest): string | undefined =>

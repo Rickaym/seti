@@ -147,6 +147,12 @@ export interface ModTerminalPlace {
   name: string
 }
 
+/** Why a paste did not reach the terminal; Seti never presses Enter after one that did. */
+export type ModPasteRefusal = 'gesture' | 'target' | 'closed' | 'lines' | 'control' | 'empty'
+
+/** What `terminals.paste` did, with a line to show when it refused. */
+export type ModPasteResult = { pasted: true } | { pasted: false; reason: ModPasteRefusal; message: string }
+
 /** Seti's terminals, for a mod that shows them in its own panels. */
 export interface ModTerminals {
   /** A terminal's shell, loading xterm on first use. */
@@ -182,4 +188,11 @@ export interface ModTerminals {
   openAlone: (id: string) => void
   /** This device's own terminals, outside every source; a hook. */
   useOwn: () => readonly TerminalRef[]
+  /** The terminal the user last focused or used the bar of, while it shows; else the only one. */
+  target: () => string | null
+  /**
+   * Puts text at the prompt of `terminal`, which must be `target()`, during the user's own click
+   * or key press. It never presses Enter, and pastes several lines only as a bracketed paste.
+   */
+  paste: (terminal: string, text: string) => ModPasteResult
 }

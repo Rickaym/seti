@@ -2222,6 +2222,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   sections scrolling first. In the icon rail of a wide screen it has the rail's width and MAY float
   a window over the page, above the page's own docks and panels and under the control room's
   dialogs, menus and toasts. A third-party mod MUST NOT place a view there.
+- MOD-29: A bundled mod MAY put a command in the bar of a terminal shown alone (`terminalBar`) and
+  MAY paste text at the prompt of the terminal the user works in: the one the user last focused or
+  used the bar of while it shows, else the only one showing. A paste MUST run only inside the
+  user's own click or key press, MUST NOT press Enter or send control characters, and MUST refuse
+  several lines unless the shell turned on bracketed paste. No route, agent, EA tool or background
+  code of a mod pastes into a terminal.
+- MOD-30: The Pad mod keeps a runbook of the user's commands (command, optional title and tags) in
+  its own storage. An entry in which the share secret scan finds a credential is saved only at the
+  user's word, flagged, masked in the list until picked, and never shown to the EA or agents. The
+  EA MAY search the runbook and add an entry without a credential; agents reach none of it. The
+  audit records each entry added, changed or deleted by its id, never its text.
 
 ## 18. Public surfaces
 
