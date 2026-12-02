@@ -101,12 +101,15 @@ for (const open of [false, true]) {
   })
 }
 
-test('the notifications cover one line at most, with 1, 3 and 8 waiting and a burst of notices', async ({
+test('the notifications cover one line at most, for a burst of notices and with 1, 3 and 8 waiting', async ({
   page,
   request,
 }) => {
   test.setTimeout(120_000)
-  await page.goto('/#agents')
+  agents.push(...(await archiveBurst(page, 5)))
+  await expect(topLine(page)).toContainText('Archived')
+  await expect(topLine(page)).toHaveCount(1)
+  await expectOneLine(page, 'a burst of notices')
   for (const [count, total] of [
     [1, 1],
     [2, 3],
@@ -123,10 +126,6 @@ test('the notifications cover one line at most, with 1, 3 and 8 waiting and a bu
   agents.push(await failing(page))
   await expect(bar(page).getByRole('button', { name: /, 9 more$/ })).toBeVisible()
   await expectOneLine(page, 'two failures beside 8 waiting')
-  agents.push(...(await archiveBurst(page, 5)))
-  await expect(topLine(page)).toContainText('Archived')
-  await expect(topLine(page)).toHaveCount(1)
-  await expectOneLine(page, 'a burst of notices beside failures and requests')
 })
 
 test('the sheet lists everything waiting, answers in place and stays open on the next', async ({ page, request }) => {

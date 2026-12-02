@@ -71,3 +71,16 @@ export async function expectClearOfComposers(page: Page): Promise<void> {
     }
   }
 }
+
+/** Expects a notice with `text` to show: a card, or on a phone a card in the sheet, closed after. */
+export async function expectNotice(page: Page, text: string): Promise<void> {
+  if (!phoneLayout(page)) {
+    await expect(page.locator('[data-notice="toast"]').filter({ hasText: text })).toBeVisible()
+    return
+  }
+  await showNotices(page)
+  const sheet = page.getByRole('dialog', { name: 'Notifications' })
+  await expect(sheet.locator('[data-notice="toast"]').filter({ hasText: text })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+}

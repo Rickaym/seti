@@ -47,9 +47,9 @@ export async function requestWaitsInItsWorkspace(page: Page, request: APIRequest
   await expect(page.getByRole('main').locator(`[data-task-id="${agent.id}"]`)).toHaveCount(0)
 
   await switchWorkspace(page, a.name)
+  await expect(needsYou(page)).toContainText(agent.title)
   await showNotices(page)
   await expect(notice(page, 'Permission', agent.title)).toBeVisible()
-  await expect(needsYou(page)).toContainText(agent.title)
   return agent.id
 }
 
@@ -113,15 +113,16 @@ export async function failureStaysUntilDismissed(page: Page, request: APIRequest
   })
   expect(response.ok(), 'POST /api/tasks').toBe(true)
   const { id } = ((await response.json()) as Envelope<Task>).data
-  const failure = toasts(page).filter({ hasText: title })
+  const phone = phoneLayout(page)
+  const failure = (phone ? page.locator('[data-notice-bar]') : toasts(page)).filter({ hasText: title })
   await expect(failure).toBeVisible()
   await expect(failure).toHaveAttribute('data-notice-tone', 'failure')
-  if (phoneLayout(page)) {
+  if (phone) {
     await showNotices(page)
-    await expect(
-      page.getByRole('dialog', { name: 'Notifications' }).getByRole('button', { name: 'Retry' }),
-    ).toBeVisible()
+    const sheet = page.getByRole('dialog', { name: 'Notifications' })
+    await expect(sheet.getByRole('button', { name: 'Retry' })).toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
   } else {
     await expect(failure.getByRole('button', { name: 'Retry' })).toBeVisible()
   }

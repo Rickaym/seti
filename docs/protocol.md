@@ -592,9 +592,8 @@ interrupted only for that.
   when a hidden one is a request or an agent's failure, and otherwise shows them all. Beside a
   mouse they stack in the main area's bottom right corner, a card gap above the status bar, or
   that gap above a composer or live call controls their column would touch, and above dialogs;
-  they move with a growing draft and ignore composers elsewhere on the page; on a phone they
-  are a banner stack above the status bar that takes its own room, so it covers no composer,
-  call control or send button, and gives way to the keyboard. Each is reachable by Tab,
+  they move with a growing draft and ignore composers elsewhere on the page; a phone shows them
+  as ATT-37 says instead. Each is reachable by Tab,
   Esc dismisses the one holding the focus, buttons are named with the action and the agent, and a
   polite live region announces a new one. No single-key shortcut acts on them.
 - ATT-33: An answer button on a notification acts only once the notification has stood still on
@@ -632,6 +631,26 @@ interrupted only for that.
   question call in the transcript shows each question and, once settled, its answer: a call's
   questions are those recorded with the runtime's id of that call, which `ask_question` takes from
   the call's MCP `_meta` when the runtime sends it.
+
+- ATT-37: On a phone (the one-pane layout) notifications are never a stack over or between the
+  content, and nothing of them moves the reply box or scrolls the transcript. What waits on the
+  user (requests, failures, EA messages, the new build and every other notice that stays) is one
+  bar of one line, 44 px high, overlaid on the bottom of the content a card gap above the reply
+  box, live call controls, a sheet rising from the bottom, or the status bar: the newest item's
+  icon and one line ("Enkidu: Send to #deploys", "Humbaba asks: Ship now?"), a "+N" for the
+  rest, and at most one button: the answer of a light tool call with no message to read and a
+  word of six letters or fewer (such as Yes or Send), armed as ATT-33 says, or Dismiss on a
+  failure. Tapping the bar opens a sheet from the bottom with every waiting item as its full
+  card (ATT-30, ATT-34), newest first, where messages are read, options picked and free text
+  typed; answering one keeps the sheet open on the rest, it closes when empty, by Esc or by a
+  swipe down on its handle. While the keyboard is up for a field on the page the bar steps aside
+  and a count at the top right stands in for it, opening the same sheet; the bar returns when the
+  keyboard closes. A notice that leaves by itself is one line under the header, over the content
+  and letting taps through but for its one button: a newer one replaces it with a "+N", and it
+  leaves after 2.5 seconds, or 5 with a button such as Undo. A notice whose result the screen
+  already shows (a switch that moved, a copy button's check, a renamed title) and a finished
+  turn, which the agent list marks, raise nothing on a phone. The lines clear the safe areas and
+  hold still under reduced motion. No setting changes this.
 
 ## 7. Trust and permissions
 

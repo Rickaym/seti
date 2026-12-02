@@ -65,8 +65,11 @@ function BarAnswer({ answer, layout, onSettled }: AnswerProps) {
 }
 
 /** What the bar says about its newest entry to tests and styles: a request, or the notice's tone. */
-function entryData(entry: StackItem | undefined) {
-  if (entry?.type !== 'toast') {
+function entryData(entry: StackItem | undefined, hidden: boolean) {
+  if (entry === undefined || hidden) {
+    return {}
+  }
+  if (entry.type !== 'toast') {
     return { 'data-notice': 'bar' }
   }
   return { 'data-notice': 'toast', 'data-notice-key': entry.key, 'data-notice-tone': entry.notice.tone }
@@ -137,7 +140,7 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
       aria-label="Waiting"
       aria-live="polite"
       data-notice-bar
-      {...entryData(newest)}
+      {...entryData(newest, hidden)}
       className={cn(
         'fixed left-[calc(1rem+env(safe-area-inset-left))] flex h-11 items-center border border-border bg-popover text-popover-foreground shadow-md typing:hidden',
         (newest === undefined || hidden) && 'hidden',
