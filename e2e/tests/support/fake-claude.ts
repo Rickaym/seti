@@ -329,6 +329,13 @@ class FakeClaude {
     }
   }
 
+  /** A turn whose ask was cancelled, as a stop does, ends the stream; one already closed stays so. */
+  private endOnFailure(e: unknown): void {
+    if (!this.outbox.ended) {
+      this.outbox.fail(e instanceof Error ? e : new Error(String(e)))
+    }
+  }
+
   async run(input: AsyncIterable<UserMessage>): Promise<void> {
     const inbox = Inbox.reading(input)
     this.inbox = inbox
@@ -343,9 +350,14 @@ class FakeClaude {
         this.outbox.fail(new Error(`Claude Code process exited with code 1: ${reason}`))
         return
       }
-      await (PERMISSION_PROMPTS.some((ask) => text(m).includes(ask))
-        ? actPermission(this.options.canUseTool, this.actor(), text(m))
-        : (this.fallback.play(text(m), this.actor()) ?? this.answer(text(m))))
+      try {
+        await (PERMISSION_PROMPTS.some((ask) => text(m).includes(ask))
+          ? actPermission(this.options.canUseTool, this.actor(), text(m))
+          : (this.fallback.play(text(m), this.actor()) ?? this.answer(text(m))))
+      } catch (e) {
+        this.endOnFailure(e)
+        return
+      }
       this.result()
     }
     this.close()

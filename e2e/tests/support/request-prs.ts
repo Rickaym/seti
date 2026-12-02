@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
+import { stopAndArchive } from './archive-agents.js'
 import { prNode, setFakeGh } from './fake-gh-env.js'
 import { COMMAND_PROMPT, DESCRIPTION_MARK } from './fake-permission.js'
 import { apiData, expect, unique } from './fixtures.js'
@@ -83,11 +84,7 @@ export function track(id: string): void {
 
 /** Archives the agents the test started, so other specs on this server find nobody waiting. */
 export async function archiveStarted(request: APIRequestContext): Promise<void> {
-  const ids = started.splice(0)
-  if (ids.length > 0) {
-    const response = await request.post('/api/tasks/archive', { data: { task_ids: ids, remove_worktree: false } })
-    expect(response.ok(), 'POST /api/tasks/archive').toBe(true)
-  }
+  await stopAndArchive(request, started.splice(0))
 }
 
 export const requestCard = (page: Page) =>
