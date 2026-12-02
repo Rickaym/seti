@@ -30,6 +30,7 @@ import { messageClamps } from '@/lib/plain-message'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { cn } from '@/lib/utils'
+import { EmailView } from './EmailView'
 import { MessageEditor } from './MessageEditor'
 import { NoticeActions } from './NoticeActions'
 import { PlainMessage, PlainWords } from './PlainWords'
@@ -117,6 +118,11 @@ function WrittenText({ id, agent, full, onOpen }: TextProps) {
 
 /** The send's message, to edit in place where the notification can send it, else quoted. */
 function Message({ plain, tool, draft, onRead, onSend }: Omit<PlainProps, 'raw'>) {
+  if (plain.email !== null) {
+    return (
+      <EmailView plain={plain} email={plain.email} tool={tool} draft={draft} clamp onRead={onRead} onSubmit={onSend} />
+    )
+  }
   if (plain.message === null) {
     return null
   }

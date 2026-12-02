@@ -143,7 +143,10 @@ export function otherSteps(plain: Pick<RequestPlain, 'others'>): string {
   return `, and ${String(plain.others)} other step${plain.others === 1 ? '' : 's'}`
 }
 
-/** Yes or Send, and No, for words that state the whole call; Allow and Deny for any other. */
+/**
+ * Yes, Send or Save draft, and No, for words that state the whole call; Allow and Deny for any
+ * other. An email that does not leave, a draft, is saved.
+ */
 export function answerWords(plain: RequestPlain | null) {
   if (plain === null) {
     return { allow: 'Allow', deny: 'Deny' }
@@ -151,7 +154,10 @@ export function answerWords(plain: RequestPlain | null) {
   if (!plain.accounted) {
     return { allow: 'Allow', deny: 'Deny' }
   }
-  return { allow: plain.sends ? 'Send' : 'Yes', deny: 'No' }
+  if (plain.sends) {
+    return { allow: 'Send', deny: 'No' }
+  }
+  return { allow: plain.email === null ? 'Yes' : 'Save draft', deny: 'No' }
 }
 
 /** Slack's broadcast markup, a user group mention, and the plain words Slack turns into them. */
@@ -163,3 +169,16 @@ const BROADCASTS = [
 
 /** Whether a Slack message notifies everyone in its channel or a whole user group. */
 export const notifiesEveryone = (text: string) => BROADCASTS.some((pattern) => pattern.test(text))
+
+const escapedHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+
+/** Plain text as HTML paragraphs: a blank line starts one, a single break stays a `<br>`. */
+export function emailHtml(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split(/\n{2,}/)
+    .filter((paragraph) => paragraph.trim() !== '')
+    .map((paragraph) => `<p>${escapedHtml(paragraph).replace(/\n/g, '<br>')}</p>`)
+    .join('')
+}

@@ -25,7 +25,7 @@ interface Props {
 
 /** What the edit did, under the text: Edited with Reset, and why it cannot go or wants care. */
 function EditLines({ draft, onReset }: { draft: MessageDraft; onReset: () => void }) {
-  const { edited, problem, careful } = draft.state
+  const { edited, problem, careful, simplified } = draft.state
   if (!edited) {
     return null
   }
@@ -50,6 +50,7 @@ function EditLines({ draft, onReset }: { draft: MessageDraft; onReset: () => voi
         </p>
       )}
       {careful !== null && <p className="text-2xs text-warning-text">{careful}</p>}
+      {simplified !== null && <p className="text-2xs text-muted-foreground">{simplified}</p>}
     </div>
   )
 }
@@ -90,7 +91,7 @@ function MessageBox({
           }
         }}
         onBlur={() => {
-          if (!draft.state.edited) {
+          if (!draft.state.body) {
             onDone()
           }
         }}
@@ -107,7 +108,7 @@ function MessageBox({
 export function MessageEditor({ draft, shown, tool, clamp = false, onRead, onSubmit }: Props) {
   const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
-  const editing = open || draft.state.edited
+  const editing = open || draft.state.body
   const cut = clamp && !expanded && messageClamps(shown)
   const start = () => {
     setOpen(true)
@@ -156,7 +157,7 @@ export function MessageEditor({ draft, shown, tool, clamp = false, onRead, onSub
       <EditLines
         draft={draft}
         onReset={() => {
-          draft.set(draft.message.original)
+          draft.reset()
           setOpen(false)
         }}
       />

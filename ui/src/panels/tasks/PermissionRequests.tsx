@@ -11,6 +11,7 @@ import { Check, CheckCheck, Hand, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { EmailView } from '@/components/requests/EmailView'
 import { MessageEditor } from '@/components/requests/MessageEditor'
 import { PlainWords } from '@/components/requests/PlainWords'
 import { ScriptSteps } from '@/components/requests/ScriptSteps'
@@ -112,6 +113,7 @@ function CallLines({ request, draft, onSend }: LinesProps) {
     return null
   }
   const shown = request.plain?.message ?? null
+  const email = request.plain?.email ?? null
   return (
     <>
       {request.plain !== null && (
@@ -121,7 +123,10 @@ function CallLines({ request, draft, onSend }: LinesProps) {
           className="text-sm"
         />
       )}
-      {draft !== null && shown !== null && (
+      {email !== null && request.plain !== null && (
+        <EmailView plain={request.plain} email={email} tool={request.tool_name} draft={draft} onSubmit={onSend} />
+      )}
+      {email === null && draft !== null && shown !== null && (
         <MessageEditor draft={draft} shown={shown} tool={request.tool_name} onSubmit={onSend} />
       )}
       {request.description !== null && (

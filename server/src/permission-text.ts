@@ -1,7 +1,6 @@
-import type { AnswerPermissionInput, MessageEdit, PermissionRequest } from '@seti/shared'
+import { emailHtml, type AnswerPermissionInput, type MessageEdit, type PermissionRequest } from '@seti/shared'
 import { HttpError } from './http.js'
 import { withFields } from './permission-edits.js'
-import { htmlOf } from './policy/email-html.js'
 import { plainCall } from './request-plain-call.js'
 
 const count = (n: number) => n.toLocaleString('en-US')
@@ -60,7 +59,7 @@ function editedFields(edit: MessageEdit, original: Record<string, unknown>, inpu
   if (input.text !== undefined) {
     fields[edit.field] = input.text
     if (edit.html !== null && original[edit.field] !== input.text) {
-      fields[edit.html] = htmlOf(input.text)
+      fields[edit.html] = emailHtml(input.text)
     }
   }
   if (input.subject !== undefined && edit.subject !== null) {

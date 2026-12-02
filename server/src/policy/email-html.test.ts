@@ -1,5 +1,6 @@
+import { emailHtml } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { htmlDiffers, htmlOf, readHtml } from './email-html.js'
+import { htmlDiffers, readHtml } from './email-html.js'
 
 describe("an email's HTML", () => {
   it('reads as its visible text, entities decoded, each link with its address', () => {
@@ -48,7 +49,7 @@ describe("an email's HTML", () => {
 
   it('writes plain text as escaped paragraphs and line breaks that read back as the same text', () => {
     const text = 'Hi <Ada> & "Bo",\nline two\n\nNext'
-    const html = htmlOf(text)
+    const html = emailHtml(text)
     expect(html).toBe('<p>Hi &lt;Ada&gt; &amp; &quot;Bo&quot;,<br>line two</p><p>Next</p>')
     expect(htmlDiffers(text, readHtml(html))).toBeNull()
     expect(readHtml(html).rich).toBe(false)

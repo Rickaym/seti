@@ -214,16 +214,3 @@ export function htmlDiffers(body: string, read: HtmlRead): string | null {
   const unshown = read.links.find((link) => !linkShown(link, body))
   return unshown === undefined ? null : `A link in the HTML opens ${unshown.href}`
 }
-
-const escaped = (text: string) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
-
-/** Plain text as HTML paragraphs: a blank line starts one, a single break stays a `<br>`. */
-export function htmlOf(text: string): string {
-  return text
-    .replace(/\r\n?/g, '\n')
-    .split(/\n{2,}/)
-    .filter((paragraph) => paragraph.trim() !== '')
-    .map((paragraph) => `<p>${escaped(paragraph).replace(/\n/g, '<br>')}</p>`)
-    .join('')
-}
