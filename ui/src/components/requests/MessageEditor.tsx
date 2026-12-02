@@ -78,7 +78,7 @@ function MessageBox({
         aria-invalid={draft.state.problem !== null}
         className={cn(
           QUOTE,
-          'min-h-0 border-0 border-l-2 bg-transparent px-0 py-0 pl-2 shadow-none focus-visible:border-primary focus-visible:ring-0 md:text-sm dark:bg-transparent',
+          'min-h-0 resize-none border-0 border-l-2 bg-transparent px-0 py-0 pl-2 shadow-none focus-visible:border-primary focus-visible:ring-0 md:text-sm dark:bg-transparent',
         )}
         onChange={(event) => {
           draft.set(event.target.value)
