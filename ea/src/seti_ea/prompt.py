@@ -438,7 +438,7 @@ PASS_ON_RULE = (
 )
 ASK_FIRST_RULE = (
     "- Before passing on anything else that came from an alert or an agent, name the agent you would "
-    "give it to and ask once; on the user's yes, pass it at once."
+    "give it to, or say a new one is needed, and ask once; on the user's yes, pass it at once."
 )
 
 
