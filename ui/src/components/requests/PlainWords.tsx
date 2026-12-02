@@ -62,7 +62,7 @@ interface Props {
 const settles = (plain: RequestPlain) => (plain.note === null ? 'line-clamp-2' : 'line-clamp-2 min-h-[2lh]')
 
 /** An action's line, with what it names in a tooltip when Seti knows more than the line says. */
-function ActionLine({ action }: { action: PlainAction }) {
+export function ActionLine({ action }: { action: PlainAction }) {
   const line = plainLine(action)
   if (action.hint === undefined) {
     return <span>{line}</span>
