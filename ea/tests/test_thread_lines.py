@@ -42,6 +42,13 @@ async def test_get_task_names_a_followed_whatsapp_chat(tools: EaTools, fake_seti
     assert f"- whatsapp chat {chat} (id 1): 0 replies, last activity" in text
 
 
+async def test_get_task_names_a_followed_gmail_thread(tools: EaTools, fake_seti: FakeSeti) -> None:
+    mail = "18c2f0a1b2c3d4e5"
+    fake_seti.task_threads[TASK_LOGOUT] = [followed(1, service="gmail", channel=mail, thread=mail, url=None)]
+    text = (await tools.call("get_task", {"task": "logout"})).text
+    assert f"- gmail thread {mail} (id 1): 0 replies, last activity" in text
+
+
 async def test_get_task_says_nothing_of_threads_when_there_are_none(tools: EaTools) -> None:
     assert "threads it posted in" not in (await tools.call("get_task", {"task": "logout"})).text
 

@@ -253,6 +253,7 @@ export const AUDIT_KINDS = [
   'system.channel_created',
   'system.channel_changed',
   'system.channel_threads_changed',
+  'system.mail_replies_changed',
   'system.channel_secret_rotated',
   'system.channel_secret_revealed',
   'system.channel_deleted',

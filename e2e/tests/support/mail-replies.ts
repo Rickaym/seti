@@ -1,0 +1,58 @@
+import type { Page } from '@playwright/test'
+import { openAgentSettings } from './agent-settings.js'
+import { openSeedDb } from './db.js'
+import { expect } from './fixtures.js'
+import { seedThreadAgent, shot } from './thread-replies.js'
+
+/** The Channels page shows Mail replies off; a tap or click turns it on, and back off. */
+export async function expectMailRepliesSwitch(page: Page, tap: boolean): Promise<void> {
+  await page.goto('/#settings/channels')
+  const mail = page.getByRole('switch', { name: 'Mail replies' })
+  await mail.scrollIntoViewIfNeeded()
+  await expect(mail).not.toBeChecked()
+  await expect(page.getByRole('main')).toContainText('it reads no other mail')
+  await shot(page, 'mail-replies-off')
+  await (tap ? mail.tap() : mail.click())
+  await expect(mail).toBeChecked()
+  await shot(page, 'mail-replies-on')
+  await (tap ? mail.tap() : mail.click())
+  await expect(mail).not.toBeChecked()
+}
+
+/** An agent following one Gmail thread, written in an hour ago; its Slack thread has ended. */
+export async function seedMailFollower(title: string, thread: string): Promise<string> {
+  const id = await seedThreadAgent(title, `C0GM${thread.slice(-7).toUpperCase()}`)
+  const at = new Date(Date.now() - 3_600_000 + 60_000).toISOString()
+  const db = openSeedDb()
+  await db.run(
+    `INSERT INTO thread_follow (task_id, service, space, container, thread, since, url, last_sent_at,
+       last_activity_at, created_at) VALUES (?, 'gmail', '', ?, ?, ?, NULL, ?, ?, ?)`,
+    id,
+    thread,
+    thread,
+    thread,
+    at,
+    at,
+    at,
+  )
+  await db.run(
+    `UPDATE thread_follow SET stopped_at = ?, stop_reason = 'user' WHERE task_id = ? AND service = 'slack'`,
+    at,
+    id,
+  )
+  await db.close()
+  return id
+}
+
+/** The Team tab lists the Gmail thread with when it ends; Stop removes it. */
+export async function stopFollowedMail(page: Page, id: string, tap: boolean): Promise<void> {
+  await page.goto(`/#agents/${id}`)
+  await openAgentSettings(page, 'Team')
+  const threads = page.getByTestId('task-threads')
+  await expect(threads).toContainText('Gmail thread')
+  await expect(threads).toContainText('ends in 23 h')
+  await shot(page, 'gmail-followed')
+  const stop = threads.getByRole('button', { name: 'Stop following Gmail thread' })
+  await (tap ? stop.tap() : stop.click())
+  await expect(page.getByTestId('task-threads')).toHaveCount(0)
+}

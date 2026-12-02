@@ -4,6 +4,8 @@ import { now, tasks } from '../db.js'
 import { deliverInputs } from '../inputs.js'
 import { threadReplies, type PendingReply } from '../store/thread-replies.js'
 import { THREAD_AGE_MS, THREAD_QUIET_MS } from './expiry.js'
+import { openHostGmail } from './gmail-client.js'
+import { MAIL_READ_EVERY_MS, readMailReplies } from './gmail-reader.js'
 import { threadSource } from './sources.js'
 
 const MINUTE_MS = 60_000
@@ -164,8 +166,9 @@ function every(ms: number, work: () => Promise<unknown>, what: string): void {
   run()
 }
 
-/** Routes thread replies every few seconds and expires followed threads every few minutes. */
+/** Routes thread replies every few seconds; expires follows and reads Gmail every few minutes. */
 export function startThreadRouting(): void {
   every(ROUTE_EVERY_MS, async () => routeDueReplies(), 'route thread replies')
   every(EXPIRE_EVERY_MS, async () => expireThreads(), 'expire followed threads')
+  every(MAIL_READ_EVERY_MS, async () => readMailReplies(async () => openHostGmail()), 'read followed Gmail threads')
 }

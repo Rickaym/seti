@@ -118,7 +118,7 @@ import {
   TEAM_DIRECT,
   TEAM_MESSAGE_SELF_HEADERS,
 } from './schema-team.js'
-import { CHANNEL_THREAD_SERVICE, THREAD_FOLLOWS } from './schema-threads.js'
+import { CHANNEL_THREAD_SERVICE, THREAD_FOLLOWS, THREAD_READERS } from './schema-threads.js'
 import { TOOL_USAGE } from './schema-usage.js'
 import { DROP_ESLINTCACHE_DEFAULT, WARM_CACHES } from './schema-warm-caches.js'
 import {
@@ -302,4 +302,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 161, name: 'task_seti_level_workers', sql: TASK_SETI_LEVEL_WORKERS },
   { version: 162, name: 'workers_level_to_self', sql: '', run: workersLevelToSelf },
   { version: 163, name: 'channel_thread_service', sql: CHANNEL_THREAD_SERVICE },
+  { version: 164, name: 'thread_readers', sql: THREAD_READERS },
 ]

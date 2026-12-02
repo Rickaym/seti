@@ -3,14 +3,20 @@ import { audit } from '../audit.js'
 import { now, tasks } from '../db.js'
 import { messagingService } from '../mcp-identity.js'
 import { threadFollows, type SentMessage } from '../store/threads.js'
+import { GMAIL_SENDS } from './gmail-send.js'
+import { createMcpSendWatcher } from './mcp-sends.js'
 import { createSlackSendWatcher } from './slack-send.js'
-import { createWhatsappSendWatcher } from './whatsapp-send.js'
+import { WHATSAPP_SENDS } from './whatsapp-send.js'
 
 /** How many threads one agent follows at once; a new one stops the least recently active. */
 export const THREAD_CAP = 50
 
 const watchSlackSends = createSlackSendWatcher()
-const watchWhatsappSends = createWhatsappSendWatcher()
+/** Services whose sends Seti follows once the call's server proves to be that service's. */
+const MCP_SENDS: readonly { service: 'whatsapp' | 'gmail'; watch: ReturnType<typeof createMcpSendWatcher> }[] = [
+  { service: 'whatsapp', watch: createMcpSendWatcher(WHATSAPP_SENDS) },
+  { service: 'gmail', watch: createMcpSendWatcher(GMAIL_SENDS) },
+]
 
 /** Where a thread is, as the audit log names it, such as `slack C123 thread 1700000000.000100`. */
 const threadPlace = (follow: FollowedThread) =>
@@ -47,20 +53,22 @@ async function auditCapStop(taskId: string, title: string, follow: FollowedThrea
   })
 }
 
-/** The WhatsApp sends in these events whose server proves to be the user's WhatsApp bridge. */
-async function whatsappSends(taskId: string, events: readonly RuntimeEvent[]): Promise<SentMessage[]> {
+/** The WhatsApp and Gmail sends in these events whose server proves to be that service's. */
+async function mcpSends(taskId: string, events: readonly RuntimeEvent[]): Promise<SentMessage[]> {
   const sent: SentMessage[] = []
-  for (const send of watchWhatsappSends(taskId, events)) {
-    if ((await messagingService(send.server)) === 'whatsapp') {
-      sent.push(send.sent)
+  for (const { service, watch } of MCP_SENDS) {
+    for (const send of watch(taskId, events)) {
+      if ((await messagingService(send.server)) === service) {
+        sent.push(send.sent)
+      }
     }
   }
   return sent
 }
 
-/** Follows the thread of every Slack message and the WhatsApp chat of every send in these events. */
+/** Follows the thread of every Slack, WhatsApp and Gmail message the agent sent in these events. */
 export async function followSentThreads(taskId: string, events: readonly RuntimeEvent[]): Promise<void> {
-  const sent = [...watchSlackSends(taskId, events), ...(await whatsappSends(taskId, events))]
+  const sent = [...watchSlackSends(taskId, events), ...(await mcpSends(taskId, events))]
   if (sent.length === 0) {
     return
   }
