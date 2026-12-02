@@ -2,7 +2,7 @@ import { seedChangeRequest } from './support/change-requests.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { notice } from './support/request-notices.js'
+import { notice, showNotices } from './support/request-notices.js'
 import { archiveSenders, askedFor } from './support/request-sends.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
@@ -40,6 +40,7 @@ test('on a phone a host request says what it lets the agent do', async ({ page }
   await page.goto('/#settings')
   const change = { kind: 'allow_host', host: 'api.fixtures.example.com', port: 443 }
   const { title } = await seedChangeRequest(change, 'Asks for access to api.fixtures.example.com:443')
+  await showNotices(page)
   const card = notice(page, 'Proposed change', title)
   await expect(card).toContainText('Let this agent reach api.fixtures.example.com')
   await card.screenshot({ path: test.info().outputPath('change-notice-phone.png') })

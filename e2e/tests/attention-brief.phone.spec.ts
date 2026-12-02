@@ -1,6 +1,7 @@
 import { awayWhile, BRIEF_ENV, briefToast, finishedAgent, waitingBrief } from './support/attention.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
+import { showNotices } from './support/request-notices.js'
 
 test.use({ serverEnv: BRIEF_ENV })
 
@@ -18,8 +19,10 @@ test('on a phone the brief fits, a tap opens the agent, and Close drops it', asy
     await finishedAgent(request, askTitle, true)
   })
 
+  await expect(page.locator('[data-notice-bar]')).toBeVisible({ timeout: BRIEF_MS })
+  await showNotices(page)
   const brief = briefToast(page)
-  await expect(brief).toBeVisible({ timeout: BRIEF_MS })
+  await expect(brief).toBeVisible()
   await expect(brief.getByRole('button').filter({ hasText: askTitle })).toBeVisible()
   await expectFitsPhone(page, 'since-you-left brief')
   const toast = page.locator('[data-notice="toast"]').filter({ has: brief })
@@ -27,6 +30,8 @@ test('on a phone the brief fits, a tap opens the agent, and Close drops it', asy
 
   await brief.getByRole('button').filter({ hasText: doneTitle }).tap()
   await expect(page).toHaveURL(new RegExp(`#agents/${done}$`))
+  await expect(page.getByRole('dialog', { name: 'Notifications' }), 'the sheet closes on the way').toBeHidden()
+  await showNotices(page)
   await toast.getByRole('button', { name: 'Dismiss' }).tap()
   await expect(brief).toBeHidden()
   await expect.poll(async () => waitingBrief(request)).toBeNull()

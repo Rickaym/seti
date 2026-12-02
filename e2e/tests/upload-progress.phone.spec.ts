@@ -60,10 +60,10 @@ test.describe('failures', () => {
     await expect(chip).toContainText('Connection lost')
     await expect(composerStatus(page)).toContainText(`did not upload: ${reason}. Retry or drop it to send.`)
     const toast = toasts(page).filter({ hasText: 'quarterly-report-final.pdf did not upload' })
-    await expect(toast).toContainText(reason)
+    await expect(toast).toBeVisible()
     const retry = chip.getByRole('button', { name: /^Retry / })
     await expectTouchTarget(retry, 'Retry', 'both')
-    await expectFitsPhone(page, 'composer with a failed upload', ['[data-notice-stack]'])
+    await expectFitsPhone(page, 'composer with a failed upload')
 
     await retry.tap()
     await expect(toast).toHaveCount(0)

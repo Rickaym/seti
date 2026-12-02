@@ -6,7 +6,7 @@ import { COMMAND_PROMPT } from './fake-permission.js'
 import { PUSH_PROMPT, PUSH_QUESTION } from './fake-question.js'
 import { apiData, expect, toasts, unique } from './fixtures.js'
 import { askingAgent, lastReply } from './questions.js'
-import { BENIGN_COMMAND, expectClearOfComposers, notice, notices } from './request-notices.js'
+import { BENIGN_COMMAND, expectClearOfComposers, notice, notices, phoneLayout, showNotices } from './request-notices.js'
 import { startIdleAgent } from './terminal.js'
 import { createWorkspace, switchWorkspace, workspaceSwitcher } from './workspaces.js'
 
@@ -47,8 +47,9 @@ export async function requestWaitsInItsWorkspace(page: Page, request: APIRequest
   await expect(page.getByRole('main').locator(`[data-task-id="${agent.id}"]`)).toHaveCount(0)
 
   await switchWorkspace(page, a.name)
-  await expect(notice(page, 'Permission', agent.title)).toBeVisible()
   await expect(needsYou(page)).toContainText(agent.title)
+  await showNotices(page)
+  await expect(notice(page, 'Permission', agent.title)).toBeVisible()
   return agent.id
 }
 
@@ -60,6 +61,7 @@ export async function answersFreeTextFromNotice(page: Page, request: APIRequestC
   await db.run(`UPDATE question SET options = '[]' WHERE task_id = ?`, agent.id)
   await db.close()
 
+  await showNotices(page)
   const card = notice(page, 'Question', agent.title)
   const field = card.getByRole('textbox', { name: `Answer: ${agent.title}` })
   await field.fill('After the tests pass')
@@ -111,10 +113,19 @@ export async function failureStaysUntilDismissed(page: Page, request: APIRequest
   })
   expect(response.ok(), 'POST /api/tasks').toBe(true)
   const { id } = ((await response.json()) as Envelope<Task>).data
-  const failure = toasts(page).filter({ hasText: title })
+  const phone = phoneLayout(page)
+  const failure = (phone ? page.locator('[data-notice-bar]') : toasts(page)).filter({ hasText: title })
   await expect(failure).toBeVisible()
   await expect(failure).toHaveAttribute('data-notice-tone', 'failure')
-  await expect(failure.getByRole('button', { name: 'Retry' })).toBeVisible()
+  if (phone) {
+    await showNotices(page)
+    const sheet = page.getByRole('dialog', { name: 'Notifications' })
+    await expect(sheet.getByRole('button', { name: 'Retry' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+  } else {
+    await expect(failure.getByRole('button', { name: 'Retry' })).toBeVisible()
+  }
   await page.clock.fastForward(10_000)
   await expect(failure).toBeVisible()
   await failure.getByRole('button', { name: 'Dismiss' }).click()

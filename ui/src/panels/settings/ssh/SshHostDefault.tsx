@@ -13,7 +13,7 @@ export function SshHostDefault({ host, onUpdate }: { host: SshHost; onUpdate: (n
       const body: AccessDefaultInput = { kind: 'ssh', id: host.alias, enabled }
       await apiPut('/access/defaults', body)
       onUpdate(await apiGet<SshStatus>('/ssh'))
-      toast.success(`${host.alias} is ${enabled ? 'on' : 'off'} by default`)
+      toast.success(`${host.alias} is ${enabled ? 'on' : 'off'} by default`, { phoneQuiet: true })
     } catch (e) {
       toast.error(errorText(e))
     } finally {

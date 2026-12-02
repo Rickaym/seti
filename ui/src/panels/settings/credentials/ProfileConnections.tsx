@@ -59,7 +59,9 @@ export function ProfileConnections({ profile, onChanged }: { profile: Credential
       await apiPut<Connection>(`/connections/${connection.id}/credentials`, {
         profile_ids: on ? [...others, profile.id] : others,
       })
-      toast.success(on ? `${profile.name} agents get ${connection.env}` : `${connection.name} left ${profile.name}`)
+      toast.success(on ? `${profile.name} agents get ${connection.env}` : `${connection.name} left ${profile.name}`, {
+        phoneQuiet: true,
+      })
       load()
       onChanged()
     } catch (e) {

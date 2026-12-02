@@ -1,7 +1,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Task } from '@seti/shared'
 import { apiData, expect } from './fixtures.js'
-import { notice } from './request-notices.js'
+import { notice, showNotices } from './request-notices.js'
 import { MERGE, startAsking } from './request-prs.js'
 
 /** What Seti says of MERGE once GitHub answers: the PR's repository, number and title. */
@@ -23,6 +23,7 @@ export async function askedNotice(
 ): Promise<{ task: Task; card: Locator }> {
   const id = await startAsking(request, command)
   const task = await apiData<Task>(request, `/tasks/${id}`)
+  await showNotices(page)
   const card = notice(page, 'Permission', task.title)
   await expect(card).toBeVisible()
   return { task, card }

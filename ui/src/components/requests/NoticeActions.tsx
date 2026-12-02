@@ -7,52 +7,21 @@ import {
 } from '@seti/shared'
 import { Check, CheckCheck, ChevronDown, ListChecks, SendHorizontal, SquareArrowOutUpRight, X } from 'lucide-react'
 import { useState, type Ref } from 'react'
-import { errorText } from '@/api'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import type { MessageDraft } from '@/hooks/useMessageEdit'
-import { useSingleFlight } from '@/hooks/useSingleFlight'
 import type { QuickAnswers } from '@/lib/request-weight'
 import { Z_NOTICE_MENU } from '@/lib/stacking'
 import { shownLabel } from '@/panels/questions/drafts'
 import { answerPermission, answerQuestions } from '@/panels/requests/answer'
+import { useAnswer, type AnswerGate, type Settled } from './use-answer'
 
 const OUTCOMES: Record<PermissionDecision, string> = { allow: 'Allowed', always: 'Always allowed', deny: 'Denied' }
 
-/** How an answer ended: what it did, for a short outcome line, or why it failed. */
-export type Settled = { ok: true; text: string } | { ok: false; text: string }
-
-/** Whether the answer buttons act yet, and the guard every answer passes. */
-interface Gate {
-  armed: boolean
-  guard: (act: () => void) => () => void
-}
-
 /** Answer buttons look quiet until armed, and ignore clicks and keys until then. */
-const gated = (gate: Gate) => ({ 'aria-disabled': !gate.armed })
-
-/** Runs one answer at a time, only once armed, and reports how it settled. */
-function useAnswer(onSettled: (settled: Settled) => void, gate: Gate) {
-  const [busy, flight] = useSingleFlight()
-  const send = async (post: () => Promise<unknown>, outcome: string) => {
-    try {
-      await post()
-      onSettled({ ok: true, text: outcome })
-      return true
-    } catch (e) {
-      onSettled({ ok: false, text: errorText(e) })
-      return false
-    }
-  }
-  const run = (post: () => Promise<unknown>, outcome: string) => {
-    gate.guard(() => {
-      void flight(async () => send(post, outcome))
-    })()
-  }
-  return { busy, run }
-}
+const gated = (gate: AnswerGate) => ({ 'aria-disabled': !gate.armed })
 
 interface PermissionProps {
   request: PermissionRequest
@@ -64,7 +33,7 @@ interface PermissionProps {
   draft: MessageDraft | null
   /** The Send button, which Ctrl or Cmd+Enter in the message presses. */
   sendRef?: Ref<HTMLButtonElement> | undefined
-  gate: Gate
+  gate: AnswerGate
   onSettled: (settled: Settled) => void
 }
 
@@ -155,7 +124,7 @@ interface QuestionProps {
   question: Question
   agent: string
   options: readonly string[]
-  gate: Gate
+  gate: AnswerGate
   onSettled: (settled: Settled) => void
 }
 
@@ -286,7 +255,7 @@ interface ActionsProps {
   agent: string
   permission: PermissionRequest | null
   question: Question | null
-  gate: Gate
+  gate: AnswerGate
   onOpen: () => void
   onSettled: (settled: Settled) => void
 }

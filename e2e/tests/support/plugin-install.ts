@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
+import { phoneLayout } from './request-notices.js'
 
 const dir = path.join(paths.root, 'fake-claude-cli')
 const stateFile = path.join(dir, 'state.json')
@@ -66,7 +67,8 @@ export async function installGreeter(page: Page): Promise<void> {
   await expect(dialog).toContainText('Plugins run third-party code on this machine')
   await dialog.getByRole('button', { name: 'Install' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByText('Running agents pick this up in their next session.')).toBeVisible()
+  const done = phoneLayout(page) ? 'Installed greeter' : 'Running agents pick this up in their next session.'
+  await expect(page.getByText(done)).toBeVisible()
   await expect(page.getByRole('main').getByRole('button', { name: 'greeter plugin' })).toContainText(MARKET.name)
 }
 

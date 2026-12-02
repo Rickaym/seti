@@ -43,10 +43,10 @@ function PushRow({ status, subscribed }: { status: NotificationStatus | undefine
     try {
       if (on && key !== null) {
         await enablePush(key)
-        toast.success('Push on for this device')
+        toast.success('Push on for this device', { phoneQuiet: true })
       } else {
         await disablePush()
-        toast.success('Push off for this device')
+        toast.success('Push off for this device', { phoneQuiet: true })
       }
     } catch (e) {
       toast.error(errorText(e))
