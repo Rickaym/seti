@@ -31,6 +31,8 @@ export interface FollowedThread {
 export interface ListedThread extends FollowedThread {
   /** Such as deploys for #deploys; null while Seti does not know it. */
   channel_name: string | null
+  /** When the follow ends unless a message in the thread renews it. */
+  ends_at: string
 }
 
 /** Whether replies in followed threads have a way in, so a screen can say when none does. */
