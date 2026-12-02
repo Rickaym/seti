@@ -8,7 +8,11 @@ export interface WalkCaps {
   ms: number
 }
 
+/** A walk on a request's path: quick, and a floor for a folder larger than this. */
 export const SIZE_CAPS: WalkCaps = { entries: 400_000, ms: 20_000 }
+
+/** The background walk: far past any real folder, so it stops only on a runaway tree. */
+export const FULL_CAPS: WalkCaps = { entries: 100_000_000, ms: 60 * 60_000 }
 
 const STAT_BATCH = 64
 
@@ -90,28 +94,50 @@ class Walk {
       }
     }
   }
+
+  result(capped: boolean, at: number): Walked {
+    const measured = new Date(at).toISOString()
+    const sized = (tally: Tally): FolderSize => ({ ...tally, capped, measured_at: measured })
+    return { size: sized(this.total), children: new Map([...this.children].map(([name, t]) => [name, sized(t)])) }
+  }
+}
+
+/** How a long walk shares the disk: it rests after each slice of entries for as long as it took. */
+export interface Pacing {
+  sliceEntries: number
+  rest: (ms: number) => Promise<void>
+  /** The floor so far, after each slice. */
+  onSlice?: (walked: Walked) => void
 }
 
 /**
  * Bytes and files under `dir`, and under each folder directly in it, by apparent size. Symlinks
- * are never followed and count nothing. The walk stops at `caps`, marking every size it gave
- * as a floor.
+ * are never followed and count nothing. The walk stops at `caps`, counting only working time when
+ * paced, and then marks every size it gave as a floor.
  */
 export async function walkSize(
   dir: string,
   caps: WalkCaps = SIZE_CAPS,
   clock: () => number = Date.now,
+  pacing: Pacing | null = null,
 ): Promise<Walked> {
-  const started = clock()
   const walk = new Walk(dir)
-  let capped = false
+  let worked = 0
+  let sliceStart = clock()
+  let sliceMark = 0
   for (let next = walk.queue.pop(); next !== undefined; next = walk.queue.pop()) {
-    if (walk.entries >= caps.entries || clock() - started > caps.ms) {
-      capped = true
-      break
+    if (walk.entries >= caps.entries || worked + clock() - sliceStart > caps.ms) {
+      return walk.result(true, clock())
     }
     await walk.visit(next)
+    if (pacing !== null && walk.entries - sliceMark >= pacing.sliceEntries) {
+      const took = clock() - sliceStart
+      worked += took
+      pacing.onSlice?.(walk.result(true, clock()))
+      await pacing.rest(took)
+      sliceStart = clock()
+      sliceMark = walk.entries
+    }
   }
-  const sized = (tally: Tally): FolderSize => ({ ...tally, capped })
-  return { size: sized(walk.total), children: new Map([...walk.children].map(([name, tally]) => [name, sized(tally)])) }
+  return walk.result(false, clock())
 }

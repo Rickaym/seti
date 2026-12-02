@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { StorageFolderKind, Task } from '@seti/shared'
-import { WORKTREE_ROOT } from './config.js'
+import { ARCHIVE_ROOT, WORKTREE_ROOT } from './config.js'
 import { sandboxDirOf, scratchDirOf, usedDirs, within, type NestedIn } from './owned-dirs.js'
 import { taskLocation } from './store/task-location.js'
 import { workspaceDir } from './workspace/dir.js'
@@ -15,7 +15,7 @@ export interface AgentFolder {
 
 const isDir = (dir: string) => fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() === true
 
-/** The folders Seti made for the agent: its scratch folder, worktrees, workspace and sandbox. */
+/** The folders Seti made for the agent: scratch, worktrees, workspace, sandbox and its archive. */
 async function ownedFolders(task: Task, worktreeDirs?: readonly string[]): Promise<AgentFolder[]> {
   const scratch = scratchDirOf(task)
   const worktrees = (worktreeDirs ?? (await taskLocation.worktrees(task.id)).map((worktree) => worktree.dir)).filter(
@@ -30,6 +30,7 @@ async function ownedFolders(task: Task, worktreeDirs?: readonly string[]): Promi
     ...worktrees.map((dir) => ({ kind: 'worktree', path: dir, owned: { base: dir, root: 'worktrees' } }) as const),
     { kind: 'workspace', path: workspace, owned: { base: workspace, root: 'workspace' } },
     { kind: 'sandbox', path: sandbox, owned: { base: sandbox, root: 'sandbox' } },
+    { kind: 'archive', path: path.join(ARCHIVE_ROOT, task.id), owned: null },
   ]
 }
 

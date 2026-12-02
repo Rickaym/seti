@@ -45,11 +45,32 @@ def _dict(value: Any) -> dict[str, Any]:
 
 
 def size_phrase(size: Any) -> str:
-    """A measured size, about when the walk was capped; or that it is not measured yet."""
+    """A measured size, at least when the walk has not ended; or that it is not measured yet."""
     if not isinstance(size, dict):
         return "not measured yet"
     words = size_words(size.get("bytes"))
-    return f"about {words}" if size.get("capped") else words
+    return f"at least {words}" if size.get("capped") else words
+
+
+_HOLDS = {"data": "Seti's data", "work": "the agents' work", "postgres": "PostgreSQL"}
+_LEVELS = {"warning": " It is filling up.", "failure": " It is nearly full."}
+_DAYS_SHOWN = 30
+
+
+def disk_line(disk: Mapping[str, Any]) -> str:
+    """One disk Seti depends on: what it holds, its free space, its trend and its level."""
+    holds = and_list([_HOLDS.get(str(hold), str(hold)) for hold in disk.get("holds") or []])
+    line = (
+        f"The disk holding {holds} has {size_words(disk.get('free_bytes'))} free of "
+        f"{size_words(disk.get('total_bytes'))}"
+    )
+    loss = disk.get("loss_per_day")
+    days = disk.get("days_left")
+    if isinstance(loss, (int, float)):
+        line += f", losing about {size_words(int(loss))} a day"
+        if isinstance(days, (int, float)) and days <= _DAYS_SHOWN:
+            line += "; full within a day" if days < 1 else f"; full in about {plural(round(days), 'day')}"
+    return f"{line}.{_LEVELS.get(str(disk.get('level')), '')}"
 
 
 def _git_words(git: Any) -> str:
@@ -103,15 +124,15 @@ class StorageTools:
     async def _overview(self) -> ToolResult:
         data = _dict(await self._seti.get("/storage"))
         lines = [
-            f"Agents' folders and orphans take {size_words(data.get('total_bytes'))}; Clean could free "
+            f"Agents' folders and orphans take {'at least ' if data.get('total_capped') else ''}"
+            f"{size_words(data.get('total_bytes'))}; Clean could free "
             f"{size_words(data.get('rebuildable_bytes'))} of rebuildable folders."
         ]
-        disk = data.get("disk")
-        if isinstance(disk, dict):
-            lines.append(
-                f"The disk holding {disk.get('path')} has {size_words(disk.get('free_bytes'))} free of "
-                f"{size_words(disk.get('total_bytes'))}."
-            )
+        health = _dict(data.get("health"))
+        lines.extend(disk_line(disk) for disk in dicts(health.get("disks")))
+        paused = [str(job) for job in health.get("paused") or []]
+        if paused:
+            lines.append(f"Seti paused {and_list(paused)} until a disk has room again.")
         lines.append(self._agents_line(dicts(data.get("agents"))))
         lines.append(self._orphans_line(dicts(data.get("orphans"))))
         lines.append(self._schedule_line(_dict(data.get("schedule"))))

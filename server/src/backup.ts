@@ -172,9 +172,20 @@ export function listBackups(dir: string): string[] {
     .sort((a, b) => a.localeCompare(b))
 }
 
-function rotate(dir: string, keep: number): string[] {
+/** A dump left this long is one a stop cut short, never a dump still being written. */
+const STALE_PARTIAL_MS = 6 * 60 * 60 * 1000
+const PARTIAL_PATTERN = /^\.seti-\d{8}T\d{6}Z\.pgdump\.enc\.partial$/
+
+/** Removes all but the newest `keep` backups, and dumps a stop cut short and left behind. */
+export function rotate(dir: string, keep: number, at = Date.now()): string[] {
   const backups = listBackups(dir)
-  const removed = backups.slice(0, Math.max(0, backups.length - keep))
+  const stale = fs
+    .readdirSync(dir)
+    .filter((name) => PARTIAL_PATTERN.test(name))
+    .filter(
+      (name) => at - (fs.statSync(path.join(dir, name), { throwIfNoEntry: false })?.mtimeMs ?? at) > STALE_PARTIAL_MS,
+    )
+  const removed = [...backups.slice(0, Math.max(0, backups.length - keep)), ...stale]
   for (const name of removed) {
     fs.rmSync(path.join(dir, name), { force: true })
   }

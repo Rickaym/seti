@@ -20,6 +20,11 @@ function rebuildableWords(agent: AgentStorage): string {
   return `${bytesLabel(agent.rebuildable_bytes)} rebuildable`
 }
 
+function measuredWords(agent: AgentStorage): string {
+  const at = agent.size?.measured_at ?? null
+  return at === null ? '' : `, measured ${relativeTime(at)}`
+}
+
 function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void }) {
   const running = agent.state === 'running'
   const nothing = agent.rebuildable_bytes === 0
@@ -32,6 +37,7 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
         </a>
         <div className="truncate text-2xs text-muted-foreground">
           {STATE_WORDS[agent.state]}, active {relativeTime(agent.last_activity)}, {rebuildableWords(agent)}
+          {measuredWords(agent)}
         </div>
       </div>
       <span className="shrink-0 text-right tabular-nums">{sizeLabel(agent.size)}</span>

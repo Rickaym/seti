@@ -1,3 +1,4 @@
+import type { DiskHealth } from './disk.js'
 import type { GitHubTokenMode } from './sandbox.js'
 
 export interface SystemInfo {
@@ -6,6 +7,8 @@ export interface SystemInfo {
   sandbox: { enabled: boolean; token_mode: GitHubTokenMode }
   /** The UI build the server hands out now, as index.html names it; null when none is built. */
   build: string | null
+  /** Free space on the disks Seti depends on, for the status bar's health. */
+  disk: DiskHealth
 }
 
 export interface Envelope<T> {
