@@ -62,18 +62,20 @@ createApp()
 const ME = 'chat-me'
 const PEER = 'chat-peer'
 const LATER = 'chat-later'
+const EARLY = 'chat-early'
 
 for (const [id, title] of [
   [ME, 'Retry queue'],
   [PEER, 'Webhook signer'],
   [LATER, 'Late session'],
+  [EARLY, 'Early writer'],
 ] as const) {
   await tasks.insert({ id, title, repo_id: null, cwd: scratch, worktree: false, pr_urls: [], seti_control: 'full' })
   await ensureMember({ id, title })
 }
 
 afterAll(async () => {
-  for (const id of [ME, PEER, LATER]) {
+  for (const id of [ME, PEER, LATER, EARLY]) {
     await endSession(id)
     const task = await tasks.get(id)
     if (task) {
@@ -202,6 +204,23 @@ describe('chat.md', () => {
       expect(read('chat.md')).toContain('landed mid-swap\n> seti:')
     })
     spy.mockRestore()
+  })
+
+  it('posts an append made after Seti wrote the file and before it watched it', async () => {
+    const watch = fs.watch.bind(fs)
+    const spy = vi.spyOn(fs, 'watch').mockImplementation(((dir: string, listener: fs.WatchListener<string>) => {
+      if (dir === workspaceDir(EARLY)) {
+        spy.mockRestore()
+        fs.appendFileSync(file('chat.md', EARLY), '\nwritten before the watch\n')
+      }
+      return watch(dir, listener)
+    }) as typeof fs.watch)
+    await openWorkspace(EARLY)
+    spy.mockRestore()
+    await vi.waitFor(async () => {
+      const posts = await teamMessages.list(USER_READER, 20)
+      expect(posts.find((post) => post.author_task_id === EARLY)?.text).toBe('written before the watch')
+    })
   })
 })
 

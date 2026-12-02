@@ -4,14 +4,13 @@ import type { SetiControlLevel, TeamMessage } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.js'
 import { removeTaskFiles } from '../archive-files.js'
-import { messages, tasks } from '../db.js'
+import { messages, sql, tasks } from '../db.js'
 import { endSession } from '../runner.js'
-import { auditEvents } from '../store/audit.js'
-import { teamDeliveries, teamMessages, USER_READER } from '../store/team.js'
+import { teamDeliveries, teamMessages } from '../store/team.js'
 import { authorLabel } from '../team-author.js'
 import { ensureMember } from '../team.js'
 import { workspaceDir } from './dir.js'
-import { openWorkspace } from './engine.js'
+import { openWorkspace, workspaceSettled } from './engine.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -63,26 +62,37 @@ afterAll(async () => {
 
 const handleOf = async (id: string) => (await ensureMember({ id, title: id })).handle
 
-/** Appends to the agent's chat.md as its file tools would, and waits for Seti to post it. */
+const postsBy = async (taskId: string) =>
+  sql<{ id: number }[]>`SELECT id FROM team_message WHERE author_task_id = ${taskId} ORDER BY id`
+
+/**
+ * Appends to the agent's chat.md as its file tools would, waits until Seti stored the post, then
+ * until its workspace finished handling it: audit and delivery included.
+ */
 async function append(from: string, text: string): Promise<TeamMessage> {
   await openWorkspace(from)
-  const before = (await teamMessages.list(USER_READER, 1)).at(0)?.id ?? 0
+  const before = (await postsBy(from)).length
   fs.appendFileSync(path.join(workspaceDir(from), 'chat.md'), `\n${text}\n`)
-  return vi.waitFor(
+  const id = await vi.waitFor(
     async () => {
-      const last = (await teamMessages.list(USER_READER, 1)).at(0)
-      if (last === undefined || last.id === before) {
+      const posted = (await postsBy(from)).at(before)
+      if (posted === undefined) {
         throw new Error('not posted yet')
       }
-      return last
+      return posted.id
     },
     { timeout: 10_000, interval: 100 },
   )
+  await workspaceSettled(from)
+  const message = await teamMessages.get(id)
+  if (message === undefined) {
+    throw new Error('the post is gone')
+  }
+  return message
 }
 
 async function auditedBy(kind: 'team.direct_posted' | 'team.message_posted', taskId: string) {
-  const page = await auditEvents.page({ kind, limit: 20 })
-  return page.events.filter((event) => event.subject_id === taskId && event.actor === 'agent')
+  return sql`SELECT id FROM audit_event WHERE kind = ${kind} AND subject_id = ${taskId} AND actor = 'agent'`
 }
 
 async function teamInputs(taskId: string, messageId: number) {

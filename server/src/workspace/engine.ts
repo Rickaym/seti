@@ -28,6 +28,11 @@ export async function openWorkspace(taskId: string): Promise<void> {
   await workspace.run(async () => workspace.renderAll())
 }
 
+/** Resolves once the edits the task's workspace watcher has seen so far are handled. */
+export async function workspaceSettled(taskId: string): Promise<void> {
+  await open.get(taskId)?.flush()
+}
+
 async function closeWorkspace(taskId: string): Promise<void> {
   const workspace = open.get(taskId)
   if (workspace !== undefined) {
