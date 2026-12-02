@@ -1056,6 +1056,16 @@ interrupted only for that.
   the change and Seti's reading of a proposed command, never from the agent's reason.
   Why: the generic form replaces lines like `plugin_slack_slack slack_add_reaction: ...` with
   words, and a change's notification led with a bare noun phrase.
+- PERM-24: The user MAY add several rules of one behavior and scope at once by typing or pasting
+  a list. The list splits at newlines, commas and whitespace outside parentheses and quotes, so a
+  pattern such as `Bash(git push origin main)` stays one rule; a repeat counts once, and a
+  parenthesis that never closes stops the list with the fragment named. Before adding, each rule
+  is checked by the validator a single rule uses and marked invalid (which blocks adding), already
+  there (skipped), or changing from another of allow, ask and deny; a review rule sits beside
+  those and never moves them. The rules are added in one transaction, all or none, by the user
+  only (the EA and agents are refused), each change audited as its own rule's addition or
+  removal.
+  Why: a server's tools came one paste at a time, and an Ask rule under a new Allow kept asking.
 
 ### 7.5 Guards
 

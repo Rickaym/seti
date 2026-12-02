@@ -1,5 +1,7 @@
 import {
+  CLAUDE_BEHAVIORS,
   DEFAULT_PERMISSION_TIMEOUT_MINUTES,
+  exclusiveBehavior,
   PERMISSION_TIMEOUT_MINUTES,
   type PermissionBehavior,
   type PermissionCaution,
@@ -14,7 +16,14 @@ import {
   timeoutAt,
   type PermissionTimeoutSettings,
 } from '@seti/shared'
-import { now, sql } from '../db.js'
+import { now, sql, transaction, type Db } from '../db.js'
+
+/** What adding rules did: every rule asked for, those new, and those moved from another mode. */
+interface AddedRules {
+  rules: PermissionRule[]
+  added: PermissionRule[]
+  replaced: PermissionRule[]
+}
 
 /** A request as Seti records it before the user answers. */
 export type NewPermissionRequest = Pick<
@@ -83,6 +92,15 @@ const plainText = (plain: RequestPlain | null | undefined) =>
 
 const requests = (rows: readonly RequestRecord[]) => rows.map(toRequest)
 
+async function keptRule(tx: Db, taskId: string | null, behavior: PermissionBehavior, rule: string) {
+  const [kept] = await tx<PermissionRule[]>`SELECT * FROM permission_rule
+    WHERE COALESCE(task_id, '') = ${taskId ?? ''} AND behavior = ${behavior} AND rule = ${rule}`
+  if (kept === undefined) {
+    throw new Error('The rule was not recorded')
+  }
+  return kept
+}
+
 export const permissionRules = {
   /** Every agent's rules with `taskId` null, else that agent's own, oldest first. */
   list: async (taskId: string | null): Promise<PermissionRule[]> => [
@@ -108,6 +126,29 @@ export const permissionRules = {
     }
     return { rule: existing, added: false }
   },
+  /**
+   * Adds rules of one behavior in one transaction, all or none. A rule the scope holds in another
+   * of allow, ask and deny moves to this behavior; one already there is returned as it is.
+   */
+  addMany: async (taskId: string | null, behavior: PermissionBehavior, rules: readonly string[]): Promise<AddedRules> =>
+    transaction(async (tx) => {
+      const result: AddedRules = { rules: [], added: [], replaced: [] }
+      for (const rule of rules) {
+        if (exclusiveBehavior(behavior)) {
+          result.replaced.push(
+            ...(await tx<PermissionRule[]>`DELETE FROM permission_rule
+              WHERE COALESCE(task_id, '') = ${taskId ?? ''} AND rule = ${rule}
+                AND behavior <> ${behavior} AND behavior = ANY(${[...CLAUDE_BEHAVIORS]}) RETURNING *`),
+          )
+        }
+        const [added] = await tx<PermissionRule[]>`INSERT INTO permission_rule (task_id, behavior, rule, created_at)
+          VALUES (${taskId}, ${behavior}, ${rule}, ${now()}) ON CONFLICT DO NOTHING RETURNING *`
+        const kept = added ?? (await keptRule(tx, taskId, behavior, rule))
+        result.rules.push(kept)
+        result.added.push(...(added === undefined ? [] : [added]))
+      }
+      return result
+    }),
   /** Removes the rule of that scope; returns it, or undefined when there was none. */
   remove: async (taskId: string | null, id: number): Promise<PermissionRule | undefined> =>
     (

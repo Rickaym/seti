@@ -12,13 +12,15 @@ import { useId, useState } from 'react'
 import { apiDelete, apiPost, errorText } from '@/api'
 import { InfoTip } from '@/components/InfoTip'
 import { OptionSelect } from '@/components/OptionSelect'
+import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { ReviewChecklist } from './ReviewChecklist'
 import { ReviewGaps } from './ReviewGaps'
+import { RulePreview } from './RulePreview'
 import { hasSiblings, loadCoverage } from './review-coverage'
+import { readDraft } from './rule-draft'
 
 const BEHAVIOR_TITLE: Record<PermissionBehavior, string> = {
   allow: 'Allow',
@@ -154,8 +156,27 @@ export function RuleEditor({
   const ruleId = useId()
   const behaviorId = useId()
   const tip = TIPS[behavior]
+  const draft = readDraft(text, behavior, rules)
+  const canAdd = !busy && text.trim() !== '' && !(draft.listed && draft.blocked)
+
+  const addAll = async () => {
+    setBusy(true)
+    try {
+      await apiPost(`${path}/batch`, { behavior, rules: draft.sending })
+      setText('')
+      onChange()
+    } catch (e) {
+      toast.error(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const add = async () => {
+    if (draft.listed) {
+      await addAll()
+      return
+    }
     const parsed = addPermissionRuleInput.safeParse({ behavior, rule: text })
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? 'Check the rule')
@@ -239,21 +260,33 @@ export function RuleEditor({
         <label htmlFor={ruleId} className="sr-only">
           New rule
         </label>
-        <Input
+        <FindableTextarea
           id={ruleId}
+          boxClassName="min-w-40 flex-1"
           value={text}
+          rows={1}
           placeholder={PLACEHOLDER[behavior]}
-          className="h-7 min-w-40 flex-1 font-mono text-xs"
+          title="One rule, or a list separated by spaces, commas or new lines"
+          className="max-h-32 min-h-7 resize-none py-1 font-mono text-xs"
           onChange={(event) => {
             setText(event.target.value)
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              if (canAdd) {
+                event.currentTarget.form?.requestSubmit()
+              }
+            }
+          }}
         />
         {tip !== undefined && <InfoTip label={tip.label} text={tip.text} />}
-        <Button type="submit" size="sm" variant="outline" disabled={busy || text.trim() === ''}>
+        <Button type="submit" size="sm" variant="outline" disabled={!canAdd}>
           <Plus />
-          Add
+          {draft.listed && draft.sending.length > 0 ? `Add ${String(draft.sending.length)}` : 'Add'}
         </Button>
       </form>
+      {draft.listed && <RulePreview draft={draft} text={text} behavior={behavior} onText={setText} />}
       {unlisted !== '' && (
         <p role="status" className="px-3 pb-2.5 text-2xs text-muted-foreground">
           {unlisted}
