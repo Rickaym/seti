@@ -92,7 +92,7 @@ async function connectionFetch(
   }
   try {
     const value = await rule.value(url)
-    if (value === null) {
+    if (typeof value !== 'string') {
       throw new HttpError(409, `The ${row.env} connection has no value; the user sets it in Settings, Connections`)
     }
     const first = await send(value)

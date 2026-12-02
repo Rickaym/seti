@@ -62,8 +62,14 @@ export const connectionRules = (connections: readonly GrantConnection[], value: 
       : [connectionRule(connection, connection.header, value)],
   )
 
+/** The host's sign-in token for a request, or the server whose sign-in expired when there is none. */
+export interface McpMint {
+  token: string | null
+  signin_expired?: string | undefined
+}
+
 /** The host's MCP sign-ins as rules, one per host:port target, with the token asked per request. */
-export const mcpLoginRules = (targets: readonly string[], token: (url: URL) => Promise<string | null>): EgressRule[] =>
+export const mcpLoginRules = (targets: readonly string[], mint: (url: URL) => Promise<McpMint>): EgressRule[] =>
   targets.map((target) => {
     const at = target.lastIndexOf(':')
     return {
@@ -71,8 +77,11 @@ export const mcpLoginRules = (targets: readonly string[], token: (url: URL) => P
       port: Number(target.slice(at + 1)),
       header: 'authorization',
       value: async (url) => {
-        const found = await token(url)
-        return found === null ? null : `Bearer ${found}`
+        const found = await mint(url)
+        if (found.token !== null) {
+          return `Bearer ${found.token}`
+        }
+        return found.signin_expired === undefined ? null : { expired: found.signin_expired }
       },
     }
   })

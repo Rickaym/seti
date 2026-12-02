@@ -64,7 +64,7 @@ test('notifications stand clear of the composer in view and of the status bar', 
   await page.goto('/#agents')
   await commandAgent(request, 'Clear of start', BENIGN_COMMAND)
   await expect(notices(page).locator('[data-notice-key]')).toHaveCount(1)
-  await expect.poll(async () => expectClearOfComposers(page).then(() => true)).toBe(true)
+  await expect(async () => expectClearOfComposers(page), 'the notifications settle clear').toPass()
 
   const open = await startIdleAgent(request, unique('Clear reader'))
   await page.goto(`/#agents/${open}`)
@@ -72,7 +72,7 @@ test('notifications stand clear of the composer in view and of the status bar', 
   await commandAgent(request, 'Clear of chat', BENIGN_COMMAND)
   await planningAgent(request, 'Clear planner')
   await expect(notices(page).locator('[data-notice-key]')).toHaveCount(3)
-  await expect.poll(async () => expectClearOfComposers(page).then(() => true)).toBe(true)
+  await expect(async () => expectClearOfComposers(page), 'the notifications settle clear').toPass()
 })
 
 test('an answer given elsewhere removes the notification, and Esc dismisses one', async ({ page, request }) => {

@@ -1,7 +1,7 @@
 {
   "id": "grid",
   "name": "Grid",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "seti": "^1.25",
   "description": "Shows agents and terminals side by side in panels you drag, resize and tidy, one layout per workspace.",
   "author": "Seti",

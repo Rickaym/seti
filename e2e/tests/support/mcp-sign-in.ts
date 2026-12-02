@@ -70,3 +70,26 @@ export async function mockMissingSecret(page: Page): Promise<unknown[]> {
   })
   return bodies
 }
+
+/** Gmail signed in without a refresh token; returns the servers whose sign-in was started. */
+export async function mockShortSignIn(page: Page): Promise<string[]> {
+  const started: string[] = []
+  const gmail: McpServer = {
+    ...server('gmail', 'connected', 'again'),
+    transport: { type: 'http', target: 'https://gmailmcp.googleapis.com/mcp/v1' },
+    short_sign_in: true,
+  }
+  await page.route(/\/api\/capabilities(\/refresh)?(\?.*)?$/, async (route) =>
+    route.fulfill({ json: { data: { ...SNAPSHOT, servers: [gmail] }, meta: {} } }),
+  )
+  await page.route(/\/api\/mcp\/[^/]+\/auth\/start$/, async (route) => {
+    started.push(new URL(route.request().url()).pathname.split('/')[3] ?? '')
+    const answer: McpAuthStart = {
+      session_id: 'e2e-short',
+      authorization_url: 'https://auth.example.com/authorize',
+      callback_expected: false,
+    }
+    await route.fulfill({ json: { data: answer, meta: {} } })
+  })
+  return started
+}

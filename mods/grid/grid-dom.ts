@@ -26,11 +26,15 @@ export function announce(text: string): void {
 export const panelElement = (id: string): HTMLElement | null =>
   document.querySelector<HTMLElement>(`[data-grid-panel="${id}"]`)
 
-/** Scrolls the grid to a panel that lies wholly out of view, such as one on the next screen. */
-export function revealPanel(id: string): void {
-  const root = panelElement(id)
-  const area = root?.closest('[data-grid-area]')
-  if (root === null || area === null || area === undefined) {
+/** How long a reveal waits for a panel that has not rendered yet. */
+const REVEAL_WAIT_MS = 5000
+
+/** Stops the reveal still waiting for its panel; a newer reveal replaces it. */
+let stopWaiting = (): void => undefined
+
+function scrollToPanel(root: HTMLElement): void {
+  const area = root.closest('[data-grid-area]')
+  if (area === null) {
     return
   }
   const panel = root.getBoundingClientRect()
@@ -38,6 +42,35 @@ export function revealPanel(id: string): void {
   if (panel.bottom <= view.top || panel.top >= view.bottom) {
     root.scrollIntoView({ block: 'nearest' })
   }
+}
+
+/**
+ * Scrolls the grid to a panel that lies wholly out of view, such as one on the next screen. A
+ * panel just added may render after the caller asks, so the reveal waits for it to appear.
+ */
+export function revealPanel(id: string): void {
+  stopWaiting()
+  const now = panelElement(id)
+  if (now !== null) {
+    scrollToPanel(now)
+    return
+  }
+  const observer = new MutationObserver(() => {
+    const root = panelElement(id)
+    if (root !== null) {
+      stop()
+      scrollToPanel(root)
+    }
+  })
+  const timer = window.setTimeout(() => {
+    stop()
+  }, REVEAL_WAIT_MS)
+  const stop = () => {
+    observer.disconnect()
+    window.clearTimeout(timer)
+  }
+  stopWaiting = stop
+  observer.observe(document.body, { childList: true, subtree: true })
 }
 
 /** Focuses the panel's reply box, or the panel itself when it has none. */

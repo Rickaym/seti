@@ -41,6 +41,8 @@ export interface McpServer {
   sign_in: McpSignIn
   /** True when the server's own OAuth client needs a secret that Claude Code does not hold. */
   client_secret_missing?: boolean
+  /** True when the host's sign-in holds no refresh token, so it ends with its access token. */
+  short_sign_in?: boolean
   /** The runtimes whose agents can use it; absent from a probe as stored or of unknown transport. */
   runtimes?: StoredRuntime[]
 }

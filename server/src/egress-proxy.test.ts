@@ -84,12 +84,14 @@ const mcpLogins: McpTokens = {
   ],
   tokenFor: async (url) => mcpToken(url),
   state: () => 'ok',
+  expiredFor: () => null,
   secretServers: () => new Set(),
 }
 
 /** The token the control plane answers for a signed-in server the task did not turn off. */
-const signedIn = (denied: ReadonlySet<string>) => async (url: URL) =>
-  mcpLogins.tokenFor(url, (login) => !denied.has(login.name))
+const signedIn = (denied: ReadonlySet<string>) => async (url: URL) => ({
+  token: await mcpLogins.tokenFor(url, (login) => !denied.has(login.name)),
+})
 
 async function proxy(
   allowed: () => Promise<readonly string[]>,
@@ -573,6 +575,43 @@ describe('egress proxy', () => {
     )
     expect(await connectStatus(off, `${MCP_HOST}:443`)).toBe(403)
     await off.close()
+  })
+
+  it('answers a call itself, naming the server, when the host sign-in to it expired', async () => {
+    const expired: string[] = []
+    const lapsed = async (url: URL) =>
+      Promise.resolve({ token: null, signin_expired: url.pathname.startsWith('/mcp') ? 'tracker' : undefined })
+    const running = await proxy(
+      async () => Promise.resolve([MCP_HOST]),
+      both,
+      mcpLoginRules(mcpTargets(mcpLogins), lapsed),
+      {
+        onSignInExpired: (server) => expired.push(server),
+      },
+    )
+    const call = await rawThroughTunnel(running.socketPath, MCP_HOST, { authorization: 'Bearer own' }, '/mcp')
+    expect(call.status).toBe(403)
+    expect(call.body).toContain('sign-in to the MCP server tracker expired')
+    expect(call.body).toContain('Settings, MCP servers')
+    expect(expired).toEqual(['tracker'])
+    const other = await throughTunnel(running.socketPath, MCP_HOST, {}, '/other')
+    expect(other).toMatchObject({ host: MCP_HOST, path: '/other' })
+    await running.close()
+  })
+
+  it('names the refused host in the reason phrase, for clients that show only the status line', async () => {
+    const running = await proxy(async () => Promise.resolve([]), both)
+    const reason = await new Promise<string>((resolve, reject) => {
+      const req = http.request({ socketPath: running.socketPath, method: 'CONNECT', path: 'accounts.example.com:443' })
+      req.on('connect', (res, socket) => {
+        socket.destroy()
+        resolve(res.statusMessage ?? '')
+      })
+      req.on('error', reject)
+      req.end()
+    })
+    expect(reason).toBe('Forbidden: Seti sandbox does not allow accounts.example.com for this agent')
+    await running.close()
   })
 
   it("sets a rule's header on its hosts only, over what the sandbox sent, and keeps other headers", async () => {

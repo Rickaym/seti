@@ -282,6 +282,8 @@ export interface McpTokens {
   tokenFor: (request: URL, allowed?: (login: McpLogin) => boolean) => Promise<string | null>
   /** Whether the sandbox can use a login: ok, or needs a new sign-in on the host. */
   state: (login: McpLogin) => SandboxMcpState
+  /** The server a request URL belongs to when its login needs a new sign-in; else null. */
+  expiredFor: (request: URL, allowed?: (login: McpLogin) => boolean) => string | null
   /** Names of the servers whose own OAuth client has a stored secret, read fresh. */
   secretServers: () => Set<string>
 }
@@ -383,5 +385,16 @@ export function createMcpTokens(file: string, fetcher: Fetch = fetch, now: () =>
     return login.refreshToken !== undefined && failed(login)?.dead !== true ? 'ok' : 'needs_login'
   }
 
-  return { logins: () => readMcpLogins(file), tokenFor, state, secretServers: () => clientSecretServers(file) }
+  const expiredFor = (request: URL, allowed: (login: McpLogin) => boolean = () => true) => {
+    const login = loginFor(readMcpLogins(file).filter(allowed), request)
+    return login !== null && state(login) === 'needs_login' ? login.name : null
+  }
+
+  return {
+    logins: () => readMcpLogins(file),
+    tokenFor,
+    state,
+    expiredFor,
+    secretServers: () => clientSecretServers(file),
+  }
 }
