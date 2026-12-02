@@ -13,10 +13,15 @@ export interface EgressRule {
   port: number
   /** Lowercase header name. */
   header: string
-  /** The header value for a request, or null when the rule has none for it. */
-  value: (url: URL) => Promise<string | null>
+  /** The header value for a request, null when the rule has none, or the sign-in that expired. */
+  value: (url: URL) => Promise<string | null | SignInExpired>
   /** A fresh value after the upstream answered 401 to `refused`; absent when it cannot renew. */
   renew?: (url: URL, refused: string) => Promise<string | null>
+}
+
+/** The host's sign-in to the named MCP server, whose token the rule adds, can no longer be used. */
+interface SignInExpired {
+  expired: string
 }
 
 export const ruleCovers = (rule: EgressRule, host: string, port: number) =>
@@ -36,19 +41,25 @@ export interface Applied {
 /**
  * The headers with each matching rule's header set, first rule first, and the values it sent. A
  * rule with no value for the request drops the sandbox's header, unless `keepOwn` (the host is on
- * the task's own allowlist, so the sandbox may send its own credential there).
+ * the task's own allowlist, so the sandbox may send its own credential there). `expired` names
+ * the first sign-in a rule found expired, which the proxy answers instead of sending the request.
  */
 export async function applyRules(
   rules: readonly EgressRule[],
   url: URL | null,
   sent: OutgoingHttpHeaders,
   keepOwn = false,
-): Promise<{ headers: OutgoingHttpHeaders; applied: Applied[] }> {
+): Promise<{ headers: OutgoingHttpHeaders; applied: Applied[]; expired: string | null }> {
   const headers: OutgoingHttpHeaders = { ...sent }
   const applied: Applied[] = []
   const set = new Set<string>()
+  let expired: string | null = null
   for (const rule of rules) {
-    const value = url === null || set.has(rule.header) ? null : await rule.value(url).catch(noValue)
+    const found = url === null || set.has(rule.header) ? null : await rule.value(url).catch(noValue)
+    const value = typeof found === 'string' ? found : null
+    if (found !== null && typeof found === 'object') {
+      expired ??= found.expired
+    }
     if (value !== null) {
       headers[rule.header] = value
       set.add(rule.header)
@@ -57,5 +68,5 @@ export async function applyRules(
       Reflect.deleteProperty(headers, rule.header)
     }
   }
-  return { headers, applied }
+  return { headers, applied, expired }
 }

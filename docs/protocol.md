@@ -794,7 +794,10 @@ interrupted only for that.
   It carries the agent's model hosts (EGR-17), and audits each request it refuses for a
   placeholder as the agent's own proxy does (EGR-5).
 - EGR-16: A host the proxy refuses as off the allowlist answers 403 with a body that tells the
-  agent retrying will not help and to ask with `request_change` (`allow_host`) or tell the user.
+  agent retrying will not help and to ask with `request_change` (`allow_host`) or tell the user,
+  and a reason phrase that names the host, since some clients show the agent only the status
+  line. Each refusal is reported with its running count (the first at once, then at most every
+  few seconds) as a service log line that names the agent and the host and nothing else.
   The first refusal of each host for an agent MUST add one quiet transcript line naming it,
   audited once; later refusals raise the count that line shows and add nothing else, in a separate
   node as in one process. Only a single host name or address the user could allow gets a line,
@@ -810,6 +813,10 @@ interrupted only for that.
   conversation travels to the model as plain text and later model calls keep working. The URL
   path and header swap (EGR-5) applies there as on any connection host, and a placeholder in a
   header or URL toward a host its connection does not name is still refused.
+- EGR-18: When the host's sign-in to an MCP server the agent uses expired and cannot be refreshed,
+  the proxy MUST answer that server's calls itself with 403 and a body naming the server, saying
+  retrying will not help and the user signs in again on its card, instead of sending them without
+  a token; the service log names the agent and the server, at the pace of EGR-16.
 
 ### 7.4 Permission rules and requests
 
@@ -1286,6 +1293,10 @@ interrupted only for that.
   before the user is sent to the provider. Only the user MAY store that secret; the runtime keeps
   it, the control room never shows it again, and the audit records that it changed, never its
   value. A host-side token refresh MUST send the client's stored secret.
+- HST-12: A sign-in through Google's authorization page MUST ask for offline access with the
+  consent shown (`access_type=offline`, `prompt=consent`, unless the runtime set them), so Google
+  issues a refresh token. A server whose sign-in holds an access token and no refresh token MUST
+  say so on its card at once, "Signed in for one hour" for Google, with a sign-in beside it.
 
 ### 7.8 Resource caps
 

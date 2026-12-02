@@ -7,6 +7,7 @@ import { taskConnections } from './connection-egress.js'
 import { connectionToken } from './connection-values.js'
 import { tasks } from './db.js'
 import { agentToken, tokenOwner } from './github-token.js'
+import type { McpLogin } from './mcp-oauth.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { mcpTokens } from './sandbox-mcp.js'
 import { hostKeys } from './ssh-files.js'
@@ -19,19 +20,20 @@ async function taskOf(taskId: string) {
   return task
 }
 
-async function mcpToken(taskId: string, url: string): Promise<string | null> {
+async function mcpToken(taskId: string, url: string): Promise<NodeAnswer<'secret.mint'>> {
   const denied = new Set(await taskDeniedServers(taskId))
-  return mcpTokens.tokenFor(new URL(url), (login) => !denied.has(login.name))
+  const allowed = (login: McpLogin) => !denied.has(login.name)
+  const token = await mcpTokens.tokenFor(new URL(url), allowed)
+  const expired = token === null ? mcpTokens.expiredFor(new URL(url), allowed) : null
+  return expired === null ? { token } : { token, signin_expired: expired }
 }
 
-async function mint(taskId: string, ask: NodeAsk<'secret.mint'>): Promise<string | null> {
+async function mint(taskId: string, ask: Exclude<NodeAsk<'secret.mint'>, { kind: 'mcp' }>): Promise<string | null> {
   switch (ask.kind) {
     case 'claude':
       return (await claudeCredential(ask.login))?.token ?? null
     case 'connector':
       return connectorCredential()
-    case 'mcp':
-      return mcpToken(taskId, ask.url)
     case 'github': {
       const task = await taskOf(taskId)
       return agentToken(task.profile_id, ask.owner ?? tokenOwner(task))
@@ -47,9 +49,8 @@ async function connectionValueOf(taskId: string, ask: NodeAsk<'connection.value'
 
 /** What the control plane answers a node's egress proxy or ssh agent that needs a value. */
 export const secretAnswers = {
-  'secret.mint': async (taskId: string, ask: NodeAsk<'secret.mint'>): Promise<NodeAnswer<'secret.mint'>> => ({
-    token: await mint(taskId, ask),
-  }),
+  'secret.mint': async (taskId: string, ask: NodeAsk<'secret.mint'>): Promise<NodeAnswer<'secret.mint'>> =>
+    ask.kind === 'mcp' ? mcpToken(taskId, ask.url) : { token: await mint(taskId, ask) },
   'aws.credentials': async (taskId: string): Promise<NodeAnswer<'aws.credentials'>> => ({
     credentials: await awsBroker.credentials(await profileAws((await taskOf(taskId)).profile_id)),
   }),

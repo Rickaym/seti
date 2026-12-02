@@ -8,33 +8,31 @@ import http, {
 import https from 'node:https'
 import type { Duplex } from 'node:stream'
 import tls from 'node:tls'
-import { urlAllowed } from '@seti/shared'
 import {
   answer,
   answerLate,
   connectorOff,
   NO_CLAUDE_CREDENTIAL,
   parseAuthority,
+  refusalReason,
   refusalText,
   refuseSocket,
+  signInExpiredText,
   type Target,
-  unlessLate,
 } from './egress-answers.js'
 import { isAwsCredentialsPath, serveAwsCredentials, type EgressAws } from './egress-aws.js'
 import { headersForBody } from './egress-body.js'
 import {
   ANTHROPIC_HOST,
   ANTHROPIC_HOSTS,
-  builtinCredential,
   connectorOf,
   directAddress,
   openHost,
   type EgressCredentials,
-  injectCredentials,
   INTERCEPTED_HOSTS,
-  isGitHub,
   withoutHopByHop,
 } from './egress-hosts.js'
+import { outgoingRequest, type Outgoing } from './egress-outgoing.js'
 import {
   keyRequest,
   placeholderAllowed,
@@ -44,7 +42,7 @@ import {
 } from './egress-placeholders.js'
 import { relayUpgrade, tunnel } from './egress-relay.js'
 import { relayRenewing } from './egress-replay.js'
-import { applyRules, ruleCovers, type Applied, type EgressRule } from './egress-rules.js'
+import { ruleCovers, type EgressRule } from './egress-rules.js'
 import { bodyOf, relay } from './egress-send.js'
 import type { SandboxCa } from './sandbox-ca.js'
 
@@ -78,6 +76,8 @@ export interface EgressOptions {
   /** Whether the task may reach host:port for ssh: the first hop of one of its ssh hosts. */
   ssh?: (authority: string) => Promise<boolean>
   onRefused?: (host: string) => void
+  /** A request went unsent because the host's sign-in to this MCP server expired. */
+  onSignInExpired?: (server: string) => void
   upstream?: Upstream
 }
 
@@ -87,12 +87,6 @@ export interface EgressProxy {
 }
 
 const DIRECT: Upstream = { address: directAddress }
-
-interface Outgoing {
-  headers: OutgoingHttpHeaders
-  applied: Applied[]
-  url: URL | null
-}
 
 /** One HTTP proxy per sandboxed task, on a unix socket only that task's sandbox mounts. */
 class Egress {
@@ -197,6 +191,11 @@ class Egress {
     return refusalText(host)
   }
 
+  private expired(server: string): string {
+    this.options.onSignInExpired?.(server)
+    return signInExpiredText(server)
+  }
+
   /** Origin-form requests are Claude API calls through ANTHROPIC_BASE_URL; others plain HTTP. */
   private async onRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = req.url ?? '/'
@@ -267,6 +266,10 @@ class Egress {
       return
     }
     const prepared = await this.outgoing(target, keyed)
+    if (prepared !== null && prepared.expired !== null) {
+      refuseSocket(socket, 403, 'Forbidden', this.expired(prepared.expired))
+      return
+    }
     const address = prepared === null ? new Error('Seti has no Claude credential') : await this.reach(target)
     if (prepared === null || address instanceof Error) {
       refuseSocket(socket, 502, 'Bad Gateway', address instanceof Error ? address.message : 'Seti sandbox proxy')
@@ -298,25 +301,8 @@ class Egress {
 
   /** Seti's own token on its hosts, else the task's connection headers; null without Claude's. */
   private async outgoing(target: Target, keyed: Keyed): Promise<Outgoing | null> {
-    const builtin = ANTHROPIC_HOSTS.includes(target.host) || isGitHub(target.host)
-    const injected = builtin
-      ? injectCredentials(
-          target.host,
-          keyed.headers,
-          await builtinCredential(this.options.credentials, target.host, keyed.path),
-        )
-      : withoutHopByHop(keyed.headers)
-    if (injected === null) {
-      return null
-    }
-    const origin = `https://${target.host}:${String(target.port)}`
-    const url = keyed.path.startsWith('/') && URL.canParse(keyed.path, origin) ? new URL(keyed.path, origin) : null
-    const own = !builtin && urlAllowed(`${origin}/`, await this.options.allowed().catch(unlessLate([])))
-    const { headers, applied } = builtin
-      ? { headers: injected, applied: [] }
-      : await applyRules(this.rulesFor(target), url, injected, own)
-    headers.host = target.port === 443 ? target.host : `${target.host}:${String(target.port)}`
-    return { headers, applied, url }
+    const { credentials, allowed } = this.options
+    return outgoingRequest(target, keyed, { credentials, allowed, rules: this.rulesFor(target) })
   }
 
   private async forward(target: Target, req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -339,6 +325,11 @@ class Egress {
     const prepared = await this.outgoing(target, keyed)
     if (prepared === null) {
       answer(res, 401, NO_CLAUDE_CREDENTIAL, 'application/json')
+      req.resume()
+      return
+    }
+    if (prepared.expired !== null) {
+      answer(res, 403, this.expired(prepared.expired))
       req.resume()
       return
     }
@@ -394,7 +385,7 @@ class Egress {
       return
     }
     if (!(await this.allowed(target))) {
-      refuseSocket(socket, 403, 'Forbidden', this.refused(target.host))
+      refuseSocket(socket, 403, refusalReason(target.host), this.refused(target.host))
       return
     }
     const intercepted = (target.port === 443 && INTERCEPTED_HOSTS.includes(target.host)) || this.hasRule(target)

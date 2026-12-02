@@ -231,6 +231,15 @@ describe('createMcpTokens', () => {
     expect(login === undefined ? null : tokens.state(login)).toBe('needs_login')
     expect(grants).toEqual([])
   })
+
+  it('names the server whose sign-in expired for its calls, never for a usable or turned-off one', () => {
+    writeFile({ 'tracker|1': entry({ refreshToken: undefined }) })
+    const tokens = createMcpTokens(file)
+    expect(tokens.expiredFor(mcpUrl)).toBe('tracker')
+    expect(tokens.expiredFor(mcpUrl, (login) => login.name !== 'tracker')).toBeNull()
+    writeFile({ 'tracker|1': entry() })
+    expect(createMcpTokens(file).expiredFor(mcpUrl)).toBeNull()
+  })
 })
 
 describe('writeRefreshed', () => {

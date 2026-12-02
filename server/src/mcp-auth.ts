@@ -59,6 +59,25 @@ const SECRET_PARAM = /\b(code|state|token|access_token|refresh_token|id_token)=[
 const WAITING = /paste the redirect URL|Waiting for authorization/
 const REJECTED = /That doesn't look like a redirect URL[^\r\n]*/
 
+const GOOGLE_SIGN_IN = 'accounts.google.com'
+
+/** Google issues a refresh token only to a request for offline access that shows the consent. */
+export function withOfflineAccess(authorizationUrl: string): string {
+  const url = new URL(authorizationUrl)
+  if (url.hostname !== GOOGLE_SIGN_IN) {
+    return authorizationUrl
+  }
+  for (const [name, value] of [
+    ['access_type', 'offline'],
+    ['prompt', 'consent'],
+  ] as const) {
+    if (!url.searchParams.has(name)) {
+      url.searchParams.set(name, value)
+    }
+  }
+  return url.href
+}
+
 /** The https authorization URL the CLI printed, or null until a complete one has arrived. */
 export function findAuthorizationUrl(output: string): string | null {
   const raw = OSC8_LINK.exec(output)?.[1] ?? PLAIN_URL.exec(output.replace(ESCAPES, ''))?.[0]
@@ -258,7 +277,7 @@ export function createMcpAuth(
       if (!callbackExpected) {
         close(live.id)
       }
-      return { session_id: live.id, authorization_url: url, callback_expected: callbackExpected }
+      return { session_id: live.id, authorization_url: withOfflineAccess(url), callback_expected: callbackExpected }
     } catch (e) {
       close(live.id)
       throw new HttpError(502, message(e))

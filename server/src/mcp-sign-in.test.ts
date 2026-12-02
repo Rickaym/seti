@@ -4,7 +4,7 @@ import path from 'node:path'
 import { mcpSignIn, summarizeCapabilities, type CapabilitiesSnapshot, type McpServer } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import type { McpLogin, McpTokens } from './mcp-oauth.js'
-import { clientIdServers, secretMissingServers, tokenServers, withSignIn } from './mcp-sign-in.js'
+import { clientIdServers, secretMissingServers, shortSignIns, tokenServers, withSignIn } from './mcp-sign-in.js'
 
 const facts = { status: 'connected' as const, transport: 'http', clientId: false, tokenStored: false }
 
@@ -116,6 +116,7 @@ describe('tokenServers', () => {
       ],
       tokenFor: async () => Promise.resolve(null),
       state: () => 'ok',
+      expiredFor: () => null,
       secretServers: () => new Set(),
     }
     expect([...tokenServers(tokens)].toSorted((a, b) => a.localeCompare(b, 'en'))).toEqual(['access', 'refresh'])
@@ -153,6 +154,7 @@ describe('withSignIn', () => {
       clientIds: new Set(['fresh', 'signed', 'local']),
       tokens: new Set(['signed']),
       secretsMissing: new Set(['fresh']),
+      shortLived: new Set(['signed']),
     })
     expect(served.servers.map((s) => [s.name, s.status, s.sign_in])).toEqual([
       ['fresh', 'needs-auth', 'required'],
@@ -161,8 +163,28 @@ describe('withSignIn', () => {
       ['local', 'connected', 'none'],
     ])
     expect(served.servers.map((s) => s.client_secret_missing ?? false)).toEqual([true, false, false, false])
+    expect(served.servers.map((s) => s.short_sign_in ?? false)).toEqual([false, true, false, false])
     expect(snapshot.servers[0]?.status).toBe('connected')
     expect(summarizeCapabilities(served).servers).toMatchObject({ connected: 3, 'needs-auth': 1 })
+  })
+})
+
+describe('shortSignIns', () => {
+  it('names a server signed in without a refresh token, never one that holds one', () => {
+    const tokens: McpTokens = {
+      logins: () => [
+        login('hourly', { accessToken: 'a' }),
+        login('renews', { accessToken: 'a', refreshToken: 'r' }),
+        login('both', { accessToken: 'a' }),
+        { ...login('both', { refreshToken: 'r' }), key: 'both|2' },
+        login('registered', {}),
+      ],
+      tokenFor: async () => Promise.resolve(null),
+      state: () => 'ok',
+      expiredFor: () => null,
+      secretServers: () => new Set(),
+    }
+    expect([...shortSignIns(tokens)]).toEqual(['hourly'])
   })
 })
 

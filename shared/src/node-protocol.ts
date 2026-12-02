@@ -209,7 +209,8 @@ const askSchemas = {
       z.object({ kind: z.literal('connector') }),
       z.object({ kind: z.literal('mcp'), url: z.url() }),
     ]),
-    answer: z.object({ token: z.string().nullable() }),
+    /** With no MCP token, the server whose sign-in on the host expired and cannot be refreshed. */
+    answer: z.object({ token: z.string().nullable(), signin_expired: z.string().max(200).optional() }),
   },
   /**
    * The value of one of the agent's connections for a request, read when asked; with `refused`,
