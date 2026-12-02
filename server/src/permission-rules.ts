@@ -26,7 +26,7 @@ import { controlLink } from './node-link.js'
 import { changedFields, withFields } from './permission-edits.js'
 import { builtInRules, GUARDS } from './permission-policy.js'
 import { allowed, denied, inputText, resolveRequest, waitingInput, waitsFor } from './permission-requests.js'
-import { answerFields } from './permission-text.js'
+import { answerFields, editAdds } from './permission-text.js'
 import { deliverLateDecision, isLateRequest } from './restart-waits.js'
 import { reviewCoverage, reviewGaps } from './review-coverage.js'
 import { permissionRequests, permissionRules } from './store/permissions.js'
@@ -237,7 +237,7 @@ async function callOf(request: PermissionRequest, input: AnswerPermissionInput) 
   const original = waitingInput(request.id)
   const unchanged = { call: original, edited: {}, lengths: [], shown: undefined }
   if (isLateRequest(request.id)) {
-    if (Object.keys(input.fields ?? {}).length > 0 || input.text !== undefined) {
+    if (Object.keys(input.fields ?? {}).length > 0 || input.text !== undefined || input.subject !== undefined) {
       throw new HttpError(409, 'A restart ended this call, so it cannot be edited; allow or deny it as it is')
     }
     return unchanged
@@ -250,7 +250,7 @@ async function callOf(request: PermissionRequest, input: AnswerPermissionInput) 
   if (!request.editable) {
     throw new HttpError(409, 'This call cannot be edited; allow or deny it as it is')
   }
-  const call = withFields(original, fields)
+  const call = withFields(original, fields, editAdds(request))
   const edited: EditedValues = Object.fromEntries(changed.map((key) => [key, fields[key] ?? '']))
   const lengths: EditedLengths = changed.map(
     (key) => `${key}: ${String(lengthOf(original[key]))} to ${String(lengthOf(fields[key]))} characters`,

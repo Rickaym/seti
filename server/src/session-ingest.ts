@@ -19,6 +19,7 @@ import { auditBlockedKey } from './connection-egress.js'
 import { linkCreatedPrs } from './created-prs.js'
 import { messages, tasks } from './db.js'
 import { withGeminiCost } from './gemini-spend.js'
+import { noteGmailReads } from './gmail/reads.js'
 import { reportMemoryEvent } from './memory-scope.js'
 import { serveNode } from './node-link.js'
 import { outwardCalls } from './outward.js'
@@ -100,6 +101,7 @@ async function record(taskId: string, body: MessageBody, events: readonly Runtim
   await linkCreatedPrs(taskId, events, openQuerySince(taskId))
   await followSentThreads(taskId, events)
   noteSlackUploads(taskId, events)
+  noteGmailReads(taskId, events)
   await learnSlackNames(taskId, events)
   await recordSources(taskId, row)
 }

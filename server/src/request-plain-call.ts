@@ -1,6 +1,8 @@
 import { idsIn, type RequestPlain } from '@seti/shared'
 import { now } from './db.js'
+import { seenMessage } from './gmail/reads.js'
 import { messagingService, type MessagingService } from './mcp-identity.js'
+import { plainGmail } from './policy/plain-gmail-manage.js'
 import { plainMcp } from './policy/plain-mcp.js'
 import { plainSlack, slackTool } from './policy/plain-slack.js'
 import { plainWhatsapp, whatsappKnows } from './policy/plain-whatsapp.js'
@@ -28,7 +30,8 @@ async function slackWords(taskId: string, tool: string, input: Record<string, un
 /**
  * An MCP call in plain words: a Slack or WhatsApp send, upload or read from their entries when
  * Seti knows the server as that service by where it connects (null, so it shows as written,
- * when an entry cannot account for it); any other call, a look-alike server's included, in the
+ * when an entry cannot account for it); a Gmail call from its table, or in the generic form when
+ * an argument is one its schema lacks; any other call, a look-alike server's included, in the
  * tidy generic form.
  */
 export async function plainCall(
@@ -45,6 +48,10 @@ export async function plainCall(
     }
     if (service === 'whatsapp' && whatsappKnows(tool)) {
       return plainWhatsapp(tool, input)
+    }
+    if (service === 'gmail') {
+      const look = { message: (id: string) => seenMessage(taskId, id) }
+      return plainGmail(tool, input, look) ?? plainMcp(tool, input)
     }
     return plainMcp(tool, input)
   } catch (e) {

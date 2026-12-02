@@ -94,6 +94,7 @@ export function plainMcp(tool: string, input: Record<string, unknown>): RequestP
     message: message?.text ?? null,
     sends: false,
     edit: null,
+    email: null,
     others: 0,
     steps: null,
     accounted: false,

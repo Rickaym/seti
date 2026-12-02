@@ -24,7 +24,7 @@ const files: McpServer = {
   sign_in: 'none',
 }
 
-const SERVICES: Record<string, MessagingService> = { chat: 'slack', phone: 'whatsapp' }
+const SERVICES: Record<string, MessagingService> = { chat: 'slack', phone: 'whatsapp', mail: 'gmail' }
 const identify = async (server: string) => Promise.resolve(SERVICES[server] ?? null)
 const servers = new Map([['mcp__files', files]])
 
@@ -49,6 +49,15 @@ describe('ruleEffects', () => {
   it('leaves tools nothing tells about unmarked, whatever their names say', async () => {
     const gmail = ['mcp__gmail__send_message', 'mcp__gmail__trash_thread', 'mcp__gmail__forward']
     expect(await ruleEffects(gmail, identify, servers)).toEqual([])
+  })
+
+  it("marks Gmail's send, reply and forward as sends on the server known as Gmail", async () => {
+    const rules = ['mcp__mail__send_message', 'mcp__mail__reply', 'mcp__mail__forward', 'mcp__mail__create_draft']
+    expect(await ruleEffects(rules, identify, servers)).toEqual([
+      { rule: 'mcp__mail__send_message', effect: 'sends' },
+      { rule: 'mcp__mail__reply', effect: 'sends' },
+      { rule: 'mcp__mail__forward', effect: 'sends' },
+    ])
   })
 
   it('does not mark a lookalike Slack tool on a server not known as Slack, or a non-MCP rule', async () => {

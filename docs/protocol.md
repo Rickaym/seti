@@ -1064,12 +1064,43 @@ interrupted only for that.
   there (skipped), or changing from another of allow, ask and deny; a review rule sits beside
   those and never moves them. The rules are added in one transaction, all or none, by the user
   only (the EA and agents are refused), each change audited as its own rule's addition or
-  removal. While the behavior is allow, a rule is tagged `sends` when Seti's Slack or WhatsApp
-  entries know its tool as a send on a server known as that service, or `deletes` when the
+  removal. While the behavior is allow, a rule is tagged `sends` when Seti's Slack, WhatsApp or
+  Gmail entries know its tool as a send on a server known as that service, or `deletes` when the
   server's own annotations mark the tool destructive; a tool nothing tells about gets no tag, and
   names alone are never read. The notice after adding offers Undo, which in one transaction
   removes the rules the batch made and puts back each mode it changed, audited the same way.
   Why: a server's tools came one paste at a time, and an Ask rule under a new Allow kept asking.
+- PERM-25: A Gmail call's request carries `plain` (PERM-19) from a table of the tools of Google's
+  Gmail MCP server, with every argument its schema names and the type it takes; the server is
+  known as Gmail only when the user's config or a plugin declares it at an https URL on
+  `gmailmcp.googleapis.com`, whatever its name, and a call with an argument the table lacks, or
+  any call of another server, gets the generic form (PERM-23). An email (`send_message`, `reply`,
+  `forward`, `create_draft`, `update_draft`) carries `email`: To, Cc and Bcc with every address
+  in full (Bcc never hidden), the subject (empty reads "No subject"; null for a reply or forward,
+  which set none), the attached files' names and whether the user's signature is added. It reads
+  "Email ada@example.com and 2 more", "Reply to ...", "Forward to ...", "Draft to ..." or "Send a
+  saved draft"; a reply without recipients and a forward name the sender and subject an earlier
+  Gmail read of the same turn gave the message, and Seti never fetches mail for this. The
+  `message` is the plain text; HTML-only mail shows the HTML's text with each link as "text
+  (url)". When both are given they MUST say the same: the HTML's visible text (tags dropped,
+  entities decoded, list bullets and spacing set aside) equals the text, every link's address is
+  its own text or written in the text, and nothing is hidden (hidden, `display:none`, invisible,
+  tiny or white text, images, scripts, styles, frames); otherwise the `note` says "HTML differs
+  from the text shown" with the reason, in the warning tone. The note also flags an address that
+  is not plain, has international letters, or looks like another recipient's host (the
+  look-alike test of CHG-17), removed hidden characters and a text cut short. An email is
+  `quick` only with none of those, and a send, reply or forward only to at most three recipients
+  (as many as a notification shows without More), with no Bcc, no attachment and no reply-all,
+  and the note says which held it ("4 recipients", "With a Bcc", "With 1 attached file"); a
+  forward, a draft update and a saved draft sent as is never are. A draft is light: its Allow
+  reads Save draft and it MAY be `quick` with a Bcc or files, since nothing leaves. A filter reads
+  "Create a filter: from X; then label Y", and one that moves mail to trash or spam or skips the
+  inbox is in the warning tone and not `quick`; Gmail's filter has no forwarding action, so a
+  call that sets one is generic. Trash, spam and label calls read "Move a thread to trash", "Mark
+  a message as spam", "Label a message: STARRED" and the like. A rule for `send_message`, `reply`
+  or `forward` on that server is tagged `sends` (PERM-24).
+  Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
+  and wanted it to read as an email.
 
 ### 7.5 Guards
 
@@ -1131,6 +1162,14 @@ interrupted only for that.
   before and after, never its text. It applies the edit in one step wherever Seti decides the call
   on the input it runs (Claude Code's permission answer, or the host relay for any runtime, whose
   result then carries the GRD-8 note); a call a runtime runs as it asked offers no edit.
+- GRD-14: An email of PERM-25 MUST offer its subject and text for editing where they stand, as
+  GRD-13; its recipients stay behind the card's Edit. The answer carries only the new `text` and
+  `subject`; the server takes every other argument from the call, sets a subject the call left
+  out, and when the text changed writes the HTML argument again from it (escaped paragraphs and
+  line breaks), so the text and HTML cannot differ. Where the HTML formats beyond paragraphs and
+  line breaks, the card says "Formatting will be simplified to paragraphs" before the edit is
+  sent. An empty subject MAY go; an empty text or a subject over more than one line MUST be
+  refused. HTML-only mail, a draft update and a saved draft offer no edit in place.
 
 ### 7.6 Change requests
 

@@ -53,3 +53,15 @@ export function keyHostFlags(adds: readonly string[], known: readonly string[]):
   ])
   return [...new Set(flags)]
 }
+
+/** The international names among a mail's hosts and the pairs of them that look alike. */
+export function lookAlikeHosts(hosts: readonly string[]): string[] {
+  const flags = hosts.flatMap((host, i) => [
+    ...unicodeFlag(host),
+    ...hosts
+      .slice(i + 1)
+      .filter((other) => looksAlike(host, other))
+      .map((other) => `${host} looks like ${other}`),
+  ])
+  return [...new Set(flags)]
+}

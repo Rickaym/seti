@@ -205,12 +205,21 @@ export function plainSlack(tool: string, input: Record<string, unknown>, look: S
   const shown = { raw: parts.body ?? '', message: message?.text ?? null, hid: message?.hid === true, file }
   const sends = spec.verb !== 'draft'
   const edit: MessageEdit | null =
-    parts.body === null ? null : { field: bodyField(spec.verb), max: MESSAGE_MAX, broadcasts: true }
+    parts.body === null
+      ? null
+      : {
+          field: bodyField(spec.verb),
+          max: MESSAGE_MAX,
+          broadcasts: true,
+          subject: null,
+          html: null,
+          simplifies: false,
+        }
   if (parts.target === null) {
     const action = { text: `Upload ${file} without sharing it`, title: null, quoted: false }
-    const bare = { note: null, warn: false, others: 0, steps: null, accounted: true }
+    const bare = { note: null, warn: false, email: null, others: 0, steps: null, accounted: true }
     return { ...bare, actions: [action], quick: !shown.hid, message: shown.message, sends: false, edit }
   }
   const where = placed(spec.verb, input, look, { ...shown, target: parts.target })
-  return { ...where, message: shown.message, sends, edit, others: 0, steps: null, accounted: true }
+  return { ...where, message: shown.message, sends, edit, email: null, others: 0, steps: null, accounted: true }
 }
