@@ -4,7 +4,7 @@ import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions, askingAgent, requestsDrawer, requestsSection, sectionCount } from './support/questions.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV })
+test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'requests-section' })
 
 const listHeader = (page: Page) => page.getByRole('heading', { name: 'Agents', level: 1 }).locator('..')
 

@@ -11,7 +11,7 @@ import {
   sectionCount,
 } from './support/questions.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV })
+test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'requests-section.phone' })
 
 test('on a phone the menu lists Requests below Agents, with no count while none are open', async ({ page }) => {
   await page.goto('/#home')

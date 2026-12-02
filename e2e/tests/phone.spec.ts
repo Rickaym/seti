@@ -8,7 +8,7 @@ import { expect, test } from './support/fixtures.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { HUNG_TASK, mockResources } from './support/resources.js'
 
-test.use({ permissions: ['microphone'] })
+test.use({ permissions: ['microphone'], ownSeti: 'phone' })
 
 const READY: EaHealth = { ok: true, configured: true, missing: [], model: 'gpt-4.1-mini', turn: true }
 const SECTIONS = [
