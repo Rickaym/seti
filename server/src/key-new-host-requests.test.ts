@@ -47,7 +47,7 @@ async function newAgent(profileId?: string, level: 'self' | 'full' = 'self'): Pr
 interface Asked {
   text: string
   error: boolean
-  request?: ChangeRequest
+  request?: ChangeRequest | undefined
 }
 
 async function ask(caller: Task, change: object): Promise<Asked> {
