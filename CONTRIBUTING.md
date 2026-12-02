@@ -5,8 +5,8 @@ e2e specs you touch before every push. [CLAUDE.md](CLAUDE.md) lists the principl
 every change respects, for people and agents alike; this page is the reference behind them: setup,
 workflow, tests, recipes, the security checklist, the UI rules and how changes reach users.
 
-Seti is a self-hosted control room for Claude Code agents working on your repos. People read it on
-a phone between other things, so every screen answers "what needs me?" first, and anyone who can
+Seti is a self-hosted control room for coding agents on any runtime: Claude Code, Codex or Gemini.
+People read it on a phone between other things, so every screen answers "what needs me?" first, and anyone who can
 drive its API can run commands as its user, so least privilege comes before convenience. Most
 review comments trace back to one of those two facts.
 

@@ -32,7 +32,7 @@ test('lists the background shell an agent started, with its output, and stops it
   )
 
   const tree = panel.getByRole('list', { name: 'Process tree' })
-  await expect(tree.getByTestId('process-row').first()).toContainText('Claude Code')
+  await expect(tree.getByTestId('process-row').first()).toContainText('Runtime')
   await expect(tree).not.toContainText(SHELL_COMMAND)
 
   await row.getByRole('button', { name: 'Stop Run the dev server' }).click()

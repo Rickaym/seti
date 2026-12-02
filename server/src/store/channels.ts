@@ -39,6 +39,8 @@ export interface ChannelRecord {
   thread_dms: boolean
   /** When the sender last delivered a message event, at most hourly; null before the first. */
   message_seen_at: string | null
+  /** The service whose messages a sender of no thread source of its own posts, such as whatsapp. */
+  thread_service: string | null
 }
 
 type Row = Omit<ChannelRecord, 'mapping' | 'secret' | 'sender'> & {
@@ -81,7 +83,7 @@ function toRecord(row: Row): ChannelRecord {
 
 export type NewChannel = Omit<
   ChannelRecord,
-  'updated_at' | 'secret_rotated_at' | 'secret' | 'thread_replies' | 'thread_dms' | 'message_seen_at'
+  'updated_at' | 'secret_rotated_at' | 'secret' | 'thread_replies' | 'thread_dms' | 'message_seen_at' | 'thread_service'
 > & { secret: string }
 
 export interface ChannelChange {

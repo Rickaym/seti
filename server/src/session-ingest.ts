@@ -45,6 +45,7 @@ import { followSentThreads } from './threads/follow.js'
 import { forgetToolCalls, trackToolCalls } from './tool-calls.js'
 import { turnAsks } from './turn-asking.js'
 import { auditRefusal, turnAnswers } from './turn-asks.js'
+import { learnWhatsappChats } from './whatsapp/learn.js'
 
 /**
  * Called once the task stops working, with the status it ended in. A turn that a new message cut
@@ -103,6 +104,7 @@ async function record(taskId: string, body: MessageBody, events: readonly Runtim
   noteSlackUploads(taskId, events)
   noteGmailReads(taskId, events)
   await learnSlackNames(taskId, events)
+  await learnWhatsappChats(taskId, events)
   await recordSources(taskId, row)
 }
 

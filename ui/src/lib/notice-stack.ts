@@ -84,7 +84,10 @@ export function phoneSplit(items: readonly StackItem[]): PhoneSplit {
 function requestLine(item: NoticeItem): string {
   const { notice } = item
   if (notice.kind === 'question') {
-    return `${item.agent} asks: ${notice.questions[0]?.prompt ?? ''}`
+    const [first] = notice.questions
+    const server = first?.server ?? null
+    const who = server === null ? `${item.agent} asks` : `The ${server} server asks ${item.agent}`
+    return `${who}: ${first?.prompt ?? ''}`
   }
   const plain = notice.kind === 'permission' ? notice.request.plain : null
   const said = plain === null ? noticeText(notice) : plain.actions.map(plainLine).join('; ')

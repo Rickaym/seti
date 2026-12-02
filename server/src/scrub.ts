@@ -43,6 +43,7 @@ const CREDENTIAL_RULES: CredentialRule[] = [
   { pattern: /\bsk_[a-f0-9]{32,}\b/g, replacement: REDACTED, kind: 'secret key' },
   { pattern: /\bAIza[\w-]{35}\b/g, replacement: REDACTED, kind: 'Google API key' },
   { pattern: /\bAKIA[0-9A-Z]{16}\b/g, replacement: REDACTED, kind: 'AWS access key' },
+  { pattern: /\bsha256~[\w-]{20,}/g, replacement: REDACTED, kind: 'OpenShift token' },
   { pattern: /(?<![A-Za-z])eyJ[\w-]{8,4096}\.[\w-]{8,4096}\.[\w-]{8,4096}/g, replacement: REDACTED, kind: 'JWT' },
   {
     pattern: /(\b[a-z][\w+.-]{0,30}:\/\/[^\s/@:]{1,256}:)[^\s/@$<{][^\s/@]{0,256}@/gi,

@@ -23,7 +23,7 @@ type ProbedKind = 'mcp' | 'skills'
 const VIEWS: Record<ProbedKind, { label: string; description: string; search: string }> = {
   mcp: {
     label: 'MCP servers',
-    description: 'The MCP servers Claude Code connects to, with their tools and sign-in.',
+    description: 'The MCP servers agents connect to, with their tools and sign-in.',
     search: 'Search servers and tools',
   },
   skills: {

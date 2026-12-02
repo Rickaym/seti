@@ -207,7 +207,7 @@ export function TasksCard({ resources }: { resources: Resources }) {
   return (
     <SettingsCard title="Agents">
       <Totals totals={resources.totals} history={resources.history} />
-      {rows.length === 0 && <p className="px-3 py-4 text-muted-foreground">No Claude Code process is open.</p>}
+      {rows.length === 0 && <p className="px-3 py-4 text-muted-foreground">No runtime process is open.</p>}
       {rows.length > 0 && (narrow ? <TaskList rows={rows} /> : <TaskTable rows={rows} />)}
     </SettingsCard>
   )

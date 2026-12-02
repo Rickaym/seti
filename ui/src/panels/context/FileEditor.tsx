@@ -144,7 +144,7 @@ export function FileEditor({
         )
       }
     >
-      <CodeArea label="File content" value={draft} onChange={setDraft} placeholder="# Instructions for Claude" />
+      <CodeArea label="File content" value={draft} onChange={setDraft} placeholder="# Instructions for agents" />
     </EditorFrame>
   )
 }

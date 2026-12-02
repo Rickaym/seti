@@ -41,10 +41,13 @@ export const threadReplies = {
     sql<FollowedThread[]>`SELECT ${FOLLOW} FROM thread_follow WHERE service = ${msg.service}
       AND container = ${msg.container} AND thread = ${thread} AND stopped_at IS NULL AND since < ${msg.message}`,
 
-  /** The followed thread of the agent that wrote last in a direct message, since `sentAfter`. */
-  latestDirect: async (msg: InboundMessage, sentAfter: string): Promise<FollowedThread | undefined> => {
+  /**
+   * The follow of the agent that wrote last in a chat since `sentAfter`; where message ids sort by
+   * time, only one whose first message there is older than this one.
+   */
+  latestInChat: async (msg: InboundMessage, sentAfter: string, ordered: boolean) => {
     const [row] = await sql<FollowedThread[]>`SELECT ${FOLLOW} FROM thread_follow WHERE service = ${msg.service}
-      AND container = ${msg.container} AND stopped_at IS NULL AND since < ${msg.message}
+      AND container = ${msg.container} AND stopped_at IS NULL AND (${!ordered} OR since < ${msg.message})
       AND last_sent_at >= ${sentAfter}
       ORDER BY last_sent_at DESC, id DESC LIMIT 1`
     return row
@@ -58,8 +61,11 @@ export const threadReplies = {
       VALUES (${followId}, ${msg.message}, ${msg.author}, ${msg.author_name}, ${msg.bot}, ${reply.text},
         ${reply.url}, ${Buffer.byteLength(msg.text)}, ${at})
       ON CONFLICT (follow_id, message) DO NOTHING RETURNING id`
+    if (added.length === 0) {
+      return false
+    }
     await sql`UPDATE thread_follow SET last_activity_at = ${at} WHERE id = ${followId}`
-    return added.length > 0
+    return true
   },
 
   /** Replies received before `before` that wait to be routed, oldest first. */
@@ -112,6 +118,10 @@ export const channelThreads = {
   set: async (channel: string, change: { replies?: boolean | undefined; dms?: boolean | undefined }) => {
     await sql`UPDATE channel SET thread_replies = COALESCE(${change.replies ?? null}, thread_replies),
       thread_dms = COALESCE(${change.dms ?? null}, thread_dms) WHERE id = ${channel}`
+  },
+  /** Notes the service a webhook's sender carries, such as whatsapp, the first time it shows. */
+  setService: async (channel: string, service: string) => {
+    await sql`UPDATE channel SET thread_service = ${service} WHERE id = ${channel} AND thread_service IS NULL`
   },
   /** Notes a message event, writing at most once an hour. */
   sawMessage: async (channel: string, at: string, hourAgo: string): Promise<void> => {

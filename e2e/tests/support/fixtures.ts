@@ -86,15 +86,19 @@ interface Fixtures {
 interface WorkerFixtures {
   /** Environment for this worker's Seti, a worker of its own per value; SETI_DEMO=1 runs the demo. */
   serverEnv: NodeJS.ProcessEnv
+  /** Names a spec whose checks read every agent's state; no other spec shares its Seti. */
+  ownSeti: string
   /** This worker's own Seti, started before any hook so seeding helpers find its database. */
   setiServer: WorkerServer
 }
 
 export const test = base.extend<Fixtures, WorkerFixtures>({
   serverEnv: [{}, { scope: 'worker', option: true }],
+  ownSeti: ['', { scope: 'worker', option: true }],
   setiServer: [
-    async ({ serverEnv }, use, workerInfo) => {
-      markFile(`the Seti of e2e worker ${String(workerInfo.workerIndex)}`)
+    async ({ serverEnv, ownSeti }, use, workerInfo) => {
+      const owner = ownSeti === '' ? '' : ` for ${ownSeti}`
+      markFile(`the Seti of e2e worker ${String(workerInfo.workerIndex)}${owner}`)
       const demo = serverEnv.SETI_DEMO === '1'
       const registry = demo ? {} : { ...(await startCodexRegistry()), ...(await startGeminiRegistry()) }
       const server = await (demo ? startDemoServer() : startWorkerServer({ ...registry, ...serverEnv }))

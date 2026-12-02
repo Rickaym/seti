@@ -641,8 +641,8 @@ prints its result to stdout, and is stopped after 120 seconds unless the proposa
 
 ### Codex agents
 
-Agents run on Claude Code. An agent can run on OpenAI's Codex instead; Codex is off by default,
-and only you change that.
+Claude Code is the default runtime. An agent can run on OpenAI's Codex instead; Codex is off by
+default, and only you change that.
 
 1. In Settings, Runtimes, turn Codex on. Seti installs the version it is built for into
    `~/.seti/codex/<version>/` and checks it first (RT-11 in [the protocol](protocol.md#35-runtime));

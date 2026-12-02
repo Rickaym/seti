@@ -68,12 +68,12 @@ function ShellPill({ shell }: { shell: BackgroundShell }) {
   )
 }
 
-const KIND_LABEL: Partial<Record<AgentProcessKind, string>> = { agent: 'Claude Code', seti: 'Seti', tool: 'Tool' }
+const KIND_LABEL: Partial<Record<AgentProcessKind, string>> = { agent: 'Runtime', seti: 'Seti', tool: 'Tool' }
 
 const KIND_HINT: Partial<Record<AgentProcessKind, string>> = {
-  agent: "The agent's Claude Code process; stop the agent or end its session instead",
+  agent: "The agent's runtime process; stop the agent or end its session instead",
   seti: 'Seti runs this for the agent: its sandbox, or the bridge to its egress proxy',
-  tool: 'Started by Claude Code itself, such as an MCP server or a language server',
+  tool: "Started by the agent's runtime, such as an MCP server or a language server",
 }
 
 function shellElapsed(shell: BackgroundShell, now: number): string {

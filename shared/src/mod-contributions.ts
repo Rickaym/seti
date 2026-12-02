@@ -71,9 +71,9 @@ const command = z
     args: z.record(localName, argument).default({}),
     /**
      * view: the mod's own views may run it through the bridge; agentHeader: an agent's header;
-     * agentMenu: an agent's More actions.
+     * agentMenu: an agent's More actions; terminalBar: the bar of a terminal shown alone.
      */
-    for: z.array(z.enum(['palette', 'agentHeader', 'agentMenu', 'agents', 'ea', 'view'])).min(1),
+    for: z.array(z.enum(['palette', 'agentHeader', 'agentMenu', 'terminalBar', 'agents', 'ea', 'view'])).min(1),
     /** A key chord that runs it from anywhere, such as Alt+G; bundled mods only. */
     chord: modChord.optional(),
     /** Changes something, so the EA asks the user first, as for its own tools that change things. */
@@ -101,7 +101,8 @@ const command = z
     if (entry.chord !== undefined && asked !== undefined) {
       ctx.addIssue({ code: 'custom', path: ['chord'], message: 'A chord runs a command with no required argument' })
     }
-    if ((entry.for.includes('palette') || entry.for.includes('agentMenu')) && asked !== undefined) {
+    const menus = ['palette', 'agentMenu', 'terminalBar'] as const
+    if (menus.some((place) => entry.for.includes(place)) && asked !== undefined) {
       ctx.addIssue({
         code: 'custom',
         path: ['args', asked[0]],

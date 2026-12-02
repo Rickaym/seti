@@ -31,11 +31,13 @@ export interface FollowedThread {
 export interface ListedThread extends FollowedThread {
   /** Such as deploys for #deploys; null while Seti does not know it. */
   channel_name: string | null
+  /** When the follow ends unless a message in the thread renews it. */
+  ends_at: string
 }
 
 /** Whether replies in followed threads have a way in, so a screen can say when none does. */
 export interface ThreadReach {
-  /** Threads agents that are not archived follow now. */
+  /** Slack threads agents that are not archived follow now. */
   following: number
   /** Webhooks with thread replies on: the only way a reply reaches an agent. */
   reading: number
@@ -43,9 +45,11 @@ export interface ThreadReach {
 
 /** A webhook's thread switches, for a sender Seti reads replies from; both start off. */
 export interface WebhookThreads {
-  /** Replies in threads agents posted in reach those agents. */
+  /** The service whose messages the webhook carries, such as slack or whatsapp. */
+  service: string
+  /** Replies in threads agents posted in reach those agents; on WhatsApp, quoting group replies. */
   replies: boolean
-  /** After an agent writes in a direct message, the next messages there reach it for 24 hours. */
+  /** After an agent writes in a direct message or chat, the next messages reach it for 24 hours. */
   dms: boolean
   /** When the sender last delivered a message event; null before the first. */
   message_seen_at: string | null
@@ -55,3 +59,15 @@ export interface WebhookThreads {
 export const webhookThreadsInput = z
   .object({ replies: z.boolean().optional(), dms: z.boolean().optional() })
   .refine((change) => change.replies !== undefined || change.dms !== undefined, 'Give replies, dms or both')
+
+/** Whether Seti reads new mail in Gmail threads agents sent in; off until the user turns it on. */
+export interface MailReplies {
+  on: boolean
+  /** Whether the host holds a Gmail MCP sign-in Seti can read with. */
+  signed_in: boolean
+  /** When Seti last read the followed threads; null before the first read. */
+  read_at: string | null
+}
+
+/** Turns reading replies in followed Gmail threads on or off; only the user does. */
+export const mailRepliesInput = z.object({ on: z.boolean() })

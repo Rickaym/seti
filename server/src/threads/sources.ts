@@ -1,5 +1,8 @@
 import { shownSlackName, slackPlace, idsIn, readableSlack } from '@seti/shared'
+import type { ChannelRecord } from '../store/channels.js'
 import { slackNames, type SlackName } from '../store/slack-names.js'
+import { GMAIL } from './gmail-source.js'
+import { WHATSAPP } from './whatsapp-source.js'
 
 /** A message a webhook delivered from a conversation agents may have posted in. */
 export interface InboundMessage {
@@ -15,6 +18,8 @@ export interface InboundMessage {
   text: string
   /** A direct message between two people, where replies seldom use threads. */
   direct: boolean
+  /** It quotes a message the user's account sent, an agent's among them. */
+  quotes_own: boolean
 }
 
 /** How Seti reads the messages one webhook sender delivers, to route replies in followed threads. */
@@ -22,6 +27,10 @@ export interface ThreadSource {
   service: string
   /** The service as people name it, such as Slack. */
   label: string
+  /** Whether message ids sort by time, so a reply older than the agent's message is known. */
+  ordered: boolean
+  /** Whether a message event no filter decides reaches subscribers only when it mentions the user. */
+  mentionsOnlyUnfiltered: boolean
   /** Whether the delivery is a message event at all, edits and joins included. */
   isMessage: (payload: unknown) => boolean
   /** A new message someone wrote; null for edits, deletions, joins and anything else. */
@@ -91,6 +100,7 @@ function readSlack(payload: unknown): InboundMessage | null {
     bot: text(event.bot_id) !== null || event.subtype === 'bot_message',
     text: typeof event.text === 'string' ? event.text : '',
     direct: event.channel_type === 'im',
+    quotes_own: false,
   }
 }
 
@@ -130,6 +140,8 @@ function slackLink(space: string, container: string, message: string, thread: st
 const SLACK: ThreadSource = {
   service: 'slack',
   label: 'Slack',
+  ordered: true,
+  mentionsOnlyUnfiltered: true,
   isMessage: (payload) => slackEvent(payload) !== null,
   read: readSlack,
   profileName: slackAuthorName,
@@ -140,5 +152,12 @@ const SLACK: ThreadSource = {
   link: slackLink,
 }
 
-/** The thread source of a service, which is also its webhook sender's id; undefined for others. */
-export const threadSource = (id: string): ThreadSource | undefined => (id === SLACK.service ? SLACK : undefined)
+const SOURCES: readonly ThreadSource[] = [SLACK, WHATSAPP, GMAIL]
+
+/** The thread source of a service, such as slack or whatsapp; undefined for others. */
+export const threadSource = (service: string): ThreadSource | undefined =>
+  SOURCES.find((source) => source.service === service)
+
+/** How Seti reads a webhook's messages: Slack's sender, or WhatsApp once its bridge posted. */
+export const channelThreadSource = (channel: Pick<ChannelRecord, 'preset' | 'thread_service'>) =>
+  threadSource(channel.preset === SLACK.service ? SLACK.service : (channel.thread_service ?? ''))

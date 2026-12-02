@@ -5,18 +5,44 @@ import { apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { RepliesNeedWebhook } from '@/components/RepliesNeedWebhook'
 import { Button } from '@/components/ui/button'
+import { useNow } from '@/hooks/useNow'
 import { useThreadReach } from '@/hooks/useThreadReach'
+import { fullTime, untilLabel } from '@/lib/time'
 import { toast } from '@/lib/toast'
 
-const where = (thread: ListedThread) =>
-  thread.channel_name === null ? `channel ${thread.channel}` : `#${thread.channel_name}`
+const WHATSAPP_PERSON = /^(\d+)@/
+
+/** Where a follow is: a Slack channel by name, or a WhatsApp chat by number. */
+function where(thread: ListedThread): string {
+  if (thread.service === 'gmail') {
+    return 'Gmail thread'
+  }
+  if (thread.service === 'whatsapp') {
+    const person = WHATSAPP_PERSON.exec(thread.channel)?.[1]
+    return thread.channel.endsWith('@g.us') || person === undefined ? 'WhatsApp group' : `WhatsApp +${person}`
+  }
+  return thread.channel_name === null ? `channel ${thread.channel}` : `#${thread.channel_name}`
+}
+
+const hintOf = (thread: ListedThread) => {
+  if (thread.service === 'whatsapp') {
+    return `The chat ${thread.channel}`
+  }
+  if (thread.service === 'gmail') {
+    return `The thread ${thread.thread}`
+  }
+  return thread.channel_name === null ? 'Seti has not seen this channel name yet' : thread.channel
+}
+
+const TICK_MS = 60_000
 
 const replies = (count: number) => `${String(count)} ${count === 1 ? 'reply' : 'replies'}`
 
-/** The threads outside Seti the agent posted in and still follows for replies, each with Stop. */
+/** The threads outside Seti the agent posted in and still follows, each with its end and Stop. */
 export function TaskThreads({ taskId }: { taskId: string }) {
   const [threads, setThreads] = useState<ListedThread[] | null>(null)
   const reach = useThreadReach()
+  const now = useNow(true, TICK_MS)
 
   useEffect(() => {
     let current = true
@@ -35,7 +61,8 @@ export function TaskThreads({ taskId }: { taskId: string }) {
   if (threads === null) {
     return <span className="text-muted-foreground">Loading...</span>
   }
-  if (threads.length === 0) {
+  const live = threads.filter((thread) => Date.parse(thread.ends_at) > now)
+  if (live.length === 0) {
     return <span className="text-muted-foreground">None</span>
   }
   const stop = async (thread: ListedThread) => {
@@ -48,14 +75,23 @@ export function TaskThreads({ taskId }: { taskId: string }) {
   }
   return (
     <div className="grid gap-1">
-      <ul className="grid gap-1" aria-label="Followed threads" data-testid="task-threads">
-        {threads.map((thread) => (
+      <ul className="grid gap-2" aria-label="Followed threads" data-testid="task-threads">
+        {live.map((thread) => (
           <li key={thread.id} className="flex min-w-0 items-center gap-2">
             <MessageSquareReply className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <Hint text={thread.channel_name === null ? 'Seti has not seen this channel name yet' : thread.channel}>
-              <span className="min-w-0 truncate">{where(thread)}</span>
-            </Hint>
-            <span className="shrink-0 text-muted-foreground">{replies(thread.replies)}</span>
+            <span className="grid min-w-0">
+              <Hint text={hintOf(thread)}>
+                <span className="truncate">{where(thread)}</span>
+              </Hint>
+              <span className="truncate text-xs text-muted-foreground">
+                {replies(thread.replies)},{' '}
+                <Hint text={`Ends ${fullTime(thread.ends_at)} unless a new message there renews it`}>
+                  <time dateTime={thread.ends_at} className="tabular-nums">
+                    ends in {untilLabel(thread.ends_at, now)}
+                  </time>
+                </Hint>
+              </span>
+            </span>
             {thread.url !== null && (
               <a
                 href={thread.url}
@@ -82,7 +118,7 @@ export function TaskThreads({ taskId }: { taskId: string }) {
           </li>
         ))}
       </ul>
-      {reach?.reading === 0 && <RepliesNeedWebhook />}
+      {reach?.reading === 0 && live.some((thread) => thread.service === 'slack') && <RepliesNeedWebhook />}
     </div>
   )
 }

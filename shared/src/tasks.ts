@@ -396,7 +396,7 @@ export type MessageBody =
    * A note from Seti; `stopped` marks one about a process the user stopped, `session` one about a
    * session restart or a move to another runtime (`runtime_was` names the one it left) and
    * `seti_control` one about the agent's Seti control level, which the agent reads; `memory` one
-   * about the agent's memory cap, with `ended_turn` when the cap stopped Claude Code itself;
+   * about the agent's memory cap, with `ended_turn` when the cap stopped the runtime itself;
    * `bypass` one about Bypass turning on or off; `setting` one about another setting that changes
    * what the agent may reach (its sandbox, credentials, access or home folders); `resumed` one
    * about a turn that a restart of Seti cut off and Seti resumed by itself; `timed_out` holds when

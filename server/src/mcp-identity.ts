@@ -5,12 +5,16 @@ import { CLAUDE_HOME } from './config.js'
 import { readHostConfig } from './mcp-borrowed.js'
 import { hostedEntries } from './mcp-host.js'
 import { mcpToolPrefix } from './mcp-off-context.js'
+import { isMarkedSlackClient } from './mcp-slack-client.js'
 
-/** A messaging service Seti can put a call of in plain words, known by where its server connects. */
-export type MessagingService = 'slack' | 'whatsapp' | 'gmail'
+/**
+ * A messaging service Seti can put a call of in plain words, known by where its server connects;
+ * `slack-client` is a stdio Slack server the user marked as their own.
+ */
+export type MessagingService = 'slack' | 'slack-client' | 'whatsapp' | 'gmail'
 
 /** The host Google runs its Gmail MCP server on, as the connector catalogue declares it. */
-const GMAIL_HOST = 'gmailmcp.googleapis.com'
+export const GMAIL_HOST = 'gmailmcp.googleapis.com'
 
 type Json = Record<string, unknown>
 
@@ -81,12 +85,17 @@ function remoteService(host: string | null): MessagingService | null {
  * a server the user's config or an installed plugin declares at an https URL on slack.com, Gmail
  * for one at Google's Gmail MCP host, and
  * WhatsApp for a stdio server of the user's own config whose program is a WhatsApp bridge and
- * which the user switched on to run on the host, pinned to that program. Null for any other.
+ * which the user switched on to run on the host, pinned to that program. A Slack client for a
+ * stdio server of the user's own config the user marked as their Slack, pinned to its entry. Null
+ * for any other.
  */
 export async function messagingService(server: string, home: string = CLAUDE_HOME): Promise<MessagingService | null> {
   const remote = remoteService(remoteHost(userEntry(server, readHostConfig()) ?? pluginEntry(server, home)))
   if (remote !== null) {
     return remote
+  }
+  if (await isMarkedSlackClient(server)) {
+    return 'slack-client'
   }
   const hosted = await hostedEntries()
   const bridge = hosted.find((entry) => mcpToolPrefix(entry.name) === `mcp__${server}__`)

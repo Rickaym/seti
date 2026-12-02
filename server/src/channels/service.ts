@@ -20,7 +20,7 @@ import { publicAddresses } from '../public-addresses.js'
 import { channelSubscriptions } from '../store/channel-subscriptions.js'
 import { channelStore, type ChannelRecord } from '../store/channels.js'
 import { webhookFilterStore } from '../store/webhook-filters.js'
-import { threadSource } from '../threads/sources.js'
+import { channelThreadSource } from '../threads/sources.js'
 import { signalWorkspaces } from '../workspace/dir.js'
 import { createReceiver } from './receiver.js'
 import { routeEvent } from './router.js'
@@ -48,10 +48,17 @@ async function filterInfo(channel: string): Promise<WebhookFilterInfo | null> {
 }
 
 /** The thread switches of a webhook whose sender Seti reads replies from; null for the rest. */
-const threadsOf = (record: ChannelRecord): WebhookThreads | null =>
-  threadSource(record.preset) === undefined
+function threadsOf(record: ChannelRecord): WebhookThreads | null {
+  const source = channelThreadSource(record)
+  return source === undefined
     ? null
-    : { replies: record.thread_replies, dms: record.thread_dms, message_seen_at: record.message_seen_at }
+    : {
+        service: source.service,
+        replies: record.thread_replies,
+        dms: record.thread_dms,
+        message_seen_at: record.message_seen_at,
+      }
+}
 
 /** The URL senders post to: on the webhook address when one is set, else on Seti's public host. */
 async function hookUrl(path: string): Promise<string | null> {

@@ -1003,17 +1003,17 @@ interrupted only for that.
   Dana", "Draft a message to ...", "Schedule a message to ..." with when, and "Upload "report.pdf"
   to #deploys", naming the file by the call's `title`, else by the `filename` the same turn's
   upload-URL call gave the file id, else "a file"; never by the file id. WhatsApp's
-  `send_message`, `send_file`, `send_audio_message` and `send_reaction` name the number, or "a
-  group (name not known)"; its reads (`list_chats`, `list_messages`, `search_contacts` and the
+  `send_message`, `send_file`, `send_audio_message` and `send_reaction` name the chat as PERM-29
+  says; its reads (`list_chats`, `list_messages`, `search_contacts` and the
   other get tools) read "Read your WhatsApp chat list" and the like, with any search in the
   `note`. Every argument MUST be one the tool's entry accounts for, with the type it takes, and
-  the destination a Slack id or a WhatsApp number or group id; anything else has no plain words
-  and shows as written. The `note` states a broadcast (`<!here>`, `<!channel>`, `<!everyone>`, a
+  the destination a Slack id or a WhatsApp number, linked id (`<digits>@lid`) or group id;
+  anything else has no plain words and shows as written. The `note` states a broadcast (`<!here>`, `<!channel>`, `<!everyone>`, a
   user group, or the words `@here`, `@channel`, `@everyone`), a thread reply also posted to the
   channel, attached files, mentions, a name last seen long ago and removed hidden characters. A
   send is `quick` only to a channel or person Seti knows by name with none of those; an upload,
-  a file, a voice message, a WhatsApp number or group Seti has no name for or an unknown channel
-  gets only Open, and a review rule (PERM-1) holds the notification to PERM-21. A notification
+  a file, a voice message, a WhatsApp send PERM-29 keeps Open-only or an unknown channel gets
+  only Open, and a review rule (PERM-1) holds the notification to PERM-21. A notification
   never offers Always for a send, only its card does, beside the rule it adds; and when it cuts a
   long message short, Send stays disabled ("Read the whole message first") until More opens the
   whole message, which then stays open. The tool and its arguments stay
@@ -1077,6 +1077,22 @@ interrupted only for that.
   names alone are never read. The notice after adding offers Undo, which in one transaction
   removes the rules the batch made and puts back each mode it changed, audited the same way.
   Why: a server's tools came one paste at a time, and an Ask rule under a new Allow kept asking.
+- PERM-26: A send or reaction of a server marked as the user's Slack (TOOL-16) carries `plain`
+  (PERM-19) from a table of slack-mcp-server's tools: `conversations_add_message` with
+  `channel_id`, `text`, `content_type` and `thread_ts`, and `reactions_add` and `reactions_remove`
+  with `channel_id`, `timestamp` and `emoji`. Any other argument (`blocks` among them), a
+  `content_type` other than `text/plain` or `text/markdown`, an emoji with colons or a destination
+  that is neither a Slack id nor a `#name` or `@name` of letters, digits, `_`, `.` and `-` gets
+  the generic form (PERM-23), as do its reads and every call of an unmarked server. A destination
+  given by name shows exactly as given, since the server, not Seti, resolves it: Seti looks the
+  name up among the names it learned (CHN-33), and exactly one id shows in the line's tooltip;
+  none or several add "Seti does not know this channel" (or person) and the request gets only
+  Open. A send reads "Send to #team-core", "Message @dana" or "Reply in a thread in #team-core",
+  quotes `text` as the message, Markdown as its source with the fact "Markdown" (the server's
+  default), and takes notes, `quick` and broadcasts as PERM-20 and edits as GRD-13. A reaction
+  reads "React :eyes: to a message in #team-core" or "Remove your :eyes: reaction from a message
+  in #team-core", answers Yes or No and has nothing to edit. A rule for these tools is tagged
+  `sends` (PERM-24).
 - PERM-25: A Gmail call's request carries `plain` (PERM-19) from a table of the tools of Google's
   Gmail MCP server, with every argument its schema names and the type it takes; the server is
   known as Gmail only when the user's config or a plugin declares it at an https URL on
@@ -1108,6 +1124,54 @@ interrupted only for that.
   or `forward` on that server is tagged `sends` (PERM-24).
   Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
   and wanted it to read as an email.
+- PERM-27: A question an MCP server asks its client during one of the agent's calls (MCP
+  `elicitation/create`) MUST reach Seti on every runtime that lets a client answer it: Claude
+  Code through an `Elicitation` hook, Codex through `mcpServer/elicitation/request`, and the host
+  relay, where Seti is the client. A plain confirmation (no fields, or one boolean field) of the
+  one running call of that server that the user allowed in a request (or the EA allowed on the
+  user's own word) is accepted once on that Allow, and the audit records
+  `mcp.confirmation_answered` with the server, tool and call id, never the question. Every other
+  question, a confirmation of a call an Allow rule ran included, becomes a question of the
+  agent's (`server` set) that only the user answers: the server's words shown as plain text and
+  marked as the server's, one field per question, Yes and No for a confirmation, Decline as
+  dismiss, waiting at most the request timeout. A field that looks like a secret, or a form Seti
+  cannot show, is declined without asking (`mcp.question_refused`). Nothing that asks for input
+  is accepted without the user, and the EA and agents MUST be refused. A decline puts one
+  sentence for the agent beside the call's result ("The gmail MCP server asked the user to
+  confirm, and the user declined."). A restart expires such questions, as the server's call ends
+  with it.
+  Why: Claude Code declines every server question that its SDK client does not answer, so Gmail
+  cancelled each send the user had just allowed.
+- PERM-28: Gemini CLI's MCP client does not offer to answer server questions, so a server cannot
+  ask one of a Gemini agent; a server that needs a confirmation works for a Gemini agent only
+  when it runs on the host relay (PERM-27).
+- PERM-29: Seti keeps a local directory of WhatsApp chats by JID (`whatsapp_name`): the name, the
+  name it replaced and when, when Seti first and last saw the name, and when a message first
+  passed in the chat. It learns only from what reaches it anyway: a signed webhook delivery shaped
+  like the WhatsApp bridge's (`chatJID` with `chatName`; in a direct chat whose `chatName` is the
+  bridge's stand-in, the sender's `senderName`, never the user's own), and the successful answers
+  of `list_chats`, `search_contacts`, `get_chat`, `get_direct_chat_by_contact` and
+  `get_contact_chats` from the server PERM-20 proves is WhatsApp. A name equal to the chat's
+  number or the bridge's "Group <id>" stand-in names nothing. A delivery, a chat answer of that
+  server with a last message time, or a `list_messages` or `get_last_interaction` answer with a
+  message in the chat marks that a message passed; a contact search never does. Seti never asks
+  WhatsApp for a name and never sends the directory anywhere. A send to a named chat reads
+  "Message Dana Kaya on WhatsApp" with the number muted beside it (a linked id shows "ID ending 0123", since it
+  hides the number), "Send to Ops team on WhatsApp" for a group, "Reply to Dana Kaya on WhatsApp",
+  "Reply to Emre in Ops team" when the call quotes a named person in a group, and a reaction
+  "React <emoji> to Dana Kaya's message", which takes Yes and No. A chat Seti has no name for
+  keeps the number, "a group (name not known)" or "a contact (name not known)". The `note` says
+  when a name was last seen over `slack_name_stale` ago, "Named "Dana K" until <day>" for a name
+  that changed in the last 7 days, "Another chat goes by a name like ..." when another JID's name
+  reads the same once case, accents, spacing and look-alike letters are folded, "First message to
+  this number" (or group) when no message passed in the chat, and "Mentions everyone in <group>"
+  for `@all` or `@everyone`; a rename or a shared name shows the number or the group id's end and
+  warns. A send is `quick` only to a named chat whose name is fresh and unflagged, where a message
+  passed before, with the whole message shown and no file, voice message, mention or hidden
+  character; everything else gets only Open, under PERM-21's rules. Newly learned names and first
+  messages word pending sends to those chats again at once.
+  Why: the owner reads a WhatsApp send by whom it reaches, and a name anyone can set needs its
+  number beside it.
 
 ### 7.5 Guards
 
@@ -1161,8 +1225,9 @@ interrupted only for that.
   editable where it stands, on the card and on a notification that offers Send: the text the call
   sends (Slack's markup as written), with "Edited" and Reset once changed, Enter adding a line and
   Ctrl or Cmd+Enter sending. The answer carries only the new text; the server puts it in the one
-  argument that holds the message (a Slack `message` or upload `initial_comment`, a WhatsApp
-  `message` or `caption`) and takes every other argument from the call as asked. An allow MUST
+  argument that holds the message (a Slack `message` or upload `initial_comment`, the `text` of a
+  Slack server of PERM-26, a WhatsApp `message` or `caption`) and takes every other argument from
+  the call as asked. An allow MUST
   refuse an empty message or one over the destination's length, and MUST word the edited call
   again: an edit that turns a quick send careful (such as an added @here) is refused unless the
   answer came from the card, which shows that state. The audit adds each edited field's length
@@ -1406,6 +1471,16 @@ interrupted only for that.
   holds a request the user MAY edit; the arguments run are the arguments decided. The runtime's
   own ask MUST let such a call through, so it is asked once. Results pass the secret scrubber,
   and a host path a result names is text: it MUST NOT be mounted or exposed to the sandbox.
+- TOOL-16: The Slack switch marks a stdio MCP server of the user scope of the user's Claude Code
+  config as the user's own Slack server, off by default. It shows only for a server that is marked
+  or whose probed tools include `channels_list`, `conversations_history` and
+  `conversations_add_message` (the slack-mcp-server package), and the server MUST refuse to mark
+  any other. Only the user changes it; the EA, agents and mods MUST be refused. Marking pins a
+  SHA-256 of the command, arguments, variable names and folder, as TOOL-13 does; once the entry
+  differs the mark no longer counts until the user marks it again. A server's name never counts.
+  Each change is audited ("Marked MCP server slack-user as your Slack").
+  Why: a third-party Slack server proves nothing by its name or host, so only the user can vouch
+  for the program the entry runs.
 
 ## 10. Inbound events
 
@@ -1490,9 +1565,11 @@ interrupted only for that.
   `slack_name_stale` ago. A request for a Slack send to an id with no known name offers Look up,
   which denies the send with a note that asks the agent to read that channel or person and send
   again. Audit details keep the ids.
-- THR-1: A Slack message an agent sends, with an MCP `send_message` tool or `chat.postMessage`, is
-  recorded when its successful result names the channel and ts (a Slack message link, or the Web
-  API answer). Its thread is the link's or the call's `thread_ts`, else the message itself, and
+- THR-1: A Slack message an agent sends, with an MCP `send_message` tool, the
+  `conversations_add_message` of a server marked as the user's Slack (TOOL-16) or
+  `chat.postMessage`, is recorded when its successful result names the channel and ts (a Slack
+  message link, the Web API answer, or that server's whole answer "Successfully posted message to
+  channel C0123456789 (ts=1700000000.000100)", with "in thread" and the thread's ts for a reply). Its thread is the link's or the call's `thread_ts`, else the message itself, and
   the agent follows it; a later send there follows it again after a stop. Seti keeps ids and the
   link, never the text. An agent follows at most `thread_cap` threads; a new one stops the least
   recently active.
@@ -1515,8 +1592,11 @@ interrupted only for that.
   stopped or `thread_rate` replies of it were sent within the hour (`rate`). A bot's reply is held
   for the user's next message (UPD-4). An archived agent gets nothing and the thread stops. Once
   routed, the reply's text is forgotten; the audit keeps ids, author, size and outcome.
-- THR-5: Following stops after `thread_quiet` without a message in the thread, or `thread_age`
-  after it started.
+- THR-5: Following ends `thread_quiet` after the last message in the thread (the agent's own
+  send or a reply), or `thread_age` after it started, whichever comes first; Seti records it as
+  expired, not as stopped by anyone. A later send there starts a new follow with a new start. Each
+  listed follow shows when it ends, relative with the full time beside it, and leaves the list
+  once it has ended.
 - THR-6: Only the user turns `thread_replies` and `thread_dms` on or off; both start off. Turning
   `thread_replies` on turns `thread_dms` on too unless the same change says otherwise.
 - THR-7: The user, the EA after the user's yes, or the agent itself MAY stop an agent following a
@@ -1524,9 +1604,37 @@ interrupted only for that.
   with Stop, and a Slack webhook's card shows both switches and, while one is on and none has
   arrived, that no message event came yet.
 - THR-8: Replies reach agents only through a webhook (THR-2); a poller never reads them. While
-  agents that are not archived follow threads and no webhook has `thread_replies` on, an agent's
+  agents that are not archived follow Slack threads and no webhook has `thread_replies` on, an agent's
   list of followed threads and the card of a poller whose own hosts include Slack say, without
   styling it as an error, that replies need a Slack webhook.
+- THR-9: A WhatsApp message an agent sends with `send_message`, `send_file` or `send_audio_message`
+  of a server Seti identifies as the user's WhatsApp bridge, whose result reports success, makes
+  the agent follow that chat, named by the recipient as a chat id. The bridge answers no message
+  id, so the chat is the thread; each send there renews the follow, and THR-1's cap, THR-5's
+  expiry and THR-7's stop apply. The agent's settings list it as the number or as a WhatsApp group.
+- THR-10: A webhook whose sender has no thread source of its own is marked WhatsApp the first time
+  it delivers a message in the bridge's shape (`chatJID`, `sender`, `content`, `isFromMe`); its
+  card then shows the switches as Chats (`thread_dms`) and Groups (`thread_replies`), off until
+  the user turns them on (THR-6). With Chats on, a message someone else writes in a direct chat
+  goes to the agent that sent there last within `dm_window`; with Groups on, a group message that
+  quotes one of the user's account's messages goes to the agent that sent in that group last
+  within `dm_window`. The user's own messages, reactions and messages without an id are never
+  queued. Matching runs before the webhook's filter, so a followed message reaches its agent even
+  when the filter keeps it from the subscribers, and the subscribers get what the filter decides,
+  without THR-3's mentions-only rule. Queued text is redacted and routed as THR-4.
+- THR-11: A Gmail message an agent sends with `send_message`, `reply` or `forward` of the server
+  at Google's Gmail MCP host, whose result names the message id and its thread id, makes the agent
+  follow that thread (THR-1's recording, cap and expiry). While Mail replies is on, Seti reads the
+  followed Gmail threads of agents that are not archived every `mail_read`, the least recently
+  read first, by calling that server's `get_thread` with the host's Gmail sign-in; it reads no
+  other mail. A message newer than the follow's start that the user's account did not write (no
+  `SENT` or `DRAFT` label) and that no agent sent is queued once for that agent, with its sender,
+  and only its own words: quoted earlier mail is left out. Out-of-office answers, bounces and other
+  mail marked automatic (`Auto-Submitted`, `Precedence` bulk or auto_reply, a mailer-daemon,
+  postmaster or no-reply sender) are held as a bot's reply is. Queued text is redacted and routed as
+  THR-4. Without a usable Gmail sign-in Seti reads nothing and says so on the switch.
+- THR-12: Mail replies starts off and only the user turns it on or off, on the Channels page; each
+  change is audited. The EA and agents cannot change it.
 
 ## 11. Pull requests
 
@@ -2180,6 +2288,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   sections scrolling first. In the icon rail of a wide screen it has the rail's width and MAY float
   a window over the page, above the page's own docks and panels and under the control room's
   dialogs, menus and toasts. A third-party mod MUST NOT place a view there.
+- MOD-29: A bundled mod MAY put a command in the bar of a terminal shown alone (`terminalBar`) and
+  MAY paste text at the prompt of the terminal the user works in: the one the user last focused or
+  used the bar of while it shows, else the only one showing. A paste MUST run only inside the
+  user's own click or key press, MUST NOT press Enter or send control characters, and MUST refuse
+  several lines unless the shell turned on bracketed paste. No route, agent, EA tool or background
+  code of a mod pastes into a terminal.
+- MOD-30: The Pad mod keeps a runbook of the user's commands (command, optional title and tags) in
+  its own storage. An entry in which the share secret scan finds a credential is saved only at the
+  user's word, flagged, masked in the list until picked, and never shown to the EA or agents. The
+  EA MAY search the runbook and add an entry without a credential; agents reach none of it. The
+  audit records each entry added, changed or deleted by its id, never its text.
 
 ## 18. Public surfaces
 
@@ -2469,7 +2588,7 @@ others.
 | Poller fetch | 20 requests a run, 5 redirects, 4 MB each, 12 MB a run. `poller_backoff` 6 h. `fail_streak` 5 (reminders 3).                                                                                                                                                                                                                                                                                                                    |
 | Reminders    | `reminder_limits`: interval 1 min to 7 days; 5 s; 256 MB; message 2000; state 16 KB. `cron_catchup` 1 h.                                                                                                                                                                                                                                                                                                                        |
 | PRs          | Create request 50 links. `pr_poll` 60 s. `pr_skew` 5 s. `subagent_wait` 30 min.                                                                                                                                                                                                                                                                                                                                                 |
-| Threads      | `thread_cap` 50. `dm_window` 24 h. `reply_settle` 10 s. `thread_rate` 10 an hour. `thread_quiet` 7 days. `thread_age` 30 days. `slack_name_stale` 30 days.                                                                                                                                                                                                                                                                      |
+| Threads      | `thread_cap` 50. `dm_window` 24 h. `reply_settle` 10 s. `thread_rate` 10 an hour. `thread_quiet` 24 h. `thread_age` 7 days. `slack_name_stale` 30 days. `mail_read` 5 min, 20 threads a read.                                                                                                                                                                                                                                   |
 | Chat         | Message 4000. Active agent: running, session open, or updated within 12 h. `chat_burst` 12 in 15 min. `chat_loop` 6 in 15 min.                                                                                                                                                                                                                                                                                                  |
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.     |

@@ -24,9 +24,21 @@ const toolResult = (id: string, content: string, isError = false) =>
 
 /** The messages a fresh watcher reports for one call and its result. */
 function sent(name: string, input: unknown, result: string, isError = false) {
+  return watched({ name, input, result, isError, clients: new Set() })
+}
+
+interface Watched {
+  name: string
+  input: unknown
+  result: string
+  isError: boolean
+  clients: ReadonlySet<string>
+}
+
+function watched({ name, input, result, isError, clients }: Watched) {
   const watch = createSlackSendWatcher()
-  watch('t', projectClaude(toolUse('c1', name, input)))
-  return watch('t', projectClaude(toolResult('c1', result, isError)))
+  watch('t', projectClaude(toolUse('c1', name, input)), clients)
+  return watch('t', projectClaude(toolResult('c1', result, isError)), clients)
 }
 
 describe('createSlackSendWatcher', () => {
@@ -98,5 +110,44 @@ describe('createSlackSendWatcher', () => {
     const curl = 'curl https://slack.com/api/chat.postMessage'
     expect(sent('Bash', { command: curl }, JSON.stringify({ ok: false, error: 'not_in_channel' }))).toEqual([])
     expect(sent('Bash', { command: 'echo hi' }, LINK)).toEqual([])
+  })
+
+  describe("a marked Slack client's send", () => {
+    const CLIENT = 'mcp__slack-user__conversations_add_message'
+    const marked = new Set(['slack-user'])
+    const input = { channel_id: '#team-core', text: 'hi', content_type: 'text/plain' }
+    const answer = 'Successfully posted message to channel C0XXXXXXXXX (ts=1796235705.689969)'
+    const client = (result: string, args: unknown = input, isError = false) =>
+      watched({ name: CLIENT, input: args, result, isError, clients: marked })
+
+    it('records the channel id and ts its answer names, by the id even for a #name', () => {
+      expect(client(answer)).toEqual([
+        {
+          service: 'slack',
+          space: '',
+          container: 'C0XXXXXXXXX',
+          thread: '1796235705.689969',
+          message: '1796235705.689969',
+          url: null,
+        },
+      ])
+    })
+
+    it('follows the thread a reply went to', () => {
+      const reply =
+        'Successfully posted message to channel C0XXXXXXXXX in thread 1796230000.000100 (ts=1796235705.689969)'
+      const args = { ...input, thread_ts: '1796230000.000100' }
+      expect(client(reply, args)[0]).toMatchObject({ thread: '1796230000.000100', message: '1796235705.689969' })
+    })
+
+    it('records nothing for an unmarked server, a failure or any other answer', () => {
+      expect(sent(CLIENT, input, answer)).toEqual([])
+      expect(client(answer, input, true)).toEqual([])
+      expect(client(`${answer} and more`)).toEqual([])
+      expect(client(`Note: ${answer}`)).toEqual([])
+      expect(client('Successfully posted message to channel #team-core (ts=1796235705.689969)')).toEqual([])
+      expect(client('Successfully posted message to channel C0XXXXXXXXX (ts=latest)')).toEqual([])
+      expect(client(`Message sent: ${LINK}`)).toEqual([])
+    })
   })
 })

@@ -3,17 +3,17 @@ import { audit } from '../audit.js'
 import { now, tasks } from '../db.js'
 import { deliverInputs } from '../inputs.js'
 import { threadReplies, type PendingReply } from '../store/thread-replies.js'
+import { THREAD_AGE_MS, THREAD_QUIET_MS } from './expiry.js'
+import { openHostGmail } from './gmail-client.js'
+import { MAIL_READ_EVERY_MS, readMailReplies } from './gmail-reader.js'
 import { threadSource } from './sources.js'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
-const DAY_MS = 24 * HOUR_MS
 /** Replies wait this long, so an agent's own message is recorded before its echo is routed. */
 export const REPLY_SETTLE_MS = 10_000
 /** Replies one thread hands its agent in an hour; the rest are recorded, not sent. */
 export const THREAD_RATE = 10
-const QUIET_MS = 7 * DAY_MS
-const AGE_MS = 30 * DAY_MS
 const ROUTE_EVERY_MS = 5000
 const EXPIRE_EVERY_MS = 10 * MINUTE_MS
 const DUE_BATCH = 50
@@ -24,8 +24,8 @@ const STOP_WORDS: Record<ThreadStopReason, string> = {
   user: 'stopped by the user',
   ea: 'stopped by the EA',
   agent: 'stopped by the agent',
-  quiet: 'quiet for 7 days',
-  age: 'followed for 30 days',
+  quiet: 'expired 24 hours after its last message',
+  age: 'expired 7 days after it started',
   cap: 'over the cap',
   archived: 'the agent is archived',
 }
@@ -136,11 +136,11 @@ export async function routeDueReplies(at = now()): Promise<number> {
 
 /** Stops threads gone quiet or followed too long, and forgets old routed replies (THR-5). */
 export async function expireThreads(at = now()): Promise<number> {
-  const stopped = await threadReplies.expire(before(at, QUIET_MS), before(at, AGE_MS), at)
+  const stopped = await threadReplies.expire(before(at, THREAD_QUIET_MS), before(at, THREAD_AGE_MS), at)
   for (const follow of stopped) {
     await auditStop(follow, follow.stop_reason ?? 'quiet')
   }
-  await threadReplies.prune(before(at, AGE_MS))
+  await threadReplies.prune(before(at, THREAD_AGE_MS))
   return stopped.length
 }
 
@@ -166,8 +166,9 @@ function every(ms: number, work: () => Promise<unknown>, what: string): void {
   run()
 }
 
-/** Routes thread replies every few seconds and expires followed threads every few minutes. */
+/** Routes thread replies every few seconds; expires follows and reads Gmail every few minutes. */
 export function startThreadRouting(): void {
   every(ROUTE_EVERY_MS, async () => routeDueReplies(), 'route thread replies')
   every(EXPIRE_EVERY_MS, async () => expireThreads(), 'expire followed threads')
+  every(MAIL_READ_EVERY_MS, async () => readMailReplies(async () => openHostGmail()), 'read followed Gmail threads')
 }

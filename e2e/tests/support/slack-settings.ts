@@ -4,10 +4,26 @@ import { openSeedDb } from './db.js'
 import { expect } from './fixtures.js'
 import { danaReplies, seedThreadAgent, shot, slackWebhook } from './thread-replies.js'
 
-/** An agent following one Slack thread in a channel Seti knows by name. */
+const HOUR_MS = 3_600_000
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR_MS).toISOString()
+
+/**
+ * An agent following one Slack thread in a channel Seti knows by name, last active two and a half
+ * hours ago, and a thread whose follow ended an hour ago without the sweep having run.
+ */
 export async function seedFollower(title: string, channel: string): Promise<string> {
   const id = await seedThreadAgent(title, channel)
   const db = openSeedDb()
+  await db.run(`UPDATE thread_follow SET last_activity_at = ? WHERE task_id = ?`, hoursAgo(2.5), id)
+  await db.run(
+    `INSERT INTO thread_follow (task_id, service, space, container, thread, since, url, last_sent_at,
+       last_activity_at, created_at) VALUES (?, 'slack', 'acme', 'C0E2EENDED1', '1700000000.000100',
+       '1700000000.000100', NULL, ?, ?, ?)`,
+    id,
+    hoursAgo(25),
+    hoursAgo(25),
+    hoursAgo(25),
+  )
   await db.run(
     `INSERT INTO slack_name (id, kind, name, source, learned_at) VALUES (?, 'channel', 'deploys', 'e2e', ?)
      ON CONFLICT (id) DO NOTHING`,
@@ -18,13 +34,15 @@ export async function seedFollower(title: string, channel: string): Promise<stri
   return id
 }
 
-/** The agent's Team tab lists the thread by name; Stop removes it. */
+/** The agent's Team tab lists the live thread by name with when it ends; Stop removes it. */
 export async function stopFollowedThread(page: Page, id: string, tap: boolean): Promise<void> {
   await page.goto(`/#agents/${id}`)
   await openAgentSettings(page, 'Team')
   const threads = page.getByTestId('task-threads')
   await expect(threads).toContainText('#deploys')
   await expect(threads).toContainText('0 replies')
+  await expect(threads.getByRole('listitem')).toHaveCount(1)
+  await expect(threads).toContainText('ends in 21 h')
   await shot(page, 'threads')
   const stop = threads.getByRole('button', { name: 'Stop following #deploys' })
   await (tap ? stop.tap() : stop.click())

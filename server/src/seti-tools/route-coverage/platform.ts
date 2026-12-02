@@ -41,6 +41,13 @@ export const PLATFORM_ROUTES: CoverageTable = {
     'review',
     'Turn thread replies or DM replies on or off for a webhook. Server refuses the EA (notEa THREAD_SWITCHES); replies then reach agents from Slack',
   ),
+  'GET /api/channels/mail-replies': ui(
+    'Whether Seti reads followed Gmail threads, for its switch on the Channels page; a security setting',
+  ),
+  'PUT /api/channels/mail-replies': user(
+    'review',
+    'Turn Mail replies on or off. Server refuses the EA (notEa MAIL_SWITCH); Seti then reads followed Gmail threads',
+  ),
   'POST /api/channels/pollers': ea('create_poller'),
   'GET /api/channels/pollers/:id': ea('get_channel'),
   'PUT /api/channels/pollers/:id': ea('update_poller'),
@@ -117,6 +124,8 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'GET /api/mcp/selection': ea('set_mcp_default'),
   'POST /api/mcp/servers': ea('add_mcp_server'),
   'DELETE /api/mcp/servers/:name': ea('remove_mcp_server'),
+  'GET /api/mcp/slack-clients': same('GET /api/mcp/selection'),
+  'PUT /api/mcp/slack-clients/:name': user('security', 'Mark an MCP server as your Slack. Security setting'),
   'GET /api/mod-frames/:id': plumbing("A mod view's frame. Plumbing"),
   'GET /api/mod-frames/:id/:kind/:name': plumbing("A mod view's files. Plumbing"),
   'POST /api/mod-frames/:id/call': plumbing(

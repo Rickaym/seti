@@ -13,7 +13,7 @@ import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { EmailView } from '@/components/requests/EmailView'
 import { MessageEditor } from '@/components/requests/MessageEditor'
-import { PlainWords } from '@/components/requests/PlainWords'
+import { ActionLine, PlainWords } from '@/components/requests/PlainWords'
 import { ScriptSteps } from '@/components/requests/ScriptSteps'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -58,6 +58,12 @@ function titleOf(request: PermissionRequest): string {
     return plainLine(first)
   }
   return request.kind === 'review' ? `Review ${toolLabel(request.tool_name)}` : `Allow ${toolLabel(request.tool_name)}?`
+}
+
+/** The card's title: the first action's line, with its tooltip, else what the call asks. */
+function RequestTitle({ request }: { request: PermissionRequest }) {
+  const first = isPlan(request) ? undefined : request.plain?.actions[0]
+  return first === undefined ? titleOf(request) : <ActionLine action={first} />
 }
 
 function Details({ request }: { request: PermissionRequest }) {
@@ -258,7 +264,9 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
         <Hand className="mt-px size-3.5 shrink-0 text-warning-text" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <p className="font-medium text-foreground">{titleOf(request)}</p>
+            <p className="font-medium text-foreground">
+              <RequestTitle request={request} />
+            </p>
             <PermissionCountdown request={request} />
           </div>
           <CallLines

@@ -2,6 +2,8 @@ import type { AuditPage } from '@seti/shared'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { seedRefusedHost } from './support/refused-hosts.js'
 
+test.use({ ownSeti: 'refused-hosts' })
+
 test('a refused host shows once with its count, and Allow host lets the agent reach it', async ({ page, request }) => {
   const { id, host } = await seedRefusedHost(unique('Fetcher'))
   await page.goto(`/#agents/${id}`)

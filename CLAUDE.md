@@ -1,9 +1,9 @@
 # Seti
 
-Seti is a self-hosted control room for Claude Code agents that work on your repos. People read it
-on a phone between other things, so every screen answers "what needs me?" first. This file holds
-what every change must respect; CONTRIBUTING.md has the workflow, the recipes and the security
-checklist.
+Seti is a self-hosted control room for coding agents, whichever runtime they run on: Claude Code,
+Codex or Gemini. People read it on a phone between other things, so every screen answers "what
+needs me?" first. This file holds what every change must respect; CONTRIBUTING.md has the
+workflow, the recipes and the security checklist.
 
 ## Principles
 

@@ -4,6 +4,8 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
 
+test.use({ ownSeti: 'ea-live-context' })
+
 const DECISION =
   'Decision: keep the email domain when redacting addresses, so support can still route tickets to the right team.'
 

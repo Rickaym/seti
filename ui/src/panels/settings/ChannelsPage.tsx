@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { navigate } from '@/lib/route'
 import { PublicAddressRow } from './PublicAddressRow'
+import { MailRepliesRow } from './channels/MailRepliesRow'
 import { NewWebhookDialog } from './channels/NewWebhookDialog'
 import { PollerCard } from './channels/PollerCard'
 import { PollerEditor } from './channels/PollerEditor'
@@ -249,6 +250,11 @@ export function ChannelsPage({ detail }: { detail: string | null }) {
       <div className="mt-4">
         <SettingsCard title="Webhook address">
           <PublicAddressRow surface="hooks" onSaved={load} />
+        </SettingsCard>
+      </div>
+      <div className="mt-4">
+        <SettingsCard title="Mail replies">
+          <MailRepliesRow />
         </SettingsCard>
       </div>
       <NewWebhookDialog

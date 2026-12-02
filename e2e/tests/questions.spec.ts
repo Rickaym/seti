@@ -12,7 +12,7 @@ import {
   expectNoSentToast,
 } from './support/questions.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV })
+test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'questions' })
 
 test('two agents ask through AskUserQuestion and one Submit all answers both', async ({ page, request }) => {
   const pusher = await askingAgent(request, 'Pusher', PUSH_PROMPT)

@@ -1,6 +1,7 @@
-import { otherSteps, plainLine, type RequestPlain } from '@seti/shared'
+import { otherSteps, plainLine, type PlainAction, type RequestPlain } from '@seti/shared'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { messageClamps } from '@/lib/plain-message'
 import { cn } from '@/lib/utils'
@@ -46,6 +47,18 @@ export function PlainMessage({ text, clamp = false, onRead }: MessageProps) {
   )
 }
 
+/** What a line adds muted beside it, such as the number a WhatsApp name belongs to. */
+function PlainDetail({ detail }: { detail: string | undefined }) {
+  if (detail === undefined) {
+    return null
+  }
+  return (
+    <span data-testid="plain-detail" className="ml-1.5 font-normal text-muted-foreground">
+      {detail}
+    </span>
+  )
+}
+
 interface Props {
   plain: RequestPlain
   className?: string
@@ -60,12 +73,39 @@ interface Props {
  */
 const settles = (plain: RequestPlain) => (plain.note === null ? 'line-clamp-2' : 'line-clamp-2 min-h-[2lh]')
 
+/**
+ * An action's line, with what it names in a tooltip when Seti knows more than the line says, and
+ * what Seti adds muted beside it, such as a WhatsApp number.
+ */
+export function ActionLine({ action }: { action: PlainAction }) {
+  const line = plainLine(action)
+  const detail = <PlainDetail detail={action.detail} />
+  if (action.hint === undefined) {
+    return (
+      <>
+        <span>{line}</span>
+        {detail}
+      </>
+    )
+  }
+  return (
+    <>
+      <Hint text={action.hint}>
+        <span data-testid="plain-action-hint" className="underline decoration-dotted underline-offset-2">
+          {line}
+        </span>
+      </Hint>
+      {detail}
+    </>
+  )
+}
+
 export function PlainWords({ plain, className, bare = false }: Props) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-0.5', className)}>
       {plain.actions.map((action) => (
         <p key={action.text} className={cn('font-medium break-words text-foreground', bare && settles(plain))}>
-          {plainLine(action)}
+          <ActionLine action={action} />
         </p>
       ))}
       {plain.others > 0 && <p className="text-xs text-muted-foreground">{otherSteps(plain).replace(/^, /, '')}</p>}

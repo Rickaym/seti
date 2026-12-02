@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Seti",
   "short_name": "Seti",
-  "description": "A personal web UI for Claude Code agents working on your repos.",
+  "description": "A self-hosted control room for your coding agents, on Claude Code, Codex or Gemini.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

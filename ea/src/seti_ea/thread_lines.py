@@ -11,10 +11,18 @@ from seti_ea.toolkit import dicts
 THREADS_SHOWN = 5
 
 
-def _thread_line(thread: Mapping[str, Any], now: datetime) -> str:
+def _where(thread: Mapping[str, Any]) -> str:
+    if thread.get("service") == "gmail":
+        return f"gmail thread {thread.get('thread')}"
+    if thread.get("thread") == thread.get("channel"):
+        return f"{thread.get('service')} chat {thread.get('channel')}"
     name = thread.get("channel_name")
     channel = f"#{name}" if name else f"channel {thread.get('channel')}, name not known"
-    where = f"{thread.get('service')} {channel}, thread {thread.get('thread')}"
+    return f"{thread.get('service')} {channel}, thread {thread.get('thread')}"
+
+
+def _thread_line(thread: Mapping[str, Any], now: datetime) -> str:
+    where = _where(thread)
     replies = plural(int(thread.get("replies") or 0), "reply", "replies")
     link = f" {thread.get('url')}" if thread.get("url") else ""
     when = ago(thread.get("last_activity_at"), now)
