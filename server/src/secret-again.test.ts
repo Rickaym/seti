@@ -72,6 +72,7 @@ async function request(path: string, init: { body?: unknown; auth?: object } = {
   return { status: res.status, data: ((await res.json()) as { data: unknown }).data }
 }
 
+/** The agent's open secret question once it is recorded and its reason line set. */
 async function openQuestion(taskId: string): Promise<Question> {
   return vi.waitFor(
     async () => {
@@ -79,6 +80,7 @@ async function openQuestion(taskId: string): Promise<Question> {
       if (open?.kind !== 'secret') {
         throw new Error('no secret question yet')
       }
+      expect((await tasks.get(taskId))?.blocked).toMatch(/^Asks a question: /)
       return open
     },
     { interval: 10 },
