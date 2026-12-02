@@ -248,7 +248,7 @@ function digestText(lines: readonly DigestLine[]): string[] {
 const getTask = setiTool({
   name: 'get_task',
   description:
-    'One agent in detail: status, a condensed recent transcript, its todo list, updates waiting for it, running subagents and counts of the rest, where it works, its setup, cost at API prices, what its second opinions cost and the latest reviews of its PRs, its latest rewinds, the Slack threads it posted in and follows for replies, and linked PRs. For an earlier day use read_transcript.',
+    'One agent in detail: status, a condensed recent transcript, its todo list, updates waiting for it, running subagents and counts of the rest, where it works, its setup, cost at API prices, what its second opinions cost and the latest reviews of its PRs, its latest rewinds, the Slack, WhatsApp and Gmail threads and chats it wrote in and follows for replies, and linked PRs. For an earlier day use read_transcript.',
   input: {
     task: taskRef,
     files: z.boolean().default(false).describe('Instead, the files it changed since it started, newest first.'),
