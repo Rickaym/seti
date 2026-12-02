@@ -212,6 +212,11 @@ ALTER TABLE ea_ask ADD COLUMN confirm_turn INTEGER;
 ALTER TABLE ea_ask ADD COLUMN used_at TEXT;
 `
 
+/** The user's switch for the EA to pass tasks on without asking first. */
+export const EA_PASS_TASKS_ON = `
+ALTER TABLE ea_settings ADD COLUMN pass_tasks_on BOOLEAN NOT NULL DEFAULT false;
+`
+
 /** Inbox relays: the user's switch, the channel an alert came through, and each relay sent. */
 export const EA_INBOX_RELAYS = `
 ALTER TABLE ea_settings ADD COLUMN inbox_relays BOOLEAN NOT NULL DEFAULT false;

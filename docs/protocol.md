@@ -1826,8 +1826,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   one; it never interrupts.
 - EA-8: Inbox items are `followup`, `reminder`, `watch_event`, `channel_event`, `team_mention`; a
   new event for an undelivered item's subject replaces it. Unasked reports get read tools only,
-  except that one made only of `act` subscription items MAY direct-message an agent or start one
-  and MUST tell the user, and a report MAY relay under EA-19.
+  except that one made only of `act` subscription items, or any report while Pass tasks on is on
+  (EA-25), MAY direct-message an agent or start one and MUST tell the user, and a report MAY relay
+  under EA-19.
 - EA-10: Off a call, watch and channel items wait for quiet (`settle`); others go at once. On a
   call nothing interrupts: items follow the user's next turn, and a needs-you item gets its own
   line after `call_silence`. The exception is a request that holds an agent (a tool call, a plan,
@@ -1950,6 +1951,16 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   in the background too, until the user dismisses it.
   Why: a call showed "Listening" while a network drop cut it off, ended itself after three quick
   rebuilds, and disappeared without a word when the EA ended it.
+
+- EA-25: Pass tasks on is off until the user turns it on; the EA, agents and mods MUST NOT change
+  the switch, and each change is audited. Off, the EA asks before it passes work from an alert or
+  an agent to an agent. On, it passes such work to the agent that fits, or starts one, without
+  asking, and tells the user in a line. Either way it MUST NOT pass on for action, without the
+  user's yes, work that touches security, credentials, access or permission approvals, anything
+  irreversible or outward (deleting, merging, deploying, releasing, writing to people outside Seti,
+  spending), anything for the user personally, or work whose owner is unclear.
+  Why: passing work on is the user's choice of how much the EA does unasked; the reserved kinds
+  stay the user's in both.
 
 ## 15. Resilience
 

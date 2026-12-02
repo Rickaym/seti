@@ -47,6 +47,10 @@ export const EA_ROUTES: CoverageTable = {
     'security',
     'Whether untrusted inbox items may reach agents through the EA is a security setting',
   ),
+  'PUT /api/ea/settings/pass-tasks-on': user(
+    'security',
+    "How much work the EA hands to agents without asking is the user's own choice of its authority",
+  ),
   'POST /api/ea/relays': ea('post_team_chat'),
   'POST /api/ea/relays/:id/take-back': ea('take_back_message'),
   'GET /api/ea/tools': ui("The EA's tool list in its settings. View; the EA is given its tools"),

@@ -26,6 +26,7 @@ const COLUMNS: Record<string, string | { state: string }> = {
   'ea_settings.form_of_address': 'app.ea.form_of_address',
   'ea_settings.language': 'app.ea.language',
   'ea_settings.inbox_relays': state('a security switch only the user changes, on the EA page'),
+  'ea_settings.pass_tasks_on': state('a switch only the user changes, on the EA page'),
   'archive_settings.auto_enabled': 'agents.lifecycle.auto_archive.enabled',
   'archive_settings.auto_days': 'agents.lifecycle.auto_archive.days',
   'archive_settings.delete_after_days': 'agents.lifecycle.auto_archive.delete_after_days',

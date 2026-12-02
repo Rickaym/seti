@@ -190,6 +190,7 @@ describe('EA settings', () => {
       form_of_address: '',
       language: 'en',
       inbox_relays: false,
+      pass_tasks_on: false,
       updated_at: null,
     })
 

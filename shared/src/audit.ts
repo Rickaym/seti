@@ -199,6 +199,7 @@ export const AUDIT_KINDS = [
   'ea.call_hold',
   'ea.thought',
   'ea.inbox_relays',
+  'ea.pass_tasks_on',
   'ea.relay_sent',
   'ea.relay_taken_back',
   'team.message_posted',
