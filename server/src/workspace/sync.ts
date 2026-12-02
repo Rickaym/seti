@@ -81,12 +81,14 @@ export class Workspace {
     return next
   }
 
-  /** Watches the workspace and each folder in it; a folder watch that fails is retried later. */
+  /** Watches the workspace and its folders; a file changed while none was watched syncs now. */
   watch(): void {
+    let started = false
     for (const dir of ['', ...subfolders(this.dir)]) {
       if (this.watchers.has(dir)) {
         continue
       }
+      started = true
       const watcher = fs.watch(path.join(this.dir, dir), (_event, name) => {
         if (name !== null) {
           this.schedule(path.join(dir, name))
@@ -97,6 +99,17 @@ export class Workspace {
         this.watchers.delete(dir)
       })
       this.watchers.set(dir, watcher)
+    }
+    if (started) {
+      this.catchUp()
+    }
+  }
+
+  private catchUp(): void {
+    for (const [rel, text] of this.written) {
+      if (readText(this.dir, rel) !== text) {
+        this.schedule(rel)
+      }
     }
   }
 
