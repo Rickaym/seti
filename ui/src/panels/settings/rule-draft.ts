@@ -19,6 +19,8 @@ export interface RuleDraft {
   error: string | null
   /** The rules Add sends: new ones and those that change mode. */
   sending: string[]
+  /** The modes the changed rules had, which Undo puts back. */
+  restore: { behavior: PermissionBehavior; rule: string }[]
   /** Whether the field holds a list; one rule, or a fragment of one, adds as a single rule. */
   listed: boolean
   blocked: boolean
@@ -32,6 +34,9 @@ export function readDraft(text: string, behavior: PermissionBehavior, rules: rea
     items,
     error: list.error,
     sending: sending.map(({ listed }) => listed.rule),
+    restore: items.flatMap(({ listed, outcome }) =>
+      outcome.kind === 'moves' ? [{ behavior: outcome.from, rule: listed.rule }] : [],
+    ),
     listed: items.length > 1 || (list.error !== null && items.length > 0),
     blocked: list.error !== null || items.some(({ outcome }) => outcome.kind === 'invalid') || sending.length === 0,
   }

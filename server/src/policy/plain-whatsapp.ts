@@ -173,6 +173,12 @@ export function whatsappKnows(tool: string): boolean {
   return name !== undefined && (name in READS || name in SENDS)
 }
 
+/** Whether the WhatsApp entries know this tool as a send. */
+export function whatsappSends(tool: string): boolean {
+  const name = whatsappTool(tool)
+  return name !== undefined && name in SENDS
+}
+
 /**
  * A WhatsApp call in plain words: a read of the user's own chats, or a send whose every argument
  * Seti accounts for; null for any other call, which shows as written.

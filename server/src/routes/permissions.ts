@@ -9,7 +9,9 @@ import {
   reviewCoverageQuery,
   setBypassInput,
   shadowSince,
+  ruleEffectsInput,
   taskPermissionRuleParams,
+  undoPermissionRulesInput,
 } from '@seti/shared'
 import { Hono } from 'hono'
 import { setBypass } from '../bypass.js'
@@ -27,8 +29,10 @@ import {
   ruleCoverage,
   taskFor,
   taskRequests,
+  undoPermissionRules,
 } from '../permission-rules.js'
 import { permissionTimeout, setPermissionTimeout } from '../permission-timeout.js'
+import { ruleEffects } from '../rule-effects.js'
 import { policyShadow } from '../store/policy-shadow.js'
 
 /**
@@ -48,6 +52,10 @@ export const permissionRoutes = new Hono()
   .post('/rules/batch', validJson(addPermissionRulesInput), async (c) =>
     ok(c, await addPermissionRules(null, c.req.valid('json'))),
   )
+  .post('/rules/undo', validJson(undoPermissionRulesInput), async (c) =>
+    ok(c, await undoPermissionRules(null, c.req.valid('json'))),
+  )
+  .post('/rules/effects', validJson(ruleEffectsInput), async (c) => ok(c, await ruleEffects(c.req.valid('json').rules)))
   .get('/rules/coverage', valid('query', reviewCoverageQuery), async (c) =>
     ok(c, await ruleCoverage(null, c.req.valid('query').rule)),
   )
@@ -71,6 +79,9 @@ export const taskPermissionRoutes = new Hono()
   )
   .post('/:id/permissions/rules/batch', userOnly, validJson(addPermissionRulesInput), async (c) =>
     ok(c, await addPermissionRules(await taskFor(c.req.param('id')), c.req.valid('json'))),
+  )
+  .post('/:id/permissions/rules/undo', userOnly, validJson(undoPermissionRulesInput), async (c) =>
+    ok(c, await undoPermissionRules(await taskFor(c.req.param('id')), c.req.valid('json'))),
   )
   .get('/:id/permissions/rules/coverage', valid('query', reviewCoverageQuery), async (c) =>
     ok(c, await ruleCoverage(await taskFor(c.req.param('id')), c.req.valid('query').rule)),

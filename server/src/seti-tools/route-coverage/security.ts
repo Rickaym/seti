@@ -110,6 +110,11 @@ export const SECURITY_ROUTES: CoverageTable = {
   'POST /api/permissions/rules': user('security', 'Add a rule. Permission rules'),
   'DELETE /api/permissions/rules/:rule_id': user('security', 'Remove a rule. Permission rules'),
   'POST /api/permissions/rules/batch': user('security', 'Add several rules. Permission rules'),
+  'POST /api/permissions/rules/undo': user('security', 'Take back added rules. Permission rules'),
+  'POST /api/permissions/rules/effects': user(
+    'security',
+    'Marks rules being allowed while the user writes them, which is part of editing permission rules',
+  ),
   'GET /api/permissions/rules/coverage': user(
     'security',
     'Checks a review rule while the user writes it, which is part of editing permission rules',

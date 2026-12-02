@@ -74,6 +74,7 @@ export const TASKS_ROUTES: CoverageTable = {
   'POST /api/tasks/:id/permissions/rules': user('security', 'Add an agent rule. Permission rules'),
   'DELETE /api/tasks/:id/permissions/rules/:rule_id': user('security', 'Remove an agent rule. Permission rules'),
   'POST /api/tasks/:id/permissions/rules/batch': user('security', 'Add agent rules. Permission rules'),
+  'POST /api/tasks/:id/permissions/rules/undo': user('security', 'Take back added agent rules. Permission rules'),
   'GET /api/tasks/:id/permissions/rules/coverage': user(
     'security',
     'Checks a review rule while the user writes it, which is part of editing permission rules',

@@ -1064,7 +1064,11 @@ interrupted only for that.
   there (skipped), or changing from another of allow, ask and deny; a review rule sits beside
   those and never moves them. The rules are added in one transaction, all or none, by the user
   only (the EA and agents are refused), each change audited as its own rule's addition or
-  removal.
+  removal. While the behavior is allow, a rule is tagged `sends` when Seti's Slack or WhatsApp
+  entries know its tool as a send on a server known as that service, or `deletes` when the
+  server's own annotations mark the tool destructive; a tool nothing tells about gets no tag, and
+  names alone are never read. The notice after adding offers Undo, which in one transaction
+  removes the rules the batch made and puts back each mode it changed, audited the same way.
   Why: a server's tools came one paste at a time, and an Ask rule under a new Allow kept asking.
 
 ### 7.5 Guards

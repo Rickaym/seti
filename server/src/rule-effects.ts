@@ -1,0 +1,50 @@
+import type { McpServer, RuleEffect, RuleEffectOf } from '@seti/shared'
+import { messagingService, type MessagingService } from './mcp-identity.js'
+import { slackSends } from './policy/plain-slack.js'
+import { whatsappSends } from './policy/plain-whatsapp.js'
+import { toolServers } from './review-coverage.js'
+
+type Identify = (server: string) => Promise<MessagingService | null>
+
+const sendsBy = (service: MessagingService | null, rule: string) =>
+  (service === 'slack' && slackSends(rule)) || (service === 'whatsapp' && whatsappSends(rule))
+
+/** The tool's own MCP annotations mark it destructive, and not read-only. */
+const deletes = (servers: ReadonlyMap<string, McpServer>, server: string, tool: string) =>
+  servers.get(`mcp__${server}`)?.tools.some((each) => each.name === tool && each.destructive && !each.read_only) ===
+  true
+
+function effectOf(sends: boolean, destructive: boolean): RuleEffect | null {
+  if (sends) {
+    return 'sends'
+  }
+  return destructive ? 'deletes' : null
+}
+
+/**
+ * What Seti already knows each MCP tool rule does: a send from its Slack or WhatsApp entries when
+ * the server is known as that service, or a delete from the server's own annotations. A rule
+ * nothing tells about gets no entry; names alone are never read.
+ */
+export async function ruleEffects(
+  rules: readonly string[],
+  identify: Identify = messagingService,
+  servers: ReadonlyMap<string, McpServer> = toolServers(),
+): Promise<RuleEffectOf[]> {
+  const services = new Map<string, MessagingService | null>()
+  const found: RuleEffectOf[] = []
+  for (const rule of rules) {
+    const [prefix, server = '', ...rest] = rule.split('__')
+    const tool = rest.join('__')
+    if (prefix !== 'mcp' || server === '' || tool === '' || rule.includes('(')) {
+      continue
+    }
+    const service = services.has(server) ? (services.get(server) ?? null) : await identify(server)
+    services.set(server, service)
+    const effect = effectOf(sendsBy(service, rule), deletes(servers, server, tool))
+    if (effect !== null) {
+      found.push({ rule, effect })
+    }
+  }
+  return found
+}

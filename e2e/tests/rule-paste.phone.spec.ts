@@ -1,5 +1,5 @@
 import type { PermissionPolicy } from '@seti/shared'
-import { apiData, expect, test } from './support/fixtures.js'
+import { apiData, armed, expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { GMAIL_PASTE, GMAIL_RULES, removeGmailRules } from './support/rule-paste.js'
 import { tapOption } from './support/select.js'
@@ -8,7 +8,10 @@ test.afterEach(async ({ request }) => {
   await removeGmailRules(request)
 })
 
-test('the ten Gmail tools pasted on a phone wrap as chips and add with one tap', async ({ page, request }) => {
+test('the ten Gmail tools pasted on a phone wrap as chips, add with one tap and undo with one', async ({
+  page,
+  request,
+}) => {
   await removeGmailRules(request)
   await page.goto('/#settings/permissions')
   const rules = page.getByRole('region', { name: 'Global rules' })
@@ -29,6 +32,10 @@ test('the ten Gmail tools pasted on a phone wrap as chips and add with one tap',
   for (const rule of GMAIL_RULES) {
     await expect(rules.getByText(rule, { exact: true })).toBeVisible()
   }
-  const policy = await apiData<PermissionPolicy>(request, '/permissions')
-  expect(policy.rules.filter((rule) => GMAIL_RULES.includes(rule.rule))).toHaveLength(10)
+  const gmail = async () =>
+    (await apiData<PermissionPolicy>(request, '/permissions')).rules.filter((rule) => GMAIL_RULES.includes(rule.rule))
+  expect(await gmail()).toHaveLength(10)
+  await page.screenshot({ path: test.info().outputPath('rule-paste-undo-phone.png') })
+  await (await armed(page.getByRole('button', { name: 'Undo', exact: true }))).tap()
+  await expect.poll(async () => (await gmail()).length).toBe(0)
 })
