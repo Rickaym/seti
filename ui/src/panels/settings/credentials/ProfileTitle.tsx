@@ -45,7 +45,7 @@ export function ProfileTitle({ profile, onRenamed }: { profile: CredentialProfil
     setSaving(true)
     try {
       await apiPatch<CredentialProfile>(`/credentials/profiles/${profile.id}`, { name: valid })
-      toast.success(`Renamed to ${valid}`)
+      toast.success(`Renamed to ${valid}`, { phoneQuiet: true })
       setDraft(null)
       onRenamed()
     } catch (e) {

@@ -65,7 +65,7 @@ export function ProfileSshHosts({ profile, onChanged }: { profile: CredentialPro
     try {
       const path = `/credentials/profiles/${profile.id}/ssh-hosts/${alias}`
       await (on ? apiPut<CredentialProfile>(path, {}) : apiDelete(path))
-      toast.success(on ? `${profile.name} agents get ${alias}` : `${alias} left ${profile.name}`)
+      toast.success(on ? `${profile.name} agents get ${alias}` : `${alias} left ${profile.name}`, { phoneQuiet: true })
       onChanged()
     } catch (e) {
       toast.error(errorText(e))

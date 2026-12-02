@@ -3,6 +3,7 @@ import type { EaHealth } from '@seti/shared'
 import { backgroundable, toBackground } from './support/background.js'
 import { botDrops, botLeaves, botSays, botSends, fakeEa } from './support/fake-ea.js'
 import { expect, test, toasts } from './support/fixtures.js'
+import { showNotices } from './support/request-notices.js'
 
 test.use({ permissions: ['microphone'] })
 
@@ -65,6 +66,8 @@ test('the EA ending a phone call while Seti is in the background says so on retu
   await botLeaves(page)
   await expect(status(page)).toHaveCount(0)
   await toBackground(page, false)
+  await expect(page.locator('[data-notice-bar]')).toContainText('The EA call ended')
+  await showNotices(page)
   const notice = toasts(page).filter({ hasText: 'The EA call ended' })
   await expect(notice).toContainText('Nobody spoke for a while, so the EA hung up')
   await page.screenshot({ path: test.info().outputPath('ended-notice.png') })

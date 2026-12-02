@@ -8,7 +8,7 @@ const GAP = 12
 
 type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>
 
-export const stack = (page: Page): Locator => page.locator('[data-notice-stack]')
+const stack = (page: Page): Locator => page.locator('[data-notice-stack]')
 export const statusBar = (page: Page): Locator => page.getByRole('contentinfo')
 
 async function boxOf(locator: Locator): Promise<Box> {

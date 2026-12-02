@@ -5,6 +5,7 @@ import { EA_HEADERS, paths } from './env.js'
 import { FAIL_PROMPT } from './fake-claude.js'
 import { apiData, expect, toasts, unique } from './fixtures.js'
 import type { PushService } from './push.js'
+import { expectNotice } from './request-notices.js'
 import { createWorkspace, switchWorkspace, workspaceItem, workspaceSwitcher } from './workspaces.js'
 
 let turns = 0
@@ -143,11 +144,11 @@ export async function keepsToTheOpenWorkspace(
   await workspaceOnly(page).click()
   await off
   await expect(workspaceOnly(page)).toHaveAttribute('aria-pressed', 'false')
-  await expect(toasts(page).filter({ hasText: quietTitle })).toBeVisible()
+  await expectNotice(page, quietTitle)
 
   const loudTitle = `Loud in A ${tag}`
   const loud = await failAgent(request, loudTitle, a)
-  await expect(toasts(page).filter({ hasText: loudTitle })).toBeVisible()
+  await expectNotice(page, loudTitle)
   expect(pushesFor(loud)).toEqual([])
 
   await setVisible(page, false)

@@ -1,6 +1,10 @@
-import type { NoticeItem } from '@/lib/request-notices'
+import { plainLine } from '@seti/shared'
+import { noticeText, type NoticeItem } from '@/lib/request-notices'
 import type { NoticeTone, ToastNotice } from '@/lib/toast'
 import type { AttentionScope } from '@/lib/workspace-scope'
+
+/** Every surface that shows notices: the stack beside a mouse, and a phone's line, bar and count. */
+export const NOTICE_SURFACES = '[data-notice-stack], [data-notice-line], [data-notice-bar], [data-notice-chip]'
 
 /** One entry of the notification stack: a request that holds an agent, or any other notice. */
 export type StackItem =
@@ -54,3 +58,45 @@ export const toastLabel = (notice: ToastNotice): string => notice.label ?? TONE_
 /** Whether the entry is about an agent in Needs you: a request, or an agent's failure. */
 export const needsYouItem = (item: StackItem): boolean =>
   item.type === 'request' || (item.notice.tone === 'failure' && item.notice.taskId !== null)
+
+/** How a phone splits the notices: one bar for what waits, one brief top line for the rest. */
+export interface PhoneSplit {
+  /** Requests, failures and notices that stay until answered or dismissed, oldest first. */
+  waiting: StackItem[]
+  /** Notices that leave by themselves, oldest first: one brief top line, the newest. */
+  passing: ToastNotice[]
+}
+
+/** Sorts the stack for a phone, leaving out notices whose result the screen already shows. */
+export function phoneSplit(items: readonly StackItem[]): PhoneSplit {
+  const split: PhoneSplit = { waiting: [], passing: [] }
+  for (const item of items) {
+    if (item.type === 'request' || item.notice.leavesAt === null) {
+      split.waiting.push(item)
+    } else if (!item.notice.phoneQuiet) {
+      split.passing.push(item.notice)
+    }
+  }
+  return split
+}
+
+/** What a request asks in a few words: its plain words, its question, or its summary. */
+function requestLine(item: NoticeItem): string {
+  const { notice } = item
+  if (notice.kind === 'question') {
+    return `${item.agent} asks: ${notice.questions[0]?.prompt ?? ''}`
+  }
+  const plain = notice.kind === 'permission' ? notice.request.plain : null
+  const said = plain === null ? noticeText(notice) : plain.actions.map(plainLine).join('; ')
+  return `${item.agent}: ${said}`
+}
+
+/** The one line a phone's bar shows for an entry. */
+export function entryLine(item: StackItem): string {
+  if (item.type === 'request') {
+    return requestLine(item.item)
+  }
+  const { notice } = item
+  const what = typeof notice.title === 'string' ? notice.title : (notice.line ?? toastLabel(notice))
+  return notice.source === null ? what : `${notice.source}: ${what}`
+}

@@ -85,6 +85,7 @@ export function TurnNotices({ route }: { route: Route }) {
           source: task.title,
           taskId: task.id,
           workspaceId: task.workspace_id,
+          phoneQuiet: true,
           actions: toastActions(FINISHED, {
             open: () => {
               navigate('agents', task.id)

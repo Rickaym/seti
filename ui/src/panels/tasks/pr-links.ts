@@ -1,4 +1,5 @@
 import { apiDelete, apiPost, errorText } from '@/api'
+import { NOTICE_SURFACES } from '@/lib/notice-stack'
 import { toast } from '@/lib/toast'
 import { toastUndo } from '@/lib/undo'
 
@@ -26,7 +27,7 @@ export async function unlinkWithUndo(path: string, url: string, label: string, o
 
 /** Keeps a PR popover open while the pointer or focus is on a notice, so Undo does not close it. */
 export const keepForToasts = (e: Event) => {
-  if (e.target instanceof Element && e.target.closest('[data-notice-stack]') !== null) {
+  if (e.target instanceof Element && e.target.closest(NOTICE_SURFACES) !== null) {
     e.preventDefault()
   }
 }

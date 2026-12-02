@@ -32,7 +32,7 @@ export function useAccessCatalog() {
     try {
       const body: AccessDefaultInput = { kind: item.kind, id: item.id, enabled }
       setCatalog(await apiPut<AccessDefault[]>('/access/defaults', body))
-      toast.success(`${item.name} is ${enabled ? 'on' : 'off'} by default`)
+      toast.success(`${item.name} is ${enabled ? 'on' : 'off'} by default`, { phoneQuiet: true })
     } catch (e) {
       toast.error(errorText(e))
     }

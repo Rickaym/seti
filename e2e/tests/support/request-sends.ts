@@ -2,7 +2,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
 import { SLACK_CHANNEL, TOOL_CALL_PROMPT } from './fake-permission.js'
 import { apiData, expect, unique } from './fixtures.js'
-import { notice } from './request-notices.js'
+import { notice, showNotices } from './request-notices.js'
 import { seedSlackNames } from './slack-names.js'
 import { declareSlack } from './slack-server.js'
 
@@ -36,6 +36,7 @@ export async function askedFor(
   started.push(id)
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).blocked).not.toBeNull()
   const task = await apiData<Task>(request, `/tasks/${id}`)
+  await showNotices(page)
   const card = notice(page, 'Permission', task.title)
   await expect(card).toBeVisible()
   return { task, card }

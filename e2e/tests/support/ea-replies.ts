@@ -8,7 +8,7 @@ import {
   type Envelope,
 } from '@seti/shared'
 import { EA_HEADERS } from './env.js'
-import { expect, toasts } from './fixtures.js'
+import { expect } from './fixtures.js'
 
 /** A new reply reaches the page at its next poll, after the moment an open EA chat gets first. */
 export const REPLY_TOAST_MS = 20_000
@@ -52,4 +52,6 @@ export async function clearEaReplies(request: APIRequestContext): Promise<void> 
   await request.put('/api/notifications/settings', { data: DEFAULT_TIERS })
 }
 
-export const eaToast = (page: Page, text: string) => toasts(page).filter({ hasText: text })
+/** An EA message's notice: a card, or on a phone the line that waits for the user. */
+export const eaToast = (page: Page, text: string) =>
+  page.locator('[data-notice="toast"], [data-notice-bar]').filter({ hasText: text })

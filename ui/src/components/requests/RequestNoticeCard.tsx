@@ -31,10 +31,11 @@ import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notic
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { cn } from '@/lib/utils'
 import { MessageEditor } from './MessageEditor'
-import { NoticeActions, type Settled } from './NoticeActions'
+import { NoticeActions } from './NoticeActions'
 import { PlainMessage, PlainWords } from './PlainWords'
+import type { Settled } from './use-answer'
 
-const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
+export const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
   secret: KeyRound,
   connection: Plug,
   send_key: Send,

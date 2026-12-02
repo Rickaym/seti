@@ -20,7 +20,7 @@ export function useMcpSelection() {
     try {
       const body: McpDefaultInput = { enabled }
       setEntries(await apiPut<McpSelectionEntry[]>(`/mcp/defaults/${encodeURIComponent(name)}`, body))
-      toast.success(`${name} is ${enabled ? 'on' : 'off'} by default`)
+      toast.success(`${name} is ${enabled ? 'on' : 'off'} by default`, { phoneQuiet: true })
     } catch (e) {
       toast.error(errorText(e))
     }

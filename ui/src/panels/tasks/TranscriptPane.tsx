@@ -74,7 +74,7 @@ function PageButton({ later, loading, onClick }: { later: boolean; loading: bool
   )
 }
 
-const FLOATING = 'absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md'
+const FLOATING = 'absolute bottom-[calc(0.75rem+var(--notice-bar-room,0px))] left-1/2 -translate-x-1/2 shadow-md'
 
 /** Back to the newest messages: from a stretch far back, or past messages that arrived below. */
 function LatestButton({ stretch, unseen, onJump }: { stretch: TranscriptWindow; unseen: number; onJump: () => void }) {
@@ -403,7 +403,7 @@ export function TranscriptPane({
         ref={scroller}
         aria-label="Transcript"
         onScroll={onScroll}
-        className="h-full overflow-y-auto bg-background px-5 py-4 [overflow-anchor:none] max-md:px-3 max-md:py-3 in-data-agent-frame:px-3 in-data-agent-frame:py-2"
+        className="h-full overflow-y-auto bg-background px-5 py-4 [overflow-anchor:none] max-md:px-3 max-md:py-3 max-md:pb-[calc(0.75rem+var(--notice-bar-room,0px))] in-data-agent-frame:px-3 in-data-agent-frame:py-2"
       >
         <div ref={content} className={contentClassName}>
           {placeholder !== null && <TranscriptPlaceholder shown={placeholder} onRetry={load?.onRetry} />}
