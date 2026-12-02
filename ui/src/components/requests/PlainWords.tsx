@@ -54,11 +54,17 @@ interface Props {
 }
 
 /** A call in Seti's plain words: a line per action, the facts under it, then any message it sends. */
+/**
+ * On a notification, a line whose PR facts may still arrive keeps room for two lines, cut there,
+ * so the title landing never moves the buttons under the pointer.
+ */
+const settles = (plain: RequestPlain) => (plain.note === null ? 'line-clamp-2' : 'line-clamp-2 min-h-[2lh]')
+
 export function PlainWords({ plain, className, bare = false }: Props) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-0.5', className)}>
       {plain.actions.map((action) => (
-        <p key={action.text} className="font-medium break-words text-foreground">
+        <p key={action.text} className={cn('font-medium break-words text-foreground', bare && settles(plain))}>
           {plainLine(action)}
         </p>
       ))}

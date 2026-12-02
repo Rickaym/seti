@@ -3,8 +3,10 @@ import type { CanUseTool, PermissionMode, PermissionResult, PermissionUpdate } f
 import type { PermissionCaution, PermissionRequest, PermissionRequestKind } from '@seti/shared'
 import { askRuleHolds } from './ask-rule-held.js'
 import { permissionModeOf } from './bypass-mode.js'
+import { takeAllowedCall } from './call-allowed.js'
 import { tasks } from './db.js'
 import { editedDenial, type EditedValues } from './edit-notes.js'
+import { signInMessage, signInServer } from './mcp-stand-in.js'
 import { askBeingAnswered } from './node-link.js'
 import { INPUT_CHARS, isEditable } from './permission-edits.js'
 import { callHash, takeGrant } from './permission-grants.js'
@@ -244,35 +246,20 @@ function shellOf(ask: Ask): PrSource | undefined {
   return ask.shell ?? (command === undefined ? undefined : { command })
 }
 
-/** Adds the PRs the call's command names once the request shows, never holding it up. */
+/** Reads the PRs the call's command names as soon as the request shows, never holding it up. */
 function showPrs(request: PermissionRequest, ask: Ask): void {
   const source = shellOf(ask)
+  const failed = (e: unknown) => {
+    process.stderr.write(`permissions: no PRs for request ${request.id}: ${e instanceof Error ? e.name : 'error'}\n`)
+  }
   if (source !== undefined) {
-    addRequestPrs(request, source, announce)
-      .then(async () => refreshPlain(request, source, announce))
-      .catch((e: unknown) => {
-        process.stderr.write(
-          `permissions: no PRs for request ${request.id}: ${e instanceof Error ? e.name : 'error'}\n`,
-        )
-      })
+    addRequestPrs(request, source, announce).catch(failed)
+    refreshPlain(request, source, announce).catch(failed)
   }
 }
 
 /** Whether the agent's runtime runs a call with the input a decision hands back. */
 const rewritesInput = () => adapterFor(DEFAULT_RUNTIME).capabilities.gate.rewriteInput
-
-/** Claude Code's stand-in tools of an MCP server that needs a sign-in; Seti signs in instead. */
-const SIGN_IN_TOOLS = ['authenticate', 'complete_authentication']
-
-/** The server whose sign-in the tool starts, or null for any other tool. */
-function signInServer(tool: string): string | null {
-  const [prefix, server, ...rest] = tool.split('__')
-  return prefix === 'mcp' && server !== undefined && SIGN_IN_TOOLS.includes(rest.join('__')) ? server : null
-}
-
-const signInMessage = (server: string) =>
-  `The ${server} MCP server needs a sign-in, which only the user does, in Seti under Settings, MCP ` +
-  'servers. Tell the user, carry on without it where you can, and end your turn if you cannot.'
 
 /** The mark of a call an Ask rule of the user's holds, or that names a path outside the agent. */
 function cautionOf(held: string | null, blockedPath: string | undefined): { caution?: PermissionCaution } {
@@ -293,6 +280,9 @@ export const canUseToolFor =
     if (server !== null) {
       await setStall(taskId, 'mcp', `Sign in to the ${server} MCP server in Seti`)
       return { result: { behavior: 'deny', message: signInMessage(server) } }
+    }
+    if (options.blockedPath === undefined && takeAllowedCall(taskId, options.toolUseID, input)) {
+      return { result: { behavior: 'allow', updatedInput: input } }
     }
     const held = await askRuleHolds(taskId, tool, input, options).catch(() => null)
     const command = shellCommand(tool, input)
@@ -318,14 +308,23 @@ export const askAboutRepeat = async (
 ): Promise<PermissionResult> =>
   (await askUser(taskId, { ...call, kind: 'repeat', reason, suggestions: [] }, signals)).result
 
-/** Asks the user about a command that pushes outside their organisations; Always adds `PushTo`. */
+/**
+ * Asks the user about a command that pushes outside their organisations; Always adds `PushTo`.
+ * When an Ask rule holds it too, the request carries that caution, the stricter of the two.
+ */
 export const askAboutPush = async (
   taskId: string,
-  call: Pick<Ask, 'tool' | 'callId' | 'input' | 'shell'> & { reason: string; owners: readonly string[] },
+  call: Pick<Ask, 'tool' | 'callId' | 'input' | 'shell'> & {
+    reason: string
+    owners: readonly string[]
+    askRule: boolean
+  },
   signals: readonly AbortSignal[],
 ): Promise<PermissionResult> => {
-  const owners = [...new Set(call.owners)].map((owner) => `PushTo(${owner})`)
-  return (await askUser(taskId, { ...call, kind: 'tool', caution: 'outward', suggestions: owners }, signals)).result
+  const { owners, askRule, ...asked } = call
+  const suggestions = [...new Set(owners)].map((owner) => `PushTo(${owner})`)
+  const caution = askRule ? 'ask_rule' : 'outward'
+  return (await askUser(taskId, { ...asked, kind: 'tool', caution, suggestions }, signals)).result
 }
 
 const REVIEW_REASON = 'A review rule holds this call for you to check, and edit, before it runs'

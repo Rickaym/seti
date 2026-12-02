@@ -1,4 +1,6 @@
 import type { Task } from '@seti/shared'
+import { askRuleHolds } from './ask-rule-held.js'
+import { noteAllowedCall } from './call-allowed.js'
 import { outsidePushes, outsideText, type OutsidePush } from './outward-push.js'
 import { askAboutPush } from './permission-requests.js'
 
@@ -17,8 +19,9 @@ const ownersOf = (pushes: readonly OutsidePush[]) => pushes.flatMap((push) => (p
 
 /**
  * Holds a Claude agent's command that pushes, forks or writes outside the user's organisations
- * until the user answers, and answers what the agent's push hook returns. An allowed command goes
- * on to the runtime's own checks; nothing here loosens them.
+ * until the user answers, and answers what the agent's push hook returns. When one of the user's
+ * Ask rules holds the same call, the one request says so and follows its rules; the yes is noted,
+ * so the runtime's own check of that rule does not ask again. Deny rules still refuse it after.
  */
 export async function pushCall(
   task: Task,
@@ -33,16 +36,19 @@ export async function pushCall(
   if (pushes.length === 0) {
     return {}
   }
+  const ruled = await askRuleHolds(task.id, call.tool, call.input, { toolUseID: call.id ?? '' }).catch(() => null)
   const asked = {
     tool: call.tool,
     callId: call.id,
     input: call.input,
-    reason: pushReason(pushes),
+    reason: ruled === null ? pushReason(pushes) : `${pushReason(pushes)}. ${ruled}`,
     owners: ownersOf(pushes),
     shell: { command, cwd: call.cwd },
+    askRule: ruled !== null,
   }
   const answer = await askAboutPush(task.id, asked, [signal])
   if (answer.behavior !== 'deny') {
+    noteAllowedCall(task.id, call.id, call.input)
     return {}
   }
   const refused: PushOutput = {

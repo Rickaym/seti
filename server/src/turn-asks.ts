@@ -1,6 +1,7 @@
 import type { CanUseTool } from '@anthropic-ai/claude-agent-sdk'
 import type { NodeAnswer, NodeAsk, Task, ToolCall } from '@seti/shared'
 import { audit } from './audit.js'
+import { noteAllowedCall } from './call-allowed.js'
 import { decideCodexCall } from './codex-decide.js'
 import { effectiveCompact } from './compact.js'
 import { tasks } from './db.js'
@@ -77,6 +78,7 @@ async function reviewAsk(taskId: string, call: NodeAsk<'review.ask'>, signal: Ab
   const allowed = reviewAllows(output)
   if (allowed !== null) {
     noteSessionApproval(taskId, call.tool, allowed)
+    noteAllowedCall(taskId, call.id, allowed)
   }
   return { output }
 }

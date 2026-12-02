@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 
 // Typed linting keeps every project it opens until exit, so each tsconfig gets its own process.
 const ESLINT = 'node_modules/eslint/bin/eslint.js'
-const HEAP_MB = 3072
+const HEAP_MB = 4096
 const MAX_JOBS = 4
 
 /**

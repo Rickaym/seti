@@ -180,6 +180,13 @@ export async function refreshDetails(urls: readonly string[]): Promise<void> {
   }
 }
 
+/** The detail this process read for the URL within the last minute; undefined with none. */
+export function freshDetail(url: string): OpenPr | null | undefined {
+  syncDecorators()
+  const detail = known.get(url)
+  return fresh(detail) ? detail?.pr : undefined
+}
+
 /** The detail this process holds for an open PR, however old; null with none. */
 export function knownDetail(url: string): OpenPr | null {
   syncDecorators()

@@ -8,6 +8,7 @@ import { tasks } from './db.js'
 import { git } from './git.js'
 import { addPermissionRule } from './permission-rules.js'
 import type { DetailAnswer } from './pr-details.js'
+import { READING } from './request-plain.js'
 import { endSession, runTurn } from './runner.js'
 import { USER_AUTH } from './test-auth.js'
 
@@ -292,7 +293,7 @@ describe('the PRs a request names', () => {
     const first = await pending(task.id)
     expect(first.plain).toEqual({
       actions: [{ text: 'Merge acme/tool#2136 by squash', title: null, quoted: false }],
-      note: null,
+      note: 'Reading the PR...',
       warn: false,
       quick: false,
       message: null,
@@ -303,7 +304,7 @@ describe('the PRs a request names', () => {
       accounted: true,
     })
     lookup.release()
-    const filled = await pending(task.id, (request) => request.plain?.note !== null)
+    const filled = await pending(task.id, (request) => request.plain !== null && request.plain.note !== READING)
     expect(filled.plain).toEqual({
       actions: [{ text: 'Merge acme/tool#2136 by squash', title: 'Fix lease renewal after TTL', quoted: false }],
       note: 'CI passing, approved',
@@ -334,7 +335,7 @@ describe('the PRs a request names', () => {
 
     const waiting = await newTask()
     await runTurn(waiting.id, 'gh pr merge 3782 -R acme/dash')
-    const shown = await pending(waiting.id, (request) => request.plain?.note !== null)
+    const shown = await pending(waiting.id, (request) => request.plain !== null && request.plain.note !== READING)
     expect(shown.plain).toMatchObject({ note: 'CI running', warn: false, quick: false })
   })
 
@@ -342,12 +343,12 @@ describe('the PRs a request names', () => {
     lookup.release()
     const bare = await newTask()
     await runTurn(bare.id, 'gh pr merge 2150 -R acme/tool --squash --delete-branch=false')
-    const none = await pending(bare.id, (request) => request.plain?.note !== null)
+    const none = await pending(bare.id, (request) => request.plain !== null && request.plain.note !== READING)
     expect(none.plain).toMatchObject({ note: 'No checks on this PR', warn: false, quick: true })
 
     const unseen = await newTask()
     await runTurn(unseen.id, 'gh pr merge 404 -R acme/tool --squash')
-    const unread = await pending(unseen.id, (request) => request.plain?.note !== null)
+    const unread = await pending(unseen.id, (request) => request.plain !== null && request.plain.note !== READING)
     expect(unread.plain?.note).toMatch(/^Seti could not read this PR/)
     expect(unread.plain?.quick).toBe(false)
   })

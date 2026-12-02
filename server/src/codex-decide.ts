@@ -34,11 +34,17 @@ type Verdict = NodeAnswer<'call.decide'>
 const OUTWARD: PermissionCaution = 'outward'
 const ASK_RULE: PermissionCaution = 'ask_rule'
 
-/** The reason and mark of a call: the push check's first, then an Ask rule's, else the rules'. */
+/**
+ * The reason and mark of a call: the push check's reason first, then the rules'. An Ask rule's
+ * mark wins over the push check's, as the stricter, and its reason follows the push's.
+ */
 function shownOf(pushes: readonly OutsidePush[], decision: Decision, ruled: string) {
-  const shown: { reason: string; caution?: PermissionCaution } =
-    pushes.length > 0 ? { reason: pushReason(pushes), caution: OUTWARD } : { reason: ruled }
-  return decision.step === 'ask-rule' && shown.caution === undefined ? { ...shown, caution: ASK_RULE } : shown
+  const askRule = decision.step === 'ask-rule'
+  if (pushes.length === 0) {
+    return askRule ? { reason: ruled, caution: ASK_RULE } : { reason: ruled }
+  }
+  const pushed = pushReason(pushes)
+  return askRule ? { reason: `${pushed}. ${ruled}`, caution: ASK_RULE } : { reason: pushed, caution: OUTWARD }
 }
 
 const HOST_ASKS = 'Seti asks before each call of a server on this machine that no rule allows'
