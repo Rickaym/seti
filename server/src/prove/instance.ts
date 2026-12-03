@@ -7,6 +7,7 @@ import path from 'node:path'
 import type { Readable } from 'node:stream'
 import { dropDatabase, socketUrl } from '../pg.js'
 import { KEY_SOURCES_ENV, type KeySource } from './keys.js'
+import { seedTypicalOverhead } from './overhead.js'
 import { keyShapes } from './results.js'
 
 const SERVER_DIR = path.join(import.meta.dirname, '../..')
@@ -39,8 +40,8 @@ const DROPPED_ENV = /^(ANTHROPIC_|AWS_|CLAUDE|GH_|GITHUB_TOKEN$|SETI_|CREDENTIAL
 
 /**
  * The private Seti's environment: the host's Claude Code login, nothing else of the user's; with
- * `ownClaude`, an empty Claude home of the run's own, so none of the user's instructions, skills
- * or MCP servers reaches the model.
+ * `ownClaude`, a Claude home of the run's own, so none of the user's instructions, skills or MCP
+ * servers reaches the model; it holds stand-ins of a typical user's size instead.
  */
 function instanceEnv(root: string, database: string, port: number, ownClaude: boolean): NodeJS.ProcessEnv {
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !DROPPED_ENV.test(key)))
@@ -146,7 +147,7 @@ export interface InstanceOptions {
   port: number
   /** Key files the private Seti reads itself and stores as connections. */
   keys: readonly KeySource[]
-  /** An empty Claude home of the run's own in place of the user's. */
+  /** A Claude home of the run's own in place of the user's, with a typical user's overhead. */
   ownClaude?: boolean
 }
 
@@ -165,6 +166,9 @@ export async function startInstance(options: InstanceOptions): Promise<Instance>
   }
   fs.mkdirSync(path.join(root, 'home'), { recursive: true })
   fs.mkdirSync(path.join(root, 'claude', '.claude'), { recursive: true })
+  if (options.ownClaude === true) {
+    seedTypicalOverhead(path.join(root, 'claude', '.claude'))
+  }
   const database = `seti_prove_${createHash('sha256').update(root).digest('hex').slice(0, 12)}`
   const { token, file } = seedToken(root)
   const log = fs.createWriteStream(path.join(root, 'server.log'), { flags: 'a' })

@@ -1,8 +1,8 @@
 import { INPUT_MODES, SETI_CONTROL_LEVELS, type SetiControlLevel } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
+import { systemAppend } from '../context-plan.js'
 import { tasks } from '../db.js'
-import { systemAppend } from '../session-options.js'
 import { renderGuide } from '../seti-guide.js'
 import { toolsFor } from './levels.js'
 

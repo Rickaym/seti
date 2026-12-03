@@ -11,7 +11,9 @@ import { forgetApproved, gateSessionCall, noteApproved } from './session-gate.js
  * Builds the tools Seti serves a task's session itself, keyed by MCP server name.
  * @public
  */
-export type SessionMcpServers = (task: Task) => Record<string, readonly HostTool[]>
+export type SessionMcpServers = (
+  task: Task,
+) => Record<string, readonly HostTool[]> | Promise<Record<string, readonly HostTool[]>>
 
 const factories: SessionMcpServers[] = []
 
@@ -63,7 +65,7 @@ export async function listSessionTools(task: Task): Promise<NodeAnswer<'tools.li
   served.set(task.id, clients)
   const servers: NodeAnswer<'tools.list'>['servers'] = []
   for (const factory of factories) {
-    for (const [name, tools] of Object.entries(factory(task))) {
+    for (const [name, tools] of Object.entries(await factory(task))) {
       const client = await connect(name, tools)
       clients.set(name, client)
       servers.push({ name, tools: (await client.listTools()).tools })

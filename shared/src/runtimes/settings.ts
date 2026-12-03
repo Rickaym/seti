@@ -170,4 +170,6 @@ export interface RuntimesStatus {
   proof: Record<StoredRuntime, ModelStanding[]>
   /** The OpenAI-compatible endpoints the user added, which Codex agents may run on; no key. */
   endpoints: ModelEndpoint[]
+  /** By endpoint name, a plain line when the user's own instructions leave its model no room. */
+  endpoint_notes: Record<string, string>
 }

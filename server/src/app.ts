@@ -30,6 +30,7 @@ import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
 import { EA_URL, PERMISSION_MODE, PUBLIC_ACCESS, UI_DIST } from './config.js'
 import { connectionContext } from './connection-egress.js'
+import { registerSetiToolSets } from './context-plan.js'
 import { cpuPrompt } from './cpu-cap.js'
 import { continuedPreface } from './crew/continue-on.js'
 import { deviceRefused } from './device-scopes.js'
@@ -143,8 +144,8 @@ import { onSessionOpen } from './session-hooks.js'
 import { restartPreface } from './session-restart.js'
 import { importedContext } from './sessions.js'
 import { setiControlPreface } from './seti-control-note.js'
-import { contextPackPrompt, workspaceContext } from './seti-guide.js'
-import { sessionSetiServers, setiToolsContext } from './seti-tools/server.js'
+import { contextPackPrompt, userPackPrompt, workspaceContext } from './seti-guide.js'
+import { leanToolsContext, sessionSetiServers, setiToolSets, setiToolsContext } from './seti-tools/server.js'
 import { noteSetting } from './setting-notes.js'
 import { shellPreface } from './shell-context.js'
 import { restartQuietOnAnswer } from './stall-watch.js'
@@ -363,26 +364,27 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/attention', attentionRoutes)
   app.route('/api/permissions', permissionRoutes)
   registerContextProvider(workspaceContext)
-  registerContextProvider(contextPackPrompt)
+  registerContextProvider(contextPackPrompt, { trim: 3, lean: userPackPrompt })
   registerContextProvider(taskFolderContext)
-  registerContextProvider(importedContext)
+  registerContextProvider(importedContext, { trim: 2 })
   setProbePlugins(probePluginsFor)
   setProbeDirs(probeDirsFor)
   setProbeLauncher(sandboxedProbeLaunch)
   setAfterProbe(forgetGoneServersLater)
   registerContextProvider(sandboxPrompt)
   registerContextProvider(connectionContext)
-  registerContextProvider(memoryPrompt)
-  registerContextProvider(cpuPrompt)
-  registerContextProvider(setiToolsContext)
-  registerContextProvider(mcpOffContext)
-  registerContextProvider(knowledgeContext)
+  registerContextProvider(memoryPrompt, { trim: 5 })
+  registerContextProvider(cpuPrompt, { trim: 5 })
+  registerContextProvider(setiToolsContext, { trim: 0, lean: leanToolsContext })
+  registerContextProvider(mcpOffContext, { trim: 4 })
+  registerContextProvider(knowledgeContext, { trim: 1 })
   registerContextProvider(houseRulesContext)
   registerContextProvider(questionsContext)
-  registerContextProvider(modContextPrompt)
+  registerContextProvider(modContextPrompt, { trim: 2 })
   connectModLogic({ ops: logicOps(installedMods.manifest), host: modLogicHost })
   startModTaskEvents()
   registerSessionMcpServers(sessionSetiServers)
+  registerSetiToolSets(setiToolSets)
   onSessionOpen(openWorkspace)
   startWorkspaceSync()
   registerTurnPreface(shellPreface)
