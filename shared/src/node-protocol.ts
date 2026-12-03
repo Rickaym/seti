@@ -123,6 +123,10 @@ export const proxyGrant = z.object({
 })
 export type ProxyGrant = z.infer<typeof proxyGrant>
 
+/** The parts of a running agent's grant that change while it runs: connections, endpoint host. */
+const liveGrant = proxyGrant.pick({ connections: true, endpointHost: true })
+export type LiveGrant = z.infer<typeof liveGrant>
+
 /** What a maintenance sandbox's proxy reaches its model provider with: a Claude login or a key. */
 const modelReach = z.object({
   login: z.string().nullable(),
@@ -403,9 +407,9 @@ const commandSchemas = {
   },
   /** Opens the agent's egress proxy on the node unless it runs, for a control plane sandbox. */
   'proxy.open': { body: z.object({ agent, grant: proxyGrant }), answer: done },
-  /** Hands the agent's running proxy and sandbox its credential's connections as they are now. */
+  /** Hands the agent's running proxies and sandbox its connections and endpoint host now. */
   'proxy.connections': {
-    body: z.object({ agent, connections: proxyGrant.shape.connections }),
+    body: z.object({ agent, ...liveGrant.shape }),
     answer: z.object({ applied: z.boolean() }),
   },
   /** Opens the proxy of the agent's maintenance sandbox, which reaches only the model provider. */

@@ -110,7 +110,7 @@ describe('a connection placed while the agent runs', () => {
       const handed = async (runtime: Task['runtime']) => {
         vi.mocked(proxyConnections).mockClear()
         expect(await connectionsNow({ ...task, runtime })).toBe(true)
-        const sent = vi.mocked(proxyConnections).mock.calls[0]?.[1]
+        const sent = vi.mocked(proxyConnections).mock.calls[0]?.[1].connections
         expect(sent).toEqual((await proxyGrant({ ...task, runtime })).grant.connections)
         return sent?.map((each) => each.env)
       }

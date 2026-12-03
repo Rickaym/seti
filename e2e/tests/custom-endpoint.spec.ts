@@ -1,4 +1,4 @@
-import { catchStart, codexWithoutKey, dropEndpoints, ENDPOINT, ENDPOINT_KEY } from './support/endpoints.js'
+import { addEndpoint, catchStart, codexWithoutKey, dropEndpoints, ENDPOINT, ENDPOINT_KEY } from './support/endpoints.js'
 import { expect, test } from './support/fixtures.js'
 import { openList } from './support/select.js'
 
@@ -65,6 +65,34 @@ test('the endpoint form refuses a plain http base URL with the reason', async ({
     await dialog.getByRole('button', { name: 'Add' }).click()
     await expect(page.getByText("Use https on its default port; Seti's proxy adds the key only there")).toBeVisible()
     await expect(dialog).toBeVisible()
+  } finally {
+    await dropEndpoints(request)
+  }
+})
+
+test('the user edits a custom endpoint without giving its key again', async ({ page, request }) => {
+  await codexWithoutKey(request)
+  try {
+    await addEndpoint(request)
+    await page.goto('/#settings/runtimes')
+    const card = page.getByRole('main').getByRole('region', { name: 'Custom endpoints' })
+    await card.getByRole('button', { name: 'Edit onprem' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Custom endpoint' })
+    await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue(ENDPOINT.name)
+    await expect(dialog.getByRole('textbox', { name: 'Base URL' })).toHaveValue(ENDPOINT.base_url)
+    await expect(dialog.getByRole('textbox', { name: 'Context (k tokens)' })).toHaveValue(ENDPOINT.context)
+    const key = dialog.getByLabel('Key')
+    await expect(key).toHaveValue('')
+    await expect(key).toHaveAttribute('placeholder', 'Leave empty to keep the current key')
+    await dialog.getByRole('textbox', { name: 'Base URL' }).fill('https://gpu.onprem.example/v2')
+    await dialog.getByRole('textbox', { name: 'Model' }).fill('gemma-41b')
+    await dialog.getByRole('button', { name: 'Images' }).click()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(card.getByTestId('custom-endpoint')).toContainText(
+      'gemma-41b, gpu.onprem.example, 64k context, images',
+    )
+    await expect(page.locator('body')).not.toContainText(ENDPOINT_KEY)
   } finally {
     await dropEndpoints(request)
   }

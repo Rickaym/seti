@@ -20,7 +20,19 @@ import { endpointRows, type ModelEndpointRow } from './store/model-endpoints.js'
 /** The connection that holds an endpoint's key. */
 const keyConnectionName = (name: string) => `endpoint_${name}`
 
-const shown = ({ connection_id: _id, ...endpoint }: ModelEndpointRow): ModelEndpoint => endpoint
+/** The settings of the connection that holds an endpoint's key: a bearer header on its host only. */
+export function keyConnection(name: string, baseUrl: string) {
+  const connection = keyConnectionName(name)
+  return {
+    name: connection,
+    kind: 'key' as const,
+    env: envFor(connection),
+    hosts: [endpointHost(baseUrl)],
+    header: { name: 'Authorization', template: 'Bearer {{value}}' },
+  }
+}
+
+export const shown = ({ connection_id: _id, ...endpoint }: ModelEndpointRow): ModelEndpoint => endpoint
 
 /** The endpoints the user added, without a key. */
 export const listEndpoints = async (): Promise<ModelEndpoint[]> => (await endpointRows.list()).map(shown)
@@ -49,7 +61,8 @@ export async function startEndpoint(task: ModelOf): Promise<ModelEndpointRow | n
   return row
 }
 
-async function recordChange(summary: string, endpoint: ModelEndpoint): Promise<void> {
+/** Audits a change to an endpoint by name, model and host; never its key. */
+export async function recordChange(summary: string, endpoint: ModelEndpoint, more: object = {}): Promise<void> {
   await audit.record({
     actor: 'user',
     kind: 'system.runtime_changed',
@@ -64,6 +77,7 @@ async function recordChange(summary: string, endpoint: ModelEndpoint): Promise<v
       context_k: endpoint.context_k,
       images: endpoint.images,
       connection: endpoint.connection,
+      ...more,
     },
   })
 }
@@ -77,17 +91,8 @@ export async function addEndpoint(input: ModelEndpointRequest): Promise<ModelEnd
   if ((await endpointRows.byName(input.name)) !== undefined) {
     throw new HttpError(409, `An endpoint named ${input.name} already exists`)
   }
-  const name = keyConnectionName(input.name)
   const connection = await createConnection(
-    connectionCreateInput.parse({
-      name,
-      kind: 'key',
-      env: envFor(name),
-      hosts: [endpointHost(input.base_url)],
-      header: { name: 'Authorization', template: 'Bearer {{value}}' },
-      values: { value: input.key },
-      profile_ids: [],
-    }),
+    connectionCreateInput.parse({ ...keyConnection(input.name, input.base_url), values: { value: input.key } }),
   )
   const row = {
     id: randomUUID(),
@@ -105,18 +110,23 @@ export async function addEndpoint(input: ModelEndpointRequest): Promise<ModelEnd
     await deleteConnection(connection.id)
     throw e
   }
-  const endpoint = shown({ ...row, connection: connection.name })
+  const endpoint = shown({ ...row, connection: connection.name, agents: 0 })
   await recordChange(`Added the custom endpoint ${endpoint.name} for the model ${endpoint.model}`, endpoint)
   return endpoint
+}
+
+export async function requireEndpoint(name: string): Promise<ModelEndpointRow> {
+  const row = await endpointRows.byName(name)
+  if (row === undefined) {
+    throw new HttpError(404, `No custom endpoint named ${name}`)
+  }
+  return row
 }
 
 /** Removes an endpoint as the user, with the connection that held its key. */
 export async function removeEndpoint(name: string): Promise<void> {
   refuseDelegates('remove a custom model endpoint')
-  const row = await endpointRows.byName(name)
-  if (row === undefined) {
-    throw new HttpError(404, `No custom endpoint named ${name}`)
-  }
+  const row = await requireEndpoint(name)
   await deleteConnection(row.connection_id)
   await recordChange(`Removed the custom endpoint ${row.name}`, shown(row))
 }

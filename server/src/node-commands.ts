@@ -101,9 +101,7 @@ serveControl({
     await openTaskProxy(agent, grant)
     return {}
   },
-  'proxy.connections': async ({ agent, connections }) => ({
-    applied: await regrantConnections(agent, connections),
-  }),
+  'proxy.connections': async ({ agent, ...live }) => ({ applied: await regrantConnections(agent, live) }),
   'proxy.model': async ({ agent, ...reach }) => {
     await openModelProxy(agent, reach)
     return {}

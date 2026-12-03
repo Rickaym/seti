@@ -22,6 +22,15 @@ export async function codexWithoutKey(request: APIRequestContext): Promise<void>
   expect(response.ok(), 'PUT /api/runtimes/codex').toBe(true)
 }
 
+/** Adds the spec endpoint through the API, as the user. */
+export async function addEndpoint(request: APIRequestContext): Promise<void> {
+  const { context, ...fields } = ENDPOINT
+  const response = await request.post('/api/runtimes/endpoints', {
+    data: { ...fields, context_k: Number(context), key: ENDPOINT_KEY },
+  })
+  expect(response.ok(), 'POST /api/runtimes/endpoints').toBe(true)
+}
+
 /** Removes every custom endpoint the specs added, then turns Codex off. */
 export async function dropEndpoints(request: APIRequestContext): Promise<void> {
   const status = (await (await request.get('/api/runtimes')).json()) as { data: { endpoints: ModelEndpoint[] } }

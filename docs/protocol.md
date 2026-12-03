@@ -241,11 +241,17 @@ between two steps; an interrupt; a hook at subagent start.
 - RT-17: The user MAY add an OpenAI-compatible endpoint (Settings, Runtimes, Custom endpoints,
   `POST /api/runtimes/endpoints`): a name, an https base URL on the default port under a host
   name, the model id it serves, a key, a context window (32k tokens unless given) and whether the
-  model reads images. Only the user adds or removes one: the server MUST refuse the EA, agents
-  and mods (403). The key MUST be stored as a connection of its own, `endpoint_<name>`, which adds
-  a bearer header on the endpoint's host and which no credential carries; adding and removing are
-  audited as `system.runtime_changed` with the name, model, host and connection, never the key,
-  and removing deletes the connection. Codex agents run on it through the Responses API. Its
+  model reads images. Only the user adds, edits (`PUT /api/runtimes/endpoints/:name`) or removes
+  one: the server MUST refuse the EA, agents and mods (403). The key MUST be stored as a connection
+  of its own, `endpoint_<name>`, which adds a bearer header on the endpoint's host and which no
+  credential carries; adding, editing and removing are audited as `system.runtime_changed` with
+  the name, model, host and connection, never the key, and removing deletes the connection. An
+  edit takes the add's fields under the same rules; the key is never returned, an empty key keeps
+  the stored one, and the audit records only whether it changed. A new base URL host MUST replace
+  the old one in the connection and in the grants of the running agents on the model at once; a
+  new model, context window or images setting reaches each agent at its next turn, and the
+  endpoint's row says so in its Edit hint while agents run on it. A rename MUST be refused (409),
+  naming them, while agents not archived or roles run on the endpoint's model. Codex agents run on it through the Responses API. Its
   model is offered as `custom:<name>` on Codex while Codex is on and installed, with or without
   an OpenAI key, after the proven models, marked as the user's own and not proven by Seti, with
   that reason in a quiet label's hint and under the start box, never in an error style. It is
