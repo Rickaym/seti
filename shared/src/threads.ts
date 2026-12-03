@@ -39,8 +39,12 @@ export interface ListedThread extends FollowedThread {
 export interface ThreadReach {
   /** Slack threads agents that are not archived follow now. */
   following: number
-  /** Webhooks with thread replies on: the only way a reply reaches an agent. */
+  /** Slack webhooks with thread replies on: the only way a Slack reply reaches an agent. */
   reading: number
+  /** WhatsApp webhooks with Chats on: the only way a direct chat's reply reaches an agent. */
+  chats: number
+  /** WhatsApp webhooks with Groups on: the only way a group's reply reaches an agent. */
+  groups: number
 }
 
 /** A webhook's thread switches, for a sender Seti reads replies from; both start off. */

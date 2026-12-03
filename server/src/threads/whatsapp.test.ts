@@ -30,6 +30,9 @@ const queued = async (task: string) =>
       WHERE f.task_id = ${task} ORDER BY r.id`
   ).length
 
+/** A filter that keeps group messages only, so a direct chat never reaches the subscribers. */
+const GROUPS_ONLY = 'export default function filter(e) { return e.payload.isGroup === true }'
+
 /** A bridge webhook with its switches as given, after one bridge message marked it WhatsApp. */
 async function bridge(name: string, switches: { replies?: boolean; dms?: boolean }) {
   const hook = await bridgeWebhook(name)
@@ -95,6 +98,18 @@ describe('following WhatsApp chats agents write in', () => {
     await agentMessages(task, number)
     await post(hook, bridgeMessage(person(number)))
     expect(await queued(task)).toBe(0)
+  })
+
+  it('leaves a direct reply to the filter alone while Chats is off, and hands it over once on', async () => {
+    const hook = await bridge('Bridge filtered', { replies: false, dms: false })
+    await data(await api('PUT', `/channels/${hook.channel.id}/filter`, { script: GROUPS_ONLY, enabled: true }))
+    const [task, number] = [await quietTask(), freshNumber()]
+    await agentMessages(task, number)
+    expect((await post(hook, bridgeMessage(person(number)))).status).toBe('filtered')
+    expect(await queued(task)).toBe(0)
+    await data(await api('PUT', `/channels/${hook.channel.id}/threads`, { dms: true }))
+    expect((await post(hook, bridgeMessage(person(number)))).status).toBe('filtered')
+    expect(await queued(task)).toBe(1)
   })
 })
 
