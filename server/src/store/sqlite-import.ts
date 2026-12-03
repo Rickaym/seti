@@ -70,6 +70,7 @@ const POSTGRES_ONLY: Readonly<Record<string, readonly string[]>> = {
     'requested_effort',
     'approval_ceiling',
     'delegated_by',
+    'workers',
   ],
   task_message: EVENT_COLUMNS,
   task_context_pack: ['linked'],

@@ -75,6 +75,7 @@ export async function serveManyMcpServers(page: Page, id: string): Promise<{ put
     profile: { id: 'default', name: 'Default' },
     hosts: [],
     seti_control: 'self',
+    workers: false,
     aws: { state: 'no_role', profile: 'Default' },
     github: { state: 'none' },
   }

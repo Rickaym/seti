@@ -69,6 +69,7 @@ async function newCaller(): Promise<Task> {
     worktree: false,
     pr_urls: [],
     seti_control: 'full',
+    workers: true,
   })
   const task = await tasks.get(id)
   if (task === undefined) {

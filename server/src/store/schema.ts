@@ -78,7 +78,7 @@ import {
   SECRETS,
 } from './schema-security.js'
 import { CLIENT_SENDS } from './schema-sends.js'
-import { workersLevelToSelf } from './schema-seti-levels.js'
+import { TASK_WORKERS, workersLevelToSelf, workersSwitch } from './schema-seti-levels.js'
 import { SHARED_TOOLS } from './schema-shared-tools.js'
 import { PUBLIC_ADDRESSES, SHARE_FOLLOW, SHARE_LIVE, SHARE_PREVIEWS, SHARE_RENDER, SHARES } from './schema-shares.js'
 import { SLACK_NAMES } from './schema-slack-names.js'
@@ -327,4 +327,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 173, name: 'follow_addressees', sql: FOLLOW_ADDRESSEES },
   { version: 174, name: 'drop_follow_defaults', sql: DROP_FOLLOW_DEFAULTS },
   { version: 175, name: 'mail_read_errors', sql: MAIL_READ_ERRORS },
+  { version: 176, name: 'task_workers_switch', sql: TASK_WORKERS, run: workersSwitch },
 ]

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { tasks } from '../db.js'
 import { OUTSIDE_REACH } from '../ea-guard.js'
 import { HttpError } from '../http.js'
+import { delegates } from '../store/delegates.js'
 import { ensureMember } from '../team.js'
 import { setiToolNamed as named } from './catalog.js'
 import { pickOne } from './refs.js'
@@ -91,8 +92,27 @@ export const WORKER_READS: readonly SetiTool[] = Object.entries(ON_SELF_OR_WORKE
 )
 
 /** Whether the agent leads workers at Self: one another agent started never does. */
-export const leadsAtSelf = (task: Pick<Task, 'seti_control' | 'delegated_by'>): boolean =>
+const leadsAtSelf = (task: Pick<Task, 'seti_control' | 'delegated_by'>): boolean =>
   task.seti_control === 'self' && task.delegated_by === null
+
+/** How an agent leads workers: it starts them, keeps reaching those it started, or neither. */
+export type Leading = 'starts' | 'keeps' | 'none'
+
+/**
+ * An agent no agent started, at Self or Full, starts workers while its Workers switch is on; off,
+ * it keeps reaching the workers it started while any of them is unarchived.
+ */
+export async function leadingOf(
+  task: Pick<Task, 'id' | 'seti_control' | 'delegated_by' | 'workers'>,
+): Promise<Leading> {
+  if (task.seti_control === 'off' || task.delegated_by !== null) {
+    return 'none'
+  }
+  if (task.workers) {
+    return 'starts'
+  }
+  return (await delegates.live(task.id)) > 0 ? 'keeps' : 'none'
+}
 
 /** Every agent the caller started, archived or not; a worker's workers are not its own. */
 async function workersOf(callerId: string): Promise<Task[]> {

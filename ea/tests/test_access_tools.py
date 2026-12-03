@@ -157,6 +157,31 @@ async def test_set_agent_access_never_touches_ssh_or_aws(tools: EaTools, fake_se
     assert fake_seti.writes() == []
 
 
+async def test_set_agent_access_turns_workers_on_only_after_the_users_yes(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    args = {"task": "logout", "workers": True}
+    asked, done = await confirm(tools, "set_agent_access", args)
+    assert "Not done yet" in asked.text
+    assert "This lets Fix the logout button start its own Seti agents on any model" in asked.text
+    assert fake_seti.writes() == [("PATCH", f"/api/tasks/{TASK_LOGOUT}", {}, {"workers": True})]
+    assert done.text == "Turned workers on for Fix the logout button from its next turn."
+
+
+async def test_set_agent_access_turns_workers_off_and_says_their_workers_keep_running(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    task = next(t for t in fake_seti.tasks if t["id"] == TASK_LOGOUT)
+    task["workers"] = True
+    on = await tools.call("agent_access", {"task": "logout"})
+    assert on.text.endswith("It may start its own Seti agents.")
+    already = await tools.call("set_agent_access", {"task": "logout", "workers": True})
+    assert already.text == "Workers are already on for Fix the logout button."
+    asked, _ = await confirm(tools, "set_agent_access", {"task": "logout", "workers": False})
+    assert "those it started keep running" in asked.text
+    assert fake_seti.writes() == [("PATCH", f"/api/tasks/{TASK_LOGOUT}", {}, {"workers": False})]
+
+
 async def test_agent_profile_reads_then_asks_before_switching(tools: EaTools, fake_seti: FakeSeti) -> None:
     state = await tools.call("set_agent_profile", {"task": "logout"})
     assert (

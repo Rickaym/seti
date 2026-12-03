@@ -110,6 +110,9 @@ export const taskRoutes = new Hono()
     if (fromEa() && input.seti_control === 'full') {
       return refuseEa(c, 'give an agent Seti control')
     }
+    if (fromEa() && input.workers) {
+      return refuseEa(c, 'start an agent with workers on; turn them on in its access once it runs')
+    }
     const refusal = eaSecurityAccessRefusal(
       c,
       input.access.map((choice) => choice.kind),

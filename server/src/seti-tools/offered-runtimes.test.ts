@@ -24,7 +24,15 @@ async function selfAgent(): Promise<Task> {
   if (stored !== undefined) {
     return stored
   }
-  await tasks.insert({ id, title: 'Self agent', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+  await tasks.insert({
+    id,
+    title: 'Self agent',
+    repo_id: null,
+    cwd: '/tmp',
+    worktree: false,
+    pr_urls: [],
+    workers: true,
+  })
   const task = await tasks.get(id)
   if (task === undefined) {
     throw new Error('task was not stored')
@@ -54,7 +62,7 @@ describe('what an agent reads about runtimes', () => {
 
   it('lists the Gemini models the proof offers to an agent at Self', async () => {
     const task = await selfAgent()
-    const read = sessionTools(task).find((tool) => tool.name === 'get_security_settings')
+    const read = (await sessionTools(task)).find((tool) => tool.name === 'get_security_settings')
     expect(read).toBeDefined()
     if (read === undefined) {
       return

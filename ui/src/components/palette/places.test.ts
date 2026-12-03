@@ -28,6 +28,7 @@ function task(id: string, extra: Partial<TaskListEntry> = {}): TaskListEntry {
     requested_model: null,
     requested_effort: null,
     seti_control: 'self',
+    workers: false,
     bypass_until: null,
     pr_urls: [],
     input_mode: 'off',

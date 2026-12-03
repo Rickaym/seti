@@ -28,6 +28,7 @@ import { AccessFooter } from './AccessFooter'
 import { AccessList, KIND_ICONS } from './AccessList'
 import { SETI_CONTROL_ICONS, SetiControlRow } from './SetiControl'
 import { TaskHostsRow } from './TaskHosts'
+import { WorkersRow } from './WorkersSwitch'
 import { mcpBroken, noteAccessChange, useTaskAccess } from './access'
 import { unavailableKinds } from './unavailable'
 
@@ -267,6 +268,17 @@ export function TaskAccessDialog({
             level={view.seti_control}
             onSaved={(level) => {
               setView({ ...view, seti_control: level })
+              onChanged()
+            }}
+          />
+        )}
+        {view !== null && (
+          <WorkersRow
+            task={task}
+            level={view.seti_control}
+            on={view.workers}
+            onSaved={(workers) => {
+              setView({ ...view, workers })
               onChanged()
             }}
           />

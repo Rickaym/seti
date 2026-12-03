@@ -35,7 +35,8 @@ let count = 0
 async function make(extra: Partial<Task> = {}): Promise<Task> {
   const id = `delegate-wait-${String(++count)}`
   await tasks.insert({ id, title: `Lead ${String(count)}`, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
-  await sql`UPDATE task SET seti_level = 'full', delegated_by = ${extra.delegated_by ?? null} WHERE id = ${id}`
+  await sql`UPDATE task SET seti_level = 'full', workers = TRUE, delegated_by = ${extra.delegated_by ?? null}
+    WHERE id = ${id}`
   const task = await tasks.get(id)
   if (task === undefined) {
     throw new Error(`${id} was not stored`)
