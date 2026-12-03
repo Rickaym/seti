@@ -86,6 +86,41 @@ export interface PushDevice {
   device_id: string
   label: string
   created_at: string
+  /** When its push service last took a notification for it. */
+  delivered_at: string | null
+  /** When its push service last refused a notification, or Seti could not reach it. */
+  failed_at: string | null
+  /** The start of the failures since its last delivery; null while pushes get through. */
+  failing_since: string | null
+  /** Why the last push failed, in plain words with the push service's status code. */
+  last_error: string | null
+  /** When a Seti page on the device was last open. */
+  seen_at: string | null
+}
+
+/** Every device's push failing this long turns the status bar's health to a warning. */
+export const PUSH_FAILING_AFTER_MS = 24 * 60 * 60 * 1000
+
+/** Whether push reaches any device: failing once every device has failed for a day. */
+export interface PushHealth {
+  level: 'ok' | 'failing'
+  /** Since when every device has failed, while failing. */
+  failing_since: string | null
+  /** The newest failure's reason, while failing. */
+  last_error: string | null
+}
+
+export const PUSH_OK: PushHealth = Object.freeze({ level: 'ok', failing_since: null, last_error: null })
+
+/** Failing when there are devices, and each has failed without a delivery for a day or more. */
+export function pushHealthOf(devices: readonly PushDevice[], at: number): PushHealth {
+  const since = devices.map((device) => device.failing_since)
+  if (since.length === 0 || since.some((when) => when === null || at - Date.parse(when) < PUSH_FAILING_AFTER_MS)) {
+    return PUSH_OK
+  }
+  const newest = [...devices].sort((a, b) => (b.failed_at ?? '').localeCompare(a.failed_at ?? ''))[0]
+  const latest = since.reduce<string>((max, when) => (when !== null && when > max ? when : max), '')
+  return { level: 'failing', failing_since: latest, last_error: newest?.last_error ?? null }
 }
 
 export interface NotificationStatus {
@@ -95,9 +130,21 @@ export interface NotificationStatus {
   devices: PushDevice[]
 }
 
+/** What one device's push service answered a push. */
+export interface PushAnswer {
+  device_id: string
+  label: string
+  delivered: boolean
+  /** The push service's HTTP status; null when Seti could not reach it. */
+  status: number | null
+  /** The answer in plain words. */
+  reason: string
+}
+
 export interface TestNotificationResult {
   sent: number
   failed: number
+  answers: PushAnswer[]
 }
 
 /** What a push carries to the service worker; `url` opens the agent. */

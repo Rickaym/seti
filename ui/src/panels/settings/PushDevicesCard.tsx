@@ -1,0 +1,107 @@
+import type { NotificationStatus, PushDevice } from '@seti/shared'
+import { Send, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { apiDelete, errorText } from '@/api'
+import { RelativeTime } from '@/components/RelativeTime'
+import { Button } from '@/components/ui/button'
+import { refreshNotifications } from '@/hooks/useNotifications'
+import { deviceId } from '@/lib/device'
+import { disablePush } from '@/lib/push'
+import { toast } from '@/lib/toast'
+import { cn } from '@/lib/utils'
+import { SettingRow, SettingsCard } from './layout'
+import { sendTestPush } from './push-actions'
+
+/** When push last got through to the device, when it last failed and why, and when it was open. */
+function DeviceLines({ device }: { device: PushDevice }) {
+  const failing = device.failing_since !== null
+  return (
+    <span className="flex flex-col">
+      <span>
+        {device.delivered_at === null ? (
+          'No push delivered yet'
+        ) : (
+          <>
+            Last push delivered <RelativeTime iso={device.delivered_at} />
+          </>
+        )}
+      </span>
+      {device.failed_at !== null && device.last_error !== null && (
+        <span className={cn(failing && 'text-warning-text')} data-testid="push-device-error">
+          {failing ? 'Failing' : 'Last failed'} <RelativeTime iso={device.failed_at} />: {device.last_error}
+        </span>
+      )}
+      <span>
+        {device.seen_at === null ? (
+          'Not seen open since push came on'
+        ) : (
+          <>
+            Seti last open there <RelativeTime iso={device.seen_at} />
+          </>
+        )}
+      </span>
+    </span>
+  )
+}
+
+function DeviceRow({ device, own }: { device: PushDevice; own: boolean }) {
+  const [busy, setBusy] = useState(false)
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true)
+    try {
+      await action()
+    } finally {
+      setBusy(false)
+    }
+  }
+  const remove = async () => {
+    try {
+      await (own ? disablePush() : apiDelete(`/notifications/devices/${device.device_id}`))
+    } catch (e) {
+      toast.error(errorText(e))
+    } finally {
+      refreshNotifications()
+    }
+  }
+  return (
+    <SettingRow
+      label={own ? `${device.label} (this device)` : device.label}
+      stack
+      description={<DeviceLines device={device} />}
+    >
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={busy}
+        aria-label={`Test ${device.label}`}
+        title="Send a test push and show what the push service answers"
+        onClick={() => void run(async () => sendTestPush(device.device_id))}
+      >
+        <Send />
+        Test
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={busy}
+        aria-label={`Remove ${device.label}`}
+        onClick={() => void run(remove)}
+      >
+        <Trash2 />
+        Remove
+      </Button>
+    </SettingRow>
+  )
+}
+
+export function PushDevicesCard({ status }: { status: NotificationStatus }) {
+  const own = deviceId()
+  return (
+    <SettingsCard title="Push devices">
+      {status.devices.length === 0 && <p className="p-3 text-muted-foreground">No device gets push yet.</p>}
+      {status.devices.map((device) => (
+        <DeviceRow key={device.device_id} device={device} own={device.device_id === own} />
+      ))}
+    </SettingsCard>
+  )
+}

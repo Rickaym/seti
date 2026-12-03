@@ -1539,7 +1539,25 @@ class FakeSeti:
             case ["tasks", "start"]:
                 return ok(self._planned_task(body))
             case ["notifications", "test"]:
-                return ok({"sent": 2, "failed": 1})
+                answers = [
+                    {
+                        "label": "Chrome on Windows",
+                        "delivered": True,
+                        "reason": "The push service took it (201)",
+                    },
+                    {
+                        "label": "Chrome on Android",
+                        "delivered": True,
+                        "reason": "The push service took it (201)",
+                    },
+                    {
+                        "label": "Safari on Mac",
+                        "delivered": False,
+                        "reason": "The push service refused Seti's key (403); "
+                        "turn push off and on again on the device",
+                    },
+                ]
+                return ok({"sent": 2, "failed": 1, "answers": answers})
             case ["ea", "usage"]:
                 self.usage_records.extend(body["records"])
                 return ok({"recorded": len(body["records"])})

@@ -29,3 +29,12 @@ CREATE TABLE notify_scope (
   updated_at TEXT NOT NULL
 );
 `
+
+/** What each device's push service last answered, and when a Seti page there was last open. */
+export const PUSH_DELIVERY = `
+ALTER TABLE push_device ADD COLUMN delivered_at TEXT;
+ALTER TABLE push_device ADD COLUMN failed_at TEXT;
+ALTER TABLE push_device ADD COLUMN failing_since TEXT;
+ALTER TABLE push_device ADD COLUMN last_error TEXT;
+ALTER TABLE push_device ADD COLUMN seen_at TEXT;
+`
