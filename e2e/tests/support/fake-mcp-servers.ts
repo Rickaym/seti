@@ -16,11 +16,23 @@ export interface FakeSettings {
   deniedMcpServers?: { serverName: string }[]
 }
 
-/** The user's configured servers without those the session's settings deny, as Claude Code loads. */
-export function loadedServers(settings: FakeSettings | undefined): string {
+function loadedNames(settings: FakeSettings | undefined): string[] {
   const file = path.join(os.homedir(), '.claude.json')
   const config = JSON.parse(fs.readFileSync(file, 'utf8')) as { mcpServers?: Record<string, unknown> }
   const denied = new Set((settings?.deniedMcpServers ?? []).map((entry) => entry.serverName))
-  const names = Object.keys(config.mcpServers ?? {}).filter((name) => !denied.has(name))
+  return Object.keys(config.mcpServers ?? {}).filter((name) => !denied.has(name))
+}
+
+/** The user's configured servers without those the session's settings deny, as Claude Code loads. */
+export function loadedServers(settings: FakeSettings | undefined): string {
+  const names = loadedNames(settings)
   return `${SERVERS_REPLY} [${names.toSorted((a, b) => a.localeCompare(b, 'en')).join(', ')}]`
 }
+
+/** Query.mcpServerStatus: every loaded server connected with one tool, a `broken` one refused. */
+export const serverStatus = (settings: FakeSettings | undefined) =>
+  loadedNames(settings).map((name) =>
+    name.includes('broken')
+      ? { name, status: 'failed', error: 'connection refused' }
+      : { name, status: 'connected', tools: [{ name: 'lookup' }] },
+  )

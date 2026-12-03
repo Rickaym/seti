@@ -96,6 +96,21 @@ between two steps; an interrupt; a hook at subagent start.
   `idle_close`.
 - ENT-15: Every new process for an agent MUST resume the stored `session_id`; a change of sandbox,
   credential, tool level, access or working directory MUST apply this way from the next turn.
+- ENT-24: An MCP server or plugin the user turns on or off for an agent with an open process
+  (its switch, its MCP choices, or Allow on its request) MUST reach that process without the user
+  restarting it. Switches flipped within `tools_gather` reach it together. Where the runtime loads
+  it live without skipping a step a start takes (a plugin into an unsandboxed Claude Code process,
+  between turns) it loads in place. Otherwise the process restarts once it is idle (no turn, no
+  background work, nothing waiting on the user), resuming its conversation as ENT-15 does; a busy
+  agent keeps it waiting. A server turned off MUST also leave the running process at once where the
+  runtime takes rules live (its tools are denied from the next call). Seti then reads how the
+  servers connected and writes one chat line ("Restarted to load linear; conversation kept",
+  "lint-kit tools added", with "NAME did not connect: REASON" for a failure, the reason the
+  server's card and the agent's access show), audits it as `task.tools_reloaded` with the names
+  and reasons, and tells the agent once: in the answer to its request, else before its next turn.
+  A failure is not a Needs you item. An agent without an open process gets the plain line and the
+  next start loads it. Only the user's own switch or Allow starts this; it reaches nothing a
+  start would not.
 - ENT-17: Workspace: `id`, `name` (at most 60, unique ignoring case), `position`, `created_at`. An
   agent started without one joins the first by position. The last workspace, and one holding any
   agent (archived included), MUST NOT be deleted.
@@ -1294,12 +1309,14 @@ interrupted only for that.
 - CHG-11: While MCP servers are off for an agent, its prompt lists them: `mcp_off_listed` by exact
   name, each with up to three words taken from its tool names, and the rest as a count. The list
   MUST carry only names and tool-name words, MUST count rather than show a name with characters
-  beyond letters, digits, space and `_ . : @ -`, and is absent when no server is off. An
-  `mcp_server` request matches a name whatever its case and is stored under the exact name.
+  beyond letters, digits, space and `_ . : @ -`, and is absent when no server is off. It names
+  only servers a config on the machine loads now. An `mcp_server` request matches a name whatever
+  its case and is stored under the exact name; a server no config loads now (its plugin or config
+  is gone) MUST be refused, at filing and at Allow (409), since turning it on gives no tools.
 - CHG-12: The update of an allowed or denied request is handed over without `wake_debounce`
-  (UPD-5); a running turn still ends first. The turn that brings an allowed server starts a new
-  session that has it once no background work holds the old one, and the update names the
-  server's tool prefix and up to five of its tools.
+  (UPD-5); a running turn still ends first. The update of an allowed server waits until the server
+  reached the agent's process (ENT-24) and says how it connected: its tool prefix and up to five
+  of its tools, or that it did not connect and why, and that the user sees this too.
 - CHG-13: A `command` request carries a Seti command line (CMD-4) for the asking agent alone; the
   grammar has no word for another agent. The control room MUST read it with the reply box's grammar
   for that agent. An agent MAY propose only MCP servers, plugins and context packs on, off or reset,
@@ -2618,7 +2635,7 @@ others.
 
 | Area         | Constant: reference value                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sessions     | `idle_close` 15 min. `interrupt_grace` 5 s.                                                                                                                                                                                                                                                                                                                                                                                     |
+| Sessions     | `idle_close` 15 min. `interrupt_grace` 5 s. `tools_gather` 2 s.                                                                                                                                                                                                                                                                                                                                                                 |
 | Updates      | `wake_debounce` 5 s. `wake_max` 30 s. `batch_updates` 20. `update_body` 6000 characters. `auto_turns` 20 in `auto_window` 60 min.                                                                                                                                                                                                                                                                                               |
 | Attention    | `stall_after` 20 min. `stall_check` 1 min. `push_cap` 5 in `push_window` 10 min. `focus_ttl` 45 s. `focus_report` 20 s. `call_ttl` 15 s. `away_after` 5 min. `ask_remind` 15 min.                                                                                                                                                                                                                                               |
 | Brief        | `brief_needs` 5. `brief_changes` 6.                                                                                                                                                                                                                                                                                                                                                                                             |
