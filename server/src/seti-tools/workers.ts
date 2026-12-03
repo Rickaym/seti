@@ -92,7 +92,7 @@ export const WORKER_READS: readonly SetiTool[] = Object.entries(ON_SELF_OR_WORKE
 )
 
 /** Whether the agent leads workers at Self: one another agent started never does. */
-export const leadsAtSelf = (task: Pick<Task, 'seti_control' | 'delegated_by'>): boolean =>
+const leadsAtSelf = (task: Pick<Task, 'seti_control' | 'delegated_by'>): boolean =>
   task.seti_control === 'self' && task.delegated_by === null
 
 /** How an agent leads workers: it starts them, keeps reaching those it started, or neither. */
