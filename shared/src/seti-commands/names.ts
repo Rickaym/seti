@@ -25,7 +25,6 @@ const DESCRIPTIONS: Partial<Readonly<Record<SettingId, string>>> = {
   memory: "Set this agent's memory cap",
   cpu: "Set this agent's CPU cap",
   compaction: "Open this agent's compaction rule",
-  dream: "Dream now: tidy this agent's memory and unused subscriptions",
   nightly: 'Dream every night',
   runtime: 'Open Continue on, to carry on in another runtime',
   restart: 'Restart the session; the conversation stays, tools reload',

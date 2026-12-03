@@ -6,8 +6,7 @@ import type {
   ChangelogStatus,
   Disposer,
   DreamNight,
-  DreamProposal,
-  DreamRun,
+  DreamNowResult,
   EaNoticeSeverity,
   ModManifest,
   Preview,
@@ -204,10 +203,8 @@ export interface ModDreamsApi {
   night: (night?: string) => Promise<DreamNight | null>
   /** True while nightly Dreaming is on or once any dream has started: when dreams have news. */
   shown: () => Promise<boolean>
-  /** Clean-ups dreams proposed that wait for the user, oldest first; only the user allows one. */
-  proposals: () => Promise<DreamProposal[]>
-  /** Starts a dream of an agent now under Seti's caps; a mod starts one an agent a day. */
-  start: (task: string) => Promise<DreamRun>
+  /** Dream now: one dream of each agent that may dream, in turn; a mod starts it once a day. */
+  start: () => Promise<DreamNowResult>
 }
 
 export interface ModAsideApi {
@@ -295,7 +292,7 @@ export interface ServerModApi {
   ) => Disposer
   /** Side questions to agents; needs the tasks.ask capability. */
   readonly aside: ModAsideApi
-  /** Agents' dreams and the clean-ups they propose; needs the tasks.dream capability. */
+  /** Nights of dreams and Dream now; needs the tasks.dream capability. */
   readonly dreams: ModDreamsApi
   /** Its blocks in agents' transcripts; needs a transcriptBlocks entry. */
   readonly transcript: ModTranscriptApi

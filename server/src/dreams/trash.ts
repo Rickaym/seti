@@ -1,25 +1,26 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { DreamProposal, DreamProposalKind, TrashItem } from '@seti/shared'
+import type { DreamCleanup, TrashItem } from '@seti/shared'
 import { audit } from '../audit.js'
 import { TRASH_ROOT } from '../config.js'
+import { diskHealth } from '../disk-watch.js'
 import { refuseAgent, refuseDelegates } from '../ea-guard.js'
-import { agentGit, agentGitWrite, mainCheckout } from '../git.js'
 import { HttpError } from '../http.js'
 import { removeOwnedDir } from '../owned-dirs.js'
-import { dreamProposals, trashItems, type TrashMeta } from '../store/dream-proposals.js'
+import { trashItems } from '../store/dream-proposals.js'
+import { DAY_MS } from './idle.js'
 import type { Checked } from './proposal-checks.js'
 
-/** `trash_keep`: how long an allowed clean-up stays restorable. */
-const TRASH_KEEP_MS = 14 * 24 * 60 * 60_000
-/** `proposal_expiry`: how long a proposal waits for the user. */
-const PROPOSAL_EXPIRY_MS = 7 * 24 * 60 * 60_000
+/** `trash_keep`: how long a dream's trash item stays restorable. */
+const TRASH_KEEP_MS = 14 * DAY_MS
+/** `trash_keep_tight`: the keep while a disk Seti uses is at warning or worse. */
+const TRASH_KEEP_TIGHT_MS = 3 * DAY_MS
 const SWEEP_MS = 60 * 60_000
 
 /** A fresh folder in the trash for one item, one level below its root. */
-function newSlot(proposalId: number): string {
+function newSlot(cleanupId: number): string {
   fs.mkdirSync(TRASH_ROOT, { recursive: true, mode: 0o700 })
-  return fs.mkdtempSync(path.join(TRASH_ROOT, `p${String(proposalId)}-`))
+  return fs.mkdtempSync(path.join(TRASH_ROOT, `p${String(cleanupId)}-`))
 }
 
 /** Moves a path into a trash slot; across disks it refuses rather than copy and delete. */
@@ -30,51 +31,36 @@ async function moveIn(from: string, slot: string): Promise<string> {
   } catch (e) {
     await removeOwnedDir(slot, 'trash', [])
     const crossDisk = (e as NodeJS.ErrnoException).code === 'EXDEV'
-    throw new HttpError(409, crossDisk ? `${from} is on another disk than the trash` : `Could not move ${from}`)
+    throw new Error(crossDisk ? `${from} is on another disk than the trash` : `Could not move ${from}`)
   }
   return to
 }
 
-/** Applies an allowed clean-up: moves it into the trash, or deletes the branch and keeps its tip. */
-export async function applyIntoTrash(
-  proposal: DreamProposal & { kind: DreamProposalKind },
-  checked: Checked,
-): Promise<TrashItem> {
-  let meta: TrashMeta = {}
-  let trashPath = ''
-  if (proposal.kind === 'delete_branch' && checked.branch !== undefined) {
-    const tip = await agentGit(checked.path, 'rev-parse', `refs/heads/${checked.branch}`)
-    await agentGitWrite(checked.path, 'branch', '-D', '--', checked.branch)
-    meta = { repo: checked.path, branch: checked.branch, tip }
-  } else {
-    const repo = proposal.kind === 'remove_worktree' ? (mainCheckout(checked.path) ?? undefined) : undefined
-    trashPath = await moveIn(checked.path, newSlot(proposal.id))
-    meta = repo === undefined ? {} : { repo }
-  }
+/** Moves what a dream's tidy checked into the trash, restorable until its keep ends. */
+export async function applyIntoTrash(cleanup: DreamCleanup, checked: Checked): Promise<TrashItem> {
+  const trashPath = await moveIn(checked.path, newSlot(cleanup.id))
   const item = await trashItems.add({
-    task_id: proposal.task_id,
-    proposal_id: proposal.id,
-    kind: proposal.kind,
-    original_path: proposal.target,
+    task_id: cleanup.task_id,
+    proposal_id: cleanup.id,
+    original_path: cleanup.target,
     trash_path: trashPath,
     bytes: checked.bytes,
-    meta,
     purge_after: new Date(Date.now() + TRASH_KEEP_MS).toISOString(),
   })
   await audit.record({
-    actor: 'user',
+    actor: 'system',
     kind: 'dream.trashed',
     subject_type: 'task',
-    subject_id: proposal.task_id,
-    summary: `Moved ${proposal.target} into the trash`,
-    detail: { proposal: proposal.id, trash: item.id, kind: proposal.kind, target: proposal.target, bytes: item.bytes },
+    subject_id: cleanup.task_id,
+    summary: `A dream moved ${cleanup.target} into the trash`,
+    detail: { run: cleanup.run_id, trash: item.id, target: cleanup.target, bytes: item.bytes, reason: cleanup.reason },
   })
   return item
 }
 
 /**
- * Puts a trash item back where it was, or recreates its branch at the kept tip; refused with
- * 409 when the place is taken. The user's, or the EA's after the user's yes; never an agent's.
+ * Puts a trash item back where it was; refused with 409 when the place is taken. The user's, or
+ * the EA's after the user's yes; never an agent's.
  */
 export async function restoreFromTrash(id: number): Promise<TrashItem> {
   refuseAgent('restore from the trash')
@@ -82,21 +68,12 @@ export async function restoreFromTrash(id: number): Promise<TrashItem> {
   if (found?.item.restored_at !== null) {
     throw new HttpError(404, 'No such item in the trash')
   }
-  const { item, trashPath, meta } = found
-  if (item.kind === 'delete_branch' && meta.repo !== undefined && meta.branch !== undefined && meta.tip !== undefined) {
-    await agentGitWrite(meta.repo, 'branch', '--', meta.branch, meta.tip).catch(() => {
-      throw new HttpError(409, `Branch ${meta.branch ?? ''} exists again or its commit is gone`)
-    })
-  } else {
-    if (fs.existsSync(item.original_path)) {
-      throw new HttpError(409, `${item.original_path} is taken; move it away first`)
-    }
-    fs.renameSync(trashPath, item.original_path)
-    await removeOwnedDir(path.dirname(trashPath), 'trash', [])
-    if (item.kind === 'remove_worktree') {
-      await agentGitWrite(item.original_path, 'worktree', 'repair').catch(() => '')
-    }
+  const { item, trashPath } = found
+  if (fs.existsSync(item.original_path)) {
+    throw new HttpError(409, `${item.original_path} is taken; move it away first`)
   }
+  fs.renameSync(trashPath, item.original_path)
+  await removeOwnedDir(path.dirname(trashPath), 'trash', [])
   await trashItems.restored(item.id)
   await audit.record({
     actor: 'user',
@@ -109,12 +86,18 @@ export async function restoreFromTrash(id: number): Promise<TrashItem> {
   return { ...item, restored_at: new Date().toISOString() }
 }
 
-/** Removes trash items for good: those past `trash_keep`, or every one when `all`. */
+/** Items put in the trash before this instant are due now: 3 days back on a tight disk, else none. */
+function tightCutoff(at = Date.now()): string | null {
+  return diskHealth().level === 'ok' ? null : new Date(at - TRASH_KEEP_TIGHT_MS).toISOString()
+}
+
+/** Removes trash items for good: those past their keep, or every one when `all`. */
 async function purgeTrash(all: boolean): Promise<{ count: number; bytes: number }> {
   let count = 0
   let bytes = 0
-  for (const row of await trashItems.due(all ? null : new Date().toISOString())) {
-    const refusal = row.trash_path === '' ? null : await removeOwnedDir(path.dirname(row.trash_path), 'trash', [])
+  const due = all ? await trashItems.due(null) : await trashItems.due(new Date().toISOString(), tightCutoff())
+  for (const row of due) {
+    const refusal = await removeOwnedDir(path.dirname(row.trash_path), 'trash', [])
     if (refusal === null) {
       await trashItems.purged(row.id)
       count += 1
@@ -122,12 +105,13 @@ async function purgeTrash(all: boolean): Promise<{ count: number; bytes: number 
     }
   }
   if (count > 0) {
+    const tight = !all && tightCutoff() !== null
     await audit.record({
       actor: all ? 'user' : 'system',
       kind: 'dream.trash_purged',
       subject_type: 'system',
-      summary: `Removed ${String(count)} items from the trash for good`,
-      detail: { count, bytes },
+      summary: `Removed ${String(count)} items from the trash for good${tight ? ', early on a tight disk' : ''}`,
+      detail: { count, bytes, tight },
     })
   }
   return { count, bytes }
@@ -139,15 +123,15 @@ export async function emptyTrash(): Promise<{ count: number; bytes: number }> {
   return purgeTrash(true)
 }
 
-/** Every hour: expires proposals nobody answered and purges trash past its keep. */
+/** Purges what is past its keep now, sooner while a disk is at warning or worse. */
+export const sweepTrash = async () => purgeTrash(false)
+
+/** Every hour: sweeps the trash. */
 export function startTrashSweep(): void {
   const sweep = () => {
-    void dreamProposals
-      .expire(new Date(Date.now() - PROPOSAL_EXPIRY_MS).toISOString())
-      .then(async () => purgeTrash(false))
-      .catch((e: unknown) => {
-        process.stderr.write(`dreams: the trash sweep failed: ${e instanceof Error ? e.message : String(e)}\n`)
-      })
+    void sweepTrash().catch((e: unknown) => {
+      process.stderr.write(`dreams: the trash sweep failed: ${e instanceof Error ? e.message : String(e)}\n`)
+    })
   }
   setInterval(sweep, SWEEP_MS).unref()
 }

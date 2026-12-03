@@ -2,11 +2,11 @@ import {
   defineMod,
   type Disposer,
   type DreamNight,
-  type DreamProposal,
+  type DreamNowResult,
   type DreamRun,
   type UiModApi,
 } from '@seti/mod-api'
-import { ChevronLeft, ChevronRight, Moon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Moon, Sparkles } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import manifest from './seti-mod.json' with { type: 'json' }
 
@@ -23,40 +23,6 @@ const shift = (night: string, days: number) =>
   new Date(Date.parse(`${night}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
 const dreamt = (run: DreamRun) => run.state === 'done' || run.state === 'stopped'
-
-/** What wants the user: each ask of a dream and each clean-up waiting, with the agent to open. */
-function WantsYou({ api, night, waiting }: { api: UiModApi; night: DreamNight; waiting: DreamProposal[] }) {
-  const { Button } = api.kit
-  const rows = [
-    ...night.runs.flatMap((run) => (run.report?.asks ?? []).map((ask) => ({ task: run.task_id, text: ask }))),
-    ...waiting.map((p) => ({ task: p.task_id, text: `Clean-up: ${p.kind.replace('_', ' ')} ${p.target}` })),
-  ]
-  if (rows.length === 0) {
-    return null
-  }
-  return (
-    <section aria-label="Wants you" className="space-y-1">
-      <h2 className="text-xs font-semibold">Wants you</h2>
-      {rows.map((row) => (
-        <div
-          key={`${row.task}:${row.text}`}
-          className="flex items-center justify-between gap-2 border-b border-border py-1"
-        >
-          <span className="min-w-0 break-words text-xs">{row.text}</span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              api.agents.open(row.task)
-            }}
-          >
-            Open
-          </Button>
-        </div>
-      ))}
-    </section>
-  )
-}
 
 /** One row per agent that dreamt: what it tidied and remembered, its cost, and its report. */
 function Agents({ api, runs }: { api: UiModApi; runs: DreamRun[] }) {
@@ -107,22 +73,18 @@ const dreamsView = (api: UiModApi) =>
     const { Button } = api.kit
     const [asked, setAsked] = useState<string | undefined>(undefined)
     const [night, setNight] = useState<DreamNight | null | undefined>(undefined)
-    const [waiting, setWaiting] = useState<DreamProposal[]>([])
+    const [started, setStarted] = useState<DreamNowResult | null>(null)
     useEffect(() => {
       const query = asked === undefined ? '' : `?night=${asked}`
-      Promise.all([
-        api.request<DreamNight | null>('GET', `/night${query}`),
-        api.request<DreamProposal[]>('GET', '/waiting'),
-      ]).then(
-        ([next, pending]) => {
-          setNight(next)
-          setWaiting(pending)
-        },
-        (e: unknown) => {
-          api.kit.fail('Could not read the dreams', api.kit.errorText(e))
-        },
-      )
-    }, [asked])
+      api.request<DreamNight | null>('GET', `/night${query}`).then(setNight, (e: unknown) => {
+        api.kit.fail('Could not read the dreams', api.kit.errorText(e))
+      })
+    }, [asked, started])
+    const dreamNow = () => {
+      api.request<DreamNowResult>('POST', '/now').then(setStarted, (e: unknown) => {
+        api.kit.fail('Dream now did not start', api.kit.errorText(e))
+      })
+    }
     const current = night?.night ?? asked
     return (
       <div className="mx-auto max-w-2xl space-y-4 p-4 text-sm">
@@ -131,6 +93,15 @@ const dreamsView = (api: UiModApi) =>
             <Moon className="size-4" />
             Dreams
           </h1>
+          <Button
+            size="sm"
+            variant="outline"
+            title="One dream of each agent that may dream, one after another"
+            onClick={dreamNow}
+          >
+            <Sparkles />
+            Dream now
+          </Button>
           {current !== undefined && (
             <span className="flex items-center gap-1">
               <Button
@@ -161,9 +132,13 @@ const dreamsView = (api: UiModApi) =>
           <p className="text-muted-foreground">No dreams this night. Dreaming starts in Settings, Lifecycle.</p>
         )}
         {night?.state === 'missed' && <p className="text-muted-foreground">Seti was down for the whole window.</p>}
+        {started !== null && (
+          <p role="status" className="text-xs text-muted-foreground">
+            Dreaming {String(started.queued)} agents, one after another.
+          </p>
+        )}
         {night !== null && night !== undefined && (
           <>
-            <WantsYou api={api} night={night} waiting={waiting} />
             <Agents api={api} runs={night.runs} />
             <p className="text-xs text-muted-foreground">{skippedLine(night)}</p>
           </>
@@ -173,7 +148,7 @@ const dreamsView = (api: UiModApi) =>
   }
 
 /**
- * The Dreams view: what wants the user first, then each agent's dream, then who was left out. Its
+ * The Dreams view: each agent's dream of a night, who was left out, and Dream now. Its
  * sidebar entry shows only while Dreaming is on or once a dream has run.
  */
 export const dreamingUi = defineMod({

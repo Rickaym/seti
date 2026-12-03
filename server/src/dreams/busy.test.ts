@@ -80,7 +80,7 @@ describe('why an agent is at work, for a dream', () => {
     await runTurn(TASK, 'start the dev server and a review')
     await waitIdle(TASK)
     expect(await atWork(TASK)).toBe(
-      'The agent runs no turn, but 1 subagent or other background task still runs in its session; it dreams when it ends, or stop it in its Processes.',
+      'The agent runs no turn, but 1 subagent or other background task still runs in its session, so it does not dream yet.',
     )
   })
 })

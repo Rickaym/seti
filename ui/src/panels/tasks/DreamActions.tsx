@@ -1,10 +1,9 @@
 import type { DreamRun, DreamTidy, Revision } from '@seti/shared'
-import { ChevronDown, Moon, Sparkles } from 'lucide-react'
-import { useId, useState } from 'react'
+import { ChevronDown, Moon } from 'lucide-react'
+import { useState } from 'react'
 import { ToggleButton } from '@/components/ToggleButton'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { DreamProposals } from './DreamProposals'
 import { DreamTidied } from './DreamTidied'
 import { MemoryChanges } from './MemoryDiff'
 import { useDreams, useNightly } from './useDreams'
@@ -75,7 +74,6 @@ function LastDream({
         <p className="text-2xs">{report?.summary ?? run.reason ?? 'No report yet.'}</p>
         <DreamTidied lines={report?.tidied ?? []} tidies={tidies} onUndo={onUndoTidy} />
         <ReportList title="Remembered" items={report?.remembered ?? []} />
-        <ReportList title="Asks" items={report?.asks ?? []} />
         <ReportList title="Found" items={report?.found ?? []} />
         {changes.length > 0 && <MemoryChanges changes={changes} onUndo={onUndo} />}
         <p className={CONSEQUENCE}>{dreamFooter(run)}</p>
@@ -93,26 +91,13 @@ function nightlyHint(nightly: { enabled: boolean; on: boolean } | null): string 
     : 'Dreams each night once Dreaming is on in Settings, Lifecycle'
 }
 
-/** Dream now, the agent's nightly switch, and the last dream's report with undo. */
+/** The agent's nightly switch, and the last dream's report with undo. */
 export function DreamActions({ taskId, open }: { taskId: string; open: boolean }) {
-  const id = useId()
-  const { latest, changes, tidies, dreamNow, undo, undoTidy } = useDreams(taskId, open)
+  const { latest, changes, tidies, undo, undoTidy } = useDreams(taskId, open)
   const { nightly, switchTo } = useNightly(taskId, open)
-  const dreaming = latest?.state === 'running'
   return (
     <div role="group" aria-label="Dreams" className="grid gap-1 border-b border-border pb-2">
       <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          className="flex-1 justify-start"
-          disabled={dreaming}
-          aria-describedby={id}
-          onClick={dreamNow}
-        >
-          <Sparkles />
-          {dreaming ? 'Dreaming' : 'Dream now'}
-        </Button>
         <ToggleButton
           pressed={nightly?.on === true}
           disabled={nightly === null}
@@ -122,13 +107,12 @@ export function DreamActions({ taskId, open }: { taskId: string; open: boolean }
           hint={nightlyHint(nightly)}
         />
       </div>
-      <p id={id} className={CONSEQUENCE}>
-        Tidies its memory and unused subscriptions; each change can be undone
+      <p className={CONSEQUENCE}>
+        Tidies its memory, unused subscriptions and workspace each night; each change can be undone
       </p>
       {latest !== null && (
         <LastDream run={latest} changes={changes} tidies={tidies} onUndo={undo} onUndoTidy={undoTidy} />
       )}
-      <DreamProposals taskId={taskId} open={open} latest={`${String(latest?.id)}:${latest?.state ?? ''}`} />
     </div>
   )
 }

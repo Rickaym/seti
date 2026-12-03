@@ -1,5 +1,5 @@
 import { configChanges, subscribers, unusedSubscription } from './support/dream-config.js'
-import { dreams, idleAgent } from './support/dreams.js'
+import { dreamNow, dreams, dreamt, idleAgent } from './support/dreams.js'
 import { UNSUBSCRIBE_REASON } from './support/fake-dream.js'
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -12,10 +12,11 @@ test('a dream unsubscribes an unused channel, lists it under Tidied, and Undo pu
 }) => {
   const id = await idleAgent(request)
   const { name, channel } = await unusedSubscription(request, id)
+  await dreamNow(request)
+  await dreamt(request, id)
   await page.goto(`/#agents/${id}`)
   await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).click()
-  await expect(dreams(page)).toContainText('Tidies its memory and unused subscriptions; each change can be undone')
-  await dreams(page).getByRole('button', { name: 'Dream now' }).click()
+  await expect(dreams(page)).toContainText('Tidies its memory, unused subscriptions and workspace each night')
   const last = dreams(page).getByRole('button', { name: 'Last dream' })
   await expect(last).toContainText('done')
   await last.click()

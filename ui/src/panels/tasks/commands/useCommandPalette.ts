@@ -8,7 +8,6 @@ import {
   Settings,
   Shield,
   SlidersHorizontal,
-  Sparkles,
   type LucideIcon,
 } from 'lucide-react'
 import { useCommands } from '@/components/palette/useCommands'
@@ -19,7 +18,6 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
   mcp: Plug,
   sandbox: Shield,
   bypass: FastForward,
-  dream: Sparkles,
   restart: RotateCw,
   archive: Archive,
   rename: Pencil,

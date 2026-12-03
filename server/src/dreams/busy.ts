@@ -23,9 +23,9 @@ export async function atWork(taskId: string): Promise<string | null> {
   if (others === 0) {
     return null
   }
-  const [what, verb, them] =
+  const [what, verb] =
     others === 1
-      ? ['1 subagent or other background task', 'runs', 'it ends, or stop it']
-      : [`${String(others)} subagents or other background tasks`, 'run', 'they end, or stop them']
-  return `The agent runs no turn, but ${what} still ${verb} in its session; it dreams when ${them} in its Processes.`
+      ? ['1 subagent or other background task', 'runs']
+      : [`${String(others)} subagents or other background tasks`, 'run']
+  return `The agent runs no turn, but ${what} still ${verb} in its session, so it does not dream yet.`
 }

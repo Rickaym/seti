@@ -465,9 +465,10 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.31.0, which adds `api.terminals.Actions` (a terminal's `terminalBar`
-icons, for a layout's own terminal panel) and lets a `terminalBar` command's chord work from inside
-a terminal; 1.30.0 added the `terminalBar` command place, `api.terminals.target`
+This Seti offers mod API 1.32.0, which drops waiting clean-ups from `api.dreams` and makes
+`api.dreams.start()` Dream now for every agent that may dream, since dreams tidy on their own;
+1.31.0 added `api.terminals.Actions` (a terminal's `terminalBar` icons, for a layout's own
+terminal panel) and let a `terminalBar` command's chord work from inside a terminal; 1.30.0 added the `terminalBar` command place, `api.terminals.target`
 and `api.terminals.paste`, and `api.scanCredentials` in the server half; 1.29.0 drops the token
 sender 1.28.0 added (`signature.scheme:
 token`, `deliveryField`, `steps` and `secretLabel` on a webhook source); 1.27.0 drops the panel
@@ -477,7 +478,7 @@ routes, so each says how the EA does the same or why it cannot (see Reaching the
 `needs` to commands and agent views, so they show only on runtimes that offer what they need (see
 Commands and where their results go); 1.23.0 adds
 the bundled-only `tasks.dream` capability
-(`api.dreams`: a night of dreams, whether dreams have news, waiting clean-ups, and a dream started
+(`api.dreams`: a night of dreams, whether dreams have news, and a dream started
 under Seti's caps); 1.22.0
 hands `tasks.transcript` the agent's runtime rows as
 neutral events (`{ kind: 'events', payload }`, typed as `SetiTranscriptEntry`) in place of the

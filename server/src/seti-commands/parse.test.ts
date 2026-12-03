@@ -127,7 +127,6 @@ describe('Seti command lines', () => {
     ['/seti:cpu none', ['cpu', 'none'], false],
     ['/seti:restart', ['restart'], true],
     ['/seti:archive', ['archive'], true],
-    ['/seti:dream', ['dream'], false],
     ['/seti:settings access', ['settings', 'access'], false],
     ['/seti:settings', ['settings'], false],
     ['/seti:rules', ['rules'], false],
