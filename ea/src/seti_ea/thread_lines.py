@@ -40,19 +40,12 @@ def _thread_line(thread: Mapping[str, Any], now: datetime) -> str:
 async def thread_lines(seti: SetiClient, task_id: str, now: datetime) -> list[str]:
     """The agent's followed threads, newest activity first; none says nothing."""
     followed = [t for t in dicts(await seti.get(f"/tasks/{task_id}/threads")) if t.get("stopped_at") is None]
-    default = await seti.get(f"/tasks/{task_id}/threads/lifetime")
-    lifetime = default.get("lifetime") if isinstance(default, dict) else None
-    own = (
-        []
-        if lifetime in (None, "day")
-        else [f"Threads it writes in stay followed {FOLLOW_LIFETIMES[lifetime]}."]
-    )
     if not followed:
-        return own
+        return []
     shown = followed[:THREADS_SHOWN]
     more = len(followed) - len(shown)
     lines = [f"It follows {plural(len(followed), 'thread')} it posted in outside Seti, for replies:"]
     lines.extend(_thread_line(thread, now) for thread in shown)
     if more > 0:
         lines.append(f"- and {plural(more, 'more thread')}.")
-    return lines + own
+    return lines

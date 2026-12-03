@@ -1669,8 +1669,8 @@ interrupted only for that.
   message in the thread (the agent's own send or a reply) or `thread_age` after it started,
   whichever comes first; Week ends `thread_quiet_week` after the last message or `thread_age_week`
   after it started; Kept never ends on its own. Seti records an ended follow as expired, not as
-  stopped by anyone. A later send there starts a new follow with a new start and the agent's
-  default lifetime (THR-13). Each listed follow shows when it ends, relative with the full time
+  stopped by anyone. A later send there starts a new follow with a new start and the Day
+  lifetime (THR-13). Each listed follow shows when it ends, relative with the full time
   beside it, or kept, and leaves the list once it has ended.
 - THR-6: Only the user turns `thread_replies` and `thread_dms` on or off; both start off. Turning
   `thread_replies` on turns `thread_dms` on too unless the same change says otherwise.
@@ -1716,9 +1716,8 @@ interrupted only for that.
   THR-4. Without a usable Gmail sign-in Seti reads nothing and says so on the switch.
 - THR-12: Mail replies starts off and only the user turns it on or off, on the Channels page; each
   change is audited. The EA and agents cannot change it.
-- THR-13: Each agent has a default lifetime for the follows its own sends start, Day until the user
-  sets Week or Kept under Own follows in the agent's Threads setting; follows it has keep theirs.
-  Each listed follow has a menu that changes its lifetime, and a change starts the follow anew from
+- THR-13: Every follow an agent's own send starts lasts Day; there is no lifetime for an agent as a
+  whole. Each listed follow has a menu that changes its lifetime, and a change starts the follow anew from
   then. The user can also have the agent follow a place it never wrote in, Kept unless chosen
   otherwise: a Slack channel (its link, its id, or a #name Seti knows), a Slack thread (a message
   link, by the link's `thread_ts` when it has one), a WhatsApp chat or group (a number or chat id)
@@ -1729,8 +1728,8 @@ interrupted only for that.
   added thread takes its replies after the follow started; a Gmail thread is read as THR-11. Each
   listed follow says, without styling it as an error, which switch it waits for while no message
   can reach it.
-- THR-14: Only the user, or the EA after the user's yes, adds a follow or changes a follow's or an
-  agent's lifetime; the server refuses agents. Each change is audited as `task.thread_followed`
+- THR-14: Only the user, or the EA after the user's yes, adds a follow or changes a follow's
+  lifetime; the server refuses agents. Each change is audited as `task.thread_followed`
   with the lifetime. Kept follows count towards `thread_cap`: adding or keeping one past the cap of
   kept follows is refused, and an agent over the cap loses its least recently active follows that
   are not kept first. A dream tidies only channel subscriptions, never a follow.

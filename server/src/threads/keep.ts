@@ -1,11 +1,4 @@
-import type {
-  AuditDetail,
-  FollowDefault,
-  FollowedThread,
-  FollowLifetime,
-  ListedThread,
-  followAddInput,
-} from '@seti/shared'
+import type { AuditDetail, FollowedThread, FollowLifetime, ListedThread, followAddInput } from '@seti/shared'
 import type { z } from 'zod'
 import { audit } from '../audit.js'
 import { now } from '../db.js'
@@ -157,25 +150,4 @@ export async function setFollowLifetime(taskId: string, followId: number, lifeti
     throw new HttpError(404, `${task.title} follows no thread ${String(followId)}`)
   }
   return listed
-}
-
-/** The lifetime the agent's own follows start with. */
-export async function followDefault(taskId: string): Promise<FollowDefault> {
-  return { lifetime: await threadFollows.defaultLifetime((await requireTask(taskId)).id) }
-}
-
-/** Sets how long the follows the agent starts by writing last; ones it follows now keep theirs. */
-export async function setFollowDefault(taskId: string, lifetime: FollowLifetime): Promise<FollowDefault> {
-  refuseAgent(KEEP_WORDS)
-  const task = await requireTask(taskId)
-  const before = await threadFollows.defaultLifetime(task.id)
-  if (before !== lifetime) {
-    await threadFollows.setDefaultLifetime(task.id, lifetime)
-    await auditLifetime(task.id, `Task "${task.title}" starts each follow to last ${LIFETIME_WORDS[lifetime]}`, {
-      title: task.title,
-      before,
-      after: lifetime,
-    })
-  }
-  return { lifetime }
 }

@@ -1,4 +1,4 @@
-import type { FollowDefault, ListedThread } from '@seti/shared'
+import type { ListedThread } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { asAgent } from '../access.js'
 import { sql } from '../db.js'
@@ -61,21 +61,20 @@ describe('follow lifetimes', () => {
     expect(stops.find((e) => e.subject_id === week)?.summary).toContain('expired 7 days after its last message')
   })
 
-  it("starts the agent's own follows with its default, set by the user and refused to agents", async () => {
+  it("starts the agent's own follows at Day, and leaves changing one to the user", async () => {
     const task = await quietTask()
-    expect(await data<FollowDefault>(await api('GET', `/tasks/${task}/threads/lifetime`))).toEqual({ lifetime: 'day' })
-    await data(await api('PUT', `/tasks/${task}/threads/lifetime`, { lifetime: 'week' }))
     await agentSends(task, freshChannel(), ROOT)
-    expect((await listed(task))[0]).toMatchObject({ lifetime: 'week', every: false })
+    const [follow] = await listed(task)
+    expect(follow).toMatchObject({ lifetime: 'day', every: false })
     const agent = { id: task, title: task, seti_control: 'full' as const }
     await expect(asAgent(agent, async () => setFollowLifetime(task, 1, 'kept'))).rejects.toThrow(/Agents cannot/)
     await expect(asAgent(agent, async () => addFollow(task, { place: '#general', lifetime: 'kept' }))).rejects.toThrow(
       /Agents cannot/,
     )
-    await data(await api('PUT', `/tasks/${task}/threads/lifetime`, { lifetime: 'kept' }, EA_AUTH))
+    await data(await api('PUT', `/tasks/${task}/threads/${String(follow?.id)}/lifetime`, { lifetime: 'kept' }, EA_AUTH))
     const changes = (await auditEvents.page({ kind: 'task.thread_followed', limit: 50 })).events
     const mine = changes.filter((e) => e.subject_id === task && e.detail.after !== undefined)
-    expect(mine.map((e) => e.detail.after)).toEqual(['kept', 'week'])
+    expect(mine.map((e) => e.detail.after)).toEqual(['kept'])
   })
 
   it('changes one follow to Kept on its row and starts its clock again when it goes back to Day', async () => {

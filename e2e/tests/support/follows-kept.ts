@@ -33,20 +33,11 @@ export async function keepRow(page: Page, tap: boolean): Promise<void> {
   await shot(page, 'follow-kept-row')
 }
 
-/** Own follows switches to Week and stays so after a reload. */
-export async function setOwnDefault(page: Page, id: string, tap: boolean): Promise<void> {
-  const own = page.getByRole('radiogroup', { name: 'Own follows last' })
-  await expect(own.getByRole('radio', { name: 'Day' })).toHaveAttribute('aria-checked', 'true')
-  const week = own.getByRole('radio', { name: 'Week' })
-  await (tap ? week.tap() : week.click())
-  await expect(week).toHaveAttribute('aria-checked', 'true')
-  await page.reload()
-  await expect(page).toHaveURL(new RegExp(id))
-  await openAgentSettings(page, 'Team')
-  await expect(
-    page.getByRole('radiogroup', { name: 'Own follows last' }).getByRole('radio', { name: 'Week' }),
-  ).toHaveAttribute('aria-checked', 'true')
-  await shot(page, 'follow-own-default')
+/** The Team tab sets no lifetime for the agent as a whole: each follow carries its own. */
+export async function expectNoAgentDefault(page: Page): Promise<void> {
+  await expect(page.getByTestId('task-threads')).toBeVisible()
+  await expect(page.getByRole('radiogroup', { name: 'Own follows last' })).toHaveCount(0)
+  await expect(page.getByText('Own follows')).toHaveCount(0)
 }
 
 /** Follow adds a Slack channel the agent never wrote in, Kept by default. */

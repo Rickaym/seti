@@ -78,3 +78,6 @@ CREATE TABLE task_follow_lifetime (
 
 /** People an agent's sends in a chat answered or mentioned, whose later messages there reach it. */
 export const FOLLOW_ADDRESSEES = `ALTER TABLE thread_follow ADD COLUMN addressees TEXT[] NOT NULL DEFAULT '{}';`
+
+/** Follows an agent starts by writing last a day; each follow's own lifetime is set on the follow. */
+export const DROP_FOLLOW_DEFAULTS = `DROP TABLE task_follow_lifetime;`

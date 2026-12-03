@@ -48,11 +48,6 @@ export interface ListedThread extends FollowedThread {
 /** Changes how long one follow lasts. */
 export const followLifetimeInput = z.object({ lifetime: z.enum(FOLLOW_LIFETIMES) })
 
-/** The lifetime an agent's own follows start with; the user's add starts Kept unless told. */
-export interface FollowDefault {
-  lifetime: FollowLifetime
-}
-
 /**
  * Has an agent follow a place it may not have written in: a Slack channel or message link, a
  * WhatsApp number or chat id, or a Gmail thread id or link.
