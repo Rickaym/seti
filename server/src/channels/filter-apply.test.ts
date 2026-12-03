@@ -71,7 +71,7 @@ describe('webhook filters', () => {
     expect(await deliver(hook, { title: 'v2 shipped', type: 'deploy', note: FAKE_TOKEN })).toMatchObject({
       http: 200,
       status: 'filtered',
-      reason: 'filtered out deploy: v2 shipped',
+      reason: 'filtered out deploy',
     })
     expect(await deliver(hook, { title: 'api down', type: 'incident' })).toMatchObject({ status: 'accepted' })
     expect(await deliver(hook, { title: 'disk at 80%', type: 'warning' })).toMatchObject({ status: 'accepted' })
@@ -84,8 +84,12 @@ describe('webhook filters', () => {
     expect(dropped).toMatchObject({
       status: 'filtered',
       excerpt: '',
-      filter: { outcome: 'dropped', event: 'deploy', title: 'v2 shipped', error: null },
+      filter: { outcome: 'dropped', event: 'deploy', title: '', error: null },
     })
+    expect(JSON.stringify(dropped)).not.toContain('v2 shipped')
+    const samples = (await channelStore.samples(hook.id)).map((row) => row.sample)
+    expect(samples).toHaveLength(2)
+    expect(samples.join()).not.toContain('v2 shipped')
     expect(changed?.filter).toMatchObject({ outcome: 'changed', event: 'incident', title: 'api down' })
     expect(kept?.filter).toMatchObject({ outcome: 'kept' })
     const info = await webhooks.info(hook.id)
