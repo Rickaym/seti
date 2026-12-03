@@ -25,8 +25,8 @@ async function roleRuntime(
   profileId: string,
 ): Promise<{ runtime: StoredRuntime } | { why: string }> {
   try {
-    const runtime = pickedRuntime({ runtime: role.runtime ?? undefined, model: role.model ?? undefined })
-    await requireRuntime(runtime, profileId)
+    const runtime = await pickedRuntime({ runtime: role.runtime ?? undefined, model: role.model ?? undefined })
+    await requireRuntime(runtime, profileId, role.model)
     return { runtime }
   } catch (error) {
     if (error instanceof HttpError) {

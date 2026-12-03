@@ -1,8 +1,17 @@
-import { PROVIDERS, providerOf, type GrantConnection, type ProviderId, type ProxyGrant, type Task } from '@seti/shared'
+import {
+  endpointHost,
+  PROVIDERS,
+  providerOf,
+  type GrantConnection,
+  type ProviderId,
+  type ProxyGrant,
+  type Task,
+} from '@seti/shared'
 import { hostLoginKey } from './claude-logins.js'
 import { grantConnections, taskConnections } from './connection-egress.js'
 import { ruleCaHosts } from './egress-rules.js'
 import { connectorIds, taskDeniedServers } from './mcp-selection.js'
+import { endpointOf } from './model-endpoints.js'
 import { providerKeyConnection } from './provider-key.js'
 import type { RuntimeId } from './runtimes/adapter.js'
 import { mcpHosts, mcpTargets, mcpTokens } from './sandbox-mcp.js'
@@ -14,12 +23,24 @@ async function keyedConnections(task: Task, provider: ProviderId): Promise<Grant
   return key === null || own.some((each) => each.id === key.id) ? own : [...own, key]
 }
 
+/** The host of the custom endpoint the agent's model runs on, if it runs on one. */
+async function endpointHostOf(task: Task, runtime: RuntimeId): Promise<string | undefined> {
+  const endpoint = await endpointOf({ runtime, requested_model: task.requested_model })
+  return endpoint === null ? undefined : endpointHost(endpoint.base_url)
+}
+
 /** The grant of an agent whose provider takes a connection's key: nothing of Claude's. */
-function keyedGrant(provider: ProviderId, connections: GrantConnection[], denied: ReadonlySet<string>): ProxyGrant {
+function keyedGrant(
+  provider: ProviderId,
+  connections: GrantConnection[],
+  denied: ReadonlySet<string>,
+  endpoint: string | undefined,
+): ProxyGrant {
   return {
     login: null,
     anthropic: false,
     modelHosts: [...PROVIDERS[provider].hosts],
+    ...(endpoint === undefined ? {} : { endpointHost: endpoint }),
     connections,
     mcp: mcpTargets(mcpTokens, denied),
     deniedConnectors: [],
@@ -56,6 +77,9 @@ export async function proxyGrant(
   const denied = new Set(await taskDeniedServers(task.id))
   const connections = await grantedConnections(task, runtime)
   const provider = providerOf(runtime)
-  const grant = PROVIDERS[provider].key === 'login' ? loginGrant : keyedGrant
-  return { grant: grant(provider, connections, denied), denied }
+  const grant =
+    PROVIDERS[provider].key === 'login'
+      ? loginGrant(provider, connections, denied)
+      : keyedGrant(provider, connections, denied, await endpointHostOf(task, runtime))
+  return { grant, denied }
 }

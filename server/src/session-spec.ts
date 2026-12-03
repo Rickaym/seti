@@ -12,6 +12,7 @@ import { borrowedStamp, taskBorrowedServers } from './mcp-borrowed.js'
 import { hostedNames } from './mcp-host.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { tokenServers } from './mcp-sign-in.js'
+import { startEndpoint } from './model-endpoints.js'
 import type { PermissionSettings } from './permission-policy.js'
 import { taskPluginConfigs } from './plugins.js'
 import { proxyGrant } from './proxy-grant.js'
@@ -97,10 +98,13 @@ async function liveSpec(task: Task) {
 async function codexVendor(task: Task): Promise<CodexShapes['vendor']> {
   const settings = await codexSettings.get()
   const { grant, denied } = await proxyGrant(task, 'codex')
+  const endpoint = await startEndpoint(task)
   return {
     binary: await requireCodexProgram(settings),
-    model: task.requested_model ?? settings.default_model ?? firstOffered('codex'),
-    effort: task.requested_effort ?? settings.default_effort,
+    model: endpoint?.model ?? task.requested_model ?? settings.default_model ?? firstOffered('codex'),
+    effort: endpoint === null ? (task.requested_effort ?? settings.default_effort) : null,
+    endpoint:
+      endpoint === null ? null : { baseUrl: endpoint.base_url, contextK: endpoint.context_k, images: endpoint.images },
     skills: userSkills(),
     servers: (await codexToolServers(task, grant, new Set([...denied, ...(await hostedNames())]))).servers,
   }

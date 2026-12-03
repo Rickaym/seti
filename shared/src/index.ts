@@ -157,6 +157,7 @@ export { askedCall } from './runtimes/acp/calls.js'
 export { projectAcp } from './runtimes/acp/project.js'
 export { promptUsage, type AcpRecord } from './runtimes/acp/shapes.js'
 export type { TurnSpend } from './runtimes/codex/shapes.js'
+export * from './runtimes/endpoints.js'
 export * from './runtimes/picks.js'
 export * from './runtimes/proof.js'
 export {

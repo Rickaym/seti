@@ -26,6 +26,15 @@ interface CodexVendor {
   skills: readonly UserSkill[]
   /** The user's MCP servers the agent starts with, without a value. */
   servers: readonly CodexToolServer[]
+  /** The custom endpoint the model runs on, which Seti has not proven; null for OpenAI's API. */
+  endpoint: CodexEndpoint | null
+}
+
+/** An OpenAI-compatible endpoint the user added, as a Codex session reaches it. */
+export interface CodexEndpoint {
+  baseUrl: string
+  contextK: number
+  images: boolean
 }
 
 /** Codex's shapes: a neutral decision, a JSON-RPC process, stdio tool servers, no hooks or modes. */
@@ -54,6 +63,8 @@ export interface CodexRealised {
   effort: string | null
   /** What Seti tells the agent beside Codex's own instructions, as a Claude agent's prompt gets. */
   instructions: string
+  /** False for a model that reads no images: an input's images are left out with a line saying so. */
+  images?: false
   spawn: Spawn
   decide: CodexDecide
   signal: AbortSignal
@@ -70,7 +81,15 @@ const itemNote = z.looseObject({
 })
 const resolvedNote = z.looseObject({ requestId: z.union([z.number(), z.string()]) })
 
-function codexInput(content: InputContent) {
+/** What an input says in place of images its model cannot read. */
+export const imagesLeftOut = (count: number) =>
+  `[${String(count)} image${count === 1 ? '' : 's'} left out: this agent's model reads no images]`
+
+function codexInput(content: InputContent, takesImages: boolean) {
+  if (!takesImages && content.images.length > 0) {
+    const text = `${content.text}\n\n${imagesLeftOut(content.images.length)}`
+    return [{ type: 'text', text, text_elements: [] }]
+  }
   const images = content.images.map((image) => ({ type: 'image', url: `data:${image.mime};base64,${image.data}` }))
   return [{ type: 'text', text: content.text, text_elements: [] }, ...images]
 }
@@ -237,7 +256,7 @@ class Driver {
     const params = {
       threadId: this.root,
       clientUserMessageId: input.id,
-      input: codexInput(input.content),
+      input: codexInput(input.content, this.realised.images !== false),
       approvalPolicy: APPROVAL,
       sandboxPolicy: SANDBOX,
       model,
@@ -260,7 +279,10 @@ class Driver {
   private async steer(turnId: string, input: SessionInput, again: boolean): Promise<boolean> {
     try {
       const params = { threadId: this.root, expectedTurnId: turnId, clientUserMessageId: input.id }
-      await this.rpc.request('turn/steer', { ...params, input: codexInput(input.content) })
+      await this.rpc.request('turn/steer', {
+        ...params,
+        input: codexInput(input.content, this.realised.images !== false),
+      })
       this.steered.set(input.id, input)
       if (!again) {
         this.reports.push({ type: 'input', id: input.id, state: 'queued' })

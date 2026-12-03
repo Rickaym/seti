@@ -1,11 +1,20 @@
 import { PROVIDERS, providerOf, type GrantConnection, type Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
+import { endpointOf } from './model-endpoints.js'
 import { connectionRows, type ConnectionRow } from './store/connections.js'
 import { sandboxPolicy } from './store/sandbox.js'
 
-/** The connections the task's credential carries: settings and stored names, never a value. */
-export const taskConnections = async (task: Task): Promise<ConnectionRow[]> => connectionRows.ofProfile(task.profile_id)
+/**
+ * The connections the task holds: its credential's, and the key of the custom endpoint it runs
+ * on, which no credential carries; settings and stored names, never a value.
+ */
+export async function taskConnections(task: Task): Promise<ConnectionRow[]> {
+  const own = await connectionRows.ofProfile(task.profile_id)
+  const endpoint = await endpointOf(task)
+  const key = endpoint === null ? undefined : await connectionRows.get(endpoint.connection_id)
+  return key === undefined || own.some((row) => row.id === key.id) ? own : [...own, key]
+}
 
 /** A connection as the egress proxy applies it: hosts, header and placeholder, no value. */
 export const grantConnection = (row: ConnectionRow): GrantConnection => ({
