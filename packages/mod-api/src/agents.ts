@@ -173,6 +173,8 @@ export interface ModTerminals {
     onDone: () => void
     className?: string
   }>
+  /** The icons running mods put in a terminal's bar (`terminalBar`), for a panel's own header. */
+  Actions: ComponentType<{ terminal: string; compact?: boolean }>
   /** A new terminal in `place`, named apart from every terminal Seti knows; it starts once shown. */
   mint: (place: ModTerminalPlace) => TerminalRef
   readonly HOME: ModTerminalPlace

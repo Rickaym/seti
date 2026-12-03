@@ -19,12 +19,12 @@ async function openTerminal(page: Page): Promise<Locator> {
   return terminal
 }
 
-test('Alt+R opens the runbook from a terminal; a new command is found by typing and pastes without running', async ({
+test('Ctrl+Shift+Y opens the runbook from a terminal; a new command is found by typing and pastes without running', async ({
   page,
 }) => {
   const terminal = await openTerminal(page)
   const sent = typedInput(page)
-  await page.keyboard.press('Alt+r')
+  await page.keyboard.press('Control+Shift+Y')
   const runbook = runbookIn(page)
   await expect(runbook.getByRole('combobox')).toBeFocused()
   await expect(runbook.getByText('No commands yet.')).toBeVisible()
@@ -74,7 +74,7 @@ test('the terminal bar opens it; blanks ask for values, which this device rememb
   await expect(screenOf(terminal)).toContainText('echo hello-world 3')
   await page.keyboard.press('Control+u')
 
-  await page.keyboard.press('Alt+r')
+  await page.keyboard.press('Control+Shift+Y')
   await page.keyboard.press('Enter')
   await expect(runbookIn(page).getByRole('textbox').first()).toHaveValue('world')
 })
@@ -82,7 +82,7 @@ test('the terminal bar opens it; blanks ask for values, which this device rememb
 test('several lines paste as one bracketed paste that runs only on Enter', async ({ page, request }) => {
   await addRunbook(request, [{ command: 'echo first-$((1+1))\necho second-$((2+2))', title: 'Two lines' }])
   const terminal = await openTerminal(page)
-  await page.keyboard.press('Alt+r')
+  await page.keyboard.press('Control+Shift+Y')
   await expect(runbookIn(page).getByRole('option')).toHaveCount(1)
   await page.keyboard.press('Enter')
   await expect(screenOf(terminal)).toContainText('echo second-$((2+2))')
@@ -130,7 +130,7 @@ test('a command that looks like it holds a secret is flagged, and can take a <to
 }) => {
   const token = ['sha256', '~', 'Q1w2E3r4T5y6'.repeat(4)].join('')
   await openTerminal(page)
-  await page.keyboard.press('Alt+r')
+  await page.keyboard.press('Control+Shift+Y')
   const runbook = runbookIn(page)
   const command = runbook.getByRole('textbox', { name: 'Command' })
   await runbook.getByRole('button', { name: 'New' }).click()

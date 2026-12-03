@@ -1,6 +1,6 @@
 import { MOD_CHORD, Registry, type Disposer } from '@seti/shared'
 import { useSyncExternalStore } from 'react'
-import { CHORDS, chordLabel, sectionChord, useChords, type Chord } from '@/components/shortcuts/chords'
+import { CHORDS, chordLabel, matchesChord, sectionChord, useChords, type Chord } from '@/components/shortcuts/chords'
 
 const KEYS: Readonly<Record<string, { code: string; key: string }>> = {
   Left: { code: 'ArrowLeft', key: 'Left' },
@@ -31,6 +31,8 @@ export interface ModChordEntry {
   chord: Chord
   /** Whose it is, for the line that says a chord is taken. */
   owner: string
+  /** Taken from inside a terminal too, as for a command in a terminal's bar. */
+  terminal?: boolean
   run: () => void
 }
 
@@ -73,6 +75,10 @@ export function registerModChord(entry: ModChordEntry): Disposer {
   }
   return modChords.register(entry)
 }
+
+/** Whether a key typed in a terminal is a terminal bar command's chord, which the shell skips. */
+export const terminalTakesChord = (e: Parameters<typeof matchesChord>[0]): boolean =>
+  modChords.list().some((entry) => entry.terminal === true && matchesChord(e, entry.chord))
 
 /** Runs each running mod's chords while the app runs. */
 export function useModChordKeys(): void {

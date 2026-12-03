@@ -1,4 +1,4 @@
-import { secretName } from './runbook-parse.js'
+import { secretName } from './runbook-blanks.js'
 import type { Use } from './runbook-rank.js'
 
 const USES = 'seti.runbook.uses'

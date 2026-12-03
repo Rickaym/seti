@@ -1,47 +1,5 @@
 import { cleanCommand, tagsOf, type RunbookDraft } from './runbook-entries.js'
 
-const NAME = String.raw`[A-Za-z][\w.-]{0,39}`
-const PLACEHOLDER = new RegExp(String.raw`<(${NAME})>|\{\{\s*(${NAME})\s*\}\}`, 'g')
-
-/** Go template words, so `{{end}}` in `-o go-template=...` stays part of the command. */
-const TEMPLATE_WORDS = new Set([
-  'end',
-  'else',
-  'range',
-  'if',
-  'with',
-  'define',
-  'template',
-  'block',
-  'break',
-  'continue',
-])
-
-const nameOf = (angle: string | undefined, braces: string | undefined): string | null => {
-  if (angle !== undefined) {
-    return angle
-  }
-  return braces === undefined || TEMPLATE_WORDS.has(braces) ? null : braces
-}
-
-/** The blanks in a command, `<name>` or `{{name}}`, each name once, in the order they appear. */
-export function placeholders(command: string): string[] {
-  const names = [...command.matchAll(PLACEHOLDER)].map((match) => nameOf(match[1], match[2]))
-  return [...new Set(names.filter((name): name is string => name !== null))]
-}
-
-/** The command with each blank that has a value filled in; a blank without one stays. */
-export function fillPlaceholders(command: string, values: Readonly<Record<string, string>>): string {
-  return command.replace(PLACEHOLDER, (whole, angle?: string, braces?: string) => {
-    const name = nameOf(angle, braces)
-    const value = name === null ? undefined : values[name]
-    return value === undefined || value === '' ? whole : value
-  })
-}
-
-/** Names whose value is likely a secret, so this device does not remember what was typed. */
-export const secretName = (name: string): boolean => /token|pass|secret|key|cred|auth/i.test(name)
-
 /** Programs a pad line may start with to count as a command. */
 const PROGRAMS = new Set(
   (

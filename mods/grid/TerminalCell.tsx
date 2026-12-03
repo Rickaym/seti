@@ -1,5 +1,5 @@
 import type { TerminalRef } from '@seti/mod-api'
-import { EllipsisVertical, GripVertical, Maximize2, Move, Pencil, RotateCcw, Terminal, X } from 'lucide-react'
+import { EllipsisVertical, GripVertical, Maximize2, Move, Pencil, RotateCcw, Search, Terminal, X } from 'lucide-react'
 import { memo, useState } from 'react'
 import { gridStore } from './grid-store'
 import {
@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Hint,
+  TerminalActions,
   TerminalName,
   TerminalView,
 } from './parts'
@@ -44,11 +45,12 @@ function whereText(where: Where | null): string | undefined {
 interface TileMenuProps {
   id: string
   locked: boolean
+  onFind: () => void
   onRename: () => void
   onArrange: () => void
 }
 
-function TileMenu({ id, locked, onRename, onArrange }: TileMenuProps) {
+function TileMenu({ id, locked, onFind, onRename, onArrange }: TileMenuProps) {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
@@ -57,6 +59,10 @@ function TileMenu({ id, locked, onRename, onArrange }: TileMenuProps) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onFind}>
+          <Search />
+          Find
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={onRename}>
           <Pencil />
           Rename
@@ -101,6 +107,7 @@ export const TerminalCell = memo(function TerminalCellView({
 }: TerminalCellProps) {
   const [editing, setEditing] = useState(false)
   const [run, setRun] = useState(0)
+  const [finds, setFinds] = useState(0)
   const [where, setWhere] = useState<Where | null>(null)
   const [focusOnStart] = useState(focused)
   const restart = async () => {
@@ -167,6 +174,7 @@ export const TerminalCell = memo(function TerminalCellView({
             {terminal.name}
           </h2>
         )}
+        <TerminalActions terminal={terminal.id} compact />
         <Hint text="Restart with a new shell">
           <Button variant="ghost" size="icon-xs" aria-label="Restart terminal" onClick={() => void restart()}>
             <RotateCcw />
@@ -175,6 +183,9 @@ export const TerminalCell = memo(function TerminalCellView({
         <TileMenu
           id={id}
           locked={locked}
+          onFind={() => {
+            setFinds((n) => n + 1)
+          }}
           onRename={() => {
             setEditing(true)
           }}
@@ -204,6 +215,7 @@ export const TerminalCell = memo(function TerminalCellView({
           takeFocus={focusOnStart}
           primary
           onReady={setWhere}
+          findRequest={finds}
         />
       </div>
       {arranging && (

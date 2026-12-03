@@ -465,7 +465,9 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.30.0, which adds the `terminalBar` command place, `api.terminals.target`
+This Seti offers mod API 1.31.0, which adds `api.terminals.Actions` (a terminal's `terminalBar`
+icons, for a layout's own terminal panel) and lets a `terminalBar` command's chord work from inside
+a terminal; 1.30.0 added the `terminalBar` command place, `api.terminals.target`
 and `api.terminals.paste`, and `api.scanCredentials` in the server half; 1.29.0 drops the token
 sender 1.28.0 added (`signature.scheme:
 token`, `deliveryField`, `steps` and `secretLabel` on a webhook source); 1.27.0 drops the panel
@@ -579,7 +581,8 @@ A command is an action with typed arguments, declared once in the manifest and o
 `for` says: `palette` (and any slash command whose `command` names it), `agentHeader` (an icon in
 the desktop agent header, run on that agent), `agentMenu` (a row in an agent's More actions menu on
 a phone and in a layout's panel, run on that agent), `terminalBar` (an icon in the bar of a terminal
-shown alone, on a phone too, for bundled mods only; clicking it makes that terminal the paste target
+shown alone, on a phone too, and in the header of a layout's terminal panel that draws
+`api.terminals.Actions`, for bundled mods only; clicking it makes that terminal the paste target
 and focuses it before the command runs), `ea` (the EA's `run_mod_action`, listed in its
 prompt while the mod is on) and `agents` (the seti tool `mod_<mod>_<command>`). The server half
 answers it:
@@ -612,7 +615,9 @@ reach the agent's runtime.
 A bundled mod's command may carry a `chord` such as `"Alt+G"`: Alt or Ctrl (Cmd on Apple), maybe
 Shift, then a letter, digit, arrow or bracket. Seti binds it while the mod runs and shows it in the
 palette and the shortcut guide. A chord Seti or another running mod already binds stops the mod
-with "Alt+G is taken by <owner>". Keys a view binds only while it shows go through
+with "Alt+G is taken by <owner>". The chord of a `terminalBar` command also works with focus in a
+terminal, whose shell never gets it. Alt chords skip text fields on Apple, where Option types
+characters, so a command meant to work from a terminal or field takes a Ctrl chord. Keys a view binds only while it shows go through
 `api.keys.useChords`, with a `shortcuts` entry (`keys`, `title`, `group: anywhere | agents`) that
 puts their row in the guide.
 
@@ -742,8 +747,8 @@ show, unless it runs inside the user's own click or key press (`gesture`), names
 (`closed`), and, for several lines, finds bracketed paste on so the shell runs nothing as it lands
 (`lines`). A timer, a stream event, an agent or the EA therefore never types into a shell; only
 the user does, and the runbook in `mods/text-pad/` copies the text when a paste is refused. `api.agents` and
-`api.terminals` give a layout Seti's agent view, frame, Files dock, list pieces and terminal
-views; `api.panels.markers` mark its panels for the focus API. A layout's
+`api.terminals` give a layout Seti's agent view, frame, Files dock, list pieces, terminal
+views and the `terminalBar` icons for a terminal panel's header (`Actions`); `api.panels.markers` mark its panels for the focus API. A layout's
 `hidesList` hides the agents list while it shows. The server half's
 `api.workspaces.grids` keeps a layout per workspace with the bundled-only `workspaces.layout`
 capability, and a route's `request.caller` says whether the user, the EA or an agent sent it.

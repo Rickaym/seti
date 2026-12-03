@@ -111,3 +111,8 @@ export function TerminalName(props: ComponentProps<Terminals['Name']>) {
   const Part = seti().terminals.Name
   return <Part {...props} />
 }
+
+export function TerminalActions(props: ComponentProps<Terminals['Actions']>) {
+  const Part = seti().terminals.Actions
+  return <Part {...props} />
+}

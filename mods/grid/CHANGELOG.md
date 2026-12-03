@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+A terminal panel's header carries the icons mods put in a terminal's bar, such as Runbook, and its
+More menu has Find, as a terminal shown alone does. Needs mod API 1.31.
+
 ## 1.2.3
 
 An agent opened from the palette onto a screen below scrolls into view even when its panel

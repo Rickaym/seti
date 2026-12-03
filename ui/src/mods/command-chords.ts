@@ -28,7 +28,10 @@ function runByChord(manifest: ModManifest, command: ModCommand): void {
   void runModCommand(manifest, command, args, { agent })
 }
 
-/** Binds the chords the manifest gives its commands; one Seti or another mod binds stops it. */
+/**
+ * Binds the chords the manifest gives its commands; one Seti or another mod binds stops it. A
+ * terminal bar command's chord works from inside a terminal too.
+ */
 export function registerCommandChords(manifest: ModManifest, track: (dispose: Disposer) => Disposer): void {
   for (const command of manifest.contributes.commands) {
     if (command.chord !== undefined) {
@@ -37,6 +40,7 @@ export function registerCommandChords(manifest: ModManifest, track: (dispose: Di
           key: modScoped(manifest.id, command.id),
           chord: parseModChord(command.chord),
           owner: manifest.name,
+          terminal: command.for.includes('terminalBar'),
           run: () => {
             runByChord(manifest, command)
           },

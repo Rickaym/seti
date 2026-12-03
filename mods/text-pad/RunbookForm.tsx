@@ -1,6 +1,7 @@
 import type { ModKit } from '@seti/mod-api'
 import { ArrowLeft, KeyRound, ListPlus, Save } from 'lucide-react'
 import { useState } from 'react'
+import { CommandField } from './RunbookMarks.js'
 import type { RunbookScan } from './runbook-client.js'
 import { tagsOf, type RunbookDraft, type RunbookEntry } from './runbook-entries.js'
 import { useFocusOnShow } from './runbook-focus.js'
@@ -29,7 +30,7 @@ export function RunbookForm({ kit, entry, scan, onBack, onSave }: FormProps) {
   const [eachLine, setEachLine] = useState(false)
   const [warning, setWarning] = useState<Warning>(null)
   const [busy, setBusy] = useState(false)
-  const field = useFocusOnShow<HTMLTextAreaElement>()
+  const field = useFocusOnShow<HTMLDivElement>()
   const several = entry === null && lineCount(command) > 1
   const split = several && eachLine
 
@@ -65,13 +66,13 @@ export function RunbookForm({ kit, entry, scan, onBack, onSave }: FormProps) {
         void save(false)
       }}
     >
-      <kit.PlainTextarea
+      <CommandField
+        kit={kit}
         aria-label="Command"
-        ref={field}
+        boxRef={field}
         placeholder={'oc get pods -n <namespace>\n\nUse <name> or {{name}} for a part you fill in each time.'}
         spellCheck={false}
         rows={5}
-        className="min-h-24 font-mono text-xs"
         value={command}
         onChange={(e) => {
           setCommand(e.target.value)
