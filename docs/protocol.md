@@ -262,8 +262,8 @@ between two steps; an interrupt; a hook at subagent start.
   reads.
 - RT-18: An agent whose model has a declared window (RT-17) MUST start within it. Seti's own
   part of its request (its instructions and seti tools) MUST stay under 15% of the window: past
-  that, the agent gets only the seti tools for its status, files, questions and change requests
-  (`set_status`, `set_working_directory`, `send_file`, `ask_question`, `ask_secret`,
+  that, the agent gets only the seti tools for itself, its files, questions and change requests
+  (`get_task`, `set_status`, `set_working_directory`, `send_file`, `ask_question`, `ask_secret`,
   `request_change`, as far as its Seti control allows) with a line naming them, then Seti's
   sections are dropped in this order until it fits: the knowledge index; imported context and
   mods' context; the built-in Seti guide (the user's own packs stay); the note on servers that

@@ -48,7 +48,15 @@ describe('an agent on a custom model with a 64k window', () => {
   it("gets Seti's lean tools, which keep its status, files, questions and requests", async () => {
     const names = await setiToolNames(await agentOn(`custom:${NAME}`))
     expect(new Set(names)).toEqual(
-      new Set(['ask_question', 'ask_secret', 'request_change', 'send_file', 'set_status', 'set_working_directory']),
+      new Set([
+        'ask_question',
+        'ask_secret',
+        'get_task',
+        'request_change',
+        'send_file',
+        'set_status',
+        'set_working_directory',
+      ]),
     )
   })
 
