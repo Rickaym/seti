@@ -6,7 +6,7 @@ const FOLLOW = sql`id::int AS id, task_id, service, space, container AS channel,
   last_sent_at, last_activity_at, replies, stopped_at, stop_reason, created_at, lifetime, every`
 
 /** The instants before which a follow of one lifetime has gone quiet or grown too old. */
-export interface LifetimeCutoffs {
+interface LifetimeCutoffs {
   lifetime: string
   quietBefore: string
   startedBefore: string

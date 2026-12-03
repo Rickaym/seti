@@ -11,7 +11,7 @@ const GMAIL_ID = /^[0-9a-f]{16}$/i
 const GMAIL_LINK = /^https:\/\/mail\.google\.com\/mail\/[^#]*#[^/]+(?:\/[^/]+)*\/([0-9a-f]{16})$/i
 
 /** What the user can paste, as a refusal names it. */
-export const PLACE_WORDS =
+const PLACE_WORDS =
   'a Slack channel or message link, #channel, a WhatsApp number or chat id, or a Gmail thread id or link'
 
 /** The current instant as a Slack ts, so only messages after it reach a new follow. */

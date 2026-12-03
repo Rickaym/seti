@@ -14,7 +14,8 @@ const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR_MS).toISO
 export async function seedFollower(title: string, channel: string): Promise<string> {
   const id = await seedThreadAgent(title, channel)
   const db = openSeedDb()
-  await db.run(`UPDATE thread_follow SET last_activity_at = ? WHERE task_id = ?`, hoursAgo(2.5), id)
+  const active = hoursAgo(2.5)
+  await db.run(`UPDATE thread_follow SET last_activity_at = ?, created_at = ? WHERE task_id = ?`, active, active, id)
   await db.run(
     `INSERT INTO thread_follow (task_id, service, space, container, thread, since, url, last_sent_at,
        last_activity_at, created_at) VALUES (?, 'slack', 'acme', 'C0E2EENDED1', '1700000000.000100',

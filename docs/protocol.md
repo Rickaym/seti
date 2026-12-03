@@ -1592,11 +1592,13 @@ interrupted only for that.
   stopped or `thread_rate` replies of it were sent within the hour (`rate`). A bot's reply is held
   for the user's next message (UPD-4). An archived agent gets nothing and the thread stops. Once
   routed, the reply's text is forgotten; the audit keeps ids, author, size and outcome.
-- THR-5: Following ends `thread_quiet` after the last message in the thread (the agent's own
-  send or a reply), or `thread_age` after it started, whichever comes first; Seti records it as
-  expired, not as stopped by anyone. A later send there starts a new follow with a new start. Each
-  listed follow shows when it ends, relative with the full time beside it, and leaves the list
-  once it has ended.
+- THR-5: A follow lasts by its lifetime. Day, the default, ends `thread_quiet` after the last
+  message in the thread (the agent's own send or a reply) or `thread_age` after it started,
+  whichever comes first; Week ends `thread_quiet_week` after the last message or `thread_age_week`
+  after it started; Kept never ends on its own. Seti records an ended follow as expired, not as
+  stopped by anyone. A later send there starts a new follow with a new start and the agent's
+  default lifetime (THR-13). Each listed follow shows when it ends, relative with the full time
+  beside it, or kept, and leaves the list once it has ended.
 - THR-6: Only the user turns `thread_replies` and `thread_dms` on or off; both start off. Turning
   `thread_replies` on turns `thread_dms` on too unless the same change says otherwise.
 - THR-7: The user, the EA after the user's yes, or the agent itself MAY stop an agent following a
@@ -1627,14 +1629,32 @@ interrupted only for that.
   follow that thread (THR-1's recording, cap and expiry). While Mail replies is on, Seti reads the
   followed Gmail threads of agents that are not archived every `mail_read`, the least recently
   read first, by calling that server's `get_thread` with the host's Gmail sign-in; it reads no
-  other mail. A message newer than the follow's start that the user's account did not write (no
-  `SENT` or `DRAFT` label) and that no agent sent is queued once for that agent, with its sender,
-  and only its own words: quoted earlier mail is left out. Out-of-office answers, bounces and other
+  other mail. A message newer than the follow's start and under `thread_age` old that the user's
+  account did not write (no `SENT` or `DRAFT` label) and that no agent sent is queued once for that
+  agent, with its sender, and only its own words: quoted earlier mail is left out. Out-of-office answers, bounces and other
   mail marked automatic (`Auto-Submitted`, `Precedence` bulk or auto_reply, a mailer-daemon,
   postmaster or no-reply sender) are held as a bot's reply is. Queued text is redacted and routed as
   THR-4. Without a usable Gmail sign-in Seti reads nothing and says so on the switch.
 - THR-12: Mail replies starts off and only the user turns it on or off, on the Channels page; each
   change is audited. The EA and agents cannot change it.
+- THR-13: Each agent has a default lifetime for the follows its own sends start, Day until the user
+  sets Week or Kept under Own follows in the agent's Threads setting; follows it has keep theirs.
+  Each listed follow has a menu that changes its lifetime, and a change starts the follow anew from
+  then. The user can also have the agent follow a place it never wrote in, Kept unless chosen
+  otherwise: a Slack channel (its link, its id, or a #name Seti knows), a Slack thread (a message
+  link, by the link's `thread_ts` when it has one), a WhatsApp chat or group (a number or chat id)
+  or a Gmail thread (its id, or a link that holds it). All mail, a Gmail label or a search cannot
+  be followed. A followed channel or chat takes every new message there after the follow started,
+  threaded or not, while the webhook's switch for that kind of chat is on (`thread_replies` for
+  channels and groups, `thread_dms` for direct chats), routed, rate-limited and held as THR-4; an
+  added thread takes its replies after the follow started; a Gmail thread is read as THR-11. Each
+  listed follow says, without styling it as an error, which switch it waits for while no message
+  can reach it.
+- THR-14: Only the user, or the EA after the user's yes, adds a follow or changes a follow's or an
+  agent's lifetime; the server refuses agents. Each change is audited as `task.thread_followed`
+  with the lifetime. Kept follows count towards `thread_cap`: adding or keeping one past the cap of
+  kept follows is refused, and an agent over the cap loses its least recently active follows that
+  are not kept first. A dream tidies only channel subscriptions, never a follow.
 
 ## 11. Pull requests
 
@@ -2632,7 +2652,7 @@ others.
 | Poller fetch | 20 requests a run, 5 redirects, 4 MB each, 12 MB a run. `poller_backoff` 6 h. `fail_streak` 5 (reminders 3).                                                                                                                                                                                                                                                                                                                    |
 | Reminders    | `reminder_limits`: interval 1 min to 7 days; 5 s; 256 MB; message 2000; state 16 KB. `cron_catchup` 1 h.                                                                                                                                                                                                                                                                                                                        |
 | PRs          | Create request 50 links. `pr_poll` 60 s. `pr_skew` 5 s. `subagent_wait` 30 min.                                                                                                                                                                                                                                                                                                                                                 |
-| Threads      | `thread_cap` 50. `dm_window` 24 h. `reply_settle` 10 s. `thread_rate` 10 an hour. `thread_quiet` 24 h. `thread_age` 7 days. `slack_name_stale` 30 days. `mail_read` 5 min, 20 threads a read.                                                                                                                                                                                                                                   |
+| Threads      | `thread_cap` 50. `dm_window` 24 h. `reply_settle` 10 s. `thread_rate` 10 an hour. `thread_quiet` 24 h. `thread_age` 7 days. `thread_quiet_week` 7 days. `thread_age_week` 30 days. `slack_name_stale` 30 days. `mail_read` 5 min, 20 threads a read.                                                                                                                                                                            |
 | Chat         | Message 4000. Active agent: running, session open, or updated within 12 h. `chat_burst` 12 in 15 min. `chat_loop` 6 in 15 min.                                                                                                                                                                                                                                                                                                  |
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.     |

@@ -18,7 +18,7 @@ import { gmailLogin } from './gmail-client.js'
 import { placeOf } from './place.js'
 
 /** What only the user, or the EA on the user's word, changes, as refusals name it. */
-export const KEEP_WORDS = 'add follows or change how long they last'
+const KEEP_WORDS = 'add follows or change how long they last'
 
 const LIFETIME_WORDS: Readonly<Record<FollowLifetime, string>> = {
   day: 'a day after its last message, a week at most',
