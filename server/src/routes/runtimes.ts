@@ -1,10 +1,17 @@
-import { codexSettingsInput, geminiSettingsInput, modelEndpointInput, type RuntimesStatus } from '@seti/shared'
+import {
+  codexSettingsInput,
+  geminiSettingsInput,
+  modelEndpointEdit,
+  modelEndpointInput,
+  type RuntimesStatus,
+} from '@seti/shared'
 import { Hono } from 'hono'
 import { claudeStatus } from '../claude-status.js'
 import { codexStatus, retryCodex, updateCodexSettings } from '../codex-status.js'
 import { eaReadOnly } from '../ea-guard.js'
 import { geminiStatus, retryGemini, updateGeminiSettings } from '../gemini-status.js'
 import { ok, validJson } from '../http.js'
+import { editEndpoint } from '../model-endpoint-edit.js'
 import { addEndpoint, listEndpoints, removeEndpoint } from '../model-endpoints.js'
 import { runtimeOffers, runtimeProof, unprovenRuntimes } from '../runtime-offers.js'
 import { runtimeCapabilities } from '../runtimes/capabilities.js'
@@ -32,6 +39,9 @@ export const runtimeRoutes = new Hono()
   .put('/gemini', validJson(geminiSettingsInput), async (c) => ok(c, await updateGeminiSettings(c.req.valid('json'))))
   .post('/gemini/retry', async (c) => ok(c, await retryGemini()))
   .post('/endpoints', validJson(modelEndpointInput), async (c) => ok(c, await addEndpoint(c.req.valid('json'))))
+  .put('/endpoints/:name', validJson(modelEndpointEdit), async (c) =>
+    ok(c, await editEndpoint(c.req.param('name'), c.req.valid('json'))),
+  )
   .delete('/endpoints/:name', async (c) => {
     await removeEndpoint(c.req.param('name'))
     return ok(c, { removed: true })
