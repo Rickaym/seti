@@ -9,6 +9,7 @@ type FailureKind =
   | 'network'
   | 'sandbox'
   | 'placeholder'
+  | 'context'
   | 'crash'
   | 'step_limit'
   | 'cost_limit'
@@ -31,6 +32,10 @@ interface Rule {
 
 const UNREACHABLE = /ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ECONNRESET|EAI_AGAIN|fetch failed|socket hang up/i
 
+/** What a provider or server says when a request is longer than the model's window. */
+const CONTEXT_LENGTH =
+  /maximum context length|context[_ ]length[_ ]exceeded|context window|prompt is too long|input is too long|too many (input )?tokens/i
+
 /** First match wins, so a rate limit that ended the process reads as a rate limit. */
 const RULES: readonly Rule[] = [
   {
@@ -38,6 +43,12 @@ const RULES: readonly Rule[] = [
     test: /Seti sandbox proxy: (refused a (request|body)|.* takes connection values in request bodies)/i,
     title: 'Seti held back a connection placeholder.',
     hint: 'Seti sent nothing. Retry once the agent sends the connection only to its own hosts.',
+  },
+  {
+    kind: 'context',
+    test: CONTEXT_LENGTH,
+    title: "The request is larger than the model's context window.",
+    hint: 'Turn off MCP servers this agent does not need, shorten your instructions, or use a larger model.',
   },
   {
     kind: 'rate_limit',
@@ -100,6 +111,16 @@ export const INTERRUPTED: Failure = {
   hint: 'Retry the turn to pick up where it stopped.',
 }
 
+const LIMIT = /(?:maximum context length is|context window of|limit of) (\d[\d,]*) tokens/i
+
+/** The window the error names, as people read it: "This model takes 65,536 tokens at most." */
+function contextTitle(raw: string): string | null {
+  const limit = LIMIT.exec(raw)?.[1]
+  return limit === undefined
+    ? null
+    : `The request is larger than this model's window of ${Number(limit.replaceAll(',', '')).toLocaleString('en')} tokens.`
+}
+
 const START_HINT = 'Retry the turn or restart the session once the cause is fixed.'
 
 /**
@@ -112,6 +133,9 @@ export function classifyFailure(raw: string): Failure {
     return limit
   }
   const rule = RULES.find(({ test }) => test.test(raw))
+  if (rule?.kind === 'context') {
+    return { kind: rule.kind, title: contextTitle(raw) ?? rule.title, hint: rule.hint }
+  }
   const start = startFailureReason(raw)
   if (start !== null) {
     return { kind: rule?.kind ?? 'unknown', title: start, hint: rule?.hint ?? START_HINT }

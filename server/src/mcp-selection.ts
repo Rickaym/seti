@@ -3,6 +3,8 @@ import {
   DEFAULT_PROFILE_ID,
   fromMcpChoices,
   mcpEnabled,
+  smallWindow,
+  windowTokens,
   type AuditActor,
   type McpChoices,
   type McpSelectionEntry,
@@ -14,7 +16,6 @@ import {
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { capabilityCache } from './capabilities.js'
-import { smallWindow, windowTokens } from './context-budget.js'
 import { tasks } from './db.js'
 import { refuseAgent } from './ea-guard.js'
 import { isBorrowed, localServers, ownProjects, readHostConfig, tilde } from './mcp-borrowed.js'

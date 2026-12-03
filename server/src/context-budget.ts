@@ -6,20 +6,11 @@ const CHARS_PER_TOKEN = 4
 /** A text's size in tokens, estimated from its length. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN)
 
-/** A model's window in tokens, from the thousands the user gave. */
-export const windowTokens = (contextK: number): number => contextK * 1000
-
 /** The share of a declared window the runtime compacts at; the rest is room for output. */
 export const COMPACT_SHARE = 0.8
 
 /** The most of a declared window Seti's own instructions and tools may take. */
 export const SETI_SHARE = 0.15
-
-/** Below this declared window, the MCP servers on by default start off for the agent. */
-export const SMALL_WINDOW = 128_000
-
-/** Whether a declared window is too small for the servers on by default. */
-export const smallWindow = (window: number | null): boolean => window !== null && window < SMALL_WINDOW
 
 /**
  * One section of Seti's instructions: its full text, and on a tight budget what it becomes
@@ -33,7 +24,7 @@ export interface Section {
 }
 
 /** Seti's tools at the agent's level, and the lean set that keeps asks, requests and files. */
-export interface ToolSizes {
+interface ToolSizes {
   full: number
   lean: number
 }
@@ -74,7 +65,7 @@ export function fitSeti(window: number, tools: ToolSizes, sections: readonly Sec
 }
 
 /** The tokens the user's own parts may take: what is left under the compaction limit. */
-export const userRoom = (window: number, others: number): number => Math.floor(window * COMPACT_SHARE) - others
+const userRoom = (window: number, others: number): number => Math.floor(window * COMPACT_SHARE) - others
 
 /** The parts largest first. */
 export const largestFirst = (parts: readonly ContextPart[]): ContextPart[] =>

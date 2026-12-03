@@ -10,6 +10,7 @@ import { useAccount } from '@/hooks/useAccount'
 import { useMinute } from '@/hooks/useMinute'
 import { classifyFailure, INTERRUPTED, rateLimitResetAt, type Failure } from '@/lib/failure'
 import { toast } from '@/lib/toast'
+import { ContextParts } from '@/panels/tasks/ContextParts'
 import { retryTurn } from '@/panels/tasks/retry-turn'
 import { useRestartAction } from '@/panels/tasks/useSessionRestart'
 
@@ -59,7 +60,15 @@ function useResetLabel(failure: Failure): string | null {
   return `Resets ${resetClock(when, when.getTime() - now)}.`
 }
 
-function Notice({ failure, raw, children }: { failure: Failure; raw: string | null; children: ReactNode }) {
+interface NoticeProps {
+  failure: Failure
+  raw: string | null
+  /** More on the cause, under its hint. */
+  detail?: ReactNode
+  children: ReactNode
+}
+
+function Notice({ failure, raw, detail, children }: NoticeProps) {
   const reset = useResetLabel(failure)
   return (
     <section
@@ -75,6 +84,7 @@ function Notice({ failure, raw, children }: { failure: Failure; raw: string | nu
             {reset !== null && <span className="ml-1.5 font-normal tabular-nums">{reset}</span>}
           </p>
           {failure.hint !== null && <p className="text-muted-foreground">{failure.hint}</p>}
+          {detail}
           {raw !== null && <RawText raw={raw} />}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             {children}
@@ -133,7 +143,7 @@ export function TaskFailure({
   ])
 
   return (
-    <Notice failure={failure} raw={raw}>
+    <Notice failure={failure} raw={raw} detail={failure.kind === 'context' ? <ContextParts taskId={task.id} /> : null}>
       <Button size="xs" variant="outline" disabled={retrying} onClick={() => void retry()}>
         <RotateCcw />
         Retry turn

@@ -1,5 +1,6 @@
+import { smallWindow } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { fitSeti, roomNote, smallWindow, type Section } from './context-budget.js'
+import { fitSeti, roomNote, type Section } from './context-budget.js'
 
 const WINDOW = 64_000
 const words = (tokens: number) => 'abcd'.repeat(tokens)

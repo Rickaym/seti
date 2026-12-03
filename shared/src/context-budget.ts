@@ -1,5 +1,5 @@
 /** Who decides a part of an agent's request: Seti, the agent's runtime, or the user. */
-export type ContextOwner = 'seti' | 'runtime' | 'user'
+type ContextOwner = 'seti' | 'runtime' | 'user'
 
 /** One part of the request an agent's model gets before its first word, in estimated tokens. */
 export interface ContextPart {
@@ -23,3 +23,12 @@ export interface ContextBudget {
 /** A token count as people read it: 41k, or 800 under a thousand. */
 export const tokensText = (tokens: number): string =>
   tokens < 1000 ? String(Math.round(tokens)) : `${String(Math.round(tokens / 1000))}k`
+
+/** A model's window in tokens, from the thousands the user gave. */
+export const windowTokens = (contextK: number): number => contextK * 1000
+
+/** Below this declared window, the MCP servers on by default start off for the agent. */
+const SMALL_WINDOW = 128_000
+
+/** Whether a declared window is too small for the MCP servers on by default. */
+export const smallWindow = (window: number | null): boolean => window !== null && window < SMALL_WINDOW

@@ -32,6 +32,20 @@ describe('classifyFailure', () => {
     expect(classifyFailure('').title).toBe('The turn failed.')
   })
 
+  it("names the model's window when a request is larger than it, from any provider", () => {
+    const vllm =
+      '{"error":{"message":"This model\'s maximum context length is 65536 tokens. However, your prompt contains at least 65537 input tokens, which exceeds this limit even without any output tokens. Please reduce the length of the input prompt. (parameter=input_tokens, value=65537)","type":"BadRequestError","param":"input_tokens","code":400}}'
+    expect(classifyFailure(vllm)).toEqual({
+      kind: 'context',
+      title: "The request is larger than this model's window of 65,536 tokens.",
+      hint: 'Turn off MCP servers this agent does not need, shorten your instructions, or use a larger model.',
+    })
+    expect(classifyFailure('{"error":{"code":"context_length_exceeded"}}').title).toBe(
+      "The request is larger than the model's context window.",
+    )
+    expect(classifyFailure('API Error: 400 prompt is too long: 210000 tokens > 200000 maximum').kind).toBe('context')
+  })
+
   it('names a session that could not start by its cause, on one short line', () => {
     expect(classifyFailure("Couldn't start: bwrap: Operation not permitted\nat spawn")).toEqual({
       kind: 'sandbox',

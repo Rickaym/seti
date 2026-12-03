@@ -1,6 +1,6 @@
-import { PROVIDERS, SHARED_TOOL_SERVER, type CompactRule } from '@seti/shared'
+import { PROVIDERS, SHARED_TOOL_SERVER, windowTokens, type CompactRule } from '@seti/shared'
 import type { CodexToolServer } from '../../codex-tool-servers.js'
-import { COMPACT_SHARE, windowTokens } from '../../context-budget.js'
+import { COMPACT_SHARE } from '../../context-budget.js'
 import type { Launcher } from '../../launcher.js'
 import { MODEL_KEY_ENV } from '../../sandbox-codex.js'
 import type { SessionSpec } from '../../session-spec.js'
