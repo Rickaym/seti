@@ -168,7 +168,14 @@ async function main(): Promise<void> {
   const features: ProofFeature[] = pick(PROOF_FEATURES, values.feature, 'feature')
   const budget = new Budget(values.budget === undefined ? DEFAULT_BUDGET_USD : Number(values.budget))
   const keys = keySources(values)
-  const instance = await startInstance({ root: values.root, keep: values.keep, port: Number(values.port ?? 0), keys })
+  const ownClaude = values['endpoint-env-file'] !== undefined
+  const instance = await startInstance({
+    root: values.root,
+    keep: values.keep,
+    port: Number(values.port ?? 0),
+    keys,
+    ownClaude,
+  })
   const echo = testConnection()
   const rows: ProofRow[] = []
   const interrupted = () => {
