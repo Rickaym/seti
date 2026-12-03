@@ -19,11 +19,12 @@ interface Field {
 }
 
 /**
- * What a server's question asks for: a plain yes or no (with the one boolean field it sets, if
- * any), a link to open, fields to fill, a secret Seti refuses, or a form Seti cannot show.
+ * What a server's question asks for: a plain yes or no (with the one field it sets, if any, and
+ * the value that says yes), a link to open, fields to fill, a secret Seti refuses, or a form Seti
+ * cannot show.
  */
 export type ElicitForm =
-  | { kind: 'confirm'; field: string | null }
+  | { kind: 'confirm'; field: string | null; yes: ElicitValue }
   | { kind: 'url' }
   | { kind: 'fields'; fields: Field[] }
   | { kind: 'secret' }
@@ -67,6 +68,23 @@ function choicesOf(spec: Record<string, unknown>): string[] | null {
   return strings(alternatives.map((each: unknown) => (isRecord(each) ? each.const : undefined)))
 }
 
+const ALLOW_ONCE = /^allow[\s_-]*once$/i
+
+/** The choice of a one-choice approval that allows this call only, as in "Allow once". */
+function allowOnceOf(spec: unknown): string | null {
+  if (!isRecord(spec) || spec.type === 'array') {
+    return null
+  }
+  const choices = choicesOf(spec) ?? []
+  const names = strings(spec.enumNames) ?? []
+  const titled = [spec.oneOf, spec.anyOf].find((each) => Array.isArray(each))
+  const titles = Array.isArray(titled) ? titled.map((each: unknown) => (isRecord(each) ? textOf(each.title) : '')) : []
+  const once = choices.filter(
+    (choice, index) => ALLOW_ONCE.test(choice) || ALLOW_ONCE.test(names[index] ?? titles[index] ?? ''),
+  )
+  return once.length === 1 ? (once[0] ?? null) : null
+}
+
 function fieldOf(key: string, spec: unknown): Field | null {
   if (!isRecord(spec)) {
     return null
@@ -100,8 +118,15 @@ export function elicitForm(ask: McpElicitationAsk): ElicitForm {
     return { kind: 'secret' }
   }
   const [only] = entries
-  if (entries.length === 0 || (entries.length === 1 && isRecord(only?.[1]) && only[1].type === 'boolean')) {
-    return { kind: 'confirm', field: only?.[0] ?? null }
+  if (only === undefined) {
+    return { kind: 'confirm', field: null, yes: true }
+  }
+  const once = entries.length === 1 ? allowOnceOf(only[1]) : null
+  if (once !== null) {
+    return { kind: 'confirm', field: only[0], yes: once }
+  }
+  if (entries.length === 1 && isRecord(only[1]) && only[1].type === 'boolean') {
+    return { kind: 'confirm', field: only[0], yes: true }
   }
   const fields = entries.map(([key, spec]) => fieldOf(key, spec))
   if (fields.length > FIELDS_MAX || fields.includes(null)) {
@@ -179,7 +204,7 @@ export function contentOf(form: ElicitForm, group: readonly Question[]): Record<
     if (group[0]?.answer?.selected.includes('Yes') !== true) {
       return null
     }
-    return form.kind === 'confirm' && form.field !== null ? { [form.field]: true } : {}
+    return form.kind === 'confirm' && form.field !== null ? { [form.field]: form.yes } : {}
   }
   const content: Record<string, ElicitValue> = {}
   for (const [index, field] of form.fields.entries()) {

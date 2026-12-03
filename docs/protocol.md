@@ -1146,11 +1146,14 @@ interrupted only for that.
   Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
   and wanted it to read as an email.
 - PERM-27: A question an MCP server asks its client during one of the agent's calls (MCP
-  `elicitation/create`) MUST reach Seti on every runtime that lets a client answer it: Claude
-  Code through an `Elicitation` hook, Codex through `mcpServer/elicitation/request`, and the host
-  relay, where Seti is the client. A plain confirmation (no fields, or one boolean field) of the
-  one running call of that server that the user allowed in a request (or the EA allowed on the
-  user's own word) is accepted once on that Allow, and the audit records
+  `elicitation/create`, or an `input_required` result's input request) MUST reach Seti on every
+  runtime that lets a client answer it: Claude Code through the SDK's `onElicitation` answer (an
+  SDK `Elicitation` hook cannot answer, as Claude Code keeps only a hook's decline), Codex through
+  `mcpServer/elicitation/request`, and the host relay, where Seti is the client. A plain
+  confirmation (no fields, one boolean field, or one choice field with exactly one option that
+  reads "Allow once", which is the answer) of the one running call of that server that the user
+  allowed in a request (or the EA allowed on the user's own word) is accepted once on that Allow,
+  and the audit records
   `mcp.confirmation_answered` with the server, tool and call id, never the question. Every other
   question, a confirmation of a call an Allow rule ran included, becomes a question of the
   agent's (`server` set) that only the user answers: the server's words shown as plain text and
@@ -1162,7 +1165,8 @@ interrupted only for that.
   confirm, and the user declined."). A restart expires such questions, as the server's call ends
   with it.
   Why: Claude Code declines every server question that its SDK client does not answer, so Gmail
-  cancelled each send the user had just allowed.
+  cancelled each send the user had just allowed; Gmail asks for an approval choice, and a Yes on a
+  second card after the Allow was still declined, because the hook's answer never reached Gmail.
 - PERM-28: Gemini CLI's MCP client does not offer to answer server questions, so a server cannot
   ask one of a Gemini agent; a server that needs a confirmation works for a Gemini agent only
   when it runs on the host relay (PERM-27).

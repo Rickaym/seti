@@ -186,6 +186,7 @@ export interface RuntimeShapes {
   vendor: unknown
   realised: unknown
   decide: unknown
+  elicit: unknown
   hooks: unknown
   hostServers: unknown
   policy: unknown
@@ -228,6 +229,8 @@ export interface SessionHost<S extends RuntimeShapes> {
    * input where the runtime lets a reply change it, or denies it with a message.
    */
   readonly decide: S['decide']
+  /** Answers a question an MCP server asks during a call, where the runtime takes an answer. */
+  readonly elicit: S['elicit']
   /** The checks around tool calls, subagent starts and compaction. */
   readonly hooks: S['hooks']
   /** The tool servers that run in Seti's own process. */

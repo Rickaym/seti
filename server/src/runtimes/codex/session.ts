@@ -43,6 +43,7 @@ export interface CodexShapes {
   vendor: CodexVendor
   realised: CodexRealised
   decide: CodexDecide
+  elicit: null
   hooks: null
   hostServers: Record<string, StdioServer>
   policy: never

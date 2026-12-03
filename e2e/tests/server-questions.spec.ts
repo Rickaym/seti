@@ -23,5 +23,5 @@ test("an MCP server's confirmation shows as its own words, and the user's Yes go
   await card.getByRole('radio', { name: 'Yes' }).click()
   await expect(sentLine(page)).toHaveText('1 of 1 answered')
   await page.getByRole('button', { name: 'Submit all' }).click()
-  await expect.poll(async () => lastReply(request, sender.id)).toBe(elicitReply('accept'))
+  await expect.poll(async () => lastReply(request, sender.id)).toBe(elicitReply('accept', 'ALLOW_ONCE'))
 })

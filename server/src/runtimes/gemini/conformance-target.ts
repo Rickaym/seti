@@ -93,7 +93,7 @@ export const geminiTarget = (bench: GeminiBench): ConformanceTarget<AcpShapes, '
     parsesOutput: true,
   },
   gaps: GEMINI_GAPS,
-  host: (neutral) => ({ decide: decideWith(neutral), hooks: null, toolServers: {} }),
+  host: (neutral) => ({ decide: decideWith(neutral), elicit: null, hooks: null, toolServers: {} }),
   rig: (script) => geminiRig(bench, script),
   oneShotModel: bench.agentModel,
 })

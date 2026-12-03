@@ -27,6 +27,7 @@ export const scriptedTarget: ConformanceTarget<ScriptedShapes, 'scripted'> = {
       }
       return decision.input === undefined ? { allow: true } : { allow: true, args: decision.input }
     },
+    elicit: null,
     hooks: null,
     toolServers: {},
   }),

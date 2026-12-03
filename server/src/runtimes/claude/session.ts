@@ -4,6 +4,7 @@ import type {
   HookEvent,
   McpServerConfig,
   McpServerStatus,
+  OnElicitation,
   Options,
   PermissionMode,
   Query,
@@ -27,6 +28,7 @@ export interface ClaudeShapes {
   vendor: ClaudeVendor
   realised: Options
   decide: CanUseTool
+  elicit: OnElicitation
   hooks: Partial<Record<HookEvent, HookCallbackMatcher[]>>
   hostServers: Record<string, McpServerConfig>
   policy: ClaudePolicy

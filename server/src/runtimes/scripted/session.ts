@@ -16,6 +16,7 @@ export interface ScriptedShapes {
   vendor: unknown
   realised: ScriptedRealised
   decide: ScriptedDecide
+  elicit: null
   hooks: null
   hostServers: Record<string, never>
   policy: never
