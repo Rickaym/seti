@@ -271,10 +271,11 @@ between two steps; an interrupt; a hook at subagent start.
   small window alone, and the run includes a first turn on top of them (RT-18). Only an agent
   whose model is the endpoint's holds its connection and reaches its host (EGR-17). Codex is
   given the window and compacts at 80% of it, or earlier when the agent's compaction rule sets a
-  lower share; the rule's own window never applies to an endpoint's model. An input's images are left out for a model that reads none, with a line in the input saying
-  so. An agent whose endpoint was removed cannot start a session, with a plain reason. The
-  runtimes status lists the endpoints and offered custom models without the key, which the EA
-  reads.
+  lower share; the rule's own window never applies to an endpoint's model. One command's output
+  is cut to a sixty-fourth of the window, counted as Codex counts, four bytes a token. An input's
+  images are left out for a model that reads none, with a line in the input saying so. An agent
+  whose endpoint was removed cannot start a session, with a plain reason. The runtimes status
+  lists the endpoints and offered custom models without the key, which the EA reads.
 - RT-18: An agent whose model has a declared window (RT-17) MUST start within it. Seti's own
   part of its request (its instructions and seti tools) MUST stay under 15% of the window: past
   that, the agent gets only the seti tools for itself, its files, questions and change requests
