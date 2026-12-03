@@ -93,6 +93,7 @@ const describeThread = (input: ThreadInput) =>
   tagged(
     'thread-reply',
     {
+      kind: input.kind === 'reply' ? undefined : input.kind,
       service: input.service,
       from: input.from,
       name: input.subject,

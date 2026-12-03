@@ -1,7 +1,8 @@
-import type { MailReplies, WebhookChannelInfo, webhookThreadsInput } from '@seti/shared'
+import { MAIL_STALE_MINUTES, type MailReplies, type WebhookChannelInfo, type webhookThreadsInput } from '@seti/shared'
 import type { z } from 'zod'
 import { audit } from '../audit.js'
 import { webhooks } from '../channels/service.js'
+import { now } from '../db.js'
 import { refuseAgent } from '../ea-guard.js'
 import { HttpError } from '../http.js'
 import { threadReaders } from '../store/thread-readers.js'
@@ -40,15 +41,16 @@ export async function setWebhookThreads(
 }
 
 /** Whether Seti reads replies in followed Gmail threads, and whether it can (THR-11). */
-export async function mailReplies(): Promise<MailReplies> {
-  const { enabled, read_at } = await threadReaders.get('gmail')
-  return { on: enabled, signed_in: gmailLogin() !== undefined, read_at }
+export async function mailReplies(at = now()): Promise<MailReplies> {
+  const { enabled, read_at, ran_at, error } = await threadReaders.get('gmail')
+  const quiet = ran_at === null || Date.parse(at) - Date.parse(ran_at) > MAIL_STALE_MINUTES * 60_000
+  return { on: enabled, signed_in: gmailLogin() !== undefined, read_at, error, stale: enabled && quiet }
 }
 
 /** Turns reading replies in followed Gmail threads on or off; only the user does (THR-12). */
 export async function setMailReplies(on: boolean): Promise<MailReplies> {
   refuseAgent(MAIL_SWITCH)
-  await threadReaders.set('gmail', on)
+  await threadReaders.set('gmail', on, now())
   await audit.record({
     actor: 'user',
     kind: 'system.mail_replies_changed',

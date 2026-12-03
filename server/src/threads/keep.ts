@@ -121,6 +121,7 @@ export async function addFollow(taskId: string, input: z.output<typeof followAdd
       channel_name: null,
       ends_at: null,
       waiting: null,
+      read_error: null,
     }
   )
 }

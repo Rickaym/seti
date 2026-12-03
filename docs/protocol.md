@@ -1707,13 +1707,16 @@ interrupted only for that.
   at Google's Gmail MCP host, whose result names the message id and its thread id, makes the agent
   follow that thread (THR-1's recording, cap and expiry). While Mail replies is on, Seti reads the
   followed Gmail threads of agents that are not archived every `mail_read`, the least recently
-  read first, by calling that server's `get_thread` with the host's Gmail sign-in; it reads no
-  other mail. A message newer than the follow's start and under `thread_age` old that the user's
-  account did not write (no `SENT` or `DRAFT` label) and that no agent sent is queued once for that
-  agent, with its sender, and only its own words: quoted earlier mail is left out. Out-of-office answers, bounces and other
-  mail marked automatic (`Auto-Submitted`, `Precedence` bulk or auto_reply, a mailer-daemon,
-  postmaster or no-reply sender) are held as a bot's reply is. Queued text is redacted and routed as
-  THR-4. Without a usable Gmail sign-in Seti reads nothing and says so on the switch.
+  read first, by calling that server's `get_thread` in its plain-text format with the host's Gmail
+  sign-in over MCP `2026-07-28`; it reads no other mail. When Google asks to confirm a read, Seti
+  answers a plain confirmation with its allow-once choice, as the user's Mail replies switch is their
+  yes to reading followed threads; it answers no other question and never an always-allow choice. A
+  message newer than the follow's start and under `thread_age` old that the user's account did not
+  write (no `SENT` or `DRAFT` label) and that no agent sent is queued once for that agent, with its
+  sender and display name, and only its own words: quoted earlier mail and its `On ... wrote:` line
+  are left out. Bounces and mail from a mailer-daemon, postmaster or no-reply sender are held as a
+  bot's reply is. Queued text is redacted and routed as THR-4. Without a usable Gmail sign-in Seti
+  reads nothing and says so on the switch.
 - THR-12: Mail replies starts off and only the user turns it on or off, on the Channels page; each
   change is audited. The EA and agents cannot change it.
 - THR-13: Every follow an agent's own send starts lasts Day; there is no lifetime for an agent as a
@@ -1733,6 +1736,12 @@ interrupted only for that.
   with the lifetime. Kept follows count towards `thread_cap`: adding or keeping one past the cap of
   kept follows is refused, and an agent over the cap loses its least recently active follows that
   are not kept first. A dream tidies only channel subscriptions, never a follow.
+- THR-15: Each run of the Gmail reader is recorded, with why its last read of each followed thread
+  failed, in plain words without addresses, message text or secrets. The Mail replies switch shows,
+  while on, when Seti last read a thread, the last run's failure, and that Seti has not checked for
+  new mail when no run happened for `mail_stale` (15 minutes) since the last run or since the user
+  turned it on. A follow whose last read failed says so on its row with the reason, and its agent
+  gets one line saying replies there do not reach it, with its next turn, once per reason.
 
 ## 11. Pull requests
 
@@ -2741,7 +2750,7 @@ others.
 | Poller fetch | 20 requests a run, 5 redirects, 4 MB each, 12 MB a run. `poller_backoff` 6 h. `fail_streak` 5 (reminders 3).                                                                                                                                                                                                                                                                                                                    |
 | Reminders    | `reminder_limits`: interval 1 min to 7 days; 5 s; 256 MB; message 2000; state 16 KB. `cron_catchup` 1 h.                                                                                                                                                                                                                                                                                                                        |
 | PRs          | Create request 50 links. `pr_poll` 60 s. `pr_skew` 5 s. `subagent_wait` 30 min.                                                                                                                                                                                                                                                                                                                                                 |
-| Threads      | `thread_cap` 50. `dm_window` 24 h. `reply_settle` 10 s. `thread_rate` 10 an hour. `thread_quiet` 24 h. `thread_age` 7 days. `thread_quiet_week` 7 days. `thread_age_week` 30 days. `slack_name_stale` 30 days. `mail_read` 5 min, 20 threads a read.                                                                                                                                                                            |
+| Threads      | `thread_cap` 50. `dm_window` 24 h. `reply_settle` 10 s. `thread_rate` 10 an hour. `thread_quiet` 24 h. `thread_age` 7 days. `thread_quiet_week` 7 days. `thread_age_week` 30 days. `slack_name_stale` 30 days. `mail_read` 5 min, 20 threads a read. `mail_stale` 15 min.                                                                                                                                                       |
 | Chat         | Message 4000. Active agent: running, session open, or updated within 12 h. `chat_burst` 12 in 15 min. `chat_loop` 6 in 15 min.                                                                                                                                                                                                                                                                                                  |
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.     |
