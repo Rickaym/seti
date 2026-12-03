@@ -156,6 +156,7 @@ import { subdomainProxy } from './subdomain-proxy.js'
 import { clearStallsOnTurnStart } from './task-blocked.js'
 import { onAnyTaskEvent } from './task-events.js'
 import { taskFolderContext } from './task-location.js'
+import { startToolsReach } from './tools-reach.js'
 import { createUiShell, shellFallback } from './ui-shell.js'
 import { openWorkspace, startWorkspaceSync, workspaceTurnEnded } from './workspace/engine.js'
 
@@ -394,6 +395,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   registerTurnPreface(continuedPreface)
   registerTurnPreface(setiControlPreface)
   registerTurnPreface(dreamPreface)
+  startToolsReach()
   onTurnEnd(watchTurnEnd)
   onTurnEnd(wakeAfterTurn)
   wakeWhenUnblocked()

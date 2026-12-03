@@ -4,9 +4,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { dreamQuery } from './fake-dream.js'
+import type { FakeElicit } from './fake-elicit.js'
 import { FallbackPlayer } from './fake-fallback.js'
 import { Inbox, Outbox, type Message, type UserMessage } from './fake-inbox.js'
-import { asksForServers, loadedServers, type FakeSettings } from './fake-mcp-servers.js'
+import { asksForServers, loadedServers, serverStatus, type FakeSettings } from './fake-mcp-servers.js'
 import { InProcessClient, type SdkServer } from './fake-mcp.js'
 import { actPermission, PERMISSION_PROMPTS, type CanUseTool } from './fake-permission.js'
 import { actQuestions, QUESTION_PROMPT } from './fake-question.js'
@@ -74,6 +75,8 @@ interface Options {
   canUseTool?: CanUseTool
   /** Seti's hooks, which Claude Code calls around each tool call. */
   hooks?: FakeHooks
+  /** Seti's answer to an MCP server's question during a call. */
+  onElicitation?: FakeElicit
   mcpServers?: Record<string, SdkServer>
   settings?: FakeSettings
   cwd?: string
@@ -373,7 +376,7 @@ class FakeClaude {
     } else if (prompt.includes(QUESTION_PROMPT)) {
       await actQuestions(prompt, this.options.canUseTool, this.actor())
     } else if (hooked !== undefined) {
-      await hooked(this.options.hooks, this.actor())
+      await hooked(this.options.hooks, this.actor(), this.options.onElicitation)
     } else if (prompt.includes(SHELL_PROMPT)) {
       this.startShell()
     } else if (prompt.includes(LIMIT_PROMPT)) {
@@ -459,5 +462,6 @@ export function query({ prompt, options = {} }: { prompt: AsyncIterable<UserMess
     close: () => {
       fake.close()
     },
+    mcpServerStatus: async () => Promise.resolve(serverStatus(options.settings)),
   })
 }

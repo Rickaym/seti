@@ -7,6 +7,7 @@ import { mcpToolPrefix, probedTools } from './mcp-off-context.js'
 import { liveVariableText } from './sandbox-env-file.js'
 import { auditTool } from './shared-tools.js'
 import { refreshBlocked } from './task-blocked.js'
+import { noteAfterTools } from './tools-pending.js'
 
 type Outcome = SetiInput['kind']
 
@@ -27,16 +28,12 @@ function keyText(env: string, { keySet, live }: KeyState): string {
 
 const NAMED_TOOLS = 5
 
-/** Where the agent finds the server's tools, since the turn that brings the note has them. */
+/** Where the agent finds the server's tools, for a session that has it already. */
 function serverText(server: string): string {
   const tools = probedTools(server)
   const more = tools.length > NAMED_TOOLS ? ` and ${String(tools.length - NAMED_TOOLS)} more` : ''
   const named = tools.length === 0 ? '' : ` (${tools.slice(0, NAMED_TOOLS).join(', ')}${more})`
-  return (
-    `Your session restarted with it for this turn: its tools start with ${mcpToolPrefix(server)}${named}; ` +
-    'carry on with what needed them. If none is there, background commands of yours still hold the old ' +
-    'session or the server did not connect: say so, and do not search for another way.'
-  )
+  return `Its tools start with ${mcpToolPrefix(server)}${named}; carry on with what needed them.`
 }
 
 /** What the agent learns once its key goes to more hosts: only the hosts it asked for. */
@@ -146,7 +143,8 @@ async function auditOutcome(request: ChangeRequest, outcome: Outcome, title: str
  * Records how a request ended, tells the agent as an update, and takes it off the agent's reason
  * line. An expiry is Seti's; an answer is the user's, so the agent gets it without the wait that
  * groups updates. keySet means the user pasted the key on Allow. An allowed connection reaches
- * the agent's running sandbox before the update does.
+ * the agent's running sandbox before the update does. An allowed MCP server's answer waits until
+ * the server reached the agent's process, and then says how it connected.
  */
 export async function closeRequest(request: ChangeRequest, outcome: Outcome, keySet = false): Promise<void> {
   const task = await tasks.get(request.task_id)
@@ -165,9 +163,13 @@ export async function closeRequest(request: ChangeRequest, outcome: Outcome, key
     body: text.body,
     url: null,
   }
-  await deliverInputs(request.task_id, [input])
+  const waits = outcome === 'allowed' && request.change.kind === 'mcp_server'
+  const held = waits && (await noteAfterTools(request.task_id, input))
+  if (!held) {
+    await deliverInputs(request.task_id, [input])
+  }
   await refreshBlocked(request.task_id)
-  if (outcome !== 'expired') {
+  if (outcome !== 'expired' && !held) {
     await wakeTask(request.task_id)
   }
 }

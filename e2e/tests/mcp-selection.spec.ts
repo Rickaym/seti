@@ -94,7 +94,7 @@ test('an MCP server off by default stays off when the first message names it, an
     const server = access.getByRole('region', { name: 'MCP servers' }).getByRole('switch', { name: SERVER })
     await expect(server).not.toBeChecked()
     await server.click()
-    await expect(toasts(page).filter({ hasText: 'Applies from the next turn' })).toBeVisible()
+    await expect(toasts(page).filter({ hasText: 'Loads once the agent is idle' })).toBeVisible()
     await expect(server).toBeChecked()
     await page.keyboard.press('Escape')
     await openAgentSettings(page, 'Access')

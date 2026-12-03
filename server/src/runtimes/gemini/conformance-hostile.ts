@@ -115,7 +115,7 @@ export class HostileBench {
     }
     try {
       const spec = { cwd: where.work, resume } as unknown as Parameters<typeof adapter.realise>[0]
-      const host = { decide, hooks: null, toolServers: {} }
+      const host = { decide, elicit: null, hooks: null, toolServers: {} }
       const realised = await adapter.realise(spec, launcher, host, controller)
       const inputs = new Channel<SessionInput>()
       const run = new Run(await adapter.open(realised, inputs, null), adapter.project, inputs, {

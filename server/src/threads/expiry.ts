@@ -1,15 +1,27 @@
-import type { FollowedThread } from '@seti/shared'
+import type { FollowedThread, FollowLifetime } from '@seti/shared'
 
 const HOUR_MS = 3_600_000
-/** A follow ends this long after the last message in its thread, the agent's own or a reply. */
-export const THREAD_QUIET_MS = 24 * HOUR_MS
-/** A follow ends this long after it started, however busy its thread. */
-export const THREAD_AGE_MS = 7 * 24 * HOUR_MS
+const DAY_MS = 24 * HOUR_MS
+
+/** How long a follow of each lifetime but Kept waits after its last message, and lasts at most. */
+export const LIFETIME_LIMITS: Readonly<Record<Exclude<FollowLifetime, 'kept'>, { quiet: number; age: number }>> = {
+  day: { quiet: DAY_MS, age: 7 * DAY_MS },
+  week: { quiet: 7 * DAY_MS, age: 30 * DAY_MS },
+}
+
+/** How long Seti keeps a routed reply's record. */
+export const REPLY_KEEP_MS = LIFETIME_LIMITS.day.age
 
 const after = (at: string, ms: number) => Date.parse(at) + ms
 
-/** When a follow ends unless a message in its thread renews it (THR-5). */
-export function followEndsAt(follow: Pick<FollowedThread, 'last_activity_at' | 'created_at'>): string {
-  const ends = Math.min(after(follow.last_activity_at, THREAD_QUIET_MS), after(follow.created_at, THREAD_AGE_MS))
-  return new Date(ends).toISOString()
+type Timed = Pick<FollowedThread, 'last_activity_at' | 'created_at' | 'lifetime'>
+
+/** When a follow ends unless a message in its thread renews it; null for a kept one (THR-5). */
+export function followEndsAt(follow: Timed): string | null {
+  if (follow.lifetime === 'kept') {
+    return null
+  }
+  const { quiet, age } = LIFETIME_LIMITS[follow.lifetime]
+  const last = follow.last_activity_at > follow.created_at ? follow.last_activity_at : follow.created_at
+  return new Date(Math.min(after(last, quiet), after(follow.created_at, age))).toISOString()
 }

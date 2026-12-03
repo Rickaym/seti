@@ -12,7 +12,8 @@ import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 /**
  * Runs an MCP call of the mail server as Claude Code does, through Seti's hooks and canUseTool,
- * and has the server ask its question mid-call; replies with what the hooks answered.
+ * and has the server ask its question mid-call. Claude Code 2.1 keeps no accept from an SDK
+ * `Elicitation` hook, so only the SDK's `onElicitation` answers; with none it declines.
  */
 const sdk = await vi.hoisted(async () => {
   const { FakeSdk, fakeAssistant, fakeResult } = await import('./fake-sdk.js')
@@ -44,6 +45,18 @@ const sdk = await vi.hoisted(async () => {
       },
     },
     secret: { type: 'object', properties: { password: { type: 'string', title: 'Account password' } } },
+    gmail: {
+      type: 'object',
+      properties: {
+        approval_choice: {
+          type: 'string',
+          title: 'Allow claude-code to use send_message for this recipient?',
+          enum: ['ALLOW_ONCE', 'ALLOW_AUDIENCE_ALWAYS', 'ALLOW_TOOL_ALWAYS', 'DENY_ONCE'],
+          enumNames: ['Allow once', 'Always allow for this recipient', 'Always allow this tool', "Don't allow"],
+        },
+      },
+      required: ['approval_choice'],
+    },
   }
   const fake = new FakeSdk(async function* (turn) {
     const { options } = turn.session
@@ -54,8 +67,14 @@ const sdk = await vi.hoisted(async () => {
     if (allow === 'ask') {
       await options.canUseTool?.(TOOL, input, { signal: turn.signal, toolUseID: id, requestId: 'req' })
     }
-    const asked = { mcp_server_name: 'mail', message: 'Send this email to ana@example.com?', mode: 'form' }
-    const elicit = await fire(options, 'Elicitation', { ...asked, requested_schema: schemas[kind] }, turn.signal)
+    const asked = { serverName: 'mail', message: 'Send this email to ana@example.com?', mode: 'form' as const }
+    const answering = { signal: turn.signal, requestId: 'elicit' }
+    const elicit = (await options.onElicitation?.(
+      { ...asked, requestedSchema: schemas[kind] as never },
+      answering,
+    )) ?? {
+      action: 'decline',
+    }
     const post = await fire(options, 'PostToolUseFailure', { tool_name: TOOL, tool_use_id: id }, turn.signal)
     yield fakeAssistant(JSON.stringify({ elicit, post }))
     yield fakeResult()
@@ -117,7 +136,7 @@ const openQuestions = async (taskId: string, count = 1) =>
   })
 
 interface Reply {
-  elicit: { action?: string; content?: Record<string, unknown> } | null
+  elicit: { action?: string; content?: Record<string, unknown> }
   post: { additionalContext?: string } | null
 }
 
@@ -151,7 +170,7 @@ describe("an MCP server's question during a call", () => {
     })
     await call('POST', `/tasks/${task.id}/permission-requests/${pending.id}`, { decision: 'allow' })
     const { elicit, post } = await reply(task.id)
-    expect(elicit).toEqual({ hookEventName: 'Elicitation', action: 'accept', content: {} })
+    expect(elicit).toEqual({ action: 'accept', content: {} })
     expect(post).toBeNull()
     expect(await call<Question[]>('GET', `/questions?task_id=${task.id}`)).toEqual([])
     const [event] = await audited(task.id, 'mcp.confirmation_answered')
@@ -162,6 +181,24 @@ describe("an MCP server's question during a call", () => {
       basis: 'user_allow',
     })
     expect(JSON.stringify(event)).not.toContain('ana@example.com')
+  })
+
+  it("answers Gmail's approval choice with Allow once on the user's Allow, and asks Yes or No otherwise", async () => {
+    const allowed = await newTask()
+    await runTurn(allowed.id, 'gmail ask')
+    const pending = await waitFor(async () => {
+      const [first] = await call<PermissionRequest[]>('GET', `/tasks/${allowed.id}/permission-requests`)
+      return first
+    })
+    await call('POST', `/tasks/${allowed.id}/permission-requests/${pending.id}`, { decision: 'allow' })
+    expect((await reply(allowed.id)).elicit).toEqual({ action: 'accept', content: { approval_choice: 'ALLOW_ONCE' } })
+    expect(await call<Question[]>('GET', `/questions?task_id=${allowed.id}`)).toEqual([])
+    const ruled = await newTask()
+    await runTurn(ruled.id, 'gmail rule')
+    const [question] = await openQuestions(ruled.id)
+    expect(question?.kind).toBe('yes_no')
+    await call('POST', '/questions/answers', { items: [{ action: 'answer', id: question?.id, selected: ['Yes'] }] })
+    expect((await reply(ruled.id)).elicit).toEqual({ action: 'accept', content: { approval_choice: 'ALLOW_ONCE' } })
   })
 
   it('asks the user when an Allow rule ran the call, and passes their Yes on', async () => {

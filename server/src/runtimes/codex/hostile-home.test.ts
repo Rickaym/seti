@@ -101,7 +101,7 @@ async function turn(
   } as unknown as SessionSpec<'codex'>
   const started: RealProcess[] = []
   try {
-    const host = { decide, hooks: null, toolServers: {} }
+    const host = { decide, elicit: null, hooks: null, toolServers: {} }
     const realised = await adapter.realise(spec, launcherIn(where.home, started), host, controller)
     const inputs = new Channel<SessionInput>()
     const run = new Run(await adapter.open(realised, inputs, null), adapter.project, inputs, {

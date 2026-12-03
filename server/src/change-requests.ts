@@ -22,6 +22,7 @@ import { closeRequest } from './change-request-notes.js'
 import { refuseAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { keyAsk, placeKeyRequest } from './key-requests.js'
+import { unloadable } from './mcp-selection.js'
 import { allowForEveryAgent } from './sandbox-policy.js'
 import { applyCommand, proposedChange } from './seti-commands/propose.js'
 import { publishedAlready, snapshotProposal } from './shared-tool-proposals.js'
@@ -52,6 +53,13 @@ async function mcpItem(task: Task, server: string) {
   if (item === undefined) {
     const names = items.map((entry) => entry.name).join(', ')
     throw new HttpError(404, `No MCP server is named ${server}; Seti has ${names === '' ? 'none' : names}.`)
+  }
+  if (unloadable(item.name)) {
+    throw new HttpError(
+      409,
+      `No installed plugin or connector provides ${item.name} now, so turning it on gives no tools. ` +
+        'Ask the user in chat if you need it.',
+    )
   }
   return item
 }

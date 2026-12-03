@@ -26,6 +26,7 @@ import { probedServerProblem } from './runtimes/capabilities.js'
 import { DIRECT, type SettingsWrite } from './settings-write.js'
 import { credentialAccess } from './store/credential-access.js'
 import { mcpDefaults, taskMcpChoices } from './store/mcp.js'
+import { toolsChanged } from './tools-pending.js'
 import { signalWorkspaces } from './workspace/dir.js'
 
 const byName = (a: string, b: string) => a.localeCompare(b, 'en')
@@ -46,6 +47,14 @@ export function knownServers(snapshots = capabilityCache.all()): McpServer[] {
     }
   }
   return [...seen.values()]
+}
+
+/**
+ * A plugin's server or a claude.ai connector that no probe lists, so its source is gone: only
+ * a probe sees them. A config file server stays until its config drops it.
+ */
+export function unloadable(name: string, known = knownServers().some((server) => server.name === name)): boolean {
+  return !known && (name.startsWith('plugin:') || name.startsWith('claude.ai '))
 }
 
 /** Names of the servers an agent leaves out: turned off by its own choice or by default. */
@@ -172,7 +181,7 @@ export function serverProblems(runtime: StoredRuntime): (name: string) => string
 
 /**
  * Names of the servers a task loads, leaves out and cannot use on its runtime, from what is
- * probed already, for task.md.
+ * probed already, for task.md; a plugin's or connector's server that is gone is left out.
  */
 export async function taskMcpNames(
   task: Pick<Task, 'id' | 'runtime'>,
@@ -180,7 +189,8 @@ export async function taskMcpNames(
   const problem = serverProblems(task.runtime)
   const all = await taskMcpServers(task.id, false)
   const servers = all.filter((s) => problem(s.name) === null)
-  const names = (on: boolean) => servers.filter((s) => s.enabled === on && (s.known || !on)).map((s) => s.name)
+  const names = (on: boolean) =>
+    servers.filter((s) => s.enabled === on && (on ? s.known : !unloadable(s.name, s.known))).map((s) => s.name)
   const unusable = all.filter((s) => problem(s.name) !== null).map((s) => s.name)
   return { enabled: names(true), disabled: names(false), unusable }
 }
@@ -236,6 +246,7 @@ const choiceList = (choices: McpChoices) => {
 /** Replaces a task's choices; the session restarts with them at its next turn. */
 export async function setTaskMcpChoices(task: Task, choices: McpChoices, actor: AuditActor = 'user'): Promise<void> {
   const before = await taskMcpChoices.get(task.id)
+  const deniedBefore = new Set(await taskDeniedServers(task.id))
   await taskMcpChoices.set(task.id, choices)
   const was = choiceList(before)
   const now = choiceList(choices)
@@ -251,4 +262,12 @@ export async function setTaskMcpChoices(task: Task, choices: McpChoices, actor: 
     detail: { title: task.title, ...now },
   })
   signalWorkspaces('task', task.id)
+  const deniedAfter = new Set(await taskDeniedServers(task.id))
+  const turned = [...new Set([...deniedBefore, ...deniedAfter])].filter(
+    (n) => deniedBefore.has(n) !== deniedAfter.has(n),
+  )
+  const changes = turned.map((name) => ({ kind: 'mcp' as const, id: name, name, on: deniedBefore.has(name) }))
+  if (changes.length > 0) {
+    await toolsChanged(task, changes, `Changed the MCP servers from the next turn`)
+  }
 }

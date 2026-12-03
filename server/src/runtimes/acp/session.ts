@@ -16,6 +16,7 @@ export interface AcpShapes {
   vendor: { model: string | null }
   realised: AcpRealised
   decide: AcpDecide
+  elicit: null
   hooks: null
   hostServers: Record<string, StdioServer>
   policy: never

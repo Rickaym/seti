@@ -1,13 +1,13 @@
 import type {
-  ElicitationHookSpecificOutput,
+  ElicitationRequest,
+  ElicitationResult,
   HookCallback,
   HookCallbackMatcher,
   HookEvent,
   HookInput,
-  HookJSONOutput,
+  OnElicitation,
 } from '@anthropic-ai/claude-agent-sdk'
-import type { McpElicitation, NodeAnswer } from '@seti/shared'
-import { ASK_TIMEOUT_S } from '../../repeat-hooks.js'
+import type { ElicitValue, McpElicitation, NodeAnswer } from '@seti/shared'
 
 /** Seti's answer to a server's question: allowed with its content, or refused with a note. */
 export type ElicitAsk = (elicit: McpElicitation, signal: AbortSignal) => Promise<NodeAnswer<'call.decide'>>
@@ -20,15 +20,26 @@ const UNPASSED = (server: string) =>
 
 const toolPrefix = (server: string) => `mcp__${server.replace(/[^\w-]/g, '_')}__`
 
-const answered = (output: Omit<ElicitationHookSpecificOutput, 'hookEventName'>): HookJSONOutput => ({
-  hookSpecificOutput: { hookEventName: 'Elicitation', ...output },
-})
+const isValue = (value: unknown): value is ElicitValue =>
+  ['string', 'number', 'boolean'].includes(typeof value) ||
+  (Array.isArray(value) && value.every((each) => typeof each === 'string'))
+
+/** The answer's fields as MCP takes them: text, numbers, yes or no, and lists of text. */
+const contentOf = (input: Record<string, unknown>): Record<string, ElicitValue> =>
+  Object.fromEntries(Object.entries(input).filter((entry): entry is [string, ElicitValue] => isValue(entry[1])))
+
+/** Seti's answers to MCP servers' questions, and the hooks that follow the calls they ask about. */
+export interface ElicitAnswers {
+  hooks: Partial<Record<HookEvent, HookCallbackMatcher[]>>
+  onElicitation: OnElicitation
+}
 
 /**
- * Hooks that hand each question an MCP server asks during a call to Seti instead of letting
- * Claude Code decline it, and put Seti's sentence about a declined one beside the call's result.
+ * Hands each question an MCP server asks during a call to Seti through the SDK's own answer, and
+ * puts Seti's sentence about a declined one beside the call's result. Claude Code keeps only a
+ * decline from an `Elicitation` hook of the SDK's, so the answer cannot come from a hook.
  */
-export function elicitHooks(ask: ElicitAsk): Partial<Record<HookEvent, HookCallbackMatcher[]>> {
+export function elicitAnswers(ask: ElicitAsk): ElicitAnswers {
   const running = new Map<string, string>()
   const notes = new Map<string, string>()
   const started: HookCallback = async (input) => {
@@ -54,11 +65,8 @@ export function elicitHooks(ask: ElicitAsk): Partial<Record<HookEvent, HookCallb
         : { hookSpecificOutput: { hookEventName: input.hook_event_name, additionalContext: note } },
     )
   }
-  const elicited: HookCallback = async (input, _toolUseId, { signal }) => {
-    if (input.hook_event_name !== 'Elicitation') {
-      return {}
-    }
-    const server = input.mcp_server_name
+  const onElicitation = async (request: ElicitationRequest, { signal }: { signal: AbortSignal }) => {
+    const server = request.serverName
     const calls = [...running].map(([id, tool]) => ({ id, tool }))
     const mine = calls.filter((call) => call.tool.startsWith(toolPrefix(server)))
     const noteFor = (note: string) => {
@@ -69,29 +77,27 @@ export function elicitHooks(ask: ElicitAsk): Partial<Record<HookEvent, HookCallb
     }
     const elicit: McpElicitation = {
       server,
-      message: input.message,
-      mode: input.mode ?? 'form',
-      ...(input.url === undefined ? {} : { url: input.url }),
-      schema: input.requested_schema ?? null,
+      message: request.message,
+      mode: request.mode ?? 'form',
+      ...(request.url === undefined ? {} : { url: request.url }),
+      schema: request.requestedSchema ?? null,
       calls,
     }
     try {
       const verdict = await ask(elicit, signal)
       if (verdict.allow) {
-        return answered({ action: 'accept', content: verdict.input ?? {} })
+        return { action: 'accept', content: contentOf(verdict.input ?? {}) } satisfies ElicitationResult
       }
       noteFor(verdict.message)
     } catch (e) {
-      process.stderr.write(`elicitation hook: ${String(e)}\n`)
+      process.stderr.write(`elicitation answer: ${String(e)}\n`)
       noteFor(UNPASSED(server))
     }
-    return answered({ action: 'decline' })
+    return { action: 'decline' } satisfies ElicitationResult
   }
   const mcp = (hook: HookCallback): HookCallbackMatcher[] => [{ matcher: 'mcp__.*', hooks: [hook] }]
   return {
-    PreToolUse: mcp(started),
-    PostToolUse: mcp(ended),
-    PostToolUseFailure: mcp(ended),
-    Elicitation: [{ hooks: [elicited], timeout: ASK_TIMEOUT_S }],
+    hooks: { PreToolUse: mcp(started), PostToolUse: mcp(ended), PostToolUseFailure: mcp(ended) },
+    onElicitation,
   }
 }
