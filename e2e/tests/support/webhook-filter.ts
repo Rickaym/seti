@@ -100,18 +100,17 @@ async function retest({ page, press }: Flow, card: Locator, name: string): Promi
   const dialog = page.getByRole('dialog', { name: `Filter for ${name}` })
   await press(dialog.getByRole('button', { name: 'Test' }))
   const rows = dialog.getByRole('list', { name: 'Filter test rows' }).getByRole('listitem')
-  await expect(rows).toHaveCount(2)
+  await expect(rows).toHaveCount(1)
   await expect(rows.nth(0)).toHaveAttribute('data-outcome', 'kept')
   await expect(rows.nth(0)).toContainText('Disk full')
-  await expect(rows.nth(1)).toHaveAttribute('data-outcome', 'dropped')
-  await expect(rows.nth(1)).toContainText('Deploy shipped')
   await press(dialog.getByRole('button', { name: 'Cancel' }))
   await expect(dialog).toHaveCount(0)
 }
 
 /**
  * A filter written on the webhook's card drops deploy events: of two signed deliveries, one
- * reaches the subscribed agent and one shows as filtered out, and Test tells the same story.
+ * reaches the subscribed agent and one shows as filtered out without its text, and Test replays
+ * the kept one, the only one with a sample.
  */
 export async function filterDropsOneEventType(flow: Flow): Promise<void> {
   const { page, request, baseURL, press, phone } = flow
@@ -140,7 +139,8 @@ export async function filterDropsOneEventType(flow: Flow): Promise<void> {
     const log = card.getByRole('list', { name: `${name} deliveries` }).getByRole('listitem')
     await expect(log.nth(0)).toContainText('accepted')
     await expect(log.nth(1)).toContainText('filtered out')
-    await expect(log.nth(1)).toContainText('deploy: Deploy shipped')
+    await expect(log.nth(1)).toContainText('filtered out deploy')
+    await expect(log.nth(1)).not.toContainText('Deploy shipped')
     if (phone) {
       await expectFitsPhone(page, 'a webhook card with a filter and its activity')
     }

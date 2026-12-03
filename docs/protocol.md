@@ -1585,7 +1585,7 @@ interrupted only for that.
   the log says `filter failed` with the error, never the payload, and `filter_warn` failures in a
   row warn on the webhook. Each delivery logs what the filter did, and each webhook counts kept,
   changed, dropped and failed deliveries for 24 hours. A test runs code against the newest
-  `filter_samples` deliveries and a pasted request and stores and sends nothing. Delegates write a
+  `filter_samples` deliveries that kept a sample and a pasted request and stores and sends nothing. Delegates write a
   filter as they write a poller script without secrets (CHN-19); approval and the tools show its
   code in full, and the audit records its hash.
 - CHN-19: Only the user gives a poller extra hosts or secrets, edits a poller that sends secrets,
@@ -1610,7 +1610,10 @@ interrupted only for that.
   An agent gets a `channel` update; the EA an inbox item, urgent when `critical`, or `down` with
   `warning`.
 - CHN-29: Each delivery is logged with its status, HTTP status, reason, a redacted excerpt and
-  each subscription's outcome. Failed routes retry with doubling backoff (`route_retry`).
+  each subscription's outcome. A delivery that reaches no one keeps none of its message: one the
+  filter drops, one the sender ignores, and one held because it is in no followed thread and no
+  subscriber takes it keep no excerpt, title or filter sample, and the reason names only the event
+  kind or the rule that held it. Kept deliveries keep their excerpt and sample. Failed routes retry with doubling backoff (`route_retry`).
 - CHN-33: Seti learns a Slack channel or person name only where Slack states it and no message
   author can write it: the author's own profile on a message event a Slack webhook delivers while a
   thread switch is on, and the places the Slack MCP server's own format gives a name beside an id

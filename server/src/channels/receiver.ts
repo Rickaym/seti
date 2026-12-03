@@ -6,7 +6,7 @@ import { readableFields } from '../slack/readable.js'
 import { channelStore, type Accepted, type ChannelRecord } from '../store/channels.js'
 import { heldMessage, takeThreadMessage } from '../threads/intake.js'
 import { learnWhatsappDelivery } from '../whatsapp/learn.js'
-import { applyFilter, type Filtered } from './filter-apply.js'
+import { applyFilter, withoutText, type Filtered } from './filter-apply.js'
 import type { FilterPool } from './filter-run.js'
 import { clip, eventDraft, publishEvent, routedReason, type RouteEvent } from './publish.js'
 import { createRateLimiter } from './rate-limit.js'
@@ -192,17 +192,18 @@ export function createReceiver(deps: ReceiverDeps) {
     }
     if (parsed.kind === 'ignore') {
       const result: Recorded = { http: 200, status: 'ignored', reason: clip(parsed.reason, TEXT_MAX.title) }
-      return finish(channel, at, result, { delivery_id: deliveryId, excerpt })
+      return finish(channel, at, result, { delivery_id: deliveryId })
     }
     const subject = { channel: channel.id, fields: parsed.fields, headers: request.headers, payload: decoded.payload }
     const filtered = await applyFilter(subject, at, deps.filters)
     if (filtered.dropped !== null) {
       const result: Recorded = { http: 200, status: 'filtered', reason: filtered.dropped }
-      return finish(channel, at, result, { delivery_id: deliveryId, filtered })
+      return finish(channel, at, result, { delivery_id: deliveryId, filtered: withoutText(filtered) })
     }
     const held = thread === null ? null : heldMessage(thread, filtered.filter)
     if (held !== null) {
-      return finish(channel, at, { http: 200, status: 'ignored', reason: held }, { delivery_id: deliveryId, filtered })
+      const result: Recorded = { http: 200, status: 'ignored', reason: held }
+      return finish(channel, at, result, { delivery_id: deliveryId, filtered: withoutText(filtered) })
     }
     const since = new Date(Date.parse(at) - DEDUPE_WINDOW_MS).toISOString()
     const draft = eventDraft(await readableFields(channel.preset, filtered.fields), `${deliveryId}@${at}`)

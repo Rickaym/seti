@@ -29,8 +29,12 @@ describe('Slack message events at the webhook', () => {
     expect(channel.threads).toEqual({ service: 'slack', replies: false, dms: false, message_seen_at: null })
     await switches(channel, { replies: true })
     const owned = (fields: Record<string, unknown>) => ({ ...OWNER, ...message({ channel: 'C0PROJ1234', ...fields }) })
-    const ignored = await deliver(channel, owned({ ts: '1700000001.000100' }))
+    const ignored = await deliver(channel, owned({ ts: '1700000001.000100', text: 'held words' }))
     expect(ignored).toMatchObject({ status: 'ignored', reason: expect.stringContaining('mentions only') as string })
+    const [held] = await channelStore.deliveries(channel.id, 1)
+    expect(held).toMatchObject({ status: 'ignored', excerpt: '' })
+    expect(JSON.stringify(held)).not.toContain('held words')
+    expect(await channelStore.samples(channel.id)).toEqual([])
     const app = { ...OWNER, event: { type: 'app_mention', text: '<@U0OWNER001> hi', ts: '1700000002.000100' } }
     expect((await deliver(channel, app)).status).toBe('accepted')
     const asMessage = await deliver(channel, owned({ ts: '1700000003.000100', text: 'hey <@U0OWNER001|ricky>' }))

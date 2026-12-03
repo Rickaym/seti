@@ -218,6 +218,7 @@ describe('webhook receiver', () => {
     })
     expect(await h.receiver.receive(created.channel.id, ping)).toEqual({ http: 200, status: 'ignored', reason: 'ping' })
     expect(h.routed).toEqual([])
+    expect((await channelStore.deliveries(created.channel.id, 1))[0]).toMatchObject({ status: 'ignored', excerpt: '' })
   })
 })
 

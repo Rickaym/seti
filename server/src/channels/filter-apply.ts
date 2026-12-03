@@ -43,13 +43,17 @@ function changed(fields: EventFields, change: WebhookFilterChange): EventFields 
   }
 }
 
-/** Why a delivery stops at the filter, for the delivery log. */
+/** Why a delivery stops at the filter, for the delivery log: its event kind, never its text. */
 function droppedReason(logged: DeliveryFilter): string {
-  return clip(
-    `filtered out ${logged.event === '' ? 'an event with no name' : logged.event}: ${logged.title}`,
-    REASON_MAX,
-  )
+  return clip(`filtered out ${logged.event === '' ? 'an event with no name' : logged.event}`, REASON_MAX)
 }
+
+/** A filter's verdict on a delivery that goes nowhere, as the log keeps it: no title, no sample. */
+export const withoutText = (filtered: Filtered): Filtered => ({
+  ...filtered,
+  filter: filtered.filter === null ? null : { ...filtered.filter, title: '' },
+  sample: null,
+})
 
 /**
  * Runs the channel's filter on a delivery's event, counts what it did and says whether the
