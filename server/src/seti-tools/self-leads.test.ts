@@ -31,7 +31,7 @@ async function newTask(
     pr_urls: [],
     ...(opts.level === undefined ? {} : { seti_control: opts.level }),
     ...(opts.runtime === undefined ? {} : { runtime: opts.runtime }),
-    ...(opts.by === undefined ? {} : { delegated_by: opts.by }),
+    ...(opts.by === undefined ? { workers: true } : { delegated_by: opts.by }),
   })
   if (opts.archived === true) {
     await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE id = ${id}`

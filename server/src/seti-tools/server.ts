@@ -2,7 +2,7 @@ import type { SetiControlLevel, Task } from '@seti/shared'
 import { z } from 'zod'
 import { asAgent } from '../access.js'
 import { setiPlan } from '../context-plan.js'
-import { WORKERS_OFF } from '../crew/delegate-limits.js'
+import { STARTED_BY_AGENT, WORKERS_OFF } from '../crew/delegate-limits.js'
 import { tasks } from '../db.js'
 import { describeIssues } from '../http.js'
 import type { HostTool } from '../runtimes/claude/tool-server.js'
@@ -38,9 +38,13 @@ const REFUSALS: Record<SetiControlLevel, (name: string) => string> = {
   full: (name) => (name.startsWith('mod_') ? `The mod of ${name} is off now.` : `${name} is not a seti tool.`),
 }
 
-/** Why the caller lacks a tool: its Workers switch for one that starts agents, else its level. */
-const refusalOf = (caller: Task, name: string): string =>
-  caller.seti_control !== 'off' && STARTS_AGENTS.has(name) ? WORKERS_OFF : REFUSALS[caller.seti_control](name)
+/** Why the caller lacks a tool: for one that starts agents, who started it or its Workers switch. */
+function refusalOf(caller: Task, name: string): string {
+  if (caller.seti_control === 'off' || !STARTS_AGENTS.has(name)) {
+    return REFUSALS[caller.seti_control](name)
+  }
+  return caller.delegated_by === null ? WORKERS_OFF : STARTED_BY_AGENT
+}
 
 /**
  * Runs one tool as the calling agent, as the agent's Seti control level at the time of the call

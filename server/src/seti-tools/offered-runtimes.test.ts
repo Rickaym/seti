@@ -24,7 +24,15 @@ async function selfAgent(): Promise<Task> {
   if (stored !== undefined) {
     return stored
   }
-  await tasks.insert({ id, title: 'Self agent', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+  await tasks.insert({
+    id,
+    title: 'Self agent',
+    repo_id: null,
+    cwd: '/tmp',
+    worktree: false,
+    pr_urls: [],
+    workers: true,
+  })
   const task = await tasks.get(id)
   if (task === undefined) {
     throw new Error('task was not stored')

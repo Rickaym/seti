@@ -48,7 +48,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 const app = createApp()
 let count = 0
 
-async function newTask(extra: Partial<Pick<Task, 'seti_control'>> = {}): Promise<Task> {
+async function newTask(extra: Partial<Pick<Task, 'seti_control' | 'workers'>> = {}): Promise<Task> {
   const id = `seti-control-${String(++count)}`
   await tasks.insert({
     id,
@@ -337,7 +337,7 @@ describe('start_task', () => {
     })
     await accessDefaults.set('ssh', 'cap-host', true)
     await accessDefaults.set('aws', 'aws', true)
-    const caller = await newTask({ seti_control: 'full' })
+    const caller = await newTask({ seti_control: 'full', workers: true })
     await taskAccess.set(caller.id, 'ssh', 'cap-host', false)
     await taskAccess.set(caller.id, 'aws', 'aws', false)
     setPlannerModel(async () => Promise.resolve({ title: 'Child agent', ssh_hosts: ['cap-host'], aws: true }))

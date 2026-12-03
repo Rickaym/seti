@@ -94,6 +94,7 @@ async function newTask(runtime: Task['runtime']): Promise<Task> {
     worktree: false,
     pr_urls: [],
     seti_control: 'full',
+    workers: true,
     runtime,
   })
   const task = await tasks.get(id)
