@@ -33,7 +33,7 @@ function DeviceLines({ device }: { device: PushDevice }) {
       )}
       <span>
         {device.seen_at === null ? (
-          'Not seen open since push came on'
+          'Not seen open lately'
         ) : (
           <>
             Seti last open there <RelativeTime iso={device.seen_at} />
