@@ -29,7 +29,7 @@ const TEXT_FIELDS: { field: TextField; label: string; placeholder: string; secre
   { field: 'context_k', label: 'Context (k tokens)', placeholder: String(DEFAULT_CONTEXT_K) },
 ]
 
-const KEEP_KEY = 'Leave empty to keep the current key'
+const KEEP_KEY = 'Empty keeps the current key'
 
 /** The form of an endpoint being edited: its settings as they are, and no key. */
 const draftOf = (endpoint: ModelEndpoint | undefined): Draft =>

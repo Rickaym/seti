@@ -56,7 +56,7 @@ test('a phone edits a custom endpoint and keeps its key', async ({ page, request
     await edit.tap()
     const dialog = page.getByRole('dialog', { name: 'Custom endpoint' })
     await expect(dialog.getByRole('textbox', { name: 'Model' })).toHaveValue(ENDPOINT.model)
-    await expect(dialog.getByLabel('Key')).toHaveAttribute('placeholder', 'Leave empty to keep the current key')
+    await expect(dialog.getByLabel('Key')).toHaveAttribute('placeholder', 'Empty keeps the current key')
     await dialog.getByRole('textbox', { name: 'Context (k tokens)' }).fill('128')
     await expectFitsPhone(page, 'the custom endpoint form while editing')
     await dialog.getByRole('button', { name: 'Save' }).tap()

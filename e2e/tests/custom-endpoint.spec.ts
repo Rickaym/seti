@@ -83,7 +83,7 @@ test('the user edits a custom endpoint without giving its key again', async ({ p
     await expect(dialog.getByRole('textbox', { name: 'Context (k tokens)' })).toHaveValue(ENDPOINT.context)
     const key = dialog.getByLabel('Key')
     await expect(key).toHaveValue('')
-    await expect(key).toHaveAttribute('placeholder', 'Leave empty to keep the current key')
+    await expect(key).toHaveAttribute('placeholder', 'Empty keeps the current key')
     await dialog.getByRole('textbox', { name: 'Base URL' }).fill('https://gpu.onprem.example/v2')
     await dialog.getByRole('textbox', { name: 'Model' }).fill('gemma-41b')
     await dialog.getByRole('button', { name: 'Images' }).click()
