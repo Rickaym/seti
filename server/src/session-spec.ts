@@ -103,8 +103,9 @@ async function codexVendor(task: Task): Promise<CodexShapes['vendor']> {
     binary: await requireCodexProgram(settings),
     model: endpoint?.model ?? task.requested_model ?? settings.default_model ?? firstOffered('codex'),
     effort: endpoint === null ? (task.requested_effort ?? settings.default_effort) : null,
-    endpoint:
-      endpoint === null ? null : { baseUrl: endpoint.base_url, contextK: endpoint.context_k, images: endpoint.images },
+    ...(endpoint === null
+      ? {}
+      : { endpoint: { baseUrl: endpoint.base_url, contextK: endpoint.context_k, images: endpoint.images } }),
     skills: userSkills(),
     servers: (await codexToolServers(task, grant, new Set([...denied, ...(await hostedNames())]))).servers,
   }

@@ -89,7 +89,16 @@ export async function addEndpoint(input: ModelEndpointRequest): Promise<ModelEnd
       profile_ids: [],
     }),
   )
-  const row = { ...input, id: randomUUID(), connection_id: connection.id, created_at: now() }
+  const row = {
+    id: randomUUID(),
+    name: input.name,
+    base_url: input.base_url,
+    model: input.model,
+    context_k: input.context_k,
+    images: input.images,
+    connection_id: connection.id,
+    created_at: now(),
+  }
   try {
     await endpointRows.insert(sql, row)
   } catch (e) {

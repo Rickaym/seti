@@ -213,7 +213,7 @@ export function realiseCodex(
   launcher: Launcher,
   { decide, toolServers, abortController, binary, provider: given = OPENAI }: Answering,
 ): CodexRealised {
-  const custom = spec.vendor.endpoint === null ? null : endpointSettings(spec.vendor.endpoint)
+  const custom = spec.vendor.endpoint === undefined ? null : endpointSettings(spec.vendor.endpoint)
   const provider = custom?.provider ?? given
   const spawn = sandboxedSpawn(launcher, provider, custom === null ? NO_OPENAI_KEY : NO_ENDPOINT_KEY)
   const env = Object.keys(launcher.env)

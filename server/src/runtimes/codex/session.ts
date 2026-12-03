@@ -26,8 +26,8 @@ interface CodexVendor {
   skills: readonly UserSkill[]
   /** The user's MCP servers the agent starts with, without a value. */
   servers: readonly CodexToolServer[]
-  /** The custom endpoint the model runs on, which Seti has not proven; null for OpenAI's API. */
-  endpoint: CodexEndpoint | null
+  /** The custom endpoint the model runs on, which Seti has not proven; absent for OpenAI's API. */
+  endpoint?: CodexEndpoint
 }
 
 /** An OpenAI-compatible endpoint the user added, as a Codex session reaches it. */
