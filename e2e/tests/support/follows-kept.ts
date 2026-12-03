@@ -22,7 +22,10 @@ export async function openFollower(page: Page, title: string, channel: string): 
 export async function keepRow(page: Page, tap: boolean): Promise<void> {
   const threads = page.getByTestId('task-threads')
   await press(page, 'How long #deploys stays followed', tap, 'button')
-  await expect(page.getByRole('menu')).toHaveCSS('opacity', '1')
+  const menu = page.getByRole('menu')
+  await expect(menu).toHaveCSS('opacity', '1')
+  const box = await menu.boundingBox()
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0)
   await shot(page, 'follow-lifetime-menu')
   await press(page, /^Kept/, tap, 'menuitemradio')
   await expect(threads).toContainText('kept')

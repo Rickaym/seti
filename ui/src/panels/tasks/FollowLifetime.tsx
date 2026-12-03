@@ -81,7 +81,7 @@ export function RowLifetime({
           <ChevronDown className="size-3" aria-hidden />
         </DropdownMenuTrigger>
       </Hint>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" collisionPadding={16} className="w-72 max-w-[calc(100vw-2rem)]">
         <DropdownMenuRadioGroup
           value={thread.lifetime}
           onValueChange={(value) => {
@@ -97,7 +97,7 @@ export function RowLifetime({
                 <Icon />
                 <span className="grid">
                   {label}
-                  <span className="text-xs text-muted-foreground">{hint}</span>
+                  <span className="text-xs whitespace-normal text-muted-foreground">{hint}</span>
                 </span>
               </DropdownMenuRadioItem>
             )
