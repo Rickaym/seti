@@ -1175,7 +1175,12 @@ async def test_dreaming_is_read_changed_and_switched_per_agent_and_workspace_aft
     assert restored.text == "Restored /work/old-notes.md."
     assert writes(fake)[-1][0:2] == ("POST", "/api/trash/4/restore")
     fake.cleanups = [
-        {"target": "/work/a/node_modules", "state": "removed", "bytes": 2_000_000_000, "reason": "unused 7+ days"},
+        {
+            "target": "/work/a/node_modules",
+            "state": "removed",
+            "bytes": 2_000_000_000,
+            "reason": "unused 7+ days",
+        },
         {"target": "/work/a/old.zip", "state": "refused", "detail": "it changed since Seti listed it"},
     ]
     fake.dreams = [{"night": "2026-11-24", "state": "done", "memory_changes": 0, "cost_usd": 0.1}]

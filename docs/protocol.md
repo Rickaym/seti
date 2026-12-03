@@ -2316,9 +2316,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - DRM-16: Dream now, on the Dreams view, by the user or by the EA after the user's yes, runs one
   dream of each agent the night would choose, one after another, waiting for no window but
   keeping the night budget; an agent that cannot dream when its turn comes is recorded as skipped
-  with the reason. Agents MUST be refused, and nothing starts a dream of one agent alone. The EA
-  and mods start Dream now at most once a day; only the user starts it again. One pass runs at a
-  time. The start is audited with who asked for it. A dream of an agent whose transcript has
+  with the reason. Agents and mods' server halves MUST be refused, and nothing starts a dream of
+  one agent alone. The EA starts Dream now at most once a day; only the user starts it again. One
+  pass runs at a time. The start is audited with who asked for it. A dream of an agent whose transcript has
   nothing new since its last finished dream runs no session:
   it ends at once, at no cost, with a one-line report, and only the workspace tidy runs.
 - DRM-17: Before a dream the control room lists, beside the digest, the agent's own channel
@@ -2411,8 +2411,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - MOD-8: Capabilities, each scoped: `tasks.read`, `tasks.manage`, `chat.post`, `files.read`,
   `net.fetch` (named public hosts), `connection` (a value the control room adds and redacts),
   `storage`, `notify`, `agents.context`; bundled only `seti.version`, `workspaces.layout`,
-  `tasks.ask`, `tasks.dream` (reads nights and whether Dreaming is on or has run, and starts
-  Dream now as the mod under DRM-16). A mod's start or stop only records an ask for the user; an agent so started is
+  `tasks.ask`, `tasks.dream` (reads nights and whether Dreaming is on or has run; its UI half
+  starts Dream now as the user who clicked, under DRM-16). A mod's start or stop only records an ask for the user; an agent so started is
   sandboxed at `self` with the default credential and its first message marked as the mod's.
 - MOD-12: Third-party logic runs outside the control room's process, in a fresh engine per event
   with no network, files, environment or children (`mod_limits`), and repeated failures turn it

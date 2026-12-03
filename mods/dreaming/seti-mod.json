@@ -32,11 +32,6 @@
         "method": "GET",
         "path": "/shown",
         "demo": true
-      },
-      {
-        "method": "POST",
-        "path": "/now",
-        "eaReason": "The EA starts Dream now with its dreams tool"
       }
     ]
   }

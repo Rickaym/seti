@@ -6,7 +6,6 @@ import type {
   ChangelogStatus,
   Disposer,
   DreamNight,
-  DreamNowResult,
   EaNoticeSeverity,
   ModManifest,
   Preview,
@@ -203,8 +202,6 @@ export interface ModDreamsApi {
   night: (night?: string) => Promise<DreamNight | null>
   /** True while nightly Dreaming is on or once any dream has started: when dreams have news. */
   shown: () => Promise<boolean>
-  /** Dream now: one dream of each agent that may dream, in turn; a mod starts it once a day. */
-  start: () => Promise<DreamNowResult>
 }
 
 export interface ModAsideApi {

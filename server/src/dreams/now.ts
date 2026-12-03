@@ -44,10 +44,10 @@ async function delegateRefusal(night: string): Promise<string | null> {
 /**
  * Dream now for the whole platform: one dream of each agent the night would choose, one after
  * another under Dreaming's caps, in the background. An agent that cannot dream when its turn
- * comes is recorded as skipped with why. Agents are refused; the EA and mods start it once a day.
+ * comes is recorded as skipped with why. Agents and mods are refused; the EA starts it daily.
  */
 export async function dreamNow(): Promise<DreamNowResult> {
-  refuseAgent('start dreams')
+  refuseAgent('start Dream now')
   const settings = await dreamSettings.get()
   const night = await nightOf(new Date(), settings)
   const refusal = going ? 'Dream now is going through the agents already.' : await delegateRefusal(night)

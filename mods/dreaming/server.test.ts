@@ -18,7 +18,6 @@ function start() {
   const dreams = {
     night: vi.fn(async () => Promise.resolve(NIGHT)),
     shown: vi.fn(async () => Promise.resolve(false)),
-    start: vi.fn(async () => Promise.resolve({ queued: 3, skipped: { not_sandboxed: 1 } })),
   }
   const api = {
     dreams,
@@ -45,12 +44,6 @@ describe('the Dreaming server half', () => {
     expect(dreams.night).toHaveBeenLastCalledWith('2026-11-24')
     await routes.get('GET /night')?.(request({ night: '../etc' }))
     expect(dreams.night).toHaveBeenLastCalledWith(undefined)
-  })
-
-  it('starts Dream now for every agent and answers how many it queued', async () => {
-    const { routes, dreams } = start()
-    expect((await routes.get('POST /now')?.(request({})))?.body).toEqual({ queued: 3, skipped: { not_sandboxed: 1 } })
-    expect(dreams.start).toHaveBeenCalledOnce()
   })
 
   it('says whether the Dreams entry shows, which it does not while Dreaming is off and unused', async () => {

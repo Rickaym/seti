@@ -81,7 +81,7 @@ const dreamsView = (api: UiModApi) =>
       })
     }, [asked, started])
     const dreamNow = () => {
-      api.request<DreamNowResult>('POST', '/now').then(setStarted, (e: unknown) => {
+      api.dreams.now().then(setStarted, (e: unknown) => {
         api.kit.fail('Dream now did not start', api.kit.errorText(e))
       })
     }

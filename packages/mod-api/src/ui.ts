@@ -1,4 +1,4 @@
-import type { Disposer, FileKind, ModManifest, PullRequest, TaskDisplayStatus } from '@seti/shared'
+import type { Disposer, DreamNowResult, FileKind, ModManifest, PullRequest, TaskDisplayStatus } from '@seti/shared'
 import type {
   ButtonHTMLAttributes,
   ComponentProps,
@@ -430,6 +430,11 @@ export interface ModKeys {
  * What a bundled mod's UI half registers. Each id names an entry its manifest declares, and each
  * registration returns a disposer; Seti also undoes every one when the mod is turned off.
  */
+/** What the Dreams view does as the user who clicked: Dream now for every agent. */
+export interface ModUiDreams {
+  now: () => Promise<DreamNowResult>
+}
+
 export interface UiModApi {
   readonly id: string
   readonly manifest: ModManifest
@@ -485,6 +490,8 @@ export interface UiModApi {
   readonly app: ModApp
   /** Seti's agent views, list pieces, messages and docks; bundled mods only. */
   readonly agents: ModAgents
+  /** Dream now as the user; needs the bundled-only tasks.dream capability. */
+  readonly dreams: ModUiDreams
   /** Seti's terminals; bundled mods only. */
   readonly terminals: ModTerminals
   /** Keys a view binds while it shows; a hook, and the manifest's `shortcuts` list them. */
