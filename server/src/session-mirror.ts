@@ -21,9 +21,21 @@ export function watchTurnStarts(taskId: string, listener: () => void): () => voi
   }
 }
 
+/** Who wants to hear when an agent's open process has nothing running in it. */
+const idleWatchers = new Set<(taskId: string) => void>()
+
+export function watchSessionIdle(listener: (taskId: string) => void): void {
+  idleWatchers.add(listener)
+}
+
 /** Takes the state a node reported for the agent's session. */
 export function mirrorSession(taskId: string, state: SessionChanged): void {
   const started = state.running && mirror.get(taskId)?.running !== true
+  if (state.open && !state.running && state.background === 0) {
+    idleWatchers.forEach((listener) => {
+      listener(taskId)
+    })
+  }
   if (state.open || state.running || state.background > 0) {
     mirror.set(taskId, state)
   } else {

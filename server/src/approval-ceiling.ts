@@ -1,9 +1,11 @@
 import { bypassOn, type Task } from '@seti/shared'
+import { mcpToolPrefix } from './mcp-off-context.js'
 import type { PermissionSettings } from './permission-policy.js'
 import { rulesDecide } from './rules-decide.js'
 import { folderSettingsOf } from './runtimes/claude/folder-settings.js'
 import { permissionSettings } from './session-options.js'
 import { approvalCeilings } from './store/approval-ceilings.js'
+import { removedServers } from './tools-pending.js'
 
 /**
  * Who settles the tool calls no guard or rule refuses, strictest first. `user`: the user answers
@@ -69,7 +71,8 @@ export async function claudeRules(task: Task): Promise<PermissionSettings> {
   const own = await permissionSettings(task)
   const held = (await folderSettingsOf(task.cwd)).rules
   const readOnly = task.read_dirs.map((dir) => `Edit(/${dir}/**)`)
-  const rules = { ...own, ask: [...own.ask, ...held.ask], deny: [...own.deny, ...held.deny, ...readOnly] }
+  const removed = removedServers(task.id).map((name) => mcpToolPrefix(name).replace(/__$/, ''))
+  const rules = { ...own, ask: [...own.ask, ...held.ask], deny: [...own.deny, ...held.deny, ...readOnly, ...removed] }
   return task.runtime === 'claude' && (await regimeOfTask(task)) === 'user' ? { ...rules, allow: [] } : rules
 }
 

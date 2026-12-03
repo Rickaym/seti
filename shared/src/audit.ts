@@ -38,6 +38,7 @@ export const AUDIT_KINDS = [
   'task.process_stopped',
   'task.session_ended',
   'task.session_restarted',
+  'task.tools_reloaded',
   'task.folder_settings_held',
   'task.runtime_changed',
   'task.worktree_restored',
@@ -397,24 +398,6 @@ export interface AuditPage {
 }
 
 export const AUDIT_PAGE_MAX = 200
-
-/** Whether every stored event still links to the one before it and matches its hash. */
-export interface AuditChainStatus {
-  ok: boolean
-  /** Events whose link and hash were checked. */
-  checked: number
-  /** The newest event the chain recorded, and its hash, as written to the journal each day. */
-  head_id: number
-  head_hash: string
-  /** The first event that failed, or null when the chain is intact. */
-  broken_at: number | null
-  problem: string | null
-}
-
-export interface AuditStatus {
-  retention_days: number
-  chain: AuditChainStatus
-}
 
 export const auditArea = (kind: AuditKind | ModAuditKind): AuditArea => kind.slice(0, kind.indexOf('.')) as AuditArea
 

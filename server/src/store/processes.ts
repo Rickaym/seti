@@ -21,6 +21,17 @@ export const stoppedNotes = {
     ).map((row) => row.note),
 }
 
+export const toolNotes = {
+  /** What the agent learns of tools that reached its process since it last read a message. */
+  sinceLastTurn: async (taskId: string): Promise<string[]> =>
+    (
+      await sql<{ note: string }[]>`SELECT payload::json ->> 'tools' AS note FROM task_message
+        WHERE task_id = ${taskId} AND kind = 'seti' AND json_typeof(payload::json -> 'tools') = 'string'
+          AND id > ${lastTurn(taskId)}
+        ORDER BY id`
+    ).map((row) => row.note),
+}
+
 export const sessionRestarts = {
   /** Whether the user restarted the session since the agent last read a message. */
   sinceLastTurn: async (taskId: string): Promise<boolean> =>
