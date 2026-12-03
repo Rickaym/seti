@@ -5,12 +5,13 @@ import type { CodexToolServer } from '../../codex-tool-servers.js'
 import type { Launcher } from '../../launcher.js'
 import type { StdioServer } from '../../tool-relay.js'
 import type { UserSkill } from '../../user-skills.js'
-import type { InputContent, RuntimeSession, SessionInput, SessionReport } from '../adapter.js'
+import type { RuntimeSession, SessionInput, SessionReport } from '../adapter.js'
 import { JsonRpc, RpcError, type RpcCall } from '../json-rpc.js'
 import { ReportQueue } from '../report-queue.js'
 import type { CodexDecide } from './approvals.js'
 import { Asks } from './asks.js'
 import { Background } from './background.js'
+import { codexInput } from './input.js'
 import { OpenCalls } from './open-calls.js'
 import { OPTED_OUT } from './private.js'
 import { codexReport } from './reports.js'
@@ -80,19 +81,6 @@ const itemNote = z.looseObject({
   item: z.looseObject({ type: z.string(), id: z.string(), clientId: z.string().nullish() }),
 })
 const resolvedNote = z.looseObject({ requestId: z.union([z.number(), z.string()]) })
-
-/** What an input says in place of images its model cannot read. */
-export const imagesLeftOut = (count: number) =>
-  `[${String(count)} image${count === 1 ? '' : 's'} left out: this agent's model reads no images]`
-
-function codexInput(content: InputContent, takesImages: boolean) {
-  if (!takesImages && content.images.length > 0) {
-    const text = `${content.text}\n\n${imagesLeftOut(content.images.length)}`
-    return [{ type: 'text', text, text_elements: [] }]
-  }
-  const images = content.images.map((image) => ({ type: 'image', url: `data:${image.mime};base64,${image.data}` }))
-  return [{ type: 'text', text: content.text, text_elements: [] }, ...images]
-}
 
 /** Drives one Codex app-server process over its stdio. */
 class Driver {
