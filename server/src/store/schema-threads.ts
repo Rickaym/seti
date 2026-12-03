@@ -81,3 +81,10 @@ export const FOLLOW_ADDRESSEES = `ALTER TABLE thread_follow ADD COLUMN addressee
 
 /** Follows an agent starts by writing last a day; each follow's own lifetime is set on the follow. */
 export const DROP_FOLLOW_DEFAULTS = `DROP TABLE task_follow_lifetime;`
+
+/** When the Gmail reader last ran and why its last read failed, on the reader and each follow. */
+export const MAIL_READ_ERRORS = `
+ALTER TABLE thread_reader ADD COLUMN ran_at TEXT;
+ALTER TABLE thread_reader ADD COLUMN error TEXT;
+ALTER TABLE thread_follow ADD COLUMN read_error TEXT;
+`

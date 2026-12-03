@@ -1,65 +1,63 @@
 import { describe, expect, it } from 'vitest'
 import { newWords, threadMessages } from './gmail-thread.js'
-
-const b64 = (text: string) => Buffer.from(text).toString('base64url')
-
-const apiMessage = (fields: Record<string, unknown> = {}, headers: Record<string, string> = {}) => ({
-  id: '18c2f0a1b2c3d4e6',
-  threadId: '18c2f0a1b2c3d4e5',
-  labelIds: ['INBOX', 'UNREAD'],
-  internalDate: '1764680400000',
-  payload: {
-    mimeType: 'multipart/alternative',
-    headers: Object.entries({ From: '"Dana Smith" <dana@example.com>', ...headers }).map(([name, value]) => ({
-      name,
-      value,
-    })),
-    parts: [
-      { mimeType: 'text/plain', body: { data: b64('Thursday works.\n\nOn Tue, Ricky wrote:\n> Can we meet?') } },
-      { mimeType: 'text/html', body: { data: b64('<p>Thursday works.</p>') } },
-    ],
-  },
-  ...fields,
-})
+import { gmailMessage, gmailThread, ownMessage } from './test-gmail-kit.js'
 
 describe('reading a get_thread answer', () => {
-  it('reads Gmail API messages: sender, labels, time and only the new words', () => {
-    expect(threadMessages({ id: '18c2f0a1b2c3d4e5', messages: [apiMessage()] })).toEqual([
+  it('reads a plain-text reply: sender, display name, labels, time and only the new words', () => {
+    const reply = gmailMessage()
+    expect(threadMessages(gmailThread('19ae4c0f00000000', [reply]))).toEqual([
       {
-        id: '18c2f0a1b2c3d4e6',
+        id: reply.id,
         from: 'dana@example.com',
         from_name: 'Dana Smith',
-        labels: ['INBOX', 'UNREAD'],
-        at: 1764680400000,
+        labels: ['UNREAD', 'IMPORTANT', 'CATEGORY_PERSONAL', 'INBOX'],
+        at: Number(reply.internalDate),
         auto: false,
         text: 'Thursday works.',
       },
     ])
   })
 
-  it('reads a thread wrapped in `thread` and messages with plain fields', () => {
-    const plain = { id: 'abcdef0123', from: 'sam@example.com', date: 'Tue, 02 Dec 2026 10:00:00 +0000', body: 'Yes' }
-    const [message] = threadMessages({ thread: { messages: [plain] } })
-    expect(message).toMatchObject({ from: 'sam@example.com', from_name: null, text: 'Yes', labels: [] })
-    expect(message?.at).toBe(Date.parse('2026-12-02T10:00:00Z'))
+  it("reads the agent's own send with its SENT label", () => {
+    const [own] = threadMessages(gmailThread('19ae4c0f00000000', [ownMessage()]))
+    expect(own).toMatchObject({ from: 'ops@example.org', from_name: 'Ops Desk', labels: ['SENT'] })
   })
 
-  it('marks out-of-office answers and bounces as automatic', () => {
-    const auto = (headers: Record<string, string>) => threadMessages({ messages: [apiMessage({}, headers)] })[0]?.auto
-    expect(auto({ 'Auto-Submitted': 'auto-replied' })).toBe(true)
-    expect(auto({ 'Auto-Submitted': 'no' })).toBe(false)
-    expect(auto({ Precedence: 'bulk' })).toBe(true)
-    expect(auto({ From: 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>' })).toBe(true)
+  it('takes the date when there is no internal date, and no name the answer does not give', () => {
+    const [message] = threadMessages({
+      messages: [gmailMessage({ internalDate: undefined, date: '2026-12-03T18:03:41Z', addressDisplayNames: [] })],
+    })
+    expect(message).toMatchObject({ at: Date.parse('2026-12-03T18:03:41Z'), from_name: null })
+  })
+
+  it('marks bounces and no-reply senders as automatic', () => {
+    const auto = (sender: string) => threadMessages({ messages: [gmailMessage({ sender })] })[0]?.auto
+    expect(auto('mailer-daemon@googlemail.com')).toBe(true)
+    expect(auto('no-reply@example.com')).toBe(true)
+    expect(auto('dana@example.com')).toBe(false)
   })
 
   it('skips entries without a Gmail id and answers that list no messages', () => {
     expect(threadMessages({ messages: [{ id: 'not an id' }, 'text'] })).toEqual([])
     expect(threadMessages('Thread not found')).toEqual([])
+    expect(threadMessages(null)).toEqual([])
   })
+})
 
+describe("a reply's own words", () => {
   it('keeps a reply its own lines, without quoted ones or the mail it answers', () => {
     expect(newWords('Sounds good\r\n> earlier\r\nThanks\r\n-----Original Message-----\r\nFrom: x')).toBe(
       'Sounds good\nThanks',
     )
+  })
+
+  it('stops at an attribution line Gmail wrapped in two', () => {
+    const body =
+      'Yes, go ahead.\n\nOn Thu, Dec 3, 2026 at 6:02 PM A Rather Long Sender Name <\nops@example.org> wrote:\n> Go?'
+    expect(newWords(body)).toBe('Yes, go ahead.')
+  })
+
+  it('keeps a line that only starts with On', () => {
+    expect(newWords('On Friday I am out.\nThanks')).toBe('On Friday I am out.\nThanks')
   })
 })
