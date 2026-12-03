@@ -41,14 +41,21 @@ export async function post(
 export async function agentMessages(
   taskId: string,
   recipient: string,
-  { server = 'whatsapp', tool = 'send_message', result = '{"success": true, "message": "Message sent"}' } = {},
+  {
+    server = 'whatsapp',
+    tool = 'send_message',
+    result = '{"success": true, "message": "Message sent"}',
+    input = {},
+  } = {},
 ): Promise<void> {
   const id = `wa-${taskId}-${String(++delivered)}`
   const use = {
     type: 'assistant',
     parent_tool_use_id: null,
     message: {
-      content: [{ type: 'tool_use', id, name: `mcp__${server}__${tool}`, input: { recipient, message: 'hi' } }],
+      content: [
+        { type: 'tool_use', id, name: `mcp__${server}__${tool}`, input: { recipient, message: 'hi', ...input } },
+      ],
     },
   }
   const done = {

@@ -50,7 +50,7 @@ async function readThread(session: GmailSession, follow: FollowedThread, at: str
       bot: message.auto,
       text: message.text,
       direct: false,
-      quotes_own: false,
+      quotes: null,
     }
     const text = redactSecrets(message.text).slice(0, TEXT_MAX)
     if (await threadReplies.add({ follow: follow.id, msg, text, url: null }, at)) {

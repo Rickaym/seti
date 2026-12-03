@@ -11,6 +11,8 @@ export interface SentMessage {
   /** The message's id; null where the service answers none, as WhatsApp's bridge does. */
   message: string | null
   url: string | null
+  /** People the message answers or mentions, by the id their own messages carry as the author. */
+  addressees?: readonly string[]
 }
 
 const COLUMNS = sql`id::int AS id, task_id, service, space, container AS channel, thread, since, url,
@@ -64,10 +66,13 @@ export const threadFollows = {
         VALUES (${sent.service}, ${sent.container}, ${sent.message}, ${taskId}, ${at}) ON CONFLICT DO NOTHING`
     }
     const [row] = await sql<FollowedThread[]>`INSERT INTO thread_follow
-        (task_id, service, space, container, thread, since, url, last_sent_at, last_activity_at, created_at)
+        (task_id, service, space, container, thread, since, url, last_sent_at, last_activity_at, created_at, addressees)
       VALUES (${taskId}, ${sent.service}, ${sent.space}, ${sent.container}, ${sent.thread}, ${sent.message ?? at},
-        ${sent.url}, ${at}, ${at}, ${at})
+        ${sent.url}, ${at}, ${at}, ${at}, ${[...(sent.addressees ?? [])]}::text[])
       ON CONFLICT (task_id, service, container, thread) DO UPDATE SET
+        addressees = CASE WHEN thread_follow.stopped_at IS NULL
+          THEN ARRAY(SELECT DISTINCT unnest(thread_follow.addressees || excluded.addressees))
+          ELSE excluded.addressees END,
         space = CASE WHEN thread_follow.space = '' THEN excluded.space ELSE thread_follow.space END,
         url = COALESCE(thread_follow.url, excluded.url),
         last_sent_at = excluded.last_sent_at, last_activity_at = excluded.last_activity_at,

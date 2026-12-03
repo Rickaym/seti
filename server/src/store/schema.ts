@@ -125,6 +125,7 @@ import {
 import {
   CHANNEL_THREAD_SERVICE,
   DROP_FOLLOW_DEFAULTS,
+  FOLLOW_ADDRESSEES,
   FOLLOW_LIFETIMES,
   THREAD_FOLLOWS,
   THREAD_READERS,
@@ -322,5 +323,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 170, name: 'work_folder_claims', sql: WORK_FOLDER_CLAIMS },
   { version: 171, name: 'model_endpoints', sql: MODEL_ENDPOINTS },
   { version: 172, name: 'follow_lifetimes', sql: FOLLOW_LIFETIMES },
+  { version: 173, name: 'follow_addressees', sql: FOLLOW_ADDRESSEES },
   { version: 174, name: 'drop_follow_defaults', sql: DROP_FOLLOW_DEFAULTS },
 ]

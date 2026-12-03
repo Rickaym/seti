@@ -49,13 +49,15 @@ export const threadReplies = {
       AND container = ${msg.container} AND thread = ${thread} AND stopped_at IS NULL AND since < ${msg.message}`,
 
   /**
-   * The follow of the agent that wrote last in a chat since `sentAfter`; where message ids sort by
-   * time, only one whose first message there is older than this one.
+   * The follow of the agent that wrote last in a chat since `sentAfter`, of those whose sends there
+   * addressed `addressee` when one is given; where message ids sort by time, only one whose first
+   * message there is older than this one.
    */
-  latestInChat: async (msg: InboundMessage, sentAfter: string, ordered: boolean) => {
+  latestInChat: async (msg: InboundMessage, sentAfter: string, ordered: boolean, addressee: string | null = null) => {
     const [row] = await sql<FollowedThread[]>`SELECT ${FOLLOW} FROM thread_follow WHERE service = ${msg.service}
       AND container = ${msg.container} AND stopped_at IS NULL AND (${!ordered} OR since < ${msg.message})
       AND last_sent_at >= ${sentAfter} AND NOT every
+      AND (${addressee}::text IS NULL OR ${addressee}::text = ANY(addressees))
       ORDER BY last_sent_at DESC, id DESC LIMIT 1`
     return row
   },
