@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { ModelGroup, ModelOption } from '@/lib/runtime-pick'
+import { CUSTOM_HINT, type ModelGroup, type ModelOption } from '@/lib/runtime-pick'
 import { cn } from '@/lib/utils'
 
 /** A choice outside the runtime groups, such as "Any model"; its value is never empty. */
@@ -68,12 +68,26 @@ function GroupLabel({ runtime }: { runtime: StoredRuntime }) {
   )
 }
 
+/** The quiet mark of a model on the user's own endpoint, with why in a tooltip. */
+function CustomMark() {
+  return (
+    <Hint text={CUSTOM_HINT} side="right">
+      <span>Custom</span>
+    </Hint>
+  )
+}
+
 function RuntimeGroup({ group }: { group: ModelGroup }) {
   return (
     <SelectGroup>
       <GroupLabel runtime={group.runtime} />
       {group.options.map((option) => (
-        <SelectItem key={option.value} value={option.value} hint={hintOf(option)} className={TOUCH_OPTION}>
+        <SelectItem
+          key={option.value}
+          value={option.value}
+          hint={option.custom ? <CustomMark /> : hintOf(option)}
+          className={TOUCH_OPTION}
+        >
           <ChoiceText icon={<RuntimeIcon runtime={group.runtime} className="size-3.5" />} label={option.label} />
         </SelectItem>
       ))}
