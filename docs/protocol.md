@@ -1987,6 +1987,15 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   Why: passing work on is the user's choice of how much the EA does unasked; the reserved kinds
   stay the user's in both.
 
+- EA-26: The EA page opens its chat on the newest 50 entries of the conversation with one request,
+  and loads the 100 before the oldest shown each time the user scrolls to the top. Until the first
+  page arrives it shows a loading state, never the empty conversation. Coming back to the page
+  shows the last page at once and checks it again with one request; reloading it re-renders only
+  the entries that changed. A notification that opens an older message loads pages back until it
+  shows. The EA's own context load is unaffected.
+  Why: the page fetched 200 entries twice and rendered every row twice on each open, which made a
+  long chat slow to show on a phone.
+
 ## 15. Resilience
 
 - RES-1: On a stop signal the control room MUST, within `stop_grace`, record each running turn

@@ -13,7 +13,8 @@ import { applyEvent, type LiveExchange } from './rows'
 import { readEvents } from './stream'
 
 const CHAT_PATH = '/api/ea/chat'
-const PAGE = 200
+/** Entries each scroll to the top loads before the oldest shown. */
+const OLDER_PAGE = 100
 /** How often the chat picks up spoken turns while a call runs. */
 const CALL_POLL_MS = 4000
 /** Time for the EA to store what it had said after a reply is stopped. */
@@ -28,6 +29,11 @@ interface Older {
 
 export interface EaChat {
   entries: readonly EaHistoryEntry[]
+  /** The first page arrived, so no entries means an empty conversation. */
+  loaded: boolean
+  /** The first page failed to load and has not arrived since. */
+  failed: boolean
+  retry: () => void
   hasOlder: boolean
   loadingOlder: boolean
   loadOlder: () => Promise<boolean>
@@ -92,7 +98,9 @@ export function useEaChat(): EaChat {
   const { retrying, run } = useClientSend()
 
   useEffect(() => {
-    void store.refresh()
+    void store.revalidate()
+    // Replies render as Markdown, so its code downloads while the first page is on its way.
+    import('@/components/Markdown').catch(() => undefined)
   }, [store])
 
   useEffect(() => {
@@ -115,7 +123,7 @@ export function useEaChat(): EaChat {
     }
     setLoadingOlder(true)
     try {
-      const page = await apiGet<EaHistoryPage>(`/ea/history?limit=${String(PAGE)}&before=${String(first)}`)
+      const page = await apiGet<EaHistoryPage>(`/ea/history?limit=${String(OLDER_PAGE)}&before=${String(first)}`)
       setOlder({ entries: [...page.entries, ...entries], hasOlder: page.has_older, epoch: history.epoch })
       return page.entries.length > 0
     } catch (e) {
@@ -171,9 +179,16 @@ export function useEaChat(): EaChat {
     abort.current?.abort()
   }, [])
 
+  const retry = useCallback(() => {
+    void store.refresh()
+  }, [store])
+
   return {
     retrying,
     entries,
+    loaded: history.loaded,
+    failed: !history.loaded && history.error !== null,
+    retry,
     hasOlder: current?.hasOlder ?? history.hasOlder,
     loadingOlder,
     loadOlder,

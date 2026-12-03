@@ -1,6 +1,7 @@
 import type { EaHistoryPage } from '@seti/shared'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { apiDelete, apiGet } from '@/api'
+import { parseHash } from '@/lib/route'
 import { toast } from '@/lib/toast'
 import { CallSession } from './CallSession'
 import { browserPrefsStorage, canSetSink, phoneOutput } from './audio-prefs'
@@ -18,7 +19,7 @@ import { pageHidden } from './call-end'
 import { callActive } from './call-state'
 import { EaCallStore } from './call-store'
 import { browserClock } from './clock'
-import { EaHistoryStore } from './history-store'
+import { EaHistoryStore, FIRST_PAGE } from './history-store'
 import { dropHoldAsk, holdCallInApp } from './hold-call'
 import { loadIceServers } from './ice'
 import { mediaIssue, micError, probeMicrophone } from './media'
@@ -66,11 +67,12 @@ function createStores() {
 
 const createHistory = () =>
   new EaHistoryStore({
-    load: async () => apiGet<EaHistoryPage>('/ea/history'),
+    load: async () => apiGet<EaHistoryPage>(`/ea/history?limit=${String(FIRST_PAGE)}`),
     clear: async () => apiDelete('/ea/history'),
     later: (task, ms) => {
       window.setTimeout(task, ms)
     },
+    now: Date.now,
   })
 
 /** Plays the element, noting when the browser wants a user gesture first. */
@@ -200,6 +202,12 @@ function FollowMic({ store, audio }: { store: EaCallStore; audio: AudioDeviceSto
 export function EaCallProvider({ children }: { children: ReactNode }) {
   const [{ call: store, audio, autoJoin }] = useState(createStores)
   const [history] = useState(createHistory)
+  // Opened on the EA page, the chat's first page loads while the page's own code downloads.
+  useEffect(() => {
+    if (parseHash().section === 'ea') {
+      void history.revalidate()
+    }
+  }, [history])
   useEffect(
     () => () => {
       void store.hangUp('page-closed')

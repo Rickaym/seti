@@ -77,6 +77,9 @@ export function focusEaMessage(id: number): void {
   focus = id
 }
 
+/** The message waiting to be brought into view, without taking it. */
+export const wantedEaFocus = (): number | null => focus
+
 /** The message the EA chat should bring into view, once. */
 export function takeEaFocus(available: (id: number) => boolean): number | null {
   if (focus === null || !available(focus)) {

@@ -9,7 +9,14 @@ import { callActive } from '@/components/ea/call-state'
 import { CALL_SHORTCUT } from '@/components/ea/call-status'
 import { chatNeed, setupNeed, useEaHealth, type HealthState } from '@/components/ea/useEaHealth'
 import { refreshEaUnread, useEaUnread } from '@/components/ea/useEaInbox'
-import { markRepliesSeen, takeEaFocus, useEaChatShown, useEaReplies, useShowEaChat } from '@/components/ea/useEaReplies'
+import {
+  markRepliesSeen,
+  takeEaFocus,
+  useEaChatShown,
+  useEaReplies,
+  useShowEaChat,
+  wantedEaFocus,
+} from '@/components/ea/useEaReplies'
 import { useNewConversation } from '@/components/ea/useNewConversation'
 import { Button } from '@/components/ui/button'
 import { useDraft } from '@/hooks/useDraft'
@@ -24,7 +31,7 @@ import { EaSettings } from '@/panels/ea/EaSettings'
 import { InboxMenu } from '@/panels/ea/InboxMenu'
 import { ThinkingLine } from '@/panels/ea/ThinkingLine'
 import { chatView, EA_TASK_ID, lastReply, liveRows } from '@/panels/ea/rows'
-import { useEaChat } from '@/panels/ea/useEaChat'
+import { useEaChat, type EaChat } from '@/panels/ea/useEaChat'
 import { TranscriptPane } from '@/panels/tasks/TranscriptPane'
 
 const COLUMN = 'mx-auto w-full max-w-3xl'
@@ -92,14 +99,21 @@ function useRepliesSeen(latest: number | undefined) {
   }, [shown, through])
 }
 
-/** Brings the message a notification opened into view once the chat shows it. */
-function useFocusedMessage(root: RefObject<HTMLDivElement | null>, rows: readonly { id: number }[]) {
+/** Brings the message a notification opened into view, loading earlier pages until it is shown. */
+function useFocusedMessage(root: RefObject<HTMLDivElement | null>, rows: readonly { id: number }[], chat: EaChat) {
+  const { entries, hasOlder, loadingOlder, loadOlder } = chat
   useEffect(() => {
     const id = takeEaFocus((wanted) => rows.some((row) => row.id === wanted))
     if (id !== null) {
       root.current?.querySelector(`[data-message-id="${String(id)}"]`)?.scrollIntoView({ block: 'center' })
+      return
     }
-  }, [root, rows])
+    const wanted = wantedEaFocus()
+    const oldest = entries[0]?.id
+    if (wanted !== null && oldest !== undefined && wanted < oldest && hasOlder && !loadingOlder) {
+      void loadOlder()
+    }
+  }, [root, rows, entries, hasOlder, loadingOlder, loadOlder])
 }
 
 /** Picks up what reaches the inbox while the chat is open, and marks it seen. */
@@ -108,10 +122,13 @@ function useInboxSeen() {
   const { data } = useEaUnread()
   const unread = data?.unread ?? 0
   const waiting = data?.waiting ?? 0
+  const opened = useRef(false)
   useEffect(() => {
     let live = true
+    const first = !opened.current
+    opened.current = true
     const settle = async () => {
-      await store.refresh()
+      await (first ? store.revalidate() : store.refresh())
       if (live && unread > 0) {
         await apiPost('/ea/inbox/read', {})
         refreshEaUnread()
@@ -180,7 +197,7 @@ export function EaPanel() {
     loadingOlder: chat.loadingOlder,
     loadOlder: chat.loadOlder,
   }
-  useFocusedMessage(root, rows)
+  useFocusedMessage(root, rows, chat)
   const asking = !replying && (lastReply(entries)?.trimEnd().endsWith(EA_CONFIRM_QUESTION) ?? false)
   const disabled = need === null ? null : 'The EA cannot answer until it is set up.'
 
@@ -220,12 +237,13 @@ export function EaPanel() {
           <SetupCard need={need} onCheck={refresh} blocked="answer" />
         </div>
       )}
-      {rows.length === 0 ? (
+      {rows.length === 0 && chat.loaded ? (
         <Empty />
       ) : (
         <TranscriptPane
           taskId={EA_TASK_ID}
           stream={stream}
+          load={{ pending: !chat.loaded, failed: chat.failed, onRetry: chat.retry }}
           rewinds={NO_REWINDS}
           running={replying}
           subtasks={NO_SUBTASKS}
