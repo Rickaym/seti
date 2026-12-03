@@ -1,4 +1,12 @@
-import type { Disposer, DreamNowResult, FileKind, ModManifest, PullRequest, TaskDisplayStatus } from '@seti/shared'
+import type {
+  Disposer,
+  DreamNowResult,
+  DreamUndoItem,
+  FileKind,
+  ModManifest,
+  PullRequest,
+  TaskDisplayStatus,
+} from '@seti/shared'
 import type {
   ButtonHTMLAttributes,
   ComponentProps,
@@ -430,9 +438,10 @@ export interface ModKeys {
  * What a bundled mod's UI half registers. Each id names an entry its manifest declares, and each
  * registration returns a disposer; Seti also undoes every one when the mod is turned off.
  */
-/** What the Dreams view does as the user who clicked: Dream now for every agent. */
+/** What the Dreams view does as the user who clicked: Dream now, and Undo of a dream's change. */
 export interface ModUiDreams {
   now: () => Promise<DreamNowResult>
+  undo: (item: Pick<DreamUndoItem, 'kind' | 'id'>) => Promise<void>
 }
 
 export interface UiModApi {

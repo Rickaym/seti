@@ -25,7 +25,14 @@ import {
 import { CPU_CAPS } from './schema-cpu.js'
 import { ANDROID_OVERRIDE, DEVICE_SHOW_NAMES, DEVICES, dropOfficialAndroidRow } from './schema-devices.js'
 import { DISK_WATCH } from './schema-disk.js'
-import { DREAM_NIGHTS, DREAM_PROMPT_VERSION, DREAM_PROPOSALS, DREAM_RUNS, DREAM_TIDIES } from './schema-dreams.js'
+import {
+  DREAM_MEMORY_MEASURES,
+  DREAM_NIGHTS,
+  DREAM_PROMPT_VERSION,
+  DREAM_PROPOSALS,
+  DREAM_RUNS,
+  DREAM_TIDIES,
+} from './schema-dreams.js'
 import {
   ATTENTION_TIERS,
   EA_CONTEXT_PACKS,
@@ -327,4 +334,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 173, name: 'follow_addressees', sql: FOLLOW_ADDRESSEES },
   { version: 174, name: 'drop_follow_defaults', sql: DROP_FOLLOW_DEFAULTS },
   { version: 175, name: 'mail_read_errors', sql: MAIL_READ_ERRORS },
+  { version: 177, name: 'dream_memory_measures', sql: DREAM_MEMORY_MEASURES },
 ]

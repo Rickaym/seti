@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { nightLine } from '../dreams/brief.js'
+import { dreamLog } from '../dreams/log.js'
 import { setTaskDreaming } from '../dreams/settings.js'
 import { dreamNights, dreamOptOuts, dreamSettings, nightRuns } from '../store/dream-nights.js'
 import { dreamCleanups } from '../store/dream-proposals.js'
@@ -14,6 +15,7 @@ const SHOWN = 5
 async function overview() {
   const [settings, night, off] = await Promise.all([dreamSettings.get(), dreamNights.latest(), dreamOptOuts.get()])
   return {
+    last_30_days: (await dreamLog(30)).totals,
     settings,
     last_night:
       night === undefined

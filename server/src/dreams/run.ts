@@ -15,7 +15,8 @@ import { composeDigest, dayRows } from './digest.js'
 import { dreamGate, type DreamPlaces } from './gate.js'
 import { unusedFiles, unusedText, type Unused } from './idle.js'
 import { forgetBefore, keepBefore, recordAfter } from './kept.js'
-import type { MemorySnapshot } from './memory-snapshot.js'
+import { measureMemory } from './measure.js'
+import { snapshotMemory, type MemorySnapshot } from './memory-snapshot.js'
 import { DREAM_PROMPT_VERSION, dreamAppend, dreamMessage } from './prompt.js'
 import { tidyRoots } from './proposal-checks.js'
 import { fileProposal } from './proposals.js'
@@ -240,6 +241,12 @@ async function configAfter(job: DreamJob, tally: Tally, snapshot: ConfigSnapshot
   }
 }
 
+/** Keeps the memory folder's size, files and loaded index at the dream's start and its end. */
+async function measure(job: DreamJob): Promise<void> {
+  const now = await snapshotMemory(job.memory)
+  await dreamRuns.measured(job.run.id, measureMemory(job.before), now.ok ? measureMemory(now.files) : null)
+}
+
 /** The workspace tidy, when it is on and the agent did not start a turn during the dream. */
 async function tidyAfter(
   job: DreamJob,
@@ -280,6 +287,7 @@ export async function runDream(job: DreamJob): Promise<DreamRun | undefined> {
   }
   const after = await recordAfter(job.task.id, job.run, job.memory, job.before)
   forgetBefore(job.task.id, job.run.id)
+  await measure(job)
   const config = await configAfter(job, tally, before.snapshot)
   const tidy = await tidyAfter(job, tally, before.listed)
   const found = [...(tally.report?.found ?? []), ...after.found, ...config.found, ...(tidy?.found ?? [])].slice(0, 10)

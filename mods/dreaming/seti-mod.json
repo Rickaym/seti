@@ -3,7 +3,7 @@
   "name": "Dreaming",
   "version": "1.0.0",
   "seti": "^1.32",
-  "description": "Shows each night of dreams across all agents: what each tidied, what it cost, and who was left out.",
+  "description": "One log of every night of dreams across all agents, with what they measurably freed, tidied and cost.",
   "author": "Seti",
   "icon": "moon",
   "categories": ["agents"],
@@ -26,12 +26,12 @@
     "routes": [
       {
         "method": "GET",
-        "path": "/night"
+        "path": "/shown",
+        "demo": true
       },
       {
         "method": "GET",
-        "path": "/shown",
-        "demo": true
+        "path": "/log"
       }
     ]
   }
