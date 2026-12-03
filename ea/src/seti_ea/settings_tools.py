@@ -584,12 +584,18 @@ def runtime_words(name: str, key: str, status: Mapping[str, Any]) -> str:
     return f"{words[state]} " if isinstance(state, str) and state in words else ""
 
 
+def model_words(model: Mapping[str, Any]) -> str:
+    """A model's id, marked when it runs on an endpoint the user added that Seti has not proven."""
+    custom = " (the user's own endpoint, not proven by Seti)" if model.get("custom") is True else ""
+    return f"{model.get('id')}{custom}"
+
+
 def offered_words(offers: object) -> str:
     """The runtimes and models new agents can start on now, as one sentence and a space."""
     parts = []
     for offer in offers if isinstance(offers, list) else []:
         if isinstance(offer, dict):
-            models = [str(m.get("id")) for m in offer.get("models") or [] if isinstance(m, dict)]
+            models = [model_words(m) for m in offer.get("models") or [] if isinstance(m, dict)]
             parts.append(f"{offer.get('runtime')} ({', '.join(models)})")
     return f"New agents can start on: {'; '.join(parts)}. " if parts else ""
 

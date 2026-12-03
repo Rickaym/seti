@@ -14,13 +14,16 @@ import {
   type CapabilitiesSnapshot,
   type CodexStatus,
   type GeminiStatus,
+  type ModelEndpoint,
   type ModelStanding,
+  type OfferedModel,
   type RuntimeOffer,
   type StoredRuntime,
 } from '@seti/shared'
 import { capabilityCache } from './capabilities.js'
 import { PROVING } from './config.js'
 import { HttpError } from './http.js'
+import { customModels, listEndpoints } from './model-endpoints.js'
 import { proofRows } from './proof-rows.js'
 
 const newest = (snapshots: readonly CapabilitiesSnapshot[]) =>
@@ -56,10 +59,23 @@ const readyNow = (codex: CodexStatus, gemini: GeminiStatus): Record<StoredRuntim
   gemini: gemini.state === 'ready',
 })
 
-/** Claude Code always, and Codex and Gemini CLI only while ready with a proven model. */
-export function runtimeOffers(codex: CodexStatus, gemini: GeminiStatus): RuntimeOffer[] {
+/** Offers with the custom models after Codex's own, which Codex runs with no OpenAI key. */
+const withCustom = (offers: readonly RuntimeOffer[], custom: readonly OfferedModel[]): RuntimeOffer[] =>
+  offers.map((offer) => (offer.runtime === 'codex' ? { ...offer, models: [...offer.models, ...custom] } : offer))
+
+/**
+ * Claude Code always, Codex and Gemini CLI while ready with a proven model, and Codex on a
+ * custom endpoint while it is on and installed, with or without an OpenAI key.
+ */
+export function runtimeOffers(
+  codex: CodexStatus,
+  gemini: GeminiStatus,
+  endpoints: readonly ModelEndpoint[],
+): RuntimeOffer[] {
   const ready = readyNow(codex, gemini)
-  return everyOffer().filter((offer) => ready[offer.runtime] && startsAgents(offer))
+  const custom = codex.state === 'ready' || codex.state === 'no_key' ? customModels(endpoints) : []
+  const own = everyOffer().map((offer) => (ready[offer.runtime] ? offer : { ...offer, models: [] }))
+  return withCustom(own, custom).filter(startsAgents)
 }
 
 /** The runtimes that are ready but start no agent, since none of their models passed the proof. */
@@ -104,8 +120,8 @@ function unprovenRefusal(picks: Picks, offers: readonly RuntimeOffer[]): string 
  * The runtime a start runs on, from what it names and every runtime's proven models whether or
  * not it can start now; a model, runtime or effort that does not fit is refused with the reason.
  */
-export function pickedRuntime(picks: Picks): StoredRuntime {
-  const offers = everyOffer()
+export async function pickedRuntime(picks: Picks): Promise<StoredRuntime> {
+  const offers = withCustom(everyOffer(), customModels(await listEndpoints()))
   const refusal = unprovenRefusal(picks, offers) ?? pickRefusal(picks, offers)
   if (refusal !== null) {
     throw new HttpError(400, refusal)

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { ClaudeCredentialMode } from '../sandbox.js'
+import type { ModelEndpoint } from './endpoints.js'
 import type { RuntimeOffer } from './picks.js'
 import type { ModelStanding } from './proof.js'
 import type { StoredRuntime } from './stored.js'
@@ -167,4 +168,6 @@ export interface RuntimesStatus {
   offers: RuntimeOffer[]
   unproven: StoredRuntime[]
   proof: Record<StoredRuntime, ModelStanding[]>
+  /** The OpenAI-compatible endpoints the user added, which Codex agents may run on; no key. */
+  endpoints: ModelEndpoint[]
 }

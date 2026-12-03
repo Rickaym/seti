@@ -64,7 +64,9 @@ export async function setRoleRuntime(id: string, input: RoleRuntimeInput): Promi
     throw new HttpError(400, `${before.name} is not a role pack; only a role names a runtime`)
   }
   const runtime =
-    input.model === null ? input.runtime : pickedRuntime({ runtime: input.runtime ?? undefined, model: input.model })
+    input.model === null
+      ? input.runtime
+      : await pickedRuntime({ runtime: input.runtime ?? undefined, model: input.model })
   await contextPacks.setRuntime(id, runtime, input.model)
   const pack = await requirePack(id)
   await audit.record({

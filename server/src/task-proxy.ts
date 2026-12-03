@@ -156,6 +156,10 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
   return started
 }
 
+/** The hosts whose bodies stream unread: the provider's, and the custom endpoint's if any. */
+const bodyUnread = ({ modelHosts, endpointHost }: Pick<ModelReach, 'modelHosts' | 'endpointHost'>) =>
+  endpointHost === undefined ? modelHosts : [...modelHosts, endpointHost]
+
 /** Hands the agent's proxy what it applies from now on. */
 function applyGrant(taskId: string, grant: ProxyGrant): void {
   const value = connectionValueAsk(taskId)
@@ -164,7 +168,7 @@ function applyGrant(taskId: string, grant: ProxyGrant): void {
   access.set(taskId, {
     rules: [...connectionRules(grant.connections, value), ...mcpLoginRules(grant.mcp, mcp)],
     placeholders: connectionPlaceholders(grant.connections, value),
-    modelHosts: grant.modelHosts,
+    modelHosts: bodyUnread(grant),
     deniedConnectors: new Set(grant.deniedConnectors),
     login: grant.login,
     anthropic: grant.anthropic,
@@ -237,7 +241,10 @@ export async function openModelProxy(taskId: string, model: ModelReach): Promise
     ...modelOnly(async () => mint(taskId, { kind: 'claude', login: modelReaches.get(taskId)?.login ?? null })),
     rules: () => keyRules(taskId).rules,
     placeholders: () => keyRules(taskId).placeholders,
-    modelHosts: () => modelReaches.get(taskId)?.modelHosts ?? [],
+    modelHosts: () => {
+      const held = modelReaches.get(taskId)
+      return held === undefined ? [] : bodyUnread(held)
+    },
     onBlocked: journalBlocked(taskId),
     ...(testEgress === null ? {} : { upstream: testEgress.upstream, onRefused: testEgress.refused }),
   })

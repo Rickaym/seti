@@ -1,5 +1,6 @@
 import { ClaudeCard } from './ClaudeCard'
 import { CodexCard } from './CodexCard'
+import { EndpointsCard } from './EndpointsCard'
 import { GeminiCard } from './GeminiCard'
 import { SettingsBody, SettingsHeader } from './layout'
 
@@ -18,6 +19,7 @@ export function RuntimesPage() {
       <div className="space-y-4">
         <ClaudeCard />
         <CodexCard />
+        <EndpointsCard />
         <GeminiCard />
       </div>
     </SettingsBody>

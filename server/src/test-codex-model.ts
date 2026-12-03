@@ -102,7 +102,7 @@ export class TestModelHost<Api extends ScriptedApi> {
   }
 }
 
-/** OpenAI's API in front of the scripted Responses fake, as a Codex agent's proxy reaches it. */
-export const codexModelHost = () => new TestModelHost(new ScriptedResponses(proofCall))
+/** OpenAI's API, or the host named, before the scripted Responses fake, as a proxy reaches it. */
+export const codexModelHost = (host?: string) => new TestModelHost(new ScriptedResponses(proofCall), host)
 
 export type CodexModelHost = ReturnType<typeof codexModelHost>

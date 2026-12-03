@@ -15,12 +15,14 @@ import { taskBorrowedServers } from './mcp-borrowed.js'
 import { hostedNames } from './mcp-host.js'
 import { effectiveCap } from './memory-cap.js'
 import type { ScopeKind } from './memory-scope.js'
+import { endpointOf } from './model-endpoints.js'
 import { taskPluginConfigs } from './plugins.js'
 import { providerKeyConnection } from './provider-key.js'
 import { proxyGrant } from './proxy-grant.js'
 import type { RuntimeId } from './runtimes/adapter.js'
 import { sharedToolFolders, TOOL_SERVER } from './shared-tools.js'
 import { knownHostsText, publicKeys } from './ssh-files.js'
+import { connectionRows } from './store/connections.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import type { SshHostRow } from './store/ssh.js'
 
@@ -87,10 +89,19 @@ async function codexFolders(): Promise<string[]> {
   return program === null ? [] : [path.dirname(program)]
 }
 
+/** The variable of a Codex agent's model key: its custom endpoint's, else its OpenAI key's. */
+async function codexKey(task: Task): Promise<string | null> {
+  const endpoint = await endpointOf(task)
+  if (endpoint !== null) {
+    return (await connectionRows.get(endpoint.connection_id))?.env ?? null
+  }
+  return (await providerKeyConnection(task, providerOf('codex')))?.env ?? null
+}
+
 /** A Codex agent's part of its plan, which leaves out Claude's plugins, servers and connectors. */
 async function codexPart(task: Task) {
   return {
-    codex: { modelKey: (await providerKeyConnection(task, providerOf('codex')))?.env ?? null },
+    codex: { modelKey: await codexKey(task) },
     connectors: false,
     borrowed: [],
   }

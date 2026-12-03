@@ -27,12 +27,20 @@ const START_HINTS: Record<StoredRuntime, ((rulesDecide: boolean) => string) | nu
 export const startHint = (runtime: StoredRuntime, rulesDecide: boolean): string | null =>
   START_HINTS[runtime]?.(rulesDecide) ?? null
 
+/** What a model on an endpoint the user added says, where it is listed or picked. */
+export const CUSTOM_HINT = 'Your own endpoint. Seti has not proven this model, so some features may not work.'
+
+/** What a start on such a model says under the box, short enough for a phone. */
+export const CUSTOM_START_HINT = 'Your own endpoint: not proven by Seti.'
+
 /** One option of the model selector, grouped under its runtime. */
 export interface ModelOption {
   value: string
   label: string
   runtime: StoredRuntime
   model: string | null
+  /** A model on an endpoint the user added, which Seti has not proven. */
+  custom: boolean
 }
 
 /** One heading of the model selector and its options. */
@@ -49,11 +57,17 @@ export const pickValue = (pick: RuntimePick): string => valueOf(pick.runtime, pi
 
 /** The default runtime leads with its default model; other runtimes list only their models. */
 function optionsOf({ runtime, models }: RuntimeOffer): ModelOption[] {
-  const named = models.map(({ id, label }) => ({ value: valueOf(runtime, id), label, runtime, model: id }))
+  const named = models.map(({ id, label, custom }) => ({
+    value: valueOf(runtime, id),
+    label,
+    runtime,
+    model: id,
+    custom: custom === true,
+  }))
   if (runtime !== DEFAULT_RUNTIME) {
     return named
   }
-  return [{ value: valueOf(runtime, null), label: 'Default', runtime, model: null }, ...named]
+  return [{ value: valueOf(runtime, null), label: 'Default', runtime, model: null, custom: false }, ...named]
 }
 
 /** The selector's groups, in the order the server offers the runtimes. */
