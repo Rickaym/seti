@@ -7,7 +7,7 @@ import { dreamQuery } from './fake-dream.js'
 import type { FakeElicit } from './fake-elicit.js'
 import { FallbackPlayer } from './fake-fallback.js'
 import { Inbox, Outbox, type Message, type UserMessage } from './fake-inbox.js'
-import { asksForServers, loadedServers, type FakeSettings } from './fake-mcp-servers.js'
+import { asksForServers, loadedServers, serverStatus, type FakeSettings } from './fake-mcp-servers.js'
 import { InProcessClient, type SdkServer } from './fake-mcp.js'
 import { actPermission, PERMISSION_PROMPTS, type CanUseTool } from './fake-permission.js'
 import { actQuestions, QUESTION_PROMPT } from './fake-question.js'
@@ -462,5 +462,6 @@ export function query({ prompt, options = {} }: { prompt: AsyncIterable<UserMess
     close: () => {
       fake.close()
     },
+    mcpServerStatus: async () => Promise.resolve(serverStatus(options.settings)),
   })
 }

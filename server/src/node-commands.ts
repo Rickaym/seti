@@ -14,6 +14,7 @@ import {
   stopSessionTask,
   stopTurn,
 } from './session-host.js'
+import { addPluginsLive, staleSession } from './session-reload.js'
 import { reloadSshAgents } from './ssh-agent.js'
 import { closeTaskProxy, openModelProxy, openTaskProxy, openTaskSsh, regrantConnections } from './task-proxy.js'
 
@@ -84,6 +85,8 @@ serveControl({
     return { closed: true }
   },
   'background.stop': async ({ agent, task }) => ({ stopped: await stopSessionTask(agent, task) }),
+  'session.stale': async ({ agent }) => ({ stale: await staleSession(agent) }),
+  'plugins.add': async ({ agent, paths }) => addPluginsLive(agent, paths),
   'mcp.status': async ({ agent }) => ({ servers: (await sessionOf(agent)?.mcpServerStatus()) ?? null }),
   // The control plane read the mode and rules for this runtime.
   'mode.set': async ({ agent, mode }) => ({ applied: await setMode(sessionOf(agent), mode as DefaultShapes['mode']) }),

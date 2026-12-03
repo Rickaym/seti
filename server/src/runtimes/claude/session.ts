@@ -41,7 +41,24 @@ const serverState = (s: McpServerStatus): ToolServerState => ({
   status: s.status,
   ...(s.error === undefined ? {} : { error: s.error }),
   transport: s.config?.type ?? (s.config === undefined ? null : 'stdio'),
+  ...(s.tools === undefined ? {} : { tools: s.tools.map((tool) => tool.name) }),
 })
+
+/** Claude Code refuses a plugin reload with this code while the session works. */
+const isBusy = (e: unknown) =>
+  typeof e === 'object' && e !== null && 'errorCode' in e && e.errorCode === 'reload_plugins_busy'
+
+/** Loads local plugin folders between turns; Claude Code refuses while a turn or agent works. */
+const addPlugins = (query: Query) => async (paths: readonly string[]) =>
+  query.reloadPlugins({ addPlugins: paths.map((path) => ({ type: 'local' as const, path })), refuseIfBusy: true }).then(
+    () => 'applied' as const,
+    (e: unknown) => {
+      if (isBusy(e)) {
+        return 'busy' as const
+      }
+      throw e
+    },
+  )
 
 /** The SDK sends cancel_async_message from this method, which its Query type does not declare. */
 interface CancelsQueued {
@@ -70,6 +87,7 @@ function optionalControls(query: Query): Partial<RuntimeSession<ClaudeShapes>> {
     ...(typeof query.applyFlagSettings === 'function'
       ? { setPolicy: async (permissions: ClaudePolicy) => query.applyFlagSettings({ permissions: { ...permissions } }) }
       : {}),
+    ...(typeof query.reloadPlugins === 'function' ? { addPlugins: addPlugins(query) } : {}),
   }
 }
 

@@ -356,6 +356,13 @@ const commandSchemas = {
   'session.open': { body: z.object({ agent }), answer: done },
   /** Ends the agent's process and waits; with `onlyIdle`, only when nothing runs in it. */
   'session.close': { body: z.object({ agent, onlyIdle: z.boolean() }), answer: z.object({ closed: z.boolean() }) },
+  /** Whether the agent's open process started with other settings than it has now; null without one. */
+  'session.stale': { body: z.object({ agent }), answer: z.object({ stale: z.boolean().nullable() }) },
+  /** Loads plugins into the agent's idle process; `busy` while it works, else `unsupported`. */
+  'plugins.add': {
+    body: z.object({ agent, paths: z.array(z.string().min(1)) }),
+    answer: z.object({ outcome: z.enum(['applied', 'busy', 'unsupported']) }),
+  },
   /** How the MCP servers of the agent's open process connected; null when none is open. */
   'mcp.status': { body: z.object({ agent }), answer: z.object({ servers: z.array(z.unknown()).nullable() }) },
   /** Stops one subagent or background command in the agent's open process. */

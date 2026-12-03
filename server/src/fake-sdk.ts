@@ -158,6 +158,8 @@ export class FakeSession {
   readonly stoppedTasks: string[] = []
   /** Settings Seti handed the running process, as Query.applyFlagSettings got them. */
   readonly flagSettings: Record<string, unknown>[] = []
+  /** Plugin folders Seti loaded into the running process, as Query.reloadPlugins got them. */
+  readonly addedPlugins: string[] = []
   /** Modes Seti switched the running process to; like Claude Code, bypass needs the start flag. */
   readonly modes: string[] = []
   closed = false
@@ -372,6 +374,10 @@ export class FakeSdk {
       applyFlagSettings: async (settings: Record<string, unknown>) => {
         session.flagSettings.push(settings)
         return Promise.resolve()
+      },
+      reloadPlugins: async (reload: { addPlugins?: { path: string }[] } = {}) => {
+        session.addedPlugins.push(...(reload.addPlugins ?? []).map((plugin) => plugin.path))
+        return Promise.resolve({ commands: [], agents: [], plugins: [], mcpServers: [], error_count: 0 })
       },
       setPermissionMode: async (mode: string) => {
         if (mode === 'bypassPermissions' && options?.allowDangerouslySkipPermissions !== true) {

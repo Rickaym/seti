@@ -424,6 +424,8 @@ export type MessageBody =
         refused_count?: number
         /** The fields the user edited in a held call, by name, whether they denied it, its tool and id. */
         edited?: { fields: string[]; denied: boolean; tool?: string; call?: string }
+        /** What the agent learns at its next turn of tools that reached its running session. */
+        tools?: string
       }
     }
   | { kind: 'shell'; payload: ShellResult }
