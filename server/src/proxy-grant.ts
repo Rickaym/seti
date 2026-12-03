@@ -24,7 +24,7 @@ async function keyedConnections(task: Task, provider: ProviderId): Promise<Grant
 }
 
 /** The host of the custom endpoint the agent's model runs on, if it runs on one. */
-async function endpointHostOf(task: Task, runtime: RuntimeId): Promise<string | undefined> {
+export async function endpointHostOf(task: Task, runtime: RuntimeId = task.runtime): Promise<string | undefined> {
   const endpoint = await endpointOf({ runtime, requested_model: task.requested_model })
   return endpoint === null ? undefined : endpointHost(endpoint.base_url)
 }

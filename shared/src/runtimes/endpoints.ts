@@ -30,6 +30,8 @@ export interface ModelEndpoint {
   images: boolean
   /** The connection that holds the key, by name. */
   connection: string
+  /** How many agents not archived run on its model; a change reaches them at their next turn. */
+  agents: number
   created_at: string
 }
 
@@ -79,6 +81,17 @@ export const modelEndpointInput = z.strictObject({
 })
 export type ModelEndpointInput = z.input<typeof modelEndpointInput>
 export type ModelEndpointRequest = z.output<typeof modelEndpointInput>
+
+/** A change to an endpoint: the same fields, with an empty or missing key keeping the stored one. */
+export const modelEndpointEdit = modelEndpointInput.extend({
+  key: z
+    .string()
+    .trim()
+    .max(4096)
+    .optional()
+    .transform((value) => (value === '' ? undefined : value)),
+})
+export type ModelEndpointEditRequest = z.output<typeof modelEndpointEdit>
 
 /** The host a base URL names, which the endpoint's key and an agent's model calls go to. */
 export const endpointHost = (url: string): string => new URL(url).hostname

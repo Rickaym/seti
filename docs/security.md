@@ -337,12 +337,17 @@ work that must not reach a cloud provider. Codex agents run on it through the Re
 has not proven its model, so the model selector and the start page say so; the server sees every
 prompt, file and command output the agent sends, so add only a server you would trust with them.
 
-- Only you add or remove an endpoint. The server refuses the EA, agents and mods, and an agent's
-  `request_change` cannot add one.
+- Only you add, edit or remove an endpoint. The server refuses the EA, agents and mods, and an
+  agent's `request_change` cannot add or change one.
 - The key goes into a connection of its own, `endpoint_<name>`, which no credential carries. The
   proxy adds it as a bearer header on the endpoint's host only; the agent holds a placeholder.
-  Adding and removing are audited with the host and model, never the key, and removing the
-  endpoint deletes the connection.
+  Adding, editing and removing are audited with the host and model, never the key; an edit records
+  only whether the key changed. Removing the endpoint deletes the connection.
+- Editing never shows the key: leave the Key field empty to keep it. A new base URL host replaces
+  the old one in the connection and in the running agents on the model at once, so the old host
+  is no longer reachable with the key. A new model, context size or Images setting reaches each
+  agent at its next turn. An endpoint cannot be renamed while agents or roles run on it, since
+  they name it as their model.
 - Only an agent whose model is the endpoint's holds that connection and reaches the host; no other
   agent's grant carries either. On that host, as on a provider's, the proxy streams request bodies
   unread (EGR-17), so a placeholder printed into the conversation travels as text.

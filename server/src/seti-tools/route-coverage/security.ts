@@ -144,6 +144,7 @@ export const SECURITY_ROUTES: CoverageTable = {
   'PUT /api/runtimes/gemini': user('security', 'Gemini runtime settings and Rules decide. Security setting'),
   'POST /api/runtimes/gemini/retry': user('installs', 'Install Gemini CLI again. Installs a program'),
   'POST /api/runtimes/endpoints': user('security', 'Add a custom model endpoint and its key. Connection'),
+  'PUT /api/runtimes/endpoints/:name': user('security', 'Change a custom model endpoint or its key. Connection'),
   'DELETE /api/runtimes/endpoints/:name': user('security', 'Remove a custom model endpoint. Connection'),
   'GET /api/public-addresses': user('security', 'Where share links and webhooks are served. Security setting'),
   'PUT /api/public-addresses/:surface': user(

@@ -1,5 +1,5 @@
 import { endpointHost, type ModelEndpoint } from '@seti/shared'
-import { Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
@@ -20,9 +20,19 @@ const detailOf = (endpoint: ModelEndpoint) =>
     endpoint.images ? 'images' : 'no images',
   ].join(', ')
 
+/** What Edit changes, and when agents already on the model take it. */
+function editHint({ name, agents }: ModelEndpoint): string {
+  if (agents === 0) {
+    return `Change ${name}; its key stays unless you give a new one`
+  }
+  const who = agents === 1 ? '1 agent runs' : `${String(agents)} agents run`
+  return `Change ${name}. ${who} on it; a change reaches each at its next turn`
+}
+
 function EndpointRow({ endpoint }: { endpoint: ModelEndpoint }) {
   const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState(false)
   const remove = async () => {
     const message = `Remove ${endpoint.name}? Seti deletes its key, and agents on it cannot start again until they pick another model.`
     if (!(await confirm({ message, confirmLabel: 'Remove', variant: 'destructive' }))) {
@@ -44,6 +54,21 @@ function EndpointRow({ endpoint }: { endpoint: ModelEndpoint }) {
         <span className="truncate text-sm font-medium">{endpoint.name}</span>
         <span className="text-muted-foreground wrap-anywhere">{detailOf(endpoint)}</span>
       </div>
+      <Hint text={editHint(endpoint)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="pointer-coarse:h-11"
+          disabled={busy}
+          aria-label={`Edit ${endpoint.name}`}
+          onClick={() => {
+            setEditing(true)
+          }}
+        >
+          <Pencil />
+          Edit
+        </Button>
+      </Hint>
       <Hint text={`Remove ${endpoint.name} and its key`}>
         <Button
           size="sm"
@@ -57,6 +82,14 @@ function EndpointRow({ endpoint }: { endpoint: ModelEndpoint }) {
           Remove
         </Button>
       </Hint>
+      {editing && (
+        <EndpointDialog
+          endpoint={endpoint}
+          onClose={() => {
+            setEditing(false)
+          }}
+        />
+      )}
     </div>
   )
 }

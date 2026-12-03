@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { GrantConnection, ModelReach, NodeAsk, ProxyGrant } from '@seti/shared'
+import type { LiveGrant, ModelReach, NodeAsk, ProxyGrant } from '@seti/shared'
 import { askInTime } from './ask-in-time.js'
 import { SETI_HOME } from './config.js'
 import {
@@ -71,6 +71,8 @@ interface SessionAccess {
 const access = new Map<string, SessionAccess>()
 /** The grant each running proxy applies, which a change of connections updates in place. */
 const grants = new Map<string, ProxyGrant>()
+const modelProxies = new Map<string, Promise<EgressProxy>>()
+const modelReaches = new Map<string, ModelReach>()
 const NO_ACCESS: SessionAccess = {
   rules: [],
   placeholders: [],
@@ -183,19 +185,40 @@ export async function startProxy(taskId: string, grant: ProxyGrant): Promise<voi
   await taskProxy(taskId, authority)
 }
 
+/** A grant or model reach with the live endpoint host in place of its own, or with none. */
+function withEndpointHost<T extends { endpointHost?: string | undefined }>(value: T, host: string | undefined): T {
+  const copy = { ...value }
+  delete copy.endpointHost
+  return host === undefined ? copy : { ...copy, endpointHost: host }
+}
+
+/** Hands an open maintenance proxy its key and endpoint host as the agent's grant has them now. */
+async function remodel(taskId: string, live: LiveGrant): Promise<void> {
+  const held = modelReaches.get(taskId)
+  if (held === undefined) {
+    return
+  }
+  const before = held.key
+  const key = before === null ? null : (live.connections.find((each) => each.id === before.id) ?? null)
+  await (await sandboxCa()).cover(key === null ? [] : ruleCaHosts([key]))
+  modelReaches.set(taskId, withEndpointHost({ ...held, key }, live.endpointHost))
+}
+
 /**
- * Gives the agent's running proxy its credential's connections as they are now, keeping the rest
- * of its grant, and writes their placeholders to the env file its sandbox's shells read. False
- * when no proxy runs for the agent, so its next sandbox takes them when it starts.
+ * Gives the agent's running proxies its connections and custom endpoint host as they are now,
+ * keeping the rest of its grant, and writes their placeholders to the env file its sandbox's
+ * shells read. False when no proxy runs for the agent; its next sandbox takes them at start.
  */
-export async function regrantConnections(taskId: string, connections: readonly GrantConnection[]): Promise<boolean> {
+export async function regrantConnections(taskId: string, live: LiveGrant): Promise<boolean> {
+  await remodel(taskId, live)
   const current = grants.get(taskId)
   if (current === undefined || !proxies.has(taskId)) {
     return false
   }
+  const { connections } = live
   const caHosts = [...new Set([...current.caHosts, ...ruleCaHosts(connections)])]
   await (await sandboxCa()).cover(caHosts)
-  applyGrant(taskId, { ...current, connections: [...connections], caHosts })
+  applyGrant(taskId, withEndpointHost({ ...current, connections: [...connections], caHosts }, live.endpointHost))
   return writeSandboxEnv(path.join(sandboxDirOf(taskId), 'run'), connectionEnv(connections))
 }
 
@@ -208,9 +231,6 @@ export async function openTaskProxy(taskId: string, grant: ProxyGrant): Promise<
 
 /** Where a maintenance sandbox of the agent keeps its own home, /tmp and proxy socket. */
 export const maintenanceDirOf = (taskId: string) => path.join(sandboxDirOf(taskId), 'maintenance')
-
-const modelProxies = new Map<string, Promise<EgressProxy>>()
-const modelReaches = new Map<string, ModelReach>()
 
 /** The key connection of a model reach as the proxy applies it, its value asked for each request. */
 function keyRules(taskId: string) {
