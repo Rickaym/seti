@@ -18,8 +18,8 @@ export interface InboundMessage {
   text: string
   /** A direct message between two people, where replies seldom use threads. */
   direct: boolean
-  /** It quotes a message the user's account sent, an agent's among them. */
-  quotes_own: boolean
+  /** Whose message it quotes: the user's account's (an agent's among them), someone else's, or none. */
+  quotes: 'own' | 'other' | null
 }
 
 /** How Seti reads the messages one webhook sender delivers, to route replies in followed threads. */
@@ -100,7 +100,7 @@ function readSlack(payload: unknown): InboundMessage | null {
     bot: text(event.bot_id) !== null || event.subtype === 'bot_message',
     text: typeof event.text === 'string' ? event.text : '',
     direct: event.channel_type === 'im',
-    quotes_own: false,
+    quotes: null,
   }
 }
 

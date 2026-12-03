@@ -122,7 +122,13 @@ import {
   TEAM_DIRECT,
   TEAM_MESSAGE_SELF_HEADERS,
 } from './schema-team.js'
-import { CHANNEL_THREAD_SERVICE, FOLLOW_LIFETIMES, THREAD_FOLLOWS, THREAD_READERS } from './schema-threads.js'
+import {
+  CHANNEL_THREAD_SERVICE,
+  FOLLOW_ADDRESSEES,
+  FOLLOW_LIFETIMES,
+  THREAD_FOLLOWS,
+  THREAD_READERS,
+} from './schema-threads.js'
 import { TOOL_USAGE } from './schema-usage.js'
 import { DROP_ESLINTCACHE_DEFAULT, WARM_CACHES } from './schema-warm-caches.js'
 import {
@@ -316,4 +322,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 170, name: 'work_folder_claims', sql: WORK_FOLDER_CLAIMS },
   { version: 171, name: 'model_endpoints', sql: MODEL_ENDPOINTS },
   { version: 172, name: 'follow_lifetimes', sql: FOLLOW_LIFETIMES },
+  { version: 173, name: 'follow_addressees', sql: FOLLOW_ADDRESSEES },
 ]

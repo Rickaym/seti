@@ -1690,7 +1690,9 @@ interrupted only for that.
   the user turns them on (THR-6). With Chats on, a message someone else writes in a direct chat
   goes to the agent that sent there last within `dm_window`; with Groups on, a group message that
   quotes one of the user's account's messages goes to the agent that sent in that group last
-  within `dm_window`. The user's own messages, reactions and messages without an id are never
+  within `dm_window`, and one that quotes no message goes there when its author is someone that
+  agent's sends in the group answered (the author of the message a send quoted) or mentioned
+  since it started following the group. The user's own messages, reactions and messages without an id are never
   queued. Matching runs before the webhook's filter, so a followed message reaches its agent even
   when the filter keeps it from the subscribers, and the subscribers get what the filter decides,
   without THR-3's mentions-only rule. Queued text is redacted and routed as THR-4. While no

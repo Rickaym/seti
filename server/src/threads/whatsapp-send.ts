@@ -11,13 +11,27 @@ function succeeded(result: string): boolean {
   }
 }
 
+/** A person's id as the bridge names a message's sender: the JID's user part. */
+function personOf(value: unknown): string[] {
+  const id = whatsappJid(value)
+  return id === null || id.group ? [] : [id.jid.slice(0, id.jid.indexOf('@'))]
+}
+
+/** The people a send answers or mentions: the author of the message it quotes and each mention. */
+function addresseesOf(input: Record<string, unknown>): string[] {
+  const mentions: unknown[] = Array.isArray(input.mentions) ? input.mentions : []
+  return [...new Set([input.quoted_sender_jid, ...mentions].flatMap(personOf))]
+}
+
 /** The chat a successful send wrote in; with no message id answered, the chat is the thread. */
 function sentIn(call: ToolCall, result: string): McpSend | null {
-  const chat = isRecord(call.input) ? (whatsappJid(call.input.recipient)?.jid ?? null) : null
+  const input = isRecord(call.input) ? call.input : {}
+  const chat = whatsappJid(input.recipient)?.jid ?? null
   if (call.mcp === undefined || chat === null || !succeeded(result)) {
     return null
   }
-  const sent = { service: 'whatsapp', space: '', container: chat, thread: chat, message: null, url: null }
+  const addressees = addresseesOf(input)
+  const sent = { service: 'whatsapp', space: '', container: chat, thread: chat, message: null, url: null, addressees }
   return { server: call.mcp.server, sent }
 }
 
