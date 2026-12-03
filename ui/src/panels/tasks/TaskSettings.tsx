@@ -19,7 +19,6 @@ import { SessionFields } from '@/panels/tasks/SessionFields'
 import { Fields, Row } from '@/panels/tasks/SettingsFields'
 import { HeldBack } from '@/panels/tasks/StartFacts'
 import { TaskLocation } from '@/panels/tasks/TaskLocation'
-import { TaskWorkers } from '@/panels/tasks/TaskWorkers'
 import type { SettingsRequest } from '@/panels/tasks/commands/types'
 import { SettingRows, type RowContext } from '@/panels/tasks/settings-rows'
 import { useArchive } from '@/panels/tasks/useArchive'
@@ -138,7 +137,6 @@ export const TaskSettings = memo(function TaskSettingsView({
     team: (
       <Fields>
         <SettingRows tab="team" context={context} />
-        <TaskWorkers task={task} />
       </Fields>
     ),
     session: (

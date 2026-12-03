@@ -40,3 +40,24 @@ export async function seedDelegates(lead: string, helper: string, other: string)
   }
   return ids
 }
+
+/** What a worker waits on the user for, as its reason line shows it. */
+export const WORKER_BLOCKED = 'Allow Bash: pnpm test --filter ledger'
+
+/** A worker on Codex that `parent` started, waiting on the user when `blocked` is set. */
+export async function seedWorker(parent: string, title: string, blocked: string | null = null): Promise<string> {
+  const db = openSeedDb()
+  const id = randomUUID()
+  try {
+    await db.idleTask(id, title, paths.checkout, new Date().toISOString())
+    await db.run(
+      `UPDATE task SET delegated_by = ?, runtime = 'codex', requested_model = 'gpt-5.5', blocked = ? WHERE id = ?`,
+      parent,
+      blocked,
+      id,
+    )
+  } finally {
+    await db.close()
+  }
+  return id
+}

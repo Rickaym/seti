@@ -1795,13 +1795,15 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   so the end arrives as an update; across a restart the same holds. No result is lost.
 - DLG-2: An agent another agent starts (`start_task`, `work_on_pr`) MUST record that agent as
   `delegated_by`, and the audit of its creation MUST name it; one the user or the EA starts
-  records none. While both are listed, the agent list MUST show it on one line right under its
-  caller, marked as started by it, and the Home graph MUST link the two; while it needs the user
-  it sits in Needs you on its own (ATT-1), never its caller. An agent another agent started MUST
-  NOT start agents. A start by an agent MUST be refused while it has `delegates_running` running
-  helpers, while `delegates_install` run on the install, and once the helpers it started in the
-  last 24 hours have cost `delegate_budget` by the cost their turns recorded. Starts made at once
-  MUST count each other. Only the user MAY delete an agent another agent started, so its cost
+  records none. While both are listed, the caller's subagents list MUST show it as a row like its
+  runtime's own subagents: its status on the same marks, its unseen dot, its model in place of
+  the run time, and a click that opens its own chat. The agent list MUST then show it only in
+  Needs you, and its filter MUST still find it; the Home graph MUST link the two. While it needs
+  the user it sits in Needs you on its own (ATT-1) with its reason line, never its caller. An
+  agent another agent started MUST NOT start agents. A start by an agent MUST be refused while it
+  has `delegates_running` running helpers, while `delegates_install` run on the install, and once
+  the helpers it started in the last 24 hours have cost `delegate_budget` by the cost their turns
+  recorded. Starts made at once MUST count each other. Only the user MAY delete an agent another agent started, so its cost
   keeps counting.
 - DLG-6: While a caller waits in its call (DLG-1), its status line MUST read `Waiting on` and
   the helper's title, and MUST return to what it was when the wait ends.
