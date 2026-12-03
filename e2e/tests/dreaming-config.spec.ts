@@ -1,12 +1,11 @@
-import { configChanges, subscribers, unusedSubscription } from './support/dream-config.js'
-import { dreamNow, dreams, dreamt, idleAgent } from './support/dreams.js'
-import { UNSUBSCRIBE_REASON } from './support/fake-dream.js'
+import { newestNight, subscribers, unusedSubscription } from './support/dream-config.js'
+import { dreamNow, dreamt, idleAgent, openDreams } from './support/dreams.js'
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-test('a dream unsubscribes an unused channel, lists it under Tidied, and Undo puts it back', async ({
+test('a dream unsubscribes an unused channel, the log keeps its Undo, and Undo puts it back', async ({
   page,
   request,
 }) => {
@@ -14,19 +13,14 @@ test('a dream unsubscribes an unused channel, lists it under Tidied, and Undo pu
   const { name, channel } = await unusedSubscription(request, id)
   await dreamNow(request)
   await dreamt(request, id)
-  await page.goto(`/#agents/${id}`)
-  await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).click()
-  await expect(dreams(page)).toContainText('Tidies its memory, unused subscriptions and workspace each night')
-  const last = dreams(page).getByRole('button', { name: 'Last dream' })
-  await expect(last).toContainText('done')
-  await last.click()
-  await expect(configChanges(page)).toContainText(`Unsubscribed from ${name}: ${UNSUBSCRIBE_REASON}`)
   expect(await subscribers(request, channel)).toEqual([])
 
-  await configChanges(page)
+  await openDreams(page)
+  await expect(page.getByRole('region', { name: 'Results' })).toContainText('subscriptions removed')
+  await newestNight(page)
     .getByRole('button', { name: `Undo unsubscribe from ${name}` })
     .click()
-  await expect(configChanges(page)).toContainText('Undone')
+  await expect(newestNight(page)).toContainText(`${name}: Undone`)
   expect(await subscribers(request, channel)).toEqual([id])
   await request.delete(`/api/channels/${channel}`)
 })

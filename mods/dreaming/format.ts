@@ -28,7 +28,7 @@ const secondsText = (seconds: number) =>
   seconds < 90 ? `${String(Math.round(seconds))} s` : `${String(Math.round(seconds / 60))} min`
 
 /** How long a dream took, in seconds or minutes; empty while it runs or when it never started. */
-export function durationText(run: Pick<DreamLogRun, 'started_at' | 'ended_at' | 'state'>): string {
+function durationText(run: Pick<DreamLogRun, 'started_at' | 'ended_at' | 'state'>): string {
   if (run.ended_at === null || run.state === 'skipped') {
     return ''
   }

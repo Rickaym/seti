@@ -115,8 +115,12 @@ def _totals_line(log: Any) -> str:
     totals = log.get("totals") if isinstance(log, dict) else None
     if not isinstance(totals, dict) or not totals.get("dreams"):
         return "No dream in the last 30 days."
-    freed = totals.get("freed") if isinstance(totals.get("freed"), dict) else {}
-    every = sum(int(freed.get(k) or 0) for k in ("rebuildable", "clone", "trash"))
+    freed = totals.get("freed")
+    every = (
+        sum(int(freed.get(k) or 0) for k in ("rebuildable", "clone", "trash"))
+        if isinstance(freed, dict)
+        else 0
+    )
     return (
         f"Last 30 days: {plural(int(totals['dreams']), 'dream')}, ${float(totals.get('cost_usd') or 0):.2f}, "
         f"freed {size_words(every)}, memory {int(totals.get('memory_bytes') or 0):+d} bytes and "

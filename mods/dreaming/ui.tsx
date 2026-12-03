@@ -78,7 +78,7 @@ function Bars({ label, values, text }: { label: string; values: number[]; text: 
         className="h-6 w-full"
       >
         {values.map((value, i) => {
-          const height = top === 0 ? 0 : Math.max(1, (value / top) * 20)
+          const height = top === 0 || value === 0 ? 0 : Math.max(1, (value / top) * 20)
           return <rect key={i} x={i * 4} y={20 - height} width={3} height={height} className="fill-primary" />
         })}
       </svg>
@@ -121,7 +121,7 @@ function UndoButton({ api, item, onDone }: { api: UiModApi; item: DreamUndoItem;
       }}
     >
       <Undo2 />
-      <span className="max-w-40 truncate">{item.label}</span>
+      <span className="max-w-40 truncate">{item.label.split('/').pop() ?? item.label}</span>
     </Button>
   )
 }

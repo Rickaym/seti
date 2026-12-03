@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- One platform dream log in place of a night at a time: every agent's dream or skip, its cost and
+  what it changed, with Undo on each row, and 30 days of measured results and trend.
+- Dream now for every agent, from the view.
+- Nothing waits on you: the Wants you list is gone, since dreams tidy on their own.
+
 ## 1.0.0
 
 - The Dreams view: what wants you, each agent's dream, and who was left out, one night at a time.
