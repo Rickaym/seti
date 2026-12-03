@@ -1,7 +1,7 @@
 import type { ModAgentPlace } from '@seti/mod-api'
 import type { AgentColor, SubtaskStatus, TaskDisplayStatus, TodoStatus } from '@seti/shared'
 import { Archive, Hand, MessageCircleQuestion } from 'lucide-react'
-import { SUBTASK_LABEL } from '@/lib/subtasks'
+import { SUBTASK_LABEL, type SubagentMark } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
 import { ModStatusMarker } from './ModStatusMarker'
 import { GLYPH_COLOUR, statusLabel, statusLightTitle, subagentsHint } from './status-label'
@@ -186,15 +186,17 @@ export function SubtaskPill({ status }: { status: SubtaskStatus }) {
   )
 }
 
-const SUBTASK_GLYPH: Record<Exclude<SubtaskStatus, 'unknown'>, TaskDisplayStatus> = {
+const SUBTASK_GLYPH: Record<Exclude<SubagentMark, 'unknown'>, TaskDisplayStatus> = {
   running: 'running',
   completed: 'complete',
   failed: 'error',
   stopped: 'stopped',
+  asking: 'asking',
+  blocked: 'blocked',
 }
 
 /** A subagent's status as the same shapes agents use; one that never reported is a dashed square. */
-export function SubtaskLight({ status }: { status: SubtaskStatus }) {
+export function SubtaskLight({ status }: { status: SubagentMark }) {
   const colour = status === 'unknown' ? 'text-muted-foreground' : GLYPH_COLOUR[SUBTASK_GLYPH[status]]
   return (
     <span

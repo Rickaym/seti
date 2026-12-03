@@ -1,4 +1,4 @@
-import { runningSubtasks, type SubtaskBrief, type SubtaskStatus, type ToolCall } from '@seti/shared'
+import { type SubtaskBrief, type SubtaskStatus, type ToolCall } from '@seti/shared'
 import { elapsedLabel } from '@/lib/time'
 
 /** A call that starts a subagent. */
@@ -43,7 +43,7 @@ export function mergeBriefs(prev: readonly SubtaskBrief[], next: readonly Subtas
   return unchanged ? prev : merged
 }
 
-export interface SubtaskNode {
+interface SubtaskNode {
   subtask: SubtaskBrief
   depth: number
 }
@@ -81,36 +81,49 @@ export function subtaskTree(subtasks: readonly SubtaskBrief[]): SubtaskNode[] {
   return nodes
 }
 
-/** Statuses in the order a summary names them: work still going, then what needs a look. */
-const SUBTASK_ORDER: readonly SubtaskStatus[] = ['running', 'failed', 'stopped', 'completed', 'unknown']
+/** A row's mark in a subagents list: a subagent's status, or a worker's wait on the user. */
+export type SubagentMark = SubtaskStatus | 'asking' | 'blocked'
 
-export const SUBTASK_LABEL: Record<SubtaskStatus, string> = {
+/** Marks in the order a summary names them: what needs the user, work going, then what ended. */
+const MARK_ORDER: readonly SubagentMark[] = [
+  'blocked',
+  'asking',
+  'running',
+  'failed',
+  'stopped',
+  'completed',
+  'unknown',
+]
+
+export const SUBTASK_LABEL: Record<SubagentMark, string> = {
   running: 'running',
   completed: 'done',
   failed: 'failed',
   stopped: 'stopped',
   unknown: 'no report',
+  asking: 'asks you',
+  blocked: 'waits on you',
 }
 
-/** How many subtasks have each status, in summary order, leaving out statuses none has. */
-export function subtaskCounts(subtasks: readonly Pick<SubtaskBrief, 'status'>[]) {
-  return SUBTASK_ORDER.map((status) => ({
+/** How many rows have each mark, in summary order, leaving out marks none has. */
+export function subtaskCounts(marks: readonly SubagentMark[]) {
+  return MARK_ORDER.map((status) => ({
     status,
-    count: subtasks.filter((subtask) => subtask.status === status).length,
+    count: marks.filter((mark) => mark === status).length,
   })).filter(({ count }) => count > 0)
 }
 
-/** "3 subagents, 1 running, 1 failed": the total, then the count of each status but done. */
-export function subagentsLabel(subtasks: readonly Pick<SubtaskBrief, 'status'>[]): string {
-  const total = `${String(subtasks.length)} ${subtasks.length === 1 ? 'subagent' : 'subagents'}`
-  const parts = subtaskCounts(subtasks)
+/** "3 subagents, 1 running, 1 failed": the total, then the count of each mark but done. */
+export function subagentsLabel(marks: readonly SubagentMark[]): string {
+  const total = `${String(marks.length)} ${marks.length === 1 ? 'subagent' : 'subagents'}`
+  const parts = subtaskCounts(marks)
     .filter(({ status }) => status !== 'completed')
     .map(({ status, count }) => `${String(count)} ${SUBTASK_LABEL[status]}`)
   return [total, ...parts].join(', ')
 }
 
 /** The header badge: how many subagents run now, or null while none does. */
-export function runningBadge(subtasks: readonly Pick<SubtaskBrief, 'status'>[]): string | null {
-  const running = runningSubtasks(subtasks)
+export function runningBadge(marks: readonly SubagentMark[]): string | null {
+  const running = marks.filter((mark) => mark === 'running').length
   return running === 0 ? null : String(running)
 }

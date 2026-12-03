@@ -90,6 +90,8 @@ describe('progress and elapsed', () => {
   })
 })
 
+const marks = (list: readonly SubtaskBrief[]) => list.map((subtask) => subtask.status)
+
 describe('subagentsLabel', () => {
   it('names the total, then each status but done, most pressing first', () => {
     const list = [
@@ -98,8 +100,8 @@ describe('subagentsLabel', () => {
       brief('c', { status: 'running' }),
       brief('d', { status: 'completed' }),
     ]
-    expect(subagentsLabel(list)).toBe('4 subagents, 1 running, 1 failed')
-    expect(subtaskCounts(list)).toEqual([
+    expect(subagentsLabel(marks(list))).toBe('4 subagents, 1 running, 1 failed')
+    expect(subtaskCounts(marks(list))).toEqual([
       { status: 'running', count: 1 },
       { status: 'failed', count: 1 },
       { status: 'completed', count: 2 },
@@ -107,8 +109,12 @@ describe('subagentsLabel', () => {
   })
 
   it('says subagent for one and leaves done out', () => {
-    expect(subagentsLabel([brief('a')])).toBe('1 subagent')
-    expect(subagentsLabel([brief('a', { status: 'unknown' })])).toBe('1 subagent, 1 no report')
+    expect(subagentsLabel(marks([brief('a')]))).toBe('1 subagent')
+    expect(subagentsLabel(marks([brief('a', { status: 'unknown' })]))).toBe('1 subagent, 1 no report')
+  })
+
+  it('puts a worker that waits on the user first', () => {
+    expect(subagentsLabel(['running', 'blocked', 'completed'])).toBe('3 subagents, 1 waits on you, 1 running')
   })
 })
 
@@ -116,12 +122,14 @@ describe('runningBadge', () => {
   it('counts only the subagents that run now', () => {
     const finished = Array.from({ length: 150 }, (_, i) => brief(`done-${String(i)}`))
     const list = [...finished, brief('r1', { status: 'running' }), brief('f', { status: 'failed' })]
-    expect(runningBadge([...list, brief('r2', { status: 'running' })])).toBe('2')
-    expect(runningBadge(list)).toBe('1')
+    expect(runningBadge(marks([...list, brief('r2', { status: 'running' })]))).toBe('2')
+    expect(runningBadge(marks(list))).toBe('1')
   })
 
   it('shows no number while none runs', () => {
-    expect(runningBadge([brief('a'), brief('b', { status: 'stopped' }), brief('c', { status: 'unknown' })])).toBeNull()
-    expect(runningBadge([])).toBeNull()
+    expect(
+      runningBadge(marks([brief('a'), brief('b', { status: 'stopped' }), brief('c', { status: 'unknown' })])),
+    ).toBeNull()
+    expect(runningBadge(marks([]))).toBeNull()
   })
 })
