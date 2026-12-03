@@ -1309,10 +1309,10 @@ interrupted only for that.
 - CHG-11: While MCP servers are off for an agent, its prompt lists them: `mcp_off_listed` by exact
   name, each with up to three words taken from its tool names, and the rest as a count. The list
   MUST carry only names and tool-name words, MUST count rather than show a name with characters
-  beyond letters, digits, space and `_ . : @ -`, and is absent when no server is off. It names
-  only servers a config on the machine loads now. An `mcp_server` request matches a name whatever
-  its case and is stored under the exact name; a server no config loads now (its plugin or config
-  is gone) MUST be refused, at filing and at Allow (409), since turning it on gives no tools.
+  beyond letters, digits, space and `_ . : @ -`, and is absent when no server is off. It leaves
+  out a plugin's server or a claude.ai connector that no probe lists. An `mcp_server` request matches a name whatever
+  its case and is stored under the exact name; such a server (its plugin or connector is gone)
+  MUST be refused, at filing and at Allow (409), since turning it on gives no tools.
 - CHG-12: The update of an allowed or denied request is handed over without `wake_debounce`
   (UPD-5); a running turn still ends first. The update of an allowed server waits until the server
   reached the agent's process (ENT-24) and says how it connected: its tool prefix and up to five

@@ -1,7 +1,7 @@
 import type { CapabilitiesSnapshot, SetiControlLevel } from '@seti/shared'
 import { capabilityCache } from './capabilities.js'
 import { tasks } from './db.js'
-import { taskMcpServers } from './mcp-selection.js'
+import { taskMcpServers, unloadable } from './mcp-selection.js'
 import { loadsUserServers } from './runtimes/capabilities.js'
 
 /** Servers the block names; the rest are counted, so the block stays short on every turn. */
@@ -84,7 +84,7 @@ export async function mcpOffContext(taskId: string): Promise<string | null> {
   if (task === undefined || !loadsUserServers(task.runtime)) {
     return null
   }
-  const off = (await taskMcpServers(taskId, false)).filter((server) => !server.enabled && server.known)
+  const off = (await taskMcpServers(taskId, false)).filter((s) => !s.enabled && !unloadable(s.name, s.known))
   return offServersText(
     off.map((server) => ({ name: server.name, tools: probedTools(server.name) })),
     task.seti_control,

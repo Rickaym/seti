@@ -221,7 +221,9 @@ describe('asking for a server that is off', () => {
     await mcpDefaults.set('plugin:gone:mcp', false)
     const caller = await newTask()
     const { text } = await ask(caller, 'plugin:gone:mcp')
-    expect(text).toContain('No config on this machine loads plugin:gone:mcp now, so turning it on gives no tools')
+    expect(text).toContain(
+      'No installed plugin or connector provides plugin:gone:mcp now, so turning it on gives no tools',
+    )
     expect(await systemAppend(caller.id)).not.toContain('plugin:gone:mcp')
   })
 

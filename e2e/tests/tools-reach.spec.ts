@@ -57,7 +57,7 @@ test('a working agent gets the server once its turn ends, never mid-turn', async
     await expect(transcript(page)).not.toContainText(`Restarted to load ${name}`)
     expect((await apiData<Task>(request, `/tasks/${id}`)).status).toBe('running')
 
-    expect((await request.post(`/api/tasks/${id}/stop`)).ok()).toBe(true)
+    expect((await request.post(`/api/tasks/${id}/stop`, { data: {} })).ok()).toBe(true)
     await expect(transcript(page)).toContainText(`Restarted to load ${name}; conversation kept`)
   } finally {
     await removeServer(request, name)

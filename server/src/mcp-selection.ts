@@ -46,6 +46,14 @@ export function knownServers(snapshots = capabilityCache.all()): McpServer[] {
   return [...seen.values()]
 }
 
+/**
+ * A plugin's server or a claude.ai connector that no probe lists, so its source is gone: only
+ * a probe sees them. A config file server stays until its config drops it.
+ */
+export function unloadable(name: string, known = knownServers().some((server) => server.name === name)): boolean {
+  return !known && (name.startsWith('plugin:') || name.startsWith('claude.ai '))
+}
+
 /** Names of the servers an agent leaves out: turned off by its own choice or by default. */
 export function deniedServers(defaults: McpChoices, choices: McpChoices): string[] {
   const named = new Set([...Object.keys(defaults), ...Object.keys(choices)])
@@ -152,7 +160,7 @@ export function serverProblems(runtime: StoredRuntime): (name: string) => string
 
 /**
  * Names of the servers a task loads, leaves out and cannot use on its runtime, from what is
- * probed already, for task.md; a name no config loads any more is left out, so none is asked for.
+ * probed already, for task.md; a plugin's or connector's server that is gone is left out.
  */
 export async function taskMcpNames(
   task: Pick<Task, 'id' | 'runtime'>,
@@ -160,7 +168,8 @@ export async function taskMcpNames(
   const problem = serverProblems(task.runtime)
   const all = await taskMcpServers(task.id, false)
   const servers = all.filter((s) => problem(s.name) === null)
-  const names = (on: boolean) => servers.filter((s) => s.enabled === on && s.known).map((s) => s.name)
+  const names = (on: boolean) =>
+    servers.filter((s) => s.enabled === on && (on ? s.known : !unloadable(s.name, s.known))).map((s) => s.name)
   const unusable = all.filter((s) => problem(s.name) !== null).map((s) => s.name)
   return { enabled: names(true), disabled: names(false), unusable }
 }
