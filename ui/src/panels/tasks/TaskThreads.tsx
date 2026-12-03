@@ -37,6 +37,9 @@ const hintOf = (thread: ListedThread) => {
 
 const TICK_MS = 60_000
 
+const SAMPLED =
+  'At most 10 messages an hour reach the agent; later ones that hour are recorded, not sent, so a busy chat is sampled'
+
 const count = (thread: ListedThread) => {
   const n = thread.replies
   if (thread.every) {
@@ -69,7 +72,13 @@ function ThreadRow({
           <span className="truncate">{place}</span>
         </Hint>
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
-          <span>{count(thread)},</span>
+          {thread.every ? (
+            <Hint text={SAMPLED}>
+              <span data-testid="thread-sampled">{count(thread)} (10 an hour at most),</span>
+            </Hint>
+          ) : (
+            <span>{count(thread)},</span>
+          )}
           <RowLifetime thread={thread} where={place} now={now} onChange={onLifetime} />
           {waiting !== null && (
             <Hint text={waiting}>

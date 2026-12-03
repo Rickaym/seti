@@ -61,7 +61,7 @@ export async function addKeptChannel(page: Page, channel: string, tap: boolean):
   await (tap ? add.tap() : add.click())
   await expect(dialog).toHaveCount(0)
   const row = page.getByTestId('task-threads').getByRole('listitem').filter({ hasText: channel })
-  await expect(row).toContainText('0 messages')
+  await expect(row).toContainText('0 messages (10 an hour at most)')
   await expect(row).toContainText('kept')
   await shot(page, 'follow-added-channel')
 }

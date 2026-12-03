@@ -79,8 +79,8 @@ export function AddFollow({ taskId, onAdded }: { taskId: string; onAdded: (threa
               ))}
             </ul>
             <p className="text-xs text-muted-foreground">
-              Each new message there reaches the agent as an update while the webhook or Mail replies switch for it is
-              on.
+              Each new message there reaches the agent as an update, at most 10 an hour, while the webhook or Mail
+              replies switch for it is on.
             </p>
             <LifetimeChoice value={lifetime} label="How long it lasts" onChange={setLifetime} />
             <DialogFooter className="gap-2">
