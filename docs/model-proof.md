@@ -85,9 +85,12 @@ Only a development or test server takes that, and only from `pnpm prove`.
 against a custom endpoint (RT-17) through Codex and records nothing: custom models are never
 offered by the proof. The file holds `LLM_BASE_URL=`, `LLM_MODEL=` and `LLM_API_KEY=` lines and
 must be readable by its owner only; the private Seti reads it itself and adds it as the endpoint
-`proof` with the window given (32k tokens unless set). The run gives the private Seti an empty
-Claude home, so none of your instructions, skills or MCP servers reaches the model, and adds two
-checks: a long reply, and output past the window followed by recalling an earlier word. The table
+`proof` with the window given (32k tokens unless set). The run gives the private Seti a Claude
+home of its own, so none of your instructions, skills or MCP servers reaches the model; it holds
+a CLAUDE.md of a typical user's size and one MCP server on by default whose tools would fill a
+64k window alone. It adds three checks: a first turn with that overhead, which must answer and
+prints the tokens of its request; a long reply; and output past the window followed by
+recalling an earlier word. The table
 prints at the end with the file's host and key masked.
 
 ## Scenarios

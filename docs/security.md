@@ -353,8 +353,9 @@ prompt, file and command output the agent sends, so add only a server you would 
   certificate must be one Node trusts: a public CA, or one added with `NODE_EXTRA_CA_CERTS` in
   Seti's service.
 - A small model's window fills fast. An agent's prompt carries Seti's tools and your MCP servers'
-  tools; on a window of 64k tokens, many servers can fill it before the first word. Turn off the
-  servers such an agent does not need in its settings.
+  tools; on a window of 64k tokens, one large server can fill it before the first word. Below a
+  128k window, Seti gives the agent a lean set of its own tools and starts your servers that are
+  on only by default off (RT-18); turn on in the agent's settings only the servers it needs.
 
 ## MCP servers that run on the host
 

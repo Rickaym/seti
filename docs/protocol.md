@@ -250,14 +250,32 @@ between two steps; an interrupt; a hook at subagent start.
   an OpenAI key, after the proven models, marked as the user's own and not proven by Seti, with
   that reason in a quiet label's hint and under the start box, never in an error style. It is
   outside the proof (RT-16) and never recorded there; `pnpm prove --endpoint-env-file <path>`
-  runs the features against one on demand, with an empty Claude home so none of the user's own
-  files reaches the model, and prints the table with the file's values masked. Only an agent
+  runs the features against one on demand, with a Claude home of its own so none of the user's
+  files reaches the model, and prints the table with the file's values masked; that home holds
+  a CLAUDE.md of a typical user's size and one MCP server on by default whose tools would fill a
+  small window alone, and the run includes a first turn on top of them (RT-18). Only an agent
   whose model is the endpoint's holds its connection and reaches its host (EGR-17). Codex is
-  given the window and compacts at 80% of it unless the agent's compaction rule says otherwise;
-  an input's images are left out for a model that reads none, with a line in the input saying
+  given the window and compacts at 80% of it, or earlier when the agent's compaction rule sets a
+  lower share; the rule's own window never applies to an endpoint's model. An input's images are left out for a model that reads none, with a line in the input saying
   so. An agent whose endpoint was removed cannot start a session, with a plain reason. The
   runtimes status lists the endpoints and offered custom models without the key, which the EA
   reads.
+- RT-18: An agent whose model has a declared window (RT-17) MUST start within it. Seti's own
+  part of its request (its instructions and seti tools) MUST stay under 15% of the window: past
+  that, the agent gets only the seti tools for its status, files, questions and change requests
+  (`set_status`, `set_working_directory`, `send_file`, `ask_question`, `ask_secret`,
+  `request_change`, as far as its Seti control allows) with a line naming them, then Seti's
+  sections are dropped in this order until it fits: the knowledge index; imported context and
+  mods' context; the built-in Seti guide (the user's own packs stay); the note on servers that
+  are off; the memory and CPU caps. The sandbox, connection, house-rule and question sections
+  always stay. Below 128k tokens the user's MCP servers that are on only by default start off
+  for that agent and the start box says so; a server chosen for the agent still starts. When the
+  user's own instructions alone leave no room under the compaction limit, the start box says
+  which part is too large and by how much ("Your instructions use about 41k of this model's
+  64k"). `GET /api/tasks/:id/context` lists the parts of the agent's first request with
+  estimated tokens, largest first. A turn that any model refuses for its window MUST show a plain
+  line naming the window when the error states it, the largest parts and what to do, with the
+  raw error folded under it.
 
 ### 3.6 What an agent is given
 
