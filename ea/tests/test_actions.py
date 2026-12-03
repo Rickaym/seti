@@ -52,6 +52,7 @@ def test_every_confirm_tool_takes_confirmed_and_every_action_is_held_in_inbox_re
         "stop_subagent",
         "stop_process",
         "unlink_pr",
+        "link_pr",
         "start_agent_from_pr",
         "request_preview",
         "unlink_context_pack",
@@ -644,6 +645,9 @@ def test_announcements_do_not_claim_an_action_that_only_asks() -> None:
     assert action_line(ToolCall("delete_agent", {"task": "x"})) is None
     assert action_line(ToolCall("delete_agent", {"task": "x", "confirmed": True})) == "Deleting it."
     assert action_line(ToolCall("link_pr", {"task": "x", "pr": "y"})) == "Linking the PR."
+    assert action_line(ToolCall("link_pr", {"task": "x", "lifetime": "kept"})) is None
+    kept = {"task": "x", "lifetime": "kept", "confirmed": True}
+    assert action_line(ToolCall("link_pr", kept)) == "Changing what it follows."
     assert (
         action_line(ToolCall("set_agent_group_chat", {"task": "x", "muted": True}))
         == "Muting it in the group chat."

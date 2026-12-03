@@ -122,14 +122,20 @@ class ToolCall:
     arguments: Mapping[str, Any]
 
 
+FOLLOW_LINE = "Changing what it follows."
+
+
 def action_line(call: ToolCall) -> str | None:
     """What to say before a tool that changes something; None for lookups and questions."""
     if call.name == "post_team_chat" and call.arguments.get("to"):
         return DIRECT_LINE
+    follows = call.name == "link_pr" and ("thread" in call.arguments or "lifetime" in call.arguments)
     # Without the user's yes a destructive tool only asks, so it must not sound like acting.
-    asks = call.name != "answer_question" or bool(call.arguments.get("request"))
+    asks = call.name not in ("answer_question", "link_pr") or bool(call.arguments.get("request")) or follows
     if asks and call.name in CONFIRM_TOOLS and call.arguments.get("confirmed") is not True:
         return None
+    if follows:
+        return FOLLOW_LINE
     muted = call.arguments.get("muted")
     if call.name == "set_agent_group_chat" and isinstance(muted, bool) and not call.arguments.get("handle"):
         return GROUP_CHAT_LINES[muted]
