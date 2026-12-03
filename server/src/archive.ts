@@ -16,6 +16,7 @@ import {
   type Task,
 } from '@seti/shared'
 import { auditArchiveChange } from './archive-audit.js'
+import { freeArchivedClones } from './archive-clones.js'
 import { decodeChunk, type StoredMessage } from './archive-codec.js'
 import { bundleTaskFiles, unpackTaskFiles, type Unpacked } from './archive-files.js'
 import { freeWorktrees, recreateWorktrees } from './archive-worktrees.js'
@@ -225,7 +226,10 @@ export async function archiveTask(taskId: string, options: ArchiveOptions): Prom
     duration_ms: Math.round(performance.now() - started),
   }
   await auditArchived(report, options)
-  inBackground('archive files', async () => bundleTaskFiles(task.id))
+  inBackground('archive files', async () => {
+    await bundleTaskFiles(task.id)
+    return options.removeWorktree && options.ruleDays === undefined ? freeArchivedClones(task.id) : []
+  })
   return report
 }
 

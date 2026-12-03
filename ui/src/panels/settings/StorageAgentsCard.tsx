@@ -20,6 +20,15 @@ function rebuildableWords(agent: AgentStorage): string {
   return `${bytesLabel(agent.rebuildable_bytes)} rebuildable`
 }
 
+/** How many clones the agent made in the work root, as words; empty when none. */
+function clonesWords(agent: AgentStorage): string {
+  const clones = agent.folders.filter((folder) => folder.kind === 'clone').length
+  if (clones === 0) {
+    return ''
+  }
+  return clones === 1 ? ', 1 clone' : `, ${String(clones)} clones`
+}
+
 function measuredWords(agent: AgentStorage): string {
   const at = agent.size?.measured_at ?? null
   return at === null ? '' : `, measured ${relativeTime(at)}`
@@ -35,8 +44,9 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
           <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate text-sm">{agent.title}</span>
         </a>
-        <div className="truncate text-2xs text-muted-foreground">
+        <div className="text-2xs text-muted-foreground">
           {STATE_WORDS[agent.state]}, active {relativeTime(agent.last_activity)}, {rebuildableWords(agent)}
+          {clonesWords(agent)}
           {measuredWords(agent)}
         </div>
       </div>

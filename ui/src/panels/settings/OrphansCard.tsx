@@ -104,7 +104,7 @@ export function OrphansCard({ orphans }: { orphans: readonly Orphan[] }) {
       <SettingRow
         label="No agent owns these"
         stack
-        description="Folders of deleted agents and failed starts in Seti's folders, and worktree records whose folder is gone. A folder with uncommitted changes or unpushed commits stays."
+        description="Folders of deleted agents and failed starts in Seti's folders, and worktree records whose folder is gone. A folder with uncommitted changes, a stash or commits on no remote and in no merged PR stays."
       >
         <Button
           variant="outline"

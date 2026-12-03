@@ -9,3 +9,15 @@ CREATE TABLE storage_settings (
   updated_at TEXT NOT NULL
 );
 `
+
+/** Folders in the work root an agent's processes made or worked in while new, by birth time. */
+export const WORK_FOLDER_CLAIMS = `
+CREATE TABLE work_folder_claim (
+  dir TEXT NOT NULL,
+  task_id TEXT NOT NULL REFERENCES task(id) ON DELETE CASCADE,
+  born_ms BIGINT NOT NULL,
+  seen_at TEXT NOT NULL,
+  PRIMARY KEY (dir, task_id)
+);
+CREATE INDEX work_folder_claim_task ON work_folder_claim(task_id);
+`

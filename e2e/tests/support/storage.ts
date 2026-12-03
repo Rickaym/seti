@@ -50,3 +50,22 @@ export function seedOrphans(tag: string): { plain: string; dirty: string } {
   aged(dirty)
   return { plain, dirty }
 }
+
+/** A folder the agent made in the work root and Seti claimed for it, with a 6 KB node_modules. */
+export async function seedAgentClone(taskId: string, tag: string): Promise<string> {
+  const dir = path.join(workRoot(), `clone-${tag}`)
+  write(path.join(dir, 'src', 'index.ts'), 'export const clone = true\n')
+  write(path.join(dir, 'node_modules', 'left-pad', 'index.js'), 'x'.repeat(SEEDED_DEPENDENCY_BYTES))
+  aged(dir)
+  const born = Math.floor(fs.statSync(dir).birthtimeMs)
+  const db = openSeedDb()
+  await db.run(
+    'INSERT INTO work_folder_claim (dir, task_id, born_ms, seen_at) VALUES (?, ?, ?, ?)',
+    dir,
+    taskId,
+    born,
+    new Date().toISOString(),
+  )
+  await db.close()
+  return dir
+}

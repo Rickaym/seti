@@ -65,6 +65,8 @@ export interface DreamMessage {
   budgetUsd: number
   /** Whether the user turned clean-up proposals on. */
   cleanups: boolean
+  /** Clones the agent made in the work root whose work is all on a remote, offered for the trash. */
+  mergedClones: readonly string[]
 }
 
 const REVIEW = {
@@ -72,6 +74,13 @@ const REVIEW = {
   propose: `Change nothing there. For a clear leftover (a merged branch, a clean worktree, a stale
    scratch file or folder), propose it with dream_propose and say why; the user decides.`,
 }
+
+/** The clones Seti offers for the trash, as a line of the workspace step; empty when none. */
+const clonesLine = (clones: readonly string[]) =>
+  clones.length === 0
+    ? ''
+    : `\n   Clones the agent made whose work is merged or pushed: ${clones.join(', ')}. Propose trashing
+   each one that the memory and the day do not say the agent still works in.`
 
 /** The dream's one message: the night, where things are, and the steps to take. */
 export function dreamMessage(m: DreamMessage): string {
@@ -107,7 +116,7 @@ Memory folder: ${m.memory}. Read-only memory the agent's sessions also see: ${sh
    useful first. Remove pointers to files that no longer exist. Leave the folder valid after every
    write; you can be stopped at any point.
 6. Look at the workspace, read-only: git status of each checkout, worktrees, branches, large or old
-   files, notes and to-do files. ${m.cleanups ? REVIEW.propose : REVIEW.report}
+   files, notes and to-do files. ${m.cleanups ? REVIEW.propose + clonesLine(m.mergedClones) : REVIEW.report}
    Then read the configuration list, if there is one, and decide on each item: apply when nothing
    in the role, the memory or the day says the agent still waits on it; propose when you are
    unsure, so the user decides; leave it out of the report to keep it.
@@ -133,6 +142,7 @@ const SAMPLE: DreamMessage = {
   maxSteps: 0,
   budgetUsd: 0,
   cleanups: false,
+  mergedClones: [],
 }
 
 /**
@@ -145,6 +155,7 @@ export const DREAM_PROMPT_VERSION = createHash('sha256')
       dreamNote('<title>', '<memory>'),
       dreamMessage(SAMPLE),
       dreamMessage({ ...SAMPLE, cleanups: true }),
+      dreamMessage({ ...SAMPLE, cleanups: true, mergedClones: ['<clone>'] }),
       dreamMessage({ ...SAMPLE, config: null }),
     ].join('\n'),
   )
