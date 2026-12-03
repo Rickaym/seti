@@ -102,6 +102,9 @@ export type GrantConnection = z.infer<typeof grantConnection>
 /** The runtime's model hosts, where bodies stream unread; never a host no provider serves. */
 const modelHosts = z.array(z.string().refine(isModelHost, 'not a model host')).default([])
 
+/** The host of the custom endpoint the agent's model runs on, where bodies also stream unread. */
+const endpointHost = z.string().min(1).optional()
+
 /** What an agent's egress proxy applies, as the control plane hands it, with no value in it. */
 export const proxyGrant = z.object({
   /** The Claude login the agent's session signs in with. */
@@ -110,6 +113,7 @@ export const proxyGrant = z.object({
   anthropic: z.boolean().default(true),
   /** The hosts of the provider the agent's runtime calls, which bodies reach unread. */
   modelHosts,
+  endpointHost,
   connections: z.array(grantConnection),
   /** host:port of the MCP servers the host signed in to that the agent may use. */
   mcp: z.array(z.string()),
@@ -125,6 +129,7 @@ const modelReach = z.object({
   /** The connection that carries the agent's OpenAI key, for a session on Codex. */
   key: grantConnection.nullable(),
   modelHosts,
+  endpointHost,
 })
 export type ModelReach = z.infer<typeof modelReach>
 

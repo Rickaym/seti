@@ -1,7 +1,7 @@
-import { noProvenModel, type RuntimesStatus, type StoredRuntime } from '@seti/shared'
+import { customEndpointName, noProvenModel, type RuntimesStatus, type StoredRuntime } from '@seti/shared'
 import { useState } from 'react'
 import { useRuntimes } from '@/hooks/useRuntimes'
-import { DEFAULT_PICK, offeredPick, startHint, type RuntimePick } from '@/lib/runtime-pick'
+import { CUSTOM_START_HINT, DEFAULT_PICK, offeredPick, startHint, type RuntimePick } from '@/lib/runtime-pick'
 
 /** Whether the user's rules answer the runtime's calls; true where it has no such setting. */
 function rulesDecide(runtimes: RuntimesStatus | undefined, runtime: StoredRuntime): boolean {
@@ -23,6 +23,7 @@ export function useStartPick() {
   const [picked, setPick] = useState<RuntimePick>(DEFAULT_PICK)
   const runtimes = useRuntimes().data
   const pick = offeredPick(picked, runtimes?.offers ?? [])
-  const hint = startHint(pick.runtime, rulesDecide(runtimes, pick.runtime)) ?? unprovenHint(runtimes)
+  const runtimeHint = startHint(pick.runtime, rulesDecide(runtimes, pick.runtime)) ?? unprovenHint(runtimes)
+  const hint = customEndpointName(pick.model) === null ? runtimeHint : CUSTOM_START_HINT
   return { pick, setPick, runtimeHint: hint }
 }

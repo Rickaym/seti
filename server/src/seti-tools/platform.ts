@@ -17,6 +17,7 @@ import { geminiStatus } from '../gemini-status.js'
 import { cancelMcpSignIn, reconnectMcpServer, removeMcpServer, scopeCwd, startMcpSignIn } from '../mcp-actions.js'
 import { withoutGoneServers } from '../mcp-presence.js'
 import { withSignIn } from '../mcp-sign-in.js'
+import { listEndpoints } from '../model-endpoints.js'
 import { changeNotificationSettings, notificationStatus } from '../notifications.js'
 import { agentPermissions, permissionPolicy } from '../permission-rules.js'
 import { pluginCatalog, removeDefaultPlugin } from '../plugins.js'
@@ -243,8 +244,11 @@ const sshHosts = setiTool({
 
 /** The runtimes a new agent can start on now, each with the models Seti offers there. */
 async function offeredRuntimes() {
-  const [codex, gemini] = await Promise.all([codexStatus(), geminiStatus()])
-  return runtimeOffers(codex, gemini).map(({ runtime, models }) => ({ runtime, models: models.map(({ id }) => id) }))
+  const [codex, gemini, endpoints] = await Promise.all([codexStatus(), geminiStatus(), listEndpoints()])
+  return runtimeOffers(codex, gemini, endpoints).map(({ runtime, models }) => ({
+    runtime,
+    models: models.map(({ id }) => id),
+  }))
 }
 
 const getSecuritySettings = setiTool({
