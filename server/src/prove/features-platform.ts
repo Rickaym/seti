@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { PermissionRequest, RuntimeEvent, TeamMember } from '@seti/shared'
+import { customEndpointName, type PermissionRequest, type RuntimeEvent, type TeamMember } from '@seti/shared'
 import { waitFor } from './api.js'
 import { ECHO_HEADER, ECHO_URL } from './echo.js'
 import { heldEchoAgent } from './features-basic.js'
@@ -113,7 +113,8 @@ export async function restart(run: Run): Promise<void> {
   const turn = await say(run, agent.id, 'What was the code word? Reply with it only.', 1)
   replied(turn, word, 'the turn after the restart')
   const restarted = await task(run.api, agent.id)
-  must(sameModel(restarted.model, run.model), `the restarted session reports ${String(restarted.model)}`)
+  const custom = customEndpointName(run.model) !== null // a custom model reports the endpoint's own id
+  must(custom || sameModel(restarted.model, run.model), `the restarted session reports ${String(restarted.model)}`)
   must(await audited(run.api, 'task.session_restarted', agent.id), 'the restart was not audited')
 }
 

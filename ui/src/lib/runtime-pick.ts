@@ -30,6 +30,9 @@ export const startHint = (runtime: StoredRuntime, rulesDecide: boolean): string 
 /** What a model on an endpoint the user added says, where it is listed or picked. */
 export const CUSTOM_HINT = 'Your own endpoint. Seti has not proven this model, so some features may not work.'
 
+/** What a start on such a model says under the box, short enough for a phone. */
+export const CUSTOM_START_HINT = 'Your own endpoint: not proven by Seti.'
+
 /** One option of the model selector, grouped under its runtime. */
 export interface ModelOption {
   value: string

@@ -4,7 +4,7 @@ import { openList } from './support/select.js'
 
 test.use({ allowedHttpStatuses: [409], failureToasts: true })
 
-const CUSTOM_HINT = 'Your own endpoint. Seti has not proven this model, so some features may not work.'
+const START_HINT = 'Your own endpoint: not proven by Seti.'
 
 test('the user adds a custom endpoint, picks its model after the proven ones, and removes it', async ({
   page,
@@ -35,7 +35,7 @@ test('the user adds a custom endpoint, picks its model after the proven ones, an
     const codex = list.getByRole('group', { name: 'Codex' })
     await expect(codex.getByRole('option')).toHaveText(['onpremCustom'])
     await codex.getByRole('option', { name: /^onprem/ }).click()
-    await expect(main.getByText(CUSTOM_HINT)).toBeVisible()
+    await expect(main.getByText(START_HINT)).toBeVisible()
     await expect(main.getByRole('combobox', { name: 'Effort' })).toHaveCount(0)
     const sent = await catchStart(page)
     await main.getByLabel('Message').fill('Summarise the notes')

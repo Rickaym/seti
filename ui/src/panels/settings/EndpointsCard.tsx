@@ -6,7 +6,6 @@ import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { refreshRuntimes, useRuntimes } from '@/hooks/useRuntimes'
-import { CUSTOM_HINT } from '@/lib/runtime-pick'
 import { toast } from '@/lib/toast'
 import { EndpointDialog } from './EndpointDialog'
 import { SettingsCard } from './layout'
@@ -43,7 +42,7 @@ function EndpointRow({ endpoint }: { endpoint: ModelEndpoint }) {
     <div className={ROW} data-testid="custom-endpoint">
       <div className="grid min-w-0 flex-1 gap-0.5">
         <span className="truncate text-sm font-medium">{endpoint.name}</span>
-        <span className="truncate text-muted-foreground">{detailOf(endpoint)}</span>
+        <span className="text-muted-foreground wrap-anywhere">{detailOf(endpoint)}</span>
       </div>
       <Hint text={`Remove ${endpoint.name} and its key`}>
         <Button
@@ -91,8 +90,9 @@ export function EndpointsCard() {
       }
     >
       <p className="border-b border-border px-3 py-2.5 text-muted-foreground">
-        Codex agents can run on a server of yours that speaks the Responses API. {CUSTOM_HINT} Only agents on the model
-        reach its host, and Seti adds the key there; the agent never holds it.
+        Codex agents can run on a server of yours that speaks the Responses API. Seti has not proven these models, so
+        some features may not work. Only agents on the model reach its host, and Seti adds the key there; the agent
+        never holds it.
         {codexOn ? '' : ' Turn Codex on to use one.'}
       </p>
       {endpoints.length === 0 ? (

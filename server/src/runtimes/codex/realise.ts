@@ -192,6 +192,9 @@ function sandboxedSpawn(launcher: Launcher, provider: CodexProvider, noKey = NO_
 /** How much of a custom endpoint's window Codex fills before it compacts, unless a rule says. */
 const ENDPOINT_COMPACT_SHARE = 0.8
 
+/** The share of the window one command's output may take, so a few cannot fill a small one. */
+const ENDPOINT_OUTPUT_SHARE = 1 / 16
+
 /**
  * A custom endpoint's provider and settings: its base URL with the key's placeholder, and the
  * window the user gave, since Codex has no metadata for the model.
@@ -203,6 +206,7 @@ function endpointSettings(endpoint: CodexEndpoint): { provider: CodexProvider; s
     settings: [
       ['model_context_window', window],
       ['model_auto_compact_token_limit', Math.floor(window * ENDPOINT_COMPACT_SHARE)],
+      ['tool_output_token_limit', Math.floor(window * ENDPOINT_OUTPUT_SHARE)],
     ],
   }
 }

@@ -39,6 +39,7 @@ describe('a Codex session on a custom endpoint', () => {
         'model_providers.seti-openai.wire_api="responses"',
         'model_context_window=64000',
         'model_auto_compact_token_limit=51200',
+        'tool_output_token_limit=4000',
       ]),
     )
     expect(realised.images).toBe(false)
