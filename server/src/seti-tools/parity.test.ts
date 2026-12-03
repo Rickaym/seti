@@ -7,7 +7,7 @@ import { BUNDLED_MODS, modHost, TEST_MODS } from '../mods/bundled.js'
 import { modCommands } from '../mods/points.js'
 import { SETI_TOOLS } from './catalog.js'
 import { KNOWLEDGE_TOOLS } from './knowledge.js'
-import { toolsFor } from './levels.js'
+import { STARTS_AGENTS, toolsFor, toolsForAgent } from './levels.js'
 import { modActionTools } from './mod-actions.js'
 import { ASK_TOOLS, REQUEST_TOOLS } from './requests.js'
 import { EA_ROUTES } from './route-coverage/ea.js'
@@ -46,7 +46,7 @@ const NOT_FOR_AGENTS: Record<string, string> = {
   go_to_sleep: "Ends the EA's listening on a voice call.",
   think: "Hands the EA's own hard question to a slower reasoning model; an agent reasons in its own turn.",
   confirm_asked: "Carries out the user's yes to questions the EA asked; agents ask with request_change.",
-  set_agent_access: 'Per-agent access is a security setting only the user changes.',
+  set_agent_access: "Per-agent access and the Workers switch are the user's; the EA changes them on the user's yes.",
   set_agent_profile: 'Credentials are a security setting only the user changes.',
   set_memory_cap: 'Memory and CPU caps are a security setting only the user changes.',
   set_mcp_default: 'It turns an MCP server on for every agent, the calling one included.',
@@ -169,6 +169,17 @@ describe('seti tools', () => {
         await modHost.setEnabled(manifest.id, was)
       }
     }
+  })
+
+  it('start agents only for an agent whose Workers switch is on, at Full as at Self', () => {
+    const names = (level: 'self' | 'full', leading: 'starts' | 'keeps' | 'none') =>
+      toolsForAgent({ seti_control: level, delegated_by: null }, leading).map((tool) => tool.name)
+    const lost = (level: 'self' | 'full', leading: 'keeps' | 'none') =>
+      names(level, 'starts').filter((name) => !names(level, leading).includes(name))
+    const byName = (a: string, b: string) => a.localeCompare(b, 'en')
+    expect(lost('full', 'none').toSorted(byName)).toEqual([...STARTS_AGENTS].toSorted(byName))
+    expect(lost('self', 'keeps')).toEqual(['start_task'])
+    expect(toolsFor('full').map((tool) => tool.name)).toEqual(names('full', 'starts'))
   })
 
   it('have unique names and a description each', () => {

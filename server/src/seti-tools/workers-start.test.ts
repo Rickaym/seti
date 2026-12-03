@@ -32,7 +32,7 @@ createApp()
 describe('a start by a lead at Self', () => {
   it('starts a worker in its workspace, sandboxed, on its credential and at Self', async () => {
     const id = randomUUID()
-    await tasks.insert({ id, title: 'Lead', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+    await tasks.insert({ id, title: 'Lead', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [], workers: true })
     setPlannerModel(async () => Promise.resolve({ title: 'Worker' }))
     const tool = setiToolNamed('start_task')
     const args = { prompt: 'look around', workspace: 'another one' }

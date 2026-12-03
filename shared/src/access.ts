@@ -112,6 +112,8 @@ export interface TaskAccessView {
   profile: AccessProfile
   /** How far the agent's seti MCP tools reach; only the user changes it. */
   seti_control: SetiControlLevel
+  /** It may start its own Seti agents; only the user, or the EA on the user's word, turns it on. */
+  workers: boolean
   /** Allowlist entries the user added for this agent alone, beside the shared list. */
   hosts: string[]
   aws: AwsOutcome

@@ -7,6 +7,7 @@ import {
   FolderX,
   KeyRound,
   MemoryStick,
+  Network,
   Plug,
   RotateCw,
   Shield,
@@ -28,6 +29,7 @@ const SETTING_ICONS: Record<SettingNote, LucideIcon> = {
   credential: KeyRound,
   access: Plug,
   home: FolderX,
+  workers: Network,
 }
 
 /** A note from Seti: memory, restart, a setting, timeout, refused host, edit or failure. */

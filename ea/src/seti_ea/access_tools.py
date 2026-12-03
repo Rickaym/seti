@@ -85,9 +85,9 @@ ACCESS_SPECS: list[ToolSpec] = [
     ToolSpec(
         "set_agent_access",
         "Turn MCP servers, context packs or Seti plugins on or off for one agent, or back to their "
-        "default, from its next turn, or with every_agent their default for every agent. SSH hosts "
-        "and AWS are the user's alone. Call agent_access first to see what the agent has. Needs the "
-        "user's yes.",
+        "default, from its next turn, or with every_agent their default for every agent; or with "
+        "workers whether the agent may start its own Seti agents. SSH hosts and AWS are the user's "
+        "alone. Call agent_access first to see what the agent has. Needs the user's yes.",
         {
             "task": TASK_REF,
             "kind": {
@@ -103,9 +103,13 @@ ACCESS_SPECS: list[ToolSpec] = [
                 "description": "Instead of one agent, turn items on or off by default for every agent "
                 "without its own choice; leave out task.",
             },
+            "workers": {
+                "type": "boolean",
+                "description": "Instead of items, true lets the agent start its own Seti agents, false "
+                "stops new starts; leave out kind.",
+            },
             "confirmed": CONFIRMED,
         },
-        ["kind"],
     ),
     ToolSpec(
         "set_agent_profile",
@@ -231,7 +235,8 @@ def access_text(title: str, view: Mapping[str, Any]) -> str:
         else ""
     )
     control = SETI_CONTROL_NOTES.get(str(view.get("seti_control")), "")
-    return f"{title}: {'. '.join(lines)}. Credentials {name}.{note}{control}"
+    workers = " It may start its own Seti agents." if view.get("workers") is True else ""
+    return f"{title}: {'. '.join(lines)}. Credentials {name}.{note}{control}{workers}"
 
 
 class AccessTools:
@@ -302,6 +307,8 @@ class AccessTools:
         return ToolResult(text, "Read SSH hosts")
 
     async def set_agent_access(self, args: Mapping[str, Any]) -> ToolResult:
+        if isinstance(args.get("workers"), bool):
+            return await self._set_workers(args, args["workers"] is True)
         kind = arg_str(args, "kind")
         if kind in SECURITY_KINDS:
             raise ToolError(USER_ONLY, "Only the user changes SSH or AWS")
@@ -346,6 +353,26 @@ class AccessTools:
         return ToolResult(
             f"Turned {and_list(words)} for {title} from its next turn. {access_text(title, view)}",
             clip(f"Changed the {KIND_WORDS[kind]} of {title}", 70),
+        )
+
+    async def _set_workers(self, args: Mapping[str, Any], on: bool) -> ToolResult:
+        task = await self._resolve(arg_str(args, "task"))
+        title = title_of(task)
+        word = "on" if on else "off"
+        if task.get("workers") is on:
+            return ToolResult(f"Workers are already {word} for {title}.", "Already so")
+        if not await self._cleared(args, gate_key("set_agent_access", task.get("id"), "workers", on)):
+            effect = (
+                f"This lets {title} start its own Seti agents on any model, within Seti's caps, "
+                "from its next turn."
+                if on
+                else f"This stops {title} starting Seti agents from its next turn; those it started "
+                "keep running."
+            )
+            return ask("set_agent_access", args, effect, f"turn workers {word} for {title}")
+        await self._call("change it", lambda: self._seti.patch(f"/tasks/{task.get('id')}", {"workers": on}))
+        return ToolResult(
+            f"Turned workers {word} for {title} from its next turn.", clip(f"Workers {word} for {title}", 70)
         )
 
     async def _defaults(self) -> list[dict[str, Any]]:

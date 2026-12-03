@@ -19,7 +19,8 @@ const NAME = `small_${randomUUID().slice(0, 8)}`
 async function agentOn(model: string | null): Promise<Task> {
   const id = randomUUID()
   await tasks.insert({ id, title: 'How r u', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
-  await sql`UPDATE task SET runtime = 'codex', requested_model = ${model}, seti_level = 'self' WHERE id = ${id}`
+  await sql`UPDATE task SET runtime = 'codex', requested_model = ${model}, seti_level = 'self', workers = TRUE
+    WHERE id = ${id}`
   const task = await tasks.get(id)
   if (task === undefined) {
     throw new Error('not stored')

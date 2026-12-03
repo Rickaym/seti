@@ -48,6 +48,7 @@ import {
 import { endAgentTerminals } from './terminal.js'
 import { askedQuestion } from './turn-asking.js'
 import { placeAttachments, refuseCommandAttachments } from './uploads.js'
+import { setTaskWorkers } from './workers-switch.js'
 import { countWorkspaces, setTaskWorkspace } from './workspaces.js'
 
 /** Most rows yield no line or share one with a tool result, so read several rows per line. */
@@ -94,6 +95,7 @@ export async function updateTask(id: string, input: z.output<typeof updateTaskIn
       },
     ],
     [input.seti_control, async (task) => changeSetiControl(task, input.seti_control ?? task.seti_control)],
+    [input.workers, async (task) => setTaskWorkers(task, input.workers ?? task.workers)],
     [input.color, async (task) => setTaskColor(task, input.color === undefined ? task.color : input.color)],
     [input.workspace_id, async (task) => setTaskWorkspace(task, input.workspace_id ?? task.workspace_id)],
     [

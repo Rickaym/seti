@@ -31,7 +31,16 @@ let count = 0
 
 async function make(title: string): Promise<Task> {
   const id = `handover-${String(++count)}`
-  await tasks.insert({ id, title, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [], seti_control: 'full' })
+  await tasks.insert({
+    id,
+    title,
+    repo_id: null,
+    cwd: '/tmp',
+    worktree: false,
+    pr_urls: [],
+    seti_control: 'full',
+    workers: true,
+  })
   await ensureMember({ id, title })
   const task = await tasks.get(id)
   if (task === undefined) {

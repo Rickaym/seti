@@ -82,6 +82,7 @@ async function leadAndWorker(client: Api, lead: Side, worker: Side, started: str
   const created = await client.send<Task>('POST', '/api/tasks', {
     title: `Proof lead ${lead.runtime}`,
     seti_control: 'self',
+    workers: true,
     runtime: lead.runtime,
     model: lead.model,
     prompt:

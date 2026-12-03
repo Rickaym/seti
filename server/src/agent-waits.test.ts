@@ -47,6 +47,7 @@ let count = 0
 async function newTask(extra: Partial<Pick<Task, 'seti_control' | 'input_mode'>> = {}): Promise<Task> {
   const id = `agent-wait-${String(++count)}`
   await tasks.insert({ id, title: `Agent ${String(count)}`, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+  await tasks.setWorkers(id, true)
   if (extra.seti_control !== undefined) {
     await tasks.setSetiControl(id, extra.seti_control)
   }

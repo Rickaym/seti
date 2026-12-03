@@ -19,7 +19,7 @@ test('the Seti control levels fit a phone and change with a tap', async ({ page,
   await edit.tap()
   const access = page.getByRole('dialog', { name: /^Access of / })
   const row = access.getByRole('region', { name: 'Seti control' })
-  await expect(row).toContainText('Acts on itself and on workers it starts, up to 4 running, 6 kept')
+  await expect(row).toContainText('Acts on itself and reads Seti')
   await expect(row).toBeInViewport()
   await expectFitsPhone(page, 'access dialog with Seti control')
   const levels = row.getByRole('group', { name: 'Seti control level' })

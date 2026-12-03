@@ -8,7 +8,7 @@ import { SELF_TOOLS } from './self.js'
 import { HANDOFF_TOOLS } from './team.js'
 import type { SetiTool } from './tool.js'
 import { MESSAGE_WORKER } from './worker-messages.js'
-import { ON_SELF_OR_WORKER, WORKER_READS, WORKER_TOOLS } from './workers.js'
+import { ON_SELF_OR_WORKER, WORKER_READS, WORKER_TOOLS, type Leading } from './workers.js'
 
 /** Tools every agent gets at any level: its own status line, file handoffs and questions. */
 export const EVERY_AGENT: readonly SetiTool[] = [...SELF_TOOLS, ...HANDOFF_TOOLS, ...ASK_TOOLS]
@@ -96,27 +96,44 @@ const FULL_LEVEL: readonly SetiTool[] = [
   ...SETI_TOOLS,
 ]
 
+/** The tools that start agents, which an agent has only while its Workers switch is on. */
+export const STARTS_AGENTS: ReadonlySet<string> = new Set(['start_task', 'start_agent_from_pr'])
+
+const startingNone = (tools: readonly SetiTool[]) => tools.filter((entry) => !STARTS_AGENTS.has(entry.name))
+
+const SELF_BY_LEADING: Record<Leading, readonly SetiTool[]> = {
+  starts: SELF_LEVEL,
+  keeps: startingNone(SELF_LEVEL),
+  none: ON_ITSELF,
+}
+
 /**
- * One agent's seti tools by its Seti control level, with those of the mods that are on. At Self
- * an agent no agent started gets the worker tools; a worker gets a message to its lead instead.
+ * One agent's seti tools by its Seti control level and how it leads workers, with those of the
+ * mods that are on. Only an agent that starts workers gets the tools that start agents; at Self
+ * one that keeps workers still reaches them, and a worker gets a message to its lead instead.
  */
-export function toolsForAgent(task: Pick<Task, 'seti_control' | 'delegated_by'>): readonly SetiTool[] {
+export function toolsForAgent(
+  task: Pick<Task, 'seti_control' | 'delegated_by'>,
+  leading: Leading,
+): readonly SetiTool[] {
   switch (task.seti_control) {
     case 'off':
       return EVERY_AGENT
     case 'self':
-      return [...(task.delegated_by === null ? SELF_LEVEL : WORKER_AT_SELF), ...modActionTools('self')]
+      return [...(task.delegated_by === null ? SELF_BY_LEADING[leading] : WORKER_AT_SELF), ...modActionTools('self')]
     case 'full':
-      return [...FULL_LEVEL, ...modActionTools('full')]
+      return [...(leading === 'starts' ? FULL_LEVEL : startingNone(FULL_LEVEL)), ...modActionTools('full')]
   }
 }
 
 const LEAN = new Set([...[...EVERY_AGENT, ...REQUEST_TOOLS].map((entry) => entry.name), 'get_task'])
 
 /** What an agent keeps on a small model window: itself, its files, questions and requests. */
-export const leanToolsForAgent = (task: Pick<Task, 'seti_control' | 'delegated_by'>): readonly SetiTool[] =>
-  toolsForAgent(task).filter((entry) => LEAN.has(entry.name))
+export const leanToolsForAgent = (
+  task: Pick<Task, 'seti_control' | 'delegated_by'>,
+  leading: Leading,
+): readonly SetiTool[] => toolsForAgent(task, leading).filter((entry) => LEAN.has(entry.name))
 
-/** The seti tools of an agent at this level that no agent started. */
+/** The seti tools of an agent at this level that no agent started, with its Workers switch on. */
 export const toolsFor = (level: SetiControlLevel): readonly SetiTool[] =>
-  toolsForAgent({ seti_control: level, delegated_by: null })
+  toolsForAgent({ seti_control: level, delegated_by: null }, 'starts')
