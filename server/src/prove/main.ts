@@ -31,8 +31,9 @@ and records one row per runtime, model and feature in shared/src/runtimes/proof.
 real sign-ins, so it never runs in CI. See docs/model-proof.md.
 
 With --endpoint-env-file, it runs the features against the custom endpoint the file names
-(LLM_BASE_URL, LLM_MODEL, LLM_API_KEY) through Codex, plus a long reply and a fill past the
-context window, and prints the table with the file's values masked. Nothing is recorded.
+(LLM_BASE_URL, LLM_MODEL, LLM_API_KEY) through Codex, plus a first turn with a typical user's
+instructions and MCP servers, a long reply and a fill past the context window, and prints the
+table with the file's values masked. Nothing is recorded.
 `
 
 const PROOF_FILE = path.join(import.meta.dirname, '../../../shared/src/runtimes/proof.json')

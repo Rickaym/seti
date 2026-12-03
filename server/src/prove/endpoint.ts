@@ -8,6 +8,7 @@ import {
 import { waitFor, type Api } from './api.js'
 import type { Echo } from './echo.js'
 import { fromEnvFile, PROOF_ENDPOINT, PROOF_ENDPOINT_MODEL } from './keys.js'
+import { firstTurn } from './overhead.js'
 import { proveModel } from './prove-model.js'
 import { cleanReason, outcomeOf, type Budget } from './results.js'
 import { codeWord, must, replied, say, startAgent, type Run } from './run.js'
@@ -101,7 +102,7 @@ export interface EndpointPlan {
 }
 
 /**
- * Runs Seti's features and two endpoint checks on the custom endpoint the private Seti stored,
+ * Runs Seti's features and three endpoint checks on the custom endpoint the private Seti stored,
  * printing each row with the endpoint's values masked; nothing is recorded as proven.
  */
 export async function proveEndpoint(client: Api, plan: EndpointPlan): Promise<string[]> {
@@ -112,6 +113,7 @@ export async function proveEndpoint(client: Api, plan: EndpointPlan): Promise<st
   const rows = await proveModel(client, modelPlan, plan.echo, plan.budget)
   const run: Run = { api: client, ...model, other: null, echo: plan.echo, started: [] }
   const extras = [
+    await extra('first_turn', async () => firstTurn(run)),
     await extra('long_output', async () => longOutput(run).then(() => null)),
     await extra('context_limit', async () => contextLimit(run)),
   ]

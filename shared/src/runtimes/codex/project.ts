@@ -7,6 +7,7 @@ import {
   itemParams,
   planUpdate,
   reasoning,
+  serverStartup,
   stored,
   threadStarted,
   tokenUsage,
@@ -171,8 +172,17 @@ const REPLIED: Partial<Record<string, (params: unknown, reply: unknown, at: Thre
   'thread/resume': (_params, reply, _at, root) => [sessionStarted(reply, root)],
 }
 
+/** Codex's startup states by the names Claude Code reports a server's state with. */
+const SERVER_STATES: Partial<Record<string, string>> = { starting: 'pending', ready: 'connected' }
+
+function serverStatus(params: unknown, at: Thread): Event {
+  const { name, status } = serverStartup.parse(params)
+  return { v: 1, ...at, type: 'server.status', name, status: SERVER_STATES[status] ?? status }
+}
+
 const MAPPED: Partial<Record<string, Mapper>> = {
   'thread/started': (params, _at, root) => sessionStarted(params, root),
+  'mcpServer/startupStatus/updated': serverStatus,
   'turn/started': (params, at) => ({
     v: 1,
     ...at,

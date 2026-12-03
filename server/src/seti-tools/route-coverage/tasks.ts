@@ -23,6 +23,7 @@ export const TASKS_ROUTES: CoverageTable = {
   'GET /api/tasks/:id/commands': ui("Slash commands for the composer. The user's prompt box"),
   'GET /api/tasks/:id/compact': ea('get_memory_cap'),
   'PUT /api/tasks/:id/compact': ea('set_memory_cap'),
+  'GET /api/tasks/:id/context': ui("The parts of a refused request. The failed turn's notice; the EA reads the error"),
   'GET /api/tasks/:id/context-packs': ea('get_task'),
   'PUT /api/tasks/:id/context-packs': ea('link_context_pack'),
   'GET /api/tasks/:id/cpu': ea('get_memory_cap'),

@@ -1,5 +1,6 @@
-import { PROVIDERS, SHARED_TOOL_SERVER, type CompactRule } from '@seti/shared'
+import { PROVIDERS, SHARED_TOOL_SERVER, windowTokens, type CompactRule } from '@seti/shared'
 import type { CodexToolServer } from '../../codex-tool-servers.js'
+import { COMPACT_SHARE } from '../../context-budget.js'
 import type { Launcher } from '../../launcher.js'
 import { MODEL_KEY_ENV } from '../../sandbox-codex.js'
 import type { SessionSpec } from '../../session-spec.js'
@@ -106,11 +107,12 @@ const COMPACT_FRAME = 'Summarize this conversation for the model that continues 
 /**
  * The parts of a compaction rule Codex takes: a token limit from a context window and Compact
  * at, and the prompt it summarizes with. It compacts near its own limit whatever the rule says.
+ * A declared window (a custom endpoint's) sets the limit instead of the rule's window.
  */
-function compactSettings(rule: CompactRule): Setting[] {
+function compactSettings(rule: CompactRule, declared: boolean): Setting[] {
   const { window_k: window, threshold_pct: pct, instructions } = rule
   return [
-    ...(window === null || pct === null
+    ...(window === null || pct === null || declared
       ? []
       : [['model_auto_compact_token_limit', window * 10 * pct] satisfies Setting]),
     ...(instructions === null ? [] : [['compact_prompt', `${COMPACT_FRAME}\n\n${instructions}`] satisfies Setting]),
@@ -189,23 +191,31 @@ function sandboxedSpawn(launcher: Launcher, provider: CodexProvider, noKey = NO_
   return launcher.spawn
 }
 
-/** How much of a custom endpoint's window Codex fills before it compacts, unless a rule says. */
-const ENDPOINT_COMPACT_SHARE = 0.8
+/** Codex's own instructions and built-in tools for a custom model, measured on the pinned 0.171. */
+export const CODEX_OWN_TOKENS = 5000
 
-/** The share of the window one command's output may take, so a few cannot fill a small one. */
-const ENDPOINT_OUTPUT_SHARE = 1 / 16
+/**
+ * The share of the window one command's output may take, by Codex's count of four bytes a token:
+ * dense output such as digits costs near a token a byte, so five outputs still leave room.
+ */
+const ENDPOINT_OUTPUT_SHARE = 1 / 32
 
 /**
  * A custom endpoint's provider and settings: its base URL with the key's placeholder, and the
- * window the user gave, since Codex has no metadata for the model.
+ * window the user gave, since Codex has no metadata for the model. Codex compacts at the rule's
+ * share of that window, never past the compaction limit, which leaves room for its output.
  */
-function endpointSettings(endpoint: CodexEndpoint): { provider: CodexProvider; settings: Setting[] } {
-  const window = endpoint.contextK * 1000
+function endpointSettings(
+  endpoint: CodexEndpoint,
+  rule: CompactRule,
+): { provider: CodexProvider; settings: Setting[] } {
+  const window = windowTokens(endpoint.contextK)
+  const share = Math.min(rule.threshold_pct === null ? COMPACT_SHARE : rule.threshold_pct / 100, COMPACT_SHARE)
   return {
     provider: { baseUrl: endpoint.baseUrl, envKey: MODEL_KEY_ENV, name: 'Custom endpoint through Seti' },
     settings: [
       ['model_context_window', window],
-      ['model_auto_compact_token_limit', Math.floor(window * ENDPOINT_COMPACT_SHARE)],
+      ['model_auto_compact_token_limit', Math.floor(window * share)],
       ['tool_output_token_limit', Math.floor(window * ENDPOINT_OUTPUT_SHARE)],
     ],
   }
@@ -217,7 +227,7 @@ export function realiseCodex(
   launcher: Launcher,
   { decide, toolServers, abortController, binary, provider: given = OPENAI }: Answering,
 ): CodexRealised {
-  const custom = spec.vendor.endpoint === undefined ? null : endpointSettings(spec.vendor.endpoint)
+  const custom = spec.vendor.endpoint === undefined ? null : endpointSettings(spec.vendor.endpoint, spec.compaction)
   const provider = custom?.provider ?? given
   const spawn = sandboxedSpawn(launcher, provider, custom === null ? NO_OPENAI_KEY : NO_ENDPOINT_KEY)
   const env = Object.keys(launcher.env)
@@ -231,7 +241,7 @@ export function realiseCodex(
   const settings = [
     ...overrides(provider, model, launcher.env.PATH),
     ...(custom?.settings ?? []),
-    ...compactSettings(spec.compaction),
+    ...compactSettings(spec.compaction, custom !== null),
     ...servers,
   ]
   return {

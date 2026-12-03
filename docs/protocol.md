@@ -162,7 +162,10 @@ between two steps; an interrupt; a hook at subagent start.
   is served as `vendor` and MUST NOT break the rows around it. A client asks for events with
   `wire=events` on transcript pages, messages and streams; without it, runtime rows come as
   stored. Every tool call that starts ends by its turn's end or as background work: a call a
-  stop cut before it ran ends as `cancelled`, which reads as stopped, not failed.
+  stop cut before it ran ends as `cancelled`, which reads as stopped, not failed. A session
+  start MUST name the MCP servers the agent was given: a runtime that starts them after the
+  session reports each later state as `server.status`, which the start's line counts as it now
+  stands; one that reports no state lists them as `requested`.
 - RT-7: Delegates and mods receive neutral events only.
 - RT-8: A runtime declares dreams, or none: where its agents' sessions keep memory, and a session
   that resumes nothing and saves nothing, with the runtime's read, search, edit and shell tools and
@@ -271,14 +274,33 @@ between two steps; an interrupt; a hook at subagent start.
   an OpenAI key, after the proven models, marked as the user's own and not proven by Seti, with
   that reason in a quiet label's hint and under the start box, never in an error style. It is
   outside the proof (RT-16) and never recorded there; `pnpm prove --endpoint-env-file <path>`
-  runs the features against one on demand, with an empty Claude home so none of the user's own
-  files reaches the model, and prints the table with the file's values masked. Only an agent
+  runs the features against one on demand, with a Claude home of its own so none of the user's
+  files reaches the model, and prints the table with the file's values masked; that home holds
+  a CLAUDE.md of a typical user's size and one MCP server on by default whose tools would fill a
+  small window alone, and the run includes a first turn on top of them (RT-18). Only an agent
   whose model is the endpoint's holds its connection and reaches its host (EGR-17). Codex is
-  given the window and compacts at 80% of it unless the agent's compaction rule says otherwise;
-  an input's images are left out for a model that reads none, with a line in the input saying
-  so. An agent whose endpoint was removed cannot start a session, with a plain reason. The
-  runtimes status lists the endpoints and offered custom models without the key, which the EA
-  reads.
+  given the window and compacts at 80% of it, or earlier when the agent's compaction rule sets a
+  lower share; the rule's own window never applies to an endpoint's model. One command's output
+  is cut to a thirty-second of the window, counted as Codex counts, four bytes a token. An input's
+  images are left out for a model that reads none, with a line in the input saying so. An agent
+  whose endpoint was removed cannot start a session, with a plain reason. The runtimes status
+  lists the endpoints and offered custom models without the key, which the EA reads.
+- RT-18: An agent whose model has a declared window (RT-17) MUST start within it. Seti's own
+  part of its request (its instructions and seti tools) MUST stay under 15% of the window: past
+  that, the agent gets only the seti tools for itself, its files, questions and change requests
+  (`get_task`, `set_status`, `set_working_directory`, `send_file`, `ask_question`, `ask_secret`,
+  `request_change`, as far as its Seti control allows) with a line naming them, then Seti's
+  sections are dropped in this order until it fits: the knowledge index; imported context and
+  mods' context; the built-in Seti guide (the user's own packs stay); the note on servers that
+  are off; the memory and CPU caps. The sandbox, connection, house-rule and question sections
+  always stay. Below 128k tokens the user's MCP servers that are on only by default start off
+  for that agent and the start box says so; a server chosen for the agent still starts. When the
+  user's own instructions alone leave no room under the compaction limit, the start box says
+  which part is too large and by how much ("Your instructions use about 41k of this model's
+  64k"). `GET /api/tasks/:id/context` lists the parts of the agent's first request with
+  estimated tokens, largest first. A turn that any model refuses for its window MUST show a plain
+  line naming the window when the error states it, the largest parts and what to do, with the
+  raw error folded under it.
 
 ### 3.6 What an agent is given
 

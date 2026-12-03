@@ -3,6 +3,8 @@ import {
   DEFAULT_PROFILE_ID,
   fromMcpChoices,
   mcpEnabled,
+  smallWindow,
+  windowTokens,
   type AuditActor,
   type McpChoices,
   type McpSelectionEntry,
@@ -19,6 +21,7 @@ import { refuseAgent } from './ea-guard.js'
 import { isBorrowed, localServers, ownProjects, readHostConfig, tilde } from './mcp-borrowed.js'
 import { hostStates } from './mcp-host.js'
 import { mcpGone } from './mcp-presence.js'
+import { endpointOf } from './model-endpoints.js'
 import { probedServerProblem } from './runtimes/capabilities.js'
 import { DIRECT, type SettingsWrite } from './settings-write.js'
 import { credentialAccess } from './store/credential-access.js'
@@ -127,18 +130,36 @@ async function taskChoices(taskId: string) {
   return { choices, set }
 }
 
+/** Whether the task's model has a declared window too small for the servers on by default. */
+async function onSmallWindow(taskId: string): Promise<boolean> {
+  const task = await tasks.get(taskId)
+  const endpoint = task === undefined ? null : await endpointOf(task)
+  return endpoint !== null && smallWindow(windowTokens(endpoint.context_k))
+}
+
+/** Every server the host's config, the probe or a default names, each off by default. */
+function allOff(defaults: McpChoices): McpChoices {
+  const host = readHostConfig()
+  const top = typeof host.mcpServers === 'object' && host.mcpServers !== null ? Object.keys(host.mcpServers) : []
+  const names = [...knownServers().map((server) => server.name), ...Object.keys(defaults), ...top]
+  return Object.fromEntries([...names, ...localServers(host).keys()].map((name) => [name, false]))
+}
+
+/** A task's servers; on a small model window those on only by default start off. */
 export async function taskMcpServers(taskId: string, probe = true): Promise<TaskMcpServer[]> {
-  const [defaults, { choices, set }, scope] = await Promise.all([
+  const [defaults, { choices, set }, scope, small] = await Promise.all([
     mcpDefaults.all(),
     taskChoices(taskId),
     taskScope(taskId),
+    onSmallWindow(taskId),
   ])
   const servers = probe ? await probedServers() : knownServers()
   return (await presentCatalog(servers, defaults, scope, { ...set, ...choices })).map((entry) => ({
     ...entry,
+    default_enabled: entry.default_enabled && !small,
     choice: choices[entry.name] ?? null,
     credential: set[entry.name] ?? null,
-    enabled: choices[entry.name] ?? set[entry.name] ?? entry.default_enabled,
+    enabled: choices[entry.name] ?? set[entry.name] ?? (entry.default_enabled && !small),
     borrowed: scope.borrowed(entry.name),
   }))
 }
@@ -176,8 +197,12 @@ export async function taskMcpNames(
 
 /** What a task's session leaves out, read at every session start and in its setup key. */
 export async function taskDeniedServers(taskId: string): Promise<string[]> {
-  const [defaults, { choices, set }] = await Promise.all([mcpDefaults.all(), taskChoices(taskId)])
-  return deniedServers(defaults, { ...set, ...choices })
+  const [defaults, { choices, set }, small] = await Promise.all([
+    mcpDefaults.all(),
+    taskChoices(taskId),
+    onSmallWindow(taskId),
+  ])
+  return deniedServers(small ? allOff(defaults) : defaults, { ...set, ...choices })
 }
 
 /** Connector ids of claude.ai connectors among the named servers, for the sandbox proxy. */

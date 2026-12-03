@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { extraDirs, type MemoryCap, type Task } from '@seti/shared'
 import { CLAUDE_HOME, CREDENTIALS, DATABASE_URL, REDIS_URL, SETI_HOME } from './config.js'
+import type { Section } from './context-budget.js'
 import { projectSettingsRules, userSettingsRules } from './inherited-rules.js'
 import { memoryEnv } from './node-heap.js'
 import type { GuardScope } from './permission-guard.js'
@@ -21,16 +22,31 @@ import { workspaceDir } from './workspace/dir.js'
  */
 export type ContextProvider = (taskId: string) => string | null | Promise<string | null>
 
-const contextProviders: ContextProvider[] = []
-
-/** @public */
-export function registerContextProvider(provider: ContextProvider): void {
-  contextProviders.push(provider)
+/**
+ * How a provider's text shrinks on a small model window: in `trim` order, lowest first, to the
+ * `lean` provider's text, or dropped without one. A provider without it always stays.
+ */
+interface Trim {
+  trim: number
+  lean?: ContextProvider
 }
 
-export async function systemAppend(taskId: string): Promise<string> {
-  const extra = await Promise.all(contextProviders.map(async (provider) => provider(taskId)))
-  return extra.filter((text) => text !== null).join('\n\n')
+const contextProviders: { provider: ContextProvider; trim: Trim | null }[] = []
+
+/** @public */
+export function registerContextProvider(provider: ContextProvider, trim: Trim | null = null): void {
+  contextProviders.push({ provider, trim })
+}
+
+/** Every provider's section for the task, in the order they were registered. */
+export async function contextSections(taskId: string): Promise<Section[]> {
+  return Promise.all(
+    contextProviders.map(async ({ provider, trim }) => ({
+      text: await provider(taskId),
+      lean: trim?.lean === undefined ? null : await trim.lean(taskId),
+      trim: trim?.trim ?? null,
+    })),
+  )
 }
 
 /** The server's environment for an unsandboxed process tree, sized to the cap that holds it. */

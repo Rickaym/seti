@@ -3,11 +3,13 @@ import {
   geminiSettingsInput,
   modelEndpointEdit,
   modelEndpointInput,
+  type ModelEndpoint,
   type RuntimesStatus,
 } from '@seti/shared'
 import { Hono } from 'hono'
 import { claudeStatus } from '../claude-status.js'
 import { codexStatus, retryCodex, updateCodexSettings } from '../codex-status.js'
+import { startNote } from '../context-plan.js'
 import { eaReadOnly } from '../ea-guard.js'
 import { geminiStatus, retryGemini, updateGeminiSettings } from '../gemini-status.js'
 import { ok, validJson } from '../http.js'
@@ -18,6 +20,16 @@ import { runtimeCapabilities } from '../runtimes/capabilities.js'
 
 /** The EA and mods may read where each runtime stands, never change it. */
 const userOnly = eaReadOnly('change the runtime settings')
+
+/** Each endpoint's line for a new agent when the user's instructions leave its model no room. */
+function endpointNotes(endpoints: readonly ModelEndpoint[]): Record<string, string> {
+  return Object.fromEntries(
+    endpoints.flatMap((endpoint) => {
+      const note = startNote(endpoint.context_k)
+      return note === null ? [] : [[endpoint.name, note]]
+    }),
+  )
+}
 
 export const runtimeRoutes = new Hono()
   .use('*', userOnly)
@@ -31,6 +43,7 @@ export const runtimeRoutes = new Hono()
       unproven: unprovenRuntimes(codex, gemini),
       proof: runtimeProof(),
       endpoints,
+      endpoint_notes: endpointNotes(endpoints),
     } satisfies RuntimesStatus)
   })
   .get('/capabilities', (c) => ok(c, runtimeCapabilities()))

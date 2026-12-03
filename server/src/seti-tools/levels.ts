@@ -111,6 +111,12 @@ export function toolsForAgent(task: Pick<Task, 'seti_control' | 'delegated_by'>)
   }
 }
 
+const LEAN = new Set([...[...EVERY_AGENT, ...REQUEST_TOOLS].map((entry) => entry.name), 'get_task'])
+
+/** What an agent keeps on a small model window: itself, its files, questions and requests. */
+export const leanToolsForAgent = (task: Pick<Task, 'seti_control' | 'delegated_by'>): readonly SetiTool[] =>
+  toolsForAgent(task).filter((entry) => LEAN.has(entry.name))
+
 /** The seti tools of an agent at this level that no agent started. */
 export const toolsFor = (level: SetiControlLevel): readonly SetiTool[] =>
   toolsForAgent({ seti_control: level, delegated_by: null })

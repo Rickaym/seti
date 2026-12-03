@@ -150,6 +150,8 @@ export type RuntimeEvent = EventBase &
         plugins?: { name: string; path: string; version?: string }[]
         pluginErrors?: { plugin: string; message: string }[]
       }
+    /** An MCP server's state after the session started, for a runtime that starts them later. */
+    | { type: 'server.status'; name: string; status: string }
     | { type: 'turn.started'; turnId: string; cause: TurnCause }
     | { type: 'message'; id: string; role: 'agent' | 'user' | 'command'; text: string; synthetic?: boolean }
     | { type: 'reasoning'; id: string; text: string; summary: boolean }

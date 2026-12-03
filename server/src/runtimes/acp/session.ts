@@ -177,16 +177,17 @@ class Driver {
     }
     const { resume, cwd, model } = this.realised
     const mcpServers = Object.entries(this.realised.servers).map(([name, server]) => ({ name, ...server, env: [] }))
+    const servers = mcpServers.map((server) => server.name)
     if (resume === null) {
       this.session = sessionReply.parse(await this.rpc.request('session/new', { cwd, mcpServers })).sessionId
-      this.reports.push(acpReport({ seti: 'started', sessionId: this.session, model, cwd }))
+      this.reports.push(acpReport({ seti: 'started', sessionId: this.session, model, cwd, servers }))
       return
     }
     this.loading = true
     await this.rpc.request('session/load', { sessionId: resume, cwd, mcpServers })
     this.loading = false
     this.session = resume
-    this.resumed = { seti: 'started', sessionId: resume, model, cwd }
+    this.resumed = { seti: 'started', sessionId: resume, model, cwd, servers }
   }
 
   private async pump(inputs: AsyncIterable<SessionInput>): Promise<void> {

@@ -1,11 +1,12 @@
 import type { SetiControlLevel, Task } from '@seti/shared'
 import { z } from 'zod'
 import { asAgent } from '../access.js'
+import { setiPlan } from '../context-plan.js'
 import { tasks } from '../db.js'
 import { describeIssues } from '../http.js'
 import type { HostTool } from '../runtimes/claude/tool-server.js'
 import { scrubValue } from '../scrub.js'
-import { toolsForAgent } from './levels.js'
+import { leanToolsForAgent, toolsForAgent } from './levels.js'
 import { noteProcessControl } from './process-control.js'
 import type { SetiTool } from './tool.js'
 import { leadsAtSelf, workerReach } from './workers.js'
@@ -70,8 +71,8 @@ export const sessionTools = (task: Pick<Task, 'seti_control' | 'delegated_by'>):
   toolsForAgent(task)
 
 /** The seti MCP server's tools of one agent's session; every call acts as that agent. */
-function setiMcpServer(task: Task): readonly HostTool[] {
-  return sessionTools(task).map((entry) => ({
+function setiMcpServer(task: Task, tools: readonly SetiTool[]): readonly HostTool[] {
+  return tools.map((entry) => ({
     name: entry.name,
     description: entry.description,
     input: entry.input,
@@ -80,11 +81,18 @@ function setiMcpServer(task: Task): readonly HostTool[] {
   }))
 }
 
-/** Every session gets the seti server; its tools depend on the agent's Seti control level. */
-export function sessionSetiServers(task: Task): Record<string, readonly HostTool[]> {
+/**
+ * Every session gets the seti server; its tools depend on the agent's Seti control level, and
+ * on a small model window they are the lean set Seti's share of it holds.
+ */
+export async function sessionSetiServers(task: Task): Promise<Record<string, readonly HostTool[]>> {
   noteProcessControl(task)
-  return { [SETI_SERVER]: setiMcpServer(task) }
+  const { leanTools } = await setiPlan(task)
+  return { [SETI_SERVER]: setiMcpServer(task, leanTools ? leanToolsForAgent(task) : sessionTools(task)) }
 }
+
+/** The agent's seti tools, and the lean set it keeps on a small model window. */
+export const setiToolSets = (task: Task) => ({ full: sessionTools(task), lean: leanToolsForAgent(task) })
 
 const ASK_AT_ONCE =
   'When a task needs access you lack (an MCP server, a host, an API key, a shared tool), call request_change ' +
@@ -124,4 +132,14 @@ export async function setiToolsContext(taskId: string): Promise<string | null> {
   }
   const context = task.seti_control === 'self' && !leadsAtSelf(task) ? WORKER_SELF : CONTEXT[task.seti_control]
   return context === null ? null : `${context} ${ASK_AT_ONCE} ${SHARED_TOOLS}`
+}
+
+/** What the agent's system prompt says of its seti tools when a small window holds only a few. */
+export async function leanToolsContext(taskId: string): Promise<string | null> {
+  const task = await tasks.get(taskId)
+  if (task === undefined || task.seti_control === 'off') {
+    return null
+  }
+  const names = leanToolsForAgent(task).map((entry) => entry.name)
+  return `Your model's context window is small, so Seti gives you only these seti tools: ${names.join(', ')}. ${ASK_AT_ONCE}`
 }

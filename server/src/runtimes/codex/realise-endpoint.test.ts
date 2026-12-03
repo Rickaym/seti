@@ -39,10 +39,21 @@ describe('a Codex session on a custom endpoint', () => {
         'model_providers.seti-openai.wire_api="responses"',
         'model_context_window=64000',
         'model_auto_compact_token_limit=51200',
-        'tool_output_token_limit=4000',
+        'tool_output_token_limit=2000',
       ]),
     )
     expect(realised.images).toBe(false)
+  })
+
+  it("compacts at the rule's share of the endpoint's window, never at the rule's own window", () => {
+    const rule = { auto: true, window_k: 200, threshold_pct: 70, instructions: null }
+    const env = { sandboxed: true, env: { SETI_MODEL_KEY: 'seti-placeholder' }, spawn }
+    const limits = (compaction: typeof rule) =>
+      settingsOf(realiseCodex({ ...spec, compaction }, env, answering).args).filter((each) =>
+        each.startsWith('model_auto_compact_token_limit='),
+      )
+    expect(limits(rule)).toEqual(['model_auto_compact_token_limit=44800'])
+    expect(limits({ ...rule, threshold_pct: 95 })).toEqual(['model_auto_compact_token_limit=51200'])
   })
 
   it('names the missing key as the endpoint, not OpenAI', () => {

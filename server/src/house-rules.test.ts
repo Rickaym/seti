@@ -2,11 +2,11 @@ import os from 'node:os'
 import type { HookCallback } from '@anthropic-ai/claude-agent-sdk'
 import { describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
+import { systemAppend } from './context-plan.js'
 import { tasks } from './db.js'
 import { houseRulesContext, subagentRules } from './house-rules.js'
 import { guardCommand, type GuardScope } from './permission-guard.js'
 import { sandboxPrompt } from './sandbox-prompt.js'
-import { systemAppend } from './session-options.js'
 import { sessionOptions } from './session-spec.js'
 
 createApp()

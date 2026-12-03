@@ -172,14 +172,20 @@ export async function eaPackPrompt(): Promise<EaPackPrompt> {
   }
 }
 
-/** The linked packs, fresh on every turn: the Seti guide, then the role, then reference packs. */
-export async function contextPackPrompt(taskId: string): Promise<string | null> {
+/** The linked packs, the Seti guide first unless left out, then the role, then reference packs. */
+async function packPrompt(taskId: string, guide: boolean): Promise<string | null> {
   const packs = await Promise.all((await packsOfTask(taskId)).map(async (pack) => packForTask(pack, taskId)))
   const references = packs.filter((pack) => pack.kind === 'reference')
   const text = [
-    ...references.filter((pack) => pack.builtin).map((pack) => pack.body.trim()),
+    ...(guide ? references.filter((pack) => pack.builtin).map((pack) => pack.body.trim()) : []),
     ...packs.filter((pack) => pack.kind === 'role').map(roleSection),
     ...referenceSections(references.filter((pack) => !pack.builtin)),
   ].join('\n\n')
   return text === '' ? null : text
 }
+
+/** The linked packs, fresh on every turn: the Seti guide, then the role, then reference packs. */
+export const contextPackPrompt = async (taskId: string) => packPrompt(taskId, true)
+
+/** The user's own linked packs without the Seti guide, for a small model window. */
+export const userPackPrompt = async (taskId: string) => packPrompt(taskId, false)

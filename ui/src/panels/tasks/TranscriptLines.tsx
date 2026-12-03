@@ -1,6 +1,6 @@
 import { compactedWithin, eventsOf, modelLabel, rowEvents, type EventOf, type WireRow } from '@seti/shared'
 import { FoldVertical, Play, Terminal } from 'lucide-react'
-import type { ComponentType, ReactNode } from 'react'
+import { useContext, type ComponentType, type ReactNode } from 'react'
 import { CopyIconButton } from '@/components/CopyButton'
 import { compactFailure } from '@/lib/compacting'
 import type { RefusalChange } from '@/lib/model-fallback'
@@ -10,6 +10,7 @@ import { elapsedLabel } from '@/lib/time'
 import { localCommandOutput } from '@/lib/transcript'
 import { cn } from '@/lib/utils'
 import { ModelFallbackNotice } from '@/panels/tasks/ModelFallbackNotice'
+import { SessionServersContext } from '@/panels/tasks/session-servers'
 
 export function Line({
   icon: Icon,
@@ -44,7 +45,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Everything the session start reported, for the expanded init line. */
-function SessionFacts({ start }: { start: EventOf<'session.started'> }) {
+function SessionFacts({ start, servers }: { start: EventOf<'session.started'>; servers: SessionServers }) {
   const errors = start.pluginErrors ?? []
   const plugins = start.plugins ?? []
   return (
@@ -58,9 +59,9 @@ function SessionFacts({ start }: { start: EventOf<'session.started'> }) {
         <span className="font-mono">{start.cwd}</span>
       </Fact>
       <Fact label="MCP">
-        {start.servers.length === 0
+        {servers.length === 0
           ? NONE
-          : start.servers.map((server) => (
+          : servers.map((server) => (
               <span key={server.name} className="block">
                 {server.name}{' '}
                 <span className={cn(server.status === 'failed' && 'text-destructive')}>({server.status})</span>
@@ -92,13 +93,17 @@ function SessionFacts({ start }: { start: EventOf<'session.started'> }) {
   )
 }
 
-function InitLine({ start }: { start: EventOf<'session.started'> }) {
+type SessionServers = EventOf<'session.started'>['servers']
+
+/** A session start, with the MCP servers a runtime reported after it as they now stand. */
+function InitLine({ start, rowId }: { start: EventOf<'session.started'>; rowId: number }) {
+  const servers = useContext(SessionServersContext).get(rowId) ?? start.servers
   const failed = start.pluginErrors?.length ?? 0
   const facts = [
     modelLabel(start.model),
     start.mode === null ? '' : permissionLabel(start.mode),
     lastSegment(start.cwd ?? ''),
-    `${String(start.servers.length)} MCP`,
+    `${String(servers.length)} MCP`,
     start.plugins === undefined ? '' : plural(start.plugins.length, 'plugin'),
   ]
     .filter((fact) => fact !== '')
@@ -116,7 +121,7 @@ function InitLine({ start }: { start: EventOf<'session.started'> }) {
           {facts}
         </span>
       </summary>
-      <SessionFacts start={start} />
+      <SessionFacts start={start} servers={servers} />
     </details>
   )
 }
@@ -194,7 +199,7 @@ export function RuntimeLine({
   const events = rowEvents(row)
   const [start] = eventsOf(events, 'session.started')
   if (start !== undefined) {
-    return <InitLine start={start} />
+    return <InitLine start={start} rowId={row.id} />
   }
   const [end] = eventsOf(events, 'turn.ended')
   if (end !== undefined) {

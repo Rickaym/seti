@@ -22,6 +22,7 @@ import {
   type AccessGuardOptions,
 } from './access.js'
 import { onAccessChanged } from './agent-access.js'
+import { registerAgentContext } from './agent-context.js'
 import { cancelWaitsOnArchive, deliverAgentWaits } from './agent-waits.js'
 import { remindWhenAsking } from './asking-reminder.js'
 import { briefOnReturn } from './attention-brief.js'
@@ -29,8 +30,6 @@ import { inBackground } from './background.js'
 import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
 import { EA_URL, PERMISSION_MODE, PUBLIC_ACCESS, UI_DIST } from './config.js'
-import { connectionContext } from './connection-egress.js'
-import { cpuPrompt } from './cpu-cap.js'
 import { continuedPreface } from './crew/continue-on.js'
 import { deviceRefused } from './device-scopes.js'
 import { assetLinks } from './devices.js'
@@ -40,19 +39,14 @@ import { watchDroppedPrompts } from './dropped-prompt.js'
 import { watchBlocked, watchTurnEnd } from './ea-turn-watch.js'
 import { jsonEtag } from './etag.js'
 import { githubTokenMode } from './github-token.js'
-import { houseRulesContext } from './house-rules.js'
 import { fail, HttpError, ok } from './http.js'
 import { inputPreface } from './input-preface.js'
 import { wakeAfterTurn, wakeWhenUnblocked } from './inputs.js'
-import { knowledgeContext } from './knowledge-index.js'
 import { defaultLocalAuth } from './local-auth.js'
-import { mcpOffContext } from './mcp-off-context.js'
 import { forgetGoneServersLater } from './mcp-presence.js'
-import { memoryPrompt } from './memory-cap.js'
 import { recordMemoryEvents } from './memory-notes.js'
 import { connectModLogic } from './mods/logic/service.js'
 import { modLogicHost } from './mods/logic-host.js'
-import { modContextPrompt } from './mods/ops/context.js'
 import { logicOps } from './mods/ops/table.js'
 import { startModTaskEvents } from './mods/task-events.js'
 import { notifyStatusEvent, notifyTurnEnd } from './notifications.js'
@@ -61,7 +55,6 @@ import { watchPermissionTimeouts } from './permission-timeout.js'
 import { prDiscovery } from './pr-discovery.js'
 import { stoppedPreface } from './process-stop.js'
 import { knownPublicHosts, surfaceHost } from './public-addresses.js'
-import { questionsContext } from './questions.js'
 import { noteTurnFinished } from './restart-resume.js'
 import { settleLeftoversOnTurnStart } from './restart-waits.js'
 import { accessRoutes } from './routes/access.js'
@@ -133,18 +126,15 @@ import { usageRoutes } from './routes/usage.js'
 import { userRoutes } from './routes/user.js'
 import { widgetRoutes } from './routes/widget.js'
 import { workspaceRoutes } from './routes/workspaces.js'
-import { onTurnEnd, registerContextProvider, registerSessionMcpServers, registerTurnPreface } from './runner.js'
+import { onTurnEnd, registerSessionMcpServers, registerTurnPreface } from './runner.js'
 import { probeDirsFor, probePluginsFor, sandboxedProbeLaunch } from './runtimes/claude/probe-launch.js'
 import { setProbeDirs, setProbePlugins } from './runtimes/claude/probe-plugins.js'
-import { sandboxPrompt } from './sandbox-prompt.js'
 import { securityHeaders } from './security-headers.js'
 import { logServerErrors } from './server-errors.js'
 import { onSessionOpen } from './session-hooks.js'
 import { restartPreface } from './session-restart.js'
-import { importedContext } from './sessions.js'
 import { setiControlPreface } from './seti-control-note.js'
-import { contextPackPrompt, workspaceContext } from './seti-guide.js'
-import { sessionSetiServers, setiToolsContext } from './seti-tools/server.js'
+import { sessionSetiServers } from './seti-tools/server.js'
 import { noteSetting } from './setting-notes.js'
 import { shellPreface } from './shell-context.js'
 import { restartQuietOnAnswer } from './stall-watch.js'
@@ -154,7 +144,6 @@ import { sandboxPolicy } from './store/sandbox.js'
 import { subdomainProxy } from './subdomain-proxy.js'
 import { clearStallsOnTurnStart } from './task-blocked.js'
 import { onAnyTaskEvent } from './task-events.js'
-import { taskFolderContext } from './task-location.js'
 import { startToolsReach } from './tools-reach.js'
 import { createUiShell, shellFallback } from './ui-shell.js'
 import { openWorkspace, startWorkspaceSync, workspaceTurnEnded } from './workspace/engine.js'
@@ -363,24 +352,11 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/notifications', notificationRoutes)
   app.route('/api/attention', attentionRoutes)
   app.route('/api/permissions', permissionRoutes)
-  registerContextProvider(workspaceContext)
-  registerContextProvider(contextPackPrompt)
-  registerContextProvider(taskFolderContext)
-  registerContextProvider(importedContext)
+  registerAgentContext()
   setProbePlugins(probePluginsFor)
   setProbeDirs(probeDirsFor)
   setProbeLauncher(sandboxedProbeLaunch)
   setAfterProbe(forgetGoneServersLater)
-  registerContextProvider(sandboxPrompt)
-  registerContextProvider(connectionContext)
-  registerContextProvider(memoryPrompt)
-  registerContextProvider(cpuPrompt)
-  registerContextProvider(setiToolsContext)
-  registerContextProvider(mcpOffContext)
-  registerContextProvider(knowledgeContext)
-  registerContextProvider(houseRulesContext)
-  registerContextProvider(questionsContext)
-  registerContextProvider(modContextPrompt)
   connectModLogic({ ops: logicOps(installedMods.manifest), host: modLogicHost })
   startModTaskEvents()
   registerSessionMcpServers(sessionSetiServers)

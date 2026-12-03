@@ -1,7 +1,8 @@
 import type { Options } from '@anthropic-ai/claude-agent-sdk'
 import type { Task } from '@seti/shared'
+import { systemAppend } from '../../context-plan.js'
 import { taskLauncher } from '../../launch-plan.js'
-import { permissionSettings, systemAppend, workingDirs } from '../../session-options.js'
+import { permissionSettings, workingDirs } from '../../session-options.js'
 import { claudeLaunch, ownMemory } from './realise.js'
 
 /** Tools that only read, which a side chat the user or the EA starts may use. */

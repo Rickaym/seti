@@ -4,7 +4,7 @@ import { openList } from './support/select.js'
 
 test.use({ allowedHttpStatuses: [409], failureToasts: true })
 
-const START_HINT = 'Your own endpoint: not proven by Seti.'
+const START_HINT = 'Not proven by Seti; MCP servers start off.'
 
 test('the user adds a custom endpoint, picks its model after the proven ones, and removes it', async ({
   page,
