@@ -33,8 +33,8 @@ export const CUSTOM_HINT = 'Your own endpoint. Seti has not proven this model, s
 /** What a start on such a model says under the box, short enough for a phone. */
 export const CUSTOM_START_HINT = 'Your own endpoint: not proven by Seti.'
 
-/** What a start on such a model with a small window says: its MCP servers start off. */
-export const SMALL_WINDOW_HINT = 'Your own endpoint, small window: MCP servers start off.'
+/** What a start on such a model with a small window says, short enough for a phone. */
+export const SMALL_WINDOW_HINT = 'Not proven by Seti; MCP servers start off.'
 
 /** One option of the model selector, grouped under its runtime. */
 export interface ModelOption {

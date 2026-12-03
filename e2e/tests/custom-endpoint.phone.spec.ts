@@ -33,7 +33,7 @@ test('a phone adds a custom endpoint and starts an agent on it', async ({ page, 
     const option = page.getByRole('listbox').getByRole('option', { name: /^onprem/ })
     await expectTouchTarget(option, 'onprem option')
     await option.tap()
-    await expect(main.getByText('Your own endpoint: not proven by Seti.')).toBeVisible()
+    await expect(main.getByText('Not proven by Seti; MCP servers start off.')).toBeVisible()
     await expectFitsPhone(page, 'the start page on a custom endpoint')
     const sent = await catchStart(page)
     await main.getByLabel('Message').fill('Summarise the notes')

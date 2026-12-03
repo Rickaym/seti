@@ -75,7 +75,7 @@ export const largestFirst = (parts: readonly ContextPart[]): ContextPart[] =>
  * A plain line when the user's own parts alone leave no room under the compaction limit:
  * which part is largest, how much of the window it takes, and what to do.
  */
-export function roomNote(window: number, parts: readonly ContextPart[]): string | null {
+export function roomNote(window: number, parts: readonly ContextPart[], short = false): string | null {
   const others = parts.filter((part) => part.owner !== 'user').reduce((sum, part) => sum + part.tokens, 0)
   const own = largestFirst(parts.filter((part) => part.owner === 'user'))
   const used = own.reduce((sum, part) => sum + part.tokens, 0)
@@ -83,6 +83,9 @@ export function roomNote(window: number, parts: readonly ContextPart[]): string 
   const top = own[0]
   if (top === undefined || used <= room) {
     return null
+  }
+  if (short) {
+    return `${top.label} use about ${tokensText(top.tokens)} of this model's ${tokensText(window)}.`
   }
   return (
     `${top.label} use about ${tokensText(top.tokens)} of this model's ${tokensText(window)}, ` +

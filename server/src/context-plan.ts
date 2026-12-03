@@ -110,9 +110,13 @@ export async function contextBudget(task: Task): Promise<ContextBudget> {
 /** The line a new agent on the endpoint's model shows when the user's instructions leave no room. */
 export function startNote(contextK: number): string | null {
   const window = windowTokens(contextK)
-  return roomNote(window, [
-    { owner: 'runtime', label: "The runtime's own", tokens: CODEX_OWN_TOKENS },
-    { owner: 'seti', label: "Seti's part", tokens: Math.floor(window * SETI_SHARE) },
-    instructionPart(null),
-  ])
+  return roomNote(
+    window,
+    [
+      { owner: 'runtime', label: "The runtime's own", tokens: CODEX_OWN_TOKENS },
+      { owner: 'seti', label: "Seti's part", tokens: Math.floor(window * SETI_SHARE) },
+      instructionPart(null),
+    ],
+    true,
+  )
 }

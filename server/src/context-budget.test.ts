@@ -57,6 +57,11 @@ describe('the room left for the user', () => {
     )
   })
 
+  it('says it in one short line for the start box', () => {
+    const parts = [{ owner: 'user' as const, label: 'Your instructions', tokens: 55_000 }]
+    expect(roomNote(WINDOW, parts, true)).toBe("Your instructions use about 55k of this model's 64k.")
+  })
+
   it('says nothing while the user parts fit under the compaction limit', () => {
     expect(roomNote(WINDOW, [{ owner: 'user', label: 'Your instructions', tokens: 2000 }])).toBeNull()
   })
