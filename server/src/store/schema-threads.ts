@@ -75,3 +75,6 @@ CREATE TABLE task_follow_lifetime (
   lifetime TEXT NOT NULL
 );
 `
+
+/** Follows an agent starts by writing last a day; each follow's own lifetime is set on the follow. */
+export const DROP_FOLLOW_DEFAULTS = `DROP TABLE task_follow_lifetime;`

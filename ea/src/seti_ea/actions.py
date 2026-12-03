@@ -347,7 +347,7 @@ ACTION_SPECS: list[ToolSpec] = [
         "link_pr",
         "Link a pull request to an agent, or to one of its subagents, so its CI, reviews and comments "
         "reach the agent as updates. Or, with thread, have it follow a chat or thread, or with lifetime "
-        "set how long follows last; those need the user's yes.",
+        "set how long it follows that one; those need the user's yes.",
         {
             "task": TASK_REF,
             "pr": PR_REF,
@@ -1217,11 +1217,11 @@ class AgentActions:
         thread = str(args.get("thread") or "").strip()
         body = {"lifetime": lifetime}
         if not thread:
-            path, effect = (
-                f"{base}/lifetime",
-                f"Each thread or chat {title} writes in stays followed {words}.",
+            raise ToolError(
+                "Name the thread: a followed thread's id from get_task, or a link or id to follow.",
+                "No thread named",
             )
-        elif thread.isdigit():
+        if thread.isdigit():
             path, effect = f"{base}/{thread}/lifetime", f"{title} follows that thread or chat {words}."
         else:
             path = base

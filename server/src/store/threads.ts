@@ -64,10 +64,9 @@ export const threadFollows = {
         VALUES (${sent.service}, ${sent.container}, ${sent.message}, ${taskId}, ${at}) ON CONFLICT DO NOTHING`
     }
     const [row] = await sql<FollowedThread[]>`INSERT INTO thread_follow
-        (task_id, service, space, container, thread, since, url, last_sent_at, last_activity_at, created_at, lifetime)
+        (task_id, service, space, container, thread, since, url, last_sent_at, last_activity_at, created_at)
       VALUES (${taskId}, ${sent.service}, ${sent.space}, ${sent.container}, ${sent.thread}, ${sent.message ?? at},
-        ${sent.url}, ${at}, ${at}, ${at},
-        COALESCE((SELECT lifetime FROM task_follow_lifetime WHERE task_id = ${taskId}), 'day'))
+        ${sent.url}, ${at}, ${at}, ${at})
       ON CONFLICT (task_id, service, container, thread) DO UPDATE SET
         space = CASE WHEN thread_follow.space = '' THEN excluded.space ELSE thread_follow.space END,
         url = COALESCE(thread_follow.url, excluded.url),
@@ -116,19 +115,6 @@ export const threadFollows = {
     const [row] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM thread_follow
       WHERE task_id = ${taskId} AND stopped_at IS NULL AND lifetime = 'kept' AND id <> ${except}`
     return row?.n ?? 0
-  },
-
-  /** The lifetime the agent's own follows start with. */
-  defaultLifetime: async (taskId: string): Promise<FollowLifetime> => {
-    const [row] = await sql<
-      { lifetime: FollowLifetime }[]
-    >`SELECT COALESCE((SELECT lifetime FROM task_follow_lifetime WHERE task_id = ${taskId}), 'day') AS lifetime`
-    return row?.lifetime ?? 'day'
-  },
-
-  setDefaultLifetime: async (taskId: string, lifetime: FollowLifetime): Promise<void> => {
-    await sql`INSERT INTO task_follow_lifetime (task_id, lifetime) VALUES (${taskId}, ${lifetime})
-      ON CONFLICT (task_id) DO UPDATE SET lifetime = excluded.lifetime`
   },
 
   /** Slack threads live agents follow, and the webhooks that read replies (THR-8, THR-10). */

@@ -45,7 +45,7 @@ import { ok, valid, validJson } from '../http.js'
 import { slackNames } from '../store/slack-names.js'
 import { threadFollows } from '../store/threads.js'
 import { MAIL_SWITCH, mailReplies, setMailReplies, setWebhookThreads, THREAD_SWITCHES } from '../threads/actions.js'
-import { addFollow, followDefault, listFollows, setFollowDefault, setFollowLifetime } from '../threads/keep.js'
+import { addFollow, listFollows, setFollowLifetime } from '../threads/keep.js'
 import { stopFollowing } from '../threads/stop.js'
 import { pollerRoutes } from './pollers.js'
 import { reminderRoutes } from './reminders.js'
@@ -148,10 +148,6 @@ export const taskChannelRoutes = new Hono()
   .get('/:id/threads', async (c) => ok(c, await listFollows(c.req.param('id'))))
   .post('/:id/threads', validJson(followAddInput), async (c) =>
     ok(c, await addFollow(c.req.param('id'), c.req.valid('json'))),
-  )
-  .get('/:id/threads/lifetime', async (c) => ok(c, await followDefault(c.req.param('id'))))
-  .put('/:id/threads/lifetime', validJson(followLifetimeInput), async (c) =>
-    ok(c, await setFollowDefault(c.req.param('id'), c.req.valid('json').lifetime)),
   )
   .put('/:id/threads/:follow/lifetime', valid('param', threadParam), validJson(followLifetimeInput), async (c) => {
     const { id, follow } = c.req.valid('param')

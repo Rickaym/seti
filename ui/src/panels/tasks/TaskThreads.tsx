@@ -1,5 +1,5 @@
-import type { FollowDefault, FollowLifetime, ListedThread, ThreadReach } from '@seti/shared'
-import { ExternalLink, Hourglass, MessageSquareReply, Timer, X } from 'lucide-react'
+import type { FollowLifetime, ListedThread, ThreadReach } from '@seti/shared'
+import { ExternalLink, Hourglass, MessageSquareReply, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
@@ -9,7 +9,7 @@ import { useNow } from '@/hooks/useNow'
 import { useThreadReach } from '@/hooks/useThreadReach'
 import { toast } from '@/lib/toast'
 import { AddFollow } from '@/panels/tasks/AddFollow'
-import { LifetimeChoice, RowLifetime } from '@/panels/tasks/FollowLifetime'
+import { RowLifetime } from '@/panels/tasks/FollowLifetime'
 
 const WHATSAPP_PERSON = /^(\d+)@/
 
@@ -137,45 +137,6 @@ function ThreadRow({
   )
 }
 
-/** How long the threads and chats the agent writes in stay followed, for new follows. */
-function OwnFollows({ taskId }: { taskId: string }) {
-  const [lifetime, setLifetime] = useState<FollowLifetime | null>(null)
-  useEffect(() => {
-    let current = true
-    apiGet<FollowDefault>(`/tasks/${taskId}/threads/lifetime`)
-      .then((found) => {
-        if (current) {
-          setLifetime(found.lifetime)
-        }
-      })
-      .catch((e: unknown) => toast.error(errorText(e)))
-    return () => {
-      current = false
-    }
-  }, [taskId])
-  if (lifetime === null) {
-    return null
-  }
-  const change = async (next: FollowLifetime) => {
-    try {
-      setLifetime((await apiPut<FollowDefault>(`/tasks/${taskId}/threads/lifetime`, { lifetime: next })).lifetime)
-    } catch (e) {
-      toast.error(errorText(e))
-    }
-  }
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Hint text="How long a thread or chat this agent writes in stays followed; ones it follows now keep theirs">
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Timer className="size-3.5" aria-hidden />
-          Own follows
-        </span>
-      </Hint>
-      <LifetimeChoice value={lifetime} label="Own follows last" onChange={(next) => void change(next)} />
-    </div>
-  )
-}
-
 /** The chats and threads outside Seti the agent follows, each with its lifetime and Stop. */
 export function TaskThreads({ taskId }: { taskId: string }) {
   const [threads, setThreads] = useState<ListedThread[] | null>(null)
@@ -223,7 +184,6 @@ export function TaskThreads({ taskId }: { taskId: string }) {
   const noWebhook = reach?.reading === 0 && live.some((thread) => thread.service === 'slack')
   return (
     <div className="grid gap-2">
-      <OwnFollows taskId={taskId} />
       {live.length === 0 ? (
         <span className="text-muted-foreground">None</span>
       ) : (

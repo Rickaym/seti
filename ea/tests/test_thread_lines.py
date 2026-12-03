@@ -68,17 +68,14 @@ async def test_unlink_pr_stops_following_a_thread_after_a_yes(tools: EaTools, fa
     assert fake_seti.writes() == [("POST", f"/api/tasks/{TASK_LOGOUT}/threads/2/stop", {}, {})]
 
 
-async def test_get_task_marks_kept_follows_and_the_agents_default(
-    tools: EaTools, fake_seti: FakeSeti
-) -> None:
+async def test_get_task_marks_kept_follows(tools: EaTools, fake_seti: FakeSeti) -> None:
     fake_seti.task_threads[TASK_LOGOUT] = [
         followed(1, lifetime="kept", every=True, waiting="Waits for Replies on a Slack webhook")
     ]
-    fake_seti.follow_defaults[TASK_LOGOUT] = "week"
     text = (await tools.call("get_task", {"task": "logout"})).text
     assert "(id 1, kept, every message): 0 replies" in text
     assert "Waits for Replies on a Slack webhook." in text
-    assert "Threads it writes in stay followed until a week after its last message, 30 days at most." in text
+    assert "stay followed" not in text
 
 
 async def test_link_pr_keeps_an_agent_on_a_channel_after_a_yes(tools: EaTools, fake_seti: FakeSeti) -> None:
@@ -93,12 +90,13 @@ async def test_link_pr_keeps_an_agent_on_a_channel_after_a_yes(tools: EaTools, f
     ]
 
 
-async def test_link_pr_changes_a_follow_and_the_default_lifetime(tools: EaTools, fake_seti: FakeSeti) -> None:
-    for args, path in [
-        ({"thread": "2", "lifetime": "week"}, f"/api/tasks/{TASK_LOGOUT}/threads/2/lifetime"),
-        ({"lifetime": "week"}, f"/api/tasks/{TASK_LOGOUT}/threads/lifetime"),
-    ]:
-        await tools.call("link_pr", {"task": "logout", **args})
-        tools.user_turn("yes")
-        await tools.call("link_pr", {"task": "logout", **args, "confirmed": True})
-        assert fake_seti.writes()[-1] == ("PUT", path, {}, {"lifetime": "week"})
+async def test_link_pr_changes_one_follow_and_needs_a_thread(tools: EaTools, fake_seti: FakeSeti) -> None:
+    args = {"task": "logout", "thread": "2", "lifetime": "week"}
+    await tools.call("link_pr", args)
+    tools.user_turn("yes")
+    await tools.call("link_pr", {**args, "confirmed": True})
+    path = f"/api/tasks/{TASK_LOGOUT}/threads/2/lifetime"
+    assert fake_seti.writes()[-1] == ("PUT", path, {}, {"lifetime": "week"})
+    refused = await tools.call("link_pr", {"task": "logout", "lifetime": "week", "confirmed": True})
+    assert refused.text.startswith("Name the thread")
+    assert fake_seti.writes()[-1][1] == path
