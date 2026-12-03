@@ -130,11 +130,24 @@ function entryRow(entry: EaHistoryEntry): WireRow | null {
   }
 }
 
-function rowOf(entry: EaHistoryEntry): WireRow | null {
+/** Rows by the entry they show, so an entry a reload kept keeps its row and skips a render. */
+const rowsShown = new WeakMap<EaHistoryEntry, WireRow | null>()
+
+function newRow(entry: EaHistoryEntry): WireRow | null {
   if (entry.kind === 'summary') {
     return null
   }
   return entry.kind === 'inbox' ? noticeRow(entry) : entryRow(entry)
+}
+
+function rowOf(entry: EaHistoryEntry): WireRow | null {
+  const shown = rowsShown.get(entry)
+  if (shown !== undefined) {
+    return shown
+  }
+  const row = newRow(entry)
+  rowsShown.set(entry, row)
+  return row
 }
 
 /** Where each summary goes: before the first entry after the ones it stands in for. */

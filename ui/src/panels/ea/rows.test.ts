@@ -210,3 +210,14 @@ describe('reply stream', () => {
     ])
   })
 })
+
+describe('chatView rows', () => {
+  it('keeps the row of an entry it showed before, so a reload re-renders only what changed', () => {
+    const first = chatView(CONVERSATION).rows
+    const again = chatView([...CONVERSATION.slice(4), entry(9, { role: 'user', content: 'And now?' }, 'chat')]).rows
+    expect(again.slice(0, -1)).toEqual(first.slice(-again.length + 1))
+    again.slice(0, -1).forEach((row, index) => {
+      expect(row).toBe(first[first.length - again.length + 1 + index])
+    })
+  })
+})
