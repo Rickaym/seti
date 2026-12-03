@@ -70,6 +70,7 @@ async function newTask(extra: Partial<Pick<Task, 'seti_control' | 'workspace_id'
     cwd: '/tmp',
     worktree: false,
     pr_urls: [],
+    workers: true,
     ...extra,
   })
   const task = await tasks.get(id)

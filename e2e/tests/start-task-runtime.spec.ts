@@ -23,7 +23,7 @@ test('an agent at Seti control Full starts a worker on Gemini by naming a Gemini
     await expect.poll(async () => geminiState(request)).toBe('ready')
 
     const started = await request.post('/api/tasks', {
-      data: { title: unique('Lead'), prompt: 'Say hello', sandbox: false, seti_control: 'full' },
+      data: { title: unique('Lead'), prompt: 'Say hello', sandbox: false, seti_control: 'full', workers: true },
     })
     expect(started.ok(), 'POST /api/tasks').toBe(true)
     const lead = ((await started.json()) as Envelope<Task>).data

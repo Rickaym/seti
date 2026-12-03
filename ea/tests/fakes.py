@@ -1254,6 +1254,7 @@ class FakeSeti:
             "items": self.access_items(task_id),
             "profile": {"id": "default", "name": "Default"},
             "seti_control": task.get("seti_control", "self"),
+            "workers": task.get("workers", False),
             "aws": self.aws_outcomes.get(task_id, {"state": "no_role", "profile": "Default"}),
         }
 

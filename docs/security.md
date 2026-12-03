@@ -411,10 +411,13 @@ agent's Seti control level and Seti's refusals of security settings, credentials
 still hold behind that decision. Shared tools are scripts that run inside the agent's sandbox, like
 its commands, and never reach Seti.
 
-## Agents at Seti control Self start workers
+## Agents start workers only with Workers on
 
-An agent at Self, the default, can start other agents on any runtime and model Seti offers, and
-wait for, read, message, stop, restart and archive the ones it started. Its Seti tools act on no
+Workers is a switch in each agent's access, off for every agent until you turn it on. With it on,
+an agent at Self or Full can start other agents on any runtime and model Seti offers, and at Self
+wait for, read, message, stop, restart and archive the ones it started. With it off the agent uses
+only its runtime's own subagents, Seti refuses its starts, and the workers it already started keep
+running and stay in its reach. Only you, or the EA after your yes, turn it on; no agent can. Its Seti tools act on no
 other agent: it cannot delete an agent or change anything every agent shares. With
 `post_team_chat` a lead messages only its own workers and a worker only the agent that started it;
 both can still post to any agent through the group chat, as every agent can (Agents can message
@@ -425,7 +428,7 @@ workspace, and cannot start agents itself, whatever level you later give it. A l
 six workers unarchived, starts at most eight an hour and four at a time, and the agents it starts
 in a day stop at the delegate budget; workers count toward the host's memory and CPU caps like any
 agent. The worst a lead can cause is that spend and that load, on work it chose. An agent at Off
-starts no workers.
+starts no workers, whatever its switch says.
 
 ## Agents can message each other
 

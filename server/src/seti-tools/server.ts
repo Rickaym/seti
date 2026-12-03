@@ -2,14 +2,15 @@ import type { SetiControlLevel, Task } from '@seti/shared'
 import { z } from 'zod'
 import { asAgent } from '../access.js'
 import { setiPlan } from '../context-plan.js'
+import { STARTED_BY_AGENT, WORKERS_OFF } from '../crew/delegate-limits.js'
 import { tasks } from '../db.js'
 import { describeIssues } from '../http.js'
 import type { HostTool } from '../runtimes/claude/tool-server.js'
 import { scrubValue } from '../scrub.js'
-import { leanToolsForAgent, toolsForAgent } from './levels.js'
+import { leanToolsForAgent, STARTS_AGENTS, toolsForAgent } from './levels.js'
 import { noteProcessControl } from './process-control.js'
 import type { SetiTool } from './tool.js'
-import { leadsAtSelf, workerReach } from './workers.js'
+import { leadingOf, workerReach, type Leading } from './workers.js'
 
 /** The name agents see the server by; its tools reach them as mcp__seti__<tool>. */
 const SETI_SERVER = 'seti'
@@ -37,6 +38,14 @@ const REFUSALS: Record<SetiControlLevel, (name: string) => string> = {
   full: (name) => (name.startsWith('mod_') ? `The mod of ${name} is off now.` : `${name} is not a seti tool.`),
 }
 
+/** Why the caller lacks a tool: for one that starts agents, who started it or its Workers switch. */
+function refusalOf(caller: Task, name: string): string {
+  if (caller.seti_control === 'off' || !STARTS_AGENTS.has(name)) {
+    return REFUSALS[caller.seti_control](name)
+  }
+  return caller.delegated_by === null ? WORKERS_OFF : STARTED_BY_AGENT
+}
+
 /**
  * Runs one tool as the calling agent, as the agent's Seti control level at the time of the call
  * has it: a tool beyond that level is refused, and at Self the agent it acts on is the caller
@@ -53,9 +62,9 @@ export async function callSetiTool(
     if (caller === undefined) {
       throw new Error('This agent no longer exists in Seti.')
     }
-    const current = toolsForAgent(caller).find((candidate) => candidate.name === entry.name)
+    const current = toolsForAgent(caller, await leadingOf(caller)).find((candidate) => candidate.name === entry.name)
     if (current === undefined) {
-      throw new Error(REFUSALS[caller.seti_control](entry.name))
+      throw new Error(refusalOf(caller, entry.name))
     }
     const ctx = { caller, ...(signal === undefined ? {} : { signal }), ...(callId === undefined ? {} : { callId }) }
     const workers = await workerReach(caller, entry.name, args)
@@ -66,9 +75,9 @@ export async function callSetiTool(
   }
 }
 
-/** The seti tools a session gets at the agent's Seti control level. */
-export const sessionTools = (task: Pick<Task, 'seti_control' | 'delegated_by'>): readonly SetiTool[] =>
-  toolsForAgent(task)
+/** The seti tools a session gets at the agent's Seti control level and Workers switch. */
+export const sessionTools = async (task: Task): Promise<readonly SetiTool[]> =>
+  toolsForAgent(task, await leadingOf(task))
 
 /** The seti MCP server's tools of one agent's session; every call acts as that agent. */
 function setiMcpServer(task: Task, tools: readonly SetiTool[]): readonly HostTool[] {
@@ -88,11 +97,15 @@ function setiMcpServer(task: Task, tools: readonly SetiTool[]): readonly HostToo
 export async function sessionSetiServers(task: Task): Promise<Record<string, readonly HostTool[]>> {
   noteProcessControl(task)
   const { leanTools } = await setiPlan(task)
-  return { [SETI_SERVER]: setiMcpServer(task, leanTools ? leanToolsForAgent(task) : sessionTools(task)) }
+  const { full, lean } = await setiToolSets(task)
+  return { [SETI_SERVER]: setiMcpServer(task, leanTools ? lean : full) }
 }
 
 /** The agent's seti tools, and the lean set it keeps on a small model window. */
-export const setiToolSets = (task: Task) => ({ full: sessionTools(task), lean: leanToolsForAgent(task) })
+export async function setiToolSets(task: Task) {
+  const leading = await leadingOf(task)
+  return { full: toolsForAgent(task, leading), lean: leanToolsForAgent(task, leading) }
+}
 
 const ASK_AT_ONCE =
   'When a task needs access you lack (an MCP server, a host, an API key, a shared tool), call request_change ' +
@@ -108,12 +121,20 @@ const SELF_READS =
   'servers, plugins, the sandbox allowlist) and change only you (title, colour, repos, ' +
   'directories, PRs, packs, role, channel subscriptions), never shared settings.'
 
-const CONTEXT: Record<SetiControlLevel, string | null> = {
-  off: null,
-  self:
+const MANAGE_OWN =
+  'you manage only the workers you started (await_agent, post_team_chat, read, stop, restart, archive).'
+
+/** What Self adds by how the agent leads workers; an agent that starts none is not told of them. */
+const SELF_LEADING: Record<Leading, string> = {
+  starts:
     `${SELF_READS} You may start workers, on any runtime and model Seti offers, when a task splits into ` +
-    'parts that run well apart, and must not when it does not; you manage only the workers you started ' +
-    '(await_agent, post_team_chat, read, stop, restart, archive).',
+    `parts that run well apart, and must not when it does not; ${MANAGE_OWN}`,
+  keeps: `${SELF_READS} You cannot start agents; ${MANAGE_OWN}`,
+  none: SELF_READS,
+}
+
+const CONTEXT: Record<'off' | 'full', string | null> = {
+  off: null,
   full:
     'You have Seti control: the seti MCP tools act on Seti as the EA does (agents, transcripts, ' +
     'group chat, PRs, packs, channels, plugins, MCP servers, settings). Use them for ' +
@@ -124,13 +145,20 @@ const WORKER_SELF =
   `${SELF_READS} Another agent started you, so you cannot start agents; post_team_chat messages the agent ` +
   'that started you, and your questions still go to the user.'
 
+async function levelContext(task: Task): Promise<string | null> {
+  if (task.seti_control !== 'self') {
+    return CONTEXT[task.seti_control]
+  }
+  return task.delegated_by === null ? SELF_LEADING[await leadingOf(task)] : WORKER_SELF
+}
+
 /** What the agent's system prompt says its seti tools can do, by its Seti control level. */
 export async function setiToolsContext(taskId: string): Promise<string | null> {
   const task = await tasks.get(taskId)
   if (task === undefined) {
     return null
   }
-  const context = task.seti_control === 'self' && !leadsAtSelf(task) ? WORKER_SELF : CONTEXT[task.seti_control]
+  const context = await levelContext(task)
   return context === null ? null : `${context} ${ASK_AT_ONCE} ${SHARED_TOOLS}`
 }
 
@@ -140,6 +168,6 @@ export async function leanToolsContext(taskId: string): Promise<string | null> {
   if (task === undefined || task.seti_control === 'off') {
     return null
   }
-  const names = leanToolsForAgent(task).map((entry) => entry.name)
+  const names = (await setiToolSets(task)).lean.map((entry) => entry.name)
   return `Your model's context window is small, so Seti gives you only these seti tools: ${names.join(', ')}. ${ASK_AT_ONCE}`
 }

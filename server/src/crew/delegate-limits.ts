@@ -29,17 +29,29 @@ async function checkWorkerLimits(caller: Task): Promise<void> {
   }
 }
 
+/** The refusal of a start by an agent another agent started. */
+export const STARTED_BY_AGENT =
+  'Another agent started you, so you cannot start agents; do the work yourself or ask the user'
+
+/** The refusal of a start by an agent whose Workers switch is off. */
+export const WORKERS_OFF =
+  "Workers are off for you, so you cannot start Seti agents; use your runtime's own subagents, or ask the " +
+  'user to turn Workers on in your access'
+
 /**
  * Refuses an agent's start of another agent past the limits: none by an agent another agent
- * started, `running` running per caller and `install` in all, `budgetUsd` a day per caller, and
- * at Seti control Self the worker limits.
+ * started or whose Workers switch is off, `running` running per caller and `install` in all,
+ * `budgetUsd` a day per caller, and at Seti control Self the worker limits.
  */
 async function checkDelegateLimits(callerId: string): Promise<void> {
   const caller = await tasks.get(callerId)
   if (caller !== undefined && caller.delegated_by !== null) {
-    throw refuse('Another agent started you, so you cannot start agents; do the work yourself or ask the user')
+    throw refuse(STARTED_BY_AGENT)
   }
-  if (caller?.seti_control === 'self') {
+  if (caller?.workers !== true) {
+    throw new HttpError(403, WORKERS_OFF)
+  }
+  if (caller.seti_control === 'self') {
     await checkWorkerLimits(caller)
   }
   const { running, install, budgetUsd } = DELEGATE_LIMITS

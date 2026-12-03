@@ -163,6 +163,7 @@ export async function effectiveAccess(task: Task): Promise<TaskAccessView> {
     items,
     profile: { id: task.profile_id, name: (await profiles.get(task.profile_id))?.name ?? task.profile_id },
     seti_control: task.seti_control,
+    workers: task.workers,
     hosts: await taskHosts.list(task.id),
     aws: await taskAwsOutcome(task),
     github: await taskGitHubOutcome(task),

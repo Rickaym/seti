@@ -295,6 +295,7 @@ export const AUDIT_KINDS = [
   'system.connection_deleted',
   'system.connections_migrated',
   'system.seti_levels_migrated',
+  'system.workers_switch',
   'system.secret_imported',
   'system.local_signin',
   'system.signin',
