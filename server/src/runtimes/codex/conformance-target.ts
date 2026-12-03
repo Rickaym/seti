@@ -85,7 +85,7 @@ export const codexTarget = (bench: CodexBench): ConformanceTarget<CodexShapes, '
     parsesOutput: true,
   },
   gaps: CODEX_GAPS,
-  host: (neutral) => ({ decide: decideWith(neutral), hooks: null, toolServers: {} }),
+  host: (neutral) => ({ decide: decideWith(neutral), elicit: null, hooks: null, toolServers: {} }),
   rig: (script) => codexRig(bench, script),
   oneShotModel: bench.agentModel,
 })

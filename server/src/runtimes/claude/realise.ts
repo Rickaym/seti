@@ -137,6 +137,7 @@ export async function realise(
     title: spec.title,
     abortController,
     canUseTool: host.decide,
+    onElicitation: host.elicit,
     perTaskStopAffordance: true,
     settingSources: spec.folderSettings.local ? ['user', 'project', 'local'] : ['user', 'project'],
     ...sandbox,

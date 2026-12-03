@@ -21,7 +21,7 @@ import { bashGuard, guardRefuses, type GuardScope } from './permission-guard.js'
 import { ASK_TIMEOUT_S, asRecord, repeatHooks } from './repeat-hooks.js'
 import { folderConfigHook } from './runtimes/claude/config-hook.js'
 import { editNoteHooks } from './runtimes/claude/edit-note-hooks.js'
-import { elicitHooks } from './runtimes/claude/elicit-hooks.js'
+import { elicitAnswers } from './runtimes/claude/elicit-hooks.js'
 import { callIdOf } from './runtimes/claude/tool-server.js'
 import type { DefaultHost, DefaultShapes } from './runtimes/registry.js'
 import type { SandboxDirs } from './sandbox-own-dirs.js'
@@ -181,17 +181,13 @@ function sessionHooks(
     ...(repeat.PreToolUse ?? []),
   ]
   const instructions = async () => (await nodeLink.ask(taskId, 'hook.compact', {})).instructions
-  const elicit = elicitHooks(async (asked, signal) =>
-    nodeLink.ask(taskId, 'call.decide', { call: elicitationCall(asked) }, AbortSignal.any([signal, session])),
-  )
-  const own = {
+  return {
     ...repeat,
     PreToolUse,
     SubagentStart: [subagentRules()],
     PreCompact: [compactHook(instructions)],
     ...(sandboxed ? { ConfigChange: [folderConfigHook] } : {}),
   }
-  return withHooks(own, elicit)
 }
 
 type ListedServer = NodeAnswer<'tools.list'>['servers'][number]
@@ -240,12 +236,16 @@ export async function sessionHost(
   const edits = editNoteHooks()
   const dirs = shellDirs()
   const notes = { PostToolUse: edits.PostToolUse, PostToolUseFailure: edits.PostToolUseFailure }
+  const elicit = elicitAnswers(async (asked, signal) =>
+    nodeLink.ask(task.id, 'call.decide', { call: elicitationCall(asked) }, AbortSignal.any([signal, session])),
+  )
   const own = withHooks(sessionHooks(task, guardScope(task, sandboxed, sandboxDirs), session, decided), {
     PreToolUse: [dirs.matcher],
   })
   return {
     decide: shadow.observe(decideByAsking(task.id, session, { edits, dirs }, decided)),
-    hooks: withHooks(withHooks(own, notes), shadow.hooks),
+    elicit: elicit.onElicitation,
+    hooks: withHooks(withHooks(withHooks(own, elicit.hooks), notes), shadow.hooks),
     toolServers: Object.fromEntries(servers.map((server) => [server.name, hostedServer(task.id, server)])),
   }
 }

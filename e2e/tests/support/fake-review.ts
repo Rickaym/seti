@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { ELICIT_PROMPT, sendConfirmed } from './fake-elicit.js'
+import { ELICIT_PROMPT, sendConfirmed, type FakeElicit } from './fake-elicit.js'
 import { OUTSIDE_PUSH_PROMPT, pushElsewhere } from './fake-push.js'
 import { REPEAT_PROMPT, repeatBuild, type FakeHooks } from './fake-repeat.js'
 import type { StepActor } from './fake-steps.js'
@@ -46,7 +46,7 @@ async function sendReviewed(hooks: FakeHooks | undefined, tool: string, act: Ste
   act.assistant([{ type: 'text', text: reviewSent(text) }])
 }
 
-type HookTurn = (hooks: FakeHooks | undefined, act: StepActor) => Promise<void>
+type HookTurn = (hooks: FakeHooks | undefined, act: StepActor, onElicitation: FakeElicit | undefined) => Promise<void>
 
 /** The turn a prompt asks for that runs through Seti's hooks: a repeated build, a push or a send. */
 export function hookTurnOf(prompt: string): HookTurn | undefined {
