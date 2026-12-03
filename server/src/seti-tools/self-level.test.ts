@@ -61,7 +61,7 @@ describe('the Self level', () => {
     const lead = await newTask()
     const task = await newTask(undefined, lead.id)
     expect(task.seti_control).toBe('self')
-    const names = sessionTools(task).map((entry) => entry.name)
+    const names = (await sessionTools(task)).map((entry) => entry.name)
     expect(names).toEqual(
       expect.arrayContaining([...EVERY_AGENT.map((e) => e.name), ...Object.keys(ON_ONE_AGENT), ...READS_SETI]),
     )
@@ -77,7 +77,7 @@ describe('the Self level', () => {
   })
 
   it('takes no argument naming an agent in the tools that act on one, for a worker', () => {
-    const worker = toolsForAgent({ seti_control: 'self', delegated_by: randomUUID() })
+    const worker = toolsForAgent({ seti_control: 'self', delegated_by: randomUUID() }, 'none')
     const self = new Map(worker.map((entry) => [entry.name, entry]))
     for (const [name, key] of Object.entries(ON_ONE_AGENT)) {
       expect(fullTool(name).input, name).toHaveProperty(key)

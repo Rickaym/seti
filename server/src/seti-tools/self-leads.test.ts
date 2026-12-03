@@ -62,7 +62,7 @@ const IDLE_REFUSES = new Set(['stop_task', 'hand_over_updates'])
 const LEAD_ONLY = ['start_task', 'list_tasks', ...Object.keys(ON_OWN_WORKER), 'read_transcript']
 
 const workerTools = () =>
-  new Set(toolsForAgent({ seti_control: 'self', delegated_by: randomUUID() }).map((e) => e.name))
+  new Set(toolsForAgent({ seti_control: 'self', delegated_by: randomUUID() }, 'none').map((e) => e.name))
 
 describe('the Self level, with workers', () => {
   it('is one of three levels', () => {

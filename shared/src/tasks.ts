@@ -131,6 +131,8 @@ export const createTaskInput = z.object({
   profile_id: z.string().trim().min(1).max(64).default(DEFAULT_PROFILE_ID),
   /** How far the agent's seti MCP tools reach; a security setting. */
   seti_control: setiControlLevel.default(DEFAULT_SETI_CONTROL),
+  /** May start its own Seti agents at Seti control Self or Full; off unless the user turns it on. */
+  workers: z.boolean().default(false),
   /** Left out, the agent joins the first workspace. */
   workspace_id: workspaceId.optional(),
   /** The runtime the agent runs on, Codex only while the user turned it on, and its model. */
@@ -154,6 +156,8 @@ export const updateTaskInput = z.object({
   pinned: z.boolean().optional(),
   profile_id: z.string().trim().min(1).max(64).optional(),
   seti_control: setiControlLevel.optional(),
+  /** Lets the agent start its own Seti agents; only the user, or the EA on the user's word. */
+  workers: z.boolean().optional(),
   /** A preset name or a hex; null clears it. */
   color: agentColorInput.nullable().optional(),
   /** Moves the agent to this workspace; archived agents can move too. */
@@ -294,6 +298,8 @@ export interface Task {
   profile_id: string
   /** How far the agent's seti MCP tools reach: nothing, the agent itself, or Seti as the EA. */
   seti_control: SetiControlLevel
+  /** It may start its own Seti agents (workers) at Seti control Self or Full; off by default. */
+  workers: boolean
   /** Until when the agent runs every tool without asking; null while Bypass is off. */
   bypass_until: string | null
   /** Linked pull requests, oldest link first. */
@@ -472,7 +478,7 @@ export const RESENT_NOTE =
 export type SessionRestart = 'restarted' | 'fresh' | 'continued'
 
 /** The setting a note in the transcript is about. */
-export const SETTING_NOTES = ['sandbox', 'credential', 'access', 'home'] as const
+export const SETTING_NOTES = ['sandbox', 'credential', 'access', 'home', 'workers'] as const
 export type SettingNote = (typeof SETTING_NOTES)[number]
 
 export type TaskEvent =
@@ -527,6 +533,7 @@ export const taskFields = {
   home_access: flag('home_access'),
   profile_id: text('profile_id', DEFAULT_PROFILE_ID),
   seti_control: orDefault<SetiControlLevel>('seti_control', setiControlLevel, 'off'),
+  workers: flag('workers'),
   bypass_until: maybeText('bypass_until'),
   pr_urls: texts('pr_urls'),
   input_mode: orDefault<InputMode>('input_mode', z.enum(INPUT_MODES), 'wake'),

@@ -22,6 +22,7 @@ import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { waitIdle } from '../wait-idle.js'
 import { SETI_TOOLS } from './catalog.js'
 import { KNOWLEDGE_TOOLS } from './knowledge.js'
+import { STARTS_AGENTS } from './levels.js'
 import { callSetiTool, sessionTools, setiToolsContext } from './server.js'
 
 const sdk = await vi.hoisted(async () => {
@@ -120,7 +121,7 @@ describe('the Seti control level', () => {
     await runTurn(task.id, 'first')
     await waitIdle(task.id)
     expect(sdk.fake.last?.options.mcpServers?.seti).toMatchObject({ type: 'sdk', name: 'seti' })
-    expect(sessionTools(task).map((entry) => entry.name)).toEqual([
+    expect((await sessionTools(task)).map((entry) => entry.name)).toEqual([
       'set_status',
       'set_working_directory',
       'send_file',
@@ -136,7 +137,9 @@ describe('the Seti control level', () => {
     await waitIdle(task.id)
     expect(sdk.fake.sessions).toHaveLength(sessions + 1)
     expect(sdk.fake.last?.options.mcpServers?.seti).toMatchObject({ type: 'sdk', name: 'seti' })
-    expect(on && sessionTools(on)).toHaveLength(SETI_TOOLS.length + 7 + KNOWLEDGE_TOOLS.length)
+    expect(on && (await sessionTools(on))).toHaveLength(
+      SETI_TOOLS.length + 7 + KNOWLEDGE_TOOLS.length - STARTS_AGENTS.size,
+    )
   })
 
   it('tells the agent at its next turn that its seti tools came or went', async () => {

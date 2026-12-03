@@ -18,11 +18,11 @@ const MCP_TOOL_TOKENS = 400
 const INSTRUCTION_FILES = ['AGENTS.md', 'CLAUDE.md']
 
 /** Seti's tools of an agent at its level, and the lean set a small model window keeps. */
-type ToolSets = (task: Task) => { full: readonly SetiTool[]; lean: readonly SetiTool[] }
+type ToolSets = (task: Task) => Promise<{ full: readonly SetiTool[]; lean: readonly SetiTool[] }>
 
 const registered: { sets: ToolSets | null } = { sets: null }
 
-const toolSets: ToolSets = (task) => registered.sets?.(task) ?? { full: [], lean: [] }
+const toolSets: ToolSets = async (task) => (await registered.sets?.(task)) ?? { full: [], lean: [] }
 
 /** Names the seti tool server's sets, which Seti's part of a request counts. */
 export function registerSetiToolSets(sets: ToolSets): void {
@@ -53,7 +53,7 @@ export async function setiPlan(task: Task): Promise<SetiFit> {
     const texts = sections.flatMap((section) => (section.text === null ? [] : [section.text]))
     return { leanTools: false, texts, tokens: 0 }
   }
-  const { full, lean } = toolSets(task)
+  const { full, lean } = await toolSets(task)
   return fitSeti(window, { full: toolTokens(full), lean: toolTokens(lean) }, sections)
 }
 
@@ -95,7 +95,7 @@ async function serverParts(taskId: string): Promise<ContextPart[]> {
 /** The parts of the task's first request to its model, largest first, with a note if too large. */
 export async function contextBudget(task: Task): Promise<ContextBudget> {
   const [window, plan, servers] = await Promise.all([declaredWindow(task), setiPlan(task), serverParts(task.id)])
-  const sets = toolSets(task)
+  const sets = await toolSets(task)
   const tools = plan.leanTools ? sets.lean : sets.full
   const parts: ContextPart[] = [
     ...(window === null ? [] : [{ owner: 'runtime' as const, label: "The runtime's own", tokens: CODEX_OWN_TOKENS }]),

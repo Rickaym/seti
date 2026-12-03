@@ -33,7 +33,7 @@ async function newTask(level: SetiControlLevel, runtime: StoredRuntime = 'claude
 }
 
 async function callTool(caller: Task, name: string, args: unknown) {
-  const tool = sessionTools(caller).find((entry) => entry.name === name)
+  const tool = (await sessionTools(caller)).find((entry) => entry.name === name)
   if (tool === undefined) {
     throw new Error(`no tool ${name}`)
   }
@@ -94,10 +94,10 @@ describe('mod commands', () => {
   it('give a Full agent every tool and a Self agent only the ones that act on itself', async () => {
     const full = await newTask('full')
     const self = await newTask('self')
-    const names = (task: Task) => sessionTools(task).map((entry) => entry.name)
-    expect(names(full)).toEqual(expect.arrayContaining(['mod_sample_count', 'mod_sample_wave']))
-    expect(names(self)).toContain('mod_sample_wave')
-    expect(names(self)).not.toContain('mod_sample_count')
+    const names = async (task: Task) => (await sessionTools(task)).map((entry) => entry.name)
+    expect(await names(full)).toEqual(expect.arrayContaining(['mod_sample_count', 'mod_sample_wave']))
+    expect(await names(self)).toContain('mod_sample_wave')
+    expect(await names(self)).not.toContain('mod_sample_count')
     expect(await callTool(full, 'mod_sample_count', {})).toMatchObject({ isError: false })
     expect((await callTool(full, 'mod_sample_wave', { task: self.id })).text).toContain(
       `waved at ${self.id} for the agent`,
@@ -122,7 +122,7 @@ describe('mod commands', () => {
         '/sample belongs to Sample, which is off; turn it on in Settings, Mods',
       )
       const full = await newTask('full')
-      expect(sessionTools(full).map((entry) => entry.name)).not.toContain('mod_sample_count')
+      expect((await sessionTools(full)).map((entry) => entry.name)).not.toContain('mod_sample_count')
     } finally {
       await modHost.setEnabled('sample', true)
     }

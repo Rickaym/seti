@@ -104,6 +104,7 @@ async function startPlanned(
       access: capped?.access ?? [],
       profile_id: profileId,
       seti_control: DEFAULT_SETI_CONTROL,
+      workers: false,
       setup: { ...plan.setup, withheld: held },
       attachments: input.attachments,
       runtime: roled.runtime,

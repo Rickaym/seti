@@ -34,3 +34,30 @@ export async function workersLevelToSelf(tx: Db): Promise<void> {
     VALUES (${new Date().toISOString()}, 'system', 'system.seti_levels_migrated', 'system', NULL, ${summary},
       ${JSON.stringify(detail)})`
 }
+
+/** Starting workers becomes a switch of each agent, off for every agent. */
+export const TASK_WORKERS = 'ALTER TABLE task ADD COLUMN workers BOOLEAN NOT NULL DEFAULT FALSE;'
+
+/**
+ * Audits the switch once when any agent could start workers before it, naming the agents whose
+ * live workers keep running.
+ */
+export async function workersSwitch(tx: Db): Promise<void> {
+  const leads = await tx<{ title: string; live: boolean }[]>`SELECT lead.title, EXISTS (SELECT 1 FROM task w
+      WHERE w.delegated_by = lead.id AND w.archived_at IS NULL) AS live
+    FROM task lead WHERE lead.archived_at IS NULL AND lead.delegated_by IS NULL AND lead.seti_level <> 'off'`
+  if (leads.length === 0) {
+    return
+  }
+  const titles = leads
+    .filter((row) => row.live)
+    .map((row) => row.title)
+    .toSorted((a, b) => a.localeCompare(b))
+  const detail: AuditDetail = { workers: false, agents: leads.length, kept_live_workers: titles }
+  const summary =
+    `Workers became a switch of each agent, off for ${String(leads.length)} agents; ` +
+    'workers already started keep running'
+  await tx`INSERT INTO audit_event (at, actor, kind, subject_type, subject_id, summary, detail)
+    VALUES (${new Date().toISOString()}, 'system', 'system.workers_switch', 'system', NULL, ${summary},
+      ${JSON.stringify(detail)})`
+}

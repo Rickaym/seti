@@ -17,8 +17,7 @@ const PREFACES: Record<SetiControlLevel, { loaded: string; pending: string }> = 
   self: {
     loaded:
       'Seti control is now Self: your mcp__seti__* tools (get_task, agent_access, link_context_pack, ' +
-      'list_channels and more) read Seti and change only you, and unless another agent started you, ' +
-      'start_task starts workers you then manage; load them with ToolSearch.',
+      'list_channels and more) read Seti and change only you; load them with ToolSearch.',
     pending: 'Seti control is now Self: mcp__seti__* tools that reach past you refuse calls.',
   },
   off: {

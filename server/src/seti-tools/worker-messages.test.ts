@@ -31,7 +31,9 @@ const RUNTIMES = ['claude', 'codex', 'gemini'] as const
 type Runtime = (typeof RUNTIMES)[number]
 const OUTSIDE = 'You can message only the workers you started and the agent that started you'
 
-async function newTask(opts: { level?: SetiControlLevel; runtime?: Runtime; by?: string } = {}): Promise<Task> {
+async function newTask(
+  opts: { level?: SetiControlLevel; runtime?: Runtime; by?: string; workers?: boolean } = {},
+): Promise<Task> {
   const id = randomUUID()
   await tasks.insert({
     id,
@@ -43,6 +45,7 @@ async function newTask(opts: { level?: SetiControlLevel; runtime?: Runtime; by?:
     ...(opts.level === undefined ? {} : { seti_control: opts.level }),
     ...(opts.runtime === undefined ? {} : { runtime: opts.runtime }),
     ...(opts.by === undefined ? {} : { delegated_by: opts.by }),
+    ...(opts.workers === undefined ? {} : { workers: opts.workers }),
   })
   const task = await tasks.get(id)
   if (!task) {
@@ -90,7 +93,7 @@ describe.each(RUNTIMES)('messages between a %s lead and its workers, through the
     const worker = await newTask({ by: lead.id, runtime })
     const sibling = await newTask({ by: lead.id })
     const users = await newTask()
-    expect(sessionTools(worker).map((entry) => entry.name)).toContain('post_team_chat')
+    expect((await sessionTools(worker)).map((entry) => entry.name)).toContain('post_team_chat')
     expect(await send(worker, lead.title)).toMatchObject({ isError: false })
     expect(await directsTo(lead)).toHaveLength(1)
     for (const target of [sibling, users]) {
@@ -100,13 +103,14 @@ describe.each(RUNTIMES)('messages between a %s lead and its workers, through the
 })
 
 describe('a lead and its workers', () => {
-  it('get no message tool at Off, and at Self reach no agent but their own', async () => {
+  it('get no message tool at Off or without workers, and at Self reach no agent but their own', async () => {
     const off = await newTask({ level: 'off' })
-    expect(sessionTools(off).map((entry) => entry.name)).not.toContain('post_team_chat')
+    expect((await sessionTools(off)).map((entry) => entry.name)).not.toContain('post_team_chat')
     expect((await send(off, 'anyone')).isError).toBe(true)
-    const plain = await newTask()
+    expect((await sessionTools(await newTask())).map((entry) => entry.name)).not.toContain('post_team_chat')
+    const plain = await newTask({ workers: true })
     const other = await newTask()
-    expect(sessionTools(plain).map((entry) => entry.name)).toContain('post_team_chat')
+    expect((await sessionTools(plain)).map((entry) => entry.name)).toContain('post_team_chat')
     expect((await send(plain, other.id)).text).toContain(OUTSIDE)
   })
 

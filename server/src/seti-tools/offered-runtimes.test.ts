@@ -54,7 +54,7 @@ describe('what an agent reads about runtimes', () => {
 
   it('lists the Gemini models the proof offers to an agent at Self', async () => {
     const task = await selfAgent()
-    const read = sessionTools(task).find((tool) => tool.name === 'get_security_settings')
+    const read = (await sessionTools(task)).find((tool) => tool.name === 'get_security_settings')
     expect(read).toBeDefined()
     if (read === undefined) {
       return
