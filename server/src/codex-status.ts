@@ -1,4 +1,5 @@
 import {
+  customEndpointName,
   DEFAULT_PROFILE_ID,
   PROVIDERS,
   providerOf,
@@ -119,8 +120,11 @@ export async function runtimeProgram(runtime: StoredRuntime): Promise<string | n
   }
 }
 
-/** Refuses a new agent on a runtime that cannot start one now, or on a credential without its key. */
-export async function requireRuntime(runtime: StoredRuntime, profileId: string): Promise<void> {
+/**
+ * Refuses a new agent on a runtime that cannot start one now, or on a credential without its key;
+ * a model on a custom endpoint carries its own key.
+ */
+export async function requireRuntime(runtime: StoredRuntime, profileId: string, model?: string | null): Promise<void> {
   if (runtime === 'gemini') {
     return requireGemini(profileId)
   }
@@ -131,7 +135,7 @@ export async function requireRuntime(runtime: StoredRuntime, profileId: string):
   if (now.state !== 'runs') {
     throw new HttpError(409, whyNot(now))
   }
-  if (!(await credentialHasKey(providerOf('codex'), profileId))) {
+  if (customEndpointName(model) === null && !(await credentialHasKey(providerOf('codex'), profileId))) {
     throw new HttpError(409, NO_KEY)
   }
 }

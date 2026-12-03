@@ -43,9 +43,9 @@ const HEADERS = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', 'cont
 const send = async (method: string, url: string, body: object) =>
   app.request(url, { method, headers: { ...HEADERS, ...USER_AUTH }, body: JSON.stringify(body) })
 
-const refusal = (picks: Parameters<typeof pickedRuntime>[0]) => {
+const refusal = async (picks: Parameters<typeof pickedRuntime>[0]) => {
   try {
-    pickedRuntime(picks)
+    await pickedRuntime(picks)
     return null
   } catch (e) {
     return e instanceof HttpError ? e.message : String(e)
@@ -85,14 +85,14 @@ describe('which models Seti offers', () => {
     expect(proof.claude.find((each) => each.model === 'sonnet')?.proven).toBe(false)
   })
 
-  it('ignores rows for a model Seti no longer lists', () => {
+  it('ignores rows for a model Seti no longer lists', async () => {
     const dropped = 'gemini-3.1-pro-preview'
     const rows = ROWS.rows
     ROWS.rows = [...rows, ...passingRows('gemini', dropped)]
     try {
       expect(runtimeProof().gemini.map((each) => each.model)).not.toContain(dropped)
       expect(everyOffer().find((offer) => offer.runtime === 'gemini')?.models).toEqual([])
-      expect(refusal({ model: dropped })).toContain(`No runtime offers ${dropped}`)
+      expect(await refusal({ model: dropped })).toContain(`No runtime offers ${dropped}`)
     } finally {
       ROWS.rows = rows
     }
@@ -114,18 +114,20 @@ describe('which models Seti offers', () => {
 })
 
 describe('starting or moving to a model', () => {
-  it('starts on a proven model and refuses an unproven one plainly', () => {
-    expect(pickedRuntime({ model: 'gpt-5.5' })).toBe('codex')
-    expect(pickedRuntime({})).toBe('claude')
-    expect(refusal({ model: 'sonnet' })).toBe("sonnet has not passed Seti's checks, so no new agent starts on it.")
-    expect(refusal({ runtime: 'codex', model: 'gpt-6-luna' })).toBe(
+  it('starts on a proven model and refuses an unproven one plainly', async () => {
+    expect(await pickedRuntime({ model: 'gpt-5.5' })).toBe('codex')
+    expect(await pickedRuntime({})).toBe('claude')
+    expect(await refusal({ model: 'sonnet' })).toBe(
+      "sonnet has not passed Seti's checks, so no new agent starts on it.",
+    )
+    expect(await refusal({ runtime: 'codex', model: 'gpt-6-luna' })).toBe(
       "gpt-6-luna has not passed Seti's checks, so no new agent starts on it.",
     )
   })
 
-  it('refuses a runtime none of whose models passed', () => {
-    expect(refusal({ runtime: 'gemini' })).toBe(noProvenModel('gemini'))
-    expect(refusal({ runtime: 'codex' })).toBeNull()
+  it('refuses a runtime none of whose models passed', async () => {
+    expect(await refusal({ runtime: 'gemini' })).toBe(noProvenModel('gemini'))
+    expect(await refusal({ runtime: 'codex' })).toBeNull()
   })
 
   it('refuses a start on an unproven model through the API', async () => {

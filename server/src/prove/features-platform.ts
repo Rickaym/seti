@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { PermissionRequest, RuntimeEvent, TeamMember } from '@seti/shared'
+import { customEndpointName, type PermissionRequest, type RuntimeEvent, type TeamMember } from '@seti/shared'
 import { waitFor } from './api.js'
 import { ECHO_HEADER, ECHO_URL } from './echo.js'
 import { heldEchoAgent } from './features-basic.js'
@@ -99,8 +99,9 @@ export async function update(run: Run): Promise<void> {
 }
 
 /** The runtime reports models by full id, a start may name them by alias. */
+/** Whether the session runs the picked model; a custom model reports the endpoint's own id. */
 const sameModel = (reported: string | null, picked: string) =>
-  reported !== null && (reported.includes(picked) || picked.includes(reported))
+  customEndpointName(picked) !== null || (reported !== null && (reported.includes(picked) || picked.includes(reported)))
 
 export async function restart(run: Run): Promise<void> {
   const word = codeWord('AGAIN')
@@ -142,7 +143,8 @@ export async function usage(run: Run): Promise<void> {
   const { task: agent, turn } = await startAgent(run, 'Reply with the single word OK.', 'Proof usage')
   replied(turn, 'OK', 'the usage turn')
   const recorded = await task(run.api, agent.id)
-  must(recorded.cost_usd > 0, 'no cost was recorded on the agent')
+  const priced = customEndpointName(run.model) === null
+  must(!priced || recorded.cost_usd > 0, 'no cost was recorded on the agent')
   const spent = turn.ended.usage
   const tokens = (spent?.input ?? 0) + (spent?.output ?? 0) + (spent?.cacheRead ?? 0)
   must(tokens > 0, 'the turn reported no tokens')

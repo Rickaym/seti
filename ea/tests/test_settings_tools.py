@@ -9,7 +9,7 @@ from seti_ea.announce import ToolCall, action_line
 from seti_ea.memory_tools import COMPACT_DEFAULTS
 from seti_ea.prompt import SYSTEM_PROMPT
 from seti_ea.seti import SetiClient
-from seti_ea.settings_tools import SETTINGS_SPECS, SETTINGS_WRITES
+from seti_ea.settings_tools import SETTINGS_SPECS, SETTINGS_WRITES, offered_words
 from seti_ea.toolkit import ToolResult
 from seti_ea.tools import EaTools
 
@@ -1580,3 +1580,11 @@ async def test_clean_reports_a_refused_or_empty_plan(tools: EaTools, fake: Setti
     empty = await tools.call("run_archive_sweep", {"clean_agent": "logout button"})
     assert empty.text == "Fix the logout button has no rebuildable folder to clean."
     assert not [w for w in writes(fake) if w[0] == "POST"]
+
+
+def test_offered_models_mark_the_users_own_endpoint() -> None:
+    offers = [{"runtime": "codex", "models": [{"id": "gpt-5.5"}, {"id": "custom:onprem", "custom": True}]}]
+    assert offered_words(offers) == (
+        "New agents can start on: codex (gpt-5.5, custom:onprem "
+        "(the user's own endpoint, not proven by Seti)). "
+    )

@@ -43,8 +43,8 @@ export async function refuseMove(task: Task, to: Move): Promise<void> {
   if (!task.sandbox && !runsUnsandboxed(to.runtime)) {
     throw new HttpError(409, `${name} runs only in Seti's sandbox; turn the sandbox on for ${task.title} first.`)
   }
-  pickedRuntime({ runtime: to.runtime, model: to.model ?? undefined })
-  await requireRuntime(to.runtime, task.profile_id)
+  await pickedRuntime({ runtime: to.runtime, model: to.model ?? undefined })
+  await requireRuntime(to.runtime, task.profile_id, to.model)
 }
 
 /**
