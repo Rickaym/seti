@@ -87,9 +87,9 @@ function useRepliesSeen(latest: number | undefined) {
   const newer = (data?.replies ?? []).some((reply) => latest === undefined || reply.id > latest)
   useEffect(() => {
     if (shown && newer) {
-      void store.refresh()
+      void (latest === undefined ? store.revalidate() : store.refresh())
     }
-  }, [shown, newer, store, data])
+  }, [shown, newer, store, data, latest])
   const covered = (data?.replies ?? []).some((reply) => latest !== undefined && reply.id <= latest)
   const through = covered ? latest : undefined
   useEffect(() => {

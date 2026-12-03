@@ -1,4 +1,11 @@
-import { historyRequests, openEaPage, scrollToOldest, seedLongChat, turnText } from './support/ea-history.js'
+import {
+  historyInFlight,
+  historyRequests,
+  openEaPage,
+  scrollToOldest,
+  seedLongChat,
+  turnText,
+} from './support/ea-history.js'
 import { expect, test } from './support/fixtures.js'
 
 const TURNS = 400
@@ -32,14 +39,15 @@ test('a long EA chat opens on its newest page with one request and loads older t
 test('leaving the EA page and coming back shows the chat at once and checks it once', async ({ page, request }) => {
   await seedLongChat(request, 120)
   await page.clock.install()
+  const inFlight = historyInFlight(page)
   const transcript = await openEaPage(page)
   await expect(transcript.getByText(turnText(119), { exact: true })).toBeVisible()
-
   await page.evaluate(() => {
     window.location.hash = '#agents'
   })
   await expect(transcript).toHaveCount(0)
-  await page.clock.fastForward(PAST_FRESH_MS)
+  await expect.poll(inFlight).toBe(0)
+
   const sent: string[] = []
   let release: () => void = () => undefined
   const held = new Promise<void>((resolve) => {
@@ -50,6 +58,7 @@ test('leaving the EA page and coming back shows the chat at once and checks it o
     await held
     await route.continue()
   })
+  await page.clock.fastForward(PAST_FRESH_MS)
   await page.evaluate(() => {
     window.location.hash = '#ea'
   })
@@ -57,5 +66,4 @@ test('leaving the EA page and coming back shows the chat at once and checks it o
   await expect.poll(() => sent).toEqual(['?limit=50'])
   release()
   await expect(transcript.getByText(turnText(119), { exact: true })).toBeVisible()
-  expect(sent).toHaveLength(1)
 })

@@ -19,6 +19,7 @@ export const turnText = (n: number) => `Turn ${String(n).padStart(4, '0')} of th
 /** Stores `count` alternating typed turns, oldest first, after forgetting the conversation. */
 export async function seedLongChat(request: APIRequestContext, count: number): Promise<void> {
   expect((await request.delete('/api/ea/history')).ok()).toBe(true)
+  expect((await request.post('/api/ea/inbox/read', { data: {} })).ok()).toBe(true)
   for (let start = 0; start < count; start += 100) {
     const entries = Array.from({ length: Math.min(100, count - start) }, (_, index) => {
       const n = start + index
@@ -40,6 +41,21 @@ export function historyRequests(page: Page): string[] {
     }
   })
   return seen
+}
+
+/** Counts history requests still on their way, so a spec can wait until the chat is idle. */
+export function historyInFlight(page: Page): () => number {
+  let open = 0
+  const isHistory = (url: string) => new URL(url).pathname === '/api/ea/history'
+  page.on('request', (req) => {
+    open += isHistory(req.url()) ? 1 : 0
+  })
+  const done = (req: { url: () => string }) => {
+    open -= isHistory(req.url()) ? 1 : 0
+  }
+  page.on('requestfinished', done)
+  page.on('requestfailed', done)
+  return () => open
 }
 
 export async function openEaPage(page: Page): Promise<Locator> {
