@@ -19,6 +19,14 @@ const bridgeMessage = (payload: unknown) =>
     ? payload
     : null
 
+/** Whose message a bridge message quotes: the user's account's, someone else's, or none. */
+function quoteOf(msg: Record<string, unknown>): InboundMessage['quotes'] {
+  if (msg.quotedIsFromMe === true) {
+    return 'own'
+  }
+  return msg.quotedIsFromMe === false || text(msg.quotedMessageId) !== null ? 'other' : null
+}
+
 /** A new message someone else wrote; null for the user's own, reactions and anything else. */
 function readBridge(payload: unknown): InboundMessage | null {
   const msg = bridgeMessage(payload)
@@ -40,7 +48,7 @@ function readBridge(payload: unknown): InboundMessage | null {
     bot: false,
     text: String(msg.content),
     direct: whatsappJid(chat)?.group === false,
-    quotes_own: msg.quotedIsFromMe === true,
+    quotes: quoteOf(msg),
   }
 }
 

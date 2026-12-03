@@ -36,11 +36,12 @@ async function replyTargets(
   if (msg.thread !== null) {
     return channel.thread_replies ? threadReplies.inThread(msg, msg.thread) : []
   }
-  const wanted = msg.direct ? channel.thread_dms : channel.thread_replies && msg.quotes_own
+  const wanted = msg.direct ? channel.thread_dms : channel.thread_replies && msg.quotes !== 'other'
   if (!wanted) {
     return []
   }
-  const latest = await threadReplies.latestInChat(msg, before(at, DM_WINDOW_MS), source.ordered)
+  const addressee = msg.direct || msg.quotes === 'own' ? null : msg.author
+  const latest = await threadReplies.latestInChat(msg, before(at, DM_WINDOW_MS), source.ordered, addressee)
   return latest === undefined ? [] : [latest]
 }
 

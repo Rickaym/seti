@@ -17,6 +17,12 @@ let numbers = 0
 /** A WhatsApp number no other test's agent wrote to. */
 const freshNumber = () => `4915100${String(++numbers).padStart(5, '0')}`
 const person = (number: string) => `${number}@s.whatsapp.net`
+/** A send's fields as the WhatsApp server takes them to quote a person's message in a group. */
+const answering = (number: string) => ({
+  quoted_message_id: '3A0000000000000000AB',
+  quoted_sender_jid: person(number),
+  quoted_content: 'a question',
+})
 const freshGroup = () => `1203630${String(++numbers).padStart(11, '0')}@g.us`
 
 const listed = async (id: string) =>
@@ -162,6 +168,33 @@ describe('WhatsApp replies with Chats and Groups on', () => {
     await post(groups, bridgeMessage(group, { quotedIsFromMe: false }))
     expect(await queued(task)).toBe(0)
     await post(groups, bridgeMessage(group, { quotedIsFromMe: true }))
+    expect(await queued(task)).toBe(1)
+  })
+
+  it('takes an unquoted group message from the person the send answered, and no one else', async () => {
+    const hook = await bridge('Bridge answered', { replies: true, dms: false })
+    const [task, group, asker, other] = [await quietTask(), freshGroup(), freshNumber(), freshNumber()]
+    await agentMessages(task, group, { input: answering(asker) })
+    await post(hook, bridgeMessage(group, { sender: other }))
+    await post(hook, bridgeMessage(group, { sender: asker, quotedMessageId: '3EB0FFFF', quotedIsFromMe: false }))
+    expect(await queued(task)).toBe(0)
+    await post(hook, bridgeMessage(group, { sender: asker, content: 'Thanks' }))
+    expect(await queued(task)).toBe(1)
+    await settle()
+    const [update] = await taskInputs.pending(task, 10)
+    expect(update).toMatchObject({ source: 'thread', title: 'Dana replied in a WhatsApp group', from: asker })
+  })
+
+  it('takes an unquoted group message from someone the send mentioned, within the window only', async () => {
+    const hook = await bridge('Bridge mentioned', { replies: true, dms: false })
+    const [task, group, named, asker] = [await quietTask(), freshGroup(), freshNumber(), freshNumber()]
+    await agentMessages(task, group, { input: { mentions: [person(named)] } })
+    await agentMessages(task, group, { input: answering(asker) })
+    await post(hook, bridgeMessage(group, { sender: named }))
+    expect(await queued(task)).toBe(1)
+    await sql`UPDATE thread_follow SET last_sent_at = ${new Date(Date.now() - 25 * HOUR).toISOString()}
+      WHERE task_id = ${task}`
+    await post(hook, bridgeMessage(group, { sender: asker }))
     expect(await queued(task)).toBe(1)
   })
 })

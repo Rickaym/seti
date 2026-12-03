@@ -75,3 +75,6 @@ CREATE TABLE task_follow_lifetime (
   lifetime TEXT NOT NULL
 );
 `
+
+/** People an agent's sends in a chat answered or mentioned, whose later messages there reach it. */
+export const FOLLOW_ADDRESSEES = `ALTER TABLE thread_follow ADD COLUMN addressees TEXT[] NOT NULL DEFAULT '{}';`

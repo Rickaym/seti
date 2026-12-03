@@ -113,7 +113,7 @@ describe('followSentThreads', () => {
       { service: 'slack', channel: 'C0TEAMCORE1', thread: ts(7) },
     ])
     const reply = { service: 'slack', container: 'C0TEAMCORE1', thread: ts(7), message: ts(8), author: 'U0DANA12345' }
-    const inbound = { ...reply, author_name: 'Dana', bot: false, text: 'thanks', direct: false, quotes_own: false }
+    const inbound = { ...reply, author_name: 'Dana', bot: false, text: 'thanks', direct: false, quotes: null }
     expect((await threadReplies.inThread(inbound, ts(7))).map((follow) => follow.task_id)).toEqual([task])
   })
 })
