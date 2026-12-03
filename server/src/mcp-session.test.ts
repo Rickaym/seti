@@ -141,6 +141,18 @@ const mcpItems = async (taskId: string) => {
   return Object.fromEntries(view.items.filter((i) => i.kind === 'mcp').map((i) => [i.name, i]))
 }
 
+/** The fake sessions that read this text; other tests' agents start sessions of their own. */
+const sessionsWith = (text: string) => sdk.sessions.filter((session) => session.prompts.some((p) => p.includes(text)))
+
+/** Whether the agent's second turn ran in one new session, not the first turn's. */
+function expectNewSession(first: string, second: string): void {
+  const [earlier] = sessionsWith(first)
+  const later = sessionsWith(second)
+  expect(earlier).toBeDefined()
+  expect(later).toHaveLength(1)
+  expect(later[0]).not.toBe(earlier)
+}
+
 const turn = async (taskId: string, text: string) => {
   await runTurn(taskId, text)
   await waitIdle(taskId)
@@ -164,11 +176,10 @@ describe('MCP servers of other directories', () => {
 
   it('reach an unsandboxed session once turned on for the agent, from the next turn', async () => {
     const taskId = await newTask(false)
-    await turn(taskId, 'first')
+    await turn(taskId, `first of ${taskId}`)
     await send('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging', enabled: true })
-    const sessions = sdk.sessions.length
-    expect(await turn(taskId, 'second')).toEqual({ staging })
-    expect(sdk.sessions).toHaveLength(sessions + 1)
+    expect(await turn(taskId, `second of ${taskId}`)).toEqual({ staging })
+    expectNewSession(`first of ${taskId}`, `second of ${taskId}`)
     expect((await mcpItems(taskId)).staging).toMatchObject({ enabled: true, override: true })
     const other = await newTask(false)
     expect(await turn(other, 'elsewhere')).toEqual({})
@@ -366,17 +377,16 @@ describe("signing in from an agent's access, where its session and the host prob
     try {
       const taskId = await newTask(false)
       await send('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
-      await turn(taskId, 'first')
+      await turn(taskId, `first of ${taskId}`)
       const task = await tasks.get(taskId)
       if (task === undefined) {
         throw new Error('task is missing')
       }
       const before = await setupKey(task)
-      const sessions = sdk.sessions.length
       writeLogins({ 'staging-mine|1': { serverName: 'staging-mine', accessToken: 'signed-in' } })
       expect(await setupKey(task)).not.toBe(before)
-      await turn(taskId, 'second')
-      expect(sdk.sessions).toHaveLength(sessions + 1)
+      await turn(taskId, `second of ${taskId}`)
+      expectNewSession(`first of ${taskId}`, `second of ${taskId}`)
     } finally {
       fs.rmSync(credentials, { force: true })
     }
