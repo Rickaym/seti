@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import {
+  DEFAULT_CONTEXT_K,
   PROOF_FEATURES,
   STORED_RUNTIMES,
   type ProofFeature,
@@ -11,6 +12,7 @@ import {
 } from '@seti/shared'
 import { api, waitFor, type Api } from './api.js'
 import { ECHO_HEADER, ECHO_HOST, testConnection, type Echo } from './echo.js'
+import { endpointRedactor, proveEndpoint } from './endpoint.js'
 import { startInstance } from './instance.js'
 import { credentialSource, type KeySource } from './keys.js'
 import { proveModel, type ModelPlan } from './prove-model.js'
@@ -22,10 +24,15 @@ const USAGE = `Usage: pnpm prove [--runtime claude|codex|gemini] [--model <id>] 
                   [--budget <usd>] [--key-from-credential <name>:<path>] [--key-env-file <path>]
                   [--root <dir>] [--port <n>] [--keep] [--wait-key]
                   [--scenario workers --pair <runtime>:<model>,<runtime>:<model>]
+       pnpm prove --endpoint-env-file <path> [--context-k <n>] [--feature <id>]
 
 Runs each offered model through Seti's features against its provider's own API on a private Seti,
 and records one row per runtime, model and feature in shared/src/runtimes/proof.json. It needs
 real sign-ins, so it never runs in CI. See docs/model-proof.md.
+
+With --endpoint-env-file, it runs the features against the custom endpoint the file names
+(LLM_BASE_URL, LLM_MODEL, LLM_API_KEY) through Codex, plus a long reply and a fill past the
+context window, and prints the table with the file's values masked. Nothing is recorded.
 `
 
 const PROOF_FILE = path.join(import.meta.dirname, '../../../shared/src/runtimes/proof.json')
@@ -115,6 +122,24 @@ async function scenarios(client: Api, scenario: string | undefined, pair: string
   }
 }
 
+interface KeyOptions {
+  'key-from-credential'?: string[] | undefined
+  'key-env-file'?: string[] | undefined
+  'endpoint-env-file'?: string | undefined
+  'context-k'?: string | undefined
+}
+
+/** The key files named, by path, with the context window a run gives a custom endpoint. */
+function keySources(values: KeyOptions): KeySource[] {
+  const file = values['endpoint-env-file']
+  const contextK = Number(values['context-k'] ?? DEFAULT_CONTEXT_K)
+  return [
+    ...(values['key-from-credential'] ?? []).map(credentialSource),
+    ...(values['key-env-file'] ?? []).map((each): KeySource => ({ from: 'env-file', path: path.resolve(each) })),
+    ...(file === undefined ? [] : [{ from: 'endpoint-file' as const, path: path.resolve(file), contextK }]),
+  ]
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -128,6 +153,8 @@ async function main(): Promise<void> {
       'wait-key': { type: 'boolean', default: false },
       'key-from-credential': { type: 'string', multiple: true },
       'key-env-file': { type: 'string', multiple: true },
+      'endpoint-env-file': { type: 'string' },
+      'context-k': { type: 'string' },
       scenario: { type: 'string' },
       pair: { type: 'string' },
       help: { type: 'boolean', default: false },
@@ -140,10 +167,7 @@ async function main(): Promise<void> {
   const runtimes = pick(STORED_RUNTIMES, values.runtime, 'runtime')
   const features: ProofFeature[] = pick(PROOF_FEATURES, values.feature, 'feature')
   const budget = new Budget(values.budget === undefined ? DEFAULT_BUDGET_USD : Number(values.budget))
-  const keys = [
-    ...(values['key-from-credential'] ?? []).map(credentialSource),
-    ...(values['key-env-file'] ?? []).map((file): KeySource => ({ from: 'env-file', path: path.resolve(file) })),
-  ]
+  const keys = keySources(values)
   const instance = await startInstance({ root: values.root, keep: values.keep, port: Number(values.port ?? 0), keys })
   const echo = testConnection()
   const rows: ProofRow[] = []
@@ -157,6 +181,13 @@ async function main(): Promise<void> {
     const client = api(instance.origin, instance.token)
     await addEchoConnection(client, echo)
     const caps = await client.get<RuntimeCapabilities>('/api/runtimes/capabilities')
+    const endpointFile = values['endpoint-env-file']
+    if (endpointFile !== undefined) {
+      const redact = endpointRedactor(path.resolve(endpointFile))
+      const lines = await proveEndpoint(client, { features, caps, echo, budget, redact })
+      process.stdout.write(`\nCustom endpoint, not recorded:\n${lines.join('\n')}\n`)
+      return
+    }
     for (const runtime of runtimes) {
       const wait = values['wait-key'] ? waitForKey(instance) : keyedWait(keys, runtime)
       const state = await keyState(client, runtime, wait)

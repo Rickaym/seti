@@ -44,7 +44,7 @@ test('the user adds a custom endpoint, picks its model after the proven ones, an
 
     await page.goto('/#settings/runtimes')
     await card.getByRole('button', { name: 'Remove onprem' }).click()
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
+    await page.getByRole('dialog', { name: 'Confirm' }).getByRole('button', { name: 'Remove' }).click()
     await expect(card).toContainText('None yet.')
   } finally {
     await dropEndpoints(request)

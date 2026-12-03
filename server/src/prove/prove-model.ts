@@ -37,6 +37,8 @@ export interface ModelPlan {
   status: RuntimesStatus
   /** Why the runtime cannot start an agent here; null when it can. */
   skip: string | null
+  /** Where each row is said as it ends; standard output unless named. */
+  say?: (line: string) => void
 }
 
 /** Another runtime's cheapest-looking model, for an agent that Continue on moves to this one. */
@@ -124,8 +126,11 @@ function modelStop(error: unknown, feature: ProofFeature): string | null {
   return error instanceof NoAccess ? error.message : null
 }
 
-/** Runs each planned feature for one model and returns a row for each. */
+const print = (line: string) => process.stdout.write(line)
+
+/** Runs each planned feature for one model, saying each row as it ends, and returns them. */
 export async function proveModel(client: Api, plan: ModelPlan, echo: Echo, budget: Budget): Promise<ProofRow[]> {
+  const say = plan.say ?? print
   const base = {
     runtime: plan.runtime,
     model: plan.model,
@@ -142,7 +147,7 @@ export async function proveModel(client: Api, plan: ModelPlan, echo: Echo, budge
     const error = halted === null ? await attempt(run, feature, budget) : new ProofSkip(halted)
     halted ??= modelStop(error, feature)
     const { outcome, reason } = outcomeOf(error, kindOf)
-    process.stdout.write(`${plan.runtime} ${plan.model} ${feature}: ${outcome} ${reason}\n`)
+    say(`${plan.runtime} ${plan.model} ${feature}: ${outcome} ${reason}\n`)
     rows.push({ ...base, feature, outcome, reason })
   }
   return rows
