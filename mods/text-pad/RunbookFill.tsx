@@ -1,9 +1,10 @@
 import type { ModKit } from '@seti/mod-api'
 import { ArrowLeft, ClipboardPaste } from 'lucide-react'
 import { useState } from 'react'
+import { MarkedCommand } from './RunbookMarks.js'
+import { commandParts, fillPlaceholders, placeholders, secretName } from './runbook-blanks.js'
 import type { RunbookEntry } from './runbook-entries.js'
 import { useFocusOnShow } from './runbook-focus.js'
-import { fillPlaceholders, placeholders, secretName } from './runbook-parse.js'
 
 interface FillProps {
   kit: ModKit
@@ -34,7 +35,7 @@ export function RunbookFill({ kit, entry, initial, pasteLabel, onBack, onPaste }
       }}
     >
       <pre className="max-h-40 overflow-auto rounded-md bg-muted px-2 py-1.5 font-mono text-xs break-all whitespace-pre-wrap">
-        {filled}
+        <MarkedCommand parts={commandParts(entry.command)} values={values} />
       </pre>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
         {names.map((name) => (

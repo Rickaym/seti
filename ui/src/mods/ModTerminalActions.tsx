@@ -19,7 +19,13 @@ const barCommands = (mods: readonly ModInfo[]) =>
       : [],
   )
 
-function BarAction({ mod, command, terminal }: { mod: ModInfo; command: ModCommand; terminal: string }) {
+interface BarProps {
+  terminal: string
+  /** The smaller icons of a panel's header, as in the grid. */
+  compact?: boolean
+}
+
+function BarAction({ mod, command, terminal, compact = false }: BarProps & { mod: ModInfo; command: ModCommand }) {
   const ui = useSyncExternalStore(uiCommands.subscribe, () => uiCommands.get(modScoped(mod.id, command.id)))
   const context = commandContext(null)
   if (ui?.when?.(context) === false) {
@@ -32,7 +38,7 @@ function BarAction({ mod, command, terminal }: { mod: ModInfo; command: ModComma
     <Hint text={chord === null ? title : `${title} (${chordLabel(chord)})`}>
       <Button
         variant="ghost"
-        size="icon-sm"
+        size={compact ? 'icon-xs' : 'icon-sm'}
         aria-label={title}
         {...(chord === null ? {} : { 'aria-keyshortcuts': chordAria(chord) })}
         onClick={() => {
@@ -47,10 +53,16 @@ function BarAction({ mod, command, terminal }: { mod: ModInfo; command: ModComma
   )
 }
 
-/** Icons running mods add to the bar of a terminal shown alone, each run for that terminal. */
-export function ModTerminalActions({ terminal }: { terminal: string }) {
+/** Icons running mods add to a terminal's bar, alone or in a panel, each run for that terminal. */
+export function ModTerminalActions({ terminal, compact }: BarProps) {
   const mods = useMods().data?.mods ?? []
   return barCommands(mods).map(({ mod, command }) => (
-    <BarAction key={modScoped(mod.id, command.id)} mod={mod} command={command} terminal={terminal} />
+    <BarAction
+      key={modScoped(mod.id, command.id)}
+      mod={mod}
+      command={command}
+      terminal={terminal}
+      {...(compact === undefined ? {} : { compact })}
+    />
   ))
 }

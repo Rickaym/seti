@@ -4,10 +4,10 @@ import { RunbookFill } from './RunbookFill.js'
 import { RunbookForm } from './RunbookForm.js'
 import { RunbookImport } from './RunbookImport.js'
 import { RunbookList, type ListActions } from './RunbookList.js'
+import { fillPlaceholders, placeholders } from './runbook-blanks.js'
 import type { RunbookClient, RunbookPaletteState } from './runbook-client.js'
 import { deviceUses, forgetEntry, keepValues, lastValues, notePaste } from './runbook-device.js'
 import { runbookText, type RunbookDraft, type RunbookEntry } from './runbook-entries.js'
-import { placeholders } from './runbook-parse.js'
 import { rankEntries } from './runbook-rank.js'
 
 type Mode =
@@ -100,10 +100,10 @@ function PaletteBody({ api, client, target, close }: BodyProps) {
       if (placeholders(entry.command).length > 0) {
         setMode({ kind: 'fill', entry })
       } else {
-        deliver(entry, entry.command)
+        deliver(entry, fillPlaceholders(entry.command, {}))
       }
     },
-    copy: (entry) => void copy(entry.command, 'Copied the command'),
+    copy: (entry) => void copy(fillPlaceholders(entry.command, {}), 'Copied the command'),
     edit: (entry) => {
       setMode({ kind: 'form', entry })
     },

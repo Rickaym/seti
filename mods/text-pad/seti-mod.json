@@ -1,8 +1,8 @@
 {
   "id": "text-pad",
   "name": "Pad",
-  "version": "1.2.0",
-  "seti": "^1.30",
+  "version": "1.3.0",
+  "seti": "^1.31",
   "description": "A text pad at the bottom of the navigation that saves itself, and a runbook of commands to paste into a terminal. Anyone signed in can read both, so keep secrets out.",
   "author": "Seti",
   "icon": "notepad-text",
@@ -43,7 +43,7 @@
         "icon": "square-terminal",
         "description": "Opens the runbook: search saved commands and paste one into the terminal you work in.",
         "for": ["palette", "terminalBar"],
-        "chord": "Alt+R",
+        "chord": "Ctrl+Shift+Y",
         "eaReason": "It pastes into a terminal on the user's screen, which only the user does; the EA searches and adds with Search runbook and Add to runbook."
       },
       {

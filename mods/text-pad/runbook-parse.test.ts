@@ -1,28 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { draftOf, runbookText, type RunbookEntry } from './runbook-entries.js'
-import { commandsInLines, commandsInPad, fillPlaceholders, placeholders } from './runbook-parse.js'
-
-describe('placeholders', () => {
-  it('finds <name> and {{name}} blanks, each name once, in order', () => {
-    expect(placeholders('oc logs <pod> -n {{ namespace }} --since=<since> -c <pod>')).toEqual([
-      'pod',
-      'namespace',
-      'since',
-    ])
-  })
-
-  it('leaves go templates, process substitution and redirections alone', () => {
-    const command = `oc get pods -o go-template='{{range .items}}{{.metadata.name}}{{end}}' > out.txt; diff <(a) <(b)`
-    expect(placeholders(command)).toEqual([])
-  })
-
-  it('fills the blanks that have a value and keeps the rest', () => {
-    const command = 'oc rsh -n <namespace> {{pod}} -- <cmd>'
-    expect(fillPlaceholders(command, { namespace: 'shop', pod: 'web-1', cmd: '' })).toBe(
-      'oc rsh -n shop web-1 -- <cmd>',
-    )
-  })
-})
+import { commandsInLines, commandsInPad } from './runbook-parse.js'
 
 describe('commandsInPad', () => {
   it('reads commands under bullets, prompts and backticks, named by the note line above', () => {

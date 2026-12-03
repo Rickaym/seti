@@ -14,6 +14,7 @@ import { pasteIntoTerminal, pasteTarget } from '@/panels/terminal/terminal-paste
 import { openTerminalAlone, takenTerminalNames } from '@/panels/terminal/terminal-sources'
 import { mintTerminal, terminalStore, useTerminalList } from '@/panels/terminal/terminal-store'
 import { GuardedAgentView } from './GuardedAgentView'
+import { ModTerminalActions } from './ModTerminalActions'
 
 /** Seti's agent pieces every mod's UI half shares; its docks and messages are added per mod. */
 export const MOD_AGENTS: Omit<ModAgents, 'send' | 'openDock' | 'closeDock'> = {
@@ -35,6 +36,7 @@ export const MOD_AGENTS: Omit<ModAgents, 'send' | 'openDock' | 'closeDock'> = {
 export const MOD_TERMINALS: ModTerminals = {
   View: TerminalView,
   Name: TerminalName,
+  Actions: ModTerminalActions,
   mint: (place) => mintTerminal(place, takenTerminalNames()),
   HOME: HOME_PLACE,
   adopt: terminalStore.adopt,

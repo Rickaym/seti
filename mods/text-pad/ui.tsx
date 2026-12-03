@@ -135,9 +135,6 @@ const padView = (api: UiModApi, store: PadStore, place: PadWindowState) =>
     return <PadField store={store} api={api} className={FIELD_CLASS} />
   }
 
-/** Alt+R, which opens the runbook even from a terminal, so the shell does not get it. */
-const isRunbookChord = (e: KeyboardEvent) => e.code === 'KeyR' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey
-
 /** Opens the runbook palette from its chord, the palette and a terminal's bar. */
 function registerRunbook(api: UiModApi, store: PadStore): void {
   const palette = new RunbookPaletteState()
@@ -151,7 +148,6 @@ function registerRunbook(api: UiModApi, store: PadStore): void {
   })
   api.registerInputHook({
     id: 'runbook',
-    takesTerminalKey: isRunbookChord,
     overlay: function RunbookPalette() {
       return <RunbookOverlay api={api} state={palette} client={client} />
     },

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+Ctrl+Shift+Y (Cmd+Shift+Y on a Mac) opens the runbook in place of Alt+R, which a Mac skips in a
+terminal and text fields and which graphics driver overlays take on many Windows machines. The
+command form marks each blank as you type and lists the names it asks for, the fill-in step marks
+them too, and `\<name>` keeps a blank as typed. Needs mod API 1.31.
+
 ## 1.2.0
 
 A runbook of commands. Alt+R, the palette or the Runbook icon in a terminal's bar opens it: type to

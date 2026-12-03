@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { modChords, parseModChord, registerModChord } from '@/mods/mod-chords'
+import { modChords, parseModChord, registerModChord, terminalTakesChord } from '@/mods/mod-chords'
 
 vi.mock('@/components/shortcuts/chords', async () => {
   vi.stubGlobal('navigator', { userAgent: 'Linux' })
@@ -40,5 +40,32 @@ describe('mod chords', () => {
     first()
     disposers.push(bind('panels.go', 'Alt+J'))
     expect(modChords.list().map((entry) => entry.key)).toEqual(['panels.shifted', 'panels.go'])
+  })
+
+  it("takes a terminal bar command's chord from a terminal, and leaves other chords to the shell", () => {
+    const stroke = (code: string, shift: boolean) => ({
+      code,
+      key: code.slice(3),
+      altKey: false,
+      ctrlKey: true,
+      metaKey: false,
+      shiftKey: shift,
+      isComposing: false,
+      target: null,
+      getModifierState: () => false,
+    })
+    disposers.push(
+      registerModChord({
+        key: 'pad.runbook',
+        chord: parseModChord('Ctrl+Shift+Y'),
+        owner: 'Pad',
+        terminal: true,
+        run: () => undefined,
+      }),
+    )
+    disposers.push(bind('panels.go', 'Ctrl+Shift+J'))
+    expect(terminalTakesChord(stroke('KeyY', true))).toBe(true)
+    expect(terminalTakesChord(stroke('KeyY', false))).toBe(false)
+    expect(terminalTakesChord(stroke('KeyJ', true))).toBe(false)
   })
 })
