@@ -6,6 +6,7 @@ import {
   channelsTone,
   diskTone,
   mcpTone,
+  pushTone,
   resourcesTone,
   RowContext,
   sandboxTone,
@@ -32,6 +33,7 @@ function useHealthTones(connection: Connection): StatusTone[] {
     apiTone(connection),
     sandbox ? sandboxTone(sandbox.enabled) : 'default',
     system ? diskTone(system.disk.level) : 'default',
+    system ? pushTone(system.push) : 'default',
   ]
 }
 
@@ -71,7 +73,7 @@ export function HealthItem({ children }: { children: ReactNode }) {
           <div className="border-b border-border px-4 py-3 pr-12">
             <SheetTitle>Health</SheetTitle>
             <SheetDescription>
-              Resources, disk space, MCP servers, the Seti server, sandbox and permissions.
+              Resources, disk space, push, MCP servers, the Seti server, sandbox and permissions.
             </SheetDescription>
           </div>
           <RowContext

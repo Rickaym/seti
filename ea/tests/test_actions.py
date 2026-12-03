@@ -451,7 +451,10 @@ async def test_set_notifications_sends_a_test_push_without_asking(
     tools: EaTools, fake_seti: FakeSeti
 ) -> None:
     sent = await tools.call("set_notifications", {"test": True})
-    assert sent.text == "Sent a test notification to 2 devices. 1 device did not take it."
+    assert sent.text == (
+        "Sent a test notification to 2 devices. Safari on Mac did not take it: The push service refused "
+        "Seti's key (403); turn push off and on again on the device."
+    )
     assert fake_seti.writes() == [("POST", "/api/notifications/test", {}, {})]
 
 

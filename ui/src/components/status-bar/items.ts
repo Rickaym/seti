@@ -8,6 +8,7 @@ import { DiskItem } from '@/components/status-bar/DiskItem'
 import { McpItem } from '@/components/status-bar/McpItem'
 import { NeedsYouItem } from '@/components/status-bar/NeedsYouItem'
 import { PermissionModeItem } from '@/components/status-bar/PermissionModeItem'
+import { PushItem } from '@/components/status-bar/PushItem'
 import { ResourcesItem } from '@/components/status-bar/ResourcesItem'
 import { SandboxItem } from '@/components/status-bar/SandboxItem'
 import { UpdateItem } from '@/components/status-bar/UpdateItem'
@@ -33,6 +34,7 @@ for (const item of [
   { key: 'account', name: 'Account', slot: 'account', view: AccountItem },
   { key: 'resources', name: 'Resources', slot: 'health', view: ResourcesItem },
   { key: 'disk', name: 'Disk', slot: 'health', view: DiskItem },
+  { key: 'push', name: 'Push', slot: 'health', view: PushItem },
   { key: 'mcp', name: 'MCP servers', slot: 'health', view: McpItem },
   { key: 'channels', name: 'Channels', slot: 'health', view: ChannelsItem },
   { key: 'api', name: 'API status', slot: 'health', view: ApiStatusItem },
