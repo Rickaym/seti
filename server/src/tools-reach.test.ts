@@ -90,6 +90,9 @@ async function idleAgent(): Promise<Task> {
     expect((sdk.fake.last?.prompts ?? []).join('\n')).toContain('first')
     expect(sessionState(task.id).open).toBe(true)
   })
+  await vi.waitFor(async () => {
+    expect((await tasks.get(task.id))?.session_id).toBe('conversation-first')
+  })
   return task
 }
 
