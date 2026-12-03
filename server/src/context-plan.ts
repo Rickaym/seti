@@ -30,7 +30,7 @@ export function registerSetiToolSets(sets: ToolSets): void {
 }
 
 /** The window the user gave the agent's model, in tokens; null for a built-in provider's model. */
-export async function declaredWindow(task: Pick<Task, 'runtime' | 'requested_model'>): Promise<number | null> {
+async function declaredWindow(task: Pick<Task, 'runtime' | 'requested_model'>): Promise<number | null> {
   const endpoint = await endpointOf(task)
   return endpoint === null ? null : windowTokens(endpoint.context_k)
 }
