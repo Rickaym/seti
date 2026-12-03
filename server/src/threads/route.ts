@@ -3,13 +3,14 @@ import { audit } from '../audit.js'
 import { now, tasks } from '../db.js'
 import { deliverInputs } from '../inputs.js'
 import { threadReplies, type PendingReply } from '../store/thread-replies.js'
-import { THREAD_AGE_MS, THREAD_QUIET_MS } from './expiry.js'
+import { LIFETIME_LIMITS, REPLY_KEEP_MS } from './expiry.js'
 import { openHostGmail } from './gmail-client.js'
 import { MAIL_READ_EVERY_MS, readMailReplies } from './gmail-reader.js'
 import { threadSource } from './sources.js'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
+const DAY_MS = 24 * HOUR_MS
 /** Replies wait this long, so an agent's own message is recorded before its echo is routed. */
 export const REPLY_SETTLE_MS = 10_000
 /** Replies one thread hands its agent in an hour; the rest are recorded, not sent. */
@@ -24,10 +25,20 @@ const STOP_WORDS: Record<ThreadStopReason, string> = {
   user: 'stopped by the user',
   ea: 'stopped by the EA',
   agent: 'stopped by the agent',
-  quiet: 'expired 24 hours after its last message',
-  age: 'expired 7 days after it started',
+  quiet: 'expired after its last message',
+  age: 'expired at its longest',
   cap: 'over the cap',
   archived: 'the agent is archived',
+}
+
+/** How an expired follow's audit names its end, such as `a day after its last message`. */
+function expiryWords(follow: FollowedThread, reason: ThreadStopReason): string {
+  if (follow.lifetime === 'kept' || (reason !== 'quiet' && reason !== 'age')) {
+    return STOP_WORDS[reason]
+  }
+  const { quiet, age } = LIFETIME_LIMITS[follow.lifetime]
+  const days = (ms: number) => (ms === DAY_MS ? '24 hours' : `${String(ms / DAY_MS)} days`)
+  return reason === 'quiet' ? `expired ${days(quiet)} after its last message` : `expired ${days(age)} after it started`
 }
 
 const ids = (follow: { id: number; service: string; channel: string; thread: string }) => ({
@@ -45,7 +56,7 @@ async function auditStop(follow: FollowedThread, reason: ThreadStopReason): Prom
     kind: 'task.thread_stopped',
     subject_type: 'task',
     subject_id: follow.task_id,
-    summary: `Task "${title}" stopped following ${follow.service} ${follow.channel}: ${STOP_WORDS[reason]}`,
+    summary: `Task "${title}" stopped following ${follow.service} ${follow.channel}: ${expiryWords(follow, reason)}`,
     detail: { title, ...ids(follow), reason },
   })
 }
@@ -134,13 +145,18 @@ export async function routeDueReplies(at = now()): Promise<number> {
   return due.length
 }
 
-/** Stops threads gone quiet or followed too long, and forgets old routed replies (THR-5). */
+/** Stops follows gone quiet or too old for their lifetime, and forgets old replies (THR-5). */
 export async function expireThreads(at = now()): Promise<number> {
-  const stopped = await threadReplies.expire(before(at, THREAD_QUIET_MS), before(at, THREAD_AGE_MS), at)
+  const cutoffs = Object.entries(LIFETIME_LIMITS).map(([lifetime, { quiet, age }]) => ({
+    lifetime,
+    quietBefore: before(at, quiet),
+    startedBefore: before(at, age),
+  }))
+  const stopped = await threadReplies.expire(cutoffs, at)
   for (const follow of stopped) {
     await auditStop(follow, follow.stop_reason ?? 'quiet')
   }
-  await threadReplies.prune(before(at, THREAD_AGE_MS))
+  await threadReplies.prune(before(at, REPLY_KEEP_MS))
   return stopped.length
 }
 

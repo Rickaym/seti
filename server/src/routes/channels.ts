@@ -12,6 +12,8 @@ import {
   slackNamesQuery,
   webhookThreadsInput,
   mailRepliesInput,
+  followAddInput,
+  followLifetimeInput,
 } from '@seti/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -42,8 +44,8 @@ import { fromEa, notEa, refuseEa } from '../ea-guard.js'
 import { ok, valid, validJson } from '../http.js'
 import { slackNames } from '../store/slack-names.js'
 import { threadFollows } from '../store/threads.js'
-import { requireTask } from '../tasks.js'
 import { MAIL_SWITCH, mailReplies, setMailReplies, setWebhookThreads, THREAD_SWITCHES } from '../threads/actions.js'
+import { addFollow, followDefault, listFollows, setFollowDefault, setFollowLifetime } from '../threads/keep.js'
 import { stopFollowing } from '../threads/stop.js'
 import { pollerRoutes } from './pollers.js'
 import { reminderRoutes } from './reminders.js'
@@ -143,7 +145,18 @@ export const channelRoutes = new Hono()
 /** Mounted beside taskRoutes under /api/tasks: a task's channels and the threads it posted in. */
 export const taskChannelRoutes = new Hono()
   .get('/:id/channels', async (c) => ok(c, await subscriptions.forTask(c.req.param('id'))))
-  .get('/:id/threads', async (c) => ok(c, await threadFollows.forTask((await requireTask(c.req.param('id'))).id)))
+  .get('/:id/threads', async (c) => ok(c, await listFollows(c.req.param('id'))))
+  .post('/:id/threads', validJson(followAddInput), async (c) =>
+    ok(c, await addFollow(c.req.param('id'), c.req.valid('json'))),
+  )
+  .get('/:id/threads/lifetime', async (c) => ok(c, await followDefault(c.req.param('id'))))
+  .put('/:id/threads/lifetime', validJson(followLifetimeInput), async (c) =>
+    ok(c, await setFollowDefault(c.req.param('id'), c.req.valid('json').lifetime)),
+  )
+  .put('/:id/threads/:follow/lifetime', valid('param', threadParam), validJson(followLifetimeInput), async (c) => {
+    const { id, follow } = c.req.valid('param')
+    return ok(c, await setFollowLifetime(id, follow, c.req.valid('json').lifetime))
+  })
   .post('/:id/threads/:follow/stop', valid('param', threadParam), async (c) => {
     const { id, follow } = c.req.valid('param')
     return ok(c, await stopFollowing(id, follow))

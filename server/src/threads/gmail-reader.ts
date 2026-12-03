@@ -3,6 +3,7 @@ import { now } from '../db.js'
 import { redactSecrets } from '../scrub.js'
 import { threadReaders } from '../store/thread-readers.js'
 import { threadReplies } from '../store/thread-replies.js'
+import { REPLY_KEEP_MS } from './expiry.js'
 import { threadMessages, type GmailMessage } from './gmail-thread.js'
 import { TEXT_MAX } from './intake.js'
 
@@ -21,9 +22,10 @@ export interface GmailSession {
   close: () => Promise<void>
 }
 
-/** A message that may reach the agent: newer than its follow, written by someone else. */
-async function isReply(follow: FollowedThread, message: GmailMessage): Promise<boolean> {
-  if (message.at === null || message.at <= Date.parse(follow.created_at)) {
+/** A message that may reach the agent: newer than its follow and its records, by someone else. */
+async function isReply(follow: FollowedThread, message: GmailMessage, at: string): Promise<boolean> {
+  const oldest = Math.max(Date.parse(follow.created_at), Date.parse(at) - REPLY_KEEP_MS)
+  if (message.at === null || message.at <= oldest) {
     return false
   }
   if (message.labels.some((label) => OWN.includes(label))) {
@@ -35,7 +37,7 @@ async function isReply(follow: FollowedThread, message: GmailMessage): Promise<b
 async function readThread(session: GmailSession, follow: FollowedThread, at: string): Promise<number> {
   let queued = 0
   for (const message of threadMessages(await session.thread(follow.thread))) {
-    if (!(await isReply(follow, message))) {
+    if (!(await isReply(follow, message, at))) {
       continue
     }
     const msg = {

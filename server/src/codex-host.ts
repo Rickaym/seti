@@ -43,7 +43,7 @@ export async function relayHost(task: Task, session: AbortSignal) {
   const listed = servers as { name: string; tools: RelayedServer['tools'] }[]
   const toolServers = await openToolRelay(place, relayed(task.id, listed), session)
   const decided = new Set(servers.map((server) => server.name))
-  return { decide: decideByAsking(task.id, session, decided), hooks: null, toolServers } as const
+  return { decide: decideByAsking(task.id, session, decided), elicit: null, hooks: null, toolServers } as const
 }
 
 /** What Seti answers for a Codex agent's session until it ends. */

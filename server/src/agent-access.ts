@@ -32,6 +32,7 @@ import { profiles } from './store/credentials.js'
 import { taskMcpChoices } from './store/mcp.js'
 import { setiPlugins, taskPluginChoices } from './store/plugins.js'
 import { sshHostStore } from './store/ssh.js'
+import { toolsChanged } from './tools-pending.js'
 import { signalWorkspaces } from './workspace/dir.js'
 
 const KIND_LABEL: Record<AccessKind, string> = {
@@ -273,6 +274,7 @@ export async function setTaskAccess(
     return effectiveAccess(task)
   }
   await storeOverride(task, kind, id, override)
+  const was = current ?? accessBase(item)
   const now = override ?? accessBase(item)
   await audit.record({
     actor,
@@ -292,10 +294,12 @@ export async function setTaskAccess(
     },
   })
   signalWorkspaces('task', task.id)
-  await accessListener(
-    task.id,
-    `${verbOf(now, override, item.credential)} ${itemLabel(kind, item.name)} from the next turn`,
-  )
+  const line = `${verbOf(now, override, item.credential)} ${itemLabel(kind, item.name)} from the next turn`
+  if ((kind === 'mcp' || kind === 'plugin') && was !== now) {
+    await toolsChanged(task, [{ kind, id, name: item.name, on: now }], line)
+  } else {
+    await accessListener(task.id, line)
+  }
   if (kind === 'ssh') {
     await sshKeysChanged()
   }

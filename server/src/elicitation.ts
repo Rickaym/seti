@@ -54,7 +54,7 @@ async function confirmedByAllow(
     summary: `Confirmed ${call.tool} to the ${ask.server} MCP server, as the user allowed this call`,
     detail: { server: ask.server, tool: call.tool, call_id: call.id, basis: 'user_allow' },
   })
-  return { action: 'accept', content: form.kind === 'confirm' && form.field !== null ? { [form.field]: true } : {} }
+  return { action: 'accept', content: form.kind === 'confirm' && form.field !== null ? { [form.field]: form.yes } : {} }
 }
 
 /** Puts the server's question to the user, waiting at most the request timeout. */

@@ -6,6 +6,8 @@ import { useTeamChat, useTeamChatStore } from '@/components/team/team-context'
 import { unreadCount } from '@/components/team/team-store'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { useSubagentRows } from '@/hooks/useSubagentRows'
+import { subagentMarks } from '@/lib/subagent-rows'
 import { subagentsLabel } from '@/lib/subtasks'
 import { showFrame, useAgentTabs } from '@/mods/frame-places'
 import { useModAgentActions } from '@/mods/useModCommands'
@@ -91,15 +93,16 @@ export function PhoneActions({ task, subtasks, running, on }: PhoneActionsProps)
   const [subagentsOpen, setSubagentsOpen] = useState(false)
   const chosen = useRef(false)
   const mods = useModAgentActions(task.id)
+  const rows = useSubagentRows(task.id, subtasks)
   const subagents: AgentAction[] =
-    subtasks.length === 0
+    rows.length === 0
       ? []
       : [
           {
             label: 'Subagents',
             icon: Network,
-            detail: String(subtasks.length),
-            ariaLabel: `Subagents, ${subagentsLabel(subtasks)}`,
+            detail: String(rows.length),
+            ariaLabel: `Subagents, ${subagentsLabel(subagentMarks(rows))}`,
             onSelect: () => {
               setSubagentsOpen(true)
             },
@@ -166,7 +169,7 @@ export function PhoneActions({ task, subtasks, running, on }: PhoneActionsProps)
       {subagentsOpen && (
         <SubagentsSheet
           taskId={task.id}
-          subtasks={subtasks}
+          rows={rows}
           onClose={() => {
             setSubagentsOpen(false)
           }}

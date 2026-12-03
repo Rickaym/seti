@@ -6,22 +6,13 @@ import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { useNow } from '@/hooks/useNow'
-import { navigate } from '@/lib/route'
-import {
-  runningBadge,
-  SUBTASK_LABEL,
-  subagentsLabel,
-  subtaskCounts,
-  subtaskElapsed,
-  subtaskRouteId,
-  subtaskTree,
-  type SubtaskNode,
-} from '@/lib/subtasks'
+import { useSubagentRows } from '@/hooks/useSubagentRows'
+import { subagentMarks, type SubagentRow } from '@/lib/subagent-rows'
+import { runningBadge, SUBTASK_LABEL, subagentsLabel, subtaskCounts } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
 import { SubtaskLight } from '@/panels/tasks/StatusPill'
+import { LINE, SubagentList } from '@/panels/tasks/SubagentList'
 
-const INDENT_PX = 12
 const openKey = (taskId: string) => `seti.agent.subagents-open.${taskId}`
 
 function storedOpen(taskId: string): boolean {
@@ -40,79 +31,16 @@ function storeOpen(taskId: string, open: boolean): void {
   }
 }
 
-const LINE = 'px-5 max-md:px-3 in-data-agent-frame:px-2'
-
-interface RowProps {
-  taskId: string
-  node: SubtaskNode
-  selected: boolean
-  onPick: () => void
-}
-
-function StripRow({ taskId, node, selected, onPick }: RowProps) {
-  const { subtask, depth } = node
-  const now = useNow(subtask.status === 'running')
-  const elapsed = subtaskElapsed(subtask, now)
-  return (
-    <li>
-      <button
-        type="button"
-        data-testid="subagent-row"
-        aria-current={selected ? 'page' : undefined}
-        onClick={() => {
-          onPick()
-          navigate('agents', subtaskRouteId(taskId, subtask.tool_use_id))
-        }}
-        className={cn(
-          LINE,
-          'flex w-full items-center gap-2 py-1 text-left text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11',
-          selected && 'agent-tint bg-accent',
-        )}
-      >
-        {depth > 0 && <span aria-hidden className="shrink-0" style={{ width: depth * INDENT_PX }} />}
-        <SubtaskLight status={subtask.status} />
-        <span className="min-w-0 flex-1 truncate">{subtask.description}</span>
-        {elapsed !== null && <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">{elapsed}</span>}
-      </button>
-    </li>
-  )
-}
-
-interface ListProps {
-  taskId: string
-  subtasks: readonly SubtaskBrief[]
-  selected: string | null
-  id?: string
-  className?: string
-  onPick?: () => void
-}
-
-function SubagentList({ taskId, subtasks, selected, id, className, onPick = () => undefined }: ListProps) {
-  return (
-    <ul id={id} className={cn('overflow-y-auto', className)}>
-      {subtaskTree(subtasks).map((node) => (
-        <StripRow
-          key={node.subtask.tool_use_id}
-          taskId={taskId}
-          node={node}
-          selected={node.subtask.tool_use_id === selected}
-          onPick={onPick}
-        />
-      ))}
-    </ul>
-  )
-}
-
 /** "3 subagents" and a light with the count of each status. */
-function SubagentCounts({ subtasks }: { subtasks: readonly SubtaskBrief[] }) {
+function SubagentCounts({ rows }: { rows: readonly SubagentRow[] }) {
   return (
     <>
       <Network className="size-3 shrink-0" aria-hidden />
       <span className="shrink-0 font-semibold text-foreground">
-        {subtasks.length} {subtasks.length === 1 ? 'subagent' : 'subagents'}
+        {rows.length} {rows.length === 1 ? 'subagent' : 'subagents'}
       </span>
       <span aria-hidden className="ml-1.5 flex min-w-0 items-center gap-3 overflow-hidden">
-        {subtaskCounts(subtasks).map(({ status, count }) => (
+        {subtaskCounts(subagentMarks(rows)).map(({ status, count }) => (
           <span key={status} className="flex shrink-0 items-center gap-1 tabular-nums">
             <SubtaskLight status={status} />
             {count}
@@ -131,7 +59,7 @@ interface SubagentStripProps {
   selected?: string | null
 }
 
-/** A subagent's siblings under its header: one line of counts, unfolding into one row each. */
+/** A subagent's siblings and workers under its header: one line of counts, unfolding into rows. */
 export const SubagentStrip = memo(function SubagentStripView({
   taskId,
   subtasks,
@@ -139,7 +67,8 @@ export const SubagentStrip = memo(function SubagentStripView({
 }: SubagentStripProps) {
   const [open, setOpen] = useState(() => storedOpen(taskId))
   const list = useId()
-  if (subtasks.length === 0) {
+  const rows = useSubagentRows(taskId, subtasks)
+  if (rows.length === 0) {
     return null
   }
   const toggle = () => {
@@ -152,7 +81,7 @@ export const SubagentStrip = memo(function SubagentStripView({
         type="button"
         aria-expanded={open}
         aria-controls={open ? list : undefined}
-        aria-label={subagentsLabel(subtasks)}
+        aria-label={subagentsLabel(subagentMarks(rows))}
         onClick={toggle}
         className={cn(
           LINE,
@@ -160,13 +89,13 @@ export const SubagentStrip = memo(function SubagentStripView({
         )}
       >
         <ChevronRight className={cn('size-3 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
-        <SubagentCounts subtasks={subtasks} />
+        <SubagentCounts rows={rows} />
       </button>
       {open && (
         <SubagentList
           id={list}
           taskId={taskId}
-          subtasks={subtasks}
+          rows={rows}
           selected={selected}
           className="max-h-48 border-t border-border/60 in-data-agent-frame:max-h-32"
         />
@@ -182,17 +111,19 @@ interface SubagentsButtonProps {
   compact?: boolean
 }
 
-/** The agent's subagents behind a header button badged with the running count; none hides it. */
+/** The agent's subagents and workers behind a header button badged with the running count. */
 export function SubagentsButton({ taskId, subtasks, compact = false }: SubagentsButtonProps) {
   const [open, setOpen] = useState(false)
-  if (subtasks.length === 0) {
+  const rows = useSubagentRows(taskId, subtasks)
+  if (rows.length === 0) {
     return null
   }
-  const badge = runningBadge(subtasks)
-  const label = subagentsLabel(subtasks)
+  const marks = subagentMarks(rows)
+  const badge = runningBadge(marks)
+  const label = subagentsLabel(marks)
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <Hint text="Subagents this agent started">
+      <Hint text="Subagents and agents this agent started">
         <PopoverTrigger asChild>
           <Button
             variant="ghost"
@@ -213,11 +144,11 @@ export function SubagentsButton({ taskId, subtasks, compact = false }: Subagents
         className="w-96 gap-0 p-0 max-md:w-[calc(100vw-1.5rem)]"
       >
         <div className="flex h-7 items-center gap-1.5 border-b border-border/60 px-3 text-2xs text-muted-foreground">
-          <SubagentCounts subtasks={subtasks} />
+          <SubagentCounts rows={rows} />
         </div>
         <SubagentList
           taskId={taskId}
-          subtasks={subtasks}
+          rows={rows}
           selected={null}
           className="max-h-72 [&_button]:px-3"
           onPick={() => {
@@ -231,12 +162,12 @@ export function SubagentsButton({ taskId, subtasks, compact = false }: Subagents
 
 interface SubagentsSheetProps {
   taskId: string
-  subtasks: readonly SubtaskBrief[]
+  rows: readonly SubagentRow[]
   onClose: () => void
 }
 
 /** The agent's subagents in a bottom sheet, which the phone's actions menu opens. */
-export function SubagentsSheet({ taskId, subtasks, onClose }: SubagentsSheetProps) {
+export function SubagentsSheet({ taskId, rows, onClose }: SubagentsSheetProps) {
   return (
     <Sheet
       open
@@ -255,11 +186,11 @@ export function SubagentsSheet({ taskId, subtasks, onClose }: SubagentsSheetProp
       >
         <SheetTitle className="sr-only">Subagents</SheetTitle>
         <div className="flex min-h-11 items-center gap-1.5 border-b border-border/60 px-3 text-xs text-muted-foreground">
-          <SubagentCounts subtasks={subtasks} />
+          <SubagentCounts rows={rows} />
         </div>
         <SubagentList
           taskId={taskId}
-          subtasks={subtasks}
+          rows={rows}
           selected={null}
           className="max-h-[60dvh] [&_button]:px-3"
           onPick={onClose}

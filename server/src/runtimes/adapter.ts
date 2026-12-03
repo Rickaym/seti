@@ -63,6 +63,8 @@ export interface ToolServerState {
   error?: string
   /** How the runtime reaches it, such as stdio or http; null when it does not say. */
   transport: string | null
+  /** The names of its tools once connected, where the runtime lists them. */
+  tools?: string[]
 }
 
 /**
@@ -186,6 +188,7 @@ export interface RuntimeShapes {
   vendor: unknown
   realised: unknown
   decide: unknown
+  elicit: unknown
   hooks: unknown
   hostServers: unknown
   policy: unknown
@@ -215,6 +218,11 @@ export interface RuntimeSession<S extends RuntimeShapes> {
   readonly stopBackground?: (jobId: string) => Promise<void>
   /** How the session's tool servers connected. */
   readonly toolServers?: () => Promise<ToolServerState[]>
+  /**
+   * Loads plugin folders into the idle process, keeping the ones it has; `busy` while a turn or
+   * background work runs, so nothing changes under it.
+   */
+  readonly addPlugins?: (paths: readonly string[]) => Promise<'applied' | 'busy'>
   /** Hands the running process new rules, which apply from its next tool call. */
   readonly setPolicy?: (policy: S['policy']) => Promise<void>
   /** Switches the running process's permission mode. */
@@ -228,6 +236,8 @@ export interface SessionHost<S extends RuntimeShapes> {
    * input where the runtime lets a reply change it, or denies it with a message.
    */
   readonly decide: S['decide']
+  /** Answers a question an MCP server asks during a call, where the runtime takes an answer. */
+  readonly elicit: S['elicit']
   /** The checks around tool calls, subagent starts and compaction. */
   readonly hooks: S['hooks']
   /** The tool servers that run in Seti's own process. */

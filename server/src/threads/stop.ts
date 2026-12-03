@@ -25,7 +25,7 @@ export async function stopFollowing(taskId: string, followId: number): Promise<L
   const reason = whoStops()
   const stopped = await threadReplies.stop(followId, reason, now())
   if (stopped === undefined) {
-    return follow
+    return { ...follow, waiting: null }
   }
   const where = follow.channel_name === null ? `${follow.service} ${follow.channel}` : `#${follow.channel_name}`
   await audit.record({
@@ -36,5 +36,5 @@ export async function stopFollowing(taskId: string, followId: number): Promise<L
     summary: `Stopped task "${task.title}" following a thread in ${where}`,
     detail: { title: task.title, follow_id: follow.id, service: follow.service, channel: follow.channel, reason },
   })
-  return { ...stopped, channel_name: follow.channel_name, ends_at: follow.ends_at }
+  return { ...stopped, channel_name: follow.channel_name, ends_at: follow.ends_at, waiting: null }
 }

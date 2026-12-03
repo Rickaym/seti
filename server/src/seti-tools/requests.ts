@@ -25,8 +25,8 @@ const requestChange = setiTool({
     'its variable name and hosts; the user pastes the key into the request in Seti as they allow it, and you ' +
     'only ever hold a placeholder; body true also asks for the value in request bodies, for a login that ' +
     'posts it as JSON or a form, and works for a variable you already have), mcp_server (an MCP server this install has that is off for you, by the ' +
-    'name your system prompt or list_mcp_servers gives; your session restarts with its tools for the turn ' +
-    'that brings the answer), shared_tool (one script ' +
+    'name your system prompt or list_mcp_servers gives; once your turn ends Seti loads its tools into your ' +
+    'session, keeping the conversation, and its answer says whether it connected), shared_tool (one script ' +
     'file of yours, at most 64 KB, that proved useful, as a typed tool for every agent: name it, describe ' +
     'what it does, give its arguments as a JSON Schema object in input, say in writes whether it changes or ' +
     'sends anything outside the workspace, and list the variables it reads with their hosts in needs. The ' +

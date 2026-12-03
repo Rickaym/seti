@@ -56,7 +56,7 @@ test('the access dialog lays MCP servers in two columns and turns a group all on
   await all.click()
   await expect(list.getByRole('switch', { checked: true })).toHaveCount(11)
   await expect(all).toBeDisabled()
-  await expect(toasts(page).filter({ hasText: 'Applies from the next turn' })).toBeVisible()
+  await expect(toasts(page).filter({ hasText: 'Loads once the agent is idle' })).toBeVisible()
   expect(served.puts()).toBe(8)
 
   await clear.click()

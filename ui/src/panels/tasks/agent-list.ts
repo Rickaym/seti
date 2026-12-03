@@ -22,8 +22,6 @@ export interface AgentRow {
   task: TaskListEntry
   running: number
   status: TaskDisplayStatus
-  /** The listed agent that started it, which the row sits under; null at the top level. */
-  under?: string | null
 }
 
 function words(row: AgentRow): string {
@@ -69,37 +67,15 @@ export function groupAgents(rows: readonly AgentRow[]): { needsYou: AgentRow[]; 
 }
 
 /**
- * The rows in their order with each agent's helpers right under it, named by `under`. A helper
- * whose caller is not among the rows stays at the top level where it was.
+ * The rows without the workers of a listed agent, which its subagents list holds instead. A
+ * worker whose caller is not listed, such as an archived one, or is a worker itself, stays.
  */
-export function nestDelegates(rows: readonly AgentRow[]): AgentRow[] {
-  const listed = new Map(rows.map((row) => [row.task.id, row]))
-  const helpers = new Map<string, AgentRow[]>()
-  const top: AgentRow[] = []
-  for (const row of rows) {
+export function withoutWorkers(rows: readonly AgentRow[], listed: readonly AgentRow[]): AgentRow[] {
+  const callers = new Map(listed.map((row) => [row.task.id, row.task.delegated_by]))
+  return rows.filter((row) => {
     const caller = row.task.delegated_by
-    if (caller !== null && caller !== row.task.id && listed.has(caller)) {
-      helpers.set(caller, [...(helpers.get(caller) ?? []), row])
-    } else {
-      top.push(row)
-    }
-  }
-  const out: AgentRow[] = []
-  const placed = new Set<string>()
-  const place = (row: AgentRow, under: string | null) => {
-    if (placed.has(row.task.id)) {
-      return
-    }
-    placed.add(row.task.id)
-    out.push({ ...row, under })
-    for (const helper of helpers.get(row.task.id) ?? []) {
-      place(helper, row.task.title)
-    }
-  }
-  for (const row of [...top, ...rows]) {
-    place(row, null)
-  }
-  return out
+    return caller === null || caller === row.task.id || !callers.has(caller) || callers.get(caller) !== null
+  })
 }
 
 /** The unseen agent to open next, newest first, other than the one open now; null for none. */

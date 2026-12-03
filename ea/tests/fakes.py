@@ -774,6 +774,7 @@ class FakeSeti:
     rewind_files: dict[str, Any] = field(default_factory=dict)
     task_packs: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     task_threads: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    follow_defaults: dict[str, str] = field(default_factory=dict)
     ea_pack_ids: list[str] = field(default_factory=list)
     ea_pack_max: int = 8000
     handles: dict[str, str] = field(default_factory=dict)
@@ -1022,6 +1023,11 @@ class FakeSeti:
     def _put(self, parts: list[str], request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content or b"{}")
         match parts:
+            case ["tasks", task_id, "threads", "lifetime"]:
+                self.follow_defaults[task_id] = body["lifetime"]
+                return ok(body)
+            case ["tasks", task_id, "threads", follow, "lifetime"]:
+                return ok({"id": int(follow), "task_id": task_id, **body})
             case ["tasks", task_id]:
                 task = self._task(task_id) or next((t for t in self.archived if t["id"] == task_id), None)
                 return ok({**task, **body}) if task else err(404, "Task not found")
@@ -1325,6 +1331,8 @@ class FakeSeti:
                 return ok(self.task_packs.get(task_id, []))
             case ["tasks", task_id, "threads"]:
                 return ok(self.task_threads.get(task_id, []))
+            case ["tasks", task_id, "threads", "lifetime"]:
+                return ok({"lifetime": self.follow_defaults.get(task_id, "day")})
             case ["tasks", task_id, "mcp"]:
                 return (
                     ok(self.task_mcp_servers(task_id)) if self._task(task_id) else err(404, "Task not found")
@@ -1531,6 +1539,8 @@ class FakeSeti:
                 return self._answer_request(task_id, request_id, body, request.headers.get("x-seti-ea-ask"))
             case ["tasks", task_id, "threads", follow, "stop"]:
                 return ok({"id": int(follow), "task_id": task_id, "stopped_at": "2026-01-03T00:00:00Z"})
+            case ["tasks", task_id, "threads"]:
+                return ok({"id": 9, "task_id": task_id, "lifetime": body["lifetime"], "every": True})
             case ["tasks", "start"]:
                 return ok(self._planned_task(body))
             case ["notifications", "test"]:

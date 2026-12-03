@@ -26,6 +26,7 @@ from seti_ea.request_answers import RequestAnswers
 from seti_ea.role_tools import ROLE_SPECS, RoleTools
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.settings_tools import SETTINGS_SPECS, SETTINGS_WRITES
+from seti_ea.thread_lines import FOLLOW_LIFETIMES
 from seti_ea.toolkit import (
     TASK_REF,
     ToolError,
@@ -345,9 +346,24 @@ ACTION_SPECS: list[ToolSpec] = [
     ToolSpec(
         "link_pr",
         "Link a pull request to an agent, or to one of its subagents, so its CI, reviews and comments "
-        "reach the agent as updates.",
-        {"task": TASK_REF, "pr": PR_REF, "subagent": SUBAGENT_REF},
-        ["task", "pr"],
+        "reach the agent as updates. Or, with thread, have it follow a chat or thread, or with lifetime "
+        "set how long follows last; those need the user's yes.",
+        {
+            "task": TASK_REF,
+            "pr": PR_REF,
+            "subagent": SUBAGENT_REF,
+            "thread": {
+                "type": "string",
+                "description": "A followed thread's id from get_task, or a link or id to follow.",
+            },
+            "lifetime": {
+                "type": "string",
+                "enum": list(FOLLOW_LIFETIMES),
+                "description": "day, week or kept; kept when left out.",
+            },
+            "confirmed": CONFIRMED,
+        },
+        ["task"],
     ),
     ToolSpec(
         "unlink_pr",
@@ -1118,6 +1134,8 @@ class AgentActions:
 
     async def link_pr(self, args: Mapping[str, Any]) -> ToolResult:
         task, title = await self._task_ref(args)
+        if args.get("thread") is not None or args.get("lifetime") is not None:
+            return await self._follow(args, task, title)
         url = await self._pr_to_link(arg_str(args, "pr"))
         label = pr_label(url)
         sub_ref = arg_str(args, "subagent", required=False)
@@ -1189,6 +1207,32 @@ class AgentActions:
             return ask("unlink_pr", args, effect, f"unlink {label}")
         await self._seti.delete(path, {"url": url})
         return ToolResult(f"Unlinked {label} from {owner}.", clip(f"Unlinked {label} from {title}", 70))
+
+    async def _follow(self, args: Mapping[str, Any], task: Mapping[str, Any], title: str) -> ToolResult:
+        lifetime = arg_str(args, "lifetime", required=False) or "kept"
+        if lifetime not in FOLLOW_LIFETIMES:
+            raise ToolError("Lifetime must be day, week or kept.", "Bad lifetime")
+        words = FOLLOW_LIFETIMES[lifetime]
+        base = f"/tasks/{task.get('id')}/threads"
+        thread = str(args.get("thread") or "").strip()
+        body = {"lifetime": lifetime}
+        if not thread:
+            path, effect = (
+                f"{base}/lifetime",
+                f"Each thread or chat {title} writes in stays followed {words}.",
+            )
+        elif thread.isdigit():
+            path, effect = f"{base}/{thread}/lifetime", f"{title} follows that thread or chat {words}."
+        else:
+            path = base
+            effect = f"{title} follows {clip(thread, 80)} {words}; each new message there reaches it."
+        if not await self._cleared(args, gate_key("link_pr", path, lifetime, thread)):
+            return ask("link_pr", args, effect, f"change what {title} follows")
+        if path == base:
+            await self._seti.post(path, {"place": thread, **body})
+        else:
+            await self._seti.put(path, body)
+        return ToolResult(f"Done: {effect}", clip(f"Follows of {title}: {lifetime}", 70))
 
     async def _stop_thread(
         self, args: Mapping[str, Any], task: Mapping[str, Any], title: str, thread: int

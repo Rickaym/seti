@@ -32,6 +32,9 @@ import { mcpBroken, noteAccessChange, useTaskAccess } from './access'
 import { unavailableKinds } from './unavailable'
 
 const APPLIES = 'Applies from the next turn'
+/** MCP servers and plugins reach a running agent between its turns, so they say so. */
+const appliesFor = (kinds: readonly AccessItem['kind'][]) =>
+  kinds.every((kind) => kind === 'mcp' || kind === 'plugin') ? 'Loads once the agent is idle' : APPLIES
 
 /** Off is least privilege, so it reads muted; broken means on but not working, as without a key. */
 type ChipState = 'on' | 'off' | 'broken'
@@ -210,7 +213,7 @@ export function TaskAccessDialog({
         setView(await apiPut<TaskAccessView>(`/tasks/${task.id}/access`, body))
       }
       noteAccessChange(task.id)
-      toast.success(APPLIES)
+      toast.success(appliesFor(items.map((item) => item.kind)))
     } catch (e) {
       toast.error(errorText(e))
       load()
@@ -225,7 +228,7 @@ export function TaskAccessDialog({
       const body: TaskAccessInput = { kind: item.kind, id: item.id, enabled }
       setView(await apiPut<TaskAccessView>(`/tasks/${task.id}/access`, body))
       noteAccessChange(task.id)
-      toast.success(APPLIES)
+      toast.success(appliesFor([item.kind]))
     } catch (e) {
       toast.error(errorText(e))
     } finally {
@@ -254,7 +257,7 @@ export function TaskAccessDialog({
           {view?.sandboxed === false && ' SSH, AWS and credentials need the sandbox.'}
           <InfoTip
             label="About access"
-            text="Each item follows its default unless this agent has its own choice. Changes apply from the next turn."
+            text="Each item follows its default unless this agent has its own choice. Changes apply from the next turn; MCP servers and plugins load as soon as the agent is idle, keeping the conversation."
           />
         </p>
         <CredentialsRow task={task} onChanged={onChanged} />

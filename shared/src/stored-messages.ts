@@ -114,6 +114,7 @@ const setiPayload = z.looseObject({
   edited: z
     .looseObject({ fields: z.array(text), denied: z.boolean(), tool: text.optional(), call: text.optional() })
     .optional(),
+  tools: text.optional(),
 })
 
 const shellPayload = z.looseObject({
