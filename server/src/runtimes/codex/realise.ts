@@ -198,7 +198,7 @@ export const CODEX_OWN_TOKENS = 5000
  * The share of the window one command's output may take, by Codex's count of four bytes a token:
  * dense output such as digits costs near a token a byte, so five outputs still leave room.
  */
-const ENDPOINT_OUTPUT_SHARE = 1 / 64
+const ENDPOINT_OUTPUT_SHARE = 1 / 32
 
 /**
  * A custom endpoint's provider and settings: its base URL with the key's placeholder, and the
