@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page } from '@playwright/test'
-import type { ChannelSecret } from '@seti/shared'
+import type { ChannelInfo, ChannelSecret } from '@seti/shared'
 import { openAgentSettings } from './agent-settings.js'
 import { openSeedDb } from './db.js'
 import { expect } from './fixtures.js'
+import { expectFitsPhone } from './phone-layout.js'
 import { seedThreadAgent, shot } from './thread-replies.js'
 
 /** A generic webhook the fake WhatsApp bridge posted one message to; delete it when done. */
@@ -81,4 +82,56 @@ export async function stopFollowedChat(page: Page, id: string, number: string, t
   const stop = threads.getByRole('button', { name: `Stop following WhatsApp +${number}` })
   await (tap ? stop.tap() : stop.click())
   await expect(page.getByTestId('task-threads')).toHaveCount(0)
+}
+
+/** Turns Chats and Groups off on every WhatsApp webhook, so no chat's reply has a way in. */
+async function noChatReplies(request: APIRequestContext): Promise<void> {
+  const listed = await request.get('/api/channels')
+  expect(listed.ok()).toBe(true)
+  for (const channel of ((await listed.json()) as { data: ChannelInfo[] }).data) {
+    if (channel.source === 'webhook' && channel.threads?.service === 'whatsapp') {
+      const off = await request.put(`/api/channels/${channel.id}/threads`, { data: { replies: false, dms: false } })
+      expect(off.ok()).toBe(true)
+    }
+  }
+}
+
+async function chatsLine(page: Page, id: string, number: string) {
+  await page.goto(`/#agents/${id}`)
+  const dialog = await openAgentSettings(page, 'Team')
+  await expect(dialog.getByTestId('task-threads')).toContainText(`WhatsApp +${number}`)
+  return dialog.getByTestId('replies-need-webhook')
+}
+
+/** A followed chat's row says replies need Chats on, until a WhatsApp webhook has it on. */
+export async function expectChatsNeeded(
+  page: Page,
+  request: APIRequestContext,
+  { baseURL, name, number, tap }: { baseURL: string; name: string; number: string; tap: boolean },
+): Promise<void> {
+  const id = await seedChatFollower(`${name} agent`, number)
+  const line = page.getByTestId('replies-need-webhook')
+  await expect(async () => {
+    await noChatReplies(request)
+    await expect(await chatsLine(page, id, number)).toHaveText('Replies need Chats on', { timeout: 3000 })
+  }).toPass()
+  if (!tap) {
+    await line.hover()
+    await expect(page.getByRole('tooltip')).toContainText('only while Chats is on for the WhatsApp webhook')
+  }
+  await shot(page, 'whatsapp-chats-needed')
+  if (tap) {
+    await expectFitsPhone(page, 'a followed WhatsApp chat saying replies need Chats on')
+  }
+  await (tap ? line.tap() : line.click())
+  await expect(page).toHaveURL(/#settings\/channels$/)
+
+  const webhook = await bridgeWebhook(request, baseURL, `${name} webhook`)
+  try {
+    const on = await request.put(`/api/channels/${webhook}/threads`, { data: { dms: true } })
+    expect(on.ok()).toBe(true)
+    await expect(await chatsLine(page, id, number)).toHaveCount(0)
+  } finally {
+    await request.delete(`/api/channels/${webhook}`)
+  }
 }

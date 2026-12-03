@@ -1,9 +1,9 @@
-import type { ListedThread } from '@seti/shared'
+import type { ListedThread, ThreadReach } from '@seti/shared'
 import { ExternalLink, MessageSquareReply, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
-import { RepliesNeedWebhook } from '@/components/RepliesNeedWebhook'
+import { RepliesNeedWebhook, type ReplyWay } from '@/components/RepliesNeedWebhook'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/useNow'
 import { useThreadReach } from '@/hooks/useThreadReach'
@@ -32,6 +32,23 @@ const hintOf = (thread: ListedThread) => {
     return `The thread ${thread.thread}`
   }
   return thread.channel_name === null ? 'Seti has not seen this channel name yet' : thread.channel
+}
+
+/** The switch a followed WhatsApp chat needs that no webhook has on; null when one has it on. */
+function whatsappWayOff(chat: string, reach: ThreadReach | null): ReplyWay | null {
+  if (reach === null) {
+    return null
+  }
+  if (chat.endsWith('@g.us')) {
+    return reach.groups === 0 ? 'groups' : null
+  }
+  return reach.chats === 0 ? 'chats' : null
+}
+
+/** On a followed WhatsApp chat, the switch its replies need while no webhook has it on. */
+function WhatsappWayOff({ thread, reach }: { thread: ListedThread; reach: ThreadReach | null }) {
+  const way = thread.service === 'whatsapp' ? whatsappWayOff(thread.channel, reach) : null
+  return way === null ? null : <RepliesNeedWebhook way={way} />
 }
 
 const TICK_MS = 60_000
@@ -91,6 +108,7 @@ export function TaskThreads({ taskId }: { taskId: string }) {
                   </time>
                 </Hint>
               </span>
+              <WhatsappWayOff thread={thread} reach={reach} />
             </span>
             {thread.url !== null && (
               <a

@@ -1621,7 +1621,11 @@ interrupted only for that.
   within `dm_window`. The user's own messages, reactions and messages without an id are never
   queued. Matching runs before the webhook's filter, so a followed message reaches its agent even
   when the filter keeps it from the subscribers, and the subscribers get what the filter decides,
-  without THR-3's mentions-only rule. Queued text is redacted and routed as THR-4.
+  without THR-3's mentions-only rule. Queued text is redacted and routed as THR-4. While no
+  webhook marked WhatsApp has Chats on, each direct chat an agent follows says on its row in the
+  agent's list, without styling it as an error, that its replies need Chats on, and opens Channels;
+  a followed group says the same of Groups. A WhatsApp webhook's Groups never counts as THR-8's
+  Slack thread replies.
 - THR-11: A Gmail message an agent sends with `send_message`, `reply` or `forward` of the server
   at Google's Gmail MCP host, whose result names the message id and its thread id, makes the agent
   follow that thread (THR-1's recording, cap and expiry). While Mail replies is on, Seti reads the

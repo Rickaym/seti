@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { test } from './support/fixtures.js'
 import {
   bridgeWebhook,
+  expectChatsNeeded,
   expectWhatsappSwitches,
   seedChatFollower,
   stopFollowedChat,
@@ -17,4 +18,13 @@ test('a WhatsApp bridge webhook shows Groups and Chats off, then on', async ({ p
 test('the Team tab lists a followed WhatsApp chat by number and stops it', async ({ page }) => {
   const id = await seedChatFollower(`E2E chat follower ${randomUUID().slice(0, 8)}`, '491701110001')
   await stopFollowedChat(page, id, '491701110001', false)
+})
+
+test('a followed WhatsApp chat says its replies need Chats on until a webhook has it on', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const name = `E2E chats ${randomUUID().slice(0, 8)}`
+  await expectChatsNeeded(page, request, { baseURL: baseURL ?? '', name, number: '491701110003', tap: false })
 })
