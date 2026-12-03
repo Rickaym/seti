@@ -43,6 +43,8 @@ export interface ListedThread extends FollowedThread {
   ends_at: string | null
   /** Why no message can reach the agent there now, such as a switch that is off; null when one can. */
   waiting: string | null
+  /** Why Seti's last read of the thread failed, for threads Seti reads itself; null when it worked. */
+  read_error: string | null
 }
 
 /** Changes how long one follow lasts. */
@@ -93,7 +95,14 @@ export interface MailReplies {
   signed_in: boolean
   /** When Seti last read the followed threads; null before the first read. */
   read_at: string | null
+  /** Why Seti could not read a followed thread in its last run; null when every read worked. */
+  error: string | null
+  /** The switch is on but Seti has not checked for new mail for `MAIL_STALE_MINUTES`. */
+  stale: boolean
 }
+
+/** How long Mail replies may go without a run before the switch says Seti stopped checking. */
+export const MAIL_STALE_MINUTES = 15
 
 /** Turns reading replies in followed Gmail threads on or off; only the user does. */
 export const mailRepliesInput = z.object({ on: z.boolean() })

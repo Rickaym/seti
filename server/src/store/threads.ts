@@ -149,7 +149,7 @@ export const threadFollows = {
   forTask: async (taskId: string): Promise<StoredThread[]> => {
     const rows = await sql<Omit<StoredThread, 'ends_at'>[]>`SELECT f.id::int AS id, f.task_id, f.service, f.space,
         f.container AS channel, f.thread, f.since, f.url, f.last_sent_at, f.last_activity_at, f.replies, f.stopped_at,
-        f.stop_reason, f.created_at, f.lifetime, f.every, n.name AS channel_name
+        f.stop_reason, f.created_at, f.lifetime, f.every, f.read_error, n.name AS channel_name
       FROM thread_follow f
       LEFT JOIN slack_name n ON n.id = f.container AND f.service = 'slack'
       WHERE f.task_id = ${taskId}

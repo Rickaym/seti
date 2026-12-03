@@ -80,10 +80,13 @@ export interface ChannelInput extends InputBase {
   delivery?: DeliveryTiming
 }
 
-/** A reply in an outside thread the agent posted in, such as on Slack; subject is who wrote it. */
+/**
+ * A reply in an outside thread the agent posted in, such as on Slack; subject is who wrote it. An
+ * unreadable one says Seti cannot read the thread, so its replies do not reach the agent.
+ */
 export interface ThreadInput extends InputBase {
   source: 'thread'
-  kind: 'reply'
+  kind: 'reply' | 'unreadable'
   /** Where the thread lives, such as slack. */
   service: string
   /** The conversation, such as a Slack channel id. */

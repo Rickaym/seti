@@ -56,3 +56,36 @@ export async function stopFollowedMail(page: Page, id: string, tap: boolean): Pr
   await (tap ? stop.tap() : stop.click())
   await expect(page.getByTestId('task-threads')).toHaveCount(0)
 }
+
+const FAILED = "Google's Gmail server could not get_thread: Action could not be completed."
+
+/** The switch, while on, says when Seti last read, that it stopped checking and why a read failed. */
+export async function expectMailReadState(page: Page): Promise<void> {
+  const read_at = new Date(Date.now() - 20 * 60_000).toISOString()
+  const state = { on: true, signed_in: true, read_at, error: FAILED, stale: true }
+  await page.route(/\/api\/channels\/mail-replies$/, async (route) =>
+    route.fulfill({ json: { data: state, meta: {} } }),
+  )
+  await page.goto('/#settings/channels')
+  const read = page.getByTestId('mail-replies-read')
+  await read.scrollIntoViewIfNeeded()
+  await expect(read).toHaveText('Last read 20m ago. Seti has not checked for new mail in over 15 minutes.')
+  await expect(page.getByTestId('mail-replies-error')).toHaveText(`Last read failed: ${FAILED}`)
+  await shot(page, 'mail-replies-failed')
+}
+
+/** A followed Gmail thread whose last read failed says so on its row, with the reason on hover. */
+export async function expectUnreadFollow(page: Page, id: string, tap: boolean): Promise<void> {
+  const db = openSeedDb()
+  await db.run(`UPDATE thread_follow SET read_error = ? WHERE task_id = ? AND service = 'gmail'`, FAILED, id)
+  await db.close()
+  await page.goto(`/#agents/${id}`)
+  await openAgentSettings(page, 'Team')
+  const failed = page.getByTestId('task-threads').getByTestId('thread-read-error')
+  await expect(failed).toHaveText('not read')
+  if (!tap) {
+    await failed.hover()
+    await expect(page.getByRole('tooltip')).toContainText(`Seti could not read this thread: ${FAILED}`)
+  }
+  await shot(page, 'gmail-follow-not-read')
+}

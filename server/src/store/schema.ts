@@ -127,6 +127,7 @@ import {
   DROP_FOLLOW_DEFAULTS,
   FOLLOW_ADDRESSEES,
   FOLLOW_LIFETIMES,
+  MAIL_READ_ERRORS,
   THREAD_FOLLOWS,
   THREAD_READERS,
 } from './schema-threads.js'
@@ -325,5 +326,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 172, name: 'follow_lifetimes', sql: FOLLOW_LIFETIMES },
   { version: 173, name: 'follow_addressees', sql: FOLLOW_ADDRESSEES },
   { version: 174, name: 'drop_follow_defaults', sql: DROP_FOLLOW_DEFAULTS },
-  { version: 175, name: 'task_workers_switch', sql: TASK_WORKERS, run: workersSwitch },
+  { version: 175, name: 'mail_read_errors', sql: MAIL_READ_ERRORS },
+  { version: 176, name: 'task_workers_switch', sql: TASK_WORKERS, run: workersSwitch },
 ]

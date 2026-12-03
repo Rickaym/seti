@@ -1,5 +1,5 @@
 import type { FollowLifetime, ListedThread, ThreadReach } from '@seti/shared'
-import { ExternalLink, Hourglass, MessageSquareReply, X } from 'lucide-react'
+import { ExternalLink, Hourglass, MailWarning, MessageSquareReply, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
@@ -104,6 +104,14 @@ function ThreadRow({
               <span className="inline-flex items-center gap-0.5" data-testid="thread-waiting">
                 <Hourglass className="size-3" aria-hidden />
                 waiting
+              </span>
+            </Hint>
+          )}
+          {thread.read_error !== null && thread.stopped_at === null && (
+            <Hint text={`Seti could not read this thread: ${thread.read_error}`}>
+              <span className="inline-flex items-center gap-0.5 text-destructive" data-testid="thread-read-error">
+                <MailWarning className="size-3" aria-hidden />
+                not read
               </span>
             </Hint>
           )}
