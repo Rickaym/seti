@@ -346,22 +346,20 @@ ACTION_SPECS: list[ToolSpec] = [
     ToolSpec(
         "link_pr",
         "Link a pull request to an agent, or to one of its subagents, so its CI, reviews and comments "
-        "reach the agent as updates. Or, with thread instead of pr, keep the agent on a Slack channel or "
-        "thread, a WhatsApp chat or a Gmail thread, or change how long a followed one lasts; with only "
-        "lifetime, set how long the threads the agent writes in stay followed. Threads need the user's yes.",
+        "reach the agent as updates. Or, with thread, have it follow a chat or thread, or with lifetime "
+        "set how long follows last; those need the user's yes.",
         {
             "task": TASK_REF,
             "pr": PR_REF,
             "subagent": SUBAGENT_REF,
             "thread": {
                 "type": "string",
-                "description": "A followed thread's id from get_task, or a Slack link, #channel, WhatsApp "
-                "number or Gmail thread id to follow.",
+                "description": "A followed thread's id from get_task, or a link or id to follow.",
             },
             "lifetime": {
                 "type": "string",
                 "enum": list(FOLLOW_LIFETIMES),
-                "description": "day, week or kept (until the user stops it); kept when left out.",
+                "description": "day, week or kept; kept when left out.",
             },
             "confirmed": CONFIRMED,
         },
