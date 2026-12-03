@@ -239,13 +239,12 @@ export async function sessionHost(
   const elicit = elicitAnswers(async (asked, signal) =>
     nodeLink.ask(task.id, 'call.decide', { call: elicitationCall(asked) }, AbortSignal.any([signal, session])),
   )
-  const own = withHooks(sessionHooks(task, guardScope(task, sandboxed, sandboxDirs), session, decided), {
-    PreToolUse: [dirs.matcher],
-  })
+  const checks = sessionHooks(task, guardScope(task, sandboxed, sandboxDirs), session, decided)
+  const own = withHooks(withHooks(checks, elicit.hooks), { PreToolUse: [dirs.matcher] })
   return {
     decide: shadow.observe(decideByAsking(task.id, session, { edits, dirs }, decided)),
     elicit: elicit.onElicitation,
-    hooks: withHooks(withHooks(withHooks(own, elicit.hooks), notes), shadow.hooks),
+    hooks: withHooks(withHooks(own, notes), shadow.hooks),
     toolServers: Object.fromEntries(servers.map((server) => [server.name, hostedServer(task.id, server)])),
   }
 }
