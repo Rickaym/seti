@@ -17,7 +17,7 @@ export interface ChangeOutcome {
 const NAMED_TOOLS = 5
 
 /** A server or plugin as the user knows it: a plugin's server by its plugin's name. */
-export const labelOf = (change: ToolChange) =>
+const labelOf = (change: ToolChange) =>
   change.kind === 'plugin' ? change.name : (/^plugin:([^:]+):/.exec(change.name)?.[1] ?? change.name)
 
 const named = (tools: readonly string[]) => {
