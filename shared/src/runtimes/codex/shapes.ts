@@ -115,6 +115,9 @@ export type Item = z.infer<typeof threadItem>
 
 export const turnParams = z.looseObject({ turn })
 
+/** An MCP server Codex starts after the thread, as its startup status changes. */
+export const serverStartup = z.looseObject({ name: z.string(), status: z.string() })
+
 const count = z.number().nonnegative()
 
 /** What a turn spent, summed by Seti from its model calls; `usd` is an estimate. */

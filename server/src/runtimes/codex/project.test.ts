@@ -93,6 +93,22 @@ describe('a recorded Codex turn in neutral events', () => {
   })
 })
 
+describe('Codex MCP servers', () => {
+  it('reports each server state after the thread starts, by the names every runtime uses', () => {
+    expect(one('mcpServer/startupStatus/updated', { threadId: ROOT, name: 'gmail', status: 'starting' })).toEqual({
+      v: 1,
+      thread: '',
+      type: 'server.status',
+      name: 'gmail',
+      status: 'pending',
+    })
+    const ready = one('mcpServer/startupStatus/updated', { threadId: ROOT, name: 'gmail', status: 'ready' })
+    expect(ready).toMatchObject({ type: 'server.status', status: 'connected' })
+    const failed = one('mcpServer/startupStatus/updated', { threadId: ROOT, name: 'app', status: 'failed' })
+    expect(failed).toMatchObject({ type: 'server.status', name: 'app', status: 'failed' })
+  })
+})
+
 describe('Codex calls', () => {
   it('unwraps the shell, quotes included, and reads a declined command as denied', () => {
     expect(one('item/started', item(shell('inProgress')))).toMatchObject({

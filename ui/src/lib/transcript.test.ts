@@ -120,3 +120,47 @@ describe('the results of calls a stop ended', () => {
     ])
   })
 })
+
+describe('the MCP servers of a session start', () => {
+  const events = (payload: unknown[]) => {
+    nextId += 1
+    return {
+      id: nextId,
+      task_id: 't',
+      outward: [],
+      created_at: '2026-10-02T10:00:00.000Z',
+      kind: 'events',
+      payload,
+    } as unknown as MessageRow
+  }
+  const start = (sessionId: string) =>
+    events([{ v: 1, thread: '', type: 'session.started', sessionId, model: 'm', mode: null, servers: [] }])
+  const status = (name: string, state: string) =>
+    events([{ v: 1, thread: '', type: 'server.status', name, status: state }])
+
+  it('count the servers a runtime reports after it started, as they now stand', () => {
+    const first = start('s1')
+    const index = indexTranscript([
+      first,
+      status('seti', 'pending'),
+      status('gmail', 'pending'),
+      status('seti', 'connected'),
+      status('app', 'failed'),
+    ])
+    expect(index.servers.get(first.id)).toEqual([
+      { name: 'gmail', status: 'pending' },
+      { name: 'seti', status: 'connected' },
+      { name: 'app', status: 'failed' },
+    ])
+  })
+
+  it('belong to the session they followed, and a resumed start of it keeps them', () => {
+    const first = start('s1')
+    const again = start('s1')
+    const second = start('s2')
+    const index = indexTranscript([first, status('seti', 'connected'), again, status('gmail', 'connected'), second])
+    expect(index.servers.get(first.id)?.map((server) => server.name)).toEqual(['seti', 'gmail'])
+    expect(index.servers.get(second.id)).toEqual([])
+    expect(index.hiddenInits.has(again.id)).toBe(true)
+  })
+})

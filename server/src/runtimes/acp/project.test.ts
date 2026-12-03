@@ -74,6 +74,17 @@ describe('an ACP record', () => {
     ...(denied ? { denied: true as const } : {}),
   })
 
+  it('lists the MCP servers Seti handed the session as requested, since ACP reports no state', () => {
+    const [start] = projectAcp({ seti: 'started', sessionId: 's1', model: 'm', cwd: '/w', servers: ['seti', 'gmail'] })
+    expect(start).toMatchObject({
+      type: 'session.started',
+      servers: [
+        { name: 'seti', status: 'requested' },
+        { name: 'gmail', status: 'requested' },
+      ],
+    })
+  })
+
   it('ends a call Seti refused as denied, and a failed one as an error with its text', () => {
     const failed = { sessionUpdate: 'tool_call_update', toolCallId: 'x__x_1', status: 'failed' }
     const said = { ...failed, content: [{ type: 'content', content: { type: 'text', text: 'File not found' } }] }

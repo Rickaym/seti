@@ -61,6 +61,7 @@ import { TranscriptBlocks } from '@/panels/tasks/TranscriptBlocks'
 import { RuntimeLine } from '@/panels/tasks/TranscriptLines'
 import { NoteLine, Spoken, type TranscriptMarks } from '@/panels/tasks/TranscriptMarks'
 import { SentCallsContext, useSentCalls } from '@/panels/tasks/sent-calls'
+import { SessionServersContext } from '@/panels/tasks/session-servers'
 
 const Markdown = lazy(async () => import('@/components/Markdown').then((m) => ({ default: m.Markdown })))
 
@@ -400,21 +401,23 @@ export const Transcript = memo(function TranscriptList({
 
   return (
     <SentCallsContext value={sent}>
-      <div className="space-y-3">
-        {views.map((view) => {
-          const first = viewStart(view)?.id
-          const before = first === undefined ? undefined : placed.before.get(first)
-          return before === undefined ? (
-            renderView(view)
-          ) : (
-            <Fragment key={`blocks-${String(first)}`}>
-              <TranscriptBlocks agent={taskId} blocks={before} />
-              {renderView(view)}
-            </Fragment>
-          )
-        })}
-        <TranscriptBlocks agent={taskId} blocks={placed.after} />
-      </div>
+      <SessionServersContext value={index.servers}>
+        <div className="space-y-3">
+          {views.map((view) => {
+            const first = viewStart(view)?.id
+            const before = first === undefined ? undefined : placed.before.get(first)
+            return before === undefined ? (
+              renderView(view)
+            ) : (
+              <Fragment key={`blocks-${String(first)}`}>
+                <TranscriptBlocks agent={taskId} blocks={before} />
+                {renderView(view)}
+              </Fragment>
+            )
+          })}
+          <TranscriptBlocks agent={taskId} blocks={placed.after} />
+        </div>
+      </SessionServersContext>
     </SentCallsContext>
   )
 })

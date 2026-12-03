@@ -61,7 +61,14 @@ export const promptUsage = z.looseObject({
  * turn left without an end, as a cancel cuts them.
  */
 export const acpRecord = z.discriminatedUnion('seti', [
-  z.object({ seti: z.literal('started'), sessionId: z.string(), model: z.string(), cwd: z.string() }),
+  z.object({
+    seti: z.literal('started'),
+    sessionId: z.string(),
+    model: z.string(),
+    cwd: z.string(),
+    /** The MCP servers Seti handed the session, which ACP reports no state of. */
+    servers: z.array(z.string()).optional(),
+  }),
   z.object({ seti: z.literal('turn'), turnId: z.string() }),
   z.object({ seti: z.literal('update'), id: z.string(), update: z.unknown(), denied: z.literal(true).optional() }),
   z.object({

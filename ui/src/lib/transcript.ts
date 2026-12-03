@@ -37,6 +37,20 @@ export interface TranscriptIndex {
   hiddenInits: ReadonlySet<number>
   /** Background processes by the call that started them, such as a Monitor's watch. */
   background: ReadonlyMap<string, BackgroundStatus>
+  /** Each shown session start's MCP servers, with the states reported after it. */
+  servers: ReadonlyMap<number, SessionServers>
+}
+
+type SessionServers = EventOf<'session.started'>['servers']
+
+/** Folds a server's later state into the shown session start it belongs to. */
+function trackServers(event: RuntimeEvent, start: number | null, servers: Map<number, SessionServers>): void {
+  const known = start === null ? undefined : servers.get(start)
+  if (event.type !== 'server.status' || start === null || known === undefined) {
+    return
+  }
+  const others = known.filter((server) => server.name !== event.name)
+  servers.set(start, [...others, { name: event.name, status: event.status }])
 }
 
 /** A string field of a tool input, if present. */
@@ -120,13 +134,19 @@ export function indexTranscript(rows: readonly WireRow[]): TranscriptIndex {
   const hiddenInits = new Set<number>()
   const owners = new Map<string, string>()
   const background = new Map<string, BackgroundStatus>()
+  const servers = new Map<number, SessionServers>()
   let session: string | null = null
+  let start: number | null = null
   for (const row of rows) {
     for (const event of rowEvents(row)) {
       trackBackground(event, owners, background)
+      trackServers(event, start, servers)
       if (event.type === 'session.started') {
         if (event.sessionId === session) {
           hiddenInits.add(row.id)
+        } else {
+          start = row.id
+          servers.set(row.id, event.servers)
         }
         session = event.sessionId
       }
@@ -138,7 +158,7 @@ export function indexTranscript(rows: readonly WireRow[]): TranscriptIndex {
       calls.add(call.callId)
     }
   }
-  return { results, calls, hiddenInits, background }
+  return { results, calls, hiddenInits, background, servers }
 }
 
 /** What a slash command that runs without the model printed, or null for other rows. */

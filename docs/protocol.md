@@ -162,7 +162,10 @@ between two steps; an interrupt; a hook at subagent start.
   is served as `vendor` and MUST NOT break the rows around it. A client asks for events with
   `wire=events` on transcript pages, messages and streams; without it, runtime rows come as
   stored. Every tool call that starts ends by its turn's end or as background work: a call a
-  stop cut before it ran ends as `cancelled`, which reads as stopped, not failed.
+  stop cut before it ran ends as `cancelled`, which reads as stopped, not failed. A session
+  start MUST name the MCP servers the agent was given: a runtime that starts them after the
+  session reports each later state as `server.status`, which the start's line counts as it now
+  stands; one that reports no state lists them as `requested`.
 - RT-7: Delegates and mods receive neutral events only.
 - RT-8: A runtime declares dreams, or none: where its agents' sessions keep memory, and a session
   that resumes nothing and saves nothing, with the runtime's read, search, edit and shell tools and

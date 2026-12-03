@@ -5,6 +5,7 @@ import { SEALED_REASONING, VARIED } from './script.js'
 
 const EVENT_TYPES = {
   'session.started': true,
+  'server.status': true,
   'turn.started': true,
   message: true,
   reasoning: true,

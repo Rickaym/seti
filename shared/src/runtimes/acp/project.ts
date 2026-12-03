@@ -146,7 +146,7 @@ export function projectAcp(raw: unknown): Event[] {
           sessionId: record.sessionId,
           model: record.model,
           mode: null,
-          servers: [],
+          servers: (record.servers ?? []).map((name) => ({ name, status: 'requested' })),
           cwd: record.cwd,
         },
       ]
