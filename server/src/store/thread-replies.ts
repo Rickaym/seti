@@ -3,7 +3,14 @@ import { sql } from '../db.js'
 import type { InboundMessage } from '../threads/sources.js'
 
 const FOLLOW = sql`id::int AS id, task_id, service, space, container AS channel, thread, since, url,
-  last_sent_at, last_activity_at, replies, stopped_at, stop_reason, created_at`
+  last_sent_at, last_activity_at, replies, stopped_at, stop_reason, created_at, lifetime, every`
+
+/** The instants before which a follow of one lifetime has gone quiet or grown too old. */
+export interface LifetimeCutoffs {
+  lifetime: string
+  quietBefore: string
+  startedBefore: string
+}
 
 /** A reply waiting to be routed, with the thread it belongs to. */
 export interface PendingReply {
@@ -48,10 +55,15 @@ export const threadReplies = {
   latestInChat: async (msg: InboundMessage, sentAfter: string, ordered: boolean) => {
     const [row] = await sql<FollowedThread[]>`SELECT ${FOLLOW} FROM thread_follow WHERE service = ${msg.service}
       AND container = ${msg.container} AND stopped_at IS NULL AND (${!ordered} OR since < ${msg.message})
-      AND last_sent_at >= ${sentAfter}
+      AND last_sent_at >= ${sentAfter} AND NOT every
       ORDER BY last_sent_at DESC, id DESC LIMIT 1`
     return row
   },
+
+  /** Follows of this whole chat the user added; where ids sort by time, only ones older than it. */
+  wholeChat: async (msg: InboundMessage, ordered: boolean): Promise<FollowedThread[]> =>
+    sql<FollowedThread[]>`SELECT ${FOLLOW} FROM thread_follow WHERE service = ${msg.service}
+      AND container = ${msg.container} AND every AND stopped_at IS NULL AND (${!ordered} OR since < ${msg.message})`,
 
   /** Queues a reply for one followed thread; false when it was queued before. */
   add: async (reply: { follow: number; msg: InboundMessage; text: string; url: string | null }, at: string) => {
@@ -100,12 +112,20 @@ export const threadReplies = {
     return row
   },
 
-  /** Stops threads quiet since `quietBefore` or followed since before `startedBefore`. */
-  expire: async (quietBefore: string, startedBefore: string, at: string): Promise<FollowedThread[]> =>
-    sql<FollowedThread[]>`UPDATE thread_follow SET stopped_at = ${at},
-        stop_reason = CASE WHEN created_at < ${startedBefore} THEN 'age' ELSE 'quiet' END
-      WHERE stopped_at IS NULL AND (last_activity_at < ${quietBefore} OR created_at < ${startedBefore})
-      RETURNING ${FOLLOW}`,
+  /** Stops follows of each lifetime gone quiet or followed too long; kept ones never end here. */
+  expire: async (cutoffs: readonly LifetimeCutoffs[], at: string): Promise<FollowedThread[]> => {
+    const stopped: FollowedThread[] = []
+    for (const { lifetime, quietBefore, startedBefore } of cutoffs) {
+      stopped.push(
+        ...(await sql<FollowedThread[]>`UPDATE thread_follow SET stopped_at = ${at},
+            stop_reason = CASE WHEN created_at < ${startedBefore} THEN 'age' ELSE 'quiet' END
+          WHERE stopped_at IS NULL AND lifetime = ${lifetime}
+            AND (GREATEST(last_activity_at, created_at) < ${quietBefore} OR created_at < ${startedBefore})
+          RETURNING ${FOLLOW}`),
+      )
+    }
+    return stopped
+  },
 
   /** Forgets routed replies received before `before`. */
   prune: async (before: string): Promise<void> => {

@@ -3,6 +3,10 @@ import { z } from 'zod'
 /** Why Seti stopped following a thread: who stopped it, or it went quiet, old or over the cap. */
 export type ThreadStopReason = 'user' | 'ea' | 'agent' | 'quiet' | 'age' | 'cap' | 'archived'
 
+/** How long a follow lasts: a day or a week after its last message, or kept until stopped. */
+export const FOLLOW_LIFETIMES = ['day', 'week', 'kept'] as const
+export type FollowLifetime = (typeof FOLLOW_LIFETIMES)[number]
+
 /** A thread an agent posted in outside Seti, such as a Slack thread, whose replies can reach it. */
 export interface FollowedThread {
   id: number
@@ -24,16 +28,39 @@ export interface FollowedThread {
   replies: number
   stopped_at: string | null
   stop_reason: ThreadStopReason | null
+  /** When the follow started, or when its lifetime last changed, which starts it anew. */
   created_at: string
+  lifetime: FollowLifetime
+  /** Every message in the chat reaches the agent, not only replies to it; the user added it. */
+  every: boolean
 }
 
 /** A followed thread as lists show it, with its channel's name when Seti has seen it. */
 export interface ListedThread extends FollowedThread {
   /** Such as deploys for #deploys; null while Seti does not know it. */
   channel_name: string | null
-  /** When the follow ends unless a message in the thread renews it. */
-  ends_at: string
+  /** When the follow ends unless a message in the thread renews it; null while it is kept. */
+  ends_at: string | null
+  /** Why no message can reach the agent there now, such as a switch that is off; null when one can. */
+  waiting: string | null
 }
+
+/** Changes how long one follow lasts. */
+export const followLifetimeInput = z.object({ lifetime: z.enum(FOLLOW_LIFETIMES) })
+
+/** The lifetime an agent's own follows start with; the user's add starts Kept unless told. */
+export interface FollowDefault {
+  lifetime: FollowLifetime
+}
+
+/**
+ * Has an agent follow a place it may not have written in: a Slack channel or message link, a
+ * WhatsApp number or chat id, or a Gmail thread id or link.
+ */
+export const followAddInput = z.object({
+  place: z.string().trim().min(1).max(500),
+  lifetime: z.enum(FOLLOW_LIFETIMES).default('kept'),
+})
 
 /** Whether replies in followed threads have a way in, so a screen can say when none does. */
 export interface ThreadReach {

@@ -8,7 +8,7 @@ import { createMcpSendWatcher } from './mcp-sends.js'
 import { CLIENT_SEND, createSlackSendWatcher } from './slack-send.js'
 import { WHATSAPP_SENDS } from './whatsapp-send.js'
 
-/** How many threads one agent follows at once; a new one stops the least recently active. */
+/** How many threads one agent follows at once; a new one stops the least recent, kept ones last. */
 export const THREAD_CAP = 50
 
 const watchSlackSends = createSlackSendWatcher()
@@ -105,6 +105,11 @@ export async function followSentThreads(
       await auditFollow(taskId, title, follow)
     }
   }
+  await stopOverCap(taskId, title, at)
+}
+
+/** Stops the agent's follows beyond the cap, kept ones last, and audits each stop. */
+export async function stopOverCap(taskId: string, title: string, at: string): Promise<void> {
   for (const stopped of await threadFollows.stopOverCap(taskId, THREAD_CAP, at)) {
     await auditCapStop(taskId, title, stopped)
   }

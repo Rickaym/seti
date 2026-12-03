@@ -64,3 +64,14 @@ CREATE TABLE thread_reader (
 );
 ALTER TABLE thread_follow ADD COLUMN read_at TEXT;
 `
+
+/** How long each follow lasts, follows of a whole chat the user added, and each agent's default. */
+export const FOLLOW_LIFETIMES = `
+ALTER TABLE thread_follow ADD COLUMN lifetime TEXT NOT NULL DEFAULT 'day';
+ALTER TABLE thread_follow ADD COLUMN every BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE INDEX thread_follow_chat ON thread_follow (service, container) WHERE stopped_at IS NULL AND every;
+CREATE TABLE task_follow_lifetime (
+  task_id TEXT PRIMARY KEY REFERENCES task(id) ON DELETE CASCADE,
+  lifetime TEXT NOT NULL
+);
+`

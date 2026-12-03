@@ -27,7 +27,7 @@ export interface ThreadMessage {
 /** Whether a webhook reads replies at all; with both switches off it works as it did before. */
 const reading = (channel: ChannelRecord) => channel.thread_replies || channel.thread_dms
 
-async function targets(
+async function replyTargets(
   source: ThreadSource,
   channel: ChannelRecord,
   msg: InboundMessage,
@@ -42,6 +42,22 @@ async function targets(
   }
   const latest = await threadReplies.latestInChat(msg, before(at, DM_WINDOW_MS), source.ordered)
   return latest === undefined ? [] : [latest]
+}
+
+/** Follows the message is for: replies to agents, then whole chats the user added, once per agent. */
+async function targets(
+  source: ThreadSource,
+  channel: ChannelRecord,
+  msg: InboundMessage,
+  at: string,
+): Promise<FollowedThread[]> {
+  const replies = await replyTargets(source, channel, msg, at)
+  if (!channel.thread_replies) {
+    return replies
+  }
+  const reached = new Set(replies.map((follow) => follow.task_id))
+  const whole = await threadReplies.wholeChat(msg, source.ordered)
+  return [...replies, ...whole.filter((follow) => !reached.has(follow.task_id))]
 }
 
 /** The thread source of a webhook, marking one WhatsApp once its sender posts a bridge message. */
