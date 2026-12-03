@@ -125,6 +125,7 @@ export async function expectChatsNeeded(
   }
   await (tap ? line.tap() : line.click())
   await expect(page).toHaveURL(/#settings\/channels$/)
+  await page.reload()
 
   const webhook = await bridgeWebhook(request, baseURL, `${name} webhook`)
   try {
