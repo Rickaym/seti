@@ -1,0 +1,37 @@
+import { connectionContext } from './connection-egress.js'
+import { registerSetiToolSets } from './context-plan.js'
+import { cpuPrompt } from './cpu-cap.js'
+import { houseRulesContext } from './house-rules.js'
+import { knowledgeContext } from './knowledge-index.js'
+import { mcpOffContext } from './mcp-off-context.js'
+import { memoryPrompt } from './memory-cap.js'
+import { modContextPrompt } from './mods/ops/context.js'
+import { questionsContext } from './questions.js'
+import { sandboxPrompt } from './sandbox-prompt.js'
+import { registerContextProvider } from './session-options.js'
+import { importedContext } from './sessions.js'
+import { contextPackPrompt, userPackPrompt, workspaceContext } from './seti-guide.js'
+import { leanToolsContext, setiToolSets, setiToolsContext } from './seti-tools/server.js'
+import { taskFolderContext } from './task-location.js'
+
+/**
+ * Seti's instructions for every agent, in the order the agent reads them. On a small model
+ * window the trimmed ones shrink lowest trim first (RT-18); those without a trim always stay.
+ */
+export function registerAgentContext(): void {
+  registerContextProvider(workspaceContext)
+  registerContextProvider(contextPackPrompt, { trim: 3, lean: userPackPrompt })
+  registerContextProvider(taskFolderContext)
+  registerContextProvider(importedContext, { trim: 2 })
+  registerContextProvider(sandboxPrompt)
+  registerContextProvider(connectionContext)
+  registerContextProvider(memoryPrompt, { trim: 5 })
+  registerContextProvider(cpuPrompt, { trim: 5 })
+  registerContextProvider(setiToolsContext, { trim: 0, lean: leanToolsContext })
+  registerContextProvider(mcpOffContext, { trim: 4 })
+  registerContextProvider(knowledgeContext, { trim: 1 })
+  registerContextProvider(houseRulesContext)
+  registerContextProvider(questionsContext)
+  registerContextProvider(modContextPrompt, { trim: 2 })
+  registerSetiToolSets(setiToolSets)
+}
