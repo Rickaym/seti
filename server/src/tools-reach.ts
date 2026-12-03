@@ -188,12 +188,12 @@ async function settle(taskId: string): Promise<void> {
   }
 }
 
-function settleSoon(taskId: string): void {
+function settleSoon(taskId: string, ms = GATHER_MS): void {
   clearTimeout(timers.get(taskId))
   const timer = setTimeout(() => {
     timers.delete(taskId)
     inBackground('tools reach', async () => settle(taskId))
-  }, GATHER_MS)
+  }, ms)
   timer.unref()
   timers.set(taskId, timer)
 }
@@ -208,7 +208,12 @@ async function changed(task: Task, changes: readonly ToolChange[], line: string)
 
 async function noted(taskId: string, input: SetiInput): Promise<boolean> {
   const entry = pendingTools(taskId)
-  entry?.notes.push(input)
+  if (entry !== undefined) {
+    entry.notes.push(input)
+    if (timers.has(taskId)) {
+      settleSoon(taskId, 0)
+    }
+  }
   return Promise.resolve(entry !== undefined)
 }
 

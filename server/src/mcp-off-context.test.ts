@@ -192,8 +192,9 @@ describe('the block of MCP servers that are off', () => {
 })
 
 describe('asking for a server that is off', () => {
-  it('takes the name in any case, and Allow starts the turn at once in a session that has it', async () => {
+  it('takes the name in any case, and Allow starts the turn once the server connected', async () => {
     await mcpDefaults.set('tracker', false)
+    sdk.fake.mcpStatus = [{ name: 'tracker', status: 'connected', tools: [{ name: 'list_issues' }] }]
     const caller = await newTask()
     const { request } = (await ask(caller, 'Tracker')).json()
     expect((await tasks.get(caller.id))?.blocked).toBe('Asks for the MCP server tracker')
@@ -210,8 +211,18 @@ describe('asking for a server that is off', () => {
     const note = (await messages.page(caller.id, 20)).messages.flatMap((row) =>
       row.kind === 'input' && row.payload.source === 'seti' ? [row.payload.body] : [],
     )
-    expect(note[0]).toContain('its tools start with mcp__tracker__ (list_issues, save_issue)')
+    expect(note[0]).toBe(
+      'The MCP server tracker is on: its tools start with mcp__tracker__ (list_issues). Carry on with what needed it.',
+    )
     expect((await ask(caller, 'tracker')).text).toContain('You already have the MCP server tracker.')
+  })
+
+  it('refuses a server whose plugin or config is gone, which would give no tools', async () => {
+    await mcpDefaults.set('plugin:gone:mcp', false)
+    const caller = await newTask()
+    const { text } = await ask(caller, 'plugin:gone:mcp')
+    expect(text).toContain('No config on this machine loads plugin:gone:mcp now, so turning it on gives no tools')
+    expect(await systemAppend(caller.id)).not.toContain('plugin:gone:mcp')
   })
 
   it('stays the user to allow: the EA and agents are refused and the server stays off', async () => {
