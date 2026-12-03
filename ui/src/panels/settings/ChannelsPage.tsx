@@ -202,7 +202,9 @@ export function ChannelsPage({ detail }: { detail: string | null }) {
     setCreating(null)
     setEditingReminder(null)
   }
-  const repliesOn = (channels ?? []).some((info) => info.source === 'webhook' && info.threads?.replies === true)
+  const repliesOn = (channels ?? []).some(
+    (info) => info.source === 'webhook' && info.threads?.service === 'slack' && info.threads.replies,
+  )
   const card = (info: ChannelInfo) => {
     if (info.source === 'poller') {
       return (

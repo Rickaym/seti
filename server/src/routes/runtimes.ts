@@ -1,10 +1,11 @@
-import { codexSettingsInput, geminiSettingsInput, type RuntimesStatus } from '@seti/shared'
+import { codexSettingsInput, geminiSettingsInput, modelEndpointInput, type RuntimesStatus } from '@seti/shared'
 import { Hono } from 'hono'
 import { claudeStatus } from '../claude-status.js'
 import { codexStatus, retryCodex, updateCodexSettings } from '../codex-status.js'
 import { eaReadOnly } from '../ea-guard.js'
 import { geminiStatus, retryGemini, updateGeminiSettings } from '../gemini-status.js'
 import { ok, validJson } from '../http.js'
+import { addEndpoint, listEndpoints, removeEndpoint } from '../model-endpoints.js'
 import { runtimeOffers, runtimeProof, unprovenRuntimes } from '../runtime-offers.js'
 import { runtimeCapabilities } from '../runtimes/capabilities.js'
 
@@ -14,14 +15,15 @@ const userOnly = eaReadOnly('change the runtime settings')
 export const runtimeRoutes = new Hono()
   .use('*', userOnly)
   .get('/', async (c) => {
-    const [codex, gemini] = await Promise.all([codexStatus(), geminiStatus()])
+    const [codex, gemini, endpoints] = await Promise.all([codexStatus(), geminiStatus(), listEndpoints()])
     return ok(c, {
       claude: await claudeStatus(),
       codex,
       gemini,
-      offers: runtimeOffers(codex, gemini),
+      offers: runtimeOffers(codex, gemini, endpoints),
       unproven: unprovenRuntimes(codex, gemini),
       proof: runtimeProof(),
+      endpoints,
     } satisfies RuntimesStatus)
   })
   .get('/capabilities', (c) => ok(c, runtimeCapabilities()))
@@ -29,3 +31,8 @@ export const runtimeRoutes = new Hono()
   .post('/codex/retry', async (c) => ok(c, await retryCodex()))
   .put('/gemini', validJson(geminiSettingsInput), async (c) => ok(c, await updateGeminiSettings(c.req.valid('json'))))
   .post('/gemini/retry', async (c) => ok(c, await retryGemini()))
+  .post('/endpoints', validJson(modelEndpointInput), async (c) => ok(c, await addEndpoint(c.req.valid('json'))))
+  .delete('/endpoints/:name', async (c) => {
+    await removeEndpoint(c.req.param('name'))
+    return ok(c, { removed: true })
+  })

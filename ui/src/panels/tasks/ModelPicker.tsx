@@ -1,15 +1,20 @@
-import { RUNTIME_NAMES, type RuntimeOffer } from '@seti/shared'
+import { customEndpointName, RUNTIME_NAMES, type RuntimeOffer } from '@seti/shared'
 import { Gauge } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { ModelSelect, TOUCH_OPTION } from '@/components/ModelSelect'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useRuntimes } from '@/hooks/useRuntimes'
-import { effortsOf, modelGroups, pickOf, pickValue, type RuntimePick } from '@/lib/runtime-pick'
+import { CUSTOM_HINT, effortsOf, modelGroups, pickOf, pickValue, type RuntimePick } from '@/lib/runtime-pick'
 
 const DEFAULT_EFFORT = 'default'
 
-const modelHint = (pick: RuntimePick) =>
-  `Runs on ${RUNTIME_NAMES[pick.runtime]} with ${pick.model ?? 'your default model'}. The model picks the runtime.`
+function modelHint(pick: RuntimePick): string {
+  const endpoint = customEndpointName(pick.model)
+  if (endpoint !== null) {
+    return `Runs on ${RUNTIME_NAMES[pick.runtime]} with your endpoint ${endpoint}. ${CUSTOM_HINT}`
+  }
+  return `Runs on ${RUNTIME_NAMES[pick.runtime]} with ${pick.model ?? 'your default model'}. The model picks the runtime.`
+}
 
 interface PickerProps {
   pick: RuntimePick

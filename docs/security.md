@@ -330,6 +330,32 @@ that server's host. Codex asks Seti about every call to these servers, even a to
 only reads. Codex's own config file stays empty and read-only, and a server defined in the agent's
 folder is never read.
 
+## Custom model endpoints
+
+You can add an OpenAI-compatible server of your own in Settings, Runtimes, Custom endpoints, for
+work that must not reach a cloud provider. Codex agents run on it through the Responses API. Seti
+has not proven its model, so the model selector and the start page say so; the server sees every
+prompt, file and command output the agent sends, so add only a server you would trust with them.
+
+- Only you add or remove an endpoint. The server refuses the EA, agents and mods, and an agent's
+  `request_change` cannot add one.
+- The key goes into a connection of its own, `endpoint_<name>`, which no credential carries. The
+  proxy adds it as a bearer header on the endpoint's host only; the agent holds a placeholder.
+  Adding and removing are audited with the host and model, never the key, and removing the
+  endpoint deletes the connection.
+- Only an agent whose model is the endpoint's holds that connection and reaches the host; no other
+  agent's grant carries either. On that host, as on a provider's, the proxy streams request bodies
+  unread (EGR-17), so a placeholder printed into the conversation travels as text.
+- The base URL must be https on the default port under a host name, since the proxy adds the key
+  only there and signs its interception certificate for names only. A host on a private network
+  works, also through a split DNS name that resolves to a private address; a name that resolves
+  to a loopback or link-local address is refused, as for every host (EGR-1). The server's
+  certificate must be one Node trusts: a public CA, or one added with `NODE_EXTRA_CA_CERTS` in
+  Seti's service.
+- A small model's window fills fast. An agent's prompt carries Seti's tools and your MCP servers'
+  tools; on a window of 64k tokens, many servers can fill it before the first word. Turn off the
+  servers such an agent does not need in its settings.
+
 ## MCP servers that run on the host
 
 A stdio MCP server normally runs inside each agent's sandbox, where it cannot reach the host's

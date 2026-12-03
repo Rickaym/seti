@@ -166,7 +166,7 @@ function addUserServer(task: Task): string {
 }
 
 /** Installs the pinned Codex into Seti's own folder from a registry here, as turning it on does. */
-async function installFrom(scratch: string, binary: string): Promise<string> {
+export async function installFrom(scratch: string, binary: string): Promise<string> {
   const registry = await new FakeRegistry().start()
   try {
     const host = path.join(path.dirname(binary), 'codex-code-mode-host')

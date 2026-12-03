@@ -131,13 +131,15 @@ export const threadFollows = {
       ON CONFLICT (task_id) DO UPDATE SET lifetime = excluded.lifetime`
   },
 
-  /** Slack threads live agents follow, and webhooks with thread replies on (THR-8). */
+  /** Slack threads live agents follow, and the webhooks that read replies (THR-8, THR-10). */
   reach: async (): Promise<ThreadReach> => {
     const [row] = await sql<ThreadReach[]>`SELECT
         (SELECT count(*)::int FROM thread_follow f JOIN task t ON t.id = f.task_id
           WHERE f.stopped_at IS NULL AND t.archived_at IS NULL AND f.service = 'slack') AS following,
-        (SELECT count(*)::int FROM channel WHERE thread_replies) AS reading`
-    return row ?? { following: 0, reading: 0 }
+        (SELECT count(*)::int FROM channel WHERE thread_replies AND thread_service IS DISTINCT FROM 'whatsapp') AS reading,
+        (SELECT count(*)::int FROM channel WHERE thread_dms AND thread_service = 'whatsapp') AS chats,
+        (SELECT count(*)::int FROM channel WHERE thread_replies AND thread_service = 'whatsapp') AS groups`
+    return row ?? { following: 0, reading: 0, chats: 0, groups: 0 }
   },
 
   /** Which switches that let messages in are on, for each service. */

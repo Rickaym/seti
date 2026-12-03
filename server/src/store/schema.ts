@@ -47,6 +47,7 @@ import { FOLDER_SETTINGS_WATCH } from './schema-folder-settings.js'
 import { INITIAL } from './schema-initial.js'
 import { KNOWLEDGE } from './schema-knowledge.js'
 import { MEMORY_CAPS } from './schema-memory.js'
+import { MODEL_ENDPOINTS } from './schema-model-endpoints.js'
 import { MODS_RUNTIME } from './schema-mods-runtime.js'
 import { BLOBS_ONE_STYLE, MODS, PREVIEWS_MOD, REQUIRED_MODS, USER_THEME } from './schema-mods.js'
 import { NODE_CURSORS, NODE_PROMPTS } from './schema-node.js'
@@ -313,5 +314,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 168, name: 'ea_pass_tasks_on', sql: EA_PASS_TASKS_ON },
   { version: 169, name: 'disk_watch', sql: DISK_WATCH },
   { version: 170, name: 'work_folder_claims', sql: WORK_FOLDER_CLAIMS },
-  { version: 171, name: 'follow_lifetimes', sql: FOLLOW_LIFETIMES },
+  { version: 171, name: 'model_endpoints', sql: MODEL_ENDPOINTS },
+  { version: 172, name: 'follow_lifetimes', sql: FOLLOW_LIFETIMES },
 ]

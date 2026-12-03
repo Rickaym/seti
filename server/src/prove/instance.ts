@@ -37,8 +37,12 @@ function claudeProgram(): string | undefined {
 
 const DROPPED_ENV = /^(ANTHROPIC_|AWS_|CLAUDE|GH_|GITHUB_TOKEN$|SETI_|CREDENTIALS_DIRECTORY$|NODE_ENV$|OPENAI_|GEMINI_)/
 
-/** The private Seti's environment: the host's Claude Code login, nothing else of the user's. */
-function instanceEnv(root: string, database: string, port: number): NodeJS.ProcessEnv {
+/**
+ * The private Seti's environment: the host's Claude Code login, nothing else of the user's; with
+ * `ownClaude`, an empty Claude home of the run's own, so none of the user's instructions, skills
+ * or MCP servers reaches the model.
+ */
+function instanceEnv(root: string, database: string, port: number, ownClaude: boolean): NodeJS.ProcessEnv {
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !DROPPED_ENV.test(key)))
   const home = path.join(root, 'home')
   const program = claudeProgram()
@@ -47,7 +51,7 @@ function instanceEnv(root: string, database: string, port: number): NodeJS.Proce
     HOME: home,
     XDG_CONFIG_HOME: path.join(home, '.config'),
     SETI_HOME: path.join(root, 'seti'),
-    SETI_CLAUDE_HOME: path.join(os.homedir(), '.claude'),
+    SETI_CLAUDE_HOME: ownClaude ? path.join(root, 'claude', '.claude') : path.join(os.homedir(), '.claude'),
     ...(program === undefined ? {} : { SETI_CLAUDE_BIN: program }),
     SETI_DATABASE_URL: socketUrl(database),
     SETI_HOST: '127.0.0.1',
@@ -142,6 +146,8 @@ export interface InstanceOptions {
   port: number
   /** Key files the private Seti reads itself and stores as connections. */
   keys: readonly KeySource[]
+  /** An empty Claude home of the run's own in place of the user's. */
+  ownClaude?: boolean
 }
 
 /**
@@ -158,6 +164,7 @@ export async function startInstance(options: InstanceOptions): Promise<Instance>
     throw new Error(`${root} is too long a folder for the sandbox's proxy socket; set SETI_PROVE_ROOT shorter`)
   }
   fs.mkdirSync(path.join(root, 'home'), { recursive: true })
+  fs.mkdirSync(path.join(root, 'claude', '.claude'), { recursive: true })
   const database = `seti_prove_${createHash('sha256').update(root).digest('hex').slice(0, 12)}`
   const { token, file } = seedToken(root)
   const log = fs.createWriteStream(path.join(root, 'server.log'), { flags: 'a' })
@@ -165,7 +172,7 @@ export async function startInstance(options: InstanceOptions): Promise<Instance>
   const keyEnv = options.keys.length > 0 ? { [KEY_SOURCES_ENV]: JSON.stringify(options.keys) } : {}
   const child = spawn(process.execPath, ['--import', 'tsx', ...preload, 'src/index.ts'], {
     cwd: SERVER_DIR,
-    env: { ...instanceEnv(root, database, options.port), ...keyEnv },
+    env: { ...instanceEnv(root, database, options.port, options.ownClaude === true), ...keyEnv },
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   })

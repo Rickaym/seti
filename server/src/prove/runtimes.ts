@@ -37,7 +37,8 @@ export function keyedWait(keys: readonly KeySource[], runtime: StoredRuntime): K
   const handed = keys.some(
     (source) =>
       source.from === 'env-file' ||
-      PROVIDER_KEYS.some((key) => key === source.key && KEY_TARGETS[key].runtime === runtime),
+      (source.from === 'credential' &&
+        PROVIDER_KEYS.some((key) => key === source.key && KEY_TARGETS[key].runtime === runtime)),
   )
   return handed ? { ms: STORE_MS, tell: () => undefined } : null
 }

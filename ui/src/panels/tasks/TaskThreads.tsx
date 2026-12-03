@@ -1,9 +1,9 @@
-import type { FollowDefault, FollowLifetime, ListedThread } from '@seti/shared'
+import type { FollowDefault, FollowLifetime, ListedThread, ThreadReach } from '@seti/shared'
 import { ExternalLink, Hourglass, MessageSquareReply, Timer, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
-import { RepliesNeedWebhook } from '@/components/RepliesNeedWebhook'
+import { RepliesNeedWebhook, type ReplyWay } from '@/components/RepliesNeedWebhook'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/useNow'
 import { useThreadReach } from '@/hooks/useThreadReach'
@@ -35,6 +35,23 @@ const hintOf = (thread: ListedThread) => {
   return thread.channel_name === null ? 'Seti has not seen this channel name yet' : thread.channel
 }
 
+/** The switch a followed WhatsApp chat needs that no webhook has on; null when one has it on. */
+function whatsappWayOff(chat: string, reach: ThreadReach | null): ReplyWay | null {
+  if (reach === null) {
+    return null
+  }
+  if (chat.endsWith('@g.us')) {
+    return reach.groups === 0 ? 'groups' : null
+  }
+  return reach.chats === 0 ? 'chats' : null
+}
+
+/** On a followed WhatsApp chat, the switch its replies need while no webhook has it on. */
+function WhatsappWayOff({ thread, reach }: { thread: ListedThread; reach: ThreadReach | null }) {
+  const way = thread.service === 'whatsapp' ? whatsappWayOff(thread.channel, reach) : null
+  return way === null ? null : <RepliesNeedWebhook way={way} />
+}
+
 const TICK_MS = 60_000
 
 const SAMPLED =
@@ -52,12 +69,14 @@ const count = (thread: ListedThread) => {
 function ThreadRow({
   thread,
   now,
+  reach,
   waiting,
   onLifetime,
   onStop,
 }: {
   thread: ListedThread
   now: number
+  reach: ThreadReach | null
   /** The reason no message reaches it, unless the list says so for every Slack thread already. */
   waiting: string | null
   onLifetime: (lifetime: FollowLifetime) => void
@@ -80,7 +99,7 @@ function ThreadRow({
             <span>{count(thread)},</span>
           )}
           <RowLifetime thread={thread} where={place} now={now} onChange={onLifetime} />
-          {waiting !== null && (
+          {waiting !== null && thread.service !== 'whatsapp' && (
             <Hint text={waiting}>
               <span className="inline-flex items-center gap-0.5" data-testid="thread-waiting">
                 <Hourglass className="size-3" aria-hidden />
@@ -89,6 +108,7 @@ function ThreadRow({
             </Hint>
           )}
         </span>
+        <WhatsappWayOff thread={thread} reach={reach} />
       </span>
       {thread.url !== null && (
         <a
@@ -213,6 +233,7 @@ export function TaskThreads({ taskId }: { taskId: string }) {
               key={thread.id}
               thread={thread}
               now={now}
+              reach={reach}
               waiting={noWebhook && thread.service === 'slack' ? null : thread.waiting}
               onLifetime={(lifetime) => void relive(thread, lifetime)}
               onStop={() => void stop(thread)}

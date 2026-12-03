@@ -26,6 +26,8 @@ export interface OfferedModel {
   id: string
   label: string
   efforts: string[]
+  /** A model on an endpoint the user added, which Seti has not proven; listed after the rest. */
+  custom?: true
 }
 
 /** A runtime a new agent may start on, its models, and the efforts its default model takes. */

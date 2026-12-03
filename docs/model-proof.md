@@ -79,6 +79,17 @@ not applicable with the reason, the date and the runtime's version.
 The private Seti offers every model it knows, proven or not, since its run is what proves one.
 Only a development or test server takes that, and only from `pnpm prove`.
 
+### A custom endpoint
+
+`pnpm prove --endpoint-env-file <path> [--context-k <n>] [--feature <ids>]` runs the features
+against a custom endpoint (RT-17) through Codex and records nothing: custom models are never
+offered by the proof. The file holds `LLM_BASE_URL=`, `LLM_MODEL=` and `LLM_API_KEY=` lines and
+must be readable by its owner only; the private Seti reads it itself and adds it as the endpoint
+`proof` with the window given (32k tokens unless set). The run gives the private Seti an empty
+Claude home, so none of your instructions, skills or MCP servers reaches the model, and adds two
+checks: a long reply, and output past the window followed by recalling an earlier word. The table
+prints at the end with the file's host and key masked.
+
 ## Scenarios
 
 A scenario proves a flow across runtimes rather than one model, so its result never decides which

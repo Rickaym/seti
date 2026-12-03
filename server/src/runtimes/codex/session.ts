@@ -5,12 +5,13 @@ import type { CodexToolServer } from '../../codex-tool-servers.js'
 import type { Launcher } from '../../launcher.js'
 import type { StdioServer } from '../../tool-relay.js'
 import type { UserSkill } from '../../user-skills.js'
-import type { InputContent, RuntimeSession, SessionInput, SessionReport } from '../adapter.js'
+import type { RuntimeSession, SessionInput, SessionReport } from '../adapter.js'
 import { JsonRpc, RpcError, type RpcCall } from '../json-rpc.js'
 import { ReportQueue } from '../report-queue.js'
 import type { CodexDecide } from './approvals.js'
 import { Asks } from './asks.js'
 import { Background } from './background.js'
+import { codexInput } from './input.js'
 import { OpenCalls } from './open-calls.js'
 import { OPTED_OUT } from './private.js'
 import { codexReport } from './reports.js'
@@ -26,6 +27,15 @@ interface CodexVendor {
   skills: readonly UserSkill[]
   /** The user's MCP servers the agent starts with, without a value. */
   servers: readonly CodexToolServer[]
+  /** The custom endpoint the model runs on, which Seti has not proven; absent for OpenAI's API. */
+  endpoint?: CodexEndpoint
+}
+
+/** An OpenAI-compatible endpoint the user added, as a Codex session reaches it. */
+export interface CodexEndpoint {
+  baseUrl: string
+  contextK: number
+  images: boolean
 }
 
 /** Codex's shapes: a neutral decision, a JSON-RPC process, stdio tool servers, no hooks or modes. */
@@ -54,6 +64,8 @@ export interface CodexRealised {
   effort: string | null
   /** What Seti tells the agent beside Codex's own instructions, as a Claude agent's prompt gets. */
   instructions: string
+  /** False for a model that reads no images: an input's images are left out with a line saying so. */
+  images?: false
   spawn: Spawn
   decide: CodexDecide
   signal: AbortSignal
@@ -69,11 +81,6 @@ const itemNote = z.looseObject({
   item: z.looseObject({ type: z.string(), id: z.string(), clientId: z.string().nullish() }),
 })
 const resolvedNote = z.looseObject({ requestId: z.union([z.number(), z.string()]) })
-
-function codexInput(content: InputContent) {
-  const images = content.images.map((image) => ({ type: 'image', url: `data:${image.mime};base64,${image.data}` }))
-  return [{ type: 'text', text: content.text, text_elements: [] }, ...images]
-}
 
 /** Drives one Codex app-server process over its stdio. */
 class Driver {
@@ -237,7 +244,7 @@ class Driver {
     const params = {
       threadId: this.root,
       clientUserMessageId: input.id,
-      input: codexInput(input.content),
+      input: codexInput(input.content, this.realised.images !== false),
       approvalPolicy: APPROVAL,
       sandboxPolicy: SANDBOX,
       model,
@@ -260,7 +267,10 @@ class Driver {
   private async steer(turnId: string, input: SessionInput, again: boolean): Promise<boolean> {
     try {
       const params = { threadId: this.root, expectedTurnId: turnId, clientUserMessageId: input.id }
-      await this.rpc.request('turn/steer', { ...params, input: codexInput(input.content) })
+      await this.rpc.request('turn/steer', {
+        ...params,
+        input: codexInput(input.content, this.realised.images !== false),
+      })
       this.steered.set(input.id, input)
       if (!again) {
         this.reports.push({ type: 'input', id: input.id, state: 'queued' })

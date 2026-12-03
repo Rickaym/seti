@@ -238,6 +238,26 @@ between two steps; an interrupt; a hook at subagent start.
   ignored. An agent already on a model no longer offered keeps running on it and its settings
   say, without alarm, that the model is not offered for new agents; a stored default model no
   longer offered falls back to the runtime's first offered model, or none, audited once.
+- RT-17: The user MAY add an OpenAI-compatible endpoint (Settings, Runtimes, Custom endpoints,
+  `POST /api/runtimes/endpoints`): a name, an https base URL on the default port under a host
+  name, the model id it serves, a key, a context window (32k tokens unless given) and whether the
+  model reads images. Only the user adds or removes one: the server MUST refuse the EA, agents
+  and mods (403). The key MUST be stored as a connection of its own, `endpoint_<name>`, which adds
+  a bearer header on the endpoint's host and which no credential carries; adding and removing are
+  audited as `system.runtime_changed` with the name, model, host and connection, never the key,
+  and removing deletes the connection. Codex agents run on it through the Responses API. Its
+  model is offered as `custom:<name>` on Codex while Codex is on and installed, with or without
+  an OpenAI key, after the proven models, marked as the user's own and not proven by Seti, with
+  that reason in a quiet label's hint and under the start box, never in an error style. It is
+  outside the proof (RT-16) and never recorded there; `pnpm prove --endpoint-env-file <path>`
+  runs the features against one on demand, with an empty Claude home so none of the user's own
+  files reaches the model, and prints the table with the file's values masked. Only an agent
+  whose model is the endpoint's holds its connection and reaches its host (EGR-17). Codex is
+  given the window and compacts at 80% of it unless the agent's compaction rule says otherwise;
+  an input's images are left out for a model that reads none, with a line in the input saying
+  so. An agent whose endpoint was removed cannot start a session, with a plain reason. The
+  runtimes status lists the endpoints and offered custom models without the key, which the EA
+  reads.
 
 ### 3.6 What an agent is given
 
@@ -806,8 +826,9 @@ interrupted only for that.
   user's own Allow (for the agent, or every agent), refused to the EA and agents (403) and to a
   host the agent was not refused (404). A refusal alone never puts the agent in Needs you.
 - EGR-17: An agent's model hosts are the hosts of the provider its runtime calls, as the provider
-  registry lists them, carried in its value-free grant (NODE-8) and fixed by the runtime the user
-  chose: nothing in the sandbox, a request or a connection adds one, and a grant naming a host no
+  registry lists them, and for an agent on a custom endpoint (RT-17) that endpoint's host, carried
+  in its value-free grant (NODE-8) and fixed by the runtime and model the user chose: nothing in
+  the sandbox, a request or a connection adds one, and a grant naming as a provider's a host no
   provider serves is invalid. On a model host the proxy never reads a request body and never swaps
   a value into one, for any connection and with Body on or off, so a placeholder printed into the
   conversation travels to the model as plain text and later model calls keep working. The URL
@@ -1623,7 +1644,11 @@ interrupted only for that.
   within `dm_window`. The user's own messages, reactions and messages without an id are never
   queued. Matching runs before the webhook's filter, so a followed message reaches its agent even
   when the filter keeps it from the subscribers, and the subscribers get what the filter decides,
-  without THR-3's mentions-only rule. Queued text is redacted and routed as THR-4.
+  without THR-3's mentions-only rule. Queued text is redacted and routed as THR-4. While no
+  webhook marked WhatsApp has Chats on, each direct chat an agent follows says on its row in the
+  agent's list, without styling it as an error, that its replies need Chats on, and opens Channels;
+  a followed group says the same of Groups. A WhatsApp webhook's Groups never counts as THR-8's
+  Slack thread replies.
 - THR-11: A Gmail message an agent sends with `send_message`, `reply` or `forward` of the server
   at Google's Gmail MCP host, whose result names the message id and its thread id, makes the agent
   follow that thread (THR-1's recording, cap and expiry). While Mail replies is on, Seti reads the

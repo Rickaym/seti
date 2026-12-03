@@ -7,13 +7,15 @@ import { sharedToolCommand } from '../../shared-tools.js'
 import type { StdioServer } from '../../tool-relay.js'
 import type { OneShotRequest } from '../one-shot.js'
 import type { CodexDecide } from './approvals.js'
-import type { CodexRealised } from './session.js'
+import type { CodexEndpoint, CodexRealised } from './session.js'
 import { withSkills } from './skills.js'
 
 /** Where Codex sends its model calls, and the variable that holds the key's placeholder. */
 export interface CodexProvider {
   baseUrl: string
   envKey: string
+  /** How Codex names the provider in its own messages; OpenAI's unless said. */
+  name?: string
 }
 
 const PROVIDER = 'seti-openai'
@@ -131,7 +133,7 @@ function overrides(provider: CodexProvider, model: string, searchPath: string | 
   return [
     ['model', model],
     ['model_provider', PROVIDER],
-    [`model_providers.${PROVIDER}.name`, 'OpenAI through Seti'],
+    [`model_providers.${PROVIDER}.name`, provider.name ?? 'OpenAI through Seti'],
     [`model_providers.${PROVIDER}.base_url`, provider.baseUrl],
     [`model_providers.${PROVIDER}.env_key`, provider.envKey],
     [`model_providers.${PROVIDER}.wire_api`, 'responses'],
@@ -172,24 +174,52 @@ interface Answering {
   provider?: CodexProvider
 }
 
+const NO_OPENAI_KEY = 'This Codex agent has no OpenAI key: its credential needs a connection for api.openai.com'
+
+const NO_ENDPOINT_KEY = "This agent's custom endpoint has no key: add the endpoint again in Settings, Runtimes"
+
 /** The launcher's spawn, once it is sandboxed and its environment holds the key's placeholder. */
-function sandboxedSpawn(launcher: Launcher, provider: CodexProvider) {
+function sandboxedSpawn(launcher: Launcher, provider: CodexProvider, noKey = NO_OPENAI_KEY) {
   if (!launcher.sandboxed || launcher.spawn === undefined) {
     throw new Error("Codex runs only in Seti's sandbox, started through its launcher")
   }
   if (launcher.env[provider.envKey] === undefined) {
-    throw new Error('This Codex agent has no OpenAI key: its credential needs a connection for api.openai.com')
+    throw new Error(noKey)
   }
   return launcher.spawn
+}
+
+/** How much of a custom endpoint's window Codex fills before it compacts, unless a rule says. */
+const ENDPOINT_COMPACT_SHARE = 0.8
+
+/** The share of the window one command's output may take, so a few cannot fill a small one. */
+const ENDPOINT_OUTPUT_SHARE = 1 / 16
+
+/**
+ * A custom endpoint's provider and settings: its base URL with the key's placeholder, and the
+ * window the user gave, since Codex has no metadata for the model.
+ */
+function endpointSettings(endpoint: CodexEndpoint): { provider: CodexProvider; settings: Setting[] } {
+  const window = endpoint.contextK * 1000
+  return {
+    provider: { baseUrl: endpoint.baseUrl, envKey: MODEL_KEY_ENV, name: 'Custom endpoint through Seti' },
+    settings: [
+      ['model_context_window', window],
+      ['model_auto_compact_token_limit', Math.floor(window * ENDPOINT_COMPACT_SHARE)],
+      ['tool_output_token_limit', Math.floor(window * ENDPOINT_OUTPUT_SHARE)],
+    ],
+  }
 }
 
 /** What starts one app-server: the program, where it works and what answers its asks. */
 export function realiseCodex(
   spec: SessionSpec<'codex'>,
   launcher: Launcher,
-  { decide, toolServers, abortController, binary, provider = OPENAI }: Answering,
+  { decide, toolServers, abortController, binary, provider: given = OPENAI }: Answering,
 ): CodexRealised {
-  const spawn = sandboxedSpawn(launcher, provider)
+  const custom = spec.vendor.endpoint === undefined ? null : endpointSettings(spec.vendor.endpoint)
+  const provider = custom?.provider ?? given
+  const spawn = sandboxedSpawn(launcher, provider, custom === null ? NO_OPENAI_KEY : NO_ENDPOINT_KEY)
   const env = Object.keys(launcher.env)
   const shared = sharedToolCommand(spec.toolServers.shared)
   const taken = new Set([...Object.keys(toolServers), SHARED_TOOL_SERVER])
@@ -198,7 +228,12 @@ export function realiseCodex(
     ...userServerSettings(spec.vendor.servers, taken, env, provider.envKey),
   ]
   const model = spec.vendor.model ?? DEFAULT_MODEL
-  const settings = [...overrides(provider, model, launcher.env.PATH), ...compactSettings(spec.compaction), ...servers]
+  const settings = [
+    ...overrides(provider, model, launcher.env.PATH),
+    ...(custom?.settings ?? []),
+    ...compactSettings(spec.compaction),
+    ...servers,
+  ]
   return {
     command: binary,
     args: ['app-server', '--listen', 'stdio://', ...commandLine(settings)],
@@ -208,6 +243,7 @@ export function realiseCodex(
     model,
     effort: spec.vendor.effort,
     instructions: withSkills(spec.instructions.append, spec.vendor.skills, launcher.env.HOME),
+    ...(spec.vendor.endpoint?.images === false ? { images: false as const } : {}),
     spawn,
     decide,
     signal: abortController.signal,
