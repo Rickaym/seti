@@ -2175,6 +2175,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   request that holds its tip, as after a squash or rebase merge. A branch name alone never counts.
   A repository with no remote, a closed pull request, or a question git or GitHub cannot answer
   keeps the folder.
+- RES-26: A size walk, and every other look into a folder that storage makes, MUST hold memory
+  bounded by the tree's depth and small fixed batches, never by how many entries one folder holds.
+  A walk stops where it is and keeps a floor (RES-19) when the server's heap passes 75% of its
+  limit. When the heap passes 60% of its limit, the server logs one line naming the background
+  jobs running, and does so again only after the heap fell under 50%.
 
 ### 15.1 A separate node
 
@@ -2725,7 +2730,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-23                                                                       |
+| Storage       | RES-16 to RES-26                                                                       |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.

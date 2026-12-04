@@ -145,25 +145,36 @@ function gitDirOf(dir: string): string | null {
   return line === undefined ? null : path.resolve(dir, line)
 }
 
-/** The device and inode of each file right in `dir`, as `dev:ino`. */
-async function filesIn(dir: string): Promise<Set<string>> {
-  const names = await fs.promises.readdir(dir).catch(() => [])
-  const stats = await Promise.all(names.map(async (name) => fs.promises.lstat(path.join(dir, name)).catch(() => null)))
-  return new Set(stats.flatMap((stat) => (stat?.isFile() === true ? [`${String(stat.dev)}:${String(stat.ino)}`] : [])))
+/** Each running program's file as `dev:ino`, mapped to one process that runs it. */
+async function programFiles(): Promise<Map<string, string>> {
+  const pids = (await fs.promises.readdir(PROC).catch(() => [])).filter((name) => /^\d+$/.test(name))
+  const programs = new Map<string, string>()
+  for (const pid of pids) {
+    const stat = await fs.promises.stat(path.join(PROC, pid, 'exe')).catch(() => null)
+    if (stat !== null) {
+      programs.set(`${String(stat.dev)}:${String(stat.ino)}`, pid)
+    }
+  }
+  return programs
 }
 
 /** A process whose program is one of the files right in `dir`, matched by inode across mounts. */
 async function programUser(dir: string): Promise<string | null> {
-  const files = await filesIn(dir)
-  if (files.size === 0) {
+  const programs = await programFiles()
+  const handle = programs.size === 0 ? null : await fs.promises.opendir(dir).catch(() => null)
+  if (handle === null) {
     return null
   }
-  const pids = (await fs.promises.readdir(PROC).catch(() => [])).filter((name) => /^\d+$/.test(name))
-  for (const pid of pids) {
-    const stat = await fs.promises.stat(path.join(PROC, pid, 'exe')).catch(() => null)
-    if (stat !== null && files.has(`${String(stat.dev)}:${String(stat.ino)}`)) {
-      return pid
+  try {
+    for await (const entry of handle) {
+      const stat = entry.isFile() ? await fs.promises.lstat(path.join(dir, entry.name)).catch(() => null) : null
+      const pid = stat === null ? undefined : programs.get(`${String(stat.dev)}:${String(stat.ino)}`)
+      if (pid !== undefined) {
+        return pid
+      }
     }
+  } catch {
+    return null
   }
   return null
 }
