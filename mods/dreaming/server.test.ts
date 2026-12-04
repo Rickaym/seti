@@ -1,22 +1,32 @@
-import type { DreamNight, ModRouteHandler, ServerModApi } from '@seti/mod-api'
+import type { DreamLog, ModRouteHandler, ServerModApi } from '@seti/mod-api'
 import { describe, expect, it, vi } from 'vitest'
+import { bytesText, nightLine, runLine, signedBytes, undoLabel } from './format.js'
 import { dreamingServer } from './server.js'
 
-const NIGHT: DreamNight = {
-  night: '2026-11-24',
-  zone: 'Europe/Istanbul',
-  window_start: '2026-11-23T22:00:00.000Z',
-  window_end: '2026-11-24T02:00:00.000Z',
-  state: 'ended',
-  runs: [],
-  skipped: { nothing_new: 2 },
-  cost_usd: 0,
+const FREED = { rebuildable: 0, clone: 0, trash: 0 }
+
+const LOG: DreamLog = {
+  days: 30,
+  nights: [],
+  totals: {
+    nights: 0,
+    dreams: 0,
+    skipped: 0,
+    cost_usd: 0,
+    freed: FREED,
+    cost_per_gb: null,
+    memory_bytes: 0,
+    index_lines: 0,
+    loaded_bytes: 0,
+    memory_changes: 0,
+    unsubscribed: 0,
+  },
 }
 
 function start() {
   const routes = new Map<string, ModRouteHandler>()
   const dreams = {
-    night: vi.fn(async () => Promise.resolve(NIGHT)),
+    log: vi.fn(async () => Promise.resolve(LOG)),
     shown: vi.fn(async () => Promise.resolve(false)),
   }
   const api = {
@@ -37,13 +47,34 @@ const request = (query: Record<string, string>) => ({
   caller: { source: 'user' as const, agent: null },
 })
 
+const RUN = {
+  id: 1,
+  task_id: 't',
+  title: 'Builder',
+  kind: 'nightly' as const,
+  state: 'done' as const,
+  reason: null,
+  started_at: '2026-12-02T01:00:00.000Z',
+  ended_at: '2026-12-02T01:00:42.000Z',
+  cost_usd: 0.12,
+  memory_before: { bytes: 40_960, files: 6, index_lines: 50, loaded_bytes: 4000 },
+  memory_after: { bytes: 30_720, files: 5, index_lines: 41, loaded_bytes: 3200 },
+  memory_changes: 3,
+  freed: { rebuildable: 2 * 1024 ** 3, clone: 0, trash: 0 },
+  refused: 1,
+  unsubscribed: 0,
+  undo: [],
+}
+
 describe('the Dreaming server half', () => {
-  it('reads the night asked for, or the newest one when the date is not a date', async () => {
+  it('reads the log of the days asked for, and 30 when the days are not a whole number from 1 to 90', async () => {
     const { routes, dreams } = start()
-    expect((await routes.get('GET /night')?.(request({ night: '2026-11-24' })))?.body).toEqual(NIGHT)
-    expect(dreams.night).toHaveBeenLastCalledWith('2026-11-24')
-    await routes.get('GET /night')?.(request({ night: '../etc' }))
-    expect(dreams.night).toHaveBeenLastCalledWith(undefined)
+    expect((await routes.get('GET /log')?.(request({ days: '7' })))?.body).toEqual(LOG)
+    expect(dreams.log).toHaveBeenLastCalledWith(7)
+    await routes.get('GET /log')?.(request({ days: '1000' }))
+    expect(dreams.log).toHaveBeenLastCalledWith(30)
+    await routes.get('GET /log')?.(request({}))
+    expect(dreams.log).toHaveBeenLastCalledWith(30)
   })
 
   it('says whether the Dreams entry shows, which it does not while Dreaming is off and unused', async () => {
@@ -51,5 +82,26 @@ describe('the Dreaming server half', () => {
     expect((await routes.get('GET /shown')?.(request({})))?.body).toEqual({ shown: false })
     dreams.shown.mockResolvedValueOnce(true)
     expect((await routes.get('GET /shown')?.(request({})))?.body).toEqual({ shown: true })
+  })
+})
+
+describe('the log in words', () => {
+  it('says sizes, changes, a dream and a night in short lines', () => {
+    expect(bytesText(2 * 1024 ** 3)).toBe('2 GB')
+    expect(signedBytes(-10_240)).toBe('-10 KB')
+    expect(runLine(RUN)).toBe('done, 42 s, $0.12, freed 2 GB, memory 40 KB to 30 KB, 1 kept')
+    expect(runLine({ ...RUN, state: 'skipped', reason: 'The agent waits on the user.' })).toBe(
+      'skipped: The agent waits on the user.',
+    )
+    const night = {
+      night: '2026-12-02',
+      state: 'ended' as const,
+      runs: [RUN],
+      skipped: { nothing_new: 2 },
+      cost_usd: 0.12,
+      freed: RUN.freed,
+    }
+    expect(nightLine(night)).toBe('1 dreamt, 2 skipped, 42 s, $0.12, freed 2 GB')
+    expect(undoLabel({ kind: 'trash', id: 3, label: '/w/old.zip', state: 'open' })).toBe('Restore /w/old.zip')
   })
 })

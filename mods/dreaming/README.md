@@ -1,11 +1,15 @@
 # Dreaming
 
-Dreams are Seti's sandboxed sessions that tidy an agent's memory at night. This mod adds the Dreams
-view: for each night, what wants you first (questions a dream asked and clean-ups it proposed),
-then each agent that dreamt with what it tidied and remembered, then the agents left out and why.
+Dreams are Seti's sandboxed sessions that tidy each agent's memory, its unused subscriptions and,
+when that is on, its workspace, at night. This mod adds the Dreams view: one log for the whole
+platform, night by night, with every agent's dream or skip and its reason, what it cost, and what
+dreams measurably did over the last 30 days: bytes freed by kind, memory size and index lines
+before and after, the always-loaded index in tokens, cost per night and per GB freed. Each change
+a dream made keeps its Undo on its row. Dream now, at the top, dreams every agent that may dream,
+one after another.
 
 Dreaming itself is off until you turn it on in Settings, Lifecycle. The Dreams entry joins the
-sidebar once Dreaming is on or an agent has dreamt, so an unused Dreaming takes no slot. Allowing a clean-up is yours
-alone: open the agent from the view and allow or deny it under its last dream.
+sidebar once Dreaming is on or an agent has dreamt, so an unused Dreaming takes no slot. Nothing
+in Dreaming waits on you.
 
 What a dream is told, why, and how to tune it: [docs/dreaming.md](../../docs/dreaming.md).

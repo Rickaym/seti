@@ -111,6 +111,24 @@ def _night_line(night: Mapping[str, Any] | None) -> str:
     )
 
 
+def _totals_line(log: Any) -> str:
+    totals = log.get("totals") if isinstance(log, dict) else None
+    if not isinstance(totals, dict) or not totals.get("dreams"):
+        return "No dream in the last 30 days."
+    freed = totals.get("freed")
+    every = (
+        sum(int(freed.get(k) or 0) for k in ("rebuildable", "clone", "trash"))
+        if isinstance(freed, dict)
+        else 0
+    )
+    return (
+        f"Last 30 days: {plural(int(totals['dreams']), 'dream')}, ${float(totals.get('cost_usd') or 0):.2f}, "
+        f"freed {size_words(every)}, memory {int(totals.get('memory_bytes') or 0):+d} bytes and "
+        f"{int(totals.get('index_lines') or 0):+d} index lines, "
+        f"{plural(int(totals.get('unsubscribed') or 0), 'subscription')} removed."
+    )
+
+
 def _setting(args: Mapping[str, Any], key: str) -> Any:
     """A setting argument as Seti takes it: a switch, a count or an amount in dollars."""
     value = args[key]
@@ -221,12 +239,13 @@ class DreamTools:
             night = await self._seti.get("/dreams")
             trash = dicts(await self._seti.get("/trash"))
             night_line = _night_line(night if isinstance(night, dict) else None)
+            totals = _totals_line(await self._seti.get("/dreams/log", {"days": "30"}))
             off = _off_line(
                 await self._seti.get("/dreams/off"),
                 dicts(await self._seti.get("/tasks")),
                 await workspace_names(self._seti),
             )
-            text = f"{_settings_line(settings)} {night_line} {off} {_trash_line(trash)}"
+            text = f"{_settings_line(settings)} {night_line} {totals} {off} {_trash_line(trash)}"
             return ToolResult(text, "Read Dreaming")
         if not await self._gate.cleared(gate_key("dreams", "settings", change), arg_bool(args, "confirmed")):
             effect = f"This changes nightly Dreaming: {_change_words(change)}."

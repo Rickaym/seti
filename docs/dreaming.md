@@ -3,7 +3,7 @@
 A dream is one fresh, sandboxed session that tidies an agent's memory folder from a digest of its
 day, decides which of the agent's unused channel subscriptions it still needs, and files a report. This page explains the prompt a dream runs under, why each part of it is
 there, and what to change when dreams do not behave as you want. `docs/protocol.md` section 15.2
-holds the requirements; the Dreams view and the agent's settings show the reports.
+holds the requirements; the Dreams view's log shows what each dream did, measured.
 
 ## Where the prompt lives
 

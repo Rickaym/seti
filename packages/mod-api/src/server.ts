@@ -5,7 +5,7 @@ import type {
   Changelog,
   ChangelogStatus,
   Disposer,
-  DreamNight,
+  DreamLog,
   EaNoticeSeverity,
   ModManifest,
   Preview,
@@ -198,10 +198,10 @@ export interface ModAsideAnswer {
  * answer being written when the mod is turned off.
  */
 export interface ModDreamsApi {
-  /** A night of dreams, `YYYY-MM-DD`, or the newest when none is named; null before the first. */
-  night: (night?: string) => Promise<DreamNight | null>
   /** True while nightly Dreaming is on or once any dream has started: when dreams have news. */
   shown: () => Promise<boolean>
+  /** The platform's dream log over the last `days` (1 to 90), newest night first, with totals. */
+  log: (days: number) => Promise<DreamLog>
 }
 
 export interface ModAsideApi {

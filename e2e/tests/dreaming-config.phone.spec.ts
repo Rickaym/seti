@@ -1,30 +1,23 @@
-import { configChanges, subscribers, unusedSubscription } from './support/dream-config.js'
-import { dreamNow, dreams, dreamt, idleAgent } from './support/dreams.js'
-import { UNSUBSCRIBE_REASON } from './support/fake-dream.js'
+import { newestNight, subscribers, unusedSubscription } from './support/dream-config.js'
+import { dreamNow, dreamt, idleAgent, openDreams } from './support/dreams.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-test("a dream's unsubscribe and its Undo fit a phone", async ({ page, request }) => {
+test("a dream's unsubscribe and its Undo in the log fit a phone", async ({ page, request }) => {
   const id = await idleAgent(request)
   const { name, channel } = await unusedSubscription(request, id)
   await dreamNow(request)
   await dreamt(request, id)
-  await page.goto(`/#agents/${id}`)
-  await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).tap()
-  const last = dreams(page).getByRole('button', { name: 'Last dream' })
-  await last.scrollIntoViewIfNeeded()
-  await expect(last).toContainText('done')
-  await last.tap()
-  await expect(configChanges(page)).toContainText(UNSUBSCRIBE_REASON)
-  const undo = configChanges(page).getByRole('button', { name: `Undo unsubscribe from ${name}` })
+  await openDreams(page)
+  const undo = newestNight(page).getByRole('button', { name: `Undo unsubscribe from ${name}` })
   await undo.scrollIntoViewIfNeeded()
   await expectTouchTarget(undo)
-  await expectFitsPhone(page, "the last dream with a dream's unsubscribe")
+  await expectFitsPhone(page, "the dream log with a dream's unsubscribe")
   await undo.tap()
-  await expect(configChanges(page)).toContainText('Undone')
+  await expect(newestNight(page)).toContainText(`${name}: Undone`)
   expect(await subscribers(request, channel)).toEqual([id])
   await request.delete(`/api/channels/${channel}`)
 })

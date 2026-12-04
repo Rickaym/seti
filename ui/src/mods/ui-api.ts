@@ -1,5 +1,5 @@
 import type { UiModApi } from '@seti/mod-api'
-import { modScoped, type Disposer, type DreamNowResult, type ModManifest } from '@seti/shared'
+import { modScoped, type Disposer, type DreamNowResult, type DreamUndoItem, type ModManifest } from '@seti/shared'
 import { apiPost, apiPostStream, apiRequest } from '@/api'
 import { COMMAND_PREFIX, openPalette } from '@/components/palette/palette-store'
 import { isTyping } from '@/components/shortcuts/chords'
@@ -102,7 +102,14 @@ function agentsOf(id: string, manifest: ModManifest): UiModApi['agents'] {
   }
 }
 
-/** Dream now as the user who clicked, for a mod granted the bundled-only tasks.dream. */
+/** Where Undo of each kind of dream change goes, as the user's own routes. */
+const UNDO_PATHS: Record<DreamUndoItem['kind'], (id: number) => string> = {
+  memory: (id) => `/revisions/${String(id)}/revert`,
+  trash: (id) => `/trash/${String(id)}/restore`,
+  subscription: (id) => `/dreams/tidies/${String(id)}/undo`,
+}
+
+/** Dream now and Undo as the user who clicked, for a mod granted the bundled-only tasks.dream. */
 function dreamsOf(manifest: ModManifest): UiModApi['dreams'] {
   const granted = () => {
     if (!manifest.capabilities.some((capability) => capability.name === 'tasks.dream')) {
@@ -113,6 +120,10 @@ function dreamsOf(manifest: ModManifest): UiModApi['dreams'] {
     now: async () => {
       granted()
       return apiPost<DreamNowResult>('/dreams/now', {})
+    },
+    undo: async ({ kind, id }) => {
+      granted()
+      await apiPost(UNDO_PATHS[kind](id), {})
     },
   }
 }

@@ -4,14 +4,14 @@ import path from 'node:path'
 import { InProcessClient, type SdkServer } from './fake-mcp.js'
 
 /** The line every fake dream adds to the agent's MEMORY.md, with a path too long for a phone. */
-export const DREAM_LINE =
+const DREAM_LINE =
   '- The user wants short replies, as in notes/replies/short-answers-for-every-channel-and-every-reviewer.md'
 /** The leftover a fake dream proposes for the trash when Seti lists it as unused. */
 export const LEFTOVER = 'old-export.zip'
 /** The summary every fake dream reports. */
-export const DREAM_SUMMARY = 'Kept one rule about replies'
+const DREAM_SUMMARY = 'Kept one rule about replies'
 /** Why a fake dream lets go of every subscription Seti lists as unused. */
-export const UNSUBSCRIBE_REASON = 'The release it watched shipped on 2026-10-01'
+const UNSUBSCRIBE_REASON = 'The release it watched shipped on 2026-10-01'
 
 interface UserMessage {
   message: { content: string | { type: string; text?: string }[] }

@@ -19,6 +19,7 @@ import { dreamRuns, type DreamEnd } from '../store/dreams.js'
 import { sandboxPolicy } from '../store/sandbox.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { keepBefore, keptBefore } from './kept.js'
+import { dreamLog } from './log.js'
 import { snapshotMemory } from './memory-snapshot.js'
 import { dreamAgent } from './now.js'
 import { dreamPreface } from './preface.js'
@@ -249,6 +250,10 @@ describe.skipIf(!bwrap)('Dream now', () => {
     expect(await dreamKinds(id)).toEqual(['dream.started', 'dream.memory_changed', 'dream.ended'])
     expect((await dreamEvents(id)).at(-1)?.detail).toMatchObject({ denials: 1, denied_by: ['write_outside 1'] })
     expect((await dreamPreface(id))?.text).toMatch(/changed 1 of your memory files/)
+    const logged = (await dreamLog(2)).nights.flatMap((night) => night.runs).find((row) => row.id === run.id)
+    expect(logged?.memory_before).toMatchObject({ files: 1, index_lines: 2 })
+    expect(logged?.memory_after?.files).toBe(1)
+    expect(logged?.undo).toEqual([expect.objectContaining({ kind: 'memory', label: 'MEMORY.md', state: 'open' })])
   })
 
   it('skips an archived or unsandboxed agent, one Claude Code tidied within the hour, and one with no dreams', async () => {
