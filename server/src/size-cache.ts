@@ -1,8 +1,11 @@
 import path from 'node:path'
 import type { FolderSize } from '@seti/shared'
-import { FULL_CAPS, SIZE_CAPS, walkSize, type Walked, type WalkCaps } from './dir-size.js'
-import { runJob } from './heap-watch.js'
+import { memosBusy, memosSettled } from './background-memo.js'
+import { FULL_CAPS, SIZE_CAPS, type WalkCaps } from './dir-size.js'
 import { within } from './owned-dirs.js'
+import type { WalkedWire } from './storage-worker-protocol.js'
+import { storageWorker, StorageJobCancelled } from './storage-worker.js'
+import { folderSizes, type StoredSize } from './store/folder-sizes.js'
 
 /** How long a measured size stands at least before a read schedules it again; it shows meanwhile. */
 const SIZE_TTL_MS = 10 * 60_000
@@ -10,52 +13,11 @@ const SIZE_TTL_MS = 10 * 60_000
 const TTL_PER_WALK = 30
 /** Entries a background walk reads before it rests as long as it worked, halving its disk use. */
 const SLICE_ENTRIES = 20_000
-const JOBS_MAX = 2000
+/** A failed walk is not tried again for this long, however often its folder is read. */
+const RETRY_MS = 10 * 60_000
+/** A background walk works within its cap and rests as long again; past this it is stopped. */
+const FULL_TIMEOUT_MS = FULL_CAPS.ms * 3
 const SIZES_MAX = 50_000
-
-interface Job {
-  key: string
-  run: () => Promise<void>
-}
-
-/** One background job at a time, so measuring never competes with itself for the disk. */
-const jobs: Job[] = []
-const queued = new Set<string>()
-let draining: Promise<void> | null = null
-
-async function drain(): Promise<void> {
-  for (let job = jobs.shift(); job !== undefined; job = jobs.shift()) {
-    try {
-      await runJob(`storage ${job.key}`, job.run)
-    } catch (e) {
-      process.stderr.write(`storage: ${job.key} failed: ${e instanceof Error ? e.message : String(e)}\n`)
-    } finally {
-      queued.delete(job.key)
-    }
-  }
-}
-
-/** Queues a job unless the same one waits already; a full queue drops it until the next read. */
-function schedule(key: string, run: () => Promise<void>): void {
-  if (queued.has(key) || jobs.length >= JOBS_MAX) {
-    return
-  }
-  queued.add(key)
-  jobs.push({ key, run })
-  draining ??= drain().finally(() => {
-    draining = null
-  })
-}
-
-/** Whether background jobs wait or run, so a reader knows to ask again. */
-export const measuring = (): boolean => draining !== null
-
-/** Resolves once the background queue is empty. */
-export async function settled(): Promise<void> {
-  while (draining !== null) {
-    await draining
-  }
-}
 
 interface Entry {
   size: FolderSize
@@ -65,56 +27,115 @@ interface Entry {
 }
 
 const sizes = new Map<string, Entry>()
+/** Folders with a background walk waiting or running, each walked once at a time. */
+const walking = new Set<string>()
+const failed = new Map<string, number>()
+/** Walks and the saving of their results, which a test or a reader can wait for. */
+const inflight = new Set<Promise<void>>()
+let loaded = false
+let loading: Promise<void> | null = null
 
-function keep(dir: string, size: FolderSize, at: number, ttl: number): void {
-  if (sizes.size >= SIZES_MAX) {
+function track(work: Promise<void>): void {
+  inflight.add(work)
+  void work.finally(() => inflight.delete(work))
+}
+
+function rows(dir: string, walked: WalkedWire, at: number, ttl: number): StoredSize[] {
+  const row = (where: string, size: FolderSize): StoredSize => ({ dir: where, ...size, at_ms: at, ttl_ms: ttl })
+  return [row(dir, walked.size), ...walked.children.map(([name, size]) => row(path.join(dir, name), size))]
+}
+
+/** Keeps a walk's sizes; a full map starts again, as sizes are measured afresh when read. */
+function keep(stored: readonly StoredSize[]): void {
+  if (sizes.size + stored.length > SIZES_MAX) {
     sizes.clear()
+    track(folderSizes.clear())
   }
-  sizes.set(dir, { size, at, ttl })
-}
-
-function keepWalked(dir: string, walked: Walked, at: number, ttl: number): void {
-  keep(dir, walked.size, at, ttl)
-  for (const [name, size] of walked.children) {
-    keep(path.join(dir, name), size, at, ttl)
+  for (const { dir, bytes, files, capped, measured_at, at_ms, ttl_ms } of stored) {
+    sizes.set(dir, { size: { bytes, files, capped, measured_at }, at: at_ms, ttl: ttl_ms })
   }
 }
 
-/** Walks a folder now, within `caps`, and keeps its size and its direct folders' sizes. */
-export async function measureNow(dir: string, caps: WalkCaps = SIZE_CAPS): Promise<FolderSize> {
-  const walked = await walkSize(dir, caps)
-  keepWalked(dir, walked, Date.now(), SIZE_TTL_MS)
-  return walked.size
+/** Keeps a finished walk's sizes, and saves them so a restart does not walk the folder again. */
+async function keepFinished(dir: string, walked: WalkedWire, at: number, ttl: number): Promise<void> {
+  const stored = rows(dir, walked, at, ttl)
+  keep(stored)
+  await folderSizes.save(stored)
 }
 
-const rest = async (ms: number) =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, ms).unref()
+/** Reads the sizes saved before a restart; a read before that schedules nothing. */
+async function loadSizes(): Promise<void> {
+  try {
+    keep(await folderSizes.all())
+  } finally {
+    loaded = true
+  }
+}
+
+function whenLoaded(then: () => void): void {
+  if (loaded) {
+    then()
+    return
+  }
+  loading ??= loadSizes().catch((e: unknown) => {
+    process.stderr.write(`storage: saved sizes could not be read: ${e instanceof Error ? e.message : String(e)}\n`)
   })
+  track(loading.then(then))
+}
 
-/**
- * Walks a folder to the end, resting between slices; until it ends, a folder never measured shows
- * the floor so far. The size then stands for longer the longer the walk took.
- */
-async function measureFully(dir: string): Promise<FolderSize> {
-  const started = Date.now()
-  const onSlice = (partial: Walked) => {
-    if (!sizes.has(dir) || sizes.get(dir)?.size.capped === true) {
-      keepWalked(dir, partial, started, SIZE_TTL_MS)
+const stale = (entry: Entry | undefined, at: number) => entry === undefined || at - entry.at > entry.ttl
+
+/** Walks a folder to the end in the worker; until it ends, a folder never measured shows a floor. */
+function walkInBackground(dir: string): void {
+  const at = Date.now()
+  const lastFailed = failed.get(dir)
+  if (!stale(sizes.get(dir), at) || walking.has(dir) || (lastFailed !== undefined && at - lastFailed < RETRY_MS)) {
+    return
+  }
+  walking.add(dir)
+  const onSlice = (partial: WalkedWire) => {
+    if (sizes.get(dir)?.size.capped !== false) {
+      keep(rows(dir, partial, at, SIZE_TTL_MS))
     }
   }
-  const walked = await walkSize(dir, FULL_CAPS, Date.now, { sliceEntries: SLICE_ENTRIES, rest, onSlice })
-  const at = Date.now()
-  keepWalked(dir, walked, at, Math.max(SIZE_TTL_MS, (at - started) * TTL_PER_WALK))
+  const caps = { entries: FULL_CAPS.entries, ms: FULL_CAPS.ms }
+  track(
+    storageWorker
+      .run(
+        `size ${dir}`,
+        { kind: 'size', dir, caps, sliceEntries: SLICE_ENTRIES },
+        { timeoutMs: FULL_TIMEOUT_MS, onSlice },
+      )
+      .then(async (walked) => {
+        failed.delete(dir)
+        await keepFinished(dir, walked, Date.now(), Math.max(SIZE_TTL_MS, walked.took_ms * TTL_PER_WALK))
+      })
+      .catch((e: unknown) => {
+        if (failed.size >= SIZES_MAX) {
+          failed.clear()
+        }
+        if (!(e instanceof StorageJobCancelled)) {
+          failed.set(dir, Date.now())
+        }
+      })
+      .finally(() => walking.delete(dir)),
+  )
+}
+
+/** Walks a folder now in the worker, within `caps`, and keeps its size and its direct folders'. */
+export async function measureNow(dir: string, caps: WalkCaps = SIZE_CAPS): Promise<FolderSize> {
+  const job = { kind: 'size', dir, caps: { entries: caps.entries, ms: caps.ms }, sliceEntries: null } as const
+  const walked = await storageWorker.run(`size now ${dir}`, job, { timeoutMs: caps.ms * 3 })
+  await keepFinished(dir, walked, Date.now(), SIZE_TTL_MS)
   return walked.size
 }
 
 /** A folder's last measured size, or null; a missing or old one is measured in the background. */
 export function cachedSize(dir: string, at = Date.now()): FolderSize | null {
   const entry = sizes.get(dir)
-  if (entry === undefined || at - entry.at > entry.ttl) {
-    schedule(`size:${dir}`, async () => {
-      await measureFully(dir)
+  if (stale(entry, at)) {
+    whenLoaded(() => {
+      walkInBackground(dir)
     })
   }
   return entry?.size ?? null
@@ -123,7 +144,17 @@ export function cachedSize(dir: string, at = Date.now()): FolderSize | null {
 /** A size measured within its TTL, else one measured now; for what a removal frees. */
 export async function freshSize(dir: string): Promise<FolderSize> {
   const entry = sizes.get(dir)
-  return entry !== undefined && Date.now() - entry.at <= entry.ttl ? entry.size : measureNow(dir)
+  return entry !== undefined && !stale(entry, Date.now()) ? entry.size : measureNow(dir)
+}
+
+/** Whether sizes are being walked or worked out, so a reader knows to ask again soon. */
+export const measuring = (): boolean => inflight.size > 0 || storageWorker.busy || memosBusy()
+
+/** Resolves once nothing is walked or worked out any more. */
+export async function settled(): Promise<void> {
+  while (inflight.size > 0 || memosBusy()) {
+    await Promise.all([...inflight, memosSettled()])
+  }
 }
 
 /** Larger first, an unmeasured size counting as nothing; a number sort's comparator. */
@@ -134,38 +165,10 @@ export function forgetSizes(dir: string): void {
   for (const key of sizes.keys()) {
     if (within(key, dir) || within(dir, key)) {
       sizes.delete(key)
+      failed.delete(key)
     }
   }
-}
-
-/** Values worked out in the same background queue, such as a Clean plan, kept for `ttlMs`. */
-export class BackgroundMemo<T> {
-  private readonly values = new Map<string, { value: T; at: number }>()
-  private readonly name: string
-  private readonly ttlMs: number
-
-  constructor(name: string, ttlMs: number) {
-    this.name = name
-    this.ttlMs = ttlMs
-  }
-
-  /** The last value for `key`, or null; a missing or old one is worked out again in the background. */
-  get(key: string, compute: () => Promise<T>, at = Date.now()): T | null {
-    const entry = this.values.get(key)
-    if (entry === undefined || at - entry.at > this.ttlMs) {
-      schedule(`${this.name}:${key}`, async () => {
-        this.values.set(key, { value: await compute(), at: Date.now() })
-      })
-    }
-    return entry?.value ?? null
-  }
-
-  /** Whether a value for `key` was worked out, however old. */
-  has(key: string): boolean {
-    return this.values.has(key)
-  }
-
-  forget(key: string): void {
-    this.values.delete(key)
-  }
+  failed.delete(dir)
+  storageWorker.cancel((name) => name === `size ${dir}` || name.startsWith(`size ${dir}${path.sep}`))
+  track(folderSizes.forget(dir))
 }

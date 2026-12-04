@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { ok, valid, validJson } from '../http.js'
 import { cleanAgent, planClean } from '../storage-clean.js'
 import { removeOrphans } from '../storage-orphans.js'
-import { forgetStorage, storageOverview } from '../storage-overview.js'
+import { forgetOrphanLooks, forgetStorage, storageOverview } from '../storage-overview.js'
 import { updateStorageSchedule } from '../storage-schedule.js'
 import { requireTask } from '../tasks.js'
 
@@ -22,9 +22,11 @@ export const storageRoutes = new Hono()
     forgetStorage(task.id)
     return ok(c, result)
   })
-  .post('/orphans/remove', validJson(removeOrphansInput), async (c) =>
-    ok(c, await removeOrphans(c.req.valid('json').paths)),
-  )
+  .post('/orphans/remove', validJson(removeOrphansInput), async (c) => {
+    const result = await removeOrphans(c.req.valid('json').paths)
+    forgetOrphanLooks()
+    return ok(c, result)
+  })
   .put('/schedule', validJson(storageScheduleInput), async (c) =>
     ok(c, await updateStorageSchedule(c.req.valid('json'))),
   )

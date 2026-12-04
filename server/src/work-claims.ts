@@ -5,9 +5,9 @@ import { audit } from './audit.js'
 import { SCRATCH_ROOT } from './config.js'
 import { now } from './db.js'
 import { owned, owners } from './folder-owners.js'
+import { bornMs } from './folder-scans.js'
 import { within } from './owned-dirs.js'
 import { folderClaims } from './store/folder-claims.js'
-import { bornMs } from './work-clones.js'
 
 /** A folder is claimed only while this new, so a later visit never takes another's folder. */
 export const CLAIM_WINDOW_MS = 60 * 60 * 1000

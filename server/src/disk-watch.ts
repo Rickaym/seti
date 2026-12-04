@@ -122,6 +122,19 @@ export async function checkDisks(at = Date.now()): Promise<DiskHealth> {
   return health
 }
 
+let checking: Promise<DiskHealth> | null = null
+
+/** The disks as read within `maxAgeMs`, else read now; statfs is cheap, so opening Storage may. */
+export async function diskHealthWithin(maxAgeMs: number, at = Date.now()): Promise<DiskHealth> {
+  if (health.checked_at !== null && at - Date.parse(health.checked_at) <= maxAgeMs) {
+    return health
+  }
+  checking ??= checkDisks(at).finally(() => {
+    checking = null
+  })
+  return checking
+}
+
 /** Reads the disks now and then every `CHECK_MS`. */
 export function startDiskWatch(): void {
   const run = () => {
