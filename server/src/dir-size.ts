@@ -1,11 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { FolderSize } from '@seti/shared'
+import { heapPressed } from './heap-watch.js'
 
 /** How far one walk goes before it stops and reports a floor: entries seen and time spent. */
 export interface WalkCaps {
   entries: number
   ms: number
+  /** Whether the server's heap is too full to go on; the live heap when left out. */
+  pressed?: () => boolean
 }
 
 /** A walk on a request's path: quick, and a floor for a folder larger than this. */
@@ -15,17 +18,21 @@ export const SIZE_CAPS: WalkCaps = { entries: 400_000, ms: 20_000 }
 export const FULL_CAPS: WalkCaps = { entries: 100_000_000, ms: 60 * 60_000 }
 
 const STAT_BATCH = 64
+/** Entries a folder handle reads at a time, so a folder of millions is never listed whole. */
+const DIR_BUFFER = 256
+/** Folders a walk holds open on its way down; deeper ones wait as paths. */
+const OPEN_MAX = 64
+/** Hard-linked files a walk remembers to count once; past this a further link counts again. */
+const LINKS_MAX = 1_000_000
+/** Folders directly in the walked one that get their own size; the total counts all of them. */
+const CHILDREN_MAX = 10_000
+/** How often, in entries, a walk asks whether the server's heap is under pressure. */
+const PRESSURE_EVERY = 4096
 
 /** A folder's size and the size of each folder directly in it, from one walk. */
 export interface Walked {
   size: FolderSize
   children: Map<string, FolderSize>
-}
-
-interface Pending {
-  dir: string
-  /** The folder directly in the walked one that this one lies in; null for the walked one. */
-  top: string | null
 }
 
 interface Tally {
@@ -35,64 +42,141 @@ interface Tally {
 
 const tallied = (tally: Tally, bytes: number): Tally => ({ bytes: tally.bytes + bytes, files: tally.files + 1 })
 
-async function readDir(dir: string): Promise<fs.Dirent[]> {
-  return fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])
-}
+/** The hard-linked files seen so far as numbers per device, at most `max` of them. */
+export class LinkSet {
+  private readonly byDev = new Map<number, Set<number>>()
+  private count = 0
+  private readonly max: number
 
-/** Files counted once each, so hard links, such as a package store's, do not count twice. */
-async function statFiles(files: readonly string[], seen: Set<string>): Promise<number[]> {
-  const sizes: number[] = []
-  for (let start = 0; start < files.length; start += STAT_BATCH) {
-    const batch = files.slice(start, start + STAT_BATCH)
-    const stats = await Promise.all(batch.map(async (file) => fs.promises.lstat(file).catch(() => null)))
-    for (const stat of stats) {
-      const key = stat !== null && stat.nlink > 1 ? `${String(stat.dev)}:${String(stat.ino)}` : null
-      if (stat !== null && (key === null || !seen.has(key))) {
-        sizes.push(stat.size)
-      }
-      if (key !== null) {
-        seen.add(key)
-      }
-    }
+  constructor(max = LINKS_MAX) {
+    this.max = max
   }
-  return sizes
+
+  /** Whether the file was seen before; remembers it while there is room. */
+  seen(dev: number, ino: number): boolean {
+    const inodes = this.byDev.get(dev) ?? new Set<number>()
+    if (inodes.has(ino)) {
+      return true
+    }
+    if (this.count < this.max) {
+      inodes.add(ino)
+      this.byDev.set(dev, inodes)
+      this.count += 1
+    }
+    return false
+  }
+
+  get size(): number {
+    return this.count
+  }
 }
 
-/** One walk's running state: totals for the folder and each folder directly in it, and its queue. */
+interface Frame {
+  handle: fs.Dir
+  dir: string
+  /** The folder directly in the walked one that this one lies in; null for the walked one. */
+  top: string | null
+}
+
+interface Pending {
+  file: string
+  top: string | null
+}
+
+async function open(dir: string): Promise<fs.Dir | null> {
+  return fs.promises.opendir(dir, { bufferSize: DIR_BUFFER }).catch(() => null)
+}
+
+async function readNext(frame: Frame): Promise<fs.Dirent | null> {
+  return frame.handle.read().catch(() => null)
+}
+
+async function closeQuietly(handle: fs.Dir): Promise<void> {
+  await handle.close().catch(() => undefined)
+}
+
+/**
+ * One walk's running state. Folders stream in a few entries at a time and files are measured in
+ * small batches, so memory stays bounded by the depth of the tree, never by a folder's size.
+ */
 class Walk {
   total: Tally = { bytes: 0, files: 0 }
   readonly children = new Map<string, Tally>()
-  readonly seen = new Set<string>()
-  readonly queue: Pending[]
+  readonly links = new LinkSet()
+  readonly stack: Frame[] = []
+  /** Folders past the open limit, walked once the stack above them is done. */
+  readonly deferred: { dir: string; top: string | null }[] = []
+  files: Pending[] = []
   entries = 0
 
-  constructor(dir: string) {
-    this.queue = [{ dir, top: null }]
+  async enter(dir: string, top: string | null): Promise<void> {
+    if (this.stack.length >= OPEN_MAX) {
+      this.deferred.push({ dir, top })
+      return
+    }
+    const handle = await open(dir)
+    if (handle !== null) {
+      this.stack.push({ handle, dir, top })
+    }
   }
 
-  /** Queues the folders in one folder and counts its files toward the totals they belong to. */
-  async visit(next: Pending): Promise<void> {
-    const dirents = await readDir(next.dir)
-    this.entries += dirents.length
-    const files: string[] = []
-    for (const dirent of dirents) {
-      const full = path.join(next.dir, dirent.name)
-      if (dirent.isDirectory()) {
-        if (next.top === null) {
-          this.children.set(dirent.name, { bytes: 0, files: 0 })
-        }
-        this.queue.push({ dir: full, top: next.top ?? dirent.name })
-      } else if (dirent.isFile()) {
-        files.push(full)
+  /** Reads one entry; false once nothing is left to read anywhere. */
+  async step(): Promise<boolean> {
+    const frame = this.stack.at(-1)
+    if (frame === undefined) {
+      const next = this.deferred.pop()
+      if (next === undefined) {
+        return false
+      }
+      await this.enter(next.dir, next.top)
+      return true
+    }
+    const dirent = await readNext(frame)
+    if (dirent === null) {
+      this.stack.pop()
+      await closeQuietly(frame.handle)
+      return true
+    }
+    this.entries += 1
+    await this.take(frame, dirent)
+    return true
+  }
+
+  private async take(frame: Frame, dirent: fs.Dirent): Promise<void> {
+    const full = path.join(frame.dir, dirent.name)
+    if (dirent.isDirectory()) {
+      if (frame.top === null && this.children.size < CHILDREN_MAX) {
+        this.children.set(dirent.name, { bytes: 0, files: 0 })
+      }
+      await this.enter(full, frame.top ?? dirent.name)
+    } else if (dirent.isFile()) {
+      this.files.push({ file: full, top: frame.top })
+      if (this.files.length >= STAT_BATCH) {
+        await this.flush()
       }
     }
-    for (const bytes of await statFiles(files, this.seen)) {
-      this.total = tallied(this.total, bytes)
-      const child = next.top === null ? undefined : this.children.get(next.top)
-      if (next.top !== null && child !== undefined) {
-        this.children.set(next.top, tallied(child, bytes))
+  }
+
+  /** Measures the files read so far; hard links, such as a package store's, count once. */
+  async flush(): Promise<void> {
+    const batch = this.files
+    this.files = []
+    const stats = await Promise.all(batch.map(async ({ file }) => fs.promises.lstat(file).catch(() => null)))
+    for (const [index, stat] of stats.entries()) {
+      if (stat === null || (stat.nlink > 1 && this.links.seen(stat.dev, stat.ino))) {
+        continue
+      }
+      this.total = tallied(this.total, stat.size)
+      const top = batch[index]?.top ?? null
+      const child = top === null ? undefined : this.children.get(top)
+      if (top !== null && child !== undefined) {
+        this.children.set(top, tallied(child, stat.size))
       }
     }
+  }
+
+  async close(): Promise<void> {
+    await Promise.all(this.stack.splice(0).map(async (frame) => closeQuietly(frame.handle)))
   }
 
   result(capped: boolean, at: number): Walked {
@@ -110,10 +194,18 @@ export interface Pacing {
   onSlice?: (walked: Walked) => void
 }
 
+/** Whether the walk must stop here: its entry or time cap, or a heap the server cannot spare. */
+function mustStop(walk: Walk, caps: WalkCaps, workedMs: number, pressed: () => boolean): boolean {
+  if (walk.entries >= caps.entries || workedMs > caps.ms) {
+    return true
+  }
+  return walk.entries > 0 && walk.entries % PRESSURE_EVERY === 0 && pressed()
+}
+
 /**
  * Bytes and files under `dir`, and under each folder directly in it, by apparent size. Symlinks
  * are never followed and count nothing. The walk stops at `caps`, counting only working time when
- * paced, and then marks every size it gave as a floor.
+ * paced, or when the heap is under pressure, and then marks every size it gave as a floor.
  */
 export async function walkSize(
   dir: string,
@@ -121,23 +213,29 @@ export async function walkSize(
   clock: () => number = Date.now,
   pacing: Pacing | null = null,
 ): Promise<Walked> {
-  const walk = new Walk(dir)
+  const pressed = caps.pressed ?? heapPressed
+  const walk = new Walk()
   let worked = 0
   let sliceStart = clock()
   let sliceMark = 0
-  for (let next = walk.queue.pop(); next !== undefined; next = walk.queue.pop()) {
-    if (walk.entries >= caps.entries || worked + clock() - sliceStart > caps.ms) {
-      return walk.result(true, clock())
+  try {
+    await walk.enter(dir, null)
+    let capped = false
+    while (!capped && (await walk.step())) {
+      capped = mustStop(walk, caps, worked + clock() - sliceStart, pressed)
+      if (!capped && pacing !== null && walk.entries - sliceMark >= pacing.sliceEntries) {
+        await walk.flush()
+        const took = clock() - sliceStart
+        worked += took
+        pacing.onSlice?.(walk.result(true, clock()))
+        await pacing.rest(took)
+        sliceStart = clock()
+        sliceMark = walk.entries
+      }
     }
-    await walk.visit(next)
-    if (pacing !== null && walk.entries - sliceMark >= pacing.sliceEntries) {
-      const took = clock() - sliceStart
-      worked += took
-      pacing.onSlice?.(walk.result(true, clock()))
-      await pacing.rest(took)
-      sliceStart = clock()
-      sliceMark = walk.entries
-    }
+    await walk.flush()
+    return walk.result(capped, clock())
+  } finally {
+    await walk.close()
   }
-  return walk.result(false, clock())
 }

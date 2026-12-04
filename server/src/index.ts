@@ -43,6 +43,7 @@ import { startEaIndex } from './ea-index.js'
 import { watchInterrupted } from './ea-turn-watch.js'
 import { startGeminiKeeper } from './gemini-install.js'
 import { importAgentTokenFile } from './github-token.js'
+import { startHeapWatch } from './heap-watch.js'
 import { wakeWaiting } from './inputs.js'
 import { startKnowledgeSweep } from './knowledge.js'
 import { readLocalTokens } from './local-auth.js'
@@ -250,6 +251,7 @@ startAutoArchive()
 startArchiveLifecycle()
 startStorageSchedule()
 startDiskWatch()
+startHeapWatch()
 shareFollower.start()
 startDreamTicker()
 startTrashSweep()

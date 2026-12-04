@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { FolderSize } from '@seti/shared'
 import { FULL_CAPS, SIZE_CAPS, walkSize, type Walked, type WalkCaps } from './dir-size.js'
+import { runJob } from './heap-watch.js'
 import { within } from './owned-dirs.js'
 
 /** How long a measured size stands at least before a read schedules it again; it shows meanwhile. */
@@ -25,7 +26,7 @@ let draining: Promise<void> | null = null
 async function drain(): Promise<void> {
   for (let job = jobs.shift(); job !== undefined; job = jobs.shift()) {
     try {
-      await job.run()
+      await runJob(`storage ${job.key}`, job.run)
     } catch (e) {
       process.stderr.write(`storage: ${job.key} failed: ${e instanceof Error ? e.message : String(e)}\n`)
     } finally {
