@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import {
+  type AuditKind,
   DEFAULT_AWAY_MESSAGE,
   isClaudeRow,
   type AwayState,
@@ -103,7 +104,7 @@ const backUpdates = async (taskId: string) =>
     row.kind === 'input' && row.payload.source === 'seti' && row.payload.kind === 'back' ? [row.payload] : [],
   )
 
-const lastAudit = async (kind: string) => {
+const lastAudit = async (kind: AuditKind) => {
   await auditEvents.settled()
   return auditEvents.latest(kind)
 }
