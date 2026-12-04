@@ -6,6 +6,13 @@ export const PANEL = { 'data-panel': '' } as const
 /** Marks an element whose keys all belong to what it holds; a terminal counts without it. */
 export const PANEL_PASSTHROUGH = { 'data-panel-passthrough': '' } as const
 
+/** An element that binds keys of its own, such as a canvas, where Seti's chords still win. */
+export const CHORDS_FIRST = { 'data-chords-first': '' } as const
+
+/** Whether a key went to an element marked CHORDS_FIRST, which must not see Seti's own chords. */
+export const inChordsFirst = (target: EventTarget | null) =>
+  target instanceof Element && target.closest('[data-chords-first]') !== null
+
 /** The attribute on the panel keyboard focus is in, while a mod such as Vim mode marks it. */
 const PANEL_ACTIVE = 'data-panel-active'
 

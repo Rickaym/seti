@@ -1,4 +1,5 @@
 import type { ModAgents, ModTerminals } from '@seti/mod-api'
+import { useTasks } from '@/hooks/useTasks'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { FilesDockHost } from '@/panels/files/FilesDockHost'
@@ -27,6 +28,7 @@ export const MOD_AGENTS: Omit<ModAgents, 'send' | 'createFile' | 'openFile' | 'o
   filter: filterAgents,
   placeLabel: shortRepoLabel,
   DRAG_TYPE: AGENT_DRAG_TYPE,
+  useList: () => useTasks().tasks,
   open: (id) => {
     navigate('agents', id)
   },

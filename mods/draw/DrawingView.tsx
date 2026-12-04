@@ -125,6 +125,7 @@ function Canvas({ api, lib, file, first, doc }: CanvasProps) {
   return (
     <div
       data-drawing=""
+      {...api.panels.markers.CHORDS_FIRST}
       className={api.kit.cn('seti-draw flex min-h-0 flex-col', full ? 'fixed inset-0 z-50 bg-background' : 'h-full')}
     >
       <DrawingActions api={api} lib={lib} place={file.place} drawn={drawn} full={full} onFull={setFull} />

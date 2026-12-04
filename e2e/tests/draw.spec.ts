@@ -101,12 +101,15 @@ test('the canvas follows Seti between light and dark', async ({ page, request })
   })
 })
 
-test('Alt+W makes a drawing, Full screen fills the window, and Export downloads a PNG', async ({ page, request }) => {
+test('Ctrl+Shift+D makes a drawing, Full screen fills the window, and Export downloads a PNG', async ({
+  page,
+  request,
+}) => {
   const { id, dir } = await seedDrawingAgent()
   await withDrawMod(request, async () => {
     await page.goto(`/#agents/${id}`)
     await expect(page.getByRole('button', { name: 'Files', exact: true })).toBeVisible()
-    await page.keyboard.press('Alt+w')
+    await page.keyboard.press('Control+Shift+D')
     await expect(elementCount(page)).toHaveText('0 elements')
     expect(drawingsIn(dir)).toHaveLength(2)
 

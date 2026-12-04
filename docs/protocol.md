@@ -2500,8 +2500,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   work in the browser until a save lands; when the file changes on disk it shows the new version
   on a clean canvas and otherwise offers Reload or Keep. Its canvas fetches nothing from outside
   the control room: fonts ship with the build, and collaboration, link sharing, the library
-  browser, AI tools, web embeds and pictures are off. Send gives the drawing's agent a PNG of it as
-  an image attachment with the file's path; while the mod is on, agents' instructions say that
+  browser, AI tools, web embeds and pictures are off. New drawing is offered wherever the palette
+  opens, as a button on the mod's row and page and in a terminal's bar, and on Ctrl+Shift+D (Cmd+Shift+D
+  on Apple) with focus anywhere, a text field, a terminal or the canvas included, and asks which agent's folder when no agent is shown.
+  Keys typed in the canvas reach the control room's own chords and palette key first. Send gives
+  the drawing's agent a PNG of it as an image attachment with the file's path; while the mod is on, agents' instructions say that
   drawings are Excalidraw JSON in `.excalidraw` files.
 
 ## 18. Public surfaces

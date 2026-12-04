@@ -12,6 +12,7 @@ import { fenceRenderers } from '@/lib/fence-renderers'
 import { inputHooks } from '@/lib/input-hooks'
 import { aboutParts, headerViews, navBottomViews, newsEntries } from '@/lib/mod-views'
 import {
+  CHORDS_FIRST,
   composerOf,
   isPassthrough,
   markActivePanel,
@@ -67,7 +68,7 @@ const PANELS: UiModApi['panels'] = {
   selected: selectedPanel,
   markActive: markActivePanel,
   findOf: chatSearchIn,
-  markers: { PANEL, PANEL_PASSTHROUGH, focused: panelFocused },
+  markers: { PANEL, PANEL_PASSTHROUGH, CHORDS_FIRST, focused: panelFocused },
   setLandingArea,
 }
 

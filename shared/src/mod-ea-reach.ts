@@ -5,7 +5,7 @@ import type { ModContributions } from './mod-contributions.js'
 export const eaReason = z.string().trim().min(1).max(200).optional()
 
 /** Where a person runs a command; each also needs a way for the EA, or a reason it has none. */
-const USER_SURFACES = ['palette', 'agentHeader', 'agentMenu', 'terminalBar', 'view'] as const
+const USER_SURFACES = ['palette', 'agentHeader', 'agentMenu', 'terminalBar', 'modPage', 'view'] as const
 
 type Reach = Pick<ModContributions, 'commands' | 'routes'>
 

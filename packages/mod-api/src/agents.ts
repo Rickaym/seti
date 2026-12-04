@@ -138,6 +138,8 @@ export interface ModAgents {
   placeLabel: (task: Pick<TaskListEntry, 'cwd' | 'repos'>) => string
   /** The drag data type of an agent row. */
   DRAG_TYPE: string
+  /** The agents the list shows, archived ones aside; a hook. */
+  useList: () => readonly TaskListEntry[]
   /** Shows the agent, as a link to it does, or the Agents section without one. */
   open: (id?: string) => void
   /** Sends the agent a message as the user, as its reply box does, with any files attached. */

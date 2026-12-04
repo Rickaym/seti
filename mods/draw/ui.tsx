@@ -1,7 +1,9 @@
 import { defineMod, type ModFileViewProps, type UiModApi } from '@seti/mod-api'
 import { PenTool } from 'lucide-react'
+import { AgentPicker } from './AgentPicker.js'
 import { newDrawingPath } from './names.js'
 import { ownFontsOnly } from './own-fonts.js'
+import { PickerState } from './picker-state.js'
 import { emptyDrawing } from './scene.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
@@ -44,19 +46,29 @@ export const drawUi = defineMod({
   ui: (api) => {
     api.onDispose(ownFontsOnly())
     api.registerFileViewer({ id: 'drawing', load: async () => loadViewer(api) })
+    const picker = new PickerState()
+    const make = async (agent: string) => {
+      try {
+        await newDrawing(api, agent)
+      } catch (e) {
+        api.kit.fail('Could not create the drawing', api.kit.errorText(e))
+      }
+    }
     api.registerCommand({
       id: 'new',
       icon: PenTool,
-      when: ({ agent }) => agent !== null,
       run: async (_args, { agent }) => {
         if (agent === null) {
+          picker.set(true)
           return
         }
-        try {
-          await newDrawing(api, agent)
-        } catch (e) {
-          api.kit.fail('Could not create the drawing', api.kit.errorText(e))
-        }
+        await make(agent)
+      },
+    })
+    api.registerInputHook({
+      id: 'picker',
+      overlay: function DrawingPicker() {
+        return <AgentPicker api={api} state={picker} onPick={(agent) => void make(agent)} />
       },
     })
   },
