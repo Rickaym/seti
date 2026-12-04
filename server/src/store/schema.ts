@@ -127,6 +127,7 @@ import {
   DROP_FOLLOW_DEFAULTS,
   FOLLOW_ADDRESSEES,
   FOLLOW_LIFETIMES,
+  FOLLOW_OPEN_UNTIL,
   MAIL_READ_ERRORS,
   THREAD_FOLLOWS,
   THREAD_READERS,
@@ -329,4 +330,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 175, name: 'mail_read_errors', sql: MAIL_READ_ERRORS },
   { version: 176, name: 'task_workers_switch', sql: TASK_WORKERS, run: workersSwitch },
   { version: 177, name: 'push_delivery', sql: PUSH_DELIVERY },
+  { version: 178, name: 'follow_open_until', sql: FOLLOW_OPEN_UNTIL },
 ]

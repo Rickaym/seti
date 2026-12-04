@@ -1,6 +1,6 @@
 import type { FollowedThread, FollowLifetime, ListedThread, ThreadReach, ThreadStopReason } from '@seti/shared'
 import { sql } from '../db.js'
-import { followEndsAt } from '../threads/expiry.js'
+import { followEndsAt, openUntil } from '../threads/expiry.js'
 
 /** A message an agent sent outside Seti, with the thread it belongs to. */
 export interface SentMessage {
@@ -66,10 +66,13 @@ export const threadFollows = {
         VALUES (${sent.service}, ${sent.container}, ${sent.message}, ${taskId}, ${at}) ON CONFLICT DO NOTHING`
     }
     const [row] = await sql<FollowedThread[]>`INSERT INTO thread_follow
-        (task_id, service, space, container, thread, since, url, last_sent_at, last_activity_at, created_at, addressees)
+        (task_id, service, space, container, thread, since, url, last_sent_at, last_activity_at, created_at, addressees,
+          open_until)
       VALUES (${taskId}, ${sent.service}, ${sent.space}, ${sent.container}, ${sent.thread}, ${sent.message ?? at},
-        ${sent.url}, ${at}, ${at}, ${at}, ${[...(sent.addressees ?? [])]}::text[])
+        ${sent.url}, ${at}, ${at}, ${at}, ${[...(sent.addressees ?? [])]}::text[],
+        ${sent.thread === sent.container ? openUntil(at) : null})
       ON CONFLICT (task_id, service, container, thread) DO UPDATE SET
+        open_until = excluded.open_until,
         addressees = CASE WHEN thread_follow.stopped_at IS NULL
           THEN ARRAY(SELECT DISTINCT unnest(thread_follow.addressees || excluded.addressees))
           ELSE excluded.addressees END,
