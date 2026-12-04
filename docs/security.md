@@ -70,6 +70,21 @@ The server, not the EA's prompt, holds the rule (`refuseUnlessOnWord` in `server
 - The audit log records each one as the EA acting on your word, with the question and the
   request.
 
+## Away never grants
+
+Away ([AWAY-1 to AWAY-7](protocol.md#66-away)) answers agents' requests while you are out, and
+it only ever withholds. A held call is denied with your away message before any request shows; a
+question gets your message as its answer, marked as Away's and never as one of its options; a
+change request, a secret, an MCP server's question or a sign-in is shelved until you are back.
+Away never allows a call, applies a change, adds a rule or touches Bypass, and what your rules,
+the classifier or Bypass decide happens as it would without it.
+
+Each answer is audited as Seti's (`task.away_answered`, actor `system`, reason `away`), never as
+your decision. Agents cannot turn Away on or off or read its settings; the EA can, on your word,
+since turning it on withholds and turning it off grants nothing. An agent that asks the same
+thing again is told plainly to wait for your return, and repeats are counted, not audited each
+time.
+
 ## Reporting a vulnerability
 
 Report it privately through GitHub's private vulnerability reporting, never in a public issue.

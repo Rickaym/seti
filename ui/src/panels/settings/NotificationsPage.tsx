@@ -153,12 +153,12 @@ export function NotificationsPage() {
       <div className="space-y-4">
         {pushBlocker() === 'ios-browser' && <InstallHint />}
         {offerPush(status, subscribed) && status !== undefined && <PushPrompt status={status} />}
+        <AwayCard />
         <SettingsCard title="This device">
           <PushRow status={status} subscribed={subscribed} />
           <SoundRow />
           <WorkspaceOnlyRow />
         </SettingsCard>
-        <AwayCard />
         <TiersCard settings={settings} />
         {status !== undefined && <PushDevicesCard status={status} />}
       </div>
