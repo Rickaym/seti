@@ -16,7 +16,7 @@ import { modAgentEntry, modGlob } from './mod-scopes.js'
 import { thirdPartyProblem } from './mod-third-party.js'
 
 /** The version of the mod API this Seti offers; a manifest's `seti` range must match it. */
-export const MOD_API_VERSION = '1.33.0'
+export const MOD_API_VERSION = '1.34.0'
 
 /** A mod's id: lowercase words joined by -, so `<mod>.<name>` never reads two ways. */
 export const MOD_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -169,9 +169,9 @@ export function apiRangeMatches(range: string, version: string = MOD_API_VERSION
   return fits[operator] === true
 }
 
-/** A viewer only a bundled mod may add: of Seti's own kinds, serving pages, or behind a switch. */
+/** A viewer only a bundled mod may add: of Seti's own kinds, serving pages, saving, or switched. */
 const bundledOnlyViewer = (viewer: ModManifest['contributes']['fileViewers'][number]) =>
-  viewer.kinds.length > 0 || viewer.page || viewer.setting !== undefined
+  viewer.kinds.length > 0 || viewer.page || viewer.saves || viewer.setting !== undefined
 
 /** Context needs its capability, only third-party logic runs schedules, only Seti's are required. */
 function tierProblem(manifest: ModManifest, tier: ModTier): string | null {
@@ -209,7 +209,7 @@ export function manifestProblem(
     return `Only mods bundled with Seti may add ${closed}`
   }
   if (tier !== 'bundled' && manifest.contributes.fileViewers.some(bundledOnlyViewer)) {
-    return "Only mods bundled with Seti may show Seti's own file kinds, serve pages or switch viewers"
+    return "Only mods bundled with Seti may show Seti's own file kinds, serve pages, save files or switch viewers"
   }
   const missing = points.find((point) => !MOD_POINTS[point].available)
   if (missing !== undefined) {

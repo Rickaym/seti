@@ -2493,6 +2493,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   edits an entry and the step that fills its blanks MUST mark each blank as the paste step reads
   it, and the form MUST list the names it will ask for. Ctrl+Shift+Y (Cmd+Shift+Y on Apple) opens
   the runbook with focus anywhere in the page, a text field or a terminal included.
+- MOD-32: A bundled mod's file viewer MAY save the file it shows (`saves`). It writes only when
+  the file on disk still has the hash the viewer drew on, as the user and audited as Files' saves
+  are, and a file changed since is never overwritten without the user's choice. The Draw mod (off
+  by default) shows `.excalidraw` files as an Excalidraw canvas that saves itself and keeps unsaved
+  work in the browser until a save lands; when the file changes on disk it shows the new version
+  on a clean canvas and otherwise offers Reload or Keep. Its canvas fetches nothing from outside
+  the control room: fonts ship with the build, and collaboration, link sharing, the library
+  browser, AI tools, web embeds and pictures are off. Send gives the drawing's agent a PNG of it as
+  an image attachment with the file's path; while the mod is on, agents' instructions say that
+  drawings are Excalidraw JSON in `.excalidraw` files.
 
 ## 18. Public surfaces
 

@@ -1,0 +1,63 @@
+import { defineMod, type ModFileViewProps, type UiModApi } from '@seti/mod-api'
+import { PenTool } from 'lucide-react'
+import { newDrawingPath } from './names.js'
+import { ownFontsOnly } from './own-fonts.js'
+import { emptyDrawing } from './scene.js'
+import manifest from './seti-mod.json' with { type: 'json' }
+
+/** How many names New drawing tries in the same minute before it gives up. */
+const ATTEMPTS = 20
+
+/** Excalidraw fetches its fonts from here; the fonts asset folder sits under it. */
+const fontBase = (api: UiModApi) => api.assetUrl('fonts').replace(/fonts\/$/, '')
+
+async function loadViewer(api: UiModApi) {
+  Object.assign(window, { EXCALIDRAW_ASSET_PATH: fontBase(api) })
+  const [view, lib] = await Promise.all([
+    import('./DrawingView.js'),
+    import('@excalidraw/excalidraw'),
+    // eslint-disable-next-line import-x/no-unresolved -- the package exports its CSS for Vite's conditions only
+    import('@excalidraw/excalidraw/index.css'),
+  ])
+  const { DrawingViewer } = view
+  return function Drawing(file: ModFileViewProps) {
+    return <DrawingViewer api={api} lib={lib} file={file} />
+  }
+}
+
+/** Creates a drawing under docs/ in the agent's working folder and opens it in the agent's Files. */
+async function newDrawing(api: UiModApi, agent: string): Promise<void> {
+  const at = new Date()
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+    const place = await api.agents.createFile(agent, newDrawingPath(at, attempt), emptyDrawing())
+    if (place !== null) {
+      api.agents.openFile(place)
+      return
+    }
+  }
+  throw new Error('Every drawing name for this minute is taken')
+}
+
+/** Excalidraw drawings as files in agents' folders, drawn in Files beside the chat. */
+export const drawUi = defineMod({
+  manifest,
+  ui: (api) => {
+    api.onDispose(ownFontsOnly())
+    api.registerFileViewer({ id: 'drawing', load: async () => loadViewer(api) })
+    api.registerCommand({
+      id: 'new',
+      icon: PenTool,
+      when: ({ agent }) => agent !== null,
+      run: async (_args, { agent }) => {
+        if (agent === null) {
+          return
+        }
+        try {
+          await newDrawing(api, agent)
+        } catch (e) {
+          api.kit.fail('Could not create the drawing', api.kit.errorText(e))
+        }
+      },
+    })
+  },
+})

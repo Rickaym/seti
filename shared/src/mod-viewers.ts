@@ -30,6 +30,8 @@ export const fileViewer = z
     source: z.boolean().default(false),
     /** While the user edits the file, the viewer shows the saved version under the editor. */
     whileEditing: z.boolean().default(false),
+    /** The viewer edits and saves the file itself, so Seti offers no editor of its own for it. */
+    saves: z.boolean().default(false),
     phone: z.boolean(),
     /** A third-party viewer's self-contained HTML page in the package. */
     entry: z.string().max(200).optional(),
@@ -45,6 +47,9 @@ export const fileViewer = z
   })
   .refine((entry) => entry.text || !entry.whileEditing, 'Only a text viewer shows a file while it is edited')
   .refine((entry) => !entry.page || entry.setting === undefined, 'A page viewer runs while its mod runs')
+  .refine((entry) => !entry.saves || (entry.text && !entry.page && !entry.whileEditing), {
+    message: 'A viewer that saves shows text files, without a page or the editor',
+  })
 export type ModFileViewer = z.output<typeof fileViewer>
 
 /** A Markdown fence language whose blocks a mod draws, such as mermaid. */

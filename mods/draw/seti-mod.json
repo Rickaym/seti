@@ -1,0 +1,49 @@
+{
+  "id": "draw",
+  "name": "Draw",
+  "version": "1.0.0",
+  "seti": "^1.34",
+  "description": "Draws diagrams in Excalidraw files beside the code, saved in the agent's folder where agents can read and write them.",
+  "author": "Seti",
+  "icon": "pen-tool",
+  "categories": ["viewers", "agents"],
+  "capabilities": [
+    {
+      "name": "agents.context"
+    }
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "new",
+        "title": "New drawing",
+        "icon": "pen-tool",
+        "description": "Creates an Excalidraw drawing under docs/ in the agent's working folder and opens it in Files.",
+        "for": ["palette"],
+        "chord": "Alt+W",
+        "eaReason": "It opens a canvas on the user's screen; an agent draws by writing an .excalidraw file."
+      }
+    ],
+    "fileViewers": [
+      {
+        "id": "drawing",
+        "title": "Drawing",
+        "extensions": ["excalidraw"],
+        "text": true,
+        "saves": true,
+        "source": true,
+        "maxBytes": 2097152,
+        "phone": true
+      }
+    ],
+    "styles": [{ "id": "canvas", "file": "draw.css" }],
+    "contextProviders": [
+      {
+        "id": "drawings",
+        "title": "Drawings",
+        "description": "Tells agents how drawings are stored, so they can read and write them.",
+        "text": "The user draws diagrams in Excalidraw files: name.excalidraw, Excalidraw's JSON {\"type\":\"excalidraw\",\"version\":2,\"elements\":[...],\"appState\":{},\"files\":{}}, usually under docs/ in your working folder. Seti's Files panel opens them as a canvas and saves the user's edits to the same file. To draw for the user, write such a file. Elements may be full Excalidraw elements or short skeletons the canvas completes when it opens, such as {\"type\":\"rectangle\",\"id\":\"api\",\"x\":0,\"y\":0,\"width\":160,\"height\":60,\"label\":{\"text\":\"API\"}}, {\"type\":\"arrow\",\"x\":160,\"y\":30,\"width\":120,\"height\":0,\"start\":{\"id\":\"api\"},\"end\":{\"id\":\"db\"}} and {\"type\":\"text\",\"x\":0,\"y\":-40,\"text\":\"Title\"}; shapes are rectangle, ellipse and diamond, and lines are arrow and line. When the user sends you a drawing you get a PNG of it and the file's path; read the file for exact labels."
+      }
+    ]
+  }
+}

@@ -17,7 +17,7 @@ import { GuardedAgentView } from './GuardedAgentView'
 import { ModTerminalActions } from './ModTerminalActions'
 
 /** Seti's agent pieces every mod's UI half shares; its docks and messages are added per mod. */
-export const MOD_AGENTS: Omit<ModAgents, 'send' | 'openDock' | 'closeDock'> = {
+export const MOD_AGENTS: Omit<ModAgents, 'send' | 'createFile' | 'openFile' | 'openDock' | 'closeDock'> = {
   View: GuardedAgentView,
   Frame: AgentFrame,
   FilesDockHost,

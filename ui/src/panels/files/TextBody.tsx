@@ -4,7 +4,7 @@ import { CodeEditor } from '@/components/code-editor/CodeEditor'
 import type { EditorFind } from '@/components/code-editor/editor-find'
 import { cn } from '@/lib/utils'
 import { CodeText } from '@/panels/files/CodeText'
-import { FileView, type ViewerFile } from '@/panels/files/FileView'
+import { FileView, type ViewerFile, type ViewerSave } from '@/panels/files/FileView'
 import { MONO, PlainText } from '@/panels/files/PlainText'
 import { plainReason, type PlainReason } from '@/panels/files/code-lines'
 import type { FileViewerEntry } from '@/panels/files/file-viewers'
@@ -18,6 +18,8 @@ interface ViewProps {
   markdown: boolean
   /** The language to colour plain text as, or null for prose. */
   language: CodeLanguage | null
+  /** How a viewer that saves the file itself writes it. */
+  saving: ViewerSave
 }
 
 const PLAIN_NOTES: Record<PlainReason, string> = {
@@ -34,9 +36,9 @@ function PlainNote({ reason }: { reason: PlainReason }) {
   )
 }
 
-function View({ text, viewer, file, markdown, language }: ViewProps) {
+function View({ text, viewer, file, markdown, language, saving }: ViewProps) {
   if (viewer !== undefined) {
-    return <FileView viewer={viewer} file={file} text={text} />
+    return <FileView viewer={viewer} file={file} text={text} saving={saving} />
   }
   const line = file.line ?? undefined
   if (!markdown && language !== null) {

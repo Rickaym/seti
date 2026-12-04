@@ -42,10 +42,12 @@ import { agentDocks, closeAgentDock, openAgentDock } from '@/panels/tasks/agent-
 import { agentsLayouts } from '@/panels/tasks/agents-layouts'
 import { stepOwnMessages } from '@/panels/tasks/own-steps'
 import { terminalSources } from '@/panels/terminal/terminal-sources'
+import { AGENT_FILES } from './agent-files'
 import { MOD_AGENTS, MOD_TERMINALS } from './agent-parts'
 import { callModAction, uiCommands } from './commands'
 import { MOD_KIT } from './kit'
 import { layoutOf, MOD_KEYS, terminalSourceOf } from './layout-parts'
+import { modAssetUrl } from './mod-assets'
 import { saveModSettings, useModSettings } from './mod-settings'
 import type { ModSwitches } from './switches'
 
@@ -90,9 +92,7 @@ function agentsOf(id: string, manifest: ModManifest): UiModApi['agents'] {
   }
   return {
     ...MOD_AGENTS,
-    send: async (agent, prompt) => {
-      await apiPost(`/tasks/${encodeURIComponent(agent)}/messages`, { prompt })
-    },
+    ...AGENT_FILES,
     openDock: (agent, dock) => {
       openAgentDock(agent, dockKey(dock))
     },
@@ -254,6 +254,7 @@ export function uiApi(manifest: ModManifest, { track, ownPage, switches }: UiApi
     dreams: dreamsOf(manifest),
     terminals: MOD_TERMINALS,
     keys: MOD_KEYS,
+    assetUrl: (name) => modAssetUrl(id, name),
     request: async (method, path, body) => apiRequest(method, `/mods/${id}${path}`, body),
     stream: async (path, body, onEvent, signal) =>
       readEvents(await apiPostStream(`/mods/${id}${path}`, body, signal), onEvent),
