@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { clampFrame, firstFrame, frameOf, MIN_HEIGHT, MIN_WIDTH, moved, resized } from './window-frame.js'
+import { clampFrame, firstFrame, frameOf, MIN_HEIGHT, MIN_WIDTH, moved, resized } from './window-frame'
 
 const view = { width: 1440, height: 900 }
 const frame = { x: 100, y: 200, width: 320, height: 360 }
 
-describe('the pad window frame', () => {
+describe('the floating window frame', () => {
   it('first opens beside the rail, near the bottom, inside the viewport', () => {
     expect(firstFrame(view)).toEqual({ x: 56, y: 492, width: 320, height: 360 })
     const small = firstFrame({ width: 400, height: 300 })

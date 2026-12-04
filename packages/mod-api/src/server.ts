@@ -242,6 +242,29 @@ export interface ModCredentialScan {
   replaced: string
 }
 
+/** One stored document without its text: its size, its hash and when it was made and changed. */
+export interface ModDocumentMeta {
+  key: string
+  bytes: number
+  hash: string
+  created_at: string
+  updated_at: string
+}
+
+/** A mod's larger documents, apart from its small storage values. */
+export interface ModDocuments {
+  get: (key: string) => Promise<(ModDocumentMeta & { text: string }) | null>
+  /** Its documents whose keys start with `prefix`, most recently changed first, without text. */
+  list: (prefix?: string) => Promise<ModDocumentMeta[]>
+  /**
+   * Writes the text when the stored one still has `baseHash` (null: none may exist yet; left out:
+   * any); answers the new hash, or null when it changed since. Over a limit it throws, with the
+   * limit in plain words.
+   */
+  put: (key: string, text: string, baseHash?: string | null) => Promise<string | null>
+  delete: (key: string) => Promise<void>
+}
+
 /**
  * What a bundled mod's server half reaches of Seti, and nothing more. Every call runs as the mod,
  * is checked against the capabilities it was granted and is audited as `mod:<id>`.
@@ -258,6 +281,11 @@ export interface ServerModApi {
     delete: (key: string) => Promise<void>
     keys: () => Promise<string[]>
   }
+  /**
+   * Larger text documents, such as drawings, up to 4 MB each and 64 MB a mod; needs storage, and
+   * only bundled mods have it. Writes name the hash they build on and answer the new one.
+   */
+  readonly documents: ModDocuments
   /** Values that expire, shared by Seti's processes; a miss reads undefined. Needs storage. */
   readonly cache: {
     get: (key: string) => Promise<unknown>

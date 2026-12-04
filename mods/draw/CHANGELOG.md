@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0
+
+Drawings are your own, kept in Seti like the pad's notes, with a list of their names, pictures and
+when they were edited: rename, duplicate, and delete with Undo. Ctrl+Shift+D opens them in a window
+beside the chat, terminal or grid, as the pad opens; New drawing needs no agent. Send to agent and
+Save to agent's folder share one only when you choose, and agents are no longer told about
+drawings. Pictures may go in a drawing, up to 4 MB a drawing. Needs mod API 1.36.
+
 ## 1.1.0
 
 New drawing shows everywhere the palette opens and on the mod's page in Settings, Mods; with no

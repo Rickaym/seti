@@ -5,7 +5,7 @@ import { commandContext, runModCommand, uiCommands } from './commands'
 import { parseModChord, registerModChord } from './mod-chords'
 
 /** The agent the page shows, which a chord's command acts on; null elsewhere. */
-function shownAgent(): string | null {
+export function shownAgent(): string | null {
   const route = parseHash()
   return route.section === 'agents' && route.terminal === null && route.id !== 'new' ? route.id : null
 }

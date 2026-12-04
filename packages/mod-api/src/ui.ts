@@ -169,7 +169,7 @@ export interface ModKit {
       asChild?: boolean
     }
   >
-  Input: ComponentType<InputHTMLAttributes<HTMLInputElement>>
+  Input: ComponentType<ComponentProps<'input'>>
   /** Seti's text field, where Ctrl+F finds and replaces in its text as in every other field. */
   Textarea: ComponentType<ComponentProps<'textarea'>>
   /** The bare text area, without find, for plain text such as notes. */
@@ -231,8 +231,31 @@ export interface ModKit {
   DropdownMenu: ModDropdownMenu
   /** A filtered list with a search field, as the palette and pickers use. */
   Command: ModCommandList
+  /**
+   * Where this device shows one floating window and whether it is open, kept under `key` (a key
+   * of the mod's own, such as `seti.<mod>.window`); `size` is how large it first opens.
+   */
+  windowPlace: (key: string, size?: { width: number; height: number }) => ModWindowPlace
+  /**
+   * A window over the page, as a rail view opens one: its header drags it, its edges resize it,
+   * and Esc inside closes it unless `escapeCloses` is false.
+   */
+  FloatingWindow: ComponentType<{
+    title: string
+    escapeCloses?: boolean
+    place: ModWindowPlace
+    onClose: () => void
+    children: ReactNode
+  }>
   /** A toast that goes by itself, with an optional action such as Undo. */
   toast: (message: string, options?: { description?: string; action?: { label: string; onClick: () => void } }) => void
+}
+
+/** Whether a floating window is open on this device; Seti keeps where it sits too. */
+export interface ModWindowPlace {
+  subscribe: (listener: () => void) => () => void
+  isOpen: () => boolean
+  setOpen: (open: boolean) => void
 }
 
 export interface ModDropdownMenu {
@@ -443,6 +466,8 @@ export interface ModApp {
   holdFocus: () => void
   /** Runs `run` each interval, paused offline or while the page is hidden; returns the stop. */
   every: (run: () => void, intervalMs: number) => () => void
+  /** Seti's theme as a viewer gets it; a hook. */
+  useTheme: () => ModViewTheme
 }
 
 /** Keys a mod binds, and how this device names a chord written as in the manifest. */

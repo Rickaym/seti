@@ -1,11 +1,9 @@
-import { defineMod, type ModViewProps, type UiModApi } from '@seti/mod-api'
+import { defineMod, type ModViewProps, type ModWindowPlace, type UiModApi } from '@seti/mod-api'
 import { NotepadText, SquareTerminal } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react'
-import { PadWindow } from './PadWindow.js'
 import { RunbookOverlay } from './RunbookPalette.js'
 import { PadStore } from './pad-store.js'
 import { PAD_MAX } from './pad-text.js'
-import { PadWindowState } from './pad-window.js'
 import { runbookClient, RunbookPaletteState } from './runbook-client.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
@@ -78,7 +76,7 @@ function PadField({
 const FIELD_CLASS = 'border-0 px-4 py-2 text-base focus-visible:ring-inset md:text-sm dark:bg-transparent'
 
 /** On the rail, which is too narrow for text, the pad is an icon that opens it as a window. */
-function RailPad({ store, api, place }: PadParts & { place: PadWindowState }) {
+function RailPad({ store, api, place }: PadParts & { place: ModWindowPlace }) {
   const open = useSyncExternalStore(place.subscribe, place.isOpen)
   const failed = useSyncExternalStore(store.subscribe, () => store.get().failure !== null)
   const [clicked, setClicked] = useState(false)
@@ -92,7 +90,7 @@ function RailPad({ store, api, place }: PadParts & { place: PadWindowState }) {
     place.setOpen(false)
     document.querySelector<HTMLElement>('[data-pad-toggle]')?.focus()
   }, [place])
-  const { Button, Hint, cn } = api.kit
+  const { Button, Hint, FloatingWindow, cn } = api.kit
   return (
     <>
       <Hint text="Pad">
@@ -116,15 +114,15 @@ function RailPad({ store, api, place }: PadParts & { place: PadWindowState }) {
         </Button>
       </Hint>
       {open && (
-        <PadWindow api={api} place={place} onClose={close}>
+        <FloatingWindow title="Pad" place={place} onClose={close}>
           <PadField store={store} api={api} fieldRef={field} className={FIELD_CLASS} />
-        </PadWindow>
+        </FloatingWindow>
       )}
     </>
   )
 }
 
-const padView = (api: UiModApi, store: PadStore, place: PadWindowState) =>
+const padView = (api: UiModApi, store: PadStore, place: ModWindowPlace) =>
   function Pad({ layout }: ModViewProps) {
     useEffect(() => {
       void store.refresh()
@@ -179,7 +177,7 @@ export const textPadUi = defineMod({
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
     window.addEventListener('pagehide', flush)
-    api.registerView({ id: 'pad', view: padView(api, store, new PadWindowState()) })
+    api.registerView({ id: 'pad', view: padView(api, store, api.kit.windowPlace('seti.text-pad.window')) })
     registerRunbook(api, store)
     api.onDispose(() => {
       window.removeEventListener('focus', refresh)

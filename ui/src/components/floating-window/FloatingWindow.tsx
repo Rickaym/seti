@@ -1,4 +1,3 @@
-import type { UiModApi } from '@seti/mod-api'
 import { Grip, X } from 'lucide-react'
 import {
   useEffect,
@@ -8,8 +7,9 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
-import type { PadWindowState } from './pad-window.js'
-import { clampFrame, moved, resized, type Edge, type Frame } from './window-frame.js'
+import { Hint } from '@/components/Hint'
+import { clampFrame, moved, resized, type Edge, type Frame } from './window-frame'
+import type { WindowPlace } from './window-place'
 
 /** How far one arrow key moves or resizes the window. */
 const STEP = 16
@@ -43,7 +43,7 @@ interface Drag {
 }
 
 /** The window's frame on screen: dragged and resized live, kept by the device when a change ends. */
-function useFrame(place: PadWindowState) {
+function useFrame(place: WindowPlace) {
   const [frame, setFrame] = useState(() => place.frame())
   const drag = useRef<Drag | null>(null)
   useEffect(() => {
@@ -93,22 +93,25 @@ function useFrame(place: PadWindowState) {
   return { frame, begin, pointer, step }
 }
 
-interface PadWindowProps {
-  api: UiModApi
-  place: PadWindowState
+interface FloatingWindowProps {
+  title: string
+  /** Esc inside closes it; off for a window whose content takes Esc, such as a canvas. */
+  escapeCloses?: boolean
+  place: WindowPlace
   onClose: () => void
   children: ReactNode
 }
 
 /**
- * The pad as a window over the page: its header drags it, its edges and corners resize it, arrow
- * keys on the header move it and Shift with them resizes it, and Esc inside it closes it.
+ * A window over the page, as the pad and drawings open from the rail: its header drags it, its
+ * edges and corners resize it, arrow keys on the header move it and Shift with them resizes it,
+ * and Esc inside it closes it.
  */
-export function PadWindow({ api, place, onClose, children }: PadWindowProps) {
+export function FloatingWindow({ title, escapeCloses = true, place, onClose, children }: FloatingWindowProps) {
   const { frame, begin, pointer, step } = useFrame(place)
   const [element, setElement] = useState<HTMLElement | null>(null)
   useEffect(() => {
-    if (element === null) {
+    if (element === null || !escapeCloses) {
       return undefined
     }
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -121,13 +124,12 @@ export function PadWindow({ api, place, onClose, children }: PadWindowProps) {
     return () => {
       element.removeEventListener('keydown', onKeyDown)
     }
-  }, [element, onClose])
-  const { Hint } = api.kit
+  }, [element, escapeCloses, onClose])
   return (
     <section
       ref={setElement}
-      aria-label="Pad"
-      data-pad-window=""
+      aria-label={title}
+      data-floating-window=""
       style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
       className="fixed z-50 flex flex-col border border-border bg-popover text-popover-foreground shadow-lg"
     >
@@ -135,19 +137,19 @@ export function PadWindow({ api, place, onClose, children }: PadWindowProps) {
         <Hint text="Drag to move. Arrow keys move it, Shift with them resizes it">
           <button
             type="button"
-            aria-label="Move pad"
+            aria-label={`Move ${title.toLowerCase()}`}
             className="flex h-full min-w-0 flex-1 cursor-move touch-none items-center gap-2 px-2 text-xs text-muted-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             onPointerDown={begin(null)}
             onKeyDown={step}
             {...pointer}
           >
             <Grip className="size-3.5 shrink-0" />
-            Pad
+            {title}
           </button>
         </Hint>
         <button
           type="button"
-          aria-label="Close pad"
+          aria-label={`Close ${title.toLowerCase()}`}
           className="flex size-8 shrink-0 items-center justify-center text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           onClick={onClose}
         >

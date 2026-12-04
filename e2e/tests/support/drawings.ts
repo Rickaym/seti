@@ -42,7 +42,7 @@ export async function seedDrawingAgent(): Promise<{ id: string; dir: string }> {
 }
 
 /** Runs the test with the Draw mod on, and turns it off again after. */
-export async function withDrawMod(request: APIRequestContext, run: () => Promise<void>): Promise<void> {
+async function withDrawMod(request: APIRequestContext, run: () => Promise<void>): Promise<void> {
   await setModEnabled(request, 'draw', true)
   try {
     await run()
@@ -56,13 +56,6 @@ export const drawing = (page: Page): Locator => page.locator('[data-drawing]')
 
 /** How many elements the canvas shows, as it tells screen readers. */
 export const elementCount = (page: Page): Locator => drawing(page).locator('[data-element-count]')
-
-/** The drawings in the agent's docs folder, newest name last. */
-export const drawingsIn = (dir: string): string[] =>
-  fs
-    .readdirSync(path.join(dir, 'docs'))
-    .filter((name) => name.endsWith('.excalidraw'))
-    .sort((a, b) => a.localeCompare(b))
 
 /** The element types and texts a drawing file holds. */
 export function drawn(file: string): { types: string[]; texts: string[] } {
@@ -109,4 +102,46 @@ export async function openFiles(page: Page): Promise<Locator> {
   const panel = filesPanel(page)
   await expect(panel).toBeVisible()
   return panel
+}
+
+interface Card {
+  id: string
+  name: string
+}
+
+/** The user's drawings through the mod's own routes, as their devices reach them. */
+export const ownDrawings = {
+  list: async (request: APIRequestContext): Promise<Card[]> => apiData<Card[]>(request, '/mods/draw/drawings'),
+  text: async (request: APIRequestContext, id: string): Promise<string> =>
+    (await apiData<{ text: string }>(request, `/mods/draw/drawings/${id}`)).text,
+  create: async (request: APIRequestContext, name: string, text?: string): Promise<Card> => {
+    const response = await request.post('/api/mods/draw/drawings', { data: { name, text } })
+    expect(response.ok(), await response.text()).toBe(true)
+    return ((await response.json()) as { data: Card }).data
+  },
+  clear: async (request: APIRequestContext): Promise<void> => {
+    for (const card of await ownDrawings.list(request)) {
+      await request.delete(`/api/mods/draw/drawings/${card.id}`)
+    }
+  },
+}
+
+/** Runs the test with the Draw mod on and no drawings of the user's, and cleans up after. */
+export async function withOwnDrawings(request: APIRequestContext, run: () => Promise<void>): Promise<void> {
+  await withDrawMod(request, async () => {
+    await ownDrawings.clear(request)
+    try {
+      await run()
+    } finally {
+      await ownDrawings.clear(request)
+    }
+  })
+}
+
+/** The drawings window, or the whole-screen view on a phone. */
+export const drawingsSurface = (page: Page): Locator => page.getByRole('region', { name: 'Drawings', exact: true })
+
+/** Waits until the Draw mod's UI half runs, which binds Ctrl+Shift+D. */
+export async function drawReady(page: Page): Promise<void> {
+  await expect(page.getByRole('button', { name: 'Drawings', exact: true }).first()).toBeAttached()
 }
