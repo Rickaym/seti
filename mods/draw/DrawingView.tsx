@@ -1,9 +1,9 @@
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { BinaryFiles, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import type { ModFileSave, UiModApi } from '@seti/mod-api'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import type { ModFileViewProps, UiModApi } from '@seti/mod-api'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { DrawingActions, type Drawn } from './DrawingActions.js'
 import { ChangedBar, FailedBar } from './DrawingBars.js'
-import { CanvasContext, type Drawn } from './canvas-context.js'
 import { canvasElements, canvasFiles, fileList, sceneOf, unsavedStore, type ExcalidrawLib } from './canvas-scene.js'
 import { DrawingDoc } from './drawing-doc.js'
 import { parseScene, serializeScene, type Scene } from './scene.js'
@@ -24,27 +24,16 @@ const UI_OPTIONS = {
     saveToActiveFile: false,
     toggleTheme: false,
   },
-  tools: { image: true },
+  tools: { image: false },
 }
 
-/** One drawing the canvas draws: a file in an agent's folder or one of the user's own. */
-interface CanvasSource {
-  /** Names the drawing for this browser's unsaved copy; a new key starts a new canvas. */
-  key: string
-  name: string
-  text: string | null
-  hash: string | null
-  save: ModFileSave | null
-  dark: boolean
-}
-
-/** One DrawingDoc for the drawing while it shows, saving with the latest save it was given. */
-function useDoc(api: UiModApi, props: CanvasSource): DrawingDoc {
+/** One DrawingDoc for the file while it shows, saving with the viewer's latest save. */
+function useDoc(api: UiModApi, props: ModFileViewProps): DrawingDoc {
   const [doc] = useState(
     () =>
       new DrawingDoc({
         writable: props.save !== null,
-        unsaved: unsavedStore(props.key),
+        unsaved: unsavedStore(props.place),
         delayMs: SAVE_DELAY_MS,
         retryMs: RETRY_MS,
         errorText: api.kit.errorText,
@@ -78,14 +67,13 @@ function useDoc(api: UiModApi, props: CanvasSource): DrawingDoc {
 interface CanvasProps {
   api: UiModApi
   lib: ExcalidrawLib
-  file: CanvasSource
+  file: ModFileViewProps
   first: Scene
   doc: DrawingDoc
-  actions: ReactNode
 }
 
-/** The Excalidraw canvas of one drawing, kept in step with where it is kept both ways. */
-function Canvas({ api, lib, file, first, doc, actions }: CanvasProps) {
+/** The Excalidraw canvas of one drawing, kept in step with the file both ways. */
+function Canvas({ api, lib, file, first, doc }: CanvasProps) {
   const { Excalidraw, MainMenu, WelcomeScreen } = lib
   const [canvas, setCanvas] = useState<ExcalidrawImperativeAPI | null>(null)
   const [full, setFull] = useState(false)
@@ -140,7 +128,7 @@ function Canvas({ api, lib, file, first, doc, actions }: CanvasProps) {
       {...api.panels.markers.CHORDS_FIRST}
       className={api.kit.cn('seti-draw flex min-h-0 flex-col', full ? 'fixed inset-0 z-50 bg-background' : 'h-full')}
     >
-      <CanvasContext value={{ drawn, full, setFull }}>{actions}</CanvasContext>
+      <DrawingActions api={api} lib={lib} place={file.place} drawn={drawn} full={full} onFull={setFull} />
       <DocBars api={api} doc={doc} onReload={show} />
       {count !== null && (
         <p className="sr-only" data-element-count="">
@@ -157,7 +145,7 @@ function Canvas({ api, lib, file, first, doc, actions }: CanvasProps) {
             scrollToContent: true,
           }}
           onChange={onChange}
-          theme={file.dark ? 'dark' : 'light'}
+          theme={file.theme.dark ? 'dark' : 'light'}
           viewModeEnabled={file.save === null}
           UIOptions={UI_OPTIONS}
           aiEnabled={false}
@@ -202,28 +190,23 @@ function DocBars({ api, doc, onReload }: { api: UiModApi; doc: DrawingDoc; onRel
   )
 }
 
-interface DrawingCanvasProps {
-  api: UiModApi
-  lib: ExcalidrawLib
-  source: CanvasSource
-  actions: ReactNode
-}
-
-/** A drawing: the canvas, or why its text is not a drawing. */
-function DrawingOf({ api, lib, source, actions }: DrawingCanvasProps) {
-  const doc = useDoc(api, source)
-  const [opened] = useState(() => parseScene(doc.open(source.text ?? '', source.hash)))
+/** A drawing file: the canvas, or why the file is not a drawing. */
+function DrawingFile({ api, lib, file }: { api: UiModApi; lib: ExcalidrawLib; file: ModFileViewProps }) {
+  const doc = useDoc(api, file)
+  const [opened] = useState(() => parseScene(doc.open(file.text ?? '', file.hash)))
   if (!opened.ok) {
     return (
       <p role="alert" className="p-4 text-sm text-destructive">
-        This is not a drawing Seti can open. {opened.reason}.
+        This file is not a drawing Seti can open. {opened.reason}. Source shows its text.
       </p>
     )
   }
-  return <Canvas api={api} lib={lib} file={source} first={opened.scene} doc={doc} actions={actions} />
+  return <Canvas api={api} lib={lib} file={file} first={opened.scene} doc={doc} />
 }
 
-/** One drawing on a canvas, started afresh whenever the source names another drawing. */
-export function DrawingCanvas(props: DrawingCanvasProps) {
-  return <DrawingOf key={props.source.key} {...props} />
+/** The viewer of one .excalidraw file, with Seti's kit and the library once both have loaded. */
+export function DrawingViewer({ api, lib, file }: { api: UiModApi; lib: ExcalidrawLib; file: ModFileViewProps }) {
+  return (
+    <DrawingFile key={`${file.place.agent}/${file.place.root}/${file.place.path}`} api={api} lib={lib} file={file} />
+  )
 }

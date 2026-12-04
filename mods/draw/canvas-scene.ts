@@ -2,6 +2,7 @@ import type * as Excalidraw from '@excalidraw/excalidraw'
 import type { ExcalidrawElementSkeleton } from '@excalidraw/excalidraw/data/transform'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { BinaryFileData, BinaryFiles } from '@excalidraw/excalidraw/types'
+import type { ModFilePlace } from '@seti/mod-api'
 import type { Unsaved, UnsavedStore } from './drawing-doc.js'
 import { exportName } from './names.js'
 import { isSkeleton, type RawElement, type Scene } from './scene.js'
@@ -39,12 +40,12 @@ export async function exportPicture(lib: ExcalidrawLib, scene: Scene, kind: 'png
   return new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' })
 }
 
-/** Saves a picture of the drawing through the browser's download, named after the drawing. */
-export function download(blob: Blob, name: string, kind: 'png' | 'svg'): void {
+/** Saves a picture of the drawing through the browser's download, named after the file. */
+export function download(blob: Blob, place: ModFilePlace, kind: 'png' | 'svg'): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = exportName(name, kind)
+  link.download = exportName(place.path, kind)
   link.click()
   setTimeout(() => {
     URL.revokeObjectURL(url)
@@ -52,8 +53,8 @@ export function download(blob: Blob, name: string, kind: 'png' | 'svg'): void {
 }
 
 /** This browser's unsaved work for one file, kept across reloads until a save lands. */
-export function unsavedStore(name: string): UnsavedStore {
-  const key = `seti.draw.unsaved.${name}`
+export function unsavedStore({ agent, root, path }: ModFilePlace): UnsavedStore {
+  const key = `seti.draw.unsaved.${agent}/${root}/${path}`
   return {
     read: () => {
       try {
@@ -76,31 +77,4 @@ export function unsavedStore(name: string): UnsavedStore {
       }
     },
   }
-}
-
-/** A small PNG of the drawing for the list, as a data URL; null when it cannot be drawn. */
-export async function previewOf(lib: ExcalidrawLib, scene: Scene): Promise<string | null> {
-  const elements = (scene.elements as unknown as ExcalidrawElement[]).filter((element) => !element.isDeleted)
-  if (elements.length === 0) {
-    return null
-  }
-  const appState = { exportBackground: true, viewBackgroundColor: scene.background, exportWithDarkMode: false }
-  const blob = await lib.exportToBlob({
-    elements,
-    appState,
-    files: canvasFiles(scene),
-    mimeType: 'image/png',
-    maxWidthOrHeight: 240,
-    exportPadding: 8,
-  })
-  return new Promise((resolve) => {
-    const reader = new FileReader()
-    reader.onload = () => {
-      resolve(typeof reader.result === 'string' ? reader.result : null)
-    }
-    reader.onerror = () => {
-      resolve(null)
-    }
-    reader.readAsDataURL(blob)
-  })
 }

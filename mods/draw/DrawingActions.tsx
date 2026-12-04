@@ -1,26 +1,33 @@
-import type { UiModApi } from '@seti/mod-api'
+import type { ModFilePlace, UiModApi } from '@seti/mod-api'
 import { ImageDown, Maximize2, Send } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import type { ChosenAgent } from './agent-choice.js'
-import type { Drawn } from './canvas-context.js'
+import { useState } from 'react'
 import { download, exportPicture, type ExcalidrawLib } from './canvas-scene.js'
+import { exportName, sendPrompt } from './names.js'
+import type { Scene } from './scene.js'
 
-interface Parts {
+/** What the canvas shows now, and how to save it before it leaves. */
+export interface Drawn {
+  scene: () => Scene
+  flush: () => Promise<void>
+}
+
+interface ActionsProps {
   api: UiModApi
   lib: ExcalidrawLib
+  place: ModFilePlace
   drawn: Drawn
+  full: boolean
+  onFull: (full: boolean) => void
 }
 
-interface SendProps extends Parts {
-  agent: ChosenAgent
-  /** The picture's name, such as arch.png. */
-  picture: string
-  prompt: (note: string, picture: string) => string
-  onClose: () => void
-}
-
-/** Sends the drawing to one agent as a picture, with the user's note first. */
-export function SendDialog({ api, lib, drawn, agent, picture, prompt, onClose }: SendProps) {
+/** Sends the drawing to the agent as a picture and its path, with the user's note first. */
+function SendDialog({
+  api,
+  lib,
+  place,
+  drawn,
+  onClose,
+}: Omit<ActionsProps, 'full' | 'onFull'> & { onClose: () => void }) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const { Button, Dialog, PlainTextarea } = api.kit
@@ -28,9 +35,10 @@ export function SendDialog({ api, lib, drawn, agent, picture, prompt, onClose }:
     setBusy(true)
     try {
       await drawn.flush()
+      const picture = exportName(place.path, 'png')
       const body = await exportPicture(lib, drawn.scene(), 'png')
-      await api.agents.send(agent.id, prompt(note, picture), [{ name: picture, body }])
-      api.kit.succeed(`Sent the drawing to ${agent.title}`)
+      await api.agents.send(place.agent, sendPrompt(note, place, picture), [{ name: picture, body }])
+      api.kit.succeed('Sent the drawing')
       onClose()
     } catch (e) {
       api.kit.fail('Could not send the drawing', api.kit.errorText(e))
@@ -45,7 +53,7 @@ export function SendDialog({ api, lib, drawn, agent, picture, prompt, onClose }:
           onClose()
         }
       }}
-      title={`Send to ${agent.title}`}
+      title="Send drawing"
     >
       <form
         className="flex flex-col gap-3"
@@ -54,7 +62,9 @@ export function SendDialog({ api, lib, drawn, agent, picture, prompt, onClose }:
           void send()
         }}
       >
-        <p className="text-sm text-muted-foreground">The agent gets a picture of the drawing in its chat.</p>
+        <p className="text-sm text-muted-foreground">
+          The agent gets a picture of the drawing and the path of its file.
+        </p>
         <PlainTextarea
           aria-label="Note"
           placeholder="Note, such as what to build from it"
@@ -74,11 +84,11 @@ export function SendDialog({ api, lib, drawn, agent, picture, prompt, onClose }:
 }
 
 /** The drawing's export menu: a PNG or an SVG, downloaded through the browser. */
-export function ExportMenu({ api, lib, drawn, name }: Parts & { name: string }) {
+function ExportMenu({ api, lib, place, drawn }: Omit<ActionsProps, 'full' | 'onFull'>) {
   const { Button, Hint, DropdownMenu } = api.kit
   const save = async (kind: 'png' | 'svg') => {
     try {
-      download(await exportPicture(lib, drawn.scene(), kind), name, kind)
+      download(await exportPicture(lib, drawn.scene(), kind), place, kind)
     } catch (e) {
       api.kit.fail('Could not export the drawing', api.kit.errorText(e))
     }
@@ -100,46 +110,42 @@ export function ExportMenu({ api, lib, drawn, name }: Parts & { name: string }) 
   )
 }
 
-/** Full screen as a toggle: the canvas fills the window, or goes back where it was. */
-export function FullToggle({ api, full, onFull }: { api: UiModApi; full: boolean; onFull: (full: boolean) => void }) {
+/** Send, Export and Full screen, in a bar above the canvas, which fits a phone's width too. */
+export function DrawingActions(props: ActionsProps) {
+  const { api, full, onFull } = props
+  const [sending, setSending] = useState(false)
+  const { Button, Hint, ToggleButton } = api.kit
   return (
-    <api.kit.ToggleButton
-      pressed={full}
-      onPressedChange={onFull}
-      icon={<Maximize2 />}
-      label="Full screen"
-      iconOnly
-      hint={full ? 'Back where it was' : 'Fill the screen with the drawing'}
-    />
-  )
-}
-
-interface BarButtonProps {
-  api: UiModApi
-  label: string
-  hint: string
-  onClick: () => void
-  children: ReactNode
-}
-
-/** An icon button with its name in a tooltip, as the bar above the canvas holds them. */
-export function BarButton({ api, label, hint, onClick, children }: BarButtonProps) {
-  const { Button, Hint } = api.kit
-  return (
-    <Hint text={hint}>
-      <Button variant="outline" size="icon-sm" aria-label={label} onClick={onClick}>
-        {children}
-      </Button>
-    </Hint>
-  )
-}
-
-/** The bar above the canvas; it fits a phone's width too. */
-export function ActionBar({ start, children }: { start?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-3 py-1.5">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">{start}</div>
-      {children}
+    <div className="flex shrink-0 items-center justify-end gap-1.5 border-b border-border px-3 py-1.5">
+      <Hint text="Send the drawing to the agent as a picture, with its path">
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="Send to agent"
+          onClick={() => {
+            setSending(true)
+          }}
+        >
+          <Send />
+        </Button>
+      </Hint>
+      <ExportMenu {...props} />
+      <ToggleButton
+        pressed={full}
+        onPressedChange={onFull}
+        icon={<Maximize2 />}
+        label="Full screen"
+        iconOnly
+        hint={full ? 'Back beside the chat' : 'Fill the screen with the drawing'}
+      />
+      {sending && (
+        <SendDialog
+          {...props}
+          onClose={() => {
+            setSending(false)
+          }}
+        />
+      )}
     </div>
   )
 }
