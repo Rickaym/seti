@@ -1032,6 +1032,9 @@ class FakeSeti:
             case ["notifications", "settings"]:
                 self.notifications["settings"].update(body)
                 return ok(self.notifications)
+            case ["notifications", "away"]:
+                last = None if body.get("on") else {"agents": [{"denied": 2, "answered": 1, "shelved": 0}]}
+                return ok({"on": body.get("on"), "last": last})
             case ["tasks", task_id, "context-packs"]:
                 packs = [
                     {"id": p["id"], "name": p["name"], "kind": p.get("kind", "reference")}
