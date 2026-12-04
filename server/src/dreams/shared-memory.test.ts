@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { claudeToolCall, type DreamRun } from '@seti/shared'
+import { claudeToolCall } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.js'
 import { findBinary } from '../binaries.js'
@@ -14,7 +14,7 @@ import { claudeMemory } from '../runtimes/claude/dream.js'
 import { adapterFor } from '../runtimes/registry.js'
 import { projectSlug } from '../sandbox-mounts.js'
 import { sandboxPolicy } from '../store/sandbox.js'
-import { USER_AUTH } from '../test-auth.js'
+import { dreamAgent } from './now.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -35,7 +35,7 @@ const bwrap = (() => {
   }
 })()
 
-const app = createApp()
+createApp()
 const claude = adapterFor('claude')
 const real = claude.capabilities.dream
 
@@ -93,12 +93,9 @@ describe.skipIf(!bwrap)('a dream of an agent in a worktree', () => {
     const { dream, seen } = quietDream()
     claude.capabilities.dream = dream
     const { id, checkoutMemory } = await worktreeAgent()
-    const res = await app.request(`/api/tasks/${id}/dream`, {
-      method: 'POST',
-      headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-      body: '{}',
-    })
-    expect(res.status).toBe(200)
+    const task = await tasks.get(id)
+    const run = task === undefined ? undefined : await dreamAgent(task)
+    expect(run?.state).not.toBe('skipped')
     const opened = await vi.waitFor(() => {
       const now = seen()
       if (now === null) {
@@ -113,13 +110,5 @@ describe.skipIf(!bwrap)('a dream of an agent in a worktree', () => {
     expect(gate(claudeToolCall('r', 'Read', { file_path: file }))).toBeNull()
     expect(gate(claudeToolCall('c', 'Bash', { command: `cat ${file}` }))).toBeNull()
     expect(gate(claudeToolCall('w', 'Write', { file_path: file, content: '- x\n' }))).toMatch(/only its memory folder/)
-    await vi.waitFor(async () => {
-      const list = (await (
-        await app.request(`/api/tasks/${id}/dreams`, { headers: { host: 'localhost', ...USER_AUTH } })
-      ).json()) as {
-        data: DreamRun[]
-      }
-      expect(list.data[0]?.state).not.toBe('running')
-    })
   })
 })

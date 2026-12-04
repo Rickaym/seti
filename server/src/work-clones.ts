@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { SCRATCH_ROOT } from './config.js'
-import { folderUnsavedWork } from './git-state.js'
 import { folderClaims } from './store/folder-claims.js'
 
 /** A folder's birth time in whole milliseconds; null where the filesystem does not keep one. */
@@ -46,14 +45,3 @@ export async function clonesByTask(): Promise<Map<string, string[]>> {
 }
 
 export const clonesOf = async (taskId: string): Promise<string[]> => (await clonesByTask()).get(taskId) ?? []
-
-/** The agent's clones whose work is all on a remote, which a dream may offer for the trash. */
-export async function mergedClones(taskId: string): Promise<string[]> {
-  const merged: string[] = []
-  for (const dir of await clonesOf(taskId)) {
-    if ((await folderUnsavedWork(dir)) === null) {
-      merged.push(dir)
-    }
-  }
-  return merged
-}

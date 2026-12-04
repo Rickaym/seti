@@ -128,8 +128,8 @@ describe('dream_report', () => {
       /Stored/,
     )
     expect(stored[0]?.summary).not.toContain(TOKEN)
-    expect(stored[0]).toMatchObject({ tidied: ['Merged two git notes'], asks: [], nothing_to_do: false })
-    expect(await tool?.call({ summary: 'x', asks: ['a', 'b', 'c', 'd'] })).toMatch(/Not stored/)
+    expect(stored[0]).toMatchObject({ tidied: ['Merged two git notes'], found: [], nothing_to_do: false })
+    expect(await tool?.call({ summary: 'x', asks: ['Keep the old notes?'] })).toMatch(/Not stored/)
     expect(stored).toHaveLength(1)
   })
 })

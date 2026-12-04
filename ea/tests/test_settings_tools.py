@@ -118,7 +118,7 @@ class SettingsFake(FakeSeti):
         self.clean_plan: dict[str, Any] = dict(CLEAN_PLAN)
         self.revisions: dict[tuple[str, str], list[dict[str, Any]]] = {}
         self.dreams: list[dict[str, Any]] = []
-        self.proposals: list[dict[str, Any]] = []
+        self.cleanups: list[dict[str, Any]] = []
         self.tidies: list[dict[str, Any]] = []
         self.trash: list[dict[str, Any]] = []
         self.dreams_off: dict[str, list[str]] = {"tasks": [], "workspaces": []}
@@ -376,8 +376,8 @@ class SettingsFake(FakeSeti):
                 return ok({"archived": [{"task_id": "t-old", "title": "Old spike"}], "failed": []})
             case "GET", ["tasks", _, "dreams"]:
                 return ok(self.dreams)
-            case "POST", ["tasks", _, "dream"]:
-                return ok({"id": 1, "state": "running"})
+            case "POST", ["dreams", "now"]:
+                return ok({"queued": 3, "skipped": {}})
             case "GET", ["dreams", "settings"]:
                 return ok(self.dream_settings)
             case "PUT", ["dreams", "settings"]:
@@ -387,8 +387,8 @@ class SettingsFake(FakeSeti):
                 return ok(None)
             case "GET", ["dreams", "off"]:
                 return ok(self.dreams_off)
-            case "GET", ["dreams", "proposals"]:
-                return ok(self.proposals)
+            case "GET", ["dreams", "cleanups"]:
+                return ok(self.cleanups)
             case "GET", ["dreams", "tidies"]:
                 return ok(self.tidies)
             case "POST", ["dreams", "tidies", _, "undo"]:
@@ -1112,7 +1112,9 @@ async def test_dream_memory_changes_are_listed_reverted_and_marked_seen(
     ]
 
 
-async def test_dreams_are_read_and_one_started_after_a_yes(tools: EaTools, fake: SettingsFake) -> None:
+async def test_dreams_are_read_and_dream_now_started_for_every_agent_after_a_yes(
+    tools: EaTools, fake: SettingsFake
+) -> None:
     none = await tools.call("dreams", {"task": "logout"})
     assert none.text == "Fix the logout button has not dreamt yet."
     fake.dreams = [
@@ -1122,7 +1124,7 @@ async def test_dreams_are_read_and_one_started_after_a_yes(tools: EaTools, fake:
             "reason": None,
             "memory_changes": 2,
             "cost_usd": 0.24,
-            "report": {"summary": "Merged the deploy notes", "tidied": ["MEMORY.md: one rule"], "asks": []},
+            "report": {"summary": "Merged the deploy notes", "tidied": ["MEMORY.md: one rule"]},
         }
     ]
     read = await tools.call("dreams", {"task": "logout"})
@@ -1131,10 +1133,12 @@ async def test_dreams_are_read_and_one_started_after_a_yes(tools: EaTools, fake:
         "  Merged the deploy notes",
         "  Tidied: MEMORY.md: one rule",
     ]
-    asked, started = await confirm(tools, "dreams", {"task": "logout", "start": True})
-    assert "sandboxed session" in asked.text
-    assert started.ok
-    assert writes(fake)[-1][0:2] == ("POST", f"/api/tasks/{TASK_LOGOUT}/dream")
+    one = await tools.call("dreams", {"task": "logout", "start": True})
+    assert not one.ok
+    asked, started = await confirm(tools, "dreams", {"start": True})
+    assert "one sandboxed dream of each agent" in asked.text
+    assert started.text == "Dream now started for 3 agents, one after another."
+    assert writes(fake)[-1][0:2] == ("POST", "/api/dreams/now")
 
 
 async def test_dreaming_names_the_agents_and_workspaces_switched_out(
@@ -1170,10 +1174,21 @@ async def test_dreaming_is_read_changed_and_switched_per_agent_and_workspace_aft
     _, restored = await confirm(tools, "dreams", {"restore": 4})
     assert restored.text == "Restored /work/old-notes.md."
     assert writes(fake)[-1][0:2] == ("POST", "/api/trash/4/restore")
-    fake.proposals = [{"kind": "delete_branch", "target": "/work/app:done", "reason": "merged"}]
+    fake.cleanups = [
+        {
+            "target": "/work/a/node_modules",
+            "state": "removed",
+            "bytes": 2_000_000_000,
+            "reason": "unused 7+ days",
+        },
+        {"target": "/work/a/old.zip", "state": "refused", "detail": "it changed since Seti listed it"},
+    ]
     fake.dreams = [{"night": "2026-11-24", "state": "done", "memory_changes": 0, "cost_usd": 0.1}]
     read = await tools.call("dreams", {"task": "logout"})
-    assert read.text.endswith("- Clean-up waiting for the user: delete_branch /work/app:done (merged)")
+    assert read.text.splitlines()[-2:] == [
+        "- A dream's tidy removed /work/a/node_modules, 2 GB (unused 7+ days)",
+        "- A dream's tidy kept /work/a/old.zip: it changed since Seti listed it",
+    ]
 
 
 async def test_a_dreams_unsubscribe_is_listed_and_undone_after_a_yes(

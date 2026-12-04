@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { AuditPage, DreamRun, MessageBody } from '@seti/shared'
+import type { AuditPage, MessageBody, Task } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.js'
 import { findBinary } from '../binaries.js'
@@ -14,6 +14,7 @@ import { backgroundChanged, backgroundResult, shellCall, shellStarted } from '..
 import { sandboxPolicy } from '../store/sandbox.js'
 import { USER_AUTH } from '../test-auth.js'
 import { waitIdle } from '../wait-idle.js'
+import { dreamAgent } from './now.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -112,17 +113,12 @@ async function send<T>(method: string, url: string): Promise<{ status: number; d
   return { status: res.status, data: (parsed.data ?? parsed.error?.detail ?? null) as T }
 }
 
-async function ended(): Promise<DreamRun> {
-  return vi.waitFor(
-    async () => {
-      const [run] = (await send<DreamRun[]>('GET', `/tasks/${TASK}/dreams`)).data
-      if (run === undefined || run.state === 'running') {
-        throw new Error('still dreaming')
-      }
-      return run
-    },
-    { timeout: 15_000, interval: 50 },
-  )
+async function dev(): Promise<Task> {
+  const task = await tasks.get(TASK)
+  if (task === undefined) {
+    throw new Error('no agent')
+  }
+  return task
 }
 
 beforeAll(async () => {
@@ -144,8 +140,11 @@ describe.skipIf(!bwrap)('a dream beside the background work of its agent', () =>
     sdk.state.turn = () => devServer('b1', 'a1')
     await runTurn(TASK, 'start the dev server and a review')
     await waitIdle(TASK)
-    const refused = await send<string>('POST', `/tasks/${TASK}/dream`)
-    expect([refused.status, refused.data]).toEqual([409, expect.stringMatching(/1 subagent or other background task/)])
+    const refused = await dreamAgent(await dev())
+    expect(refused).toMatchObject({
+      state: 'skipped',
+      reason: expect.stringMatching(/1 subagent or other background task/) as unknown,
+    })
   })
 
   it('starts beside a long-lived command, and a turn that starts cuts it cleanly', async () => {
@@ -154,13 +153,13 @@ describe.skipIf(!bwrap)('a dream beside the background work of its agent', () =>
     sdk.state.turn = () => devServer('b2')
     await runTurn(TASK, 'restart the dev server')
     await waitIdle(TASK)
-    expect((await send<DreamRun>('POST', `/tasks/${TASK}/dream`)).status).toBe(200)
+    const dreaming = dreamAgent(await dev())
     await opened
     sdk.state.turn = () => []
     await runTurn(TASK, 'the dev server printed an error')
-    const run = await ended()
+    const run = await dreaming
     expect(run).toMatchObject({ state: 'cut', reason: 'The agent started a turn.', memory_changes: 1 })
-    expect(run.report?.summary).toBe('Noted the dev server')
+    expect(run?.report?.summary).toBe('Noted the dev server')
     expect(fs.readFileSync(path.join(claudeMemory(CWD), 'MEMORY.md'), 'utf8')).toContain('5173')
     const events = (await send<AuditPage>('GET', '/audit?area=dream&limit=50')).data.events
     const kinds = events.filter((event) => event.subject_id === TASK).map((event) => event.kind)

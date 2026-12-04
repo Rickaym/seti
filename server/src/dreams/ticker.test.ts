@@ -83,7 +83,6 @@ const finish = async (taskId: string) => {
         summary: 'Tidied',
         tidied: [],
         remembered: [],
-        asks: ['Keep the old deploy notes?'],
         found: [],
         nothing_to_do: false,
       },
@@ -130,7 +129,7 @@ describe('nightly Dreaming', () => {
     expect((await dreamNights.get('2026-11-25'))?.state).toBe('ended')
     const since = new Date(Date.now() - 60_000).toISOString()
     const [line] = await dreamBriefLines(since, new Date(Date.now() + 60_000).toISOString())
-    expect(line).toMatchObject({ task_id: null, title: 'Dreams', text: '2 agents dreamt, 2 want you, $0.60' })
+    expect(line).toMatchObject({ task_id: null, title: 'Dreams', text: '2 agents dreamt, $0.60' })
   })
 
   it('waits on the gates and on agents at work, then skips at the window end with the last reason', async () => {

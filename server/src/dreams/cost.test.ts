@@ -16,6 +16,7 @@ import { adapterFor } from '../runtimes/registry.js'
 import { nightRuns } from '../store/dream-nights.js'
 import { sandboxPolicy } from '../store/sandbox.js'
 import { USER_AUTH } from '../test-auth.js'
+import { dreamAgent } from './now.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -130,17 +131,12 @@ async function agent(): Promise<string> {
 }
 
 async function dreamOf(id: string): Promise<DreamRun> {
-  expect((await send<DreamRun>('POST', `/tasks/${id}/dream`, {})).status).toBe(200)
-  return vi.waitFor(
-    async () => {
-      const [run] = (await send<DreamRun[]>('GET', `/tasks/${id}/dreams`)).data
-      if (run === undefined || run.state === 'running') {
-        throw new Error('still dreaming')
-      }
-      return run
-    },
-    { timeout: 15_000, interval: 100 },
-  )
+  const task = await tasks.get(id)
+  const run = task === undefined ? undefined : await dreamAgent(task)
+  if (run === undefined) {
+    throw new Error('no dream')
+  }
+  return run
 }
 
 describe.skipIf(!bwrap)("a dream's cost", () => {
@@ -173,14 +169,17 @@ describe.skipIf(!bwrap)("a dream's cost", () => {
     expect(interrupted()).toBe(true)
   })
 
-  it("refuses Dream now once the night's recorded dreams leave no room in its budget", async () => {
+  it("skips an agent in Dream now once the night's recorded dreams leave no room in its budget", async () => {
     claude.capabilities.dream = claudeDream(claudeTransport({ total_cost_usd: 0.5 }))
     const run = await dreamOf(await agent())
     const spent = await nightRuns.cost(run.night)
     expect(spent).toBeGreaterThanOrEqual(0.5)
     const saved = await send('PUT', '/dreams/settings', { dream_budget_usd: 1, night_budget_usd: spent + 0.5 })
     expect(saved.status).toBe(200)
-    const refused = await send<string>('POST', `/tasks/${await agent()}/dream`, {})
-    expect([refused.status, refused.data]).toEqual([409, expect.stringMatching(/night's dream budget is spent/)])
+    const refused = await dreamOf(await agent())
+    expect(refused).toMatchObject({
+      state: 'skipped',
+      reason: expect.stringMatching(/night's dream budget is spent/) as unknown,
+    })
   })
 })

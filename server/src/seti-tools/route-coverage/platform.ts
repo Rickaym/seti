@@ -89,11 +89,8 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'PUT /api/context/packs/:id/runtime': ea('update_context_pack'),
   'GET /api/dreams': ea('dreams'),
   'GET /api/dreams/off': ea('dreams'),
-  'GET /api/dreams/proposals': ea('dreams'),
-  'POST /api/dreams/proposals/:id': user(
-    'irreversible',
-    "Accept or decline a dream's clean-up. Server refuses delegates (refuseDelegates); a clean-up can delete memory",
-  ),
+  'GET /api/dreams/cleanups': ea('dreams'),
+  'POST /api/dreams/now': ea('dreams'),
   'GET /api/dreams/settings': ea('dreams'),
   'PUT /api/dreams/settings': ea('dreams'),
   'GET /api/dreams/tidies': ea('dreams'),

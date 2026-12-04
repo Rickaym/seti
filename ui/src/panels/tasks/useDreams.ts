@@ -5,9 +5,6 @@ import { toast } from '@/lib/toast'
 
 const WHILE_DREAMING_MS = 3000
 
-/** Starts a dream on the agent now, as Dream now does. */
-const startDream = async (taskId: string) => apiPost<DreamRun>(`/tasks/${taskId}/dream`, {})
-
 /** The memory changes a dream recorded: Seti's revisions of the agent's memory while it ran. */
 const changesOf = (run: DreamRun, revisions: readonly Revision[]) =>
   revisions.filter(
@@ -17,7 +14,7 @@ const changesOf = (run: DreamRun, revisions: readonly Revision[]) =>
       (run.ended_at === null || revision.at <= run.ended_at),
   )
 
-/** The agent's latest dream with its memory changes, Dream now, and undo of one change. */
+/** The agent's latest dream with its memory changes, and undo of one change. */
 export function useDreams(taskId: string, open: boolean) {
   const [latest, setLatest] = useState<DreamRun | null>(null)
   const [changes, setChanges] = useState<Revision[]>([])
@@ -51,12 +48,6 @@ export function useDreams(taskId: string, open: boolean) {
     }
   }, [taskId, open, reload, latest?.state])
 
-  const dreamNow = useCallback(() => {
-    startDream(taskId)
-      .then(setLatest)
-      .catch((e: unknown) => toast.error(errorText(e)))
-  }, [taskId])
-
   const undo = useCallback((revision: Revision) => {
     apiPost(`/revisions/${String(revision.id)}/revert`, {})
       .then(() => {
@@ -73,7 +64,7 @@ export function useDreams(taskId: string, open: boolean) {
       .catch((e: unknown) => toast.error(errorText(e)))
   }, [])
 
-  return { latest, changes, tidies, dreamNow, undo, undoTidy }
+  return { latest, changes, tidies, undo, undoTidy }
 }
 
 /** Whether nightly Dreaming covers the agent: Dreaming's switch, and the agent's own. */

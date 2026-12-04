@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { claudeToolCall, type AuditPage, type DreamRun, type Revision } from '@seti/shared'
+import { claudeToolCall, type AuditPage, type DreamNowResult, type DreamRun, type Revision } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.js'
 import { audit } from '../audit.js'
@@ -14,11 +14,13 @@ import { adapterFor } from '../runtimes/registry.js'
 import { DREAM_TOOLS } from '../seti-tools/dreams.js'
 import { callSetiTool } from '../seti-tools/server.js'
 import { taskArchives } from '../store/archive.js'
+import { auditEvents } from '../store/audit.js'
 import { dreamRuns, type DreamEnd } from '../store/dreams.js'
 import { sandboxPolicy } from '../store/sandbox.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { keepBefore, keptBefore } from './kept.js'
 import { snapshotMemory } from './memory-snapshot.js'
+import { dreamAgent } from './now.js'
 import { dreamPreface } from './preface.js'
 import { cutDreamsAtStart } from './start.js'
 
@@ -130,19 +132,6 @@ async function agent(patch: { sandbox?: boolean; seti_control?: 'full' } = {}) {
   return { id, cwd, memory }
 }
 
-async function ended(taskId: string): Promise<DreamRun> {
-  return vi.waitFor(
-    async () => {
-      const [run] = (await send<DreamRun[]>('GET', `/tasks/${taskId}/dreams`)).data
-      if (run === undefined || run.state === 'running') {
-        throw new Error('still dreaming')
-      }
-      return run
-    },
-    { timeout: 15_000, interval: 100 },
-  )
-}
-
 /** The agent's dream events as the audit chain holds them, oldest first. */
 async function dreamEvents(taskId: string): Promise<AuditPage['events']> {
   const page = await send<AuditPage>('GET', '/audit?area=dream&limit=200')
@@ -208,6 +197,15 @@ describe('the end of a dream', () => {
   })
 })
 
+async function dreamOf(id: string): Promise<DreamRun> {
+  const task = await tasks.get(id)
+  const run = task === undefined ? undefined : await dreamAgent(task)
+  if (run === undefined) {
+    throw new Error('no dream')
+  }
+  return run
+}
+
 describe.skipIf(!bwrap)('Dream now', () => {
   it('shows no dream as ended before its end is in the audit, after its memory changes', async () => {
     await sandboxPolicy.save({ enabled: true, allowed_domains: [], hidden_paths: [] })
@@ -221,8 +219,7 @@ describe.skipIf(!bwrap)('Dream now', () => {
       seen.kinds = await dreamKinds(id)
       return row
     })
-    expect((await send<DreamRun>('POST', `/tasks/${id}/dream`, {})).status).toBe(200)
-    await ended(id)
+    await dreamOf(id)
     spy.mockRestore()
     expect(seen).toEqual({ state: 'running', kinds: ['dream.started', 'dream.memory_changed'] })
     expect(await dreamKinds(id)).toEqual(['dream.started', 'dream.memory_changed', 'dream.ended'])
@@ -233,9 +230,7 @@ describe.skipIf(!bwrap)('Dream now', () => {
     const { dream, seen } = fakeDream()
     claude.capabilities.dream = dream
     const { id, memory } = await agent()
-    const started = await send<DreamRun>('POST', `/tasks/${id}/dream`, {})
-    expect(started.status).toBe(200)
-    const run = await ended(id)
+    const run = await dreamOf(id)
     expect(run).toMatchObject({ state: 'done', memory_changes: 1, cost_usd: 0.21, denials: 1, kind: 'manual' })
     expect(run.report?.summary).toBe('Merged the deploy notes')
     expect(seen.refused).toMatch(/only its memory folder/)
@@ -256,44 +251,45 @@ describe.skipIf(!bwrap)('Dream now', () => {
     expect((await dreamPreface(id))?.text).toMatch(/changed 1 of your memory files/)
   })
 
-  it('refuses an archived or unsandboxed agent, and one Claude Code tidied within the hour', async () => {
+  it('skips an archived or unsandboxed agent, one Claude Code tidied within the hour, and one with no dreams', async () => {
     claude.capabilities.dream = fakeDream().dream
-    const loose = await agent({ sandbox: false })
-    expect((await send<string>('POST', `/tasks/${loose.id}/dream`, {})).data).toMatch(/without the sandbox/)
+    const skipped = async (id: string) => {
+      const run = await dreamOf(id)
+      expect(run.state).toBe('skipped')
+      return run.reason
+    }
+    expect(await skipped((await agent({ sandbox: false })).id)).toMatch(/without the sandbox/)
     const locked = await agent()
     fs.writeFileSync(path.join(locked.memory, '.consolidate-lock'), '4242')
-    expect((await send<string>('POST', `/tasks/${locked.id}/dream`, {})).data).toMatch(/within the hour/)
+    expect(await skipped(locked.id)).toMatch(/within the hour/)
     const archived = await agent()
     await taskArchives.archive(archived.id, 'user')
-    const res = await send<string>('POST', `/tasks/${archived.id}/dream`, {})
-    expect(res.status).toBe(409)
-    expect(res.data).toMatch(/archived/)
+    expect(await skipped(archived.id)).toMatch(/archived/)
+    claude.capabilities.dream = null
+    expect(await skipped((await agent()).id)).toMatch(/keeps no memory/)
   })
 
-  it('audits who started a dream and lets the EA and agents start one a day, never on themselves', async () => {
+  it('dreams every agent in turn, one pass at a time; agents are refused and the EA starts it once a day', async () => {
     claude.capabilities.dream = fakeDream().dream
     const { id } = await agent()
-    expect((await send<DreamRun>('POST', `/tasks/${id}/dream`, {}, EA_AUTH)).status).toBe(200)
-    await ended(id)
-    const started = (await dreamEvents(id)).find((e) => e.kind === 'dream.started')
-    expect(started?.detail).toMatchObject({ via: 'ea' })
-    const again = await send<string>('POST', `/tasks/${id}/dream`, {}, EA_AUTH)
-    expect([again.status, again.data]).toEqual([409, expect.stringMatching(/dreamt today already/)])
+    const started = await send<DreamNowResult>('POST', '/dreams/now', {})
+    expect(started.status).toBe(200)
+    expect(started.data.queued).toBeGreaterThanOrEqual(1)
+    const twice = await send<string>('POST', '/dreams/now', {})
+    expect([twice.status, twice.data]).toEqual([409, expect.stringMatching(/going through the agents already/)])
+    await vi.waitFor(async () => {
+      expect((await send<DreamRun[]>('GET', `/tasks/${id}/dreams`)).data[0]?.state).toBe('done')
+    })
+    await vi.waitFor(async () => {
+      expect((await send<string>('POST', '/dreams/now', {}, EA_AUTH)).data).toMatch(/ran today already/)
+    })
+    expect((await auditEvents.latest('dream.now'))?.actor).toBe('user')
     const lead = await agent({ seti_control: 'full' })
     const tool = DREAM_TOOLS[0]
     if (tool === undefined) {
       throw new Error('No dreams tool')
     }
-    const own = await callSetiTool(tool, lead.id, { task: lead.id, start: true })
-    expect([own.isError, own.content[0]?.text]).toEqual([true, expect.stringMatching(/cannot start a dream of/)])
-    expect((await callSetiTool(tool, lead.id, { task: id, start: true })).content[0]?.text).toMatch(/today already/)
-    expect((await send<DreamRun>('POST', `/tasks/${id}/dream`, {})).status).toBe(200)
-    await ended(id)
-  })
-
-  it('refuses a runtime that declares no dreams', async () => {
-    claude.capabilities.dream = null
-    const { id } = await agent()
-    expect((await send<string>('POST', `/tasks/${id}/dream`, {})).data).toMatch(/keeps no memory/)
+    const read = await callSetiTool(tool, lead.id, { task: id })
+    expect(read.content[0]?.text).toContain('"cleanups"')
   })
 })

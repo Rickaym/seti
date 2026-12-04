@@ -8,7 +8,6 @@ const redacted = (report: DreamReport): DreamReport => ({
   summary: redactSecrets(report.summary),
   tidied: report.tidied.map(redactSecrets),
   remembered: report.remembered.map(redactSecrets),
-  asks: report.asks.map(redactSecrets),
   found: report.found.map(redactSecrets),
   nothing_to_do: report.nothing_to_do,
   ...(report.config === undefined
@@ -16,13 +15,13 @@ const redacted = (report: DreamReport): DreamReport => ({
     : { config: report.config.map((decision) => ({ ...decision, reason: redactSecrets(decision.reason) })) }),
 })
 
-/** The clean-up proposal tool: checked by the control room, applied only on the user's Allow. */
+/** The trash proposal tool: Seti checks each one again after the dream and decides. */
 function proposeTool(propose: (input: DreamProposalInput) => Promise<string>): DreamTool {
   return {
     server: DREAM_SERVER,
     name: DREAM_PROPOSE,
     description:
-      'Propose one clean-up for the user to allow in the morning: trash a file or folder, remove a worktree, or delete a merged branch. Nothing changes until they allow it; the control room checks it now and again then.',
+      "Propose one item of Seti's list of unused files for the trash. Seti checks it again after the dream and moves it into the trash, where it stays restorable.",
     input: dreamProposalInput.shape,
     call: async (args) => {
       const parsed = dreamProposalInput.safeParse(args)
@@ -33,7 +32,7 @@ function proposeTool(propose: (input: DreamProposalInput) => Promise<string>): D
 
 /**
  * The tools the control room serves a dream: its report, stored redacted, the last one kept;
- * and, when the user turned clean-ups on, the proposal tool.
+ * and, when the workspace tidy listed unused files, the proposal tool.
  */
 export function dreamTools(
   store: (report: DreamReport) => Promise<void>,
@@ -44,8 +43,7 @@ export function dreamTools(
     {
       server: DREAM_SERVER,
       name: DREAM_REPORT,
-      description:
-        'Report what this dream did, once at the end; a second call replaces the first. The report is the only thing the user reads.',
+      description: 'Report what this dream did, once at the end; a second call replaces the first.',
       input: dreamReport.shape,
       call: async (args) => {
         const parsed = dreamReport.safeParse(args)

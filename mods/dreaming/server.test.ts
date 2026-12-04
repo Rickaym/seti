@@ -18,7 +18,6 @@ function start() {
   const dreams = {
     night: vi.fn(async () => Promise.resolve(NIGHT)),
     shown: vi.fn(async () => Promise.resolve(false)),
-    proposals: vi.fn(async () => Promise.resolve([])),
   }
   const api = {
     dreams,
@@ -45,7 +44,6 @@ describe('the Dreaming server half', () => {
     expect(dreams.night).toHaveBeenLastCalledWith('2026-11-24')
     await routes.get('GET /night')?.(request({ night: '../etc' }))
     expect(dreams.night).toHaveBeenLastCalledWith(undefined)
-    expect((await routes.get('GET /waiting')?.(request({})))?.body).toEqual([])
   })
 
   it('says whether the Dreams entry shows, which it does not while Dreaming is off and unused', async () => {

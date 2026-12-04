@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { dreamReport, type DreamConfigDecision, type DreamProposal, type DreamTidy, type Task } from '@seti/shared'
+import { dreamReport, type DreamTidy, type Task } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { asAgent } from '../access.js'
 import { createApp } from '../app.js'
@@ -92,11 +92,7 @@ async function event(channelId: string, days: number, kind: string, subscription
 const startRun = async (task: Task) =>
   dreamRuns.start({ task_id: task.id, night: '2026-11-25', kind: 'manual', model: 'claude-sonnet-5-5' })
 
-const apply = (decision: DreamConfigDecision['decision']) => (item: string) => ({
-  item,
-  decision,
-  reason: 'its release shipped on 2026-10-01',
-})
+const remove = (item: string) => ({ item, reason: 'its release shipped on 2026-10-01' })
 
 async function dreamOf(task: Task): Promise<{ run: Awaited<ReturnType<typeof startRun>>; snapshot: ConfigSnapshot }> {
   const run = await startRun(task)
@@ -153,7 +149,7 @@ describe("applying a dream's configuration decisions", () => {
     const before = { row: await subscriptionRow(sub), deliveries: await deliveries(sub) }
     const { run, snapshot } = await dreamOf(task)
 
-    const out = await applyConfig({ task, run, snapshot }, [apply('apply')(`sub-${String(sub)}`)], 'done')
+    const out = await applyConfig({ task, run, snapshot }, [remove(`sub-${String(sub)}`)], 'done')
     expect(out.found).toEqual([])
     expect(out.applied.map((t) => [t.label, t.state])).toEqual([['release-watch', 'applied']])
     expect(await subscriptionRow(sub)).toEqual([])
@@ -197,20 +193,20 @@ describe("applying a dream's configuration decisions", () => {
       items: new Map([...snapshot.items, [`sub-${String(theirs)}`, lookalike]]),
     }
     const decisions = [
-      ...subs.map((sub) => apply('apply')(`sub-${String(sub)}`)),
-      apply('apply')(`sub-${String(theirs)}`),
-      apply('apply')('sub-999999'),
-      apply('apply')('host-api.example.com'),
-      apply('apply')('mcp-github'),
+      ...subs.map((sub) => remove(`sub-${String(sub)}`)),
+      remove(`sub-${String(theirs)}`),
+      remove('sub-999999'),
+      remove('host-api.example.com'),
+      remove('mcp-github'),
     ]
     const out = await applyConfig({ task, run, snapshot: forged }, decisions, 'done')
     expect(out.applied).toHaveLength(TIDIES_PER_DREAM)
     expect(out.found).toEqual([
-      `Seti: did not apply sub-${String(subs.at(-1))}: Seti applies at most ${String(TIDIES_PER_DREAM)} changes a dream`,
-      `Seti: did not apply sub-${String(theirs)}: it is gone or no longer the agent's`,
-      'Seti: did not apply sub-999999: it was not in the list Seti gave',
-      'Seti: did not apply host-api.example.com: a dream changes only the subscriptions Seti listed',
-      'Seti: did not apply mcp-github: a dream changes only the subscriptions Seti listed',
+      `Seti: did not remove sub-${String(subs.at(-1))}: Seti applies at most ${String(TIDIES_PER_DREAM)} changes a dream`,
+      `Seti: did not remove sub-${String(theirs)}: it is gone or no longer the agent's`,
+      'Seti: did not remove sub-999999: it was not in the list Seti gave',
+      'Seti: did not remove host-api.example.com: a dream changes only the subscriptions Seti listed',
+      'Seti: did not remove mcp-github: a dream changes only the subscriptions Seti listed',
     ])
     expect(await subscriptionRow(theirs)).toHaveLength(1)
   })
@@ -220,7 +216,7 @@ describe("applying a dream's configuration decisions", () => {
     const sub = await subscribe(task, await channel('cut-short'), 40)
     const { run, snapshot } = await dreamOf(task)
     for (const ended of ['cut', 'stopped', 'failed'] as const) {
-      const out = await applyConfig({ task, run, snapshot }, [apply('apply')(`sub-${String(sub)}`)], ended)
+      const out = await applyConfig({ task, run, snapshot }, [remove(`sub-${String(sub)}`)], ended)
       expect(out).toEqual({
         applied: [],
         found: ['Seti: changed no configuration, since the dream did not end on its own'],
@@ -239,52 +235,25 @@ describe("applying a dream's configuration decisions", () => {
     await sql`UPDATE channel_subscription SET events = '["push"]' WHERE id = ${refiltered}`
     const out = await applyConfig(
       { task, run, snapshot },
-      [apply('apply')(`sub-${String(woke)}`), apply('apply')(`sub-${String(refiltered)}`)],
+      [remove(`sub-${String(woke)}`), remove(`sub-${String(refiltered)}`)],
       'done',
     )
     expect(out.applied).toEqual([])
     expect(out.found).toEqual([
-      `Seti: did not apply sub-${String(woke)}: it delivered since, or the user kept it`,
-      `Seti: did not apply sub-${String(refiltered)}: it changed during the dream`,
-    ])
-  })
-
-  it('files a proposal the user alone allows, which then applies with an Undo', async () => {
-    const task = await agent('Unsure')
-    const sub = await subscribe(task, await channel('maybe-later'), 40)
-    const { run, snapshot } = await dreamOf(task)
-    const out = await applyConfig({ task, run, snapshot }, [apply('propose')(`sub-${String(sub)}`)], 'done')
-    expect(out).toEqual({ applied: [], found: [] })
-    const pending = await send<DreamProposal[]>('GET', `/dreams/proposals?task=${task.id}`)
-    expect(pending.data?.map((p) => [p.kind, p.target])).toEqual([['unsubscribe', 'maybe-later']])
-    const id = String(pending.data?.[0]?.id)
-    const ea = await app.request(`/api/dreams/proposals/${id}`, {
-      method: 'POST',
-      headers: { host: 'localhost', ...EA_AUTH, 'content-type': 'application/json' },
-      body: JSON.stringify({ decision: 'allow' }),
-    })
-    expect(ea.status).toBe(403)
-    const allowed = await app.request(`/api/dreams/proposals/${id}`, {
-      method: 'POST',
-      headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-      body: JSON.stringify({ decision: 'allow' }),
-    })
-    expect(((await allowed.json()) as { data: DreamProposal }).data.state).toBe('allowed')
-    expect(await subscriptionRow(sub)).toEqual([])
-    expect((await send<DreamTidy[]>('GET', `/dreams/tidies?task=${task.id}`)).data?.map((t) => t.state)).toEqual([
-      'applied',
+      `Seti: did not remove sub-${String(woke)}: it delivered since, or the user kept it`,
+      `Seti: did not remove sub-${String(refiltered)}: it changed during the dream`,
     ])
   })
 
   it('takes decisions only in a well-formed report', () => {
-    const report = { summary: 'Tidied', config: [{ item: 'sub-1', decision: 'apply', reason: 'done' }] }
+    const report = { summary: 'Tidied', config: [{ item: 'sub-1', reason: 'done' }] }
     expect(dreamReport.safeParse(report).success).toBe(true)
     for (const config of [
-      [{ item: 'sub-1', decision: 'delete', reason: 'x' }],
-      [{ item: 'sub 1; rm -rf', decision: 'apply', reason: 'x' }],
-      [{ item: 'sub-1', decision: 'apply', reason: '' }],
-      [{ item: 'sub-1', decision: 'apply', reason: 'x', value: 'secret' }],
-      Array.from({ length: 11 }, (_, i) => ({ item: `sub-${String(i)}`, decision: 'apply', reason: 'x' })),
+      [{ item: 'sub-1', decision: 'propose', reason: 'x' }],
+      [{ item: 'sub 1; rm -rf', reason: 'x' }],
+      [{ item: 'sub-1', reason: '' }],
+      [{ item: 'sub-1', reason: 'x', value: 'secret' }],
+      Array.from({ length: 11 }, (_, i) => ({ item: `sub-${String(i)}`, reason: 'x' })),
     ]) {
       expect(dreamReport.safeParse({ summary: 'Tidied', config }).success).toBe(false)
     }

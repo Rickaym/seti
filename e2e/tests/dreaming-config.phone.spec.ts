@@ -1,5 +1,5 @@
 import { configChanges, subscribers, unusedSubscription } from './support/dream-config.js'
-import { dreams, idleAgent } from './support/dreams.js'
+import { dreamNow, dreams, dreamt, idleAgent } from './support/dreams.js'
 import { UNSUBSCRIBE_REASON } from './support/fake-dream.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -10,12 +10,12 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 test("a dream's unsubscribe and its Undo fit a phone", async ({ page, request }) => {
   const id = await idleAgent(request)
   const { name, channel } = await unusedSubscription(request, id)
+  await dreamNow(request)
+  await dreamt(request, id)
   await page.goto(`/#agents/${id}`)
   await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).tap()
-  const dreamNow = dreams(page).getByRole('button', { name: 'Dream now' })
-  await dreamNow.scrollIntoViewIfNeeded()
-  await dreamNow.tap()
   const last = dreams(page).getByRole('button', { name: 'Last dream' })
+  await last.scrollIntoViewIfNeeded()
   await expect(last).toContainText('done')
   await last.tap()
   await expect(configChanges(page)).toContainText(UNSUBSCRIBE_REASON)

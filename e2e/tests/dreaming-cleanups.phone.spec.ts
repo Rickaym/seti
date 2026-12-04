@@ -1,9 +1,6 @@
 import fs from 'node:fs'
-import path from 'node:path'
-import type { Task } from '@seti/shared'
-import { dreams, idleAgent } from './support/dreams.js'
-import { LEFTOVER } from './support/fake-dream.js'
-import { apiData, expect, test } from './support/fixtures.js'
+import { dreamNow, dreamt, idleAgent, staleLeftover } from './support/dreams.js'
+import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -13,23 +10,20 @@ test.afterEach(async ({ request }) => {
   await request.put('/api/dreams/settings', { data: { cleanups: false } })
 })
 
-test('clean-ups are allowed and restored on a phone', async ({ page, request }) => {
-  await request.put('/api/dreams/settings', { data: { cleanups: true } })
+test('the Tidy switch and the trash a dream filled fit a phone', async ({ page, request }) => {
+  await page.goto('/#settings/agents')
+  const tidy = page.getByRole('region', { name: 'Dreaming' }).getByRole('button', { name: 'Tidy' })
+  await tidy.scrollIntoViewIfNeeded()
+  await expectTouchTarget(tidy)
+  await tidy.tap()
+  await expect(tidy).toHaveAttribute('aria-pressed', 'true')
+  await expectFitsPhone(page, 'the Dreaming card with Tidy')
+
   const id = await idleAgent(request)
-  const leftover = path.join((await apiData<Task>(request, `/tasks/${id}`)).cwd, LEFTOVER)
-  fs.writeFileSync(leftover, 'stale\n')
-  await request.post(`/api/tasks/${id}/dream`, { data: {} })
-  await expect.poll(async () => (await apiData<unknown[]>(request, `/dreams/proposals?task=${id}`)).length).toBe(1)
-  await page.goto(`/#agents/${id}`)
-  await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).tap()
-  const cleanups = dreams(page).getByRole('list', { name: 'Clean-ups' })
-  const allow = cleanups.getByRole('button', { name: 'Allow' })
-  await allow.scrollIntoViewIfNeeded()
-  await expectTouchTarget(allow)
-  await expectFitsPhone(page, 'a clean-up waiting for the user')
-  await allow.tap()
-  await expect(cleanups).toBeHidden()
-  expect(fs.existsSync(leftover)).toBe(false)
+  const leftover = await staleLeftover(request, id)
+  await dreamNow(request)
+  await dreamt(request, id)
+  await expect.poll(() => fs.existsSync(leftover)).toBe(false)
 
   await page.goto('/#settings/storage')
   const restore = page.getByRole('region', { name: 'Trash' }).getByRole('button', { name: `Restore ${leftover}` })

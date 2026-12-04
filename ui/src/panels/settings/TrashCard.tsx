@@ -11,7 +11,7 @@ import { SettingRow, SettingsCard } from './layout'
 
 const TITLE = 'Trash'
 
-/** What clean-ups the user allowed moved aside: kept 14 days, restorable, emptied on request. */
+/** What dreams moved aside: kept 14 days, 3 on a tight disk, restorable, emptied on request. */
 export function TrashCard() {
   const confirm = useConfirm()
   const [items, setItems] = useState<TrashItem[] | null>(null)
@@ -43,7 +43,7 @@ export function TrashCard() {
     >
       <SettingRow
         label="Kept"
-        description={`${String(items?.length ?? 0)} items, ${bytesLabel(total)}. Clean-ups you allowed stay here 14 days.`}
+        description={`${String(items?.length ?? 0)} items, ${bytesLabel(total)}. What dreams tidied stays here 14 days, 3 while a disk is nearly full.`}
       >
         {null}
       </SettingRow>

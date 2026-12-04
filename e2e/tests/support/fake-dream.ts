@@ -6,8 +6,8 @@ import { InProcessClient, type SdkServer } from './fake-mcp.js'
 /** The line every fake dream adds to the agent's MEMORY.md, with a path too long for a phone. */
 export const DREAM_LINE =
   '- The user wants short replies, as in notes/replies/short-answers-for-every-channel-and-every-reviewer.md'
-/** The leftover a fake dream proposes to trash when clean-ups are on. */
-export const LEFTOVER = 'old-notes.md'
+/** The leftover a fake dream proposes for the trash when Seti lists it as unused. */
+export const LEFTOVER = 'old-export.zip'
 /** The summary every fake dream reports. */
 export const DREAM_SUMMARY = 'Kept one rule about replies'
 /** Why a fake dream lets go of every subscription Seti lists as unused. */
@@ -20,7 +20,6 @@ interface UserMessage {
 type Hook = (input: object, id: string, options: { signal: AbortSignal }) => Promise<unknown>
 
 interface DreamOptions {
-  cwd?: string
   mcpServers?: Record<string, SdkServer>
   hooks?: { PreToolUse?: { hooks: Hook[] }[] }
 }
@@ -48,7 +47,18 @@ function configDecisions(text: string) {
     return []
   }
   const items = [...fs.readFileSync(file, 'utf8').matchAll(/^- (sub-\d+):/gm)].map((match) => match[1] ?? '')
-  return items.map((item) => ({ item, decision: 'apply', reason: UNSUBSCRIBE_REASON }))
+  return items.map((item) => ({ item, reason: UNSUBSCRIBE_REASON }))
+}
+
+/** The leftovers on the list of unused files Seti wrote, when there is one. */
+function leftovers(text: string): string[] {
+  const file = /Files unused for weeks: (\S+)\.\n/.exec(text)?.[1]
+  if (file === undefined || file === 'none' || !fs.existsSync(file)) {
+    return []
+  }
+  return [...fs.readFileSync(file, 'utf8').matchAll(/^- (\S+): /gm)]
+    .map((match) => match[1] ?? '')
+    .filter((listed) => path.basename(listed) === LEFTOVER)
 }
 
 /**
@@ -69,9 +79,8 @@ async function* dream(prompt: AsyncIterable<UserMessage>, options: DreamOptions)
     }
     const server = options.mcpServers?.dream?.instance
     const client = server === undefined ? null : new InProcessClient(server)
-    if (client !== null && textOf(m).includes('dream_propose') && options.cwd !== undefined) {
-      const target = path.join(options.cwd, LEFTOVER)
-      await client.call('dream_propose', { kind: 'trash', target, reason: 'Stale notes' })
+    for (const target of client === null ? [] : leftovers(textOf(m))) {
+      await client?.call('dream_propose', { target, reason: 'An export nobody opened in weeks' })
     }
     if (client !== null) {
       await client.call('dream_report', {
