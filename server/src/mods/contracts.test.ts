@@ -32,8 +32,8 @@ const capabilityError = (input: unknown) => {
 }
 
 describe('the mod API version', () => {
-  it('is 1.31.0, which bundled ^1.0 manifests still match', () => {
-    expect(MOD_API_VERSION).toBe('1.31.0')
+  it('is 1.32.0, which bundled ^1.0 manifests still match', () => {
+    expect(MOD_API_VERSION).toBe('1.32.0')
     expect(manifestProblem(modManifest.parse({ ...base, seti: '^1.0' }), 'bundled')).toBeNull()
   })
 })
@@ -371,7 +371,7 @@ describe('viewer switches', () => {
     const own = { ...manifest, contributes: { ...manifest.contributes, fenceRenderers: [] } }
     const viewers = own.contributes.fileViewers.map((entry) => ({ ...entry, kinds: [], extensions: ['note'] }))
     expect(manifestProblem({ ...own, contributes: { ...own.contributes, fileViewers: viewers } }, 'third-party')).toBe(
-      "Only mods bundled with Seti may show Seti's own file kinds, serve pages or switch viewers",
+      "Only mods bundled with Seti may show Seti's own file kinds, serve pages, save files or switch viewers",
     )
   })
 
@@ -384,5 +384,29 @@ describe('viewer switches', () => {
     expect(issue(switched({ pdf: { type: 'boolean', title: 'PDF', default: true } }, page))).toBe(
       'A page viewer runs while its mod runs',
     )
+  })
+})
+
+describe('viewers that save', () => {
+  const saving = (extra: object = {}) => ({
+    ...base,
+    contributes: {
+      fileViewers: [
+        { id: 'sketch', title: 'Sketch', extensions: ['sketch'], text: true, saves: true, phone: true, ...extra },
+      ],
+    },
+  })
+
+  it('takes a text viewer that saves from a bundled mod alone', () => {
+    const manifest = modManifest.parse(saving())
+    expect(manifestProblem(manifest, 'bundled')).toBeNull()
+    expect(manifestProblem(manifest, 'third-party')).toBe(
+      "Only mods bundled with Seti may show Seti's own file kinds, serve pages, save files or switch viewers",
+    )
+  })
+
+  it.each([{ text: false }, { page: true }, { whileEditing: true }])('refuses one that also sets %o', (extra) => {
+    const parsed = modManifest.safeParse(saving(extra))
+    expect(parsed.success).toBe(false)
   })
 })

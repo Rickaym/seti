@@ -28,6 +28,19 @@ export interface ModViewProps {
   layout: 'rail' | 'drawer' | null
 }
 
+/** A file in an agent's folders: the agent, the root it is in, and the path inside that root. */
+export interface ModFilePlace {
+  agent: string
+  root: string
+  path: string
+}
+
+/**
+ * Writes the text when the file on disk still has `baseHash` (null: it must not exist yet), and
+ * answers the new hash, or null when the file changed since. Other failures throw.
+ */
+export type ModFileSave = (text: string, baseHash: string | null) => Promise<string | null>
+
 /** What a file viewer gets: the file, where to load it from, and the theme. */
 export interface ModFileViewProps {
   name: string
@@ -48,6 +61,12 @@ export interface ModFileViewProps {
   /** The user is editing the file, and this view shows the saved version under the editor. */
   editing: boolean
   theme: ModViewTheme
+  /** Where the file is. */
+  place: ModFilePlace
+  /** The sha256 of `text`, the base a save names; null for a file not made yet or not read. */
+  hash: string | null
+  /** For a viewer that `saves`, how it writes the file; null when the file is read-only. */
+  save: ModFileSave | null
 }
 
 /** What a Markdown fence renderer gets: the fenced block's text. */
@@ -489,6 +508,8 @@ export interface UiModApi {
   readonly terminals: ModTerminals
   /** Keys a view binds while it shows; a hook, and the manifest's `shortcuts` list them. */
   readonly keys: ModKeys
+  /** The address of a folder its package.json lists under `seti.assets`, ending in `/`. */
+  assetUrl: (name: string) => string
   /** Calls one of the mod's own routes under /api/mods/<id>/. */
   request: <T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) => Promise<T>
   /**

@@ -24,6 +24,7 @@ const PAGES: FileViewerEntry = {
   maxBytes: null,
   source: false,
   whileEditing: false,
+  saves: false,
   phone: true,
   view: View,
 }

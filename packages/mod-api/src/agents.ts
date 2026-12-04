@@ -1,6 +1,6 @@
 import type { AgentColor, SubtaskBrief, TaskDisplayStatus, TaskListEntry, TerminalRef } from '@seti/shared'
 import type { ComponentType, ReactNode } from 'react'
-import type { ModAgentPlace, ModIcon, ModLazyView, ModSignal } from './ui.js'
+import type { ModAgentPlace, ModFilePlace, ModIcon, ModLazyView, ModSignal } from './ui.js'
 
 /** One row of an agent's More actions menu. */
 export interface ModAgentAction {
@@ -108,6 +108,12 @@ export interface ModTerminalSource {
   rename: (id: string, name: string) => void
 }
 
+/** A file sent with a message, as one the user attaches; images reach the model as images. */
+export interface ModAttachment {
+  name: string
+  body: Blob
+}
+
 /** Seti's agents as a mod's UI half reaches them: their views and list pieces. */
 export interface ModAgents {
   /** One agent or subagent behind an error boundary. */
@@ -134,8 +140,15 @@ export interface ModAgents {
   DRAG_TYPE: string
   /** Shows the agent, as a link to it does, or the Agents section without one. */
   open: (id?: string) => void
-  /** Sends the agent a message as the user, as its reply box does. */
-  send: (agent: string, prompt: string) => Promise<void>
+  /** Sends the agent a message as the user, as its reply box does, with any files attached. */
+  send: (agent: string, prompt: string, files?: readonly ModAttachment[]) => Promise<void>
+  /**
+   * Creates a text file at `path` in the agent's working folder, or in its workspace folder when
+   * the working folder is read-only; answers where, or null when a file is already there.
+   */
+  createFile: (agent: string, path: string, text: string) => Promise<ModFilePlace | null>
+  /** Shows the agent with the file open in its Files. */
+  openFile: (place: ModFilePlace) => void
   /** Opens one of the mod's docks over the agent's chat, or focuses it when it is open. */
   openDock: (agent: string, dock: string) => void
   closeDock: (agent: string, dock: string) => void

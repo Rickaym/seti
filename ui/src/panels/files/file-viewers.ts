@@ -28,6 +28,8 @@ export interface FileViewerEntry {
   source: boolean
   /** Shows the saved file under the editor while the user edits it. */
   whileEditing: boolean
+  /** Edits and saves the file itself, so Seti offers no editor of its own for it. */
+  saves: boolean
   phone: boolean
   view: ComponentType<ModFileViewProps>
 }

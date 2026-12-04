@@ -1,0 +1,20 @@
+.seti-draw .excalidraw,
+.seti-draw .excalidraw.theme--dark {
+  --default-bg-color: var(--background);
+  --island-bg-color: var(--popover);
+  --popup-bg-color: var(--popover);
+  --sidebar-bg-color: var(--popover);
+  --text-primary-color: var(--popover-foreground);
+  --default-border-color: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-darker: var(--primary);
+  --color-primary-darkest: var(--primary);
+  --color-primary-light: var(--accent);
+  --color-on-primary-container: var(--accent-foreground);
+  --border-radius-lg: var(--radius);
+  font-family: inherit;
+}
+
+.seti-draw .excalidraw .default-sidebar-trigger {
+  display: none;
+}

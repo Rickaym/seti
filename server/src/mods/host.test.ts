@@ -145,8 +145,8 @@ describe('the mod host', () => {
       'Context text needs the agents.context capability',
       `It needs mod API ^2.0, and this Seti offers ${MOD_API_VERSION}`,
       'Only mods bundled with Seti may add routes',
-      "Only mods bundled with Seti may show Seti's own file kinds, serve pages or switch viewers",
-      "Only mods bundled with Seti may show Seti's own file kinds, serve pages or switch viewers",
+      "Only mods bundled with Seti may show Seti's own file kinds, serve pages, save files or switch viewers",
+      "Only mods bundled with Seti may show Seti's own file kinds, serve pages, save files or switch viewers",
       'Only mods bundled with Seti may add fenceRenderers',
       'Only mods bundled with Seti may add inputHooks',
     ])

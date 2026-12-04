@@ -129,11 +129,12 @@ function useMeta(taskId: string, target: FileTarget, dotfiles: boolean, creating
 
 /** The open file as viewers get it, from its stat once loaded and from its name before. */
 function viewerFileOf(
-  target: FileTarget,
+  place: { taskId: string; target: FileTarget },
   meta: FileMeta | null,
   line: number | undefined,
   raw: (download: boolean, preview?: boolean) => string,
 ): ViewerFile {
+  const { taskId, target } = place
   return {
     name: nameOf(target.path),
     kind: meta?.kind ?? kindByName(target.path) ?? 'text',
@@ -143,6 +144,7 @@ function viewerFileOf(
     download: raw(true),
     page: raw(false, true),
     line: line ?? null,
+    place: { agent: taskId, root: target.root, path: target.path },
   }
 }
 
@@ -154,7 +156,7 @@ export function FileViewer({ taskId, file, writable, dotfiles, onBack, onCreated
   const [actions, setActions] = useState<HTMLElement | null>(null)
   const raw = (download: boolean, preview = false) =>
     rawUrl(taskId, target, { dotfiles, download, preview, version: meta?.mtime })
-  const shown = viewerFileOf(target, meta, file.line, raw)
+  const shown = viewerFileOf({ taskId, target }, meta, file.line, raw)
   const { name, kind } = shown
   const viewer = useFileViewer(shown)
   const showText = created || (meta !== null && editable(meta))

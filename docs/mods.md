@@ -451,6 +451,21 @@ it is missing. A mod may also import the npm packages its own `package.json` lis
 tsconfig `types`. Files that the server half imports name
 their imports with `.js`, as the server's own code does.
 
+A library a view loads lazily stays out of the app's precache when the mod's `package.json` names
+it under `seti.onDemand`, so it loads only when a view first needs it. A folder of files a library
+fetches at run time by fixed names, such as fonts, ships as is when `seti.assets` names it: the
+build copies `"fonts": "node_modules/<library>/fonts"` to `/mod-assets/<mod>/fonts/`, outside the
+precache, and `api.assetUrl('fonts')` gives that address. Each folder lies inside the mod's own
+folder, and Seti's pages load nothing from outside Seti, so a library that would fetch fonts or
+code from a CDN gets them from there instead. `mods/draw/` does both for Excalidraw.
+
+```json
+"seti": {
+  "assets": { "fonts": "node_modules/@excalidraw/excalidraw/dist/prod/fonts" },
+  "onDemand": ["@excalidraw/excalidraw"]
+}
+```
+
 ### The manifest
 
 `seti-mod.json` says who the mod is, which mod API it needs (`"seti": "^1.0"`), the capabilities
@@ -465,9 +480,12 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.31.0, which adds `api.terminals.Actions` (a terminal's `terminalBar`
-icons, for a layout's own terminal panel) and lets a `terminalBar` command's chord work from inside
-a terminal; 1.30.0 added the `terminalBar` command place, `api.terminals.target`
+This Seti offers mod API 1.32.0, which adds file viewers that save the file they show (`saves`,
+with `place`, `hash` and `save` in the viewer's props), files in `api.agents.send`,
+`api.agents.createFile` and `api.agents.openFile`, and asset folders and on-demand libraries named
+in a mod's `package.json` (`api.assetUrl`); 1.31.0 added `api.terminals.Actions` (a terminal's
+`terminalBar` icons, for a layout's own terminal panel) and let a `terminalBar` command's chord work
+from inside a terminal; 1.30.0 added the `terminalBar` command place, `api.terminals.target`
 and `api.terminals.paste`, and `api.scanCredentials` in the server half; 1.29.0 drops the token
 sender 1.28.0 added (`signature.scheme:
 token`, `deliveryField`, `steps` and `secretLabel` on a webhook source); 1.27.0 drops the panel
@@ -729,8 +747,14 @@ in `agentDock` over an agent's chat: a panel on a wide screen and in a layout's 
 sheet on a phone. Seti draws its frame, with the view's icon, title, `description` and a close
 button, and Esc closes it; `api.agents.openDock(agent, id)` opens it, again to focus it, and
 `onClose` runs when it closes or the agent's view goes away. A dock whose view lists `needs` never
-opens over an agent whose runtime lacks one. `api.agents.send` messages an agent as
-the user, and `api.stream` reads one of the mod's `stream` routes. `mods/side-chat/` is the example. `registerSettingsPage` replaces the page Seti
+opens over an agent whose runtime lacks one. `api.agents.send(agent, prompt, files?)` messages an
+agent as the user, with files attached as the reply box attaches them: each `{ name, body }`
+uploads, an image reaches the model as an image, and `[name]` in the prompt marks where the file's
+path goes (else it follows the prompt). `api.agents.createFile(agent, path, text)` writes a new text
+file in the agent's working folder, or its workspace folder when the working folder is read-only,
+and answers where it landed, or null when a file is already there; `api.agents.openFile(place)`
+shows the agent with the file open in its Files. Both are the user's own file writes and opens,
+audited as Files' are. `api.stream` reads one of the mod's `stream` routes. `mods/side-chat/` is the example. `registerSettingsPage` replaces the page Seti
 draws from the mod's settings. `api.request` calls the mod's own routes, `api.poll` polls one
 while a view reads it, `api.useSettings` and `api.saveSettings` read and save its settings on the
 server, `api.kit` holds Seti's buttons, fields, toggles, dialog (which gives focus back to where it was when
@@ -788,8 +812,10 @@ A `fileViewers` entry says which files a viewer shows: `extensions` Seti does no
 bundled mod, `kinds` of Seti's own (`mermaid`, `csv`, `spreadsheet` and `pdf`), whose files keep
 their kind, icon and share page. `text` says the viewer shows the file's text, which Seti reads for
 it up to 2 MB; `maxBytes` is the largest file it takes; `source` adds a Source toggle that shows the
-text instead; `whileEditing` shows the saved file under the editor; and `page`, bundled only, has
-Seti serve its extensions to a frame as sandboxed pages through `?preview=1`. Another mod or Seti
+text instead; `whileEditing` shows the saved file under the editor; `page`, bundled only, has
+Seti serve its extensions to a frame as sandboxed pages through `?preview=1`; and `saves`, bundled
+only and for a text viewer, says the viewer edits and saves the file itself, so Seti shows it in
+place of its own editor (Source stays) and New file in Files opens it on the empty file. Another mod or Seti
 cannot hold an extension or a kind a running mod holds, so a second claim keeps that mod off.
 
 ```tsx
@@ -806,8 +832,12 @@ common sans font, since the server draws text with DejaVu and Liberation fonts. 
 `snapshot`, or with the renderer switched off, a shared fence shows as code.
 
 A viewer gets the file's name, kind, size, change time, `url`, `download`, `page`, `text`, the
-`line` a search opened it at, whether the user is `editing` it, and the `theme`, whose `key`
-changes with the theme; `load` makes the viewer its own chunk, fetched the first time a file opens.
+`line` a search opened it at, whether the user is `editing` it, its `place` (the agent, root and
+path), and the `theme`, whose `key` changes with the theme. A viewer that `saves` also gets the
+`hash` of `text` and `save(text, baseHash)`, null while the file is read-only, which writes only
+when the file on disk still has `baseHash` and answers the new hash, or null when the file changed
+since; Seti then reads the file again and hands the viewer its new `text` and `hash`, so the viewer
+decides whether to show it or ask, as `mods/draw/` offers Reload or Keep; `load` makes the viewer its own chunk, fetched the first time a file opens.
 `kit.ViewerActions` puts buttons in the file's header and `kit.fetchRaw` loads `url`; a lazy viewer
 that draws with the kit takes it from a function its chunk exports, as `mods/previews/` does. Seti picks a
 file's viewer in this order: an enabled mod's viewer of its extension, then of its kind, each only
