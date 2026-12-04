@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { CanUseTool, PermissionMode, PermissionResult, PermissionUpdate } from '@anthropic-ai/claude-agent-sdk'
 import type { PermissionCaution, PermissionRequest, PermissionRequestKind } from '@seti/shared'
 import { askRuleHolds } from './ask-rule-held.js'
-import { answerIfAway, askKey } from './away-answers.js'
+import { answerAway, answerIfAway, askKey, awayNow } from './away-answers.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { takeAllowedCall } from './call-allowed.js'
 import { tasks } from './db.js'
@@ -239,10 +239,14 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
 
 /** Away denies a call that would wait for the user before any request shows; it never allows. */
 async function awayDenial(taskId: string, ask: Ask, hash: string): Promise<Answer | null> {
+  const on = await awayNow()
+  if (on === null) {
+    return null
+  }
   const summary = await summarize(ask.tool, ask.input)
   const what = summary === '' ? ask.tool : `${ask.tool}: ${summary}`
-  const text = await answerIfAway(taskId, { outcome: 'denied', key: `permission:${hash}`, what })
-  return text === null ? null : { result: { behavior: 'deny', message: text } }
+  const text = await answerAway(taskId, on, { outcome: 'denied', key: `permission:${hash}`, what })
+  return { result: { behavior: 'deny', message: text } }
 }
 
 /** The call in plain words, and its caution: a code-host write without them asks for care too. */
