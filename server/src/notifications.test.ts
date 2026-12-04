@@ -195,7 +195,7 @@ describe('push devices', () => {
     const row = await secretRows.get(VAPID_KEYS_SECRET)
     expect(row?.sealed).toMatch(/^seti1:/)
     const result = await send<TestNotificationResult>('POST', '/notifications/test', { device_id: laptop.id })
-    expect(result.data).toEqual({ sent: 1, failed: 0 })
+    expect(result.data).toMatchObject({ sent: 1, failed: 0, answers: [{ delivered: true, status: 201 }] })
     const [push] = delivered(laptop)
     if (push === undefined) {
       throw new Error('no push')
@@ -214,7 +214,10 @@ describe('push devices', () => {
     const gone = browser()
     await subscribe(gone)
     answer = 410
-    expect((await send<TestNotificationResult>('POST', '/notifications/test', {})).data).toEqual({ sent: 0, failed: 1 })
+    expect((await send<TestNotificationResult>('POST', '/notifications/test', {})).data).toMatchObject({
+      sent: 0,
+      failed: 1,
+    })
     expect((await send<NotificationStatus>('GET', '/notifications')).data.devices).toEqual([])
     expect((await send('POST', '/notifications/test', {})).status).toBe(404)
   })

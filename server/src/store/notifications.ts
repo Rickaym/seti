@@ -16,37 +16,49 @@ export interface PushTarget {
   keys: { p256dh: string; auth: string }
 }
 
+/** A device Seti pushes to, with the name the settings page gives it. */
+export type PushRecipient = PushTarget & { label: string }
+
 interface DeviceRecord {
   device_id: string
   endpoint: string
   p256dh: string
   auth: string
+  label: string
 }
 
-const target = (row: DeviceRecord): PushTarget => ({
+const recipient = (row: DeviceRecord): PushRecipient => ({
   device_id: row.device_id,
   endpoint: row.endpoint,
   keys: { p256dh: row.p256dh, auth: row.auth },
+  label: row.label,
 })
 
 export const pushDevices = {
   list: async (): Promise<PushDevice[]> =>
-    sql<PushDevice[]>`SELECT device_id, label, created_at FROM push_device ORDER BY created_at, device_id`,
-  targets: async (): Promise<PushTarget[]> =>
+    sql<PushDevice[]>`SELECT device_id, label, created_at, delivered_at, failed_at, failing_since, last_error,
+        seen_at
+      FROM push_device ORDER BY created_at, device_id`,
+  targets: async (): Promise<PushRecipient[]> =>
     (
-      await sql<DeviceRecord[]>`SELECT device_id, endpoint, p256dh, auth FROM push_device
+      await sql<DeviceRecord[]>`SELECT device_id, endpoint, p256dh, auth, label FROM push_device
         ORDER BY created_at, device_id`
-    ).map(target),
-  /** Saves the device's subscription; an endpoint another device held moves to this one. */
-  put: async (device: PushTarget & { label: string }): Promise<void> => {
+    ).map(recipient),
+  /** Saves the subscription; an endpoint another device held moves here, a new one starts over. */
+  put: async (device: PushRecipient): Promise<void> => {
     const at = now()
     await transaction(async (tx) => {
       await tx`DELETE FROM push_device WHERE endpoint = ${device.endpoint} AND device_id <> ${device.device_id}`
-      await tx`INSERT INTO push_device (device_id, endpoint, p256dh, auth, label, created_at, updated_at)
+      await tx`INSERT INTO push_device (device_id, endpoint, p256dh, auth, label, created_at, updated_at, seen_at)
         VALUES (${device.device_id}, ${device.endpoint}, ${device.keys.p256dh}, ${device.keys.auth},
-          ${device.label}, ${at}, ${at})
+          ${device.label}, ${at}, ${at}, ${at})
         ON CONFLICT (device_id) DO UPDATE SET endpoint = excluded.endpoint, p256dh = excluded.p256dh,
-          auth = excluded.auth, label = excluded.label, updated_at = excluded.updated_at`
+          auth = excluded.auth, label = excluded.label, updated_at = excluded.updated_at,
+          seen_at = excluded.seen_at,
+          delivered_at = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.delivered_at END,
+          failed_at = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.failed_at END,
+          failing_since = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.failing_since END,
+          last_error = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.last_error END`
     })
   },
   /** Removes the device's subscription and returns its label, or null when it had none. */
@@ -54,8 +66,25 @@ export const pushDevices = {
     (await sql<{ label: string }[]>`DELETE FROM push_device WHERE device_id = ${deviceId} RETURNING label`).at(0)
       ?.label ?? null,
   /** Drops a subscription the push service no longer knows, unless the device subscribed again. */
-  removeEndpoint: async (deviceId: string, endpoint: string): Promise<void> => {
-    await sql`DELETE FROM push_device WHERE device_id = ${deviceId} AND endpoint = ${endpoint}`
+  removeEndpoint: async (deviceId: string, endpoint: string): Promise<string | null> =>
+    (
+      await sql<{ label: string }[]>`DELETE FROM push_device WHERE device_id = ${deviceId}
+        AND endpoint = ${endpoint} RETURNING label`
+    ).at(0)?.label ?? null,
+  /** The push service took a notification for the subscription. */
+  delivered: async (deviceId: string, endpoint: string, at: string): Promise<void> => {
+    await sql`UPDATE push_device SET delivered_at = ${at}, failing_since = NULL
+      WHERE device_id = ${deviceId} AND endpoint = ${endpoint}`
+  },
+  /** The push service refused a notification for the subscription, or was out of reach. */
+  failed: async (deviceId: string, endpoint: string, at: string, reason: string): Promise<void> => {
+    await sql`UPDATE push_device SET failed_at = ${at}, last_error = ${reason},
+        failing_since = COALESCE(failing_since, ${at})
+      WHERE device_id = ${deviceId} AND endpoint = ${endpoint}`
+  },
+  /** A Seti page on the device is open. */
+  seen: async (deviceId: string, at: string): Promise<void> => {
+    await sql`UPDATE push_device SET seen_at = ${at} WHERE device_id = ${deviceId}`
   },
 }
 

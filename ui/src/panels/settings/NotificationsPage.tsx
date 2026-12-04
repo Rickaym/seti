@@ -1,20 +1,21 @@
-import type { NotificationStatus, TestNotificationResult } from '@seti/shared'
-import { BellRing, Layers, Send, Trash2, Volume2 } from 'lucide-react'
+import type { NotificationStatus } from '@seti/shared'
+import { BellRing, Layers, Send, Volume2 } from 'lucide-react'
 import { useState } from 'react'
-import { apiDelete, apiPost, errorText } from '@/api'
-import { RelativeTime } from '@/components/RelativeTime'
+import { errorText } from '@/api'
 import { ToggleButton } from '@/components/ToggleButton'
 import { Button } from '@/components/ui/button'
-import { refreshNotifications, useNotifications } from '@/hooks/useNotifications'
+import { useNotifications } from '@/hooks/useNotifications'
 import { useWorkspaceOnly } from '@/hooks/useNotifyScope'
 import { deviceId } from '@/lib/device'
 import { setWorkspaceOnly } from '@/lib/notify-scope'
 import { playSound, setSoundOn, soundOn } from '@/lib/notify-sound'
-import { disablePush, enablePush, pushBlocker, type PushBlocker } from '@/lib/push'
+import { pushBlocker, type PushBlocker } from '@/lib/push'
 import { toast } from '@/lib/toast'
 import { InstallHint } from './InstallHint'
+import { PushDevicesCard } from './PushDevicesCard'
 import { TiersCard } from './TiersCard'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from './layout'
+import { usePushToggle } from './push-actions'
 
 const BLOCKED: Record<PushBlocker, string> = {
   unsupported: 'This browser cannot take push notifications.',
@@ -36,41 +37,7 @@ function pushDescription(status: NotificationStatus | undefined, subscribed: boo
 }
 
 function PushRow({ status, subscribed }: { status: NotificationStatus | undefined; subscribed: boolean }) {
-  const [busy, setBusy] = useState(false)
-  const key = status?.public_key ?? null
-  const toggle = async (on: boolean) => {
-    setBusy(true)
-    try {
-      if (on && key !== null) {
-        await enablePush(key)
-        toast.success('Push on for this device', { phoneQuiet: true })
-      } else {
-        await disablePush()
-        toast.success('Push off for this device', { phoneQuiet: true })
-      }
-    } catch (e) {
-      toast.error(errorText(e))
-    } finally {
-      setBusy(false)
-      refreshNotifications()
-    }
-  }
-  const test = async () => {
-    setBusy(true)
-    try {
-      const result = await apiPost<TestNotificationResult>('/notifications/test', { device_id: deviceId() })
-      if (result.sent > 0) {
-        toast.success('Test sent')
-      } else {
-        toast.error('The push service refused the test; turn push off and on again')
-      }
-    } catch (e) {
-      toast.error(errorText(e))
-    } finally {
-      setBusy(false)
-      refreshNotifications()
-    }
-  }
+  const { busy, key, toggle, test } = usePushToggle(status)
   return (
     <SettingRow label="Push notifications" stack description={pushDescription(status, subscribed)}>
       <ToggleButton
@@ -81,11 +48,30 @@ function PushRow({ status, subscribed }: { status: NotificationStatus | undefine
         label="Push"
         hint={subscribed ? 'Stop push notifications on this device' : 'Get push notifications on this device'}
       />
-      <Button variant="outline" size="sm" disabled={busy || !subscribed} onClick={() => void test()}>
+      <Button variant="outline" size="sm" disabled={busy || !subscribed} onClick={() => void test(deviceId())}>
         <Send />
         Test push
       </Button>
     </SettingRow>
+  )
+}
+
+/** Each browser and app subscribes for itself, so a device without push says so first. */
+function PushPrompt({ status }: { status: NotificationStatus }) {
+  const { busy, toggle } = usePushToggle(status)
+  return (
+    <SettingsCard title="Push is off on this device">
+      <SettingRow
+        label="Turn on push here"
+        stack
+        description="This browser gets no push notifications, so agents that need you stay silent while Seti is closed. Every browser and the Android app turn push on for themselves."
+      >
+        <Button size="sm" disabled={busy} onClick={() => void toggle(true)}>
+          <BellRing />
+          Turn on
+        </Button>
+      </SettingRow>
+    </SettingsCard>
   )
 }
 
@@ -147,44 +133,9 @@ function WorkspaceOnlyRow() {
   )
 }
 
-function PushDevicesCard({ status }: { status: NotificationStatus }) {
-  const own = deviceId()
-  const remove = async (id: string) => {
-    try {
-      await (id === own ? disablePush() : apiDelete(`/notifications/devices/${id}`))
-    } catch (e) {
-      toast.error(errorText(e))
-    } finally {
-      refreshNotifications()
-    }
-  }
-  return (
-    <SettingsCard title="Push devices">
-      {status.devices.length === 0 && <p className="p-3 text-muted-foreground">No device gets push yet.</p>}
-      {status.devices.map((device) => (
-        <SettingRow
-          key={device.device_id}
-          label={device.device_id === own ? `${device.label} (this device)` : device.label}
-          description={
-            <>
-              Push on since <RelativeTime iso={device.created_at} />
-            </>
-          }
-        >
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Remove ${device.label}`}
-            onClick={() => void remove(device.device_id)}
-          >
-            <Trash2 />
-            Remove
-          </Button>
-        </SettingRow>
-      ))}
-    </SettingsCard>
-  )
-}
+/** Push can be had here but this device has none, so the page asks for it first. */
+const offerPush = (status: NotificationStatus | undefined, subscribed: boolean) =>
+  typeof status?.public_key === 'string' && !subscribed && pushBlocker() === null
 
 export function NotificationsPage() {
   const { status, settings, subscribed } = useNotifications()
@@ -200,6 +151,7 @@ export function NotificationsPage() {
     >
       <div className="space-y-4">
         {pushBlocker() === 'ios-browser' && <InstallHint />}
+        {offerPush(status, subscribed) && status !== undefined && <PushPrompt status={status} />}
         <SettingsCard title="This device">
           <PushRow status={status} subscribed={subscribed} />
           <SoundRow />

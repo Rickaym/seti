@@ -1,4 +1,5 @@
 import type { DiskHealth } from './disk.js'
+import type { PushHealth } from './notifications.js'
 import type { GitHubTokenMode } from './sandbox.js'
 
 export interface SystemInfo {
@@ -9,6 +10,8 @@ export interface SystemInfo {
   build: string | null
   /** Free space on the disks Seti depends on, for the status bar's health. */
   disk: DiskHealth
+  /** Whether push notifications reach any device, for the status bar's health. */
+  push: PushHealth
 }
 
 export interface Envelope<T> {

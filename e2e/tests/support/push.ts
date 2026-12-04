@@ -42,6 +42,8 @@ export interface PushService {
   pushes: Push[]
   /** What the page's mocked PushManager hands Seti as its subscription keys. */
   keys: { p256dh: string; auth: string }
+  /** The status the service answers with; set it to make the next pushes fail. */
+  status: number
   close: () => Promise<void>
 }
 
@@ -50,12 +52,13 @@ export async function startPushService(): Promise<PushService> {
   ecdh.generateKeys()
   const keys: Keys = { ecdh, auth: randomBytes(16) }
   const pushes: Push[] = []
+  const answer = { status: 201 }
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = []
     req.on('data', (chunk: Buffer) => chunks.push(chunk))
     req.on('end', () => {
       pushes.push({ headers: req.headers, payload: decrypt(keys, Buffer.concat(chunks)) })
-      res.writeHead(201).end()
+      res.writeHead(answer.status).end()
     })
   })
   server.listen(0, '127.0.0.1')
@@ -65,6 +68,12 @@ export async function startPushService(): Promise<PushService> {
     endpoint: `http://127.0.0.1:${String(port)}/push/e2e`,
     pushes,
     keys: { p256dh: ecdh.getPublicKey().toString('base64url'), auth: keys.auth.toString('base64url') },
+    get status() {
+      return answer.status
+    },
+    set status(next: number) {
+      answer.status = next
+    },
     close: async () =>
       new Promise((resolve) => {
         server.close(() => {
