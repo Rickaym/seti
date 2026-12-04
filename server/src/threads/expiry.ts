@@ -9,6 +9,12 @@ export const LIFETIME_LIMITS: Readonly<Record<Exclude<FollowLifetime, 'kept'>, {
   week: { quiet: 7 * DAY_MS, age: 30 * DAY_MS },
 }
 
+/** How long after an agent writes in a chat, or a reply reaches it, any message there does too. */
+const CHAT_OPEN_MS = 30 * 60_000
+
+/** The end of a chat's open window that starts at `at`. */
+export const openUntil = (at: string): string => new Date(Date.parse(at) + CHAT_OPEN_MS).toISOString()
+
 /** How long Seti keeps a routed reply's record. */
 export const REPLY_KEEP_MS = LIFETIME_LIMITS.day.age
 

@@ -28,6 +28,10 @@ const freshGroup = () => `1203630${String(++numbers).padStart(11, '0')}@g.us`
 const listed = async (id: string) =>
   (await data<{ id: string; threads?: unknown }[]>(await api('GET', '/channels'))).find((c) => c.id === id)
 
+/** Ends the open window of the agent's follows, as 30 quiet minutes would. */
+const closeWindow = async (task: string) =>
+  sql`UPDATE thread_follow SET open_until = ${new Date(Date.now() - 60_000).toISOString()} WHERE task_id = ${task}`
+
 const settle = async () => routeDueReplies(new Date(Date.now() + REPLY_SETTLE_MS + 1000).toISOString())
 
 const queued = async (task: string) =>
@@ -157,11 +161,12 @@ describe('WhatsApp replies with Chats and Groups on', () => {
     expect(await queued(task)).toBe(0)
   })
 
-  it('takes only group replies that quote the user account, and only with Groups on', async () => {
+  it('after the window, takes only group replies that quote the user account, and only with Groups on', async () => {
     const chatsOnly = await bridge('Bridge chats only', { dms: true })
     const groups = await bridge('Bridge groups', { replies: true, dms: false })
     const [task, group] = [await quietTask(), freshGroup()]
     await agentMessages(task, group)
+    await closeWindow(task)
     await post(chatsOnly, bridgeMessage(group, { quotedIsFromMe: true }))
     expect(await queued(task)).toBe(0)
     await post(groups, bridgeMessage(group))
@@ -175,6 +180,7 @@ describe('WhatsApp replies with Chats and Groups on', () => {
     const hook = await bridge('Bridge answered', { replies: true, dms: false })
     const [task, group, asker, other] = [await quietTask(), freshGroup(), freshNumber(), freshNumber()]
     await agentMessages(task, group, { input: answering(asker) })
+    await closeWindow(task)
     await post(hook, bridgeMessage(group, { sender: other }))
     await post(hook, bridgeMessage(group, { sender: asker, quotedMessageId: '3EB0FFFF', quotedIsFromMe: false }))
     expect(await queued(task)).toBe(0)
@@ -190,11 +196,46 @@ describe('WhatsApp replies with Chats and Groups on', () => {
     const [task, group, named, asker] = [await quietTask(), freshGroup(), freshNumber(), freshNumber()]
     await agentMessages(task, group, { input: { mentions: [person(named)] } })
     await agentMessages(task, group, { input: answering(asker) })
+    await closeWindow(task)
     await post(hook, bridgeMessage(group, { sender: named }))
     expect(await queued(task)).toBe(1)
     await sql`UPDATE thread_follow SET last_sent_at = ${new Date(Date.now() - 25 * HOUR).toISOString()}
       WHERE task_id = ${task}`
+    await closeWindow(task)
     await post(hook, bridgeMessage(group, { sender: asker }))
     expect(await queued(task)).toBe(1)
+  })
+
+  it('hands the agent every group message in the 30 minutes after it wrote, whoever writes', async () => {
+    const hook = await bridge('Bridge open window', { replies: true, dms: false })
+    const [task, group, other] = [await quietTask(), freshGroup(), freshNumber()]
+    await agentMessages(task, group)
+    await post(hook, bridgeMessage(group, { sender: other }))
+    await post(hook, bridgeMessage(group, { sender: other, quotedMessageId: '3EB0EEEE', quotedIsFromMe: false }))
+    await post(hook, bridgeMessage(group, { sender: other, isFromMe: true }))
+    expect(await queued(task)).toBe(2)
+    const [follow] = await threadFollows.forTask(task)
+    const ends = await sql<{ open_until: string }[]>`SELECT open_until FROM thread_follow WHERE id = ${follow?.id ?? 0}`
+    const left = Date.parse(ends[0]?.open_until ?? '') - Date.now()
+    expect(left).toBeGreaterThan(29 * 60_000)
+    expect(left).toBeLessThanOrEqual(30 * 60_000)
+  })
+
+  it('takes the answered person quoting an unknown message hours later, then opens the window again', async () => {
+    const hook = await bridge('Bridge late answer', { replies: true, dms: false })
+    const [task, group, asker, other] = [await quietTask(), freshGroup(), freshNumber(), freshNumber()]
+    await agentMessages(task, group, { input: answering(asker) })
+    await sql`UPDATE thread_follow SET last_sent_at = ${new Date(Date.now() - 4 * HOUR).toISOString()}
+      WHERE task_id = ${task}`
+    await closeWindow(task)
+    await post(hook, bridgeMessage(group, { sender: other }))
+    expect(await queued(task)).toBe(0)
+    await post(hook, bridgeMessage(group, { sender: asker, quotedMessageId: '3A0000000000000000CD' }))
+    expect(await queued(task)).toBe(1)
+    await post(hook, bridgeMessage(group, { sender: other }))
+    expect(await queued(task)).toBe(2)
+    await closeWindow(task)
+    await post(hook, bridgeMessage(group, { sender: other }))
+    expect(await queued(task)).toBe(2)
   })
 })

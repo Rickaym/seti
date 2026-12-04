@@ -88,3 +88,6 @@ ALTER TABLE thread_reader ADD COLUMN ran_at TEXT;
 ALTER TABLE thread_reader ADD COLUMN error TEXT;
 ALTER TABLE thread_follow ADD COLUMN read_error TEXT;
 `
+
+/** Until when any message in a chat an agent wrote in reaches it (THR-10). */
+export const FOLLOW_OPEN_UNTIL = `ALTER TABLE thread_follow ADD COLUMN open_until TEXT;`

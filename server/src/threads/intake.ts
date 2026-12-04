@@ -36,13 +36,30 @@ async function replyTargets(
   if (msg.thread !== null) {
     return channel.thread_replies ? threadReplies.inThread(msg, msg.thread) : []
   }
-  const wanted = msg.direct ? channel.thread_dms : channel.thread_replies && msg.quotes !== 'other'
-  if (!wanted) {
-    return []
+  if (msg.direct) {
+    const latest = channel.thread_dms
+      ? await threadReplies.latestInChat(msg, before(at, DM_WINDOW_MS), source.ordered)
+      : undefined
+    return latest === undefined ? [] : [latest]
   }
-  const addressee = msg.direct || msg.quotes === 'own' ? null : msg.author
-  const latest = await threadReplies.latestInChat(msg, before(at, DM_WINDOW_MS), source.ordered, addressee)
-  return latest === undefined ? [] : [latest]
+  return channel.thread_replies ? groupTargets(source, msg, at) : []
+}
+
+/**
+ * The agent a group message is for: one it quotes or whose send answered its author, which opens
+ * the chat's window again; else the agent whose window is open, for any message (THR-10).
+ */
+async function groupTargets(source: ThreadSource, msg: InboundMessage, at: string): Promise<FollowedThread[]> {
+  const sentAfter = before(at, DM_WINDOW_MS)
+  const addressee = msg.quotes === 'own' ? null : msg.author
+  const answered =
+    msg.quotes === 'other' ? undefined : await threadReplies.latestInChat(msg, sentAfter, source.ordered, addressee)
+  if (answered !== undefined) {
+    await threadReplies.reopen(answered.id, at)
+    return [answered]
+  }
+  const open = await threadReplies.openInChat(msg, at)
+  return open === undefined ? [] : [open]
 }
 
 /** Follows the message is for: replies to agents, then whole chats the user added, once per agent. */

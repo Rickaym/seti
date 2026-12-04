@@ -1,5 +1,6 @@
 import type { FollowedThread, ThreadStopReason } from '@seti/shared'
 import { sql } from '../db.js'
+import { openUntil } from '../threads/expiry.js'
 import type { InboundMessage } from '../threads/sources.js'
 
 const FOLLOW = sql`id::int AS id, task_id, service, space, container AS channel, thread, since, url,
@@ -60,6 +61,19 @@ export const threadReplies = {
       AND (${addressee}::text IS NULL OR ${addressee}::text = ANY(addressees))
       ORDER BY last_sent_at DESC, id DESC LIMIT 1`
     return row
+  },
+
+  /** The follow of the agent that wrote last in a chat whose open window (THR-10) holds `at`. */
+  openInChat: async (msg: InboundMessage, at: string) => {
+    const [row] = await sql<FollowedThread[]>`SELECT ${FOLLOW} FROM thread_follow WHERE service = ${msg.service}
+      AND container = ${msg.container} AND stopped_at IS NULL AND NOT every AND open_until >= ${at}
+      ORDER BY last_sent_at DESC, id DESC LIMIT 1`
+    return row
+  },
+
+  /** Opens the follow's chat window again from `at`, as a reply that reached the agent does. */
+  reopen: async (followId: number, at: string): Promise<void> => {
+    await sql`UPDATE thread_follow SET open_until = ${openUntil(at)} WHERE id = ${followId}`
   },
 
   /** Follows of this whole chat the user added; where ids sort by time, only ones older than it. */

@@ -19,12 +19,12 @@ const bridgeMessage = (payload: unknown) =>
     ? payload
     : null
 
-/** Whose message a bridge message quotes: the user's account's, someone else's, or none. */
+/** Whose message a bridge message quotes: the user's account's, someone else's, or none known. */
 function quoteOf(msg: Record<string, unknown>): InboundMessage['quotes'] {
   if (msg.quotedIsFromMe === true) {
     return 'own'
   }
-  return msg.quotedIsFromMe === false || text(msg.quotedMessageId) !== null ? 'other' : null
+  return msg.quotedIsFromMe === false ? 'other' : null
 }
 
 /** A new message someone else wrote; null for the user's own, reactions and anything else. */
