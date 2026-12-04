@@ -176,6 +176,8 @@ export interface StorageOverview {
   rebuildable_bytes: number
   /** What dreams moved into the trash, still restorable until it is purged. */
   trash_bytes: number
+  /** What mods keep as documents, such as drawings, in Seti's database. */
+  mod_documents_bytes: number
   agents: AgentStorage[]
   orphans: Orphan[]
   /** Some sizes are still being measured; ask again shortly. */

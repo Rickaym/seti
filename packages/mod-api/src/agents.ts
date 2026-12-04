@@ -140,6 +140,8 @@ export interface ModAgents {
   DRAG_TYPE: string
   /** The agents the list shows, archived ones aside; a hook. */
   useList: () => readonly TaskListEntry[]
+  /** The agent the page shows now, alone and not as a terminal, or null. */
+  shown: () => string | null
   /** Shows the agent, as a link to it does, or the Agents section without one. */
   open: (id?: string) => void
   /** Sends the agent a message as the user, as its reply box does, with any files attached. */

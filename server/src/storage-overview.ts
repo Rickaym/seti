@@ -7,6 +7,7 @@ import { planClean } from './storage-clean.js'
 import { agentFolders, type KnownFolders } from './storage-folders.js'
 import { findOrphans, publicOrphan, workNow, type WorkCheck } from './storage-orphans.js'
 import { trashItems } from './store/dream-proposals.js'
+import { modDocuments } from './store/mod-documents.js'
 import { storageSettings } from './store/storage.js'
 import { taskLocation } from './store/task-location.js'
 import { clonesByTask } from './work-clones.js'
@@ -98,6 +99,7 @@ export async function storageOverview(): Promise<StorageOverview> {
     health: diskHealth().checked_at === null ? await checkDisks() : diskHealth(),
     total_bytes: (total?.bytes ?? 0) + trash,
     trash_bytes: trash,
+    mod_documents_bytes: await modDocuments.totalBytes(),
     total_capped: total === null || total.capped,
     rebuildable_bytes: agents.reduce((sum, agent) => sum + (agent.rebuildable_bytes ?? 0), 0),
     agents,

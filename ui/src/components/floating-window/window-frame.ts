@@ -1,4 +1,4 @@
-/** Where the pad's window sits and how large it is, in CSS pixels from the viewport's top left. */
+/** Where a floating window sits and how large it is, in CSS pixels from the viewport's top left. */
 export interface Frame {
   x: number
   y: number
@@ -20,7 +20,13 @@ export const MIN_HEIGHT = 160
 const MARGIN = 8
 /** The rail the window opens beside, so it never covers the icon that opened it. */
 const RAIL_WIDTH = 48
-const FIRST = { width: 320, height: 360 }
+/** How large a window opens the first time, unless it asks for another size. */
+export interface WindowSize {
+  width: number
+  height: number
+}
+
+const FIRST: WindowSize = { width: 320, height: 360 }
 
 const between = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high))
 
@@ -36,9 +42,9 @@ export function clampFrame(frame: Frame, view: Viewport): Frame {
   }
 }
 
-/** Where the window first opens: beside the rail, near the bottom where the Pad icon is. */
-export const firstFrame = (view: Viewport): Frame =>
-  clampFrame({ x: RAIL_WIDTH + MARGIN, y: view.height - FIRST.height - 48, ...FIRST }, view)
+/** Where the window first opens: beside the rail, near the bottom where the rail's views are. */
+export const firstFrame = (view: Viewport, size: WindowSize = FIRST): Frame =>
+  clampFrame({ x: RAIL_WIDTH + MARGIN, y: view.height - size.height - 48, ...size }, view)
 
 export const moved = (frame: Frame, dx: number, dy: number): Frame => ({ ...frame, x: frame.x + dx, y: frame.y + dy })
 

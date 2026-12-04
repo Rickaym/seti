@@ -83,3 +83,17 @@ FROM turned ORDER BY mod_id;
 export const BLOBS_ONE_STYLE = `
 DELETE FROM mod_settings WHERE mod_id = 'blobs' AND key = 'style';
 `
+
+/** Larger documents a bundled mod keeps, such as drawings, apart from its small values. */
+export const MOD_DOCUMENTS = `
+CREATE TABLE mod_document (
+  mod_id TEXT NOT NULL,
+  key TEXT NOT NULL,
+  body TEXT NOT NULL,
+  bytes INTEGER NOT NULL,
+  hash TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (mod_id, key)
+);
+`

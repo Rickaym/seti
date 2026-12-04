@@ -2,7 +2,7 @@ import type { ModDefinition } from '@seti/mod-api'
 import blobs from '@seti/mod-blobs/seti-mod.json' with { type: 'json' }
 import catppuccin from '@seti/mod-catppuccin/seti-mod.json' with { type: 'json' }
 import claudeTheme from '@seti/mod-claude-theme/seti-mod.json' with { type: 'json' }
-import draw from '@seti/mod-draw/seti-mod.json' with { type: 'json' }
+import { drawServer } from '@seti/mod-draw/server'
 import { dreamingServer } from '@seti/mod-dreaming/server'
 import { githubWebhooksServer } from '@seti/mod-github-webhooks/server'
 import { gridServer } from '@seti/mod-grid/server'
@@ -27,7 +27,7 @@ import { installedMods, pinProblem } from './installed.js'
 /** Every mod in mods/ that ships with Seti, by its server half or, with none, its manifest. */
 export const BUNDLED_MODS: readonly ModDefinition[] = [
   { manifest: blobs },
-  { manifest: draw },
+  drawServer,
   dreamingServer,
   githubWebhooksServer,
   gridServer,

@@ -2,127 +2,138 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   AGENT_DRAWING,
-  EXCALIDRAW_UNLOAD,
+  drawReady,
   drawBoxAndText,
   drawing,
-  drawingsIn,
-  drawn,
+  drawingsSurface,
   elementCount,
+  EXCALIDRAW_UNLOAD,
   openFiles,
+  ownDrawings,
   prompts,
   seedDrawingAgent,
-  withDrawMod,
+  withOwnDrawings,
 } from './support/drawings.js'
 import { expect, test } from './support/fixtures.js'
-import { filesPanel, openViewerFile } from './support/viewer-files.js'
+import { openViewerFile } from './support/viewer-files.js'
 
 test.use({ allowedConsoleErrors: [EXCALIDRAW_UNLOAD] })
 
-test('New drawing makes a file under docs, saves what is drawn, and shows it again after a reload', async ({
+test('New drawing with no agent open makes a drawing of my own, which keeps its name after a reload', async ({
   page,
   request,
 }) => {
-  const { id, dir } = await seedDrawingAgent()
-  await withDrawMod(request, async () => {
-    await page.goto(`/#agents/${id}`)
+  await withOwnDrawings(request, async () => {
+    await page.goto('/#settings')
     await page.keyboard.press('Control+k')
     await page.keyboard.type('>New drawing')
     await page.getByRole('option', { name: /^New drawing/ }).click()
+    const surface = drawingsSurface(page)
     await expect(elementCount(page)).toHaveText('0 elements')
-    const [made] = drawingsIn(dir).filter((name) => name.startsWith('drawing-'))
-    expect(made).toMatch(/^drawing-\d{4}-\d{2}-\d{2}-\d{4}\.excalidraw$/)
-    const file = path.join(dir, 'docs', made ?? '')
-    await expect(filesPanel(page).getByRole('region', { name: `File docs/${made ?? ''}` })).toBeVisible()
-
     await drawBoxAndText(page, 'Queue')
-    await expect.poll(() => drawn(file)).toEqual({ types: ['rectangle', 'text'], texts: ['Queue'] })
-    await expect(elementCount(page)).toHaveText('2 elements')
+    const [card] = await ownDrawings.list(request)
+    expect(card?.name).toBe('Drawing 1')
+    await expect.poll(async () => ownDrawings.text(request, card?.id ?? '')).toContain('"text": "Queue"')
+
+    await surface.getByRole('button', { name: 'All drawings' }).click()
+    const item = surface.getByRole('listitem', { name: 'Drawing 1' })
+    await expect(item.locator('img')).toBeVisible()
+    await expect(item).toContainText('Edited just now')
+    await item.getByRole('button', { name: 'More for Drawing 1' }).click()
+    await page.getByRole('menuitem', { name: 'Rename' }).click()
+    await item.getByRole('textbox', { name: 'Drawing name' }).fill('Payments')
+    await page.keyboard.press('Enter')
+    await expect(surface.getByRole('listitem', { name: 'Payments' })).toBeVisible()
 
     await page.reload()
-    await openFiles(page)
-    await openViewerFile(page, made ?? '')
-    await expect(drawing(page)).toBeVisible()
+    await expect(drawingsSurface(page)).toBeVisible()
+    await drawingsSurface(page).getByRole('button', { name: 'Open Payments' }).click()
     await expect(elementCount(page)).toHaveText('2 elements')
-    expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('seti.draw.')))).toEqual(
-      [],
-    )
   })
 })
 
-test("an agent's drawing opens from Files untouched, goes to the agent as a picture with its path, and follows the disk", async ({
+test('Duplicate and Delete in the list, and Undo brings a deleted drawing back', async ({ page, request }) => {
+  await withOwnDrawings(request, async () => {
+    await ownDrawings.create(request, 'Flow', AGENT_DRAWING)
+    await page.goto('/#settings')
+    await drawReady(page)
+    await page.keyboard.press('Control+Shift+D')
+    const surface = drawingsSurface(page)
+    const flow = surface.getByRole('listitem', { name: 'Flow', exact: true })
+    await flow.getByRole('button', { name: 'More for Flow', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+    await expect(surface.getByRole('listitem', { name: 'Flow copy' })).toBeVisible()
+    const del = page.getByRole('menuitem', { name: 'Delete' })
+    await expect(async () => {
+      await flow.getByRole('button', { name: 'More for Flow', exact: true }).click()
+      await expect(del).toBeVisible({ timeout: 1000 })
+    }).toPass()
+    await del.click()
+    await expect(surface.getByRole('listitem', { name: 'Flow', exact: true })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(surface.getByRole('listitem', { name: 'Flow', exact: true })).toBeVisible()
+    expect((await ownDrawings.list(request)).map((card) => card.name).toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'Flow',
+      'Flow copy',
+    ])
+  })
+})
+
+test.describe('sharing a drawing', () => {
+  // Save to agent's folder finds arch.excalidraw taken and tries the next name.
+  test.use({ allowedHttpStatuses: [409] })
+
+  test('a drawing goes to the agent on screen, or to the one I pick elsewhere, and a copy to its folder', async ({
+    page,
+    request,
+  }) => {
+    const { id, dir } = await seedDrawingAgent()
+    await withOwnDrawings(request, async () => {
+      await ownDrawings.create(request, 'Arch', AGENT_DRAWING)
+      await page.goto(`/#agents/${id}`)
+      await drawReady(page)
+      await page.keyboard.press('Control+Shift+D')
+      await drawingsSurface(page).getByRole('button', { name: 'Open Arch' }).click()
+      await expect(elementCount(page)).toHaveText('5 elements')
+      await drawing(page).getByRole('button', { name: 'Send to agent' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Send to Architecture' })
+      await dialog.getByRole('textbox', { name: 'Note' }).fill('Build this')
+      await dialog.getByRole('button', { name: 'Send' }).click()
+      await expect.poll(async () => (await prompts(page, id)).length).toBe(1)
+      const [sent] = await prompts(page, id)
+      expect(sent?.text).toContain('Build this\n\nMy drawing "Arch" is attached as a picture')
+      expect(sent?.attachments?.[0]).toMatchObject({ name: 'Arch.png', kind: 'image', shown: true })
+
+      await drawing(page).getByRole('button', { name: "Save to agent's folder" }).click()
+      await expect.poll(() => fs.existsSync(path.join(dir, 'docs', 'arch-2.excalidraw'))).toBe(true)
+
+      await page.goto('/#settings')
+      await expect(drawingsSurface(page)).toContainText('Arch')
+      await drawing(page).getByRole('button', { name: 'Send to agent' }).click()
+      const picker = page.getByRole('dialog', { name: 'Which agent?' })
+      await picker.getByRole('option', { name: new RegExp(path.basename(dir)) }).click()
+      await page.getByRole('dialog', { name: 'Send to Architecture' }).getByRole('button', { name: 'Send' }).click()
+      await expect.poll(async () => (await prompts(page, id)).length).toBe(2)
+    })
+  })
+})
+
+test('an .excalidraw file in Files is a drawing too, with Save to my drawings, and follows the theme', async ({
   page,
   request,
 }) => {
-  const { id, dir } = await seedDrawingAgent()
-  const file = path.join(dir, 'docs', 'arch.excalidraw')
-  await withDrawMod(request, async () => {
-    await page.goto(`/#agents/${id}`)
-    await openFiles(page)
-    await openViewerFile(page, 'arch.excalidraw')
-    await expect(drawing(page)).toBeVisible()
-    await expect(elementCount(page)).toHaveText('5 elements')
-    expect(fs.readFileSync(file, 'utf8')).toBe(AGENT_DRAWING)
-
-    await drawing(page).getByRole('button', { name: 'Send to agent' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Send drawing' })
-    await dialog.getByRole('textbox', { name: 'Note' }).fill('Build the API side of this')
-    await dialog.getByRole('button', { name: 'Send' }).click()
-    await expect(page.getByText('Sent the drawing')).toBeVisible()
-    await expect.poll(async () => (await prompts(page, id)).length).toBe(1)
-    const [sent] = await prompts(page, id)
-    expect(sent?.text).toContain('Build the API side of this')
-    expect(sent?.text).toContain('My drawing `docs/arch.excalidraw` is attached as a picture')
-    const picture = sent?.attachments?.[0]
-    expect(picture).toMatchObject({ name: 'arch.png', kind: 'image', mime: 'image/png', shown: true })
-    expect(
-      fs
-        .readFileSync(picture?.path ?? '')
-        .subarray(1, 4)
-        .toString(),
-    ).toBe('PNG')
-
-    fs.writeFileSync(file, '{"type":"excalidraw","version":2,"elements":[]}\n')
-    await expect(elementCount(page)).toHaveText('0 elements')
-  })
-})
-
-test('the canvas follows Seti between light and dark', async ({ page, request }) => {
   const { id } = await seedDrawingAgent()
-  await withDrawMod(request, async () => {
+  await withOwnDrawings(request, async () => {
     await page.goto(`/#agents/${id}`)
     await openFiles(page)
     await openViewerFile(page, 'arch.excalidraw')
+    await expect(elementCount(page)).toHaveText('5 elements')
+    await drawing(page).getByRole('button', { name: 'Save to my drawings' }).click()
+    await expect.poll(async () => (await ownDrawings.list(request)).map((card) => card.name)).toEqual(['arch'])
     const canvas = drawing(page).locator('.excalidraw')
-    await expect(canvas).not.toHaveClass(/theme--dark/)
     await page.emulateMedia({ colorScheme: 'dark' })
     await expect(canvas).toHaveClass(/theme--dark/)
     await page.emulateMedia({ colorScheme: 'light' })
     await expect(canvas).not.toHaveClass(/theme--dark/)
-  })
-})
-
-test('Ctrl+Shift+D makes a drawing, Full screen fills the window, and Export downloads a PNG', async ({
-  page,
-  request,
-}) => {
-  const { id, dir } = await seedDrawingAgent()
-  await withDrawMod(request, async () => {
-    await page.goto(`/#agents/${id}`)
-    await expect(page.getByRole('button', { name: 'Files', exact: true })).toBeVisible()
-    await page.keyboard.press('Control+Shift+D')
-    await expect(elementCount(page)).toHaveText('0 elements')
-    expect(drawingsIn(dir)).toHaveLength(2)
-
-    const full = drawing(page).getByRole('button', { name: 'Full screen' })
-    await full.click()
-    expect(await drawing(page).boundingBox()).toMatchObject({ x: 0, y: 0, width: 1440, height: 900 })
-    await full.click()
-    expect((await drawing(page).boundingBox())?.width).toBeLessThan(1440)
-
-    await openViewerFile(page, 'arch.excalidraw')
-    await drawing(page).getByRole('button', { name: 'Export' }).click()
-    const download = page.waitForEvent('download')
-    await page.getByRole('menuitem', { name: 'PNG' }).click()
-    expect((await download).suggestedFilename()).toBe('arch.png')
   })
 })

@@ -1,27 +1,35 @@
 {
   "id": "draw",
   "name": "Draw",
-  "version": "1.1.0",
-  "seti": "^1.35",
-  "description": "Draws diagrams in Excalidraw files beside the code, saved in the agent's folder where agents can read and write them.",
+  "version": "2.0.0",
+  "seti": "^1.36",
+  "description": "Your own drawings, kept in Seti like the pad's notes: sketch architecture beside the chat, terminal or grid, and send one to an agent when you choose.",
   "author": "Seti",
   "icon": "pen-tool",
   "categories": ["viewers", "agents"],
   "capabilities": [
     {
-      "name": "agents.context"
+      "name": "storage"
     }
   ],
   "contributes": {
     "commands": [
       {
+        "id": "open",
+        "title": "Drawings",
+        "icon": "pen-tool",
+        "description": "Opens your drawings in a window beside the chat, terminal or grid.",
+        "for": ["palette", "modPage", "terminalBar"],
+        "chord": "Ctrl+Shift+D",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      },
+      {
         "id": "new",
         "title": "New drawing",
         "icon": "pen-tool",
-        "description": "Creates an Excalidraw drawing under docs/ in an agent's working folder and opens it in Files; with no agent shown it asks which agent's folder.",
-        "for": ["palette", "modPage", "terminalBar"],
-        "chord": "Ctrl+Shift+D",
-        "eaReason": "It opens a canvas on the user's screen; an agent draws by writing an .excalidraw file."
+        "description": "Starts a new drawing of your own and opens it.",
+        "for": ["palette", "modPage"],
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
       }
     ],
     "fileViewers": [
@@ -42,18 +50,54 @@
         "file": "draw.css"
       }
     ],
-    "contextProviders": [
+    "inputHooks": [
+      {
+        "id": "surface",
+        "title": "Drawings"
+      }
+    ],
+    "views": [
       {
         "id": "drawings",
         "title": "Drawings",
-        "description": "Tells agents how drawings are stored, so they can read and write them.",
-        "text": "The user draws diagrams in Excalidraw files: name.excalidraw, Excalidraw's JSON {\"type\":\"excalidraw\",\"version\":2,\"elements\":[...],\"appState\":{},\"files\":{}}, usually under docs/ in your working folder. Seti's Files panel opens them as a canvas and saves the user's edits to the same file. To draw for the user, write such a file. Elements may be full Excalidraw elements or short skeletons the canvas completes when it opens, such as {\"type\":\"rectangle\",\"id\":\"api\",\"x\":0,\"y\":0,\"width\":160,\"height\":60,\"label\":{\"text\":\"API\"}}, {\"type\":\"arrow\",\"x\":160,\"y\":30,\"width\":120,\"height\":0,\"start\":{\"id\":\"api\"},\"end\":{\"id\":\"db\"}} and {\"type\":\"text\",\"x\":0,\"y\":-40,\"text\":\"Title\"}; shapes are rectangle, ellipse and diamond, and lines are arrow and line. When the user sends you a drawing you get a PNG of it and the file's path; read the file for exact labels."
+        "icon": "pen-tool",
+        "where": "navBottom",
+        "phone": true
       }
     ],
-    "inputHooks": [
+    "routes": [
       {
-        "id": "picker",
-        "title": "Agent picker"
+        "method": "GET",
+        "path": "/drawings"
+      },
+      {
+        "method": "POST",
+        "path": "/drawings",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      },
+      {
+        "method": "GET",
+        "path": "/drawings/:id"
+      },
+      {
+        "method": "PUT",
+        "path": "/drawings/:id",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      },
+      {
+        "method": "PATCH",
+        "path": "/drawings/:id",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      },
+      {
+        "method": "POST",
+        "path": "/drawings/:id/copy",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      },
+      {
+        "method": "DELETE",
+        "path": "/drawings/:id",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
       }
     ]
   }

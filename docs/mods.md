@@ -480,7 +480,8 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.35.0, which adds the `modPage` command place, the `CHORDS_FIRST` panel
+This Seti offers mod API 1.36.0, which adds `api.documents` (larger documents for bundled mods),
+the kit's `FloatingWindow` and `windowPlace`, `api.app.useTheme` and `api.agents.shown`; 1.35.0 added the `modPage` command place, the `CHORDS_FIRST` panel
 marker and `api.agents.useList`; 1.34.0 added file viewers that save the file they show (`saves`,
 with `place`, `hash` and `save` in the viewer's props), files in `api.agents.send`,
 `api.agents.createFile` and `api.agents.openFile`, and asset folders and on-demand libraries named
@@ -591,6 +592,12 @@ asked the mod, the caller of its route or command. Seti stores each answered que
 of the agent, which `aside.list` reads and `aside.remove` and `aside.clear` delete, and stops every
 answer being written when the mod is turned off. `transcript.refresh(task)` tells the mod's UI half
 that its transcript blocks for the agent changed (see Transcript blocks below). `env('URL')` reads the mod's own `SETI_<ID>_URL` and nothing else of the environment.
+`documents` keeps larger text, such as drawings, with the `storage` capability: up to 4 MB a
+document and 64 MB a mod, in Seti's database, so backups hold them and Settings, Storage counts
+them, and uninstalling with its data deletes them. `get`, `list(prefix)` (without the text),
+`put(key, text, baseHash)` and `delete`; a write names the hash it builds on (null when none may
+exist yet) and answers the new hash, or null when the document changed since, and a write over a
+limit throws with the size and the limit in plain words. Storage values stay for small things.
 `scanCredentials(text, standIn)` runs Seti's share secret scan: it names each credential by line
 and kind, never its value, and gives the text with each one replaced by the stand-in, such as
 `<token>`.
@@ -762,7 +769,10 @@ path goes (else it follows the prompt). `api.agents.createFile(agent, path, text
 file in the agent's working folder, or its workspace folder when the working folder is read-only,
 and answers where it landed, or null when a file is already there; `api.agents.openFile(place)`
 shows the agent with the file open in its Files, and `api.agents.useList()` is the agents the list
-shows, for a view that asks which agent. Both are the user's own file writes and opens,
+shows, for a view that asks which agent, and `api.agents.shown()` the one the page shows now.
+`api.kit.windowPlace(key, size)` and `api.kit.FloatingWindow` give a view the pad's kind of window
+over the page, which the user drags and resizes and each device keeps by `key`; `mods/draw/` opens
+its drawings in one. `api.app.useTheme()` is Seti's theme as a viewer gets it. Both are the user's own file writes and opens,
 audited as Files' are. `api.stream` reads one of the mod's `stream` routes. `mods/side-chat/` is the example. `registerSettingsPage` replaces the page Seti
 draws from the mod's settings. `api.request` calls the mod's own routes, `api.poll` polls one
 while a view reads it, `api.useSettings` and `api.saveSettings` read and save its settings on the

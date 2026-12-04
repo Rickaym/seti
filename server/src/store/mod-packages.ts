@@ -168,7 +168,14 @@ export async function removeInstall(modId: string, deleteData: boolean): Promise
     }
     await tx`DELETE FROM mod_ask WHERE mod_id = ${modId} AND decision IS NULL`
     if (deleteData) {
-      for (const table of ['mod_data', 'mod_settings', 'mod_notification', 'mod_state', 'mod_ask'] as const) {
+      for (const table of [
+        'mod_data',
+        'mod_document',
+        'mod_settings',
+        'mod_notification',
+        'mod_state',
+        'mod_ask',
+      ] as const) {
         await tx`DELETE FROM ${tx(table)} WHERE mod_id = ${modId}`
       }
     }
@@ -178,7 +185,8 @@ export async function removeInstall(modId: string, deleteData: boolean): Promise
 /** What a mod left in Seti that outlives an uninstall unless the user deletes it. */
 export async function modFootprint(modId: string): Promise<{ bytes: number; settings: number }> {
   const [row] = await sql<{ bytes: number; settings: number }[]>`SELECT
-      (SELECT COALESCE(SUM(bytes), 0)::int FROM mod_data WHERE mod_id = ${modId}) AS bytes,
+      (SELECT COALESCE(SUM(bytes), 0)::int FROM mod_data WHERE mod_id = ${modId})
+        + (SELECT COALESCE(SUM(bytes), 0)::int FROM mod_document WHERE mod_id = ${modId}) AS bytes,
       (SELECT COUNT(*)::int FROM mod_settings WHERE mod_id = ${modId}) AS settings`
   return row ?? { bytes: 0, settings: 0 }
 }

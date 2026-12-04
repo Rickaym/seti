@@ -56,7 +56,7 @@ import { KNOWLEDGE } from './schema-knowledge.js'
 import { MEMORY_CAPS } from './schema-memory.js'
 import { MODEL_ENDPOINTS } from './schema-model-endpoints.js'
 import { MODS_RUNTIME } from './schema-mods-runtime.js'
-import { BLOBS_ONE_STYLE, MODS, PREVIEWS_MOD, REQUIRED_MODS, USER_THEME } from './schema-mods.js'
+import { BLOBS_ONE_STYLE, MOD_DOCUMENTS, MODS, PREVIEWS_MOD, REQUIRED_MODS, USER_THEME } from './schema-mods.js'
 import { NODE_CURSORS, NODE_PROMPTS } from './schema-node.js'
 import { NOTIFY_SCOPE, NOTIFICATIONS, PUSH_DELIVERY } from './schema-notifications.js'
 import { POLICY_SHADOW } from './schema-policy.js'
@@ -337,4 +337,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 176, name: 'task_workers_switch', sql: TASK_WORKERS, run: workersSwitch },
   { version: 177, name: 'push_delivery', sql: PUSH_DELIVERY },
   { version: 178, name: 'dream_memory_measures', sql: DREAM_MEMORY_MEASURES },
+  { version: 179, name: 'mod_documents', sql: MOD_DOCUMENTS },
 ]
