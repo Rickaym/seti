@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { autoQueueBlocker, isRunning, mirrorSession, sessionState } from './session-mirror.js'
+import { autoQueueBlocker, isRunning, mirrorClosed, mirrorSession, sessionState } from './session-mirror.js'
 
 const state = (over: Partial<Parameters<typeof mirrorSession>[1]> = {}) => ({
   type: 'session.changed' as const,
@@ -19,6 +19,15 @@ describe('session mirror', () => {
     mirrorSession('m1', state({ open: false, running: false, accepting: false }))
     expect(isRunning('m1')).toBe(false)
     expect(sessionState('m1')).toEqual({ open: false, background: 0 })
+  })
+
+  it('reads a close the node confirmed as closed before the report of it arrives', () => {
+    mirrorSession('m4', state({ running: false }))
+    mirrorClosed('m4')
+    expect(sessionState('m4').open).toBe(false)
+    mirrorSession('m4', state({ open: false, running: false, accepting: false }))
+    mirrorSession('m4', state({ running: false }))
+    expect(sessionState('m4').open).toBe(true)
   })
 
   it('knows nothing of an agent without a session', () => {

@@ -1,100 +1,130 @@
-import { defineMod, type ModFileViewProps, type ModViewProps, type ModWindowPlace, type UiModApi } from '@seti/mod-api'
-import { PenTool } from 'lucide-react'
-import { lazy, useSyncExternalStore } from 'react'
-import { DrawingsSurface } from './DrawingsSurface.js'
-import { DrawingsClient } from './drawings-client.js'
-import { newDrawing } from './new-drawing.js'
+import { defineMod, type ModFileViewProps, type UiModApi } from '@seti/mod-api'
+import { FolderInput, PenTool } from 'lucide-react'
+import { AgentPicker } from './AgentPicker.js'
+import { RecoveredDialog } from './RecoveredDialog.js'
+import { newDrawingPath } from './names.js'
 import { ownFontsOnly } from './own-fonts.js'
+import { PickerState } from './picker-state.js'
+import { RecoveredState } from './recovered-state.js'
+import { emptyDrawing } from './scene.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
-/** How large the drawings window first opens, beside the rail. */
-const WINDOW_SIZE = { width: 760, height: 560 }
+/** How many names New drawing tries in the same minute before it gives up. */
+const ATTEMPTS = 20
 
 /** Excalidraw fetches its fonts from here; the fonts asset folder sits under it. */
 const fontBase = (api: UiModApi) => api.assetUrl('fonts').replace(/fonts\/$/, '')
 
-/** Excalidraw and its styles, loaded once, the first time a drawing opens. */
-async function loadLibrary(api: UiModApi) {
+async function loadViewer(api: UiModApi) {
   Object.assign(window, { EXCALIDRAW_ASSET_PATH: fontBase(api) })
-  const [lib] = await Promise.all([
+  const [view, lib] = await Promise.all([
+    import('./DrawingView.js'),
     import('@excalidraw/excalidraw'),
     // eslint-disable-next-line import-x/no-unresolved -- the package exports its CSS for Vite's conditions only
     import('@excalidraw/excalidraw/index.css'),
   ])
-  return lib
-}
-
-async function fileViewer(api: UiModApi, client: DrawingsClient) {
-  const [{ FileDrawing }, lib] = await Promise.all([import('./FileDrawing.js'), loadLibrary(api)])
+  const { DrawingViewer } = view
   return function Drawing(file: ModFileViewProps) {
-    return <FileDrawing api={api} lib={lib} client={client} file={file} />
+    return <DrawingViewer api={api} lib={lib} file={file} />
   }
 }
 
-async function ownCanvas(api: UiModApi, client: DrawingsClient) {
-  const [{ OwnDrawing }, lib] = await Promise.all([import('./OwnDrawing.js'), loadLibrary(api)])
-  return function Canvas({ id }: { id: string }) {
-    return <OwnDrawing api={api} lib={lib} client={client} id={id} />
+/** Creates a drawing under docs/ in the agent's working folder and opens it in the agent's Files. */
+async function newDrawing(api: UiModApi, agent: string): Promise<void> {
+  const at = new Date()
+  for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+    const place = await api.agents.createFile(agent, newDrawingPath(at, attempt), emptyDrawing())
+    if (place !== null) {
+      api.agents.openFile(place)
+      return
+    }
   }
+  throw new Error('Every drawing name for this minute is taken')
 }
 
-/** The rail's Drawings icon, or the menu drawer's Drawings row: each opens the drawings. */
-const drawingsView = (api: UiModApi, place: ModWindowPlace) =>
-  function Drawings({ layout }: ModViewProps) {
-    const open = useSyncExternalStore(place.subscribe, place.isOpen)
-    const { Button, Hint, cn } = api.kit
-    const toggle = () => {
-      place.setOpen(!open)
-    }
-    if (layout === 'rail') {
-      return (
-        <Hint text="Drawings">
-          <Button
-            variant="ghost"
-            aria-label="Drawings"
-            aria-pressed={open}
-            className={cn(
-              'size-9 p-0',
-              open ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'text-foreground/70',
-            )}
-            onClick={toggle}
-          >
-            <PenTool className="size-[18px]" />
-          </Button>
-        </Hint>
-      )
-    }
-    return (
-      <Button variant="ghost" className="w-full justify-start" onClick={toggle}>
-        <PenTool />
-        Drawings
-      </Button>
-    )
-  }
+/**
+ * Offers the drawings the 2.0.0 drawings list kept, while any is left: in the palette, on the
+ * mod's page, and once in a toast when Seti opens.
+ */
+function registerRecovered(api: UiModApi, picker: PickerState): void {
+  const recovered = new RecoveredState(api)
+  const register = () =>
+    api.registerCommand({
+      id: 'recover',
+      icon: FolderInput,
+      when: () => recovered.list().length > 0,
+      run: () => {
+        recovered.setOpen(true)
+      },
+    })
+  let command = register()
+  const stop = recovered.subscribe(() => {
+    command()
+    command = register()
+  })
+  api.onDispose(() => {
+    stop()
+    command()
+  })
+  api.registerInputHook({
+    id: 'recovered',
+    overlay: function Recovered() {
+      return <RecoveredDialog api={api} state={recovered} picker={picker} />
+    },
+  })
+  recovered.refresh().then(
+    () => {
+      const count = recovered.list().length
+      if (count > 0) {
+        const what =
+          count === 1
+            ? '1 drawing from the drawings list waits'
+            : `${String(count)} drawings from the drawings list wait`
+        api.kit.toast(`${what} to be saved as a file`, {
+          action: {
+            label: 'Recovered',
+            onClick: () => {
+              recovered.setOpen(true)
+            },
+          },
+        })
+      }
+    },
+    () => undefined,
+  )
+}
 
-/** The user's own drawings, kept in Seti like the pad's notes, in a window beside the work. */
+/** Excalidraw drawings as files in agents' folders, drawn in Files beside the chat. */
 export const drawUi = defineMod({
   manifest,
   ui: (api) => {
     api.onDispose(ownFontsOnly())
-    const client = new DrawingsClient(api)
-    const place = api.kit.windowPlace('seti.draw.window', WINDOW_SIZE)
-    const Canvas = lazy(async () => ({ default: await ownCanvas(api, client) }))
-    api.registerFileViewer({ id: 'drawing', load: async () => fileViewer(api, client) })
-    api.registerView({ id: 'drawings', view: drawingsView(api, place) })
+    api.registerFileViewer({ id: 'drawing', load: async () => loadViewer(api) })
+    const picker = new PickerState()
+    const make = async (agent: string) => {
+      try {
+        await newDrawing(api, agent)
+      } catch (e) {
+        api.kit.fail('Could not create the drawing', api.kit.errorText(e))
+      }
+    }
     api.registerCommand({
-      id: 'open',
+      id: 'new',
       icon: PenTool,
-      run: () => {
-        place.setOpen(!place.isOpen())
+      run: async (_args, { agent }) => {
+        if (agent === null) {
+          picker.ask('New drawing', (picked) => void make(picked))
+          return
+        }
+        await make(agent)
       },
     })
-    api.registerCommand({ id: 'new', icon: PenTool, run: async () => newDrawing({ api, client, place }) })
     api.registerInputHook({
-      id: 'surface',
-      overlay: function Surface() {
-        return <DrawingsSurface api={api} client={client} place={place} Canvas={Canvas} />
+      id: 'picker',
+      overlay: function DrawingPicker() {
+        return <AgentPicker api={api} state={picker} />
       },
     })
+    registerRecovered(api, picker)
   },
 })

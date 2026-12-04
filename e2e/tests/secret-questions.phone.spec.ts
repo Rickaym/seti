@@ -4,7 +4,7 @@ import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions, openRequestsFromMenu, sentLine, expectNoSentToast } from './support/questions.js'
 import { expectKeptOut, fixtureValue, SECRET_NAME, secretAgent } from './support/secret-questions.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV })
+test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'secret-questions.phone' })
 
 test('on a phone the user enters a secret on the Requests page and the agent gets its path', async ({
   page,

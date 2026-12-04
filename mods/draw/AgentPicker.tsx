@@ -1,28 +1,28 @@
 import type { UiModApi } from '@seti/mod-api'
+import { useSyncExternalStore } from 'react'
+import type { PickerState } from './picker-state.js'
 
 interface PickerProps {
   api: UiModApi
-  title: string
-  prompt: string
-  onPick: (agent: { id: string; title: string }) => void
-  onClose: () => void
+  state: PickerState
 }
 
-/** Asks which agent, newest activity first; only when no agent is on screen. */
-export function AgentPicker({ api, title, prompt, onPick, onClose }: PickerProps) {
+/** Asks which agent's folder a drawing goes in, newest activity first. */
+export function AgentPicker({ api, state }: PickerProps) {
+  const asked = useSyncExternalStore(state.subscribe, state.current)
   const agents = api.agents.useList().toSorted((a, b) => b.updated_at.localeCompare(a.updated_at))
   const { Dialog, Command } = api.kit
   return (
     <Dialog
-      open
+      open={asked !== null}
       onOpenChange={(next) => {
         if (!next) {
-          onClose()
+          state.close()
         }
       }}
-      title={title}
+      title={asked?.title ?? ''}
     >
-      <p className="text-sm text-muted-foreground">{prompt}</p>
+      <p className="text-sm text-muted-foreground">A drawing goes under docs/ in an agent's folder. Which agent?</p>
       <Command.Root label="Agents" loop className="rounded-md border border-border">
         <Command.Input placeholder="Find an agent" aria-label="Find an agent" />
         <Command.List className="max-h-72">
@@ -32,7 +32,7 @@ export function AgentPicker({ api, title, prompt, onPick, onClose }: PickerProps
               key={task.id}
               value={`${task.title} ${task.id}`}
               onSelect={() => {
-                onPick({ id: task.id, title: task.title })
+                state.pick(task.id)
               }}
             >
               <span className="min-w-0 flex-1 truncate">{task.title}</span>

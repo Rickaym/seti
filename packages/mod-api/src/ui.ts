@@ -466,8 +466,6 @@ export interface ModApp {
   holdFocus: () => void
   /** Runs `run` each interval, paused offline or while the page is hidden; returns the stop. */
   every: (run: () => void, intervalMs: number) => () => void
-  /** Seti's theme as a viewer gets it; a hook. */
-  useTheme: () => ModViewTheme
 }
 
 /** Keys a mod binds, and how this device names a chord written as in the manifest. */

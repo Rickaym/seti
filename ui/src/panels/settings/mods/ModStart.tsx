@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { Hint } from '@/components/Hint'
 import { chordLabel } from '@/components/shortcuts/chords'
 import { Button } from '@/components/ui/button'
-import { runModCommand, uiCommands } from '@/mods/commands'
+import { commandContext, runModCommand, uiCommands } from '@/mods/commands'
 import { parseModChord } from '@/mods/mod-chords'
 
 const shortcutOf = (command: ModCommand) =>
@@ -16,14 +16,17 @@ const shortcutOf = (command: ModCommand) =>
  */
 export function ModStart({ mod, compact = false }: { mod: ModInfo; compact?: boolean }) {
   const ui = useSyncExternalStore(uiCommands.subscribe, uiCommands.list)
-  const commands = (mod.manifest?.contributes.commands ?? []).filter((command) => command.for.includes('modPage'))
+  const entryOf = (command: ModCommand) => ui.find((entry) => entry.key === modScoped(mod.id, command.id))
+  const commands = (mod.manifest?.contributes.commands ?? []).filter(
+    (command) => command.for.includes('modPage') && entryOf(command)?.when?.(commandContext(null)) !== false,
+  )
   if (!mod.running || commands.length === 0) {
     return null
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
       {commands.map((command) => {
-        const Icon = ui.find((entry) => entry.key === modScoped(mod.id, command.id))?.icon ?? Puzzle
+        const Icon = entryOf(command)?.icon ?? Puzzle
         const keys = shortcutOf(command)
         const run = () => void runModCommand(mod, command, {}, { agent: null })
         return compact ? (

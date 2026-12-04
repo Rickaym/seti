@@ -1,11 +1,10 @@
 import type { ModDocumentMeta, ModDocuments, ModRequest, ModRouteHandler, ServerModApi } from '@seti/mod-api'
 import { describe, expect, it } from 'vitest'
-import { drawingsOf } from './drawings.js'
-import { emptyDrawing } from './scene.js'
+import { recoveredOf } from './drawings.js'
 import { drawServer } from './server.js'
 
-/** The mod's documents in memory, with the store's version check and a small size limit. */
-function memoryDocuments(limit = 1_000_000): ModDocuments {
+/** The mod's documents in memory, with the store's version check. */
+function memoryDocuments(): ModDocuments {
   const docs = new Map<string, ModDocumentMeta & { text: string }>()
   let clock = 0
   return {
@@ -22,9 +21,6 @@ function memoryDocuments(limit = 1_000_000): ModDocuments {
       if (base !== undefined && (current?.hash ?? null) !== base) {
         return Promise.resolve(null)
       }
-      if (text.length > limit) {
-        return Promise.reject(new Error('It is too large'))
-      }
       clock += 1
       const at = new Date(Date.UTC(2026, 11, 4, 0, 0, clock)).toISOString()
       const hash = `h${String(clock)}`
@@ -38,49 +34,26 @@ function memoryDocuments(limit = 1_000_000): ModDocuments {
   }
 }
 
-describe("the user's drawings", () => {
-  it('makes numbered drawings, newest first, and opens one empty', async () => {
-    const drawings = drawingsOf(memoryDocuments())
-    const first = await drawings.create()
-    const second = await drawings.create()
-    expect([first.name, second.name]).toEqual(['Drawing 1', 'Drawing 2'])
-    expect((await drawings.list()).map((card) => card.name)).toEqual(['Drawing 2', 'Drawing 1'])
-    expect(await drawings.open(first.id)).toMatchObject({ name: 'Drawing 1', text: emptyDrawing() })
-  })
-
-  it('saves over the version it opened, and not over a newer one', async () => {
-    const drawings = drawingsOf(memoryDocuments())
-    const { id } = await drawings.create({ name: 'Flow' })
-    const opened = await drawings.open(id)
-    const saved = await drawings.save(id, '{"elements":[1]}', opened?.hash ?? null, 'data:image/png;base64,AAAA')
-    expect(saved.hash).not.toBeNull()
-    expect((await drawings.save(id, '{"elements":[2]}', opened?.hash ?? null)).hash).toBeNull()
-    expect((await drawings.list())[0]?.preview).toBe('data:image/png;base64,AAAA')
-  })
-
-  it('renames, duplicates and deletes, and refuses an empty name', async () => {
-    const drawings = drawingsOf(memoryDocuments())
-    const { id } = await drawings.create({ name: 'Flow', text: '{"elements":[]}' })
-    expect(await drawings.rename(id, '  Payments \n flow ')).toBe(true)
-    expect(await drawings.rename(id, '   ')).toBe(false)
-    const copy = await drawings.copy(id)
-    expect(copy?.name).toBe('Payments flow copy')
-    expect((await drawings.open(copy?.id ?? ''))?.text).toBe('{"elements":[]}')
-    await drawings.remove(id)
-    expect(await drawings.open(id)).toBeNull()
-    expect((await drawings.list()).map((card) => card.name)).toEqual(['Payments flow copy'])
-  })
-
-  it('says why a drawing over the limit is not saved, and keeps the last saved one', async () => {
-    const drawings = drawingsOf(memoryDocuments(400))
-    const { id } = await drawings.create({ name: 'Big' })
-    const opened = await drawings.open(id)
-    await expect(drawings.save(id, 'x'.repeat(401), opened?.hash ?? null)).rejects.toThrow('It is too large')
-    expect((await drawings.open(id))?.text).toBe(emptyDrawing())
+describe('drawings the 2.0.0 list kept', () => {
+  it('lists each with its name, newest first, gives its text and forgets it once saved', async () => {
+    const docs = memoryDocuments()
+    await docs.put('scene/a', '{"elements":["a"]}')
+    await docs.put('card/a', JSON.stringify({ name: 'Payments', preview: null }))
+    await docs.put('scene/b', '{"elements":["b"]}')
+    await docs.put('card/b', 'not json')
+    const recovered = recoveredOf(docs)
+    expect((await recovered.list()).map(({ id, name }) => ({ id, name }))).toEqual([
+      { id: 'b', name: 'Drawing' },
+      { id: 'a', name: 'Payments' },
+    ])
+    expect(await recovered.text('a')).toBe('{"elements":["a"]}')
+    await recovered.remove('a')
+    expect(await recovered.text('a')).toBeNull()
+    expect((await recovered.list()).map((drawing) => drawing.id)).toEqual(['b'])
   })
 })
 
-describe('who reaches the drawings', () => {
+describe('who reaches the recovered drawings', () => {
   const routes = new Map<string, ModRouteHandler>()
   drawServer.server({
     documents: memoryDocuments(),
@@ -98,7 +71,7 @@ describe('who reaches the drawings', () => {
   }
 
   it('answers the user, and refuses the EA and agents every route', async () => {
-    expect(await call('GET /drawings', { source: 'user', agent: null })).toEqual({ body: [] })
+    expect(await call('GET /recovered', { source: 'user', agent: null })).toEqual({ body: [] })
     for (const key of routes.keys()) {
       for (const caller of [
         { source: 'ea', agent: null },

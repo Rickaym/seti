@@ -5,13 +5,16 @@ import { tasks } from './db.js'
 import { refuseAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { removeNestedDir, type NestedIn } from './owned-dirs.js'
-import { findCandidates, judgeCandidates } from './rebuildable.js'
+import { judgeCandidates } from './rebuildable.js'
 import { isRunning, sessionState } from './runner.js'
 import { cachedSize, forgetSizes, freshSize, measuring } from './size-cache.js'
 import { agentFolders } from './storage-folders.js'
+import { storageWorker } from './storage-worker.js'
 
 /** How many removals one audit event lists by path; the count and bytes cover the rest. */
 const AUDIT_FOLDERS_MAX = 50
+/** How long looking for rebuildable folders in one agent folder may run in the storage worker. */
+const FIND_TIMEOUT_MS = 5 * 60_000
 
 /** Why Clean must leave the agent alone now: it runs a turn or background work; else null. */
 export function cleanRefusal(task: Task): string | null {
@@ -43,7 +46,10 @@ export async function planClean(task: Task): Promise<Planned> {
     if (folder.owned === null) {
       continue
     }
-    const { candidates, capped } = findCandidates(folder.owned)
+    const job = { kind: 'candidates', inside: folder.owned } as const
+    const { candidates, capped } = await storageWorker.run(`candidates ${folder.path}`, job, {
+      timeoutMs: FIND_TIMEOUT_MS,
+    })
     const judged = await judgeCandidates(folder.owned.base, candidates)
     plan.kept.push(...judged.kept)
     if (capped) {

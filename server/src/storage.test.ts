@@ -89,6 +89,18 @@ async function seededAgent(title: string): Promise<{ task: Task; scratch: string
   return { task, scratch }
 }
 
+/** Reads Storage until a read finds nothing left to look into: the roots, then each orphan. */
+async function settledOverview(): Promise<StorageOverview> {
+  for (let read = 0; read < 4; read += 1) {
+    const overview = await data<StorageOverview>(await request('GET', '/storage'))
+    await settled()
+    if (!overview.measuring) {
+      return overview
+    }
+  }
+  return data<StorageOverview>(await request('GET', '/storage'))
+}
+
 describe('Clean', () => {
   it('plans only rebuildable folders, removes them on confirm and audits each', async () => {
     const { task, scratch } = await seededAgent('Clean me')
@@ -196,9 +208,7 @@ describe('orphans', () => {
     const { scratch: owned } = await seededAgent('Owner')
     aged(owned)
 
-    await data(await request('GET', '/storage'))
-    await settled()
-    const overview = await data<StorageOverview>(await request('GET', '/storage'))
+    const overview = await settledOverview()
 
     const byPath = new Map(overview.orphans.map((orphan) => [orphan.path, orphan]))
     expect(byPath.get(gone)).toMatchObject({ kind: 'folder', kept: null, where: SCRATCH_ROOT })

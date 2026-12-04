@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import path from 'node:path'
 import type { Orphan, RemovalResult, Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
@@ -7,8 +6,11 @@ import { refuseDelegates } from './ea-guard.js'
 import { owned, owners, type Owners } from './folder-owners.js'
 import { folderUnsavedWork } from './git-state.js'
 import { forgetWorktree } from './git.js'
+import { githubMergedPr } from './merged-prs.js'
 import { busyReason, OWNED_ROOTS, removalRefusal, removeOwnedDir, type OwnedRoot } from './owned-dirs.js'
 import { bySize, cachedSize, forgetSizes, freshSize } from './size-cache.js'
+import type { ScanEntry } from './storage-worker-protocol.js'
+import { storageWorker } from './storage-worker.js'
 import { folderClaims } from './store/folder-claims.js'
 import { taskLocation, type WorktreeRecord } from './store/task-location.js'
 import { ownedClones } from './work-clones.js'
@@ -23,38 +25,6 @@ const AUDIT_PATHS_MAX = 50
 
 const bytesText = (bytes: number) => `${String(bytes)} bytes`
 
-/** Entries directly in a folder that its last change looks at; the folder's own time covers more. */
-const CHANGE_ENTRIES_MAX = 10_000
-
-function openOrNull(dir: string): fs.Dir | null {
-  try {
-    return fs.opendirSync(dir)
-  } catch {
-    return null
-  }
-}
-
-/** When the folder or anything directly in it last changed, reading at most a few entries. */
-function lastChange(dir: string): number {
-  let newest = fs.lstatSync(dir).mtimeMs
-  const handle = openOrNull(dir)
-  if (handle === null) {
-    return newest
-  }
-  try {
-    let read = 0
-    let entry = handle.readSync()
-    while (entry !== null && read < CHANGE_ENTRIES_MAX) {
-      newest = Math.max(newest, fs.lstatSync(path.join(dir, entry.name), { throwIfNoEntry: false })?.mtimeMs ?? 0)
-      read += 1
-      entry = handle.readSync()
-    }
-  } finally {
-    handle.closeSync()
-  }
-  return newest
-}
-
 export interface FoundOrphan extends Orphan {
   root: OwnedRoot | null
   record: WorktreeRecord | null
@@ -63,8 +33,32 @@ export interface FoundOrphan extends Orphan {
 /** Why a folder holds work removing it would lose, or is in use now; null when neither. */
 export type WorkCheck = (dir: string) => Promise<string | null>
 
+/** How long a look into Seti's roots or into one folder may run in the storage worker. */
+const LOOK_TIMEOUT_MS = 5 * 60_000
+
 /** A process working in the folder, or work git has not saved in a repository in it. */
-export const workNow: WorkCheck = async (dir) => (await busyReason(dir)) ?? (await folderUnsavedWork(dir))
+export const workNow: WorkCheck = async (dir) => {
+  const busy = await busyReason(dir)
+  if (busy !== null) {
+    return busy
+  }
+  const repos = await storageWorker.run(`repos ${dir}`, { kind: 'repos', dir }, { timeoutMs: LOOK_TIMEOUT_MS })
+  return folderUnsavedWork(dir, githubMergedPr, repos)
+}
+
+/** When each root last gained or lost a folder; a new value means a new look is due. */
+export async function rootsSignature(): Promise<string> {
+  const stamps = await Promise.all(
+    ORPHAN_ROOTS.map(async (root) => (await fs.promises.stat(OWNED_ROOTS[root]).catch(() => null))?.mtimeMs ?? 0),
+  )
+  return stamps.join(',')
+}
+
+/** Every folder directly in Seti's roots that orphans are looked for in, read in the worker. */
+export async function scanRoots(): Promise<ScanEntry[]> {
+  const roots = ORPHAN_ROOTS.map((root) => OWNED_ROOTS[root]).filter((dir) => fs.existsSync(dir))
+  return storageWorker.run('orphan scan', { kind: 'scan', roots }, { timeoutMs: LOOK_TIMEOUT_MS })
+}
 
 /** Why removing orphans leaves a folder: its path, a recent change, a process or unsaved work. */
 async function keptBecause(dir: string, root: OwnedRoot, changedAgo: number, work: WorkCheck) {
@@ -78,28 +72,23 @@ async function keptBecause(dir: string, root: OwnedRoot, changedAgo: number, wor
   return work(dir)
 }
 
-async function orphanFolders(who: Owners, at: number, work: WorkCheck): Promise<FoundOrphan[]> {
+async function orphanFolders(scanned: readonly ScanEntry[], who: Owners, at: number, work: WorkCheck) {
   const found: FoundOrphan[] = []
-  for (const root of ORPHAN_ROOTS) {
-    const rootDir = OWNED_ROOTS[root]
-    const entries = fs.existsSync(rootDir) ? fs.readdirSync(rootDir, { withFileTypes: true }) : []
-    for (const entry of entries) {
-      const dir = path.join(rootDir, entry.name)
-      if (!entry.isDirectory() || entry.name.startsWith('.') || owned(dir, who)) {
-        continue
-      }
-      const changed = lastChange(dir)
-      found.push({
-        path: dir,
-        kind: 'folder',
-        where: rootDir,
-        size: cachedSize(dir),
-        modified_at: new Date(changed).toISOString(),
-        kept: await keptBecause(dir, root, at - changed, work),
-        root,
-        record: null,
-      })
+  for (const { root: rootDir, dir, changed_ms: changed } of scanned) {
+    const root = ORPHAN_ROOTS.find((name) => OWNED_ROOTS[name] === rootDir)
+    if (root === undefined || owned(dir, who)) {
+      continue
     }
+    found.push({
+      path: dir,
+      kind: 'folder',
+      where: rootDir,
+      size: cachedSize(dir),
+      modified_at: new Date(changed).toISOString(),
+      kept: await keptBecause(dir, root, at - changed, work),
+      root,
+      record: null,
+    })
   }
   return found
 }
@@ -120,13 +109,21 @@ async function staleRecords(): Promise<FoundOrphan[]> {
     }))
 }
 
+/** What a listing read in the background: the roots' folders and the claimed clones. */
+export interface OrphanLooks {
+  scanned: readonly ScanEntry[]
+  clones: readonly string[]
+}
+
 /**
  * Folders no agent owns in Seti's roots, and worktree records whose folder is gone. `work` says
- * why a folder must stay; a listing passes a cached check, a removal the check made now.
+ * why a folder must stay; a listing passes a cached check and cached looks, a removal neither.
  */
-export async function findOrphans(work: WorkCheck = workNow, at = Date.now()): Promise<FoundOrphan[]> {
-  const clones = [...(await ownedClones()).keys()]
-  const found = [...(await orphanFolders(await owners(clones), at, work)), ...(await staleRecords())]
+export async function findOrphans(work: WorkCheck = workNow, looks?: OrphanLooks): Promise<FoundOrphan[]> {
+  const at = Date.now()
+  const clones = looks?.clones ?? [...(await ownedClones()).keys()]
+  const scanned = looks?.scanned ?? (await scanRoots())
+  const found = [...(await orphanFolders(scanned, await owners(clones), at, work)), ...(await staleRecords())]
   return found.sort((a, b) => {
     const order = bySize(a.size, b.size)
     return order !== 0 ? order : a.path.localeCompare(b.path)

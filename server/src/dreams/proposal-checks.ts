@@ -1,10 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
+import { rebuildableKind } from '../folder-scans.js'
 import { folderUnsavedWork } from '../git-state.js'
 import { agentGitWithin } from '../git.js'
 import { scratchDirOf, usedDirs, within } from '../owned-dirs.js'
-import { rebuildableKind } from '../rebuildable.js'
 import { SETI_FILES, workspaceDir } from '../workspace/dir.js'
 import { look, type Unused, type UnusedRoot } from './idle.js'
 

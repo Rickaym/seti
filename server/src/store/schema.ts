@@ -52,6 +52,7 @@ import {
 } from './schema-ea.js'
 import { MESSAGE_EVENTS } from './schema-events.js'
 import { FOLDER_SETTINGS_WATCH } from './schema-folder-settings.js'
+import { FOLDER_SIZES } from './schema-folder-sizes.js'
 import { INITIAL } from './schema-initial.js'
 import { KNOWLEDGE } from './schema-knowledge.js'
 import { MEMORY_CAPS } from './schema-memory.js'
@@ -341,5 +342,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 178, name: 'dream_memory_measures', sql: DREAM_MEMORY_MEASURES },
   { version: 179, name: 'mod_documents', sql: MOD_DOCUMENTS },
   { version: 180, name: 'away', sql: AWAY },
-  { version: 181, name: 'follow_open_until', sql: FOLLOW_OPEN_UNTIL },
+  { version: 181, name: 'folder_sizes', sql: FOLDER_SIZES },
+  { version: 182, name: 'follow_open_until', sql: FOLLOW_OPEN_UNTIL },
 ]

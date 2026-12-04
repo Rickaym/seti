@@ -1,6 +1,6 @@
 import fs from 'node:fs'
-import path from 'node:path'
-import { REBUILDABLE_DIRS, type GitBadge } from '@seti/shared'
+import type { GitBadge } from '@seti/shared'
+import { reposWithin } from './folder-scans.js'
 import { gitDirs, isRepoRoot } from './git-dirs.js'
 import { agentGitWithin } from './git.js'
 import { githubMergedPr, githubSlug, type MergedPrCheck } from './merged-prs.js'
@@ -54,59 +54,6 @@ export async function gitBadge(dir: string, at = Date.now()): Promise<GitBadge |
   }
   badges.set(dir, { at, badge })
   return badge
-}
-
-const REPO_DEPTH = 3
-const REPO_DIRS_MAX = 5000
-const SKIPPED = new Set<string>(['.git', ...REBUILDABLE_DIRS])
-
-/** The folders directly in `dir` a repository search enters, or null past `room` of them. */
-function subfolders(dir: string, room: number): string[] | null {
-  let handle: fs.Dir
-  try {
-    handle = fs.opendirSync(dir)
-  } catch {
-    return []
-  }
-  const found: string[] = []
-  try {
-    for (let entry = handle.readSync(); entry !== null; entry = handle.readSync()) {
-      if (entry.isDirectory() && !SKIPPED.has(entry.name)) {
-        found.push(path.join(dir, entry.name))
-      }
-      if (found.length > room) {
-        return null
-      }
-    }
-  } catch {
-    return found
-  } finally {
-    handle.closeSync()
-  }
-  return found
-}
-
-/** The repositories at or a few levels below `dir`; null when it held too many folders to look. */
-export function reposWithin(dir: string): string[] | null {
-  const found: string[] = []
-  const queue = [{ dir, depth: 0 }]
-  let listed = 1
-  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-    if (isRepoRoot(next.dir)) {
-      found.push(next.dir)
-    }
-    if (next.depth >= REPO_DEPTH) {
-      continue
-    }
-    const inside = subfolders(next.dir, REPO_DIRS_MAX - listed)
-    if (inside === null) {
-      return null
-    }
-    listed += inside.length
-    const depth = next.depth + 1
-    queue.push(...inside.map((sub) => ({ dir: sub, depth })))
-  }
-  return found
 }
 
 const gitIn = async (repo: string, ...args: string[]) => agentGitWithin(SAFETY_TIMEOUT_MS, repo, ...args)
@@ -189,9 +136,15 @@ export async function unsavedWork(repo: string, merged: MergedPrCheck = githubMe
   }
 }
 
-/** Why a folder holds work removal would lose, in any repository a few levels down; else null. */
-export async function folderUnsavedWork(dir: string, merged: MergedPrCheck = githubMergedPr): Promise<string | null> {
-  const repos = reposWithin(dir)
+/**
+ * Why a folder holds work removal would lose, in any repository a few levels down; else null.
+ * `repos` is that search when the storage worker made it already.
+ */
+export async function folderUnsavedWork(
+  dir: string,
+  merged: MergedPrCheck = githubMergedPr,
+  repos: readonly string[] | null = reposWithin(dir),
+): Promise<string | null> {
   if (repos === null) {
     return 'it holds too many folders to check for unpushed work'
   }

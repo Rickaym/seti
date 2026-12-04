@@ -160,8 +160,12 @@ with another top-level folder.
   folder, which Seti made, and checkouts it was given, which it did not. `server/src/dir-size.ts`
   walks a folder without following symlinks, counts each hard-linked file once, stops at
   `SIZE_CAPS` and marks such a size `capped`; one walk also sizes every folder directly inside.
-  `server/src/size-cache.ts` runs walks and plans one at a time in a background queue, keeps sizes
-  for 10 minutes and serves the old value while a new one is measured (RES-19).
+  `server/src/size-cache.ts` keeps sizes for 10 minutes or longer, saves them in `folder_sizes`
+  so a restart does not walk again, and serves the old value while a new one is measured (RES-19).
+  Every walk and every look into folders (`server/src/folder-scans.ts`) runs in the storage worker,
+  a child process with its own heap cap at the lowest priority (`server/src/storage-worker.ts`,
+  `server/src/storage-child.ts`, RES-27); plans and work checks wait their turn in
+  `server/src/background-memo.ts`.
 - **Tree.** `GET /api/tasks/:id/files/tree` (`server/src/task-files-tree.ts`) lists one folder
   through the same checks as `files/list`, with each folder's cached size, a rebuildable mark and
   a git badge from `git status --porcelain=v2 --branch` (`server/src/git-state.ts`, cached for 30

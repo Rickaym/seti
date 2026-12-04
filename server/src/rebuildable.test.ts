@@ -3,8 +3,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { folderUnsavedWork, reposWithin, unsavedWork } from './git-state.js'
-import { findCandidates, judgeCandidates, rebuildableKind } from './rebuildable.js'
+import { findCandidates, rebuildableKind, reposWithin } from './folder-scans.js'
+import { folderUnsavedWork, unsavedWork } from './git-state.js'
+import { judgeCandidates } from './rebuildable.js'
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'rebuildable-'))
 

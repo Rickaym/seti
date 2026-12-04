@@ -1,0 +1,171 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { REBUILDABLE_DIRS, REBUILDABLE_IF_IGNORED } from '@seti/shared'
+import { isRepoRoot } from './git-dirs.js'
+import type { NestedIn } from './owned-dirs.js'
+
+/** Entries directly in a folder that its last change looks at; the folder's own time covers more. */
+const CHANGE_ENTRIES_MAX = 10_000
+
+function openOrNull(dir: string): fs.Dir | null {
+  try {
+    return fs.opendirSync(dir)
+  } catch {
+    return null
+  }
+}
+
+/** When the folder or anything directly in it last changed, reading at most a few entries. */
+export function lastChange(dir: string): number {
+  let newest = fs.lstatSync(dir, { throwIfNoEntry: false })?.mtimeMs ?? 0
+  const handle = openOrNull(dir)
+  if (handle === null) {
+    return newest
+  }
+  try {
+    let read = 0
+    let entry = handle.readSync()
+    while (entry !== null && read < CHANGE_ENTRIES_MAX) {
+      newest = Math.max(newest, fs.lstatSync(path.join(dir, entry.name), { throwIfNoEntry: false })?.mtimeMs ?? 0)
+      read += 1
+      entry = handle.readSync()
+    }
+  } finally {
+    handle.closeSync()
+  }
+  return newest
+}
+
+/** A folder's birth time in whole milliseconds; null where the filesystem does not keep one. */
+export function bornMs(dir: string): number | null {
+  const stat = fs.lstatSync(dir, { throwIfNoEntry: false })
+  if (stat?.isDirectory() !== true) {
+    return null
+  }
+  const born = Math.floor(stat.birthtimeMs)
+  return born > 0 ? born : null
+}
+
+const REPO_DEPTH = 3
+const REPO_DIRS_MAX = 5000
+const SKIPPED = new Set<string>(['.git', ...REBUILDABLE_DIRS])
+
+/** The folders directly in `dir` a repository search enters, or null past `room` of them. */
+function subfolders(dir: string, room: number): string[] | null {
+  const handle = openOrNull(dir)
+  if (handle === null) {
+    return []
+  }
+  const found: string[] = []
+  try {
+    for (let entry = handle.readSync(); entry !== null; entry = handle.readSync()) {
+      if (entry.isDirectory() && !SKIPPED.has(entry.name)) {
+        found.push(path.join(dir, entry.name))
+      }
+      if (found.length > room) {
+        return null
+      }
+    }
+  } catch {
+    return found
+  } finally {
+    handle.closeSync()
+  }
+  return found
+}
+
+/** The repositories at or a few levels below `dir`; null when it held too many folders to look. */
+export function reposWithin(dir: string): string[] | null {
+  const found: string[] = []
+  const queue = [{ dir, depth: 0 }]
+  let listed = 1
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    if (isRepoRoot(next.dir)) {
+      found.push(next.dir)
+    }
+    if (next.depth >= REPO_DEPTH) {
+      continue
+    }
+    const inside = subfolders(next.dir, REPO_DIRS_MAX - listed)
+    if (inside === null) {
+      return null
+    }
+    listed += inside.length
+    const depth = next.depth + 1
+    queue.push(...inside.map((sub) => ({ dir: sub, depth })))
+  }
+  return found
+}
+
+const ALWAYS = new Set<string>(REBUILDABLE_DIRS)
+const IF_IGNORED = new Set<string>(REBUILDABLE_IF_IGNORED)
+const VIRTUALENVS = new Set(['.venv', 'venv'])
+const FIND_DEPTH = 6
+const FIND_DIRS_MAX = 20_000
+
+/** Rebuildable by its name, rebuildable only where git ignores it, or neither. */
+export type RebuildableKind = 'always' | 'ignored'
+
+/** What a folder's name, and for a virtualenv its marker file, make it. */
+export function rebuildableKind(dir: string): RebuildableKind | null {
+  const name = path.basename(dir)
+  if (VIRTUALENVS.has(name)) {
+    return fs.existsSync(path.join(dir, 'pyvenv.cfg')) ? 'always' : null
+  }
+  if (ALWAYS.has(name)) {
+    return 'always'
+  }
+  return IF_IGNORED.has(name) ? 'ignored' : null
+}
+
+export interface Candidate {
+  dir: string
+  kind: RebuildableKind
+}
+
+/** What a sandbox folder keeps besides its home and /tmp: sockets, ssh files and run state. */
+const SANDBOX_OWN = new Set(['run', 'ssh', 'ssh-agent', 'tmp'])
+
+function readEntries(dir: string): fs.Dirent[] {
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return []
+  }
+}
+
+/** A sandbox's /tmp, which Clean empties whole when it holds anything. */
+function sandboxTmp(inside: NestedIn): Candidate[] {
+  const tmp = path.join(inside.base, 'tmp')
+  return inside.root === 'sandbox' && readEntries(tmp).length > 0 ? [{ dir: tmp, kind: 'always' }] : []
+}
+
+/**
+ * The rebuildable folders in an agent folder, a few levels down, never past a symlink, a `.git`
+ * folder or another rebuildable folder. `capped` when the folder held too many to look through.
+ */
+export function findCandidates(inside: NestedIn): { candidates: Candidate[]; capped: boolean } {
+  const candidates = sandboxTmp(inside)
+  const queue = [{ dir: inside.base, depth: 0 }]
+  let visited = 0
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    visited += 1
+    if (visited > FIND_DIRS_MAX) {
+      return { candidates, capped: true }
+    }
+    const sandboxTop = inside.root === 'sandbox' && next.depth === 0
+    for (const entry of readEntries(next.dir)) {
+      if (!entry.isDirectory() || entry.name === '.git' || (sandboxTop && SANDBOX_OWN.has(entry.name))) {
+        continue
+      }
+      const dir = path.join(next.dir, entry.name)
+      const kind = rebuildableKind(dir)
+      if (kind !== null) {
+        candidates.push({ dir, kind })
+      } else if (next.depth + 1 < FIND_DEPTH) {
+        queue.push({ dir, depth: next.depth + 1 })
+      }
+    }
+  }
+  return { candidates, capped: false }
+}

@@ -2186,12 +2186,16 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   runs to the end within `size_walk_full`, resting after each slice as long as the slice took, and a
   size then stands for `size_ttl` or 30 times its walk's length, whichever is longer. A walk on a
   request's path stops at `size_walk`. A size from a walk that has not ended is a floor and MUST be
-  shown as "at least", never as a total; each size carries when its walk ended.
+  shown as "at least", never as a total; each size carries when its walk ended. However often a
+  folder is read, it has at most one walk waiting or running, and a walk that failed is not tried
+  again within `size_retry`. Sizes are kept across restarts, so a restart walks only the folders
+  whose size has run out.
 - RES-20: An agent's size counts every folder of it: its sandbox, including the sandbox's own `/tmp`,
   its scratch folder, clones it made (RES-24), worktrees the control room made, its workspace, its
   archive and the folders it was given.
 - RES-21: The control room reads the free space of the disks holding its data, the work root and
-  PostgreSQL's data every `disk_check`, keeps a week of readings, and states a daily loss and the
+  PostgreSQL's data every `disk_check`, and again when Storage is read and the last reading is
+  older than `disk_fresh`. It keeps a week of readings, and states a daily loss and the
   days until full only when free space falls steadily since the last clean. A disk is `warning`
   under 10% free or when that trend fills it within 3 days, and `failure` under 5% free. The status
   bar's health shows the worst level, and the EA's storage read states the same lines.
@@ -2219,9 +2223,17 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   keeps the folder.
 - RES-26: A size walk, and every other look into a folder that storage makes, MUST hold memory
   bounded by the tree's depth and small fixed batches, never by how many entries one folder holds.
-  A walk stops where it is and keeps a floor (RES-19) when the server's heap passes 75% of its
-  limit. When the heap passes 60% of its limit, the server logs one line naming the background
-  jobs running, and does so again only after the heap fell under 50%.
+  A walk stops where it is and keeps a floor (RES-19) when the heap it runs in passes 75% of its
+  limit. When the server's heap passes 60% of its limit, the server logs one line naming the
+  background jobs running, and does so again only after the heap fell under 50%.
+- RES-27: Size walks, the looks into the control-room roots for orphans and into claimed folders'
+  birth times, the repository search of the unsaved-work check (RES-25) and the search for
+  rebuildable folders MUST run in a worker process apart from the server, with its own heap cap of
+  `storage_worker_heap`, at the lowest CPU priority, one job at a time. A job a crash or the cap
+  stopped fails alone and is logged with its name; jobs it had not started go to a fresh worker,
+  and the server keeps running. Reading Storage MUST only read what was measured: each look it
+  needs is scheduled in the background at most once per its interval. The Storage page asks every
+  `storage_poll`, and every 4 s while something is measured.
 
 ### 15.1 A separate node
 
@@ -2545,16 +2557,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   are, and a file changed since is never overwritten without the user's choice. A bundled mod with
   `storage` MAY keep documents of up to 4 MB each and 64 MB in all in the control room's database;
   a write names the version it builds on, and one past a limit is refused with the size and the
-  limit. The Draw mod (off by default) keeps the user's own drawings that way, like the pad's notes:
-  a list with names, pictures and edit times, opened in a floating window (the whole screen on a
-  phone) from Ctrl+Shift+D (Cmd+Shift+D on Apple) with focus anywhere, the palette, the rail or the
-  mod's row and page. Its routes answer the user alone: the EA and agents never read or change the
-  drawings, and agents' instructions do not mention them. The user shares one only by Send to agent
-  (a PNG in that agent's chat, the agent on screen or one picked then) or Save to agent's folder (a
-  copy as a `.excalidraw` file). The canvas fetches nothing from outside the control room: fonts
-  ship with the build, and collaboration, link sharing, the library browser, AI tools and web
-  embeds are off. Keys typed in the canvas reach the control room's own chords and palette key
-  first. `.excalidraw` files in Files open on the same canvas and save back to the file.
+  limit. The Draw mod (off by default) shows `.excalidraw` files as an Excalidraw canvas that saves
+  itself and keeps unsaved work in the browser until a save lands; when the file changes on disk it
+  shows the new version on a clean canvas and otherwise offers Reload or Keep. New drawing is
+  offered wherever the palette opens, as a button on the mod's row and page and in a terminal's
+  bar, and on Ctrl+Shift+D (Cmd+Shift+D on Apple) with focus anywhere, a text field, a terminal or
+  the canvas included; it makes the file under `docs/` in the shown agent's working folder and asks
+  which agent when none is shown. Keys typed in the canvas reach the control room's own chords and
+  palette key first. Its canvas fetches nothing from outside the control room: fonts ship with the
+  build, and collaboration, link sharing, the library browser, AI tools and web embeds are off. Send
+  gives the drawing's agent a PNG of it as an image attachment with the file's path; while the mod
+  is on, agents' instructions say that drawings are Excalidraw JSON in `.excalidraw` files. Drawings
+  an earlier version kept in the mod's documents stay there until the user saves each one as a file
+  in the agent's folder the user picks; the EA and agents cannot read them.
 
 ## 18. Public surfaces
 
@@ -2772,7 +2787,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-26                                                                       |
+| Storage       | RES-16 to RES-27                                                                       |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.
@@ -2849,7 +2864,7 @@ others.
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                                                                                                                                                       |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.                                                                                                                                            |
 | Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `disk_check` 10 min.                                                                                                                                                                                                                                                                                                                                                      |
+| Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s.                                                                                                                                                                                                                                                          |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Update delay 24 h. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
