@@ -115,9 +115,12 @@ test('Ctrl+Shift+D makes a drawing with nothing focused, in the chat box and in 
   await withDrawMod(request, async () => {
     await page.goto('/#settings')
     await expect(page.getByRole('main')).toBeVisible()
-    await page.keyboard.press('Control+Shift+D')
     const picker = page.getByRole('dialog', { name: 'New drawing' })
-    await expect(picker).toBeVisible()
+    // The chord binds once the mod's UI half has loaded, which a slow machine takes a while for.
+    await expect(async () => {
+      await page.keyboard.press('Control+Shift+D')
+      await expect(picker).toBeVisible({ timeout: 1000 })
+    }).toPass()
     await page.keyboard.press('Escape')
 
     await page.goto(`/#agents/${id}`)

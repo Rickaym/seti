@@ -109,8 +109,11 @@ test('Ctrl+Shift+D makes a drawing, Full screen fills the window, and Export dow
   await withDrawMod(request, async () => {
     await page.goto(`/#agents/${id}`)
     await expect(page.getByRole('button', { name: 'Files', exact: true })).toBeVisible()
-    await page.keyboard.press('Control+Shift+D')
-    await expect(elementCount(page)).toHaveText('0 elements')
+    // The chord binds once the mod's UI half has loaded; a press before that does nothing.
+    await expect(async () => {
+      await page.keyboard.press('Control+Shift+D')
+      await expect(elementCount(page)).toHaveText('0 elements', { timeout: 5000 })
+    }).toPass()
     expect(drawingsIn(dir)).toHaveLength(2)
 
     const full = drawing(page).getByRole('button', { name: 'Full screen' })
