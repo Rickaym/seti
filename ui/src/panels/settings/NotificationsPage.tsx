@@ -11,6 +11,7 @@ import { setWorkspaceOnly } from '@/lib/notify-scope'
 import { playSound, setSoundOn, soundOn } from '@/lib/notify-sound'
 import { pushBlocker, type PushBlocker } from '@/lib/push'
 import { toast } from '@/lib/toast'
+import { AwayCard } from './AwayCard'
 import { InstallHint } from './InstallHint'
 import { PushDevicesCard } from './PushDevicesCard'
 import { TiersCard } from './TiersCard'
@@ -157,6 +158,7 @@ export function NotificationsPage() {
           <SoundRow />
           <WorkspaceOnlyRow />
         </SettingsCard>
+        <AwayCard />
         <TiersCard settings={settings} />
         {status !== undefined && <PushDevicesCard status={status} />}
       </div>
