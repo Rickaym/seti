@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mcpElicitation, type ElicitAnswer, type McpElicitationAsk, type NodeAnswer } from '@seti/shared'
 import { audit } from './audit.js'
+import { answerIfAway, askKey } from './away-answers.js'
 import { takeUserAllowed } from './call-allowed.js'
 import { elicitForm, questionsOf, contentOf, type ElicitForm } from './elicitation-form.js'
 import { askServerQuestions } from './questions.js'
@@ -72,6 +73,16 @@ async function askUser(
     summary: `The ${ask.server} MCP server asked the user a question during a call`,
     detail: { server: ask.server, call_id: callId, form: form.kind, questions: questions.length },
   })
+  const what = `A question of the ${ask.server} MCP server`
+  const key = askKey(
+    'mcp_question',
+    ask.server,
+    questions.map((question) => question.prompt),
+  )
+  const shelved = await answerIfAway(taskId, { outcome: 'shelved', key, what })
+  if (shelved !== null) {
+    return { action: 'decline', note: shelved }
+  }
   const minutes = (await timeoutSettings.get()).request_timeout_minutes
   const bounded = [signal, AbortSignal.timeout(minutes * 60_000)]
   const group = await askServerQuestions(taskId, { server: ask.server, callId }, questions, bounded)

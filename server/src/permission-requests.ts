@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { CanUseTool, PermissionMode, PermissionResult, PermissionUpdate } from '@anthropic-ai/claude-agent-sdk'
 import type { PermissionCaution, PermissionRequest, PermissionRequestKind } from '@seti/shared'
 import { askRuleHolds } from './ask-rule-held.js'
+import { answerIfAway, askKey } from './away-answers.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { takeAllowedCall } from './call-allowed.js'
 import { tasks } from './db.js'
@@ -196,6 +197,10 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
   if (known?.state === 'pending') {
     return waitAgain(known, ask, signals)
   }
+  const away = await awayDenial(taskId, ask, hash)
+  if (away !== null) {
+    return away
+  }
   const id = asked !== null && known === undefined ? asked : randomUUID()
   inputs.set(id, ask.input)
   const answer = answerOf(id, signals)
@@ -230,6 +235,14 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
     inputs.delete(id)
     waiting.delete(id)
   }
+}
+
+/** Away denies a call that would wait for the user before any request shows; it never allows. */
+async function awayDenial(taskId: string, ask: Ask, hash: string): Promise<Answer | null> {
+  const summary = await summarize(ask.tool, ask.input)
+  const what = summary === '' ? ask.tool : `${ask.tool}: ${summary}`
+  const text = await answerIfAway(taskId, { outcome: 'denied', key: `permission:${hash}`, what })
+  return text === null ? null : { result: { behavior: 'deny', message: text } }
 }
 
 /** The call in plain words, and its caution: a code-host write without them asks for care too. */
@@ -269,6 +282,16 @@ function cautionOf(held: string | null, blockedPath: string | undefined): { caut
   return blockedPath === undefined ? {} : { caution: 'folder' }
 }
 
+/** Asks the user to sign in to the server, or shelves the sign-in while they are away. */
+async function signInNeeded(taskId: string, server: string): Promise<string> {
+  const what = `Sign in to the ${server} MCP server`
+  const shelved = await answerIfAway(taskId, { outcome: 'shelved', key: askKey('sign_in', server), what })
+  if (shelved === null) {
+    await setStall(taskId, 'mcp', `${what} in Seti`)
+  }
+  return shelved === null ? signInMessage(server) : `${signInMessage(server)} ${shelved}`
+}
+
 /** Decides each tool call Claude Code would ask about: the user answers a request or a question. */
 export const canUseToolFor =
   (taskId: string, session: AbortSignal) =>
@@ -278,8 +301,7 @@ export const canUseToolFor =
     }
     const server = signInServer(tool)
     if (server !== null) {
-      await setStall(taskId, 'mcp', `Sign in to the ${server} MCP server in Seti`)
-      return { result: { behavior: 'deny', message: signInMessage(server) } }
+      return { result: { behavior: 'deny', message: await signInNeeded(taskId, server) } }
     }
     if (options.blockedPath === undefined && takeAllowedCall(taskId, options.toolUseID, input)) {
       return { result: { behavior: 'allow', updatedInput: input } }

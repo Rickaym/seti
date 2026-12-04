@@ -57,7 +57,8 @@ export async function inputPreface(taskId: string, turn: PrefacedTurn = { held: 
   const events = pending.filter((input) => input.source === 'channel')
   const replies = pending.filter((input) => input.source === 'thread')
   const agents = pending.filter((input) => input.source === 'agent')
-  const answers = pending.filter((input) => input.source === 'seti')
+  const answers = pending.filter((input) => input.source === 'seti' && input.kind !== 'back')
+  const back = pending.filter((input) => input.source === 'seti' && input.kind === 'back')
   const sections = [
     ...(prs.length === 0 ? [] : [INTRO, ...prs.map(describeInput)]),
     ...(team.length === 0 ? [] : [TEAM_INTRO, ...team.map(describeInput)]),
@@ -66,6 +67,7 @@ export async function inputPreface(taskId: string, turn: PrefacedTurn = { held: 
     ...(replies.length === 0 ? [] : [THREAD_INTRO, ...replies.map(describeInput)]),
     ...(agents.length === 0 ? [] : [AGENT_INTRO, ...agents.map(describeInput)]),
     ...(answers.length === 0 ? [] : [SETI_INTRO, ...answers.map(describeInput)]),
+    ...back.map(describeInput),
   ]
   return { text: sections.join('\n\n'), count: pending.length }
 }

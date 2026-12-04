@@ -8,6 +8,7 @@ import { createApp } from './app.js'
 import { startAutoArchive } from './archive.js'
 import { rearmAskingReminders } from './asking-reminder.js'
 import { audit } from './audit.js'
+import { resumeAway } from './away.js'
 import { inBackground } from './background.js'
 import { startBackups } from './backup-schedule.js'
 import { resumeBypass } from './bypass.js'
@@ -302,6 +303,7 @@ serve(listen, (info) => {
   void wakeWaiting(interrupted.resume.map((each) => each.taskId))
   inBackground('resume', async () => resumeInterrupted(interrupted.resume))
   inBackground('permission timeouts', resumePermissionTimeouts)
+  inBackground('away', resumeAway)
   void audit.record({
     actor: 'system',
     kind: 'system.started',

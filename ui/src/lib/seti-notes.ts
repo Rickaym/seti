@@ -11,6 +11,7 @@ export const isFailureNote = (note: SetiPayload) =>
   note.setting === undefined &&
   note.resumed !== true &&
   note.timed_out === undefined &&
+  note.away === undefined &&
   note.refused_host === undefined &&
   note.edited === undefined &&
   note.error !== RESENT_NOTE

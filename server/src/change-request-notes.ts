@@ -9,7 +9,7 @@ import { auditTool } from './shared-tools.js'
 import { refreshBlocked } from './task-blocked.js'
 import { noteAfterTools } from './tools-pending.js'
 
-type Outcome = SetiInput['kind']
+type Outcome = Exclude<SetiInput['kind'], 'back'>
 
 /** How an allowed connection reached the agent: whether a key is set and its sandbox has it now. */
 interface KeyState {

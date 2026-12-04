@@ -16,6 +16,7 @@ import {
 import { effectiveAccess, setTaskAccess } from './agent-access.js'
 import { refuseArchived } from './archive-guard.js'
 import { audit } from './audit.js'
+import { answerIfAway } from './away-answers.js'
 import { sandboxed } from './aws-access.js'
 import { inBackground } from './background.js'
 import { closeRequest } from './change-request-notes.js'
@@ -40,7 +41,10 @@ const HOURLY_MAX = 10
 const EXPIRY_SWEEP_MS = 60_000
 
 /** What filing a request came to: a new request, the same one still waiting, or nothing to ask. */
-export type Filed = { outcome: 'filed' | 'waiting'; request: ChangeRequest } | { outcome: 'already'; text: string }
+export type Filed =
+  | { outcome: 'filed'; request: ChangeRequest; away: string | null }
+  | { outcome: 'waiting'; request: ChangeRequest }
+  | { outcome: 'already'; text: string }
 
 const SANDBOX_ONLY =
   'You run unsandboxed, so you reach hosts directly and need no allowlist entry; ask for a key with ask_secret.'
@@ -117,8 +121,11 @@ async function toAsk(task: Task, change: RequestedChange): Promise<{ already: st
   return already === null ? { change } : { already }
 }
 
-/** Files the agent's request for the user to allow or deny, once per pending change. */
-export async function fileChangeRequest(task: Task, input: FileChangeRequest): Promise<Filed> {
+/**
+ * Files the agent's request for the user to allow or deny, once per pending change; Away shelves
+ * it unless the user files it to allow at once (`shelve` false).
+ */
+export async function fileChangeRequest(task: Task, input: FileChangeRequest, shelve = true): Promise<Filed> {
   refuseArchived(task)
   const asked = await toAsk(task, await storedChange(task, input.change))
   if ('already' in asked) {
@@ -142,8 +149,10 @@ export async function fileChangeRequest(task: Task, input: FileChangeRequest): P
     throw new HttpError(409, 'The same request is already waiting for the user.')
   }
   await auditFiled(task, request)
+  const what = describeChange(request.change, request.existing)
+  const away = shelve ? await answerIfAway(task.id, { outcome: 'shelved', key: `change:${request.id}`, what }) : null
   await refreshBlocked(task.id)
-  return { outcome: 'filed', request }
+  return { outcome: 'filed', request, away }
 }
 
 /** Records the request; a proposed tool by its name and hash, never its code. */
@@ -247,7 +256,7 @@ export async function allowRefusedHost(task: Task, input: AllowRefusedHostInput)
     throw new HttpError(404, `The sandbox of this agent has not refused ${input.host}`)
   }
   const asked = fileChangeInput.parse({ change: { kind: 'allow_host', host: input.host }, reason: REFUSED_REASON })
-  const filed = await fileChangeRequest(task, asked)
+  const filed = await fileChangeRequest(task, asked, false)
   if (filed.outcome === 'already') {
     throw new HttpError(409, filed.text.replace(/^You can/, 'The agent can'))
   }
