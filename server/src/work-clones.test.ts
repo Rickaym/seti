@@ -8,6 +8,7 @@ import { freeArchivedClones } from './archive-clones.js'
 import { SCRATCH_ROOT } from './config.js'
 import { now, sql, tasks } from './db.js'
 import { tidyWorkspace } from './dreams/tidy.js'
+import { settled } from './size-cache.js'
 import { planClean } from './storage-clean.js'
 import { findOrphans } from './storage-orphans.js'
 import { storageOverview } from './storage-overview.js'
@@ -107,6 +108,8 @@ describe('folders agents make in the work root', () => {
     const procs = reader({ 1: { cwd: clone }, 2: { cwd: unsaved } })
     await noteWorkFolders([{ taskId: owner.id, pids: [1, 2] }], { reader: procs })
 
+    await storageOverview()
+    await settled()
     const listed = (await storageOverview()).agents.find((entry) => entry.task_id === owner.id)
     expect(
       listed?.folders

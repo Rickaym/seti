@@ -1,17 +1,10 @@
-import fs from 'node:fs'
 import path from 'node:path'
 import { SCRATCH_ROOT } from './config.js'
+import { storageWorker } from './storage-worker.js'
 import { folderClaims } from './store/folder-claims.js'
 
-/** A folder's birth time in whole milliseconds; null where the filesystem does not keep one. */
-export function bornMs(dir: string): number | null {
-  const stat = fs.lstatSync(dir, { throwIfNoEntry: false })
-  if (stat?.isDirectory() !== true) {
-    return null
-  }
-  const born = Math.floor(stat.birthtimeMs)
-  return born > 0 ? born : null
-}
+/** How long reading the claimed folders' birth times may run in the storage worker. */
+const BORN_TIMEOUT_MS = 60_000
 
 /**
  * The folders of the work root that one agent owns by its claim, each mapped to that agent. A
@@ -19,12 +12,16 @@ export function bornMs(dir: string): number | null {
  * agents claimed belongs to neither.
  */
 export async function ownedClones(): Promise<Map<string, string>> {
+  const claims = (await folderClaims.all()).filter((claim) => path.dirname(claim.dir) === SCRATCH_ROOT)
+  const dirs = claims.map((claim) => claim.dir)
+  const born =
+    dirs.length === 0 ? [] : await storageWorker.run('claims', { kind: 'born', dirs }, { timeoutMs: BORN_TIMEOUT_MS })
   const claimants = new Map<string, string[]>()
-  for (const claim of await folderClaims.all()) {
-    if (path.dirname(claim.dir) === SCRATCH_ROOT && bornMs(claim.dir) === claim.born_ms) {
+  claims.forEach((claim, i) => {
+    if (born[i] === claim.born_ms) {
       claimants.set(claim.dir, [...(claimants.get(claim.dir) ?? []), claim.task_id])
     }
-  }
+  })
   const owned = new Map<string, string>()
   for (const [dir, ids] of claimants) {
     const [only] = ids

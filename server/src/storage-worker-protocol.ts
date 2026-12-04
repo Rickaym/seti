@@ -1,0 +1,50 @@
+import type { FolderSize } from '@seti/shared'
+import type { Candidate } from './folder-scans.js'
+import type { NestedIn } from './owned-dirs.js'
+
+/** What the storage worker can be asked to look into; every job only reads the disk. */
+export type StorageJob =
+  | {
+      kind: 'size'
+      dir: string
+      caps: { entries: number; ms: number }
+      /** Entries between rests for a background walk; null walks without resting. */
+      sliceEntries: number | null
+    }
+  | { kind: 'scan'; roots: readonly string[] }
+  | { kind: 'born'; dirs: readonly string[] }
+  | { kind: 'repos'; dir: string }
+  | { kind: 'candidates'; inside: NestedIn }
+
+export type StorageJobKind = StorageJob['kind']
+
+/** A walk as it crosses the process boundary: maps become entry lists. */
+export interface WalkedWire {
+  size: FolderSize
+  children: [string, FolderSize][]
+  /** How long the walk worked, rests left out. */
+  took_ms: number
+}
+
+/** A folder directly in one of the scanned roots, and when it or anything directly in it changed. */
+export interface ScanEntry {
+  root: string
+  dir: string
+  changed_ms: number
+}
+
+export interface StorageJobResults {
+  size: WalkedWire
+  scan: ScanEntry[]
+  born: (number | null)[]
+  repos: string[] | null
+  candidates: { candidates: Candidate[]; capped: boolean }
+}
+
+export type ToWorker = { type: 'run'; id: number; job: StorageJob } | { type: 'cancel'; id: number }
+
+export type FromWorker =
+  | { type: 'start'; id: number }
+  | { type: 'slice'; id: number; walked: WalkedWire }
+  | { type: 'done'; id: number; result: unknown }
+  | { type: 'failed'; id: number; error: string }
