@@ -2,8 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
-/** Names a new text file in the open folder. */
-export function NewFileForm({ onCreate, onCancel }: { onCreate: (name: string) => void; onCancel: () => void }) {
+/** The name with the extension added when the user left it out. */
+const withExtension = (name: string, extension: string | null) =>
+  extension === null || name.toLowerCase().endsWith(`.${extension}`) ? name : `${name}.${extension}`
+
+/** Names a new file in the open folder: text, or one with the extension a viewer takes. */
+export function NewFileForm({
+  extension = null,
+  onCreate,
+  onCancel,
+}: {
+  extension?: string | null
+  onCreate: (name: string) => void
+  onCancel: () => void
+}) {
   const [name, setName] = useState('')
   const field = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -17,14 +29,14 @@ export function NewFileForm({ onCreate, onCancel }: { onCreate: (name: string) =
       onSubmit={(event) => {
         event.preventDefault()
         if (valid) {
-          onCreate(clean)
+          onCreate(withExtension(clean, extension))
         }
       }}
     >
       <Input
         ref={field}
         aria-label="New file name"
-        placeholder="notes.md"
+        placeholder={extension === null ? 'notes.md' : `name.${extension}`}
         value={name}
         onChange={(e) => {
           setName(e.target.value)

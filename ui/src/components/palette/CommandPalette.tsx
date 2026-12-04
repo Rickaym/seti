@@ -14,6 +14,7 @@ import {
   CommandItem,
 } from '@/components/ui/command'
 import { useTasks } from '@/hooks/useTasks'
+import { inChordsFirst } from '@/lib/panels'
 import { navigate, type Route } from '@/lib/route'
 import { PaletteRow } from './PaletteRow'
 import {
@@ -196,6 +197,9 @@ function usePaletteShortcut(): void {
     const onKeyDown = (e: KeyboardEvent) => {
       if (isPaletteShortcut(e)) {
         e.preventDefault()
+        if (inChordsFirst(e.target)) {
+          e.stopPropagation()
+        }
         if (!e.repeat) {
           togglePalette()
         }

@@ -10,6 +10,7 @@ import { navigate } from '@/lib/route'
 import { SettingsBody } from '../layout'
 import { ModsBack, ModIdentity } from './ModIdentity'
 import { ModBadges, ModToggle } from './ModRow'
+import { ModStart } from './ModStart'
 import { ModTabs } from './ModTabs'
 import { UninstallDialog } from './UninstallDialog'
 import { PendingUpdate } from './UpdatePanel'
@@ -176,6 +177,7 @@ export function ModDetailPage({ id, tab }: { id: string; tab: string | null }) {
     >
       <div className="max-w-5xl space-y-4">
         <p className="max-w-[72ch] text-sm">{mod.description}</p>
+        <ModStart mod={mod} />
         {notes.map((note) => (
           <p key={note} className={note === mod.problem ? 'text-destructive' : 'text-muted-foreground'}>
             {note}

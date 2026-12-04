@@ -1,5 +1,5 @@
 import { FILES_TREE_ROOT, type FileListing, type FileRoot, type FileSort, type RecentFiles } from '@seti/shared'
-import { ArrowDownAZ, Eye, FileCog, FilePlus, RefreshCw, Search, X } from 'lucide-react'
+import { ArrowDownAZ, Eye, FileCog, RefreshCw, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
@@ -16,6 +16,7 @@ import { BrowseBody, RECENT, type Listing } from '@/panels/files/BrowseBody'
 import type { ListedEntry } from '@/panels/files/FileList'
 import { SearchBar, SearchResults } from '@/panels/files/FileSearch'
 import { FileViewer, type OpenFile } from '@/panels/files/FileViewer'
+import { NewFileButton, type NewFileKind } from '@/panels/files/NewFileButton'
 import { NewFileForm } from '@/panels/files/NewFileForm'
 import { filesPath, parentOf, type FileTarget } from '@/panels/files/files-api'
 import { storedShowSetiFiles, storeShowSetiFiles } from '@/panels/files/seti-files'
@@ -124,7 +125,7 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
   const [sort, setSort] = useState<FileSort>('recent')
   const [dotfiles, setDotfiles] = useState(false)
   const [setiFiles, setSetiFiles] = useState(storedShowSetiFiles)
-  const [naming, setNaming] = useState(false)
+  const [naming, setNaming] = useState<NewFileKind | null>(null)
   const [refreshes, setRefreshes] = useState(0)
   const listing = useListing({ taskId, place, sort, dotfiles, setiFiles, showing: open === null })
   const search = useFileSearch(taskId, { dotfiles, setiFiles })
@@ -177,7 +178,7 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
     if (!(await mayLeave())) {
       return
     }
-    setNaming(false)
+    setNaming(null)
     setResultsShown(false)
     setPlace(next)
     setOpen(file)
@@ -285,20 +286,7 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
           iconOnly
           hint={setiFiles ? 'Showing files Seti writes, such as members.md' : 'Show files Seti writes, such as task.md'}
         />
-        {open === null && place.root !== RECENT && writableRoot(place.root) && (
-          <Hint text="New text file in this folder">
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label="New file"
-              onClick={() => {
-                setNaming(true)
-              }}
-            >
-              <FilePlus />
-            </Button>
-          </Hint>
-        )}
+        {open === null && place.root !== RECENT && writableRoot(place.root) && <NewFileButton onPick={setNaming} />}
         <Hint text="Refresh">
           <Button
             variant="outline"
@@ -342,10 +330,11 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
           })
         }}
       />
-      {naming && (
+      {naming !== null && (
         <NewFileForm
+          extension={naming.extension}
           onCancel={() => {
-            setNaming(false)
+            setNaming(null)
           }}
           onCreate={(name) => {
             const path = place.dir === '' ? name : `${place.dir}/${name}`

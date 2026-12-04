@@ -60,6 +60,7 @@ const WHERE_NAMES = {
   agentHeader: 'the user',
   agentMenu: 'the user',
   terminalBar: 'the user',
+  modPage: 'the user',
   agents: 'agents',
   ea: 'the EA',
   view: "the mod's views",
@@ -71,6 +72,7 @@ const USER_PLACES: ReadonlySet<ModCommand['for'][number]> = new Set([
   'agentHeader',
   'agentMenu',
   'terminalBar',
+  'modPage',
 ])
 
 const runBySlash = ({ mod, command }: ModCommandEntry) =>

@@ -422,6 +422,8 @@ export interface ModPanelMarkers {
   PANEL: Readonly<Record<string, string>>
   /** An element whose keys all belong to what it holds; a terminal counts without it. */
   PANEL_PASSTHROUGH: Readonly<Record<string, string>>
+  /** An element that binds keys of its own, such as a canvas, where Seti's chords still win. */
+  CHORDS_FIRST: Readonly<Record<string, string>>
   /** Marks the panel a layout of several holds as focused. */
   focused: (focused: boolean) => Readonly<Record<string, boolean>>
 }

@@ -480,7 +480,8 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.34.0, which adds file viewers that save the file they show (`saves`,
+This Seti offers mod API 1.35.0, which adds the `modPage` command place, the `CHORDS_FIRST` panel
+marker and `api.agents.useList`; 1.34.0 added file viewers that save the file they show (`saves`,
 with `place`, `hash` and `save` in the viewer's props), files in `api.agents.send`,
 `api.agents.createFile` and `api.agents.openFile`, and asset folders and on-demand libraries named
 in a mod's `package.json` (`api.assetUrl`); 1.33.0 gave the server's `api.dreams` the platform
@@ -605,7 +606,8 @@ the desktop agent header, run on that agent), `agentMenu` (a row in an agent's M
 a phone and in a layout's panel, run on that agent), `terminalBar` (an icon in the bar of a terminal
 shown alone, on a phone too, and in the header of a layout's terminal panel that draws
 `api.terminals.Actions`, for bundled mods only; clicking it makes that terminal the paste target
-and focuses it before the command runs), `ea` (the EA's `run_mod_action`, listed in its
+and focuses it before the command runs), `modPage` (a button on the mod's page in Settings, Mods,
+showing how to start using it, run with no agent; bundled mods only), `ea` (the EA's `run_mod_action`, listed in its
 prompt while the mod is on) and `agents` (the seti tool `mod_<mod>_<command>`). The server half
 answers it:
 
@@ -653,7 +655,9 @@ hook's; the terminal then leaves it alone and it reaches `onKeyDown`, which is h
 Ctrl+\ n leaves a terminal. `api.panels` finds Seti's panels, their scroll areas, reply boxes,
 terminals and find bars, and marks the active one; `api.app` opens the palette and the group chat,
 keeps focus where a key put it, and says through `narrow` when the layout shows one pane, as on a
-phone. Hooks see every key, so third-party mods never get them. `mods/vim/` is the example: it
+phone. An element marked with `api.panels.markers.CHORDS_FIRST`, such as a drawing canvas that
+binds keys of its own, still gives Seti's chords and the palette key to Seti first, and never sees
+them itself. Hooks see every key, so third-party mods never get them. `mods/vim/` is the example: it
 binds single keys only while it is on and the screen is wide, so a mod that binds single keys
 ships with `defaultEnabled: false`.
 
@@ -757,7 +761,8 @@ uploads, an image reaches the model as an image, and `[name]` in the prompt mark
 path goes (else it follows the prompt). `api.agents.createFile(agent, path, text)` writes a new text
 file in the agent's working folder, or its workspace folder when the working folder is read-only,
 and answers where it landed, or null when a file is already there; `api.agents.openFile(place)`
-shows the agent with the file open in its Files. Both are the user's own file writes and opens,
+shows the agent with the file open in its Files, and `api.agents.useList()` is the agents the list
+shows, for a view that asks which agent. Both are the user's own file writes and opens,
 audited as Files' are. `api.stream` reads one of the mod's `stream` routes. `mods/side-chat/` is the example. `registerSettingsPage` replaces the page Seti
 draws from the mod's settings. `api.request` calls the mod's own routes, `api.poll` polls one
 while a view reads it, `api.useSettings` and `api.saveSettings` read and save its settings on the
@@ -819,7 +824,8 @@ it up to 2 MB; `maxBytes` is the largest file it takes; `source` adds a Source t
 text instead; `whileEditing` shows the saved file under the editor; `page`, bundled only, has
 Seti serve its extensions to a frame as sandboxed pages through `?preview=1`; and `saves`, bundled
 only and for a text viewer, says the viewer edits and saves the file itself, so Seti shows it in
-place of its own editor (Source stays) and New file in Files opens it on the empty file. Another mod or Seti
+place of its own editor (Source stays), and Files' New file menu offers New <title>, which names
+the file with the viewer's first extension and opens the viewer on it. Another mod or Seti
 cannot hold an extension or a kind a running mod holds, so a second claim keeps that mod off.
 
 ```tsx

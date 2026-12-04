@@ -5,6 +5,7 @@ import { ToggleButton } from '@/components/ToggleButton'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { ModGlyph } from './ModGlyph'
+import { ModStart } from './ModStart'
 import { modBadges, publisherOf, REQUIRED_NOTE, type BadgeTone, type ModBadge } from './mod-list'
 
 const TONES: Readonly<Record<BadgeTone, string>> = {
@@ -113,6 +114,7 @@ export function ModRow({ mod, busy, onToggle }: { mod: ModInfo; busy: boolean; o
         <p className="truncate text-2xs text-muted-foreground">{publisherOf(mod)}</p>
       </div>
       <div className="relative z-10 flex shrink-0 items-center gap-1">
+        <ModStart mod={mod} compact />
         {mod.required ? <AlwaysOn /> : <ModToggle mod={mod} busy={busy} onToggle={onToggle} />}
       </div>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />

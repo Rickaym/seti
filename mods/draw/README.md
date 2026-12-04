@@ -6,11 +6,16 @@ write it.
 
 ## Drawing
 
-- New drawing in the command palette, or Alt+W (Opt+W on a Mac), makes
+- New drawing in the command palette, Ctrl+Shift+D (Cmd+Shift+D on a Mac) from anywhere, a text
+  field or a terminal included, the button on the mod's row and page in Settings, Mods, or the
+  icon in a terminal's bar makes
   `docs/drawing-<date>-<time>.excalidraw` in the working folder of the agent you are looking at,
   or in its workspace folder when the working folder is read-only, and opens it in the agent's
-  Files beside the chat. New file in Files with a name ending in `.excalidraw` makes one in the
-  folder you are looking at.
+  Files beside the chat. With no agent on screen, such as in Settings, it asks which agent's folder
+  the drawing goes in; the mod's page in Settings, Mods has the same New drawing button. New file,
+  New drawing in Files makes one in the folder you are looking at.
+- Keys you type in the canvas go to Excalidraw, except Seti's own shortcuts, such as Ctrl+K for the
+  palette and Ctrl+Shift+D, which Seti takes first.
 - Any `.excalidraw` file opens as a canvas in Files. Source shows its JSON.
 - It saves a second after you stop drawing, when the page hides and when you leave the file.
   Until a save lands this browser keeps the drawing and brings it back after a reload. When a save
