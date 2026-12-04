@@ -8,6 +8,7 @@
       "entry": [
         "src/pollers/worker.ts",
         "src/storage-child.ts",
+        "src/loop-watch-worker.ts",
         "src/channels/filter-worker.ts",
         "src/reminders/runner.ts",
         "src/shared-tool-server.ts",
