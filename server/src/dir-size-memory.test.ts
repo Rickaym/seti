@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { FULL_CAPS, LinkSet, walkSize } from './dir-size.js'
-import { heapLine, heapPressed, runJob, runningJobs, startHeapWatch } from './heap-watch.js'
+import { growthLine, heapLine, heapPressed, runJob, runningJobs, startHeapWatch } from './heap-watch.js'
 
 const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'dir-size-memory-'))
 const SERVER = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
@@ -68,6 +68,31 @@ describe('a walk over a huge folder', () => {
 })
 
 describe('the heap watch', () => {
+  it('logs a fast rise below the warning share, naming the heap spaces that grew most', async () => {
+    vi.useFakeTimers()
+    const lines: string[] = []
+    const GB = 1024 ** 3
+    let reading = { used: 0.5 * GB, limit: 4 * GB, spaces: { old_space: 0.4 * GB, large_object_space: 0.1 * GB } }
+    const stop = startHeapWatch(
+      () => reading,
+      (line) => lines.push(line),
+      5000,
+    )
+    await vi.advanceTimersByTimeAsync(5000)
+    reading = { used: 1.5 * GB, limit: 4 * GB, spaces: { old_space: 0.6 * GB, large_object_space: 0.9 * GB } }
+    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(5000)
+    stop()
+    vi.useRealTimers()
+    expect(lines).toEqual([
+      'heap: grew 1.0 GB in 5 s to 1.5 GB of 4.0 GB (large_object_space +0.8 GB, old_space +0.2 GB); ' +
+        'no background job is running\n',
+    ])
+    expect(growthLine(reading, reading, 5000, ['ea index'])).toBe(
+      'heap: grew 0.0 GB in 5 s to 1.5 GB of 4.0 GB; running: ea index\n',
+    )
+  })
+
   it('reads pressure against the heap limit', () => {
     expect(heapPressed(() => ({ used: 80, limit: 100 }))).toBe(true)
     expect(heapPressed(() => ({ used: 50, limit: 100 }))).toBe(false)

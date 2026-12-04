@@ -48,6 +48,7 @@ import { startHeapWatch } from './heap-watch.js'
 import { wakeWaiting } from './inputs.js'
 import { startKnowledgeSweep } from './knowledge.js'
 import { readLocalTokens } from './local-auth.js'
+import { startLoopWatch } from './loop-watch.js'
 import { startMcpLoginKeeper } from './mcp-login-keeper.js'
 import { modHost } from './mods/bundled.js'
 import { watchDevMods } from './mods/dev.js'
@@ -253,6 +254,7 @@ startArchiveLifecycle()
 startStorageSchedule()
 startDiskWatch()
 startHeapWatch()
+startLoopWatch()
 shareFollower.start()
 startDreamTicker()
 startTrashSweep()

@@ -2225,7 +2225,12 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   bounded by the tree's depth and small fixed batches, never by how many entries one folder holds.
   A walk stops where it is and keeps a floor (RES-19) when the heap it runs in passes 75% of its
   limit. When the server's heap passes 60% of its limit, the server logs one line naming the
-  background jobs running, and does so again only after the heap fell under 50%.
+  background jobs running, and does so again only after the heap fell under 50%. When the heap
+  grows by 512 MB or more within one 5-second check, the server logs a line with the growth, the
+  heap spaces that took most of it and the jobs running. When the event loop stalls for 10 s, a
+  watch on another thread pauses the main thread for a moment and logs where it is, as function
+  and file:line, with the process's resident memory, again at most every 30 s while it stays
+  stuck.
 - RES-27: Size walks, the looks into the control-room roots for orphans and into claimed folders'
   birth times, the repository search of the unsaved-work check (RES-25) and the search for
   rebuildable folders MUST run in a worker process apart from the server, with its own heap cap of
