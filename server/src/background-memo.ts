@@ -85,3 +85,40 @@ export class BackgroundMemo<T> {
     this.tried.delete(key)
   }
 }
+
+/**
+ * One value worked out in the background: again when its signature changes, though not within
+ * `gapMs` of the last try, or once `ttlMs` passed. Reads get the last value meanwhile.
+ */
+export class LatestMemo<T> {
+  private latest: { value: T; signature: string; at: number } | null = null
+  private tried: { signature: string; at: number } | null = null
+  private readonly name: string
+  private readonly ttlMs: number
+  private readonly gapMs: number
+
+  constructor(name: string, ttlMs: number, gapMs: number) {
+    this.name = name
+    this.ttlMs = ttlMs
+    this.gapMs = gapMs
+  }
+
+  get(signature: string, compute: () => Promise<T>, at = Date.now()): T | null {
+    const { latest, tried } = this
+    const fresh = latest !== null && latest.signature === signature && at - latest.at <= this.ttlMs
+    const waiting =
+      tried !== null && (at - tried.at < this.gapMs || (tried.signature === signature && at - tried.at <= this.ttlMs))
+    if (!fresh && !waiting) {
+      this.tried = { signature, at }
+      schedule(this.name, async () => {
+        this.latest = { value: await compute(), signature, at: Date.now() }
+      })
+    }
+    return latest?.value ?? null
+  }
+
+  forget(): void {
+    this.latest = null
+    this.tried = null
+  }
+}

@@ -1,12 +1,20 @@
 import type { AgentStorage, AgentStorageState, FolderSize, StorageOverview, Task } from '@seti/shared'
-import { BackgroundMemo } from './background-memo.js'
+import { BackgroundMemo, LatestMemo } from './background-memo.js'
 import { tasks } from './db.js'
 import { diskHealthWithin } from './disk-watch.js'
 import { isRunning } from './runner.js'
 import { bySize, cachedSize, measuring } from './size-cache.js'
 import { planClean } from './storage-clean.js'
 import { agentFolders, type KnownFolders } from './storage-folders.js'
-import { findOrphans, publicOrphan, scanRoots, workNow, type WorkCheck } from './storage-orphans.js'
+import {
+  findOrphans,
+  publicOrphan,
+  rootsSignature,
+  scanRoots,
+  workNow,
+  type OrphanLooks,
+  type WorkCheck,
+} from './storage-orphans.js'
 import { trashItems } from './store/dream-proposals.js'
 import { modDocuments } from './store/mod-documents.js'
 import { storageSettings } from './store/storage.js'
@@ -16,6 +24,8 @@ import { clonesByTask } from './work-clones.js'
 const PLAN_TTL_MS = 10 * 60_000
 const WORK_CHECK_TTL_MS = 2 * 60_000
 const LOOK_TTL_MS = 60_000
+/** A change in Seti's roots asks for a new look, but not sooner than this after the last. */
+const LOOK_GAP_MS = 3000
 /** Opening Storage reads the disks afresh when the last reading is older than this. */
 const DISK_FRESH_MS = 60_000
 
@@ -23,15 +33,32 @@ const DISK_FRESH_MS = 60_000
 const plans = new BackgroundMemo<string[]>('plan', PLAN_TTL_MS)
 /** Whether an orphan holds work git has not saved, checked in the background since it runs git. */
 const workChecks = new BackgroundMemo<{ reason: string | null }>('work', WORK_CHECK_TTL_MS)
-/** The claimed clones by agent and the folders in Seti's roots, read by the storage worker. */
-const clonesLook = new BackgroundMemo<Map<string, string[]>>('clones', LOOK_TTL_MS)
-const rootsLook = new BackgroundMemo<Awaited<ReturnType<typeof scanRoots>>>('roots', LOOK_TTL_MS)
 
 const cachedWork: WorkCheck = async (dir) =>
   Promise.resolve(
     workChecks.get(dir, async () => ({ reason: await workNow(dir) }))?.reason ??
       (workChecks.has(dir) ? null : 'it is being checked for unsaved work'),
   )
+
+interface Looks {
+  scanned: OrphanLooks['scanned']
+  clones: Map<string, string[]>
+}
+
+const orphanLooks = (looks: Looks): OrphanLooks => ({
+  scanned: looks.scanned,
+  clones: [...looks.clones.values()].flat(),
+})
+
+/** The claimed clones by agent and the folders in Seti's roots, read by the storage worker. */
+const looks = new LatestMemo<Looks>('looks', LOOK_TTL_MS, LOOK_GAP_MS)
+
+/** Looks into the roots, and queues each orphan's work check now so the next read has it. */
+async function lookIntoRoots(): Promise<Looks> {
+  const found = { clones: await clonesByTask(), scanned: await scanRoots() }
+  await findOrphans(cachedWork, orphanLooks(found))
+  return found
+}
 
 /** Drops what a Clean made wrong, so the next read works it out again. */
 export function forgetStorage(taskId: string): void {
@@ -40,8 +67,7 @@ export function forgetStorage(taskId: string): void {
 
 /** Drops the looks into the roots after orphans were removed, so the list shows them gone. */
 export function forgetOrphanLooks(): void {
-  rootsLook.forget('all')
-  clonesLook.forget('all')
+  looks.forget()
 }
 
 /** The sum of sizes, a floor when any was capped or is not measured yet; null when none is. */
@@ -88,14 +114,9 @@ async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStora
   }
 }
 
-/** Orphans from the last looks into the roots; none until the first looks end. */
-async function listedOrphans() {
-  const clones = clonesLook.get('all', clonesByTask)
-  const scanned = rootsLook.get('all', scanRoots)
-  if (clones === null || scanned === null) {
-    return []
-  }
-  return (await findOrphans(cachedWork, { scanned, clones: [...clones.values()].flat() })).map(publicOrphan)
+/** Orphans from the last look into the roots; none until the first look ends. */
+async function listedOrphans(found: Looks | null) {
+  return found === null ? [] : (await findOrphans(cachedWork, orphanLooks(found))).map(publicOrphan)
 }
 
 /**
@@ -104,7 +125,8 @@ async function listedOrphans() {
  */
 export async function storageOverview(): Promise<StorageOverview> {
   const worktrees = await taskLocation.worktreeDirsByTask()
-  const clones = clonesLook.get('all', clonesByTask) ?? new Map<string, string[]>()
+  const found = looks.get(await rootsSignature(), lookIntoRoots)
+  const clones = found?.clones ?? new Map<string, string[]>()
   const agents = await Promise.all(
     (await tasks.listAll()).map(async (task) =>
       agentStorage(task, { worktrees: worktrees.get(task.id) ?? [], clones: clones.get(task.id) ?? [] }),
@@ -114,7 +136,7 @@ export async function storageOverview(): Promise<StorageOverview> {
     const order = bySize(a.size, b.size)
     return order !== 0 ? order : a.title.localeCompare(b.title)
   })
-  const orphans = await listedOrphans()
+  const orphans = await listedOrphans(found)
   const counted = new Map<string, FolderSize | null>()
   for (const item of [...agents.flatMap((agent) => agent.folders), ...orphans]) {
     counted.set(item.path, item.size)

@@ -46,6 +46,14 @@ export const workNow: WorkCheck = async (dir) => {
   return folderUnsavedWork(dir, githubMergedPr, repos)
 }
 
+/** When each root last gained or lost a folder; a new value means a new look is due. */
+export async function rootsSignature(): Promise<string> {
+  const stamps = await Promise.all(
+    ORPHAN_ROOTS.map(async (root) => (await fs.promises.stat(OWNED_ROOTS[root]).catch(() => null))?.mtimeMs ?? 0),
+  )
+  return stamps.join(',')
+}
+
 /** Every folder directly in Seti's roots that orphans are looked for in, read in the worker. */
 export async function scanRoots(): Promise<ScanEntry[]> {
   const roots = ORPHAN_ROOTS.map((root) => OWNED_ROOTS[root]).filter((dir) => fs.existsSync(dir))
