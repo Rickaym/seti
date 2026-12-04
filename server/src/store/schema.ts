@@ -11,6 +11,7 @@ import { AGENT_GUIDE, SETI_GUIDE_PACK } from './schema-agent-guide.js'
 import { ARCHIVE_FILES, REPEAT_GUARD, RESTART_RESUME, TASK_ARCHIVE } from './schema-archive.js'
 import { TASK_ASIDE } from './schema-asides.js'
 import { SETI_AUTH } from './schema-auth.js'
+import { AWAY } from './schema-away.js'
 import { CHANGE_REQUESTS } from './schema-change-requests.js'
 import { CHANGELOG } from './schema-changelog.js'
 import { COMPACT_RULES } from './schema-compact.js'
@@ -339,5 +340,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 177, name: 'push_delivery', sql: PUSH_DELIVERY },
   { version: 178, name: 'dream_memory_measures', sql: DREAM_MEMORY_MEASURES },
   { version: 179, name: 'mod_documents', sql: MOD_DOCUMENTS },
-  { version: 180, name: 'follow_open_until', sql: FOLLOW_OPEN_UNTIL },
+  { version: 180, name: 'away', sql: AWAY },
+  { version: 181, name: 'follow_open_until', sql: FOLLOW_OPEN_UNTIL },
 ]

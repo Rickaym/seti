@@ -122,13 +122,13 @@ between two steps; an interrupt; a hook at subagent start.
 
 ### 3.3 Requests
 
-| Entity                                                                           | States                                                      | Holds agent | Settled by                    |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------- | ----------------------------- |
-| Permission request (`tool`, `repeat`, `review`)                                  | `pending`, `allowed`, `denied`, `cancelled`                 | yes         | user                          |
-| Question (`choice`, `yes_no`, `secret`)                                          | `open`, `answered`, `dismissed`, `expired`                  | yes         | user; EA relays, not `secret` |
-| Change request (`allow_host`, `api_key`, `mcp_server`, `shared_tool`, `command`) | `pending`, `allowed`, `denied`, `expired`                   | yes         | user                          |
-| Knowledge note                                                                   | `proposed`, `approved`, `rejected`, `stale`                 | no          | user                          |
-| Delegate ask (EA or mod)                                                         | `pending`, `allowed`, `denied`, `expired`, `done`, `failed` | no          | user                          |
+| Entity                                                                           | States                                                      | Holds agent | Settled by                                   |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------- | -------------------------------------------- |
+| Permission request (`tool`, `repeat`, `review`)                                  | `pending`, `allowed`, `denied`, `cancelled`                 | yes         | user; Away denies (AWAY-2)                   |
+| Question (`choice`, `yes_no`, `secret`)                                          | `open`, `answered`, `dismissed`, `expired`                  | yes         | user; EA relays, not `secret`; Away (AWAY-3) |
+| Change request (`allow_host`, `api_key`, `mcp_server`, `shared_tool`, `command`) | `pending`, `allowed`, `denied`, `expired`                   | yes         | user                                         |
+| Knowledge note                                                                   | `proposed`, `approved`, `rejected`, `stale`                 | no          | user                                         |
+| Delegate ask (EA or mod)                                                         | `pending`, `allowed`, `denied`, `expired`, `done`, `failed` | no          | user                                         |
 
 - ENT-20: One read MUST list every pending request by kind (`questions`, `access`, `plans`,
   `tools`, `notes`) and MUST offer no way to answer; each kind is answered on its own route.
@@ -143,7 +143,7 @@ between two steps; an interrupt; a hook at subagent start.
 | `channel`   | free text from the event                                                      | yes                     |
 | `thread`    | `reply`                                                                       | yes, a bot's never      |
 | `agent`     | `idle`, `error`, `stopped`                                                    | yes                     |
-| `seti`      | `allowed`, `denied`, `expired`                                                | yes                     |
+| `seti`      | `allowed`, `denied`, `expired`, `back` (AWAY-6)                               | yes                     |
 | `team`      | `mention`, `direct`, `broadcast`                                              | by CHAT rules           |
 | `workspace` | `rejected`                                                                    | no                      |
 
@@ -725,6 +725,45 @@ interrupted only for that.
   already shows (a switch that moved, a copy button's check, a renamed title) and a finished
   turn, which the agent list marks, raise nothing on a phone. The lines clear the safe areas and
   hold still under reduced motion. No setting changes this.
+
+### 6.6 Away
+
+- AWAY-1: Away is one install-wide switch, off by default, that the user turns on and off in one
+  tap from the status bar and from Settings, Notifications, on desktop and phone; the EA turns it
+  on or off on the user's word through `set_notifications`, and agents MUST be refused both the
+  switch and its settings. It MAY end by itself after 1, 2, 4, 8 or 24 hours, chosen when it turns
+  on. While on, the status bar marks it with its end time, if any. Its message is the user's own
+  words or, when they wrote none, "The user is currently away. Proceed with caution if the work is
+  reversible; otherwise shelve it and ask for approval again when the user returns." Agents read
+  it as "Seti answered for the user, who is away: <message>".
+  Why: the owner wanted agents to keep to reversible work while he is out, instead of waiting on
+  him or acting on what only he may approve.
+- AWAY-2: Away MUST never grant. While it is on, a call that would wait for the user (PERM-2,
+  whatever runtime, rule, guard or check raised it) is denied with the message before any request
+  shows; it adds no rule and touches no other request. What decides before a request is raised
+  (rules, built-ins, the classifier, Bypass, a call the user allowed before a restart) decides as
+  it would without Away.
+- AWAY-3: While Away is on, an agent's question is answered at once with the message, recorded as
+  answered by Away (`answered_by` `away`) and never as a pick among its options. A change request
+  is filed and stays pending in Requests, out of Needs you, with the message as the tool's
+  answer. A secret question, an MCP server's question (PERM-27) and a tool server's sign-in,
+  which cannot outlive their call, are shelved: refused at once with the message and listed for
+  the user's return. A plain confirmation the user's own Allow answers (PERM-27) is unchanged.
+- AWAY-4: Turning Away on answers what already waits the same way: pending calls are denied,
+  open questions answered or shelved, and pending change requests shelved out of Needs you.
+- AWAY-5: The first answer Away gives to each ask within one Away is audited as
+  `task.away_answered` by `system` with reason `away`, and noted in the agent's transcript. The
+  same ask again (the same call, question or prompt) gets the message and a plain instruction not
+  to ask again until the user is back; the first repeat is audited and later ones only counted.
+  No push is sent for anything Away answered, and nothing it answered enters Needs you.
+- AWAY-6: When Away turns off, by the user, the EA or its end time, each agent it answered is told
+  once, by a `seti` update of kind `back` that starts a turn when the agent is idle and joins its
+  next turn when it runs, what Away answered for it and that it may ask again. Shelved change
+  requests return to Needs you. Each device shows once a "While you were away" summary: per agent,
+  how many requests were denied, answered and shelved, each agent opening its chat; one push sums
+  it up.
+- AWAY-7: Requests the EA itself raises to the user (delegate asks) and calls with the EA are not
+  agent requests, and Away leaves them alone.
 
 ## 7. Trust and permissions
 

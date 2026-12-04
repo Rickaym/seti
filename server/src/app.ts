@@ -26,6 +26,7 @@ import { registerAgentContext } from './agent-context.js'
 import { cancelWaitsOnArchive, deliverAgentWaits } from './agent-waits.js'
 import { remindWhenAsking } from './asking-reminder.js'
 import { briefOnReturn } from './attention-brief.js'
+import { watchAway } from './away.js'
 import { inBackground } from './background.js'
 import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
@@ -394,6 +395,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   settleLeftoversOnTurnStart()
   onTurnEnd(noteTurnFinished)
   watchPermissionTimeouts()
+  watchAway()
   restartQuietOnAnswer()
   clearStatusLinesWhenIdle()
   onTurnEnd(deliverAgentWaits)

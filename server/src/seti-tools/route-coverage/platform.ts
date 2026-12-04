@@ -150,6 +150,8 @@ export const PLATFORM_ROUTES: CoverageTable = {
   ),
   'PUT /api/notifications/focus': ui('The browser says which agent is on screen. View state'),
   'PUT /api/notifications/settings': ea('set_notifications'),
+  'GET /api/notifications/away': same('PUT /api/notifications/away'),
+  'PUT /api/notifications/away': ea('set_notifications'),
   'POST /api/notifications/test': ea('set_notifications'),
   'GET /api/ping': plumbing('Liveness. Plumbing'),
   'GET /api/prs': ea('list_prs'),

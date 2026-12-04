@@ -228,3 +228,42 @@ export async function answerQuestions(input: AnswerQuestionsInput): Promise<Answ
   }
   return result
 }
+
+/** Settles one open question for Away: the agent's own gets the away words, the rest are shelved. */
+async function settleForAway(question: Question, text: string): Promise<Question | undefined> {
+  const shelved = question.kind === 'secret' || question.server !== null
+  return shelved
+    ? questions.dismiss(question.id, 'away')
+    : questions.answer(question.id, { selected: [], other: text }, 'away')
+}
+
+/**
+ * Answers the questions that wait while Away turns on, never as a pick among the options: an
+ * agent's own question gets the away words as its answer, and a secret or an MCP server's
+ * question, which cannot outlive its call, is dismissed with those words so the agent asks again
+ * once the user is back. Returns the questions it settled.
+ */
+export async function answerForAway(open: readonly Question[], text: string): Promise<Question[]> {
+  const settled: Question[] = []
+  for (const question of open) {
+    const done = await settleForAway(question, text)
+    if (done !== undefined) {
+      settled.push(done)
+    }
+  }
+  for (const groupId of new Set(settled.map((question) => question.group_id))) {
+    const [first] = settled.filter((question) => question.group_id === groupId)
+    if (first === undefined) {
+      continue
+    }
+    const resumed = first.kind === 'secret' ? dismissSecret(first.id, text) : await deliverGroup(groupId)
+    if (first.kind === 'secret' && !resumed) {
+      await expireGroup(groupId, 'no session waits on it')
+    }
+    await refreshBlocked(first.task_id)
+    if (resumed) {
+      await releaseHeld(first.task_id)
+    }
+  }
+  return settled
+}

@@ -11,6 +11,7 @@ import { setWorkspaceOnly } from '@/lib/notify-scope'
 import { playSound, setSoundOn, soundOn } from '@/lib/notify-sound'
 import { pushBlocker, type PushBlocker } from '@/lib/push'
 import { toast } from '@/lib/toast'
+import { AwayCard } from './AwayCard'
 import { InstallHint } from './InstallHint'
 import { PushDevicesCard } from './PushDevicesCard'
 import { TiersCard } from './TiersCard'
@@ -152,6 +153,7 @@ export function NotificationsPage() {
       <div className="space-y-4">
         {pushBlocker() === 'ios-browser' && <InstallHint />}
         {offerPush(status, subscribed) && status !== undefined && <PushPrompt status={status} />}
+        <AwayCard />
         <SettingsCard title="This device">
           <PushRow status={status} subscribed={subscribed} />
           <SoundRow />

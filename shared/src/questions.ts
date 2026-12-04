@@ -12,8 +12,8 @@ export type QuestionKind = (typeof QUESTION_KINDS)[number]
 export const QUESTION_STATUSES = ['open', 'answered', 'dismissed', 'expired'] as const
 export type QuestionStatus = (typeof QUESTION_STATUSES)[number]
 
-/** Who answered: the user in Seti, or the EA passing on what the user said. */
-export const QUESTION_ANSWERERS = ['user', 'ea'] as const
+/** Who answered: the user in Seti, the EA passing on what the user said, or Away for the user. */
+export const QUESTION_ANSWERERS = ['user', 'ea', 'away'] as const
 export type QuestionAnswerer = (typeof QUESTION_ANSWERERS)[number]
 
 export const QUESTION_HEADER_MAX = 60

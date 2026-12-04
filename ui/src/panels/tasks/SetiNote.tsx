@@ -8,6 +8,7 @@ import {
   KeyRound,
   MemoryStick,
   Network,
+  Plane,
   Plug,
   RotateCw,
   Shield,
@@ -62,6 +63,9 @@ export function SetiNote({ taskId, payload }: { taskId: string; payload: SetiPay
   }
   if (payload.setting !== undefined) {
     return <Line icon={SETTING_ICONS[payload.setting]}>{payload.error}</Line>
+  }
+  if (payload.away !== undefined) {
+    return <Line icon={Plane}>{payload.error}</Line>
   }
   if (payload.timed_out !== undefined) {
     const at = new Date(payload.timed_out)

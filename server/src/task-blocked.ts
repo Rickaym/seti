@@ -6,6 +6,7 @@ import {
   type PermissionRequest,
   type Question,
 } from '@seti/shared'
+import { awayNow } from './away-answers.js'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
 import { changeRequests } from './store/change-requests.js'
@@ -86,7 +87,7 @@ async function refresh(taskId: string): Promise<string | null> {
   const blocked =
     permissionLine(await permissionRequests.pending(taskId)) ??
     questionLine(await questions.openList(taskId)) ??
-    changeLine(await changeRequests.pending(taskId)) ??
+    ((await awayNow()) === null ? changeLine(await changeRequests.pending(taskId)) : null) ??
     (await restartCuts.held(taskId)) ??
     stallLine(taskId)
   if (await tasks.setBlocked(taskId, blocked)) {
@@ -97,8 +98,8 @@ async function refresh(taskId: string): Promise<string | null> {
 
 /**
  * Sets the task's reason line from what it waits on: a permission request first, then its open
- * questions, then a change the agent asked for, then restarts that keep cutting it off, else a
- * stall.
+ * questions, then a change the agent asked for unless Away shelves it, then restarts that keep
+ * cutting it off, else a stall.
  * A change tells the task's views, and a new reason pushes a needs-you notification.
  */
 export async function refreshBlocked(taskId: string): Promise<string | null> {

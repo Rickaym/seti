@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { AskSecretInput, Question, QuestionSecret, SupplySecretResult, Task } from '@seti/shared'
 import { refuseArchived } from './archive-guard.js'
 import { audit } from './audit.js'
+import { answerIfAway, askKey } from './away-answers.js'
 import { sandboxed } from './aws-access.js'
 import { tasks } from './db.js'
 import { fromEa, refuseAgent } from './ea-guard.js'
@@ -16,7 +17,7 @@ import { questions } from './store/questions.js'
 import { refreshBlocked } from './task-blocked.js'
 
 /** How a secret question ended for the agent that waits on it. */
-type Outcome = { kind: 'supplied'; text: string } | { kind: 'dismissed' } | { kind: 'expired' }
+type Outcome = { kind: 'supplied'; text: string } | { kind: 'dismissed'; text?: string } | { kind: 'expired' }
 
 /** Agents' ask_secret calls waiting for the user, by question id. */
 const waiting = new Map<string, (outcome: Outcome) => void>()
@@ -94,11 +95,17 @@ async function secretFor(task: Task, input: AskSecretInput): Promise<QuestionSec
 
 /**
  * Records a secret question and holds the agent's ask_secret call until the user supplies the
- * value or dismisses it. The call gets where the secret went, never the value.
+ * value or dismisses it; while the user is away, Away shelves it at once. The call gets where
+ * the secret went, never the value.
  */
 export async function askSecret(task: Task, input: AskSecretInput, signal?: AbortSignal): Promise<string> {
   refuseArchived(task)
   const secret = await secretFor(task, input)
+  const what = `The secret ${input.name}`
+  const shelved = await answerIfAway(task.id, { outcome: 'shelved', key: askKey('secret', input.name), what })
+  if (shelved !== null) {
+    throw new ToolRefusal(`${shelved} Ask for it with ask_secret again once the user is back.`)
+  }
   const pending = { id: randomUUID(), group_id: randomUUID() }
   const outcome = outcomeOf(pending, signal)
   try {
@@ -126,7 +133,7 @@ export async function askSecret(task: Task, input: AskSecretInput, signal?: Abor
       : expireGroup(pending.group_id, 'the agent stopped waiting'))
     const ended = await outcome
     if (ended.kind !== 'supplied') {
-      throw new ToolRefusal(ended.kind === 'dismissed' ? DISMISSED : EXPIRED)
+      throw new ToolRefusal(ended.kind === 'dismissed' ? (ended.text ?? DISMISSED) : EXPIRED)
     }
     return ended.text
   } finally {
@@ -134,11 +141,14 @@ export async function askSecret(task: Task, input: AskSecretInput, signal?: Abor
   }
 }
 
-/** Turns down the waiting call of a dismissed secret question; false when none waits on it. */
-export function dismissSecret(questionId: string): boolean {
+/**
+ * Turns down the waiting call of a dismissed secret question, with Away's words when Away shelved
+ * it; false when none waits on it.
+ */
+export function dismissSecret(questionId: string, text?: string): boolean {
   const resolve = waiting.get(questionId)
   waiting.delete(questionId)
-  resolve?.({ kind: 'dismissed' })
+  resolve?.(text === undefined ? { kind: 'dismissed' } : { kind: 'dismissed', text })
   return resolve !== undefined
 }
 

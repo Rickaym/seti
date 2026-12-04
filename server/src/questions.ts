@@ -11,6 +11,7 @@ import {
   type QuestionOption,
 } from '@seti/shared'
 import { audit } from './audit.js'
+import { answerIfAway, askKey } from './away-answers.js'
 import { tasks } from './db.js'
 import { askBeingAnswered } from './node-link.js'
 import { stoppingForRestart } from './restart-state.js'
@@ -219,9 +220,48 @@ async function groupFor(): Promise<{ again: boolean; groupId: string }> {
   return { again: false, groupId: ask !== null && known.length === 0 ? ask : randomUUID() }
 }
 
+/** The text each question of the call asked, as Claude Code keys its answers. */
+function askedText(input: Record<string, unknown>, position: number, fallback: string): string {
+  const asked: unknown[] = Array.isArray(input.questions) ? input.questions : []
+  const original = asked[position]
+  return isRecord(original) && typeof original.question === 'string' ? original.question : fallback
+}
+
 /**
- * Records an AskUserQuestion call as a group of questions and holds it until they are settled. A
- * node's ask names the group, so the same ask sent again after a restart waits on that group.
+ * Away answers each question with the user's away words, recorded as Away's answer and never as a
+ * pick among the options; null when the user is here.
+ */
+async function answeredAway(
+  taskId: string,
+  groupId: string,
+  asked: readonly AskedQuestion[],
+  { input, options }: { input: Record<string, unknown>; options: AskOptions },
+): Promise<PermissionResult | null> {
+  const [first] = asked
+  const what = `${plural(asked.length, 'question')}: ${clip(first?.prompt ?? '', 120)}`
+  const key = askKey(
+    'question',
+    asked.map((question) => question.prompt),
+  )
+  const text = await answerIfAway(taskId, { outcome: 'answered', key, what })
+  if (text === null) {
+    return null
+  }
+  const stored = await questions.open(newRows(taskId, groupId, asked, options))
+  await auditAsked(taskId, stored)
+  for (const question of stored) {
+    await questions.answer(question.id, { selected: [], other: text }, 'away')
+  }
+  const answers = Object.fromEntries(
+    asked.map((question, position) => [askedText(input, position, question.prompt), text]),
+  )
+  return { behavior: 'allow', updatedInput: { ...input, answers } }
+}
+
+/**
+ * Records an AskUserQuestion call as a group of questions and holds it until they are settled,
+ * unless Away answers it. A node's ask names the group, so the same ask sent again after a
+ * restart waits on that group.
  */
 export async function askQuestions(
   taskId: string,
@@ -234,6 +274,10 @@ export async function askQuestions(
     return BAD_INPUT
   }
   const { again, groupId } = await groupFor()
+  const away = again ? null : await answeredAway(taskId, groupId, asked, { input, options })
+  if (away !== null) {
+    return away
+  }
   const answer = answersOf(groupId, { taskId, input }, [options.signal, session])
   try {
     if (again) {
