@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0
+
+Drawings are `.excalidraw` files in an agent's folder again, as in 1.1.0: New drawing makes one
+under `docs/` and opens it in Files beside the chat, and agents are told they can read and write
+them. The drawings list and its window are gone. Drawings the list kept are not lost: Recovered
+drawings, in the palette and on the mod's page while any is left, saves each one as
+`docs/<name>.excalidraw` in the agent's folder you pick. Needs mod API 1.37.
+
 ## 2.0.0
 
 Drawings are your own, kept in Seti like the pad's notes, with a list of their names, pictures and

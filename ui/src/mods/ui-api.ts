@@ -36,7 +36,6 @@ import { sectionRegistry } from '@/lib/sections'
 import { readEvents } from '@/lib/sse'
 import { agentAccents, statusMarkers } from '@/lib/status-markers'
 import { transcriptBlockSources } from '@/lib/transcript-blocks'
-import { useViewTheme } from '@/lib/view-theme'
 import { fileViewers, lazyView } from '@/panels/files/file-viewers'
 import { modSettingsKey } from '@/panels/settings/mods/mod-settings-key'
 import { settingsPages } from '@/panels/settings/pages'
@@ -83,7 +82,6 @@ const APP: UiModApi['app'] = {
   stepOwnMessages,
   holdFocus: skipLanding,
   every: (run, intervalMs) => startPolling(run, intervalMs),
-  useTheme: useViewTheme,
 }
 
 /** Seti's agents for one mod's UI half, with its docks by their local id and messages as the user. */

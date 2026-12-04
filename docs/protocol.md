@@ -2503,16 +2503,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   are, and a file changed since is never overwritten without the user's choice. A bundled mod with
   `storage` MAY keep documents of up to 4 MB each and 64 MB in all in the control room's database;
   a write names the version it builds on, and one past a limit is refused with the size and the
-  limit. The Draw mod (off by default) keeps the user's own drawings that way, like the pad's notes:
-  a list with names, pictures and edit times, opened in a floating window (the whole screen on a
-  phone) from Ctrl+Shift+D (Cmd+Shift+D on Apple) with focus anywhere, the palette, the rail or the
-  mod's row and page. Its routes answer the user alone: the EA and agents never read or change the
-  drawings, and agents' instructions do not mention them. The user shares one only by Send to agent
-  (a PNG in that agent's chat, the agent on screen or one picked then) or Save to agent's folder (a
-  copy as a `.excalidraw` file). The canvas fetches nothing from outside the control room: fonts
-  ship with the build, and collaboration, link sharing, the library browser, AI tools and web
-  embeds are off. Keys typed in the canvas reach the control room's own chords and palette key
-  first. `.excalidraw` files in Files open on the same canvas and save back to the file.
+  limit. The Draw mod (off by default) shows `.excalidraw` files as an Excalidraw canvas that saves
+  itself and keeps unsaved work in the browser until a save lands; when the file changes on disk it
+  shows the new version on a clean canvas and otherwise offers Reload or Keep. New drawing is
+  offered wherever the palette opens, as a button on the mod's row and page and in a terminal's
+  bar, and on Ctrl+Shift+D (Cmd+Shift+D on Apple) with focus anywhere, a text field, a terminal or
+  the canvas included; it makes the file under `docs/` in the shown agent's working folder and asks
+  which agent when none is shown. Keys typed in the canvas reach the control room's own chords and
+  palette key first. Its canvas fetches nothing from outside the control room: fonts ship with the
+  build, and collaboration, link sharing, the library browser, AI tools and web embeds are off. Send
+  gives the drawing's agent a PNG of it as an image attachment with the file's path; while the mod
+  is on, agents' instructions say that drawings are Excalidraw JSON in `.excalidraw` files. Drawings
+  an earlier version kept in the mod's documents stay there until the user saves each one as a file
+  in the agent's folder the user picks; the EA and agents cannot read them.
 
 ## 18. Public surfaces
 
