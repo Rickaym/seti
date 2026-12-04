@@ -6,7 +6,7 @@ import { HttpError } from './http.js'
 import type { NextMessage } from './next-message.js'
 import { controlLink } from './node-link.js'
 import { checkSend } from './send-check.js'
-import { isRunning } from './session-mirror.js'
+import { isRunning, mirrorClosed } from './session-mirror.js'
 import { inLane } from './task-lane.js'
 
 interface TurnOptions {
@@ -88,11 +88,16 @@ export async function openWarmSession(taskId: string): Promise<void> {
 /** Closes the task's session with everything running in it, and waits until it has ended. */
 export async function endSession(taskId: string): Promise<void> {
   await controlLink.command('session.close', { agent: taskId, onlyIdle: false })
+  mirrorClosed(taskId)
 }
 
 /** Closes the task's session if nothing runs in it; false when a turn or background work runs. */
 export async function closeIdleSession(taskId: string): Promise<boolean> {
-  return (await controlLink.command('session.close', { agent: taskId, onlyIdle: true })).closed
+  const { closed } = await controlLink.command('session.close', { agent: taskId, onlyIdle: true })
+  if (closed) {
+    mirrorClosed(taskId)
+  }
+  return closed
 }
 
 /** Asks the task's open session to stop one of its subagents or background commands. */

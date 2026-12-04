@@ -48,6 +48,14 @@ export function mirrorSession(taskId: string, state: SessionChanged): void {
   }
 }
 
+/**
+ * The node answered that it closed the agent's session. Its own report of that may still be on
+ * the link behind entries written before it, and those arrive in order, so the last one wins.
+ */
+export function mirrorClosed(taskId: string): void {
+  mirror.delete(taskId)
+}
+
 /** The agents whose session the node last reported open or working. */
 export const mirroredAgents = (): string[] => [...mirror.keys()]
 
