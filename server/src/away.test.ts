@@ -17,6 +17,7 @@ import { messages, tasks } from './db.js'
 import { callHash, grantOnce } from './permission-grants.js'
 import { endSession, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
+import { taskInputs } from './store/inputs.js'
 import { questions } from './store/questions.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
@@ -36,13 +37,26 @@ const sdk = await vi.hoisted(async () => {
     const input = verb === 'ask' ? questionInput(rest.join(' ')) : { command: rest.join(' ') }
     return canUseTool(tool, input, { signal, toolUseID: `toolu_${verb}`, requestId: 'req_1', suggestions: [] })
   }
+  const hold: { release: () => void; held: Promise<void> } = { release: () => undefined, held: Promise.resolve() }
   const fake = new FakeSdk(async function* (turn) {
+    if (turn.text === 'wait') {
+      await hold.held
+    }
     const { canUseTool } = turn.session.options
     const result = canUseTool === undefined ? null : await ask(canUseTool, turn.text, turn.signal)
     yield fakeAssistant(JSON.stringify(result))
     yield fakeResult()
   })
-  return { fake, query: fake.query }
+  /** Holds the next `wait` turn running until the test releases it. */
+  const holdNext = () => {
+    hold.held = new Promise<void>((resolve) => {
+      hold.release = resolve
+    })
+    return () => {
+      hold.release()
+    }
+  }
+  return { fake, query: fake.query, holdNext }
 })
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
@@ -213,6 +227,25 @@ describe('Away', () => {
     await turnOn()
     await turnOff()
     expect(await backUpdates(task.id)).toHaveLength(1)
+  })
+
+  it('tells an agent that is mid-turn as Away turns off, in that turn, without losing it', async () => {
+    const task = await newTask()
+    await turnOn()
+    await runTurn(task.id, 'bash make deploy')
+    await reply(task.id)
+    const release = sdk.holdNext()
+    await runTurn(task.id, 'wait')
+    await vi.waitFor(async () => {
+      expect((await tasks.get(task.id))?.status).toBe('running')
+    })
+    await turnOff()
+    release()
+    await waitIdle(task.id)
+    await vi.waitFor(async () => {
+      expect((await backUpdates(task.id)).map((update) => update.title)).toEqual(['The user is back'])
+      expect(await taskInputs.pending(task.id, 10)).toEqual([])
+    })
   })
 
   it('turns itself off at the chosen time and welcomes the user back', async () => {
