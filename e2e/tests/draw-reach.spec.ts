@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import type { WorkspaceEntry } from '@seti/shared'
 import {
   drawBoxAndText,
   drawing,
@@ -11,7 +12,8 @@ import {
   seedDrawingAgent,
   withDrawMod,
 } from './support/drawings.js'
-import { expect, test } from './support/fixtures.js'
+import { apiData, expect, test } from './support/fixtures.js'
+import { grid } from './support/grid.js'
 import { modToggle, setModEnabled } from './support/mods.js'
 import { pickOption } from './support/select.js'
 import { screenOf, terminalButton, terminalIn, typedInput } from './support/terminal.js'
@@ -138,4 +140,34 @@ test('Ctrl+Shift+D makes a drawing with nothing focused, in the chat box and in 
     await expect(picker).toBeVisible()
     expect(sent, 'the shell never got the chord').toEqual([])
   })
+})
+
+test('in the grid, New drawing is listed with an agent in the address and without one', async ({ page, request }) => {
+  const { id, dir } = await seedDrawingAgent()
+  const [main] = await apiData<WorkspaceEntry[]>(request, '/workspaces')
+  const layoutPath = `/api/mods/grid/layouts/${main?.id ?? ''}`
+  const layout = { panels: [{ i: 'p1', agent: id, x: 0, y: 0, w: 12, h: 24 }], locked: false }
+  expect((await request.put(layoutPath, { data: { layout } })).ok()).toBe(true)
+  try {
+    await withDrawMod(request, async () => {
+      await page.goto('/#agents')
+      await page.getByRole('button', { name: 'Grid', exact: true }).click()
+      await expect(grid(page)).toHaveCount(1)
+      await page.keyboard.press('Control+k')
+      await page.keyboard.type('>New drawing')
+      await page.getByRole('option', { name: /^New drawing/ }).click()
+      const picker = page.getByRole('dialog', { name: 'New drawing' })
+      await expect(picker.getByRole('option', { name: new RegExp(path.basename(dir)) })).toBeVisible()
+      await page.keyboard.press('Escape')
+
+      await page.goto(`/#agents/${id}`)
+      await expect(grid(page)).toHaveCount(1)
+      await page.keyboard.press('Control+k')
+      await page.keyboard.type('>New drawing')
+      await page.getByRole('option', { name: /^New drawing/ }).click()
+      await expect.poll(() => drawingsIn(dir)).toHaveLength(2)
+    })
+  } finally {
+    await request.put(layoutPath, { data: { layout: { panels: [], locked: false } } })
+  }
 })
