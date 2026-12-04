@@ -57,3 +57,21 @@ export async function staleLeftover(request: APIRequestContext, id: string): Pro
   fs.utimesSync(file, then, then)
   return file
 }
+
+/** Opens the Dreams log afresh, so its sidebar entry has read that dreams ran. */
+export async function openDreams(page: Page): Promise<void> {
+  await page.goto('/#dreaming.dreams')
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Results' })).toBeVisible()
+}
+
+/** The log's row of one agent's dream in the newest night. */
+export async function dreamRow(page: Page, request: APIRequestContext, id: string) {
+  const { title } = await apiData<Task>(request, `/tasks/${id}`)
+  return page
+    .getByRole('region', { name: 'Nights' })
+    .getByRole('list')
+    .first()
+    .getByRole('listitem')
+    .filter({ hasText: title })
+}

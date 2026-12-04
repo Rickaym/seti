@@ -110,7 +110,7 @@ function DreamingForm({ initial, night }: { initial: DreamSettings; night: Dream
       <SettingRow
         label="Nightly"
         stack
-        description="Lets agents active since their last dream tidy their memory at night, in a sandbox, one at a time."
+        description="Lets agents tidy their memory at night in a sandbox, one at a time: those active since their last dream, or every agent while Tidy is on."
       >
         <ToggleButton
           pressed={saved.enabled}

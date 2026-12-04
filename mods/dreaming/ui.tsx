@@ -1,13 +1,16 @@
 import {
   defineMod,
   type Disposer,
-  type DreamNight,
+  type DreamLog,
+  type DreamLogNight,
+  type DreamLogRun,
   type DreamNowResult,
-  type DreamRun,
+  type DreamUndoItem,
   type UiModApi,
 } from '@seti/mod-api'
-import { ChevronLeft, ChevronRight, Moon, Sparkles } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ChevronRight, Moon, Sparkles, Undo2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { bytesText, dollars, nightLine, runLine, signed, signedBytes, tokens, undoDone, undoLabel } from './format.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
 const SHOWN_POLL_MS = 30_000
@@ -19,73 +22,205 @@ const SKIP_WORDS: Record<string, string> = {
   no_memory: 'no memory folder',
 }
 
-const shift = (night: string, days: number) =>
-  new Date(Date.parse(`${night}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
-
-const dreamt = (run: DreamRun) => run.state === 'done' || run.state === 'stopped'
-
-/** One row per agent that dreamt: what it tidied and remembered, its cost, and its report. */
-function Agents({ api, runs }: { api: UiModApi; runs: DreamRun[] }) {
-  const { Button } = api.kit
-  const shown = runs.filter((run) => dreamt(run) || run.state === 'failed' || run.state === 'cut')
-  if (shown.length === 0) {
-    return null
-  }
+/** One measured result over the log's days: a figure and what it is made of. */
+function Result({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <section aria-label="Agents" className="space-y-1">
-      <h2 className="text-xs font-semibold">Agents</h2>
-      {shown.map((run) => (
-        <div key={run.id} className="flex items-center justify-between gap-2 border-b border-border py-1 text-xs">
-          <span className="min-w-0">
-            {run.report?.summary ?? run.reason ?? run.state}
-            <span className="block text-muted-foreground">
-              Tidied {String(run.report?.tidied.length ?? 0)}, remembered {String(run.report?.remembered.length ?? 0)},
-              ${run.cost_usd.toFixed(2)}
-            </span>
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              api.agents.open(run.task_id)
-            }}
-          >
-            Open
-          </Button>
-        </div>
-      ))}
+    <div className="min-w-0 rounded-md border border-border p-2">
+      <p className="text-2xs text-muted-foreground">{label}</p>
+      <p className="text-base font-semibold tabular-nums">{value}</p>
+      <p className="text-2xs break-words text-muted-foreground">{detail}</p>
+    </div>
+  )
+}
+
+/** What dreams measurably did over the log's days, never what a dream said it did. */
+function Results({ log }: { log: DreamLog }) {
+  const t = log.totals
+  const freed = t.freed.rebuildable + t.freed.clone + t.freed.trash
+  const perNight = t.nights === 0 ? 0 : t.cost_usd / t.nights
+  const perGb = t.cost_per_gb === null ? '' : `, ${dollars(t.cost_per_gb)} per GB freed`
+  return (
+    <section aria-label="Results" className="grid grid-cols-2 gap-2">
+      <Result
+        label="Freed"
+        value={bytesText(freed)}
+        detail={`rebuildable ${bytesText(t.freed.rebuildable)}, clones ${bytesText(t.freed.clone)}, trash ${bytesText(t.freed.trash)}`}
+      />
+      <Result label="Cost" value={dollars(t.cost_usd)} detail={`${dollars(perNight)} a night${perGb}`} />
+      <Result
+        label="Memory"
+        value={signedBytes(t.memory_bytes)}
+        detail={`index ${signed(t.index_lines)} lines, ${String(t.memory_changes)} files changed`}
+      />
+      <Result
+        label="Loaded"
+        value={`${signed(tokens(t.loaded_bytes))} tokens`}
+        detail={`about, of the index every session loads; ${String(t.unsubscribed)} subscriptions removed`}
+      />
     </section>
   )
 }
 
-function skippedLine(night: DreamNight): string {
-  const counts: Record<string, number> = { ...night.skipped }
-  for (const run of night.runs.filter((r) => r.state === 'skipped')) {
-    const reason = run.reason?.replace(/\.$/, '') ?? 'skipped'
-    counts[reason] = (counts[reason] ?? 0) + 1
+/** Bars of one figure per night, oldest on the left, scaled to the largest. */
+function Bars({ label, values, text }: { label: string; values: number[]; text: (value: number) => string }) {
+  const top = Math.max(...values, 0)
+  return (
+    <figure className="grid gap-1">
+      <figcaption className="flex justify-between text-2xs text-muted-foreground">
+        <span>{label}</span>
+        <span>peak {text(top)}</span>
+      </figcaption>
+      <svg
+        role="img"
+        aria-label={`${label} per night`}
+        viewBox={`0 0 ${String(values.length * 4)} 20`}
+        preserveAspectRatio="none"
+        className="h-6 w-full"
+      >
+        {values.map((value, i) => {
+          const height = top === 0 || value === 0 ? 0 : Math.max(1, (value / top) * 20)
+          return <rect key={i} x={i * 4} y={20 - height} width={3} height={height} className="fill-primary" />
+        })}
+      </svg>
+    </figure>
+  )
+}
+
+function Trend({ nights }: { nights: DreamLogNight[] }) {
+  const oldest = nights.toReversed()
+  if (oldest.length < 2) {
+    return null
   }
-  const parts = Object.entries(counts).map(([reason, n]) => `${String(n)} ${SKIP_WORDS[reason] ?? reason}`)
-  return parts.length === 0 ? '' : `Skipped: ${parts.join(', ')}`
+  return (
+    <section aria-label="Trend" className="grid gap-2">
+      <Bars
+        label="Freed"
+        values={oldest.map((n) => n.freed.rebuildable + n.freed.clone + n.freed.trash)}
+        text={bytesText}
+      />
+      <Bars label="Cost" values={oldest.map((n) => n.cost_usd)} text={dollars} />
+    </section>
+  )
+}
+
+function UndoButton({ api, item, onDone }: { api: UiModApi; item: DreamUndoItem; onDone: () => void }) {
+  const { Button } = api.kit
+  if (item.state !== 'open') {
+    return <span className="text-2xs text-muted-foreground">{`${item.label}: ${undoDone(item)}`}</span>
+  }
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      aria-label={undoLabel(item)}
+      title={undoLabel(item)}
+      onClick={() => {
+        api.dreams.undo(item).then(onDone, (e: unknown) => {
+          api.kit.fail('Undo did not apply', api.kit.errorText(e))
+        })
+      }}
+    >
+      <Undo2 />
+      <span className="max-w-40 truncate">{item.label.split('/').pop() ?? item.label}</span>
+    </Button>
+  )
+}
+
+function RunRow({ api, run, onChange }: { api: UiModApi; run: DreamLogRun; onChange: () => void }) {
+  const { Button } = api.kit
+  return (
+    <li className="grid gap-1 border-b border-border py-2 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0">
+          <span className="font-medium">{run.title}</span>
+          <span className="block break-words text-muted-foreground">{runLine(run)}</span>
+        </span>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={`Open ${run.title}`}
+          onClick={() => {
+            api.agents.open(run.task_id)
+          }}
+        >
+          <ChevronRight />
+        </Button>
+      </div>
+      {run.undo.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {run.undo.map((item) => (
+            <UndoButton key={`${item.kind}-${String(item.id)}`} api={api} item={item} onDone={onChange} />
+          ))}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function skippedText(skipped: Record<string, number>): string {
+  const parts = Object.entries(skipped).map(([reason, n]) => `${String(n)} ${SKIP_WORDS[reason] ?? reason}`)
+  return parts.length === 0 ? '' : `Left out when planned: ${parts.join(', ')}`
+}
+
+interface NightProps {
+  api: UiModApi
+  night: DreamLogNight
+  open: boolean
+  onChange: () => void
+}
+
+function Night({ api, night, open, onChange }: NightProps) {
+  const left = skippedText(night.skipped)
+  return (
+    <details open={open} className="border-b border-border">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+        <span className="font-medium tabular-nums">{night.night}</span>
+        <span className="min-w-0 truncate text-xs text-muted-foreground">{nightLine(night)}</span>
+      </summary>
+      <ul aria-label={`Dreams of ${night.night}`} className="grid">
+        {night.runs.map((run) => (
+          <RunRow key={run.id} api={api} run={run} onChange={onChange} />
+        ))}
+      </ul>
+      {left !== '' && <p className="py-1 text-2xs text-muted-foreground">{left}</p>}
+    </details>
+  )
+}
+
+function Log({ api, log, onChange }: { api: UiModApi; log: DreamLog; onChange: () => void }) {
+  return (
+    <>
+      <p className="text-xs text-muted-foreground">
+        Last {String(log.days)} days: {String(log.totals.dreams)} dreams, {String(log.totals.skipped)} skipped
+      </p>
+      <Results log={log} />
+      <Trend nights={log.nights} />
+      <section aria-label="Nights">
+        {log.nights.length === 0 && <p className="text-muted-foreground">No dreams in these days.</p>}
+        {log.nights.map((night, i) => (
+          <Night key={night.night} api={api} night={night} open={i === 0} onChange={onChange} />
+        ))}
+      </section>
+    </>
+  )
 }
 
 const dreamsView = (api: UiModApi) =>
   function DreamsView() {
     const { Button } = api.kit
-    const [asked, setAsked] = useState<string | undefined>(undefined)
-    const [night, setNight] = useState<DreamNight | null | undefined>(undefined)
+    const [log, setLog] = useState<DreamLog | null>(null)
     const [started, setStarted] = useState<DreamNowResult | null>(null)
-    useEffect(() => {
-      const query = asked === undefined ? '' : `?night=${asked}`
-      api.request<DreamNight | null>('GET', `/night${query}`).then(setNight, (e: unknown) => {
-        api.kit.fail('Could not read the dreams', api.kit.errorText(e))
+    const load = useCallback(() => {
+      api.request<DreamLog>('GET', '/log').then(setLog, (e: unknown) => {
+        api.kit.fail('Could not read the dream log', api.kit.errorText(e))
       })
-    }, [asked, started])
+    }, [])
+    useEffect(load, [load, started])
     const dreamNow = () => {
       api.dreams.now().then(setStarted, (e: unknown) => {
         api.kit.fail('Dream now did not start', api.kit.errorText(e))
       })
     }
-    const current = night?.night ?? asked
     return (
       <div className="mx-auto max-w-2xl space-y-4 p-4 text-sm">
         <header className="flex items-center justify-between gap-2">
@@ -102,54 +237,19 @@ const dreamsView = (api: UiModApi) =>
             <Sparkles />
             Dream now
           </Button>
-          {current !== undefined && (
-            <span className="flex items-center gap-1">
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label="Night before"
-                onClick={() => {
-                  setAsked(shift(current, -1))
-                }}
-              >
-                <ChevronLeft />
-              </Button>
-              <span className="text-xs tabular-nums">{current}</span>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label="Night after"
-                onClick={() => {
-                  setAsked(shift(current, 1))
-                }}
-              >
-                <ChevronRight />
-              </Button>
-            </span>
-          )}
         </header>
-        {night === null && (
-          <p className="text-muted-foreground">No dreams this night. Dreaming starts in Settings, Lifecycle.</p>
-        )}
-        {night?.state === 'missed' && <p className="text-muted-foreground">Seti was down for the whole window.</p>}
         {started !== null && (
-          <p role="status" className="text-xs text-muted-foreground">
-            Dreaming {String(started.queued)} agents, one after another.
-          </p>
+          <p className="text-xs text-muted-foreground">Dreaming {String(started.queued)} agents, one after another.</p>
         )}
-        {night !== null && night !== undefined && (
-          <>
-            <Agents api={api} runs={night.runs} />
-            <p className="text-xs text-muted-foreground">{skippedLine(night)}</p>
-          </>
-        )}
+        {log !== null && <Log api={api} log={log} onChange={load} />}
       </div>
     )
   }
 
 /**
- * The Dreams view: each agent's dream of a night, who was left out, and Dream now. Its
- * sidebar entry shows only while Dreaming is on or once a dream has run.
+ * The Dreams view: one log of every night across all agents, what dreams measurably freed,
+ * tidied and cost, and Undo for each change. Its sidebar entry shows only while Dreaming is on
+ * or once a dream has run.
  */
 export const dreamingUi = defineMod({
   manifest,

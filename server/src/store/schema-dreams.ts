@@ -116,3 +116,7 @@ CREATE INDEX dream_tidy_kept ON dream_tidy(kind, subject) WHERE state = 'undone'
 CREATE INDEX channel_event_delivery_subscription ON channel_event_delivery(subscription_id, delivered_at);
 ALTER TABLE dream_proposal ADD COLUMN subject TEXT;
 `
+
+/** What each dream measured of its agent's memory at its start and its end, for the dream log. */
+export const DREAM_MEMORY_MEASURES = `ALTER TABLE dream_run ADD COLUMN memory_before JSONB;
+ALTER TABLE dream_run ADD COLUMN memory_after JSONB;`

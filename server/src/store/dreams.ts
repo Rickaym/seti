@@ -1,13 +1,20 @@
-import type { DreamReport, DreamRun, DreamState } from '@seti/shared'
+import type { DreamReport, DreamRun, DreamState, MemoryMeasure } from '@seti/shared'
 import { now, sql, type Db } from '../db.js'
 
 export type DreamRecord = Omit<DreamRun, 'cost_usd' | 'report'> & {
   cost_usd: number | string
   report: DreamReport | null
   not_before?: string | null
+  memory_before?: MemoryMeasure | null
+  memory_after?: MemoryMeasure | null
 }
 
-export const toRun = ({ not_before: _planned, ...record }: DreamRecord): DreamRun => ({
+export const toRun = ({
+  not_before: _planned,
+  memory_before: _before,
+  memory_after: _after,
+  ...record
+}: DreamRecord): DreamRun => ({
   ...record,
   cost_usd: Number(record.cost_usd),
 })
@@ -58,6 +65,11 @@ export const dreamRuns = {
     return row && toRun(row)
   },
   /** Records which wording of the dream prompt the dream runs under. */
+  /** Keeps what the dream measured of its agent's memory at its start and its end. */
+  measured: async (id: number, before: MemoryMeasure, after: MemoryMeasure | null): Promise<void> => {
+    await sql`UPDATE dream_run SET memory_before = ${sql.json({ ...before })},
+      memory_after = ${after === null ? null : sql.json({ ...after })} WHERE id = ${id}`
+  },
   promptUsed: async (id: number, version: string): Promise<void> => {
     await sql`UPDATE dream_run SET prompt_version = ${version} WHERE id = ${id}`
   },

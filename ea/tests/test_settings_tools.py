@@ -387,6 +387,8 @@ class SettingsFake(FakeSeti):
                 return ok(None)
             case "GET", ["dreams", "off"]:
                 return ok(self.dreams_off)
+            case "GET", ["dreams", "log"]:
+                return ok({"days": 30, "nights": [], "totals": {"dreams": 0}})
             case "GET", ["dreams", "cleanups"]:
                 return ok(self.cleanups)
             case "GET", ["dreams", "tidies"]:
@@ -1155,8 +1157,8 @@ async def test_dreaming_is_read_changed_and_switched_per_agent_and_workspace_aft
     read = await tools.call("dreams", {})
     assert read.text.startswith("Nightly Dreaming is off: window 01:00 to 05:00 (no zone chosen yet)")
     assert read.text.endswith(
-        "No night has been planned yet. No agent or workspace is switched out of Dreaming. "
-        "The trash is empty."
+        "No night has been planned yet. No dream in the last 30 days. No agent or workspace is "
+        "switched out of Dreaming. The trash is empty."
     )
     change = {"enabled": True, "zone": "Europe/Istanbul", "window_start": "00:30"}
     asked, changed = await confirm(tools, "dreams", change)
