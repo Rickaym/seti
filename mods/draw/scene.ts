@@ -12,7 +12,7 @@ export interface Scene {
 
 export type Parsed = { ok: true; scene: Scene } | { ok: false; reason: string }
 
-export const DEFAULT_BACKGROUND = '#ffffff'
+const DEFAULT_BACKGROUND = '#ffffff'
 
 const EMPTY: Scene = { elements: [], background: DEFAULT_BACKGROUND, gridSize: null, files: {} }
 

@@ -17,7 +17,7 @@ export interface UnsavedStore {
  * saves fail and retry, `changed` when the file changed on disk under unsaved work, and
  * `readonly` when there is no save.
  */
-export type DocStatus = 'saved' | 'unsaved' | 'failed' | 'changed' | 'readonly'
+type DocStatus = 'saved' | 'unsaved' | 'failed' | 'changed' | 'readonly'
 
 export interface DocState {
   status: DocStatus

@@ -1,6 +1,6 @@
 import type { ModFilePlace } from '@seti/mod-api'
 
-export const EXTENSION = '.excalidraw'
+const EXTENSION = '.excalidraw'
 
 const two = (n: number) => String(n).padStart(2, '0')
 
