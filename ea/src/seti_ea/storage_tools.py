@@ -123,9 +123,12 @@ class StorageTools:
 
     async def _overview(self) -> ToolResult:
         data = _dict(await self._seti.get("/storage"))
+        trash = (
+            f", {size_words(data.get('trash_bytes'))} of it in the trash" if data.get("trash_bytes") else ""
+        )
         lines = [
             f"Agents' folders and orphans take {'at least ' if data.get('total_capped') else ''}"
-            f"{size_words(data.get('total_bytes'))}; Clean could free "
+            f"{size_words(data.get('total_bytes'))}{trash}; Clean could free "
             f"{size_words(data.get('rebuildable_bytes'))} of rebuildable folders."
         ]
         health = _dict(data.get("health"))

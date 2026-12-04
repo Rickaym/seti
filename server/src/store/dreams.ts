@@ -32,6 +32,22 @@ export const dreamRuns = {
     }
     return toRun(row)
   },
+  /** Whether Dream now started a dream on a night. */
+  manualOn: async (night: string): Promise<boolean> => {
+    const rows = await sql`SELECT 1 FROM dream_run WHERE night = ${night} AND kind = 'manual' LIMIT 1`
+    return rows.length > 0
+  },
+  /** Records a dream Dream now left out, with why, so the log shows it. */
+  skipped: async (run: { task_id: string; night: string; model: string; reason: string }): Promise<DreamRun> => {
+    const [row] = await sql<
+      DreamRecord[]
+    >`INSERT INTO dream_run (task_id, night, kind, state, reason, model, started_at)
+      VALUES (${run.task_id}, ${run.night}, 'manual', 'skipped', ${run.reason}, ${run.model}, ${now()}) RETURNING *`
+    if (row === undefined) {
+      throw new Error('The skip was not recorded')
+    }
+    return toRun(row)
+  },
   /** Ends a running dream; undefined when it runs no more, so a dream ends once. */
   end: async (id: number, end: DreamEnd, db: Db = sql): Promise<DreamRun | undefined> => {
     const report = end.report === null ? null : sql.json({ ...end.report })

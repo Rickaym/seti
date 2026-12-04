@@ -8,7 +8,7 @@ import { asText, MEMORY_CAP } from './memory-files.js'
 /** The tool server a dream reports through, and its one tool. */
 export const DREAM_SERVER = 'dream'
 export const DREAM_REPORT = 'dream_report'
-/** The tool a dream proposes clean-ups with, served only when the user turned clean-ups on. */
+/** The tool a dream proposes unused files for the trash with, served only when Seti listed some. */
 export const DREAM_PROPOSE = 'dream_propose'
 
 /** Where a dream works, as its sandbox shows the paths. */

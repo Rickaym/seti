@@ -2,7 +2,7 @@
   "id": "draw",
   "name": "Draw",
   "version": "1.0.0",
-  "seti": "^1.32",
+  "seti": "^1.33",
   "description": "Draws diagrams in Excalidraw files beside the code, saved in the agent's folder where agents can read and write them.",
   "author": "Seti",
   "icon": "pen-tool",

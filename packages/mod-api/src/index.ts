@@ -22,7 +22,7 @@ export type {
   WorkspaceGrid,
   Aside,
   DreamNight,
-  DreamProposal,
+  DreamNowResult,
   DreamReport,
   DreamRun,
   AsideAsker,

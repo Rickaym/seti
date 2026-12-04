@@ -14,7 +14,8 @@ Everything Seti tells a dream is in `server/src/dreams/prompt.ts`:
   treat what it reads.
 - `dreamMessage` is the one message the dream gets: the night, where its digest, its configuration
   list and memory folders are, and the seven steps.
-- `REVIEW` holds the two variants of step 5, report only or clean-up proposals.
+- `workspaceStep` holds the variants of step 6: tidy off, or tidy on with or without a list of
+  unused files.
 
 Two other texts reach the model and belong to the same review: the descriptions of the
 `dream_report` and `dream_propose` tools in `server/src/dreams/tools.ts` (with the report's field
@@ -50,11 +51,10 @@ part of it.
 | Step 4, review what is already there                                    | Early dreams added one to three notes and rarely pruned or merged. Removing what the day or the files disprove and merging what overlaps keeps the index worth trusting. "Never only because the day did not mention it", "keep feedback and the user's preferences unless contradicted" and "when unsure, keep" guard against pruning too much |
 | "To remove a topic file, write it empty"                                | The gate lets a dream write its memory folder but delete nothing. After the dream Seti removes a topic file the dream emptied, recorded with its text like any change, so Undo puts it back                                                                                                                                                     |
 | "Leave the folder valid after every write"                              | A turn of the agent or a restart can cut a dream at any point                                                                                                                                                                                                                                                                                   |
-| Step 6, the workspace read-only                                         | Tidying at the lowest risk; clean-ups are proposals the user allows                                                                                                                                                                                                                                                                             |
-| Step 6, decide on each listed item: apply, propose or keep              | Seti's rule finds the candidates; the dream adds what only the agent's context shows. Propose when unsure puts the call with the user, and leaving an item out keeps it                                                                                                                                                                         |
+| Step 6, the workspace read-only, Seti applies the tidy                  | The dream only picks from the list Seti made of files unused for two weeks; Seti checks each pick again and does the rebuildable folders and merged clones itself, so a model never deletes anything                                                                                                                                            |
+| Step 6, name each listed item to remove or leave it out                 | Seti's rule finds the candidates; the dream adds what only the agent's context shows. Nothing waits on the user, so leaving an item out keeps it                                                                                                                                                                                                |
 | Step 7, config entries, and Seti's own changes left out of tidied       | Seti applies the entries and lists what it applied under Tidied with an Undo, so the dream repeating them would show each change twice                                                                                                                                                                                                          |
 | Step 7, tidied lines with what and why                                  | The user judges the tuning from them: every removal, merge, move or correction with its reason, up to 20 (`shared/src/dreams.ts`)                                                                                                                                                                                                               |
-| Step 7, at most 3 asks                                                  | Read on a phone in the morning; only what the user alone can decide                                                                                                                                                                                                                                                                             |
 
 The gate, the read-only sandbox, model-only network and the refusal of credentials in memory hold
 whatever the prompt says. A prompt change can make dreams more or less useful; it cannot give a
@@ -81,14 +81,13 @@ subscriptions that are 30 days old or more and had nothing delivered for 30 days
 kinds and whether a poller or reminder is on. The list holds no secret, script or host and nothing
 of other agents. A subscription the user put back with Undo is never listed again.
 
-The dream answers each item in its report's `config` field with apply or propose and a reason.
+The dream names each item to remove in its report's `config` field, with a reason.
 After a dream that ended on its own, Seti acts on its own copy of the list, not the file: it
 checks each item is listed, still the agent's, unchanged and still unused, applies at most 5
 (`server/src/dreams/config-apply.ts`) and turns every refusal into a `Seti:` line under found. An
 applied unsubscribe is audited with the dream's run and shows under Tidied with its reason and
-Undo, which restores the subscription with its id, filter, delivery and history. A proposed one
-waits with the clean-ups for the user's Allow. A cut, stopped or failed dream changes no
-configuration.
+Undo, which restores the subscription with its id, filter, delivery and history. A cut, stopped
+or failed dream changes no configuration.
 
 Linked pull requests and followed threads are not listed: Seti already unlinks a merged or closed
 pull request and stops a quiet thread by its own rules. Security settings, credentials,
@@ -125,7 +124,6 @@ follows a reason it understands into cases a rule does not name.
 | Dreams remove notes you wanted kept                                 | The tidied lines name each removal and its reason, and Undo puts the file back. Name that kind of note in step 4's guards and say why it must stay; "When unsure, keep the note" is the brake                                                                                                                                                                                          |
 | A dream dropped something you wanted                                | Name that kind of memory in the "Why memory exists" list (for example, the user's preferences about review). If it was merged away, the "only shorten or combine" bullet is where to say what a merge must keep                                                                                                                                                                        |
 | Reports say nothing useful                                          | Step 7 sets the report's parts. Say what a useful line is for you (an outcome, a file, a decision) and that an empty part is better than filler. The field limits are in `shared/src/dreams.ts`                                                                                                                                                                                        |
-| Too many asks                                                       | Step 7 caps asks at 3; say what only you can decide and that anything the files settle is not an ask. Contradictions it cannot settle become asks through step 3's `[conflict]` rule, so tighten that first                                                                                                                                                                            |
 | Dreams cost too much or take too many steps                         | The budget and steps are settings and limits, not wording. In the prompt, step 1's "open one when the digest, the review or your work needs it", step 4's review, step 2's "open what the digest points at" and step 6's workspace review are where the steps go. A dream of an agent whose transcript has nothing new since its last finished dream runs no session and costs nothing |
 | Dreams unsubscribe what you wanted kept                             | Undo puts it back and it is never listed again. If a kind keeps coming back, name it in the "Why configuration goes stale" paragraph and say why it stays, as with "something scheduled or still expected"                                                                                                                                                                             |
 | Unused subscriptions stay                                           | The found lines say when Seti refused a decision and why. If the dream keeps every item, step 6's "apply when nothing in the role, the memory or the day says the agent still waits on it" is the lever; the 30-day rule and the cap of 5 are limits in `server/src/dreams/config-stale.ts` and `config-apply.ts`, not wording                                                         |

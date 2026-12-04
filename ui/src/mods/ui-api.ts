@@ -1,6 +1,6 @@
 import type { UiModApi } from '@seti/mod-api'
-import { modScoped, type Disposer, type ModManifest } from '@seti/shared'
-import { apiPostStream, apiRequest } from '@/api'
+import { modScoped, type Disposer, type DreamNowResult, type ModManifest } from '@seti/shared'
+import { apiPost, apiPostStream, apiRequest } from '@/api'
 import { COMMAND_PREFIX, openPalette } from '@/components/palette/palette-store'
 import { isTyping } from '@/components/shortcuts/chords'
 import { chatSearchIn } from '@/components/shortcuts/find'
@@ -98,6 +98,21 @@ function agentsOf(id: string, manifest: ModManifest): UiModApi['agents'] {
     },
     closeDock: (agent, dock) => {
       closeAgentDock(agent, dockKey(dock))
+    },
+  }
+}
+
+/** Dream now as the user who clicked, for a mod granted the bundled-only tasks.dream. */
+function dreamsOf(manifest: ModManifest): UiModApi['dreams'] {
+  const granted = () => {
+    if (!manifest.capabilities.some((capability) => capability.name === 'tasks.dream')) {
+      throw new Error(`${manifest.name} does not hold tasks.dream`)
+    }
+  }
+  return {
+    now: async () => {
+      granted()
+      return apiPost<DreamNowResult>('/dreams/now', {})
     },
   }
 }
@@ -225,6 +240,7 @@ export function uiApi(manifest: ModManifest, { track, ownPage, switches }: UiApi
     panels: PANELS,
     app: APP,
     agents: agentsOf(id, manifest),
+    dreams: dreamsOf(manifest),
     terminals: MOD_TERMINALS,
     keys: MOD_KEYS,
     assetUrl: (name) => modAssetUrl(id, name),

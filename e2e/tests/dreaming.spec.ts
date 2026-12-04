@@ -1,15 +1,21 @@
-import { dreams, idleAgent, lastMemoryActor } from './support/dreams.js'
+import { dreamNow, dreams, dreamt, idleAgent, lastMemoryActor } from './support/dreams.js'
 import { DREAM_LINE, DREAM_SUMMARY } from './support/fake-dream.js'
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-test('Dream now tidies the memory, shows the report and undoes a file', async ({ page, request }) => {
+test('the agent settings start no dream; a dream shows its report and undoes a file', async ({ page, request }) => {
   const id = await idleAgent(request)
   await page.goto(`/#agents/${id}`)
   await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).click()
-  await dreams(page).getByRole('button', { name: 'Dream now' }).click()
+  await expect(dreams(page).getByRole('button', { name: 'Nightly' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Dream now|Dreaming/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await dreamNow(request)
+  await dreamt(request, id)
+  await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).click()
   const last = dreams(page).getByRole('button', { name: 'Last dream' })
   await expect(last).toContainText('done, 1 memory file changed')
   await last.click()

@@ -2,13 +2,12 @@ import { z } from 'zod'
 
 const line = (max: number) => z.string().trim().min(1).max(max)
 
-/** What a dream decides about one item of the configuration Seti listed for it. */
+/** An item of the configuration Seti listed that a dream removes; Seti checks it again first. */
 export const dreamConfigDecision = z.strictObject({
   item: z
     .string()
     .regex(/^[a-z]+-[\w.-]{1,64}$/)
     .describe('The item id from the configuration list, such as sub-12'),
-  decision: z.enum(['apply', 'propose']).describe('apply: Seti removes it after the dream; propose: the user decides'),
   reason: line(160).describe('One line: why the agent no longer needs it'),
 })
 export type DreamConfigDecision = z.infer<typeof dreamConfigDecision>
@@ -22,7 +21,6 @@ export const dreamReport = z.strictObject({
     .default([])
     .describe('Every note removed, merged, moved or corrected, one line each with what and why.'),
   remembered: z.array(line(160)).max(10).default([]).describe('New things worth knowing.'),
-  asks: z.array(line(120)).max(3).default([]).describe('At most 3 things only the user can decide.'),
   found: z
     .array(line(200))
     .max(5)
@@ -33,7 +31,7 @@ export const dreamReport = z.strictObject({
     .array(dreamConfigDecision)
     .max(10)
     .optional()
-    .describe('Your decision on each item of the configuration list you apply or propose; leave out what stays.'),
+    .describe('Each item of the configuration list to remove, with why; leave out what stays.'),
 })
 export type DreamReport = z.infer<typeof dreamReport>
 
@@ -89,7 +87,7 @@ export interface DreamSettings {
   night_budget_usd: number
   /** How many dreams may run at once, 1 to 3. */
   at_once: number
-  /** Whether dreams may propose clean-ups for the user to allow; off means report only. */
+  /** Whether each dream ends with a tidy of its agent's workspace that Seti applies on its own. */
   cleanups: boolean
 }
 
@@ -139,57 +137,56 @@ export interface DreamNight {
   cost_usd: number
 }
 
-/** What a dream may propose to clean up; nothing changes until the user allows it. */
-export const DREAM_PROPOSAL_KINDS = ['trash', 'remove_worktree', 'delete_branch'] as const
-export type DreamProposalKind = (typeof DREAM_PROPOSAL_KINDS)[number]
-
+/** What a dream proposes for the trash from Seti's list; Seti checks it and decides. */
 export const dreamProposalInput = z.strictObject({
-  kind: z.enum(DREAM_PROPOSAL_KINDS).describe('trash a file or folder, remove a worktree, or delete a branch'),
-  target: z
-    .string()
-    .trim()
-    .min(1)
-    .max(1000)
-    .describe('The absolute path; for a branch, the checkout path, a colon and the branch name'),
-  reason: line(200).describe('One line: why it is safe and worth removing'),
+  target: z.string().trim().min(1).max(1000).describe("The absolute path, exactly as Seti's list names it"),
+  reason: line(200).describe('One line: why the agent no longer needs it'),
 })
 export type DreamProposalInput = z.infer<typeof dreamProposalInput>
 
-export const DREAM_PROPOSAL_STATES = ['pending', 'allowed', 'denied', 'expired', 'failed'] as const
+/**
+ * What a dream's workspace tidy touches: rebuildable folders and merged clones Seti removes
+ * outright, and what the dream proposed, which Seti moves into the trash.
+ */
+export type DreamCleanupKind = 'rebuildable' | 'clone' | 'trash'
 
-/** A dream's proposal: a clean-up, or an unsubscribe it was unsure of. */
-export type DreamProposalAnyKind = DreamProposalKind | 'unsubscribe'
+/** `pending` while the dream runs; then removed outright, moved into the trash, or refused. */
+export type DreamCleanupState = 'pending' | 'removed' | 'trashed' | 'refused'
 
-/** A clean-up a dream proposed, and what the user decided. */
-export interface DreamProposal {
+/** One thing a dream's workspace tidy removed, moved into the trash or refused, with why. */
+export interface DreamCleanup {
   id: number
   run_id: number
   task_id: string
-  kind: DreamProposalAnyKind
+  kind: DreamCleanupKind
   target: string
   reason: string
   bytes: number
-  state: (typeof DREAM_PROPOSAL_STATES)[number]
-  /** Why it was refused or failed when the user allowed it. */
+  state: DreamCleanupState
+  /** Why Seti refused it; null otherwise. */
   detail: string | null
   created_at: string
   decided_at: string | null
 }
 
-export const dreamDecision = z.strictObject({ decision: z.enum(['allow', 'deny']) })
-export type DreamDecision = z.infer<typeof dreamDecision>
-
-/** Something an allowed clean-up moved aside, kept until `purge_after`. */
+/** Something a dream's tidy moved aside, kept until `purge_after` or sooner on a tight disk. */
 export interface TrashItem {
   id: number
   task_id: string
   proposal_id: number
-  kind: DreamProposalKind
   original_path: string
   bytes: number
   created_at: string
   purge_after: string
   restored_at: string | null
+}
+
+/** What Dream now started: one dream of each agent that may dream, one after another. */
+export interface DreamNowResult {
+  /** The agents queued, in the order they dream. */
+  queued: number
+  /** Agents left out, counted by reason. */
+  skipped: Record<string, number>
 }
 
 /** A configuration change Seti applied for a dream, which Undo restores exactly. */

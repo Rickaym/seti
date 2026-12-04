@@ -1,9 +1,8 @@
 import { z } from 'zod'
 import { nightLine } from '../dreams/brief.js'
 import { setTaskDreaming } from '../dreams/settings.js'
-import { startDream } from '../dreams/start.js'
 import { dreamNights, dreamOptOuts, dreamSettings, nightRuns } from '../store/dream-nights.js'
-import { dreamProposals } from '../store/dream-proposals.js'
+import { dreamCleanups } from '../store/dream-proposals.js'
 import { dreamTidies } from '../store/dream-tidies.js'
 import { dreamRuns } from '../store/dreams.js'
 import { liveTask, taskRef } from './refs.js'
@@ -16,7 +15,13 @@ async function overview() {
   const [settings, night, off] = await Promise.all([dreamSettings.get(), dreamNights.latest(), dreamOptOuts.get()])
   return {
     settings,
-    last_night: night === undefined ? null : { night: night.night, line: nightLine(await nightRuns.of(night.night)) },
+    last_night:
+      night === undefined
+        ? null
+        : {
+            night: night.night,
+            line: nightLine(await nightRuns.of(night.night), await dreamCleanups.freedOn(night.night)),
+          },
     switched_out: { tasks: [...off.tasks], workspaces: [...off.workspaces] },
   }
 }
@@ -24,13 +29,12 @@ async function overview() {
 const dreams = setiTool({
   name: 'dreams',
   description:
-    "Dreams: sandboxed sessions that tidy an agent's memory folder and decide on its unused channel subscriptions, each change undoable. Without task, Dreaming's settings, last night, and the agents and workspaces switched out. With task, that agent's recent dreams, reports and configuration changes; with start, run one dream of another agent now; with dreaming, switch another agent in or out of nightly Dreaming.",
+    "Dreams: sandboxed sessions that tidy an agent's memory, its unused channel subscriptions and, when that is on, its workspace, each change undoable or restorable. Without task, Dreaming's settings, last night, and the agents and workspaces switched out. With task, that agent's recent dreams, reports, configuration changes and workspace clean-ups; with dreaming, switch another agent in or out of nightly Dreaming.",
   input: {
     task: taskRef.optional(),
-    start: z.boolean().optional().describe('true to start a dream of the agent now'),
     dreaming: z.boolean().optional().describe('true to switch the agent into nightly Dreaming, false to switch it out'),
   },
-  run: async ({ task: ref, start, dreaming }, ctx) => {
+  run: async ({ task: ref, dreaming }, ctx) => {
     if (ref === undefined) {
       return overview()
     }
@@ -39,11 +43,6 @@ const dreams = setiTool({
       notSelf(ctx, task, 'switch Dreaming for')
       await setTaskDreaming(task, dreaming)
       return done(`Switched nightly Dreaming ${dreaming ? 'on' : 'off'} for ${task.title}.`)
-    }
-    if (start === true) {
-      notSelf(ctx, task, 'start a dream of')
-      const run = await startDream(task)
-      return done(`Started a dream of ${task.title} (run ${String(run.id)}); its report comes when it ends.`)
     }
     const off = (await dreamOptOuts.get()).tasks.has(task.id)
     const runs = (await dreamRuns.forTask(task.id, SHOWN)).map(
@@ -60,7 +59,7 @@ const dreams = setiTool({
     return {
       nightly: !off,
       runs,
-      cleanups_waiting: await dreamProposals.pending(task.id),
+      cleanups: await dreamCleanups.ofTask(task.id, SHOWN * 4),
       config_changes: await dreamTidies.forTask(task.id, SHOWN),
     }
   },

@@ -84,10 +84,6 @@ export const AGENT_SETTING_ENTRIES = [
   setting('memory', 'Memory', 'session', 'choice'),
   setting('cpu', 'CPU', 'session', 'choice'),
   { ...setting('compaction', 'Compaction', 'session', 'choice'), applies: NEXT, needs: ['compaction'] },
-  {
-    ...setting('dream', 'Dream now', 'footer', 'action'),
-    needs: ['dreams'],
-  },
   { ...setting('nightly', 'Nightly', 'footer', 'toggle'), needs: ['dreams'] },
   setting('runtime', 'Continue on', 'footer', 'choice'),
   setting('restart', 'Restart session', 'footer', 'action'),

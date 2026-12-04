@@ -15,6 +15,7 @@ import { claudeSession } from '../runtimes/claude/session.js'
 import { adapterFor } from '../runtimes/registry.js'
 import { sandboxPolicy } from '../store/sandbox.js'
 import { USER_AUTH } from '../test-auth.js'
+import { dreamAgent } from './now.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -135,17 +136,12 @@ async function agent(): Promise<{ id: string; memory: string }> {
 }
 
 async function dreamOf(id: string): Promise<DreamRun> {
-  expect((await send<DreamRun>('POST', `/tasks/${id}/dream`, {})).status).toBe(200)
-  return vi.waitFor(
-    async () => {
-      const [run] = (await send<DreamRun[]>('GET', `/tasks/${id}/dreams`)).data
-      if (run === undefined || run.state === 'running') {
-        throw new Error('still dreaming')
-      }
-      return run
-    },
-    { timeout: 15_000, interval: 100 },
-  )
+  const task = await tasks.get(id)
+  const run = task === undefined ? undefined : await dreamAgent(task)
+  if (run === undefined) {
+    throw new Error('no dream')
+  }
+  return run
 }
 
 describe.skipIf(!bwrap)('a dream that tidies old memory', () => {
