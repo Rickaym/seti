@@ -12,7 +12,7 @@ import {
 } from './support/questions.js'
 import { expectKeptOut, fixtureValue, SECRET_NAME, SECRET_PURPOSE, secretAgent } from './support/secret-questions.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV })
+test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'secret-questions' })
 
 test('an agent asks for a secret and gets only the path of the file the user filled', async ({ page, request }) => {
   const asker = await secretAgent(request, 'Speech')
