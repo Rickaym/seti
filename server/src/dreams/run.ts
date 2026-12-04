@@ -1,25 +1,28 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { type DreamProposalInput, type DreamReport, type DreamRun, type RuntimeEvent, type Task } from '@seti/shared'
+import type { DreamProposalInput, DreamReport, DreamRun, Task } from '@seti/shared'
 import { sharedMemory } from '../agent-memory.js'
 import { audit } from '../audit.js'
 import { launchPlan } from '../launch-plan.js'
 import { maintenanceLauncher } from '../launcher.js'
-import type { DreamSession, DreamSupport, SessionMessage } from '../runtimes/adapter.js'
+import type { DreamSession, DreamSupport } from '../runtimes/adapter.js'
 import { projectSlug } from '../sandbox-mounts.js'
-import { isRunning, watchTurnStarts } from '../session-mirror.js'
 import { sandboxContext, workingDirs } from '../session-options.js'
 import { dreamRuns, type DreamEnd } from '../store/dreams.js'
-import { mergedClones } from '../work-clones.js'
 import { workspaceDir } from '../workspace/dir.js'
 import { applyConfig, configSnapshot, type ConfigOutcome, type ConfigSnapshot } from './config-apply.js'
 import { composeDigest, dayRows } from './digest.js'
-import { denialKind, dreamGate, type DreamPlaces } from './gate.js'
+import { dreamGate, type DreamPlaces } from './gate.js'
+import { unusedFiles, unusedText, type Unused } from './idle.js'
 import { forgetBefore, keepBefore, recordAfter } from './kept.js'
-import type { MemorySnapshot } from './memory-snapshot.js'
+import { measureMemory } from './measure.js'
+import { snapshotMemory, type MemorySnapshot } from './memory-snapshot.js'
 import { DREAM_PROMPT_VERSION, dreamAppend, dreamMessage } from './prompt.js'
+import { tidyRoots } from './proposal-checks.js'
 import { fileProposal } from './proposals.js'
 import { reportMarkdown } from './report.js'
+import { Tally, TurnWatch } from './tally.js'
+import { tidyWorkspace, type TidyOutcome } from './tidy.js'
 import { dreamTools } from './tools.js'
 
 /** What one dream may use: its model, `dream_steps`, `dream_time` and `dream_budget`. */
@@ -30,7 +33,7 @@ export interface DreamLimits {
   budgetUsd: number
   /** When a nightly dream's window ends, as epoch milliseconds; it stops there. */
   until?: number
-  /** Whether it may propose clean-ups for the user to allow. */
+  /** Whether it ends with a tidy of the agent's workspace that Seti applies. */
   cleanups?: boolean
 }
 
@@ -54,65 +57,6 @@ export interface DreamJob {
   before: MemorySnapshot
   dream: DreamSupport
   limits: DreamLimits
-}
-
-/** What a dream did while it ran, counted from its reports and its gate. */
-class Tally {
-  steps = 0
-  denials = 0
-  cost = 0
-  finished = false
-  report: DreamReport | null = null
-  end: { state: DreamEnd['state']; reason: string | null } | null = null
-
-  /** Keeps the first way the dream ended; a later one does not replace it. */
-  ended(state: DreamEnd['state'], reason: string | null): void {
-    this.end ??= { state, reason }
-  }
-
-  /** Refused calls by kind, never with their arguments. */
-  readonly deniedBy: Record<string, number> = {}
-
-  denied(refusal: string | null): void {
-    if (refusal !== null) {
-      this.denials += 1
-      const kind = denialKind(refusal)
-      this.deniedBy[kind] = (this.deniedBy[kind] ?? 0) + 1
-    }
-  }
-
-  reported(report: DreamReport): void {
-    this.report = report
-  }
-
-  /** Takes one message: its events, and the dream's cost so far where the runtime reports it. */
-  take(message: SessionMessage, reportedCost: DreamSupport['reportedCost']): void {
-    message.events.forEach((event) => {
-      this.count(event)
-    })
-    this.cost = reportedCost(message.raw) ?? this.cost
-  }
-
-  /** Whether the dream spent past its budget while its runtime let it go on. */
-  overBudget(budgetUsd: number): boolean {
-    return this.end === null && !this.finished && this.cost > budgetUsd
-  }
-
-  private count(event: RuntimeEvent): void {
-    if (event.type === 'tool.started' && event.thread === '') {
-      this.steps += 1
-    } else if (event.type === 'turn.ended') {
-      this.finished = true
-      this.cost = event.costUsd ?? this.cost
-      if (event.ending === 'budget_limit') {
-        this.ended('stopped', 'It reached its budget.')
-      } else if (event.ending === 'turn_limit') {
-        this.ended('stopped', 'It reached its step limit.')
-      } else if (event.status === 'error') {
-        this.ended('failed', event.error ?? event.result)
-      }
-    }
-  }
 }
 
 /** The night's folder in the agent's workspace, which the dream may write: digest and report. */
@@ -145,39 +89,11 @@ async function writeDigest(job: DreamJob, since: string | null): Promise<{ file:
 
 /** The report of a dream that found nothing new since the last one, which runs no session. */
 const NOTHING_NEW: DreamReport = {
-  summary: 'Nothing new since the last dream, so nothing to tidy.',
+  summary: 'Nothing new since the last dream, so its memory stayed as it was.',
   tidied: [],
   remembered: [],
-  asks: [],
   found: [],
   nothing_to_do: true,
-}
-
-/** Hears every turn of the agent that starts from the dream's start on, however short. */
-class TurnWatch {
-  private started: boolean
-  private cut: (() => void) | null = null
-  readonly end: () => void
-
-  constructor(taskId: string) {
-    this.started = isRunning(taskId)
-    this.end = watchTurnStarts(taskId, () => {
-      this.started = true
-      this.cut?.()
-    })
-  }
-
-  /** Calls `cut` now if a turn started already, else when one starts, until disarmed. */
-  arm(cut: () => void): void {
-    this.cut = cut
-    if (this.started) {
-      cut()
-    }
-  }
-
-  disarm(): void {
-    this.cut = null
-  }
 }
 
 /** Follows the session to its end, stopping it at the time limit or when the agent starts a turn. */
@@ -238,13 +154,34 @@ async function writeConfig(job: DreamJob, snapshot: ConfigSnapshot): Promise<str
   return file
 }
 
-async function dreamSession(job: DreamJob, tally: Tally, night: string, turns: TurnWatch): Promise<ConfigSnapshot> {
+/** Lists the agent's long-unused files beside the digest when the tidy is on; null when none. */
+async function writeUnused(job: DreamJob, listed: ReadonlyMap<string, Unused>): Promise<string | null> {
+  if (listed.size === 0) {
+    return null
+  }
+  const file = path.join(nightDir(job), 'unused.md')
+  await fs.promises.writeFile(file, unusedText([...listed.values()]), { mode: 0o600 })
+  return file
+}
+
+/** What Seti read before the session and acts on after it. */
+interface Before {
+  snapshot: ConfigSnapshot
+  listed: ReadonlyMap<string, Unused>
+}
+
+const NOTHING_BEFORE: Before = { snapshot: { items: new Map(), text: null }, listed: new Map() }
+
+async function dreamSession(job: DreamJob, tally: Tally, night: string, turns: TurnWatch): Promise<Before> {
   const since = await lastDream(job)
   const { file: digest, empty } = await writeDigest(job, since)
   if (empty && since !== null) {
     tally.reported(NOTHING_NEW)
-    return { items: new Map(), text: null }
+    return NOTHING_BEFORE
   }
+  const listed = new Map(
+    job.limits.cleanups === true ? unusedFiles(tidyRoots(job.task)).map((item) => [item.path, item]) : [],
+  )
   const snapshot = await configSnapshot(job.task.id, job.run.night)
   const launcher = await maintenanceLauncher(job.task, { writable: [night] }, await launchPlan(job.task))
   if (launcher === null) {
@@ -257,7 +194,7 @@ async function dreamSession(job: DreamJob, tally: Tally, night: string, turns: T
     return refusal
   }
   const propose =
-    job.limits.cleanups === true ? async (input: DreamProposalInput) => fileProposal(job.task, job.run, input) : null
+    listed.size === 0 ? null : async (input: DreamProposalInput) => fileProposal(job.task, job.run, listed, input)
   const tools = dreamTools(async (report) => {
     tally.reported(report)
     return Promise.resolve()
@@ -273,12 +210,12 @@ async function dreamSession(job: DreamJob, tally: Tally, night: string, turns: T
       lastDream: since,
       digest,
       config: await writeConfig(job, snapshot),
+      unused: await writeUnused(job, listed),
       memory: places.memory,
       shared: places.shared,
       maxSteps: job.limits.steps,
       budgetUsd: job.limits.budgetUsd,
       cleanups: job.limits.cleanups === true,
-      mergedClones: job.limits.cleanups === true ? await mergedClones(job.task.id) : [],
     }),
     maxTurns: job.limits.steps,
     budgetUsd: job.limits.budgetUsd,
@@ -286,12 +223,12 @@ async function dreamSession(job: DreamJob, tally: Tally, night: string, turns: T
   await dreamRuns.promptUsed(job.run.id, DREAM_PROMPT_VERSION)
   const session = await job.dream.open(spec, launcher, { gate, tools }, new AbortController())
   await follow(session, job, tally, turns)
-  return snapshot
+  return { snapshot, listed }
 }
 
 /** Applies the dream's configuration decisions; a failure becomes a line of the report. */
-async function configAfter(job: DreamJob, tally: Tally, snapshot: ConfigSnapshot | null): Promise<ConfigOutcome> {
-  if (snapshot === null) {
+async function configAfter(job: DreamJob, tally: Tally, snapshot: ConfigSnapshot): Promise<ConfigOutcome> {
+  if (snapshot.items.size === 0) {
     return { applied: [], found: [] }
   }
   try {
@@ -304,10 +241,35 @@ async function configAfter(job: DreamJob, tally: Tally, snapshot: ConfigSnapshot
   }
 }
 
+/** Keeps the memory folder's size, files and loaded index at the dream's start and its end. */
+async function measure(job: DreamJob): Promise<void> {
+  const now = await snapshotMemory(job.memory)
+  await dreamRuns.measured(job.run.id, measureMemory(job.before), now.ok ? measureMemory(now.files) : null)
+}
+
+/** The workspace tidy, when it is on and the agent did not start a turn during the dream. */
+async function tidyAfter(
+  job: DreamJob,
+  tally: Tally,
+  listed: ReadonlyMap<string, Unused>,
+): Promise<TidyOutcome | null> {
+  if (job.limits.cleanups !== true) {
+    return null
+  }
+  if (tally.end?.state === 'cut') {
+    return {
+      freed: { rebuildable: 0, clone: 0, trash: 0 },
+      found: ['Seti: left the workspace as it was, since the agent started a turn'],
+    }
+  }
+  return tidyWorkspace(job.task, job.run, listed)
+}
+
 /**
  * Runs one dream to its end: writes the day's digest, runs the session in the agent's maintenance
- * sandbox, records each memory file it changed as a revision, and stores the outcome with its
- * audit event in one transaction, so a dream is never seen ended without it.
+ * sandbox, records each memory file it changed as a revision, tidies the workspace when that is
+ * on, and stores the outcome with its audit event in one transaction, so a dream is never seen
+ * ended without it.
  */
 export async function runDream(job: DreamJob): Promise<DreamRun | undefined> {
   const tally = new Tally()
@@ -315,9 +277,9 @@ export async function runDream(job: DreamJob): Promise<DreamRun | undefined> {
   fs.mkdirSync(night, { recursive: true, mode: 0o700 })
   keepBefore(job.task.id, job.run.id, job.before)
   const turns = new TurnWatch(job.task.id)
-  let snapshot: ConfigSnapshot | null = null
+  let before = NOTHING_BEFORE
   try {
-    snapshot = await dreamSession(job, tally, night, turns)
+    before = await dreamSession(job, tally, night, turns)
   } catch (e) {
     tally.ended('failed', e instanceof Error ? e.message : String(e))
   } finally {
@@ -325,8 +287,10 @@ export async function runDream(job: DreamJob): Promise<DreamRun | undefined> {
   }
   const after = await recordAfter(job.task.id, job.run, job.memory, job.before)
   forgetBefore(job.task.id, job.run.id)
-  const config = await configAfter(job, tally, snapshot)
-  const found = [...(tally.report?.found ?? []), ...after.found, ...config.found].slice(0, 10)
+  await measure(job)
+  const config = await configAfter(job, tally, before.snapshot)
+  const tidy = await tidyAfter(job, tally, before.listed)
+  const found = [...(tally.report?.found ?? []), ...after.found, ...config.found, ...(tidy?.found ?? [])].slice(0, 10)
   const report = tally.report === null ? null : { ...tally.report, found }
   const end: DreamEnd = {
     state: tally.end?.state ?? 'done',
@@ -359,6 +323,13 @@ export async function runDream(job: DreamJob): Promise<DreamRun | undefined> {
               denied_by: Object.entries(tally.deniedBy).map(([kind, n]) => `${kind} ${String(n)}`),
               memory_changes: end.memory_changes,
               config_changes: config.applied.length,
+              ...(tidy === null
+                ? {}
+                : {
+                    freed_rebuildable: tidy.freed.rebuildable,
+                    freed_clone: tidy.freed.clone,
+                    freed_trash: tidy.freed.trash,
+                  }),
             },
           },
   )

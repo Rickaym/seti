@@ -1,90 +1,86 @@
-import type { DreamProposal, DreamProposalAnyKind, TrashItem } from '@seti/shared'
+import type { DreamCleanup, DreamCleanupKind, DreamCleanupState, TrashItem } from '@seti/shared'
 import { now, sql } from '../db.js'
 
-type ProposalRow = Omit<DreamProposal, 'bytes'> & { bytes: number | string; subject: string | null }
-type TrashRow = Omit<TrashItem, 'bytes'> & { bytes: number | string; trash_path: string; meta: TrashMeta }
+type CleanupRow = Omit<DreamCleanup, 'bytes'> & { bytes: number | string; subject: string | null }
+type TrashRow = Omit<TrashItem, 'bytes'> & { bytes: number | string; trash_path: string; kind: string; meta: unknown }
 
-/** What a restore needs besides the folder: the branch and its tip, for branches and worktrees. */
-export interface TrashMeta {
-  repo?: string
-  branch?: string
-  tip?: string
-}
+const toCleanup = ({ subject: _subject, ...row }: CleanupRow): DreamCleanup => ({ ...row, bytes: Number(row.bytes) })
 
-const toProposal = ({ subject: _subject, ...row }: ProposalRow): DreamProposal => ({ ...row, bytes: Number(row.bytes) })
-
-/** A proposal to file: a clean-up, or an unsubscribe with the subscription it names as subject. */
-export interface NewProposal {
-  kind: DreamProposalAnyKind
+/** One thing for a dream's workspace tidy: what, where, why, and how it ended if it did. */
+export interface NewCleanup {
+  kind: DreamCleanupKind
   target: string
   reason: string
-  subject?: string
+  bytes: number
+  state: DreamCleanupState
+  detail?: string | null
 }
-const toTrash = ({ trash_path: _path, meta: _meta, ...row }: TrashRow): TrashItem => ({
+
+const toTrash = ({ trash_path: _path, kind: _kind, meta: _meta, ...row }: TrashRow): TrashItem => ({
   ...row,
   bytes: Number(row.bytes),
 })
 
-/** The most proposals one dream may file (`dream_proposals`). */
+/** The most a dream may propose for the trash (`dream_proposals`). */
 export const PROPOSALS_PER_DREAM = 10
 
-export const dreamProposals = {
-  add: async (run: { id: number; task_id: string }, input: NewProposal, bytes: number) => {
-    const [row] = await sql<ProposalRow[]>`INSERT INTO dream_proposal
-        (run_id, task_id, kind, target, reason, bytes, state, created_at, subject)
-      VALUES (${run.id}, ${run.task_id}, ${input.kind}, ${input.target}, ${input.reason}, ${bytes}, 'pending', ${now()},
-        ${input.subject ?? null})
+/** The rows of each dream's workspace tidy, kept in the `dream_proposal` table. */
+export const dreamCleanups = {
+  add: async (run: { id: number; task_id: string }, input: NewCleanup) => {
+    const decided = input.state === 'pending' ? null : now()
+    const [row] = await sql<CleanupRow[]>`INSERT INTO dream_proposal
+        (run_id, task_id, kind, target, reason, bytes, state, detail, created_at, decided_at)
+      VALUES (${run.id}, ${run.task_id}, ${input.kind}, ${input.target}, ${input.reason}, ${input.bytes},
+        ${input.state}, ${input.detail ?? null}, ${now()}, ${decided})
       RETURNING *`
     if (row === undefined) {
-      throw new Error('The proposal was not stored')
+      throw new Error('The clean-up was not stored')
     }
-    return toProposal(row)
+    return toCleanup(row)
   },
-  get: async (id: number) => {
-    const [row] = await sql<ProposalRow[]>`SELECT * FROM dream_proposal WHERE id = ${id}`
-    return row && { ...toProposal(row), subject: row.subject }
-  },
-  countForRun: async (runId: number): Promise<number> => {
-    const [row] = await sql<{ count: string }[]>`SELECT COUNT(*) AS count FROM dream_proposal WHERE run_id = ${runId}`
+  /** How many things the dream proposed, for its cap. */
+  proposedBy: async (runId: number): Promise<number> => {
+    const [row] = await sql<{ count: string }[]>`SELECT COUNT(*) AS count FROM dream_proposal
+      WHERE run_id = ${runId} AND kind = 'trash'`
     return Number(row?.count ?? 0)
   },
-  /** Pending proposals, of one agent or of all, oldest first. */
-  pending: async (taskId?: string) =>
-    (
-      await sql<ProposalRow[]>`SELECT * FROM dream_proposal WHERE state = 'pending'
-        AND (${taskId ?? null}::text IS NULL OR task_id = ${taskId ?? null}) ORDER BY id`
-    ).map(toProposal),
-  /** The proposals of one dream, oldest first. */
+  /** The rows of one dream, oldest first. */
   ofRun: async (runId: number) =>
-    (await sql<ProposalRow[]>`SELECT * FROM dream_proposal WHERE run_id = ${runId} ORDER BY id`).map(toProposal),
-  decide: async (id: number, state: DreamProposal['state'], detail: string | null) => {
-    const [row] = await sql<ProposalRow[]>`UPDATE dream_proposal SET state = ${state}, detail = ${detail},
-        decided_at = ${now()} WHERE id = ${id} AND state = 'pending' RETURNING *`
-    return row && toProposal(row)
+    (await sql<CleanupRow[]>`SELECT * FROM dream_proposal WHERE run_id = ${runId} ORDER BY id`).map(toCleanup),
+  /** The newest rows of one agent's dreams. */
+  ofTask: async (taskId: string, limit: number) =>
+    (
+      await sql<CleanupRow[]>`SELECT * FROM dream_proposal WHERE task_id = ${taskId} ORDER BY id DESC LIMIT ${limit}`
+    ).map(toCleanup),
+  /** The bytes a night's dreams freed: removed outright or moved into the trash. */
+  freedOn: async (night: string): Promise<number> => {
+    const [row] = await sql<{ bytes: string | null }[]>`SELECT SUM(p.bytes) AS bytes FROM dream_proposal p
+      JOIN dream_run r ON r.id = p.run_id WHERE r.night = ${night} AND p.state IN ('removed', 'trashed')`
+    return Number(row?.bytes ?? 0)
   },
-  /** Marks pending proposals older than an instant as expired. */
-  expire: async (before: string): Promise<number> => {
-    const rows = await sql`UPDATE dream_proposal SET state = 'expired', decided_at = ${now()}
-      WHERE state = 'pending' AND created_at < ${before} RETURNING id`
-    return rows.length
+  settle: async (id: number, state: Exclude<DreamCleanupState, 'pending'>, detail: string | null, bytes?: number) => {
+    const [row] = await sql<CleanupRow[]>`UPDATE dream_proposal SET state = ${state}, detail = ${detail},
+        bytes = COALESCE(${bytes ?? null}::bigint, bytes), decided_at = ${now()}
+      WHERE id = ${id} AND state = 'pending' RETURNING *`
+    return row && toCleanup(row)
   },
 }
 
 export const trashItems = {
-  add: async (item: Omit<TrashItem, 'id' | 'created_at' | 'restored_at'> & { trash_path: string; meta: TrashMeta }) => {
+  add: async (item: Omit<TrashItem, 'id' | 'created_at' | 'restored_at'> & { trash_path: string }) => {
     const [row] = await sql<TrashRow[]>`INSERT INTO trash_item
-        (task_id, proposal_id, kind, original_path, trash_path, bytes, meta, created_at, purge_after)
-      VALUES (${item.task_id}, ${item.proposal_id}, ${item.kind}, ${item.original_path}, ${item.trash_path},
-        ${item.bytes}, ${sql.json({ ...item.meta })}, ${now()}, ${item.purge_after}) RETURNING *`
+        (task_id, proposal_id, kind, original_path, trash_path, bytes, created_at, purge_after)
+      VALUES (${item.task_id}, ${item.proposal_id}, 'trash', ${item.original_path}, ${item.trash_path},
+        ${item.bytes}, ${now()}, ${item.purge_after}) RETURNING *`
     if (row === undefined) {
       throw new Error('The trash item was not stored')
     }
     return toTrash(row)
   },
-  /** An item with where it lies and what restoring it needs. */
+  /** An item with where it lies. */
   get: async (id: number) => {
     const [row] = await sql<TrashRow[]>`SELECT * FROM trash_item WHERE id = ${id}`
-    return row && { item: toTrash(row), trashPath: row.trash_path, meta: row.meta }
+    return row && { item: toTrash(row), trashPath: row.trash_path }
   },
   /** Items still in the trash, newest first. */
   list: async () =>
@@ -92,10 +88,17 @@ export const trashItems = {
       await sql<TrashRow[]>`SELECT * FROM trash_item WHERE restored_at IS NULL AND purged_at IS NULL
         ORDER BY id DESC`
     ).map(toTrash),
-  /** Items still in the trash whose keep ended before an instant, or every one. */
-  due: async (before: string | null) =>
+  /** Items still in the trash whose keep ended before `before`, or put there before `madeBefore`. */
+  due: async (before: string | null, madeBefore: string | null = null) =>
     sql<TrashRow[]>`SELECT * FROM trash_item WHERE restored_at IS NULL AND purged_at IS NULL
-      AND (${before}::text IS NULL OR purge_after < ${before}) ORDER BY id`,
+      AND (${before}::text IS NULL OR purge_after < ${before}
+        OR (${madeBefore}::text IS NOT NULL AND created_at < ${madeBefore})) ORDER BY id`,
+  /** The bytes the trash holds now. */
+  bytes: async (): Promise<number> => {
+    const [row] = await sql<{ bytes: string | null }[]>`SELECT SUM(bytes) AS bytes FROM trash_item
+      WHERE restored_at IS NULL AND purged_at IS NULL`
+    return Number(row?.bytes ?? 0)
+  },
   restored: async (id: number): Promise<void> => {
     await sql`UPDATE trash_item SET restored_at = ${now()} WHERE id = ${id}`
   },

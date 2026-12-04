@@ -169,11 +169,15 @@ export type StorageScheduleChange = z.output<typeof storageScheduleInput>
 export interface StorageOverview {
   /** The disks holding Seti's data, the agents' work and PostgreSQL, with their trend. */
   health: DiskHealth
-  /** Every agent's folders and the orphans, as far as measured. */
+  /** Every agent's folders, the orphans and the trash, as far as measured. */
   total_bytes: number
   /** Some of them are not measured to the end, so the total is a floor. */
   total_capped: boolean
   rebuildable_bytes: number
+  /** What dreams moved into the trash, still restorable until it is purged. */
+  trash_bytes: number
+  /** What mods keep as documents, such as drawings, in Seti's database. */
+  mod_documents_bytes: number
   agents: AgentStorage[]
   orphans: Orphan[]
   /** Some sizes are still being measured; ask again shortly. */

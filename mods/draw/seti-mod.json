@@ -1,0 +1,104 @@
+{
+  "id": "draw",
+  "name": "Draw",
+  "version": "2.0.0",
+  "seti": "^1.36",
+  "description": "Your own drawings, kept in Seti like the pad's notes: sketch architecture beside the chat, terminal or grid, and send one to an agent when you choose.",
+  "author": "Seti",
+  "icon": "pen-tool",
+  "categories": ["viewers", "agents"],
+  "capabilities": [
+    {
+      "name": "storage"
+    }
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "open",
+        "title": "Drawings",
+        "icon": "pen-tool",
+        "description": "Opens your drawings in a window beside the chat, terminal or grid.",
+        "for": ["palette", "modPage", "terminalBar"],
+        "chord": "Ctrl+Shift+D",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      },
+      {
+        "id": "new",
+        "title": "New drawing",
+        "icon": "pen-tool",
+        "description": "Starts a new drawing of your own and opens it.",
+        "for": ["palette", "modPage"],
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      }
+    ],
+    "fileViewers": [
+      {
+        "id": "drawing",
+        "title": "Drawing",
+        "extensions": ["excalidraw"],
+        "text": true,
+        "saves": true,
+        "source": true,
+        "maxBytes": 2097152,
+        "phone": true
+      }
+    ],
+    "styles": [
+      {
+        "id": "canvas",
+        "file": "draw.css"
+      }
+    ],
+    "inputHooks": [
+      {
+        "id": "surface",
+        "title": "Drawings"
+      }
+    ],
+    "views": [
+      {
+        "id": "drawings",
+        "title": "Drawings",
+        "icon": "pen-tool",
+        "where": "navBottom",
+        "phone": true
+      }
+    ],
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/drawings"
+      },
+      {
+        "method": "POST",
+        "path": "/drawings",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      },
+      {
+        "method": "GET",
+        "path": "/drawings/:id"
+      },
+      {
+        "method": "PUT",
+        "path": "/drawings/:id",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      },
+      {
+        "method": "PATCH",
+        "path": "/drawings/:id",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      },
+      {
+        "method": "POST",
+        "path": "/drawings/:id/copy",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      },
+      {
+        "method": "DELETE",
+        "path": "/drawings/:id",
+        "eaReason": "They are the user's own drawings on the user's screen; the EA neither reads nor changes them."
+      }
+    ]
+  }
+}

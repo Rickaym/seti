@@ -11,7 +11,7 @@ import type { DreamSession, DreamSupport } from '../runtimes/adapter.js'
 import { claudeMemory } from '../runtimes/claude/dream.js'
 import { adapterFor } from '../runtimes/registry.js'
 import { sandboxPolicy } from '../store/sandbox.js'
-import { USER_AUTH } from '../test-auth.js'
+import { dreamAgent } from './now.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -32,7 +32,7 @@ const bwrap = (() => {
   }
 })()
 
-const app = createApp()
+createApp()
 const claude = adapterFor('claude')
 const real = claude.capabilities.dream
 
@@ -66,22 +66,12 @@ function countedDream(): { dream: DreamSupport; opened: () => number } {
 }
 
 async function dreamOf(id: string): Promise<DreamRun> {
-  const res = await app.request(`/api/tasks/${id}/dream`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    body: '{}',
-  })
-  expect(res.status).toBe(200)
-  return vi.waitFor(async () => {
-    const list = (await (
-      await app.request(`/api/tasks/${id}/dreams`, { headers: { host: 'localhost', ...USER_AUTH } })
-    ).json()) as { data: DreamRun[] }
-    const [run] = list.data
-    if (run === undefined || run.state === 'running') {
-      throw new Error('still dreaming')
-    }
-    return run
-  })
+  const task = await tasks.get(id)
+  const run = task === undefined ? undefined : await dreamAgent(task)
+  if (run === undefined) {
+    throw new Error('no dream')
+  }
+  return run
 }
 
 describe.skipIf(!bwrap)('a dream with nothing new', () => {

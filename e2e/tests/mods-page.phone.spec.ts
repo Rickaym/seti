@@ -40,7 +40,7 @@ test('the phone shows a required mod as Core with no switch, and switches one of
   await page.goto('/#settings/mods')
   const main = page.getByRole('main')
   const list = main.getByRole('region', { name: 'Mods' })
-  await main.getByRole('searchbox', { name: 'Search mods' }).fill('diagrams')
+  await main.getByRole('searchbox', { name: 'Search mods' }).fill('workbooks')
   const previews = list.getByRole('listitem', { name: 'Previews', exact: true })
   await expect(previews.getByText('Core', { exact: true })).toBeVisible()
   await expect(modToggle(page, 'Previews')).toHaveCount(0)

@@ -4,12 +4,10 @@ import type { DreamRun, DreamSettings, Task } from '@seti/shared'
 import { audit } from '../audit.js'
 import { inBackground } from '../background.js'
 import { tasks } from '../db.js'
-import { fromDelegate } from '../ea-guard.js'
-import { HttpError } from '../http.js'
 import { pendingRequests } from '../pending-requests.js'
 import type { DreamSupport } from '../runtimes/adapter.js'
 import { dreamsOf } from '../runtimes/capabilities.js'
-import { dreamSettings, nightRuns } from '../store/dream-nights.js'
+import { nightRuns } from '../store/dream-nights.js'
 import { dreamRuns } from '../store/dreams.js'
 import { sandboxPolicy } from '../store/sandbox.js'
 import { todayZone } from '../team-active.js'
@@ -47,7 +45,7 @@ export interface DreamRefusal {
 }
 
 /** Why the agent cannot dream now, or null when it can. */
-async function dreamRefusal(task: Task): Promise<DreamRefusal | null> {
+export async function dreamRefusal(task: Task): Promise<DreamRefusal | null> {
   const dream = dreamsOf(task.runtime)
   const checks: [boolean | (() => Promise<boolean | string>), string, boolean][] = [
     [task.archived_at !== null, 'The agent is archived.', false],
@@ -59,10 +57,10 @@ async function dreamRefusal(task: Task): Promise<DreamRefusal | null> {
     ],
     [dreaming.has(task.id), 'The agent is dreaming already.', true],
     [async () => (await atWork(task.id)) ?? false, 'The agent is at work.', true],
-    [async () => waitsOnUser(task.id), 'The agent waits on you: answer its open request first.', true],
+    [async () => waitsOnUser(task.id), 'The agent waits on the user.', true],
     [
       dream !== null && lockIsFresh(dream.memory(task.cwd)),
-      "Claude Code tidied this agent's memory within the hour; dream later.",
+      "Claude Code tidied this agent's memory within the hour.",
       true,
     ],
   ]
@@ -82,19 +80,19 @@ export function dreamLimits(task: Pick<Task, 'model'>, settings: DreamSettings):
 }
 
 /** The local date in Dreaming's zone, else Seti's, which names the night a dream belongs to. */
-async function nightOf(at: Date, settings: DreamSettings): Promise<string> {
+export async function nightOf(at: Date, settings: DreamSettings): Promise<string> {
   const zone = settings.zone ?? (await todayZone())
   return new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(at)
 }
 
-interface Ready {
+export interface Ready {
   dream: DreamSupport
   memory: string
   before: MemorySnapshot
 }
 
 /** The memory folder and its state before a dream, or why it cannot dream; claims the agent. */
-async function prepare(task: Task): Promise<Ready | string> {
+export async function prepare(task: Task): Promise<Ready | string> {
   const dream = dreamsOf(task.runtime)
   if (dream === null) {
     return "The agent's runtime keeps no memory Seti can find."
@@ -102,7 +100,7 @@ async function prepare(task: Task): Promise<Ready | string> {
   const memory = dream.memory(task.cwd)
   const before = await snapshotMemory(memory)
   if (!before.ok) {
-    return `${before.reason} Tidy it by hand before a dream.`
+    return `${before.reason} A dream leaves it as it is.`
   }
   if (dreaming.has(task.id)) {
     return 'The agent is dreaming already.'
@@ -111,8 +109,8 @@ async function prepare(task: Task): Promise<Ready | string> {
   return { dream, memory, before: before.files }
 }
 
-/** Audits the start and runs the dream in the background, releasing the agent at its end. */
-async function launch(task: Task, run: DreamRun, ready: Ready, limits: DreamLimits): Promise<void> {
+/** Audits the start and runs the dream to its end, releasing the agent then. */
+export async function dreamToEnd(task: Task, run: DreamRun, ready: Ready, limits: DreamLimits): Promise<void> {
   await audit.record({
     actor: run.kind === 'manual' ? 'user' : 'system',
     kind: 'dream.started',
@@ -121,10 +119,15 @@ async function launch(task: Task, run: DreamRun, ready: Ready, limits: DreamLimi
     summary: `Started a dream of ${task.title}`,
     detail: { run: run.id, night: run.night, attempt: run.attempt, model: run.model, budget_usd: limits.budgetUsd },
   })
-  inBackground(`dream of task ${task.id}`, async () =>
-    runDream({ task, run, ...ready, limits }).finally(() => dreaming.delete(task.id)),
-  )
+  try {
+    await runDream({ task, run, ...ready, limits })
+  } finally {
+    dreaming.delete(task.id)
+  }
 }
+
+/** Releases an agent `prepare` claimed whose dream did not start. */
+export const release = (taskId: string) => dreaming.delete(taskId)
 
 /** Why the night's budget leaves no room for one more dream, or null when it does. */
 export async function nightBudgetRefusal(night: string, settings: DreamSettings): Promise<string | null> {
@@ -133,41 +136,6 @@ export async function nightBudgetRefusal(night: string, settings: DreamSettings)
     return null
   }
   return `The night's dream budget is spent: ${spent.toFixed(2)} of ${settings.night_budget_usd.toFixed(2)} dollars.`
-}
-
-/** Why the EA, an agent or a mod cannot start this dream, or null: one a day is theirs. */
-async function delegateRefusal(taskId: string, night: string): Promise<string | null> {
-  if (!fromDelegate() || (await dreamRuns.forTask(taskId, 1))[0]?.night !== night) {
-    return null
-  }
-  return 'The agent dreamt today already; only the user starts another, in Seti.'
-}
-
-/**
- * Starts one dream of the agent now, outside any window, under Dreaming's caps; the dream runs in
- * the background and the run is answered at once. Refused with 409 and the reason. The EA, an
- * agent or a mod starts at most one dream of an agent a day; only the user starts more.
- */
-export async function startDream(task: Task): Promise<DreamRun> {
-  const settings = await dreamSettings.get()
-  const night = await nightOf(new Date(), settings)
-  const refusal =
-    (await dreamRefusal(task))?.text ??
-    (await delegateRefusal(task.id, night)) ??
-    (await nightBudgetRefusal(night, settings))
-  const ready = refusal ?? (await prepare(task))
-  if (typeof ready === 'string') {
-    throw new HttpError(409, ready)
-  }
-  try {
-    const limits = dreamLimits(task, settings)
-    const run = await dreamRuns.start({ task_id: task.id, night, kind: 'manual', model: limits.model })
-    await launch(task, run, ready, limits)
-    return run
-  } catch (e) {
-    dreaming.delete(task.id)
-    throw e
-  }
 }
 
 /**
@@ -192,7 +160,7 @@ export async function startNightly(
       dreaming.delete(task.id)
       return null
     }
-    await launch(task, run, ready, limits)
+    inBackground(`dream of task ${task.id}`, async () => dreamToEnd(task, run, ready, limits))
     return null
   } catch (e) {
     dreaming.delete(task.id)

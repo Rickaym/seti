@@ -1,0 +1,37 @@
+{
+  "name": "@seti/mod-draw",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "exports": {
+    "./seti-mod.json": "./seti-mod.json",
+    "./draw.css": "./draw.css",
+    "./server": "./server.ts",
+    "./ui": "./ui.tsx"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
+    "@seti/mod-api": "workspace:*",
+    "lucide-react": "^1.75.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  },
+  "seti": {
+    "assets": {
+      "fonts": "node_modules/@excalidraw/excalidraw/dist/prod/fonts"
+    },
+    "onDemand": [
+      "@excalidraw/excalidraw"
+    ]
+  }
+}

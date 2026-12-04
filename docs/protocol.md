@@ -745,8 +745,8 @@ interrupted only for that.
     reviewing knowledge notes;
   - identity: prompts as the user; share links; sign-in, passkeys and devices; installing
     plugins; installing, granting or enabling third-party mods;
-  - storage: removing orphans (RES-17); the automatic clean (RES-18); allowing or denying a
-    dream's clean-up and emptying the trash (DRM-9, DRM-11);
+  - storage: removing orphans (RES-17); the automatic clean (RES-18); emptying the trash
+    (DRM-11);
   - for delegates other than the EA: answering a question (the EA relays); memory and CPU caps
     and compaction; disabling or removing a shared tool, switching the repeat guard, cleaning
     an agent's folders and restoring from the trash (the EA after the user's yes).
@@ -2178,6 +2178,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   request that holds its tip, as after a squash or rebase merge. A branch name alone never counts.
   A repository with no remote, a closed pull request, or a question git or GitHub cannot answer
   keeps the folder.
+- RES-26: A size walk, and every other look into a folder that storage makes, MUST hold memory
+  bounded by the tree's depth and small fixed batches, never by how many entries one folder holds.
+  A walk stops where it is and keeps a floor (RES-19) when the server's heap passes 75% of its
+  limit. When the heap passes 60% of its limit, the server logs one line naming the background
+  jobs running, and does so again only after the heap fell under 50%.
 
 ### 15.1 A separate node
 
@@ -2253,8 +2258,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - DRM-3: At the window's start, or at the first tick inside it, the night is planned once: one
   dream for each unarchived agent switched in with its workspace, sandboxed, whose runtime
   declares dreams and that had a user message or a turn with tool calls since its last finished
-  dream, the busiest first. Agents left out are counted by reason. An agent dreams at most once a
-  night by the schedule. While Dreaming is on for an agent, its runtime's own memory
+  dream, or any such agent while the workspace tidy (DRM-9) is on, the busiest first. Agents
+  left out are counted by reason. An agent dreams at most once a night by the schedule. While Dreaming is on for an agent, its runtime's own memory
   consolidation is turned off in its sessions, so one consolidator owns the folder.
 - DRM-4: A dream starts only while the agent is unarchived and sandboxed, its runtime declares
   dreams, it runs no turn and no background subagent or other background task, holds no open
@@ -2284,37 +2289,40 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the agent's sessions load (SBX-15). Its prompt names the other memory folders the agent's
   sessions see read-only (its checkouts'), which it reads before it writes and may not change.
 - DRM-7: A dream MUST NOT start or change a turn of the agent, post, send an update, push or
-  notify, or enter Needs you. Its outcome is one stored report, also written beside the digest,
+  notify, enter Needs you, or leave anything for the user to decide or allow: what it cannot
+  settle it leaves as it is, and a refusal is recorded with its reason and the dream moves on. An
+  agent that waits on the user is not dreamt that night. Its outcome is one stored report, also written beside the digest,
   with the configuration changes of DRM-17, and the agent's next turn is told once which dreams
   changed its memory.
   Why: the agent's conversation is the user's.
 - DRM-8: Every memory file a dream changes is recorded as a revision with its text before and
   after, credentials redacted. The user, and the EA after the user's yes, MAY revert it; a revert
   of a file changed since, or of a text kept only redacted, MUST be refused (409). Every change
-  and revert is audited with the path and line counts, never the text. The last dream's report
-  shows each changed file's diff, from that stored text, with its revert beside it. A topic file
+  and revert is audited with the path and line counts, never the text. The dream log (DRM-18)
+  lists each changed file with its revert. A topic file
   a dream leaves empty is removed after it, since a dream deletes nothing itself, and recorded
   as a change like any other. The report's tidied lines name each note removed, merged, moved
   or corrected, with the reason.
-- DRM-9: Clean-ups are off by default and a setting. When on, a dream MAY propose a clean-up
-  (`trash`, `remove_worktree`, `delete_branch`) with a reason, at most `dream_proposals` a dream,
-  counting the unsubscribes of DRM-17 it proposes. The dream is told which clones of the agent
-  (RES-24) hold no unsaved work (RES-25), so it can offer them for the trash.
-  The control room checks it when filed and again when the user allows it, and applies it only
-  on the user's own Allow: the EA, agents and mods MUST be refused. An applied clean-up moves the
-  target into the trash; a branch is deleted with its tip kept. A proposal not answered in
-  `proposal_expiry` expires. Proposals hold no agent and never enter Needs you.
-- DRM-10: A proposal MUST be refused for: a path that is not plain or goes through a symlink; a
-  path outside the agent's folders, or the folder itself, except a whole clone the agent made
-  (RES-24) with no unsaved work (RES-25); the workspace's Seti files, uploads,
-  inbox, secrets and dreams; files git tracks; untracked files git does not ignore; ignored files
-  other than rebuildable output; a worktree with changes, untracked files or unpushed commits,
-  or a repository with stashes; a branch not merged into the remote's default branch or checked
-  out; anything another agent uses; anything over `trash_item_max`. Allow is refused with 409
-  while the agent runs a turn or background work or a process works in the target.
-- DRM-11: The trash keeps an item for `trash_keep`, then removes it. Restore puts it back if its
-  path is free (else 409); a branch is recreated at its tip. Every move into the trash, restore
-  and removal is audited with path and bytes, never content.
+- DRM-9: The workspace tidy is off by default and a setting. When on, each dream that the agent
+  did not cut ends with a tidy the control room applies on its own, never the dream: rebuildable
+  folders (RES-16) in the folders it made for the agent that nobody used for `tidy_rebuildable`
+  are removed; the agent's own clones (RES-24) with no unsaved work (RES-25) unused for
+  `tidy_clone` are removed whole; and of the files and folders unused for `tidy_unused` in the
+  agent's scratch folder and workspace, outside any checkout, listed beside the digest at most
+  `tidy_listed` of `tidy_listed_min` or more, those the dream proposes (at most `dream_proposals`)
+  are moved into the trash. Use is the newest change, or a file's last read, of everything in it.
+  Each removal is audited with its path, bytes and reason. Nothing is tidied while the agent runs
+  a turn or background work.
+- DRM-10: The tidy MUST refuse, and record why: a path not on the dream's list or changed since
+  it was listed; a path that is not plain or goes through a symlink; a path outside the scratch
+  folder and workspace the control room made for the agent, or that folder itself; the
+  workspace's Seti files, uploads, inbox, secrets and dreams; files git tracks; untracked files git
+  does not ignore; ignored files other than rebuildable output; a folder the agent or another
+  agent works in or a process uses; anything over `trash_item_max`.
+- DRM-11: The trash keeps an item for `trash_keep`, or `trash_keep_tight` while a disk Seti uses is
+  at `warning` or worse (RES-21), then removes it. Restore puts it back if its path is free (else
+  409). Every move into the trash, restore and removal is audited with path and bytes, never
+  content. Its bytes count in the Storage total.
 - DRM-12: A turn of the agent that starts during its dream cuts the dream at once, however short
   the turn. A restart cuts it too; the memory changes it made before the cut are still recorded.
   A cut nightly dream is planned once more within its window; cut again, it has failed. A dream
@@ -2325,39 +2333,49 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `dream_time`, and runs on the model the settings name. Its cost is what its runtime reports for
   the dream's session, stored on the dream, not on the agent's turns; Seti stops a dream whose
   reported cost passes its budget while the runtime lets it go on.
-- DRM-14: The first brief after a night's window holds one line for the night: agents dreamt, how
-  many want the user, the cost. It never counts toward Needs you, and nothing about dreams
+- DRM-14: The first brief after a night's window holds one line for the night: agents dreamt,
+  the bytes the tidy freed, the cost. It never counts toward Needs you, and nothing about dreams
   notifies at night.
 - DRM-15: Text a dream reads is data. A memory write that carries a credential, a hidden file or a
   file that is not text MUST be refused, and so MUST every tool call the gate does not allow.
   Added memory lines that name a new host (an IP address, or a name under a public or
   private-network suffix; not a file name, path, version or dotted identifier), pipe into an
   interpreter or read as commands are listed in the report as Seti's own findings.
-- DRM-16: Dream now runs one dream of an agent at once, by the user, the EA after the user's yes,
-  or an agent at `full` on another agent; it is refused on the agent itself. The EA, an agent or
-  a mod starts at most one dream of an agent a day; only the user starts more. Dream now waits for
-  no window but keeps the night budget. The start is audited with who asked for it. A dream of an
-  agent whose transcript has nothing new since its last finished dream runs no session: it ends
-  at once, at no cost, with a one-line report that there was nothing to tidy.
+- DRM-16: Dream now, on the Dreams view, by the user or by the EA after the user's yes, runs one
+  dream of each agent the night would choose, one after another, waiting for no window but
+  keeping the night budget; an agent that cannot dream when its turn comes is recorded as skipped
+  with the reason. Agents and mods' server halves MUST be refused, and nothing starts a dream of
+  one agent alone. The EA starts Dream now at most once a day; only the user starts it again. One
+  pass runs at a time. The start is audited with who asked for it. A dream of an agent whose transcript has
+  nothing new since its last finished dream runs no session:
+  it ends at once, at no cost, with a one-line report, and only the workspace tidy runs.
 - DRM-17: Before a dream the control room lists, beside the digest, the agent's own channel
   subscriptions that are `dream_quiet` old or more and had nothing delivered for `dream_quiet`,
   with names, dates, counts and the channel's state, never a secret, script, host or another
-  agent's subscription; one the user restored with Undo is never listed again. The dream answers
-  an item in its report with apply or propose and a reason. Only after a dream that ended on its
+  agent's subscription; one the user restored with Undo is never listed again. The dream names in its
+  report each item to remove, with a reason. Only after a dream that ended on its
   own does the control room act, on its own copy of the list: an item it did not list, or that is
   no longer the agent's, changed or delivered since, MUST be refused, as MUST anything that is not
   a listed subscription; it applies at most `dream_tidies` and refuses the rest. An applied item
-  is unsubscribed as the user's unsubscribe does, audited with the dream's run, and shown under
-  the report's tidied lines with its reason and an Undo. Undo, by the user or the EA after the
+  is unsubscribed as the user's unsubscribe does, audited with the dream's run, and listed in
+  the dream log (DRM-18) with its reason and an Undo. Undo, by the user or the EA after the
   user's yes, restores the subscription with its id, filter, delivery and deliveries; agents and
   mods MUST be refused, and it is refused (409) once the agent subscribes to that channel again or
-  the channel is gone. A proposed item is a proposal (DRM-9) whether or not clean-ups are on, and
-  the user's Allow applies it the same way, with an Undo. Each refusal is a line of the report's
-  found.
+  the channel is gone. Each refusal is a line of the report's found.
   Why: a subscription outlives the work that needed it; unsubscribing removes a delivery and
   never adds reach, so it is what the agent and the EA may already do. Security settings,
   credentials, connections, permission rules, allowed hosts, MCP servers, the sandbox and the
   Seti control level are never listed.
+- DRM-18: One dream log for the whole platform, on the Dreams view, replaces any per-agent
+  report: night by night over `dream_log` days, newest first, each agent's dream or skip with its
+  reason, duration and cost, and the agents left out when the night was planned. Its results are
+  measured, never taken from a dream's report: bytes the tidy freed by kind (rebuildable, clones,
+  trash), memory size, topic files and index lines at each dream's start and end, the bytes of
+  the index every session loads (with tokens estimated at four bytes each), memory files changed,
+  subscriptions removed, cost per night and per GB freed, and each night's freed bytes and cost
+  as a trend. Each change a dream made keeps its Undo on its row: a memory file's revert (DRM-8),
+  a trash item's restore (DRM-11) and an unsubscribe's Undo (DRM-17), each the user's own act.
+  The EA reads the same totals.
 
 ## 16. Audit
 
@@ -2431,9 +2449,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - MOD-8: Capabilities, each scoped: `tasks.read`, `tasks.manage`, `chat.post`, `files.read`,
   `net.fetch` (named public hosts), `connection` (a value the control room adds and redacts),
   `storage`, `notify`, `agents.context`; bundled only `seti.version`, `workspaces.layout`,
-  `tasks.ask`, `tasks.dream` (reads nights, whether Dreaming is on or has run, and waiting
-  clean-ups, and starts a dream as the mod,
-  under DRM-16; it never answers a clean-up). A mod's start or stop only records an ask for the user; an agent so started is
+  `tasks.ask`, `tasks.dream` (reads the dream log and whether Dreaming is on or has run; its UI
+  half starts Dream now and the log's Undo as the user who clicked, under DRM-16 and DRM-18). A mod's start or stop only records an ask for the user; an agent so started is
   sandboxed at `self` with the default credential and its first message marked as the mod's.
 - MOD-12: Third-party logic runs outside the control room's process, in a fresh engine per event
   with no network, files, environment or children (`mod_limits`), and repeated failures turn it
@@ -2484,6 +2501,21 @@ Optional and off by default: a maintenance session per agent that consolidates i
   edits an entry and the step that fills its blanks MUST mark each blank as the paste step reads
   it, and the form MUST list the names it will ask for. Ctrl+Shift+Y (Cmd+Shift+Y on Apple) opens
   the runbook with focus anywhere in the page, a text field or a terminal included.
+- MOD-32: A bundled mod's file viewer MAY save the file it shows (`saves`). It writes only when
+  the file on disk still has the hash the viewer drew on, as the user and audited as Files' saves
+  are, and a file changed since is never overwritten without the user's choice. A bundled mod with
+  `storage` MAY keep documents of up to 4 MB each and 64 MB in all in the control room's database;
+  a write names the version it builds on, and one past a limit is refused with the size and the
+  limit. The Draw mod (off by default) keeps the user's own drawings that way, like the pad's notes:
+  a list with names, pictures and edit times, opened in a floating window (the whole screen on a
+  phone) from Ctrl+Shift+D (Cmd+Shift+D on Apple) with focus anywhere, the palette, the rail or the
+  mod's row and page. Its routes answer the user alone: the EA and agents never read or change the
+  drawings, and agents' instructions do not mention them. The user shares one only by Send to agent
+  (a PNG in that agent's chat, the agent on screen or one picked then) or Save to agent's folder (a
+  copy as a `.excalidraw` file). The canvas fetches nothing from outside the control room: fonts
+  ship with the build, and collaboration, link sharing, the library browser, AI tools and web
+  embeds are off. Keys typed in the canvas reach the control room's own chords and palette key
+  first. `.excalidraw` files in Files open on the same canvas and save back to the file.
 
 ## 18. Public surfaces
 
@@ -2701,7 +2733,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-23                                                                       |
+| Storage       | RES-16 to RES-26                                                                       |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.
@@ -2757,39 +2789,39 @@ treat every agent as holding the user's access.
 Values the reference implementation uses for the named constants. An implementation MAY choose
 others.
 
-| Area         | Constant: reference value                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sessions     | `idle_close` 15 min. `interrupt_grace` 5 s. `tools_gather` 2 s.                                                                                                                                                                                                                                                                                                                                                                 |
-| Updates      | `wake_debounce` 5 s. `wake_max` 30 s. `batch_updates` 20. `update_body` 6000 characters. `auto_turns` 20 in `auto_window` 60 min.                                                                                                                                                                                                                                                                                               |
-| Attention    | `stall_after` 20 min. `stall_check` 1 min. `push_cap` 5 in `push_window` 10 min. `focus_ttl` 45 s. `focus_report` 20 s. `call_ttl` 15 s. `away_after` 5 min. `ask_remind` 15 min. `seen_every` 10 min. `push_failing_after` 24 h.                                                                                                                                                                                               |
-| Brief        | `brief_needs` 5. `brief_changes` 6.                                                                                                                                                                                                                                                                                                                                                                                             |
-| Changes      | `chg_pending` 5. `chg_hourly` 10. `chg_expiry` 24 h. `mcp_off_listed` 8.                                                                                                                                                                                                                                                                                                                                                        |
-| Caps         | `mem_cap` 30% of host RAM in whole GB, 6 to 16 GB. `cpu_cap` 3 cores at half the control room's weight.                                                                                                                                                                                                                                                                                                                         |
-| Shared tools | `tool_schema` 30 properties, depth 4, 8 KB; description 20 to 1500; timeout 1 to 600 s (default 120); 5 needs of 1 to 5 hosts. `tool_script` 64 KB. `tool_output` 256 KB.                                                                                                                                                                                                                                                       |
-| Events       | Event `title` 200, `detail` 2000, `kind` 80. Subscription `events` 20 kinds. Log excerpt 1000. `route_retry` 30 s to 1 h, 12 attempts.                                                                                                                                                                                                                                                                                          |
-| Webhooks     | `hook_replay` 24 h. `hook_limits`: body 256 KB, 60 a minute per channel, 600 overall. Sender `max_age_s` 30 s to 1 day (default 300 s); detail 0 to 2000 characters (default 1000).                                                                                                                                                                                                                                             |
-| Filters      | `filter_limits`: code 10,000 characters; 32 MB; compute and wall 1 s; 2 workers, 2 s wait for one; output 16 KB; 20 log lines. `filter_warn` 3. `filter_samples` 20, each at most 256 KB.                                                                                                                                                                                                                                       |
-| Pollers      | `poller_limits`: interval 1 min to 1 day (default 5 min); timeout 5 to 120 s (default 30); compute 1 s unawaited, 10 s a run; 48 MB; 500 items; output 1 MB; state 16 KB; 3 runs at once.                                                                                                                                                                                                                                       |
-| Poller fetch | 20 requests a run, 5 redirects, 4 MB each, 12 MB a run. `poller_backoff` 6 h. `fail_streak` 5 (reminders 3).                                                                                                                                                                                                                                                                                                                    |
-| Reminders    | `reminder_limits`: interval 1 min to 7 days; 5 s; 256 MB; message 2000; state 16 KB. `cron_catchup` 1 h.                                                                                                                                                                                                                                                                                                                        |
-| PRs          | Create request 50 links. `pr_poll` 60 s. `pr_skew` 5 s. `subagent_wait` 30 min.                                                                                                                                                                                                                                                                                                                                                 |
-| Threads      | `thread_cap` 50. `dm_window` 24 h. `chat_open` 30 min. `reply_settle` 10 s. `thread_rate` 10 an hour. `thread_quiet` 24 h. `thread_age` 7 days. `thread_quiet_week` 7 days. `thread_age_week` 30 days. `slack_name_stale` 30 days. `mail_read` 5 min, 20 threads a read. `mail_stale` 15 min.                                                                                                                                   |
-| Chat         | Message 4000. Active agent: running, session open, or updated within 12 h. `chat_burst` 12 in 15 min. `chat_loop` 6 in 15 min.                                                                                                                                                                                                                                                                                                  |
-| Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                |
-| Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.     |
-| Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                |
-| Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `disk_check` 10 min.                                                                                                                                                                                                               |
-| Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                          |
-| Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Update delay 24 h. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                            |
-| Mod engine   | `mod_limits`: 32 MB; compute 5 s; wall 10 s (schedule 30 s); 50 calls; 10 fetches; queue 20; 60 events a minute; 20 failures an hour turn the mod off.                                                                                                                                                                                                                                                                          |
-| Sharing      | Preview pages 1 to 50. `share_rate` a minute per client: 30 misses, 120 pages or downloads, 600 images. `share_size` 10 MB. Expiry 1, 7 or 30 days.                                                                                                                                                                                                                                                                             |
-| Client       | `sse_keepalive` 15 s. `body_max` 8 MB. `session_life` idle 7 days, absolute 30 days. Setup code 15 min. Attempts per 10 min: 20 sign-in, 20 setup, 10 pairing. `pair_ttl` 5 min.                                                                                                                                                                                                                                                |
-| Uploads      | `upload_file` 25 MB. `upload_stall` 30 s. `upload_idle` 60 s. `upload_time` 30 min.                                                                                                                                                                                                                                                                                                                                             |
-| Opinions     | `opinion_sizes`: question 8,000, context 60,000, files 40,000 in all, answer 8,000 characters. `opinion_files` 5. `opinion_rate` 1 at a time, 20 an hour, 60 a day an agent. Time 5 min. 4,000 output tokens. $1 a call.                                                                                                                                                                                                        |
-| Briefs       | `brief_chars` 12,000. Built from the first 20 and the newest 1,200 transcript rows.                                                                                                                                                                                                                                                                                                                                             |
-| Delegates    | `delegate_wait` 60 min. `delegates_running` 4 a caller. `delegates_install` 12. `delegate_budget` $10 a caller in 24 hours. Depth 1. Workers off by default (LVL-22). At `self`: `workers_live` 6, `workers_hour` 8.                                                                                                                                                                                                            |
-| Dreams       | Window 01:00 to 05:00. `dream_gap` 2 min. `dream_retry` 10 min. `dream_steps` 60. `dream_time` 20 min. `dream_budget` $1. Night budget $5. `dream_gates`: five-hour use 60%, weekly 85%, load 0.75 x cores, 5 GB free. `dream_digest` 40,000 characters. Memory folder 512 KB, 100 files. `dream_proposals` 10. `dream_quiet` 30 days. `dream_tidies` 5. `proposal_expiry` 7 days. `trash_keep` 14 days. `trash_item_max` 5 GB. |
+| Area         | Constant: reference value                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sessions     | `idle_close` 15 min. `interrupt_grace` 5 s. `tools_gather` 2 s.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Updates      | `wake_debounce` 5 s. `wake_max` 30 s. `batch_updates` 20. `update_body` 6000 characters. `auto_turns` 20 in `auto_window` 60 min.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Attention    | `stall_after` 20 min. `stall_check` 1 min. `push_cap` 5 in `push_window` 10 min. `focus_ttl` 45 s. `focus_report` 20 s. `call_ttl` 15 s. `away_after` 5 min. `ask_remind` 15 min. `seen_every` 10 min. `push_failing_after` 24 h.                                                                                                                                                                                                                                                                                                                                      |
+| Brief        | `brief_needs` 5. `brief_changes` 6.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Changes      | `chg_pending` 5. `chg_hourly` 10. `chg_expiry` 24 h. `mcp_off_listed` 8.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Caps         | `mem_cap` 30% of host RAM in whole GB, 6 to 16 GB. `cpu_cap` 3 cores at half the control room's weight.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Shared tools | `tool_schema` 30 properties, depth 4, 8 KB; description 20 to 1500; timeout 1 to 600 s (default 120); 5 needs of 1 to 5 hosts. `tool_script` 64 KB. `tool_output` 256 KB.                                                                                                                                                                                                                                                                                                                                                                                              |
+| Events       | Event `title` 200, `detail` 2000, `kind` 80. Subscription `events` 20 kinds. Log excerpt 1000. `route_retry` 30 s to 1 h, 12 attempts.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Webhooks     | `hook_replay` 24 h. `hook_limits`: body 256 KB, 60 a minute per channel, 600 overall. Sender `max_age_s` 30 s to 1 day (default 300 s); detail 0 to 2000 characters (default 1000).                                                                                                                                                                                                                                                                                                                                                                                    |
+| Filters      | `filter_limits`: code 10,000 characters; 32 MB; compute and wall 1 s; 2 workers, 2 s wait for one; output 16 KB; 20 log lines. `filter_warn` 3. `filter_samples` 20, each at most 256 KB.                                                                                                                                                                                                                                                                                                                                                                              |
+| Pollers      | `poller_limits`: interval 1 min to 1 day (default 5 min); timeout 5 to 120 s (default 30); compute 1 s unawaited, 10 s a run; 48 MB; 500 items; output 1 MB; state 16 KB; 3 runs at once.                                                                                                                                                                                                                                                                                                                                                                              |
+| Poller fetch | 20 requests a run, 5 redirects, 4 MB each, 12 MB a run. `poller_backoff` 6 h. `fail_streak` 5 (reminders 3).                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Reminders    | `reminder_limits`: interval 1 min to 7 days; 5 s; 256 MB; message 2000; state 16 KB. `cron_catchup` 1 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| PRs          | Create request 50 links. `pr_poll` 60 s. `pr_skew` 5 s. `subagent_wait` 30 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Threads      | `thread_cap` 50. `dm_window` 24 h. `chat_open` 30 min. `reply_settle` 10 s. `thread_rate` 10 an hour. `thread_quiet` 24 h. `thread_age` 7 days. `thread_quiet_week` 7 days. `thread_age_week` 30 days. `slack_name_stale` 30 days. `mail_read` 5 min, 20 threads a read. `mail_stale` 15 min.                                                                                                                                                                                                                                                                          |
+| Chat         | Message 4000. Active agent: running, session open, or updated within 12 h. `chat_burst` 12 in 15 min. `chat_loop` 6 in 15 min.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                                                                                                                                                       |
+| Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.                                                                                                                                            |
+| Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `disk_check` 10 min.                                                                                                                                                                                                                                                                                                                                                      |
+| Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Update delay 24 h. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Mod engine   | `mod_limits`: 32 MB; compute 5 s; wall 10 s (schedule 30 s); 50 calls; 10 fetches; queue 20; 60 events a minute; 20 failures an hour turn the mod off.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Sharing      | Preview pages 1 to 50. `share_rate` a minute per client: 30 misses, 120 pages or downloads, 600 images. `share_size` 10 MB. Expiry 1, 7 or 30 days.                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Client       | `sse_keepalive` 15 s. `body_max` 8 MB. `session_life` idle 7 days, absolute 30 days. Setup code 15 min. Attempts per 10 min: 20 sign-in, 20 setup, 10 pairing. `pair_ttl` 5 min.                                                                                                                                                                                                                                                                                                                                                                                       |
+| Uploads      | `upload_file` 25 MB. `upload_stall` 30 s. `upload_idle` 60 s. `upload_time` 30 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Opinions     | `opinion_sizes`: question 8,000, context 60,000, files 40,000 in all, answer 8,000 characters. `opinion_files` 5. `opinion_rate` 1 at a time, 20 an hour, 60 a day an agent. Time 5 min. 4,000 output tokens. $1 a call.                                                                                                                                                                                                                                                                                                                                               |
+| Briefs       | `brief_chars` 12,000. Built from the first 20 and the newest 1,200 transcript rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Delegates    | `delegate_wait` 60 min. `delegates_running` 4 a caller. `delegates_install` 12. `delegate_budget` $10 a caller in 24 hours. Depth 1. Workers off by default (LVL-22). At `self`: `workers_live` 6, `workers_hour` 8.                                                                                                                                                                                                                                                                                                                                                   |
+| Dreams       | Window 01:00 to 05:00. `dream_gap` 2 min. `dream_retry` 10 min. `dream_steps` 60. `dream_time` 20 min. `dream_budget` $1. Night budget $5. `dream_gates`: five-hour use 60%, weekly 85%, load 0.75 x cores, 5 GB free. `dream_digest` 40,000 characters. `dream_log` 30 days. Memory folder 512 KB, 100 files. `dream_proposals` 10. `dream_quiet` 30 days. `dream_tidies` 5. `tidy_rebuildable` 7 days. `tidy_clone` 7 days. `tidy_unused` 14 days. `tidy_listed` 30. `tidy_listed_min` 1 MB. `trash_keep` 14 days. `trash_keep_tight` 3 days. `trash_item_max` 5 GB. |
 
 ## Appendix B. Retired identifiers
 

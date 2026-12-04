@@ -451,6 +451,21 @@ it is missing. A mod may also import the npm packages its own `package.json` lis
 tsconfig `types`. Files that the server half imports name
 their imports with `.js`, as the server's own code does.
 
+A library a view loads lazily stays out of the app's precache when the mod's `package.json` names
+it under `seti.onDemand`, so it loads only when a view first needs it. A folder of files a library
+fetches at run time by fixed names, such as fonts, ships as is when `seti.assets` names it: the
+build copies `"fonts": "node_modules/<library>/fonts"` to `/mod-assets/<mod>/fonts/`, outside the
+precache, and `api.assetUrl('fonts')` gives that address. Each folder lies inside the mod's own
+folder, and Seti's pages load nothing from outside Seti, so a library that would fetch fonts or
+code from a CDN gets them from there instead. `mods/draw/` does both for Excalidraw.
+
+```json
+"seti": {
+  "assets": { "fonts": "node_modules/@excalidraw/excalidraw/dist/prod/fonts" },
+  "onDemand": ["@excalidraw/excalidraw"]
+}
+```
+
 ### The manifest
 
 `seti-mod.json` says who the mod is, which mod API it needs (`"seti": "^1.0"`), the capabilities
@@ -465,9 +480,18 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.31.0, which adds `api.terminals.Actions` (a terminal's `terminalBar`
-icons, for a layout's own terminal panel) and lets a `terminalBar` command's chord work from inside
-a terminal; 1.30.0 added the `terminalBar` command place, `api.terminals.target`
+This Seti offers mod API 1.36.0, which adds `api.documents` (larger documents for bundled mods),
+the kit's `FloatingWindow` and `windowPlace`, `api.app.useTheme` and `api.agents.shown`; 1.35.0 added the `modPage` command place, the `CHORDS_FIRST` panel
+marker and `api.agents.useList`; 1.34.0 added file viewers that save the file they show (`saves`,
+with `place`, `hash` and `save` in the viewer's props), files in `api.agents.send`,
+`api.agents.createFile` and `api.agents.openFile`, and asset folders and on-demand libraries named
+in a mod's `package.json` (`api.assetUrl`); 1.33.0 gave the server's `api.dreams` the platform
+dream log (`log(days)`) in place of `night`, and the UI half's `api.dreams.undo()`, the log's Undo
+as the user who clicked; 1.32.0 dropped waiting clean-ups and `start` from the server's
+`api.dreams`, since dreams tidy on their own, and added `api.dreams.now()` to the UI half: Dream now
+for every agent that may dream, as the user who clicked;
+1.31.0 added `api.terminals.Actions` (a terminal's `terminalBar` icons, for a layout's own
+terminal panel) and let a `terminalBar` command's chord work from inside a terminal; 1.30.0 added the `terminalBar` command place, `api.terminals.target`
 and `api.terminals.paste`, and `api.scanCredentials` in the server half; 1.29.0 drops the token
 sender 1.28.0 added (`signature.scheme:
 token`, `deliveryField`, `steps` and `secretLabel` on a webhook source); 1.27.0 drops the panel
@@ -477,8 +501,8 @@ routes, so each says how the EA does the same or why it cannot (see Reaching the
 `needs` to commands and agent views, so they show only on runtimes that offer what they need (see
 Commands and where their results go); 1.23.0 adds
 the bundled-only `tasks.dream` capability
-(`api.dreams`: a night of dreams, whether dreams have news, waiting clean-ups, and a dream started
-under Seti's caps); 1.22.0
+(`api.dreams`: a night of dreams and whether dreams have news; 1.32.0 moved Dream now to the UI
+half, and 1.33.0 replaced the night with the dream log); 1.22.0
 hands `tasks.transcript` the agent's runtime rows as
 neutral events (`{ kind: 'events', payload }`, typed as `SetiTranscriptEntry`) in place of the
 runtime's own messages, which were never typed; 1.21.0 added transcript blocks, `api.transcript.refresh` and
@@ -568,6 +592,12 @@ asked the mod, the caller of its route or command. Seti stores each answered que
 of the agent, which `aside.list` reads and `aside.remove` and `aside.clear` delete, and stops every
 answer being written when the mod is turned off. `transcript.refresh(task)` tells the mod's UI half
 that its transcript blocks for the agent changed (see Transcript blocks below). `env('URL')` reads the mod's own `SETI_<ID>_URL` and nothing else of the environment.
+`documents` keeps larger text, such as drawings, with the `storage` capability: up to 4 MB a
+document and 64 MB a mod, in Seti's database, so backups hold them and Settings, Storage counts
+them, and uninstalling with its data deletes them. `get`, `list(prefix)` (without the text),
+`put(key, text, baseHash)` and `delete`; a write names the hash it builds on (null when none may
+exist yet) and answers the new hash, or null when the document changed since, and a write over a
+limit throws with the size and the limit in plain words. Storage values stay for small things.
 `scanCredentials(text, standIn)` runs Seti's share secret scan: it names each credential by line
 and kind, never its value, and gives the text with each one replaced by the stand-in, such as
 `<token>`.
@@ -583,7 +613,8 @@ the desktop agent header, run on that agent), `agentMenu` (a row in an agent's M
 a phone and in a layout's panel, run on that agent), `terminalBar` (an icon in the bar of a terminal
 shown alone, on a phone too, and in the header of a layout's terminal panel that draws
 `api.terminals.Actions`, for bundled mods only; clicking it makes that terminal the paste target
-and focuses it before the command runs), `ea` (the EA's `run_mod_action`, listed in its
+and focuses it before the command runs), `modPage` (a button on the mod's page in Settings, Mods,
+showing how to start using it, run with no agent; bundled mods only), `ea` (the EA's `run_mod_action`, listed in its
 prompt while the mod is on) and `agents` (the seti tool `mod_<mod>_<command>`). The server half
 answers it:
 
@@ -631,7 +662,9 @@ hook's; the terminal then leaves it alone and it reaches `onKeyDown`, which is h
 Ctrl+\ n leaves a terminal. `api.panels` finds Seti's panels, their scroll areas, reply boxes,
 terminals and find bars, and marks the active one; `api.app` opens the palette and the group chat,
 keeps focus where a key put it, and says through `narrow` when the layout shows one pane, as on a
-phone. Hooks see every key, so third-party mods never get them. `mods/vim/` is the example: it
+phone. An element marked with `api.panels.markers.CHORDS_FIRST`, such as a drawing canvas that
+binds keys of its own, still gives Seti's chords and the palette key to Seti first, and never sees
+them itself. Hooks see every key, so third-party mods never get them. `mods/vim/` is the example: it
 binds single keys only while it is on and the screen is wide, so a mod that binds single keys
 ships with `defaultEnabled: false`.
 
@@ -729,8 +762,18 @@ in `agentDock` over an agent's chat: a panel on a wide screen and in a layout's 
 sheet on a phone. Seti draws its frame, with the view's icon, title, `description` and a close
 button, and Esc closes it; `api.agents.openDock(agent, id)` opens it, again to focus it, and
 `onClose` runs when it closes or the agent's view goes away. A dock whose view lists `needs` never
-opens over an agent whose runtime lacks one. `api.agents.send` messages an agent as
-the user, and `api.stream` reads one of the mod's `stream` routes. `mods/side-chat/` is the example. `registerSettingsPage` replaces the page Seti
+opens over an agent whose runtime lacks one. `api.agents.send(agent, prompt, files?)` messages an
+agent as the user, with files attached as the reply box attaches them: each `{ name, body }`
+uploads, an image reaches the model as an image, and `[name]` in the prompt marks where the file's
+path goes (else it follows the prompt). `api.agents.createFile(agent, path, text)` writes a new text
+file in the agent's working folder, or its workspace folder when the working folder is read-only,
+and answers where it landed, or null when a file is already there; `api.agents.openFile(place)`
+shows the agent with the file open in its Files, and `api.agents.useList()` is the agents the list
+shows, for a view that asks which agent, and `api.agents.shown()` the one the page shows now.
+`api.kit.windowPlace(key, size)` and `api.kit.FloatingWindow` give a view the pad's kind of window
+over the page, which the user drags and resizes and each device keeps by `key`; `mods/draw/` opens
+its drawings in one. `api.app.useTheme()` is Seti's theme as a viewer gets it. Both are the user's own file writes and opens,
+audited as Files' are. `api.stream` reads one of the mod's `stream` routes. `mods/side-chat/` is the example. `registerSettingsPage` replaces the page Seti
 draws from the mod's settings. `api.request` calls the mod's own routes, `api.poll` polls one
 while a view reads it, `api.useSettings` and `api.saveSettings` read and save its settings on the
 server, `api.kit` holds Seti's buttons, fields, toggles, dialog (which gives focus back to where it was when
@@ -788,8 +831,11 @@ A `fileViewers` entry says which files a viewer shows: `extensions` Seti does no
 bundled mod, `kinds` of Seti's own (`mermaid`, `csv`, `spreadsheet` and `pdf`), whose files keep
 their kind, icon and share page. `text` says the viewer shows the file's text, which Seti reads for
 it up to 2 MB; `maxBytes` is the largest file it takes; `source` adds a Source toggle that shows the
-text instead; `whileEditing` shows the saved file under the editor; and `page`, bundled only, has
-Seti serve its extensions to a frame as sandboxed pages through `?preview=1`. Another mod or Seti
+text instead; `whileEditing` shows the saved file under the editor; `page`, bundled only, has
+Seti serve its extensions to a frame as sandboxed pages through `?preview=1`; and `saves`, bundled
+only and for a text viewer, says the viewer edits and saves the file itself, so Seti shows it in
+place of its own editor (Source stays), and Files' New file menu offers New <title>, which names
+the file with the viewer's first extension and opens the viewer on it. Another mod or Seti
 cannot hold an extension or a kind a running mod holds, so a second claim keeps that mod off.
 
 ```tsx
@@ -806,8 +852,12 @@ common sans font, since the server draws text with DejaVu and Liberation fonts. 
 `snapshot`, or with the renderer switched off, a shared fence shows as code.
 
 A viewer gets the file's name, kind, size, change time, `url`, `download`, `page`, `text`, the
-`line` a search opened it at, whether the user is `editing` it, and the `theme`, whose `key`
-changes with the theme; `load` makes the viewer its own chunk, fetched the first time a file opens.
+`line` a search opened it at, whether the user is `editing` it, its `place` (the agent, root and
+path), and the `theme`, whose `key` changes with the theme. A viewer that `saves` also gets the
+`hash` of `text` and `save(text, baseHash)`, null while the file is read-only, which writes only
+when the file on disk still has `baseHash` and answers the new hash, or null when the file changed
+since; Seti then reads the file again and hands the viewer its new `text` and `hash`, so the viewer
+decides whether to show it or ask, as `mods/draw/` offers Reload or Keep; `load` makes the viewer its own chunk, fetched the first time a file opens.
 `kit.ViewerActions` puts buttons in the file's header and `kit.fetchRaw` loads `url`; a lazy viewer
 that draws with the kit takes it from a function its chunk exports, as `mods/previews/` does. Seti picks a
 file's viewer in this order: an enabled mod's viewer of its extension, then of its kind, each only

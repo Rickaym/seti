@@ -1,7 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { ChannelSecret, ChannelSubscription, Envelope } from '@seti/shared'
 import { openSeedDb } from './db.js'
-import { dreams } from './dreams.js'
 import { apiData, expect, unique } from './fixtures.js'
 
 const DAY_MS = 24 * 60 * 60_000
@@ -28,5 +27,5 @@ export async function unusedSubscription(request: APIRequestContext, agent: stri
 export const subscribers = async (request: APIRequestContext, channel: string) =>
   (await apiData<ChannelSubscription[]>(request, `/channels/${channel}/subscriptions`)).map((sub) => sub.task_id)
 
-/** The list of configuration a dream changed, inside the last dream's report. */
-export const configChanges = (page: Page) => dreams(page).getByRole('list', { name: 'Configuration changes' })
+/** The dream log's list of the newest night's dreams, where each change keeps its Undo. */
+export const newestNight = (page: Page) => page.getByRole('region', { name: 'Nights' }).getByRole('list').first()

@@ -60,35 +60,51 @@ const REPO_DEPTH = 3
 const REPO_DIRS_MAX = 5000
 const SKIPPED = new Set<string>(['.git', ...REBUILDABLE_DIRS])
 
-function readEntries(dir: string): fs.Dirent[] {
+/** The folders directly in `dir` a repository search enters, or null past `room` of them. */
+function subfolders(dir: string, room: number): string[] | null {
+  let handle: fs.Dir
   try {
-    return fs.readdirSync(dir, { withFileTypes: true })
+    handle = fs.opendirSync(dir)
   } catch {
     return []
   }
+  const found: string[] = []
+  try {
+    for (let entry = handle.readSync(); entry !== null; entry = handle.readSync()) {
+      if (entry.isDirectory() && !SKIPPED.has(entry.name)) {
+        found.push(path.join(dir, entry.name))
+      }
+      if (found.length > room) {
+        return null
+      }
+    }
+  } catch {
+    return found
+  } finally {
+    handle.closeSync()
+  }
+  return found
 }
 
 /** The repositories at or a few levels below `dir`; null when it held too many folders to look. */
 export function reposWithin(dir: string): string[] | null {
   const found: string[] = []
   const queue = [{ dir, depth: 0 }]
-  let visited = 0
+  let listed = 1
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-    visited += 1
-    if (visited > REPO_DIRS_MAX) {
-      return null
-    }
     if (isRepoRoot(next.dir)) {
       found.push(next.dir)
     }
     if (next.depth >= REPO_DEPTH) {
       continue
     }
-    for (const entry of readEntries(next.dir)) {
-      if (entry.isDirectory() && !SKIPPED.has(entry.name)) {
-        queue.push({ dir: path.join(next.dir, entry.name), depth: next.depth + 1 })
-      }
+    const inside = subfolders(next.dir, REPO_DIRS_MAX - listed)
+    if (inside === null) {
+      return null
     }
+    listed += inside.length
+    const depth = next.depth + 1
+    queue.push(...inside.map((sub) => ({ dir: sub, depth })))
   }
   return found
 }

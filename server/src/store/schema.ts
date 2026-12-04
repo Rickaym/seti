@@ -25,7 +25,14 @@ import {
 import { CPU_CAPS } from './schema-cpu.js'
 import { ANDROID_OVERRIDE, DEVICE_SHOW_NAMES, DEVICES, dropOfficialAndroidRow } from './schema-devices.js'
 import { DISK_WATCH } from './schema-disk.js'
-import { DREAM_NIGHTS, DREAM_PROMPT_VERSION, DREAM_PROPOSALS, DREAM_RUNS, DREAM_TIDIES } from './schema-dreams.js'
+import {
+  DREAM_MEMORY_MEASURES,
+  DREAM_NIGHTS,
+  DREAM_PROMPT_VERSION,
+  DREAM_PROPOSALS,
+  DREAM_RUNS,
+  DREAM_TIDIES,
+} from './schema-dreams.js'
 import {
   ATTENTION_TIERS,
   EA_CONTEXT_PACKS,
@@ -49,7 +56,7 @@ import { KNOWLEDGE } from './schema-knowledge.js'
 import { MEMORY_CAPS } from './schema-memory.js'
 import { MODEL_ENDPOINTS } from './schema-model-endpoints.js'
 import { MODS_RUNTIME } from './schema-mods-runtime.js'
-import { BLOBS_ONE_STYLE, MODS, PREVIEWS_MOD, REQUIRED_MODS, USER_THEME } from './schema-mods.js'
+import { BLOBS_ONE_STYLE, MOD_DOCUMENTS, MODS, PREVIEWS_MOD, REQUIRED_MODS, USER_THEME } from './schema-mods.js'
 import { NODE_CURSORS, NODE_PROMPTS } from './schema-node.js'
 import { NOTIFY_SCOPE, NOTIFICATIONS, PUSH_DELIVERY } from './schema-notifications.js'
 import { POLICY_SHADOW } from './schema-policy.js'
@@ -330,5 +337,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 175, name: 'mail_read_errors', sql: MAIL_READ_ERRORS },
   { version: 176, name: 'task_workers_switch', sql: TASK_WORKERS, run: workersSwitch },
   { version: 177, name: 'push_delivery', sql: PUSH_DELIVERY },
-  { version: 178, name: 'follow_open_until', sql: FOLLOW_OPEN_UNTIL },
+  { version: 178, name: 'dream_memory_measures', sql: DREAM_MEMORY_MEASURES },
+  { version: 179, name: 'mod_documents', sql: MOD_DOCUMENTS },
+  { version: 180, name: 'follow_open_until', sql: FOLLOW_OPEN_UNTIL },
 ]

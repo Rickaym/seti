@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { build, defineConfig, type Plugin, type Rolldown } from 'vite'
 import { swapIn, tagBuild } from './build/dist-swap'
+import { libraryPattern, modAssets, modBuildNeeds } from './build/mod-assets'
 import { HASHED_PREFIX, type Precache } from './sw/precache'
 
 const SW_SOURCE = path.resolve(import.meta.dirname, 'sw/sw.ts')
@@ -15,11 +16,13 @@ const LIVE_DIR = path.resolve(import.meta.dirname, 'dist')
 const STAGING = path.resolve(import.meta.dirname, 'node_modules/.seti-dist')
 const PRECACHE_PLACEHOLDER = /(["'`])__SETI_PRECACHE__\1/
 
+const MOD_NEEDS = modBuildNeeds(path.resolve(import.meta.dirname, '../mods'))
 /** Viewer libraries the precache leaves out; they load from the network when a viewer first opens. */
-const ON_DEMAND_MODULE = /[\\/]node_modules[\\/](?:\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/])?mermaid[\\/]/
-const ON_DEMAND_ASSET = /^assets\/sheet-worker-[\w-]+\.js$/
+const ON_DEMAND_MODULE = libraryPattern(MOD_NEEDS.onDemand)
+/** Mods' asset folders and the sheet worker load only when a view asks for them. */
+const ON_DEMAND_ASSET = /^(assets\/sheet-worker-[\w-]+\.js|mod-assets\/.+)$/
 
-/** Chunks only an on-demand library reaches, and the on-demand worker files. */
+/** Chunks only an on-demand library reaches, with their styles and files, and on-demand assets. */
 function onDemandFiles(bundle: Rolldown.OutputBundle): Set<string> {
   const chunks = Object.values(bundle).filter((file): file is Rolldown.OutputChunk => file.type === 'chunk')
   const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
@@ -37,9 +40,18 @@ function onDemandFiles(bundle: Rolldown.OutputBundle): Set<string> {
       }
     }
   }
-  const lazy = chunks.filter((chunk) => !app.has(chunk.fileName)).map((chunk) => chunk.fileName)
-  return new Set([...lazy, ...Object.keys(bundle).filter((name) => ON_DEMAND_ASSET.test(name))])
+  const lazy = chunks.filter((chunk) => !app.has(chunk.fileName))
+  const appFiles = new Set(chunks.filter((chunk) => app.has(chunk.fileName)).flatMap(chunkAssets))
+  const lazyFiles = lazy.flatMap(chunkAssets).filter((name) => !appFiles.has(name))
+  const assets = Object.keys(bundle).filter((name) => ON_DEMAND_ASSET.test(name))
+  return new Set([...lazy.map((chunk) => chunk.fileName), ...lazyFiles, ...assets])
 }
+
+/** The stylesheets and files, such as fonts, a chunk brings in. */
+const chunkAssets = (chunk: Rolldown.OutputChunk) => [
+  ...(chunk.viteMetadata?.importedCss ?? []),
+  ...(chunk.viteMetadata?.importedAssets ?? []),
+]
 
 /** Entry chunks with their static imports and stylesheets: the files the first page loads. */
 function initialFiles(bundle: Rolldown.OutputBundle): Set<string> {
@@ -142,7 +154,7 @@ function serviceWorker(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), serviceWorker()],
+  plugins: [react(), tailwindcss(), modAssets(MOD_NEEDS.assets), serviceWorker()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),

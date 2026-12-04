@@ -1,5 +1,5 @@
 import type { UiModApi } from '@seti/mod-api'
-import { modScoped, type Disposer, type ModManifest } from '@seti/shared'
+import { modScoped, type Disposer, type DreamNowResult, type DreamUndoItem, type ModManifest } from '@seti/shared'
 import { apiPost, apiPostStream, apiRequest } from '@/api'
 import { COMMAND_PREFIX, openPalette } from '@/components/palette/palette-store'
 import { isTyping } from '@/components/shortcuts/chords'
@@ -12,6 +12,7 @@ import { fenceRenderers } from '@/lib/fence-renderers'
 import { inputHooks } from '@/lib/input-hooks'
 import { aboutParts, headerViews, navBottomViews, newsEntries } from '@/lib/mod-views'
 import {
+  CHORDS_FIRST,
   composerOf,
   isPassthrough,
   markActivePanel,
@@ -35,6 +36,7 @@ import { sectionRegistry } from '@/lib/sections'
 import { readEvents } from '@/lib/sse'
 import { agentAccents, statusMarkers } from '@/lib/status-markers'
 import { transcriptBlockSources } from '@/lib/transcript-blocks'
+import { useViewTheme } from '@/lib/view-theme'
 import { fileViewers, lazyView } from '@/panels/files/file-viewers'
 import { modSettingsKey } from '@/panels/settings/mods/mod-settings-key'
 import { settingsPages } from '@/panels/settings/pages'
@@ -42,10 +44,12 @@ import { agentDocks, closeAgentDock, openAgentDock } from '@/panels/tasks/agent-
 import { agentsLayouts } from '@/panels/tasks/agents-layouts'
 import { stepOwnMessages } from '@/panels/tasks/own-steps'
 import { terminalSources } from '@/panels/terminal/terminal-sources'
+import { AGENT_FILES } from './agent-files'
 import { MOD_AGENTS, MOD_TERMINALS } from './agent-parts'
 import { callModAction, uiCommands } from './commands'
 import { MOD_KIT } from './kit'
 import { layoutOf, MOD_KEYS, terminalSourceOf } from './layout-parts'
+import { modAssetUrl } from './mod-assets'
 import { saveModSettings, useModSettings } from './mod-settings'
 import type { ModSwitches } from './switches'
 
@@ -65,7 +69,7 @@ const PANELS: UiModApi['panels'] = {
   selected: selectedPanel,
   markActive: markActivePanel,
   findOf: chatSearchIn,
-  markers: { PANEL, PANEL_PASSTHROUGH, focused: panelFocused },
+  markers: { PANEL, PANEL_PASSTHROUGH, CHORDS_FIRST, focused: panelFocused },
   setLandingArea,
 }
 
@@ -79,6 +83,7 @@ const APP: UiModApi['app'] = {
   stepOwnMessages,
   holdFocus: skipLanding,
   every: (run, intervalMs) => startPolling(run, intervalMs),
+  useTheme: useViewTheme,
 }
 
 /** Seti's agents for one mod's UI half, with its docks by their local id and messages as the user. */
@@ -90,14 +95,38 @@ function agentsOf(id: string, manifest: ModManifest): UiModApi['agents'] {
   }
   return {
     ...MOD_AGENTS,
-    send: async (agent, prompt) => {
-      await apiPost(`/tasks/${encodeURIComponent(agent)}/messages`, { prompt })
-    },
+    ...AGENT_FILES,
     openDock: (agent, dock) => {
       openAgentDock(agent, dockKey(dock))
     },
     closeDock: (agent, dock) => {
       closeAgentDock(agent, dockKey(dock))
+    },
+  }
+}
+
+/** Where Undo of each kind of dream change goes, as the user's own routes. */
+const UNDO_PATHS: Record<DreamUndoItem['kind'], (id: number) => string> = {
+  memory: (id) => `/revisions/${String(id)}/revert`,
+  trash: (id) => `/trash/${String(id)}/restore`,
+  subscription: (id) => `/dreams/tidies/${String(id)}/undo`,
+}
+
+/** Dream now and Undo as the user who clicked, for a mod granted the bundled-only tasks.dream. */
+function dreamsOf(manifest: ModManifest): UiModApi['dreams'] {
+  const granted = () => {
+    if (!manifest.capabilities.some((capability) => capability.name === 'tasks.dream')) {
+      throw new Error(`${manifest.name} does not hold tasks.dream`)
+    }
+  }
+  return {
+    now: async () => {
+      granted()
+      return apiPost<DreamNowResult>('/dreams/now', {})
+    },
+    undo: async ({ kind, id }) => {
+      granted()
+      await apiPost(UNDO_PATHS[kind](id), {})
     },
   }
 }
@@ -225,8 +254,10 @@ export function uiApi(manifest: ModManifest, { track, ownPage, switches }: UiApi
     panels: PANELS,
     app: APP,
     agents: agentsOf(id, manifest),
+    dreams: dreamsOf(manifest),
     terminals: MOD_TERMINALS,
     keys: MOD_KEYS,
+    assetUrl: (name) => modAssetUrl(id, name),
     request: async (method, path, body) => apiRequest(method, `/mods/${id}${path}`, body),
     stream: async (path, body, onEvent, signal) =>
       readEvents(await apiPostStream(`/mods/${id}${path}`, body, signal), onEvent),

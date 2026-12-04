@@ -23,7 +23,6 @@ export function reportMarkdown(
       ...config.map((tidy) => `Seti unsubscribed it from ${tidy.label}: ${tidy.reason}`),
     ]),
     ...section('Remembered', report?.remembered ?? []),
-    ...section('Asks', report?.asks ?? []),
     ...section('Found', report?.found ?? []),
     '',
     `Prompt ${prompt}.`,

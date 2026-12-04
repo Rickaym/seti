@@ -5,6 +5,7 @@ import claudeTheme from '@seti/mod-claude-theme/tokens.css?inline'
 /** The UI half of each bundled mod that has one, loaded as its own chunk when the mod is on. */
 export const UI_MODS: Readonly<Record<string, () => Promise<ModDefinition>>> = {
   blobs: async () => import('@seti/mod-blobs/ui').then((m) => m.blobsUi),
+  draw: async () => import('@seti/mod-draw/ui').then((m) => m.drawUi),
   dreaming: async () => import('@seti/mod-dreaming/ui').then((m) => m.dreamingUi),
   grid: async () => import('@seti/mod-grid/ui').then((m) => m.gridUi),
   'html-preview': async () => import('@seti/mod-html-preview/ui').then((m) => m.htmlPreviewUi),
@@ -21,6 +22,7 @@ export const UI_MODS: Readonly<Record<string, () => Promise<ModDefinition>>> = {
 /** Bundled mods' stylesheets by `<mod>.<style>`, each a chunk loaded while its mod is on. */
 export const MOD_STYLES: Readonly<Record<string, () => Promise<string>>> = {
   'blobs.blobs': async () => import('@seti/mod-blobs/blobs.css?inline').then((m) => m.default),
+  'draw.canvas': async () => import('@seti/mod-draw/draw.css?inline').then((m) => m.default),
   'grid.panels': async () => import('@seti/mod-grid/panels.css?inline').then((m) => m.default),
   'twemoji.emoji': async () => import('@seti/mod-twemoji/emoji.css?inline').then((m) => m.default),
 }

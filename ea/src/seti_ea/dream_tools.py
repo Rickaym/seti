@@ -1,9 +1,9 @@
-"""The EA's tool for dreams: Dreaming's settings, an agent's dreams, and starting one now."""
+"""The EA's tool for dreams: Dreaming's settings, an agent's dreams, and Dream now."""
 
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
-from seti_ea.format import clip, plural
+from seti_ea.format import clip, plural, size_words
 from seti_ea.gate import CONFIRMED, Confirmations, ask, gate_key
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.toolkit import ToolError, ToolResult, ToolSpec, arg_bool, arg_str, dicts, title_of
@@ -29,26 +29,26 @@ SETTING_ARGS: dict[str, dict[str, Any]] = {
     "at_once": {"type": "integer", "description": "How many dreams may run at once, 1 to 3."},
     "cleanups": {
         "type": "boolean",
-        "description": "true to let dreams propose clean-ups for the user to allow.",
+        "description": "true to let each dream tidy its agent's workspace on its own.",
     },
 }
 
 DREAM_SPECS: list[ToolSpec] = [
     ToolSpec(
         "dreams",
-        "Dreams: Seti's sandboxed sessions that tidy an agent's memory folder and its unused channel "
-        "subscriptions, each change undoable. "
+        "Dreams: Seti's sandboxed sessions that tidy an agent's memory folder, its unused channel "
+        "subscriptions and its workspace, each change undoable. "
         "Without task or workspace: nightly Dreaming's settings and how last night went, or change "
-        "them with the setting arguments. With task: the agent's recent dreams with their reports; "
-        "with start, run one dream of it now; with dreaming, switch it in or out of nightly Dreaming. "
-        "With workspace and dreaming: switch that workspace's agents together. With restore, put a "
-        "trash item back; with undo, subscribe an agent again to a channel a dream unsubscribed it "
-        "from. Every change needs the user's yes; undo a dream's change to a memory file with "
-        "revert_change. Only the user allows a proposed clean-up, in Seti.",
+        "them with the setting arguments; with start, Dream now for every agent. With task: the "
+        "agent's recent dreams with their reports and clean-ups; with dreaming, switch it in or out "
+        "of nightly Dreaming. With workspace and dreaming: switch that workspace's agents together. "
+        "With restore, put a trash item back; with undo, subscribe an agent again to a channel a "
+        "dream unsubscribed it from. Every change needs the user's yes; undo a dream's change to a "
+        "memory file with revert_change.",
         {
             "task": {"type": "string", "description": "The agent's title as the user said it."},
             "workspace": {"type": "string", "description": "A workspace's name, to switch its agents."},
-            "start": {"type": "boolean", "description": "true to start a dream of the agent now."},
+            "start": {"type": "boolean", "description": "true to start Dream now for every agent."},
             "restore": {"type": "integer", "description": "A trash item's id, to put it back where it was."},
             "undo": {
                 "type": "integer",
@@ -70,7 +70,6 @@ def _report_lines(report: Mapping[str, Any]) -> list[str]:
     for key, word in (
         ("tidied", "Tidied"),
         ("remembered", "Remembered"),
-        ("asks", "Asks"),
         ("found", "Found"),
     ):
         items = [str(item) for item in report.get(key) or []]
@@ -106,10 +105,27 @@ def _night_line(night: Mapping[str, Any] | None) -> str:
         return "No night has been planned yet."
     runs = dicts(night.get("runs"))
     done = sum(1 for run in runs if run.get("state") in ("done", "stopped"))
-    asking = sum(1 for run in runs if isinstance(run.get("report"), dict) and run["report"].get("asks"))
     return (
         f"The night of {night.get('night')} ({night.get('state')}): {plural(done, 'agent')} dreamt, "
-        f"{asking} with asks, ${float(night.get('cost_usd') or 0):.2f}."
+        f"${float(night.get('cost_usd') or 0):.2f}."
+    )
+
+
+def _totals_line(log: Any) -> str:
+    totals = log.get("totals") if isinstance(log, dict) else None
+    if not isinstance(totals, dict) or not totals.get("dreams"):
+        return "No dream in the last 30 days."
+    freed = totals.get("freed")
+    every = (
+        sum(int(freed.get(k) or 0) for k in ("rebuildable", "clone", "trash"))
+        if isinstance(freed, dict)
+        else 0
+    )
+    return (
+        f"Last 30 days: {plural(int(totals['dreams']), 'dream')}, ${float(totals.get('cost_usd') or 0):.2f}, "
+        f"freed {size_words(every)}, memory {int(totals.get('memory_bytes') or 0):+d} bytes and "
+        f"{int(totals.get('index_lines') or 0):+d} index lines, "
+        f"{plural(int(totals.get('unsubscribed') or 0), 'subscription')} removed."
     )
 
 
@@ -153,11 +169,19 @@ def _tidy_line(tidy: Mapping[str, Any]) -> str:
     return f"- A dream unsubscribed it from {tidy.get('label')} ({reason}; {state})"
 
 
+def _cleanup_line(cleanup: Mapping[str, Any]) -> str:
+    target = cleanup.get("target")
+    if cleanup.get("state") == "refused":
+        return f"- A dream's tidy kept {target}: {clip(str(cleanup.get('detail') or ''), 120)}"
+    done = "moved into the trash" if cleanup.get("state") == "trashed" else "removed"
+    return f"- A dream's tidy {done} {target}, {size_words(cleanup.get('bytes'))} ({cleanup.get('reason')})"
+
+
 def _change_word(key: str, value: Any) -> str:
     if key == "enabled":
         return f"turns it {'on' if value else 'off'}"
     if key == "cleanups":
-        return f"turns clean-up proposals {'on' if value else 'off'}"
+        return f"turns the workspace tidy {'on' if value else 'off'}"
     return f"sets {key.replace('_', ' ')} to {value}"
 
 
@@ -189,24 +213,21 @@ class DreamTools:
         if arg_str(args, "workspace", required=False):
             return await self._workspace(args)
         if not arg_str(args, "task", required=False):
-            return await self._settings(args)
+            return await (self._start(args) if arg_bool(args, "start") else self._settings(args))
         task = await self._resolve_task(arg_str(args, "task"))
         title = title_of(task)
         if "dreaming" in args:
             return await self._switch_agent(args, task, title)
         if arg_bool(args, "start"):
-            return await self._start(args, task, title)
+            raise ToolError("Dream now runs for every agent; call it without task.", "Every agent")
         runs = dicts(await self._seti.get(f"/tasks/{task.get('id')}/dreams"))
         if not runs:
             return ToolResult(f"{title} has not dreamt yet.", "No dreams")
         lines = [f"Recent dreams of {title}, newest first:"]
         for run in runs[:SHOWN]:
             lines.extend(_run_lines(run))
-        pending = dicts(await self._seti.get("/dreams/proposals", {"task": str(task.get("id"))}))
-        lines.extend(
-            f"- Clean-up waiting for the user: {p.get('kind')} {p.get('target')} ({p.get('reason')})"
-            for p in pending
-        )
+        cleanups = dicts(await self._seti.get("/dreams/cleanups", {"task": str(task.get("id"))}))
+        lines.extend(_cleanup_line(c) for c in cleanups[: SHOWN * 3])
         tidies = dicts(await self._seti.get("/dreams/tidies", {"task": str(task.get("id"))}))
         lines.extend(_tidy_line(t) for t in tidies[:SHOWN])
         return ToolResult("\n".join(lines), clip(f"Read the dreams of {title}", 70))
@@ -218,12 +239,13 @@ class DreamTools:
             night = await self._seti.get("/dreams")
             trash = dicts(await self._seti.get("/trash"))
             night_line = _night_line(night if isinstance(night, dict) else None)
+            totals = _totals_line(await self._seti.get("/dreams/log", {"days": "30"}))
             off = _off_line(
                 await self._seti.get("/dreams/off"),
                 dicts(await self._seti.get("/tasks")),
                 await workspace_names(self._seti),
             )
-            text = f"{_settings_line(settings)} {night_line} {off} {_trash_line(trash)}"
+            text = f"{_settings_line(settings)} {night_line} {totals} {off} {_trash_line(trash)}"
             return ToolResult(text, "Read Dreaming")
         if not await self._gate.cleared(gate_key("dreams", "settings", change), arg_bool(args, "confirmed")):
             effect = f"This changes nightly Dreaming: {_change_words(change)}."
@@ -266,23 +288,22 @@ class DreamTools:
             f"Switched nightly Dreaming {'on' if on else 'off'} for the {name} workspace.", "Switched"
         )
 
-    async def _start(self, args: Mapping[str, Any], task: Mapping[str, Any], title: str) -> ToolResult:
-        if not await self._gate.cleared(gate_key("dreams", task.get("id")), arg_bool(args, "confirmed")):
+    async def _start(self, args: Mapping[str, Any]) -> ToolResult:
+        if not await self._gate.cleared(gate_key("dreams", "now"), arg_bool(args, "confirmed")):
             effect = (
-                f"This starts a dream of {title} now: a sandboxed session of a few minutes that reads its "
-                "day, tidies its memory folder, may unsubscribe it from channels that delivered nothing "
-                "for 30 days, and costs at most a dream's budget. Each change can be undone."
+                "This starts Dream now: one sandboxed dream of each agent that may dream, one after "
+                "another, each tidying its memory, its unused subscriptions and, when that is on, its "
+                "workspace, within the night's budget. Each change can be undone."
             )
-            return ask("dreams", args, effect, f"start a dream of {title}")
+            return ask("dreams", args, effect, "start Dream now")
         try:
-            await self._seti.post(f"/tasks/{task.get('id')}/dream", {})
+            started = await self._seti.post("/dreams/now", {})
         except SetiError as e:
             if e.status == 409:
-                raise ToolError(f"{title} cannot dream now: {e.detail or e.title}", "Not started") from e
+                raise ToolError(f"Dream now did not start: {e.detail or e.title}", "Not started") from e
             raise
-        return ToolResult(
-            f"Started a dream of {title}; its report comes when it ends.", clip(f"Dreaming {title}", 70)
-        )
+        queued = int(started.get("queued") or 0) if isinstance(started, dict) else 0
+        return ToolResult(f"Dream now started for {plural(queued, 'agent')}, one after another.", "Dream now")
 
     async def _restore(self, args: Mapping[str, Any]) -> ToolResult:
         item = args.get("restore")

@@ -23,18 +23,34 @@ const AUDIT_PATHS_MAX = 50
 
 const bytesText = (bytes: number) => `${String(bytes)} bytes`
 
-/** When the folder or anything directly in it last changed. */
+/** Entries directly in a folder that its last change looks at; the folder's own time covers more. */
+const CHANGE_ENTRIES_MAX = 10_000
+
+function openOrNull(dir: string): fs.Dir | null {
+  try {
+    return fs.opendirSync(dir)
+  } catch {
+    return null
+  }
+}
+
+/** When the folder or anything directly in it last changed, reading at most a few entries. */
 function lastChange(dir: string): number {
   let newest = fs.lstatSync(dir).mtimeMs
-  const names = (() => {
-    try {
-      return fs.readdirSync(dir)
-    } catch {
-      return []
+  const handle = openOrNull(dir)
+  if (handle === null) {
+    return newest
+  }
+  try {
+    let read = 0
+    let entry = handle.readSync()
+    while (entry !== null && read < CHANGE_ENTRIES_MAX) {
+      newest = Math.max(newest, fs.lstatSync(path.join(dir, entry.name), { throwIfNoEntry: false })?.mtimeMs ?? 0)
+      read += 1
+      entry = handle.readSync()
     }
-  })()
-  for (const name of names) {
-    newest = Math.max(newest, fs.lstatSync(path.join(dir, name), { throwIfNoEntry: false })?.mtimeMs ?? 0)
+  } finally {
+    handle.closeSync()
   }
   return newest
 }

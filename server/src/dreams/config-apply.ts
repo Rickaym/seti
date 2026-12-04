@@ -1,7 +1,6 @@
 import type { DreamConfigDecision, DreamRun, DreamTidy, Task } from '@seti/shared'
 import { audit } from '../audit.js'
 import { subscriptions } from '../channels/subscriptions.js'
-import { dreamProposals, PROPOSALS_PER_DREAM } from '../store/dream-proposals.js'
 import { dreamTidies, type SubscriptionFacts } from '../store/dream-tidies.js'
 import { configList, quietSince, sameSubscription, unused } from './config-stale.js'
 
@@ -43,12 +42,11 @@ async function stillUnused(taskId: string, id: number, at: number): Promise<Subs
   return unused(now, at) ? now : 'it delivered since, or the user kept it'
 }
 
-/** Unsubscribes the agent and keeps what Undo needs; `dream` marks the audit as the dream's. */
+/** Unsubscribes the agent for a dream and keeps what Undo needs. */
 async function unsubscribeForDream(
   run: Pick<DreamRun, 'id' | 'task_id'>,
   facts: SubscriptionFacts,
   reason: string,
-  dream: boolean,
 ): Promise<DreamTidy> {
   const before = await dreamTidies.before(facts.id)
   if (before === undefined) {
@@ -56,11 +54,11 @@ async function unsubscribeForDream(
   }
   const sub = await subscriptions.unsubscribe(facts.channel_id, facts.id)
   await audit.record({
-    actor: dream ? 'system' : 'user',
+    actor: 'system',
     kind: 'system.channel_unsubscribed',
     subject_type: 'task',
     subject_id: run.task_id,
-    summary: `${dream ? 'A dream: ' : ''}Unsubscribed "${sub.task_title ?? ''}" from ${sub.channel_name}`,
+    summary: `A dream: Unsubscribed "${sub.task_title ?? ''}" from ${sub.channel_name}`,
     detail: {
       channel: sub.channel_name,
       channel_id: sub.channel_id,
@@ -68,33 +66,11 @@ async function unsubscribeForDream(
       task_id: run.task_id,
       events: sub.events === null ? null : [...sub.events],
       delivery: sub.delivery,
-      ...(dream ? { via: 'dream', run: run.id } : {}),
+      via: 'dream',
+      run: run.id,
     },
   })
   return dreamTidies.add(run, { label: facts.channel_name, reason, before })
-}
-
-/** Checks an unsubscribe proposal again when the user allows it, then applies it with an Undo. */
-export async function allowUnsubscribe(run: Pick<DreamRun, 'id' | 'task_id'>, subject: string, reason: string) {
-  const now = await stillUnused(run.task_id, Number(subject), Date.now())
-  return typeof now === 'string' ? now : unsubscribeForDream(run, now, reason, false)
-}
-
-async function propose({ task, run }: Dream, facts: SubscriptionFacts, reason: string): Promise<string | null> {
-  if ((await dreamProposals.countForRun(run.id)) >= PROPOSALS_PER_DREAM) {
-    return `a dream proposes at most ${String(PROPOSALS_PER_DREAM)} changes`
-  }
-  const target = facts.channel_name
-  const proposal = await dreamProposals.add(run, { kind: 'unsubscribe', target, reason, subject: String(facts.id) }, 0)
-  await audit.record({
-    actor: 'system',
-    kind: 'dream.proposed',
-    subject_type: 'task',
-    subject_id: task.id,
-    summary: `A dream of ${task.title} proposed: unsubscribe from ${target}`,
-    detail: { run: run.id, proposal: proposal.id, kind: 'unsubscribe', target },
-  })
-  return null
 }
 
 /** Why Seti will not act on a decision, or the subscription to act on. */
@@ -116,15 +92,12 @@ export interface ConfigOutcome {
   found: string[]
 }
 
-/** Acts on one checked decision; why not, or null once it is applied or proposed. */
+/** Acts on one checked decision; why not, or null once it is applied. */
 async function act(dream: Dream, decision: DreamConfigDecision, facts: SubscriptionFacts, out: ConfigOutcome) {
-  if (decision.decision === 'propose') {
-    return propose(dream, facts, decision.reason)
-  }
   if (out.applied.length >= TIDIES_PER_DREAM) {
     return `Seti applies at most ${String(TIDIES_PER_DREAM)} changes a dream`
   }
-  out.applied.push(await unsubscribeForDream(dream.run, facts, decision.reason, true))
+  out.applied.push(await unsubscribeForDream(dream.run, facts, decision.reason))
   return null
 }
 
@@ -136,7 +109,7 @@ async function decide(dream: Dream, decisions: readonly DreamConfigDecision[]) {
     const checked = await check(dream, decision, at)
     const refusal = typeof checked === 'string' ? checked : await act(dream, decision, checked, out)
     if (refusal !== null) {
-      out.found.push(`Seti: did not ${decision.decision} ${decision.item}: ${refusal}`)
+      out.found.push(`Seti: did not remove ${decision.item}: ${refusal}`)
     }
   }
   return out

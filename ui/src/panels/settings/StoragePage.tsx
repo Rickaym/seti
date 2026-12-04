@@ -33,11 +33,22 @@ export function StoragePage() {
               <span className="font-semibold tabular-nums">
                 {sizeLabel({ bytes: data.total_bytes, capped: data.total_capped })}
               </span>{' '}
-              in agents' folders
+              in agents' folders and the trash
             </span>
             <span>
               <span className="font-semibold tabular-nums">{bytesLabel(data.rebuildable_bytes)}</span> rebuildable
             </span>
+            {data.trash_bytes > 0 && (
+              <span>
+                <span className="font-semibold tabular-nums">{bytesLabel(data.trash_bytes)}</span> in the trash
+              </span>
+            )}
+            {data.mod_documents_bytes > 0 && (
+              <span>
+                <span className="font-semibold tabular-nums">{bytesLabel(data.mod_documents_bytes)}</span> in mods'
+                documents
+              </span>
+            )}
             {data.measuring && <span className="text-xs text-muted-foreground">Measuring...</span>}
           </section>
           <DisksSection health={data.health} />

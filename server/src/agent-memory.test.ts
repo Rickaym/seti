@@ -10,6 +10,7 @@ import { createApp } from './app.js'
 import { findBinary } from './binaries.js'
 import { CLAUDE_HOME, WORKTREE_ROOT } from './config.js'
 import { tasks } from './db.js'
+import { dreamAgent } from './dreams/now.js'
 import type { DreamSession, DreamSpec, DreamSupport } from './runtimes/adapter.js'
 import { claudeMemory } from './runtimes/claude/dream.js'
 import { adapterFor } from './runtimes/registry.js'
@@ -18,7 +19,6 @@ import { sandboxPrompt } from './sandbox-prompt.js'
 import { sessionOptions } from './session-spec.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { removeTaskSandbox } from './task-sandbox.js'
-import { USER_AUTH } from './test-auth.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -39,7 +39,7 @@ const bwrap = (() => {
   }
 })()
 
-const app = createApp()
+createApp()
 const claude = adapterFor('claude')
 const real = claude.capabilities.dream
 const git = (cwd: string, ...args: string[]) =>
@@ -106,17 +106,12 @@ function notingDream(): { dream: DreamSupport; spec: () => DreamSpec | null } {
 }
 
 async function dreamOf(id: string): Promise<DreamRun> {
-  const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
-  const res = await app.request(`/api/tasks/${id}/dream`, { method: 'POST', headers, body: '{}' })
-  expect(res.status).toBe(200)
-  return vi.waitFor(async () => {
-    const list = (await (await app.request(`/api/tasks/${id}/dreams`, { headers })).json()) as { data: DreamRun[] }
-    const [run] = list.data
-    if (run === undefined || run.state === 'running') {
-      throw new Error('still dreaming')
-    }
-    return run
-  })
+  const task = await tasks.get(id)
+  const run = task === undefined ? undefined : await dreamAgent(task)
+  if (run === undefined) {
+    throw new Error('no dream')
+  }
+  return run
 }
 
 /** The auto memory index a real Claude Code process of the agent loads, asking no model. */

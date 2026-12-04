@@ -29,7 +29,6 @@ export const TASKS_ROUTES: CoverageTable = {
   'GET /api/tasks/:id/cpu': ea('get_memory_cap'),
   'PUT /api/tasks/:id/cpu': ea('set_memory_cap'),
   'GET /api/tasks/:id/digest': ea('get_task'),
-  'POST /api/tasks/:id/dream': ea('dreams'),
   'PUT /api/tasks/:id/dreaming': ea('dreams'),
   'GET /api/tasks/:id/dreams': ea('dreams'),
   'GET /api/tasks/:id/files/list': same('GET /api/tasks/:id/files/tree'),

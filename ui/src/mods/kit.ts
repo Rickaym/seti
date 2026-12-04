@@ -6,6 +6,8 @@ import { Markdown } from '@/components/Markdown'
 import { NewsDot } from '@/components/NewsDot'
 import { ToggleButton } from '@/components/ToggleButton'
 import { FindableTextarea, PlainTextarea } from '@/components/find/FindableTextarea'
+import { KitFloatingWindow } from '@/components/floating-window/kit-window'
+import { kitWindowPlace } from '@/components/floating-window/window-place'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -65,6 +67,8 @@ export const MOD_KIT: ModKit = {
     RadioItem: DropdownMenuRadioItem,
   },
   Command: { Root: Command, Input: CommandInput, List: CommandList, Item: CommandItem, Empty: CommandEmpty },
+  windowPlace: kitWindowPlace,
+  FloatingWindow: KitFloatingWindow,
   toast: (message, options) => {
     toast(message, options)
   },

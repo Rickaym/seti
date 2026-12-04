@@ -17,6 +17,7 @@ import { credentialFindings, redactCredentials } from '../scrub.js'
 import { MOD_DATA_KEY_MAX } from '../store/mods.js'
 import { asideApi } from './aside.js'
 import { requireOp } from './capabilities.js'
+import { documentsApi } from './documents.js'
 import { dreamApi } from './dreams.js'
 import { runModOp } from './ops/table.js'
 import { modCommands, modRouteEntries } from './points.js'
@@ -117,6 +118,7 @@ export function serverApi(target: ApiTarget): ServerModApi {
         await op('storage.delete', { key })
       },
     },
+    documents: documentsApi(manifest, target.grants),
     cache: cacheOf(run),
     env: envOf(manifest.id),
     version: versionApi(run),

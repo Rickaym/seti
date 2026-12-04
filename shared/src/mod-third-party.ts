@@ -64,6 +64,7 @@ const capabilities: Rule = (manifest) => {
 const SHIPPED_PLACES: Partial<Record<ModCommand['for'][number], string>> = {
   agentHeader: 'the agent header',
   terminalBar: "a terminal's bar",
+  modPage: "the mod's page",
 }
 
 const points: Rule = (manifest) => {

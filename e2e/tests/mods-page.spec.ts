@@ -19,7 +19,7 @@ test('the mods list finds mods by words and filters them by state and source', a
   await expect(list.getByRole('listitem', { name: 'Weather' }).getByText('Bundled', { exact: true })).toBeVisible()
 
   const search = main.getByRole('searchbox', { name: 'Search mods' })
-  await search.fill('diagrams')
+  await search.fill('workbooks')
   await expect(rows).toHaveCount(1)
   await expect(previews).toBeVisible()
   await search.fill('viewers')

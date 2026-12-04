@@ -110,7 +110,7 @@ function DreamingForm({ initial, night }: { initial: DreamSettings; night: Dream
       <SettingRow
         label="Nightly"
         stack
-        description="Lets agents active since their last dream tidy their memory at night, in a sandbox, one at a time."
+        description="Lets agents tidy their memory at night in a sandbox, one at a time: those active since their last dream, or every agent while Tidy is on."
       >
         <ToggleButton
           pressed={saved.enabled}
@@ -122,17 +122,17 @@ function DreamingForm({ initial, night }: { initial: DreamSettings; night: Dream
         />
       </SettingRow>
       <SettingRow
-        label="Clean-ups"
+        label="Workspace"
         stack
-        description="Lets dreams propose a leftover to remove; you allow each one, and it waits 14 days in the trash."
+        description="Each dream also tidies its agent's folders: rebuildable folders and merged clones unused 7 days are removed, other files unused 14 days go to the trash for 14 days."
       >
         <ToggleButton
           pressed={saved.cleanups}
           disabled={busy || dirty}
           onPressedChange={(cleanups) => void put({ cleanups })}
           icon={Trash2}
-          label="Propose"
-          hint={saved.cleanups ? 'Dreams only report; they propose nothing' : 'Let dreams propose clean-ups for you'}
+          label="Tidy"
+          hint={saved.cleanups ? "Dreams leave agents' folders as they are" : "Let dreams tidy agents' folders"}
         />
       </SettingRow>
       <Field label="Window">

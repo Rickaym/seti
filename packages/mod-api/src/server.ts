@@ -5,9 +5,7 @@ import type {
   Changelog,
   ChangelogStatus,
   Disposer,
-  DreamNight,
-  DreamProposal,
-  DreamRun,
+  DreamLog,
   EaNoticeSeverity,
   ModManifest,
   Preview,
@@ -200,14 +198,10 @@ export interface ModAsideAnswer {
  * answer being written when the mod is turned off.
  */
 export interface ModDreamsApi {
-  /** A night of dreams, `YYYY-MM-DD`, or the newest when none is named; null before the first. */
-  night: (night?: string) => Promise<DreamNight | null>
   /** True while nightly Dreaming is on or once any dream has started: when dreams have news. */
   shown: () => Promise<boolean>
-  /** Clean-ups dreams proposed that wait for the user, oldest first; only the user allows one. */
-  proposals: () => Promise<DreamProposal[]>
-  /** Starts a dream of an agent now under Seti's caps; a mod starts one an agent a day. */
-  start: (task: string) => Promise<DreamRun>
+  /** The platform's dream log over the last `days` (1 to 90), newest night first, with totals. */
+  log: (days: number) => Promise<DreamLog>
 }
 
 export interface ModAsideApi {
@@ -248,6 +242,29 @@ export interface ModCredentialScan {
   replaced: string
 }
 
+/** One stored document without its text: its size, its hash and when it was made and changed. */
+export interface ModDocumentMeta {
+  key: string
+  bytes: number
+  hash: string
+  created_at: string
+  updated_at: string
+}
+
+/** A mod's larger documents, apart from its small storage values. */
+export interface ModDocuments {
+  get: (key: string) => Promise<(ModDocumentMeta & { text: string }) | null>
+  /** Its documents whose keys start with `prefix`, most recently changed first, without text. */
+  list: (prefix?: string) => Promise<ModDocumentMeta[]>
+  /**
+   * Writes the text when the stored one still has `baseHash` (null: none may exist yet; left out:
+   * any); answers the new hash, or null when it changed since. Over a limit it throws, with the
+   * limit in plain words.
+   */
+  put: (key: string, text: string, baseHash?: string | null) => Promise<string | null>
+  delete: (key: string) => Promise<void>
+}
+
 /**
  * What a bundled mod's server half reaches of Seti, and nothing more. Every call runs as the mod,
  * is checked against the capabilities it was granted and is audited as `mod:<id>`.
@@ -264,6 +281,11 @@ export interface ServerModApi {
     delete: (key: string) => Promise<void>
     keys: () => Promise<string[]>
   }
+  /**
+   * Larger text documents, such as drawings, up to 4 MB each and 64 MB a mod; needs storage, and
+   * only bundled mods have it. Writes name the hash they build on and answer the new one.
+   */
+  readonly documents: ModDocuments
   /** Values that expire, shared by Seti's processes; a miss reads undefined. Needs storage. */
   readonly cache: {
     get: (key: string) => Promise<unknown>
@@ -295,7 +317,7 @@ export interface ServerModApi {
   ) => Disposer
   /** Side questions to agents; needs the tasks.ask capability. */
   readonly aside: ModAsideApi
-  /** Agents' dreams and the clean-ups they propose; needs the tasks.dream capability. */
+  /** Nights of dreams and Dream now; needs the tasks.dream capability. */
   readonly dreams: ModDreamsApi
   /** Its blocks in agents' transcripts; needs a transcriptBlocks entry. */
   readonly transcript: ModTranscriptApi

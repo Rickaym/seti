@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { inChordsFirst } from '@/lib/panels'
 
 const APPLE = /Mac|iPhone|iPad/u.test(navigator.userAgent)
 
@@ -94,28 +95,42 @@ const MODAL = '[aria-modal="true"], [role="dialog"][data-state="open"]'
 
 const modalOpen = () => [...document.querySelectorAll(MODAL)].some((element) => element.checkVisibility())
 
-/** Runs each binding's action on its chord while mounted; a modal on top keeps the keys. */
+/**
+ * Runs each binding's action on its chord while mounted; a modal on top keeps the keys. In an
+ * element marked CHORDS_FIRST the chord is taken before the element sees it.
+ */
 export function useChords(bindings: readonly { chord: Chord; run: () => void }[]): void {
   const latest = useRef(bindings)
   useLayoutEffect(() => {
     latest.current = bindings
   })
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
+    const take = (e: KeyboardEvent): boolean => {
       if (e.defaultPrevented) {
-        return
+        return false
       }
       const binding = latest.current.find(({ chord }) => matchesChord(e, chord))
       if (binding === undefined || modalOpen()) {
-        return
+        return false
       }
       e.preventDefault()
       if (!e.repeat) {
         binding.run()
       }
+      return true
     }
+    const first = (e: KeyboardEvent) => {
+      if (inChordsFirst(e.target) && take(e)) {
+        e.stopPropagation()
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      take(e)
+    }
+    window.addEventListener('keydown', first, { capture: true })
     window.addEventListener('keydown', onKeyDown)
     return () => {
+      window.removeEventListener('keydown', first, { capture: true })
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [])

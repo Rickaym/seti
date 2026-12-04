@@ -10,7 +10,6 @@ import { archiveTask } from '../archive.js'
 import { setBypass } from '../bypass.js'
 import { setTaskCpuCap } from '../cpu-cap.js'
 import { setTaskDreaming } from '../dreams/settings.js'
-import { startDream } from '../dreams/start.js'
 import { HttpError } from '../http.js'
 import { setTaskMemoryCap, taskMemoryCap } from '../memory-cap.js'
 import { restartSession } from '../session-restart.js'
@@ -69,7 +68,6 @@ export const SETI_RUNNERS: Readonly<Record<string, Runner>> = {
   cpu: runCpu,
   restart: async (task) => restartSession(task, restartSessionInput.parse({ interrupt: true })),
   archive: async (task) => archiveTask(task.id, { actor: 'user', removeWorktree: true }),
-  dream: async (task) => startDream(task),
 }
 
 /** Runs a parsed Seti command on the agent; one that opens a dialog is the browser's to do. */

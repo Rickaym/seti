@@ -9,7 +9,7 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { sql, tasks } from './db.js'
-import { startDream } from './dreams/start.js'
+import { dreamRefusal } from './dreams/start.js'
 import {
   pluginRuntimes,
   runtimeCapabilities,
@@ -103,7 +103,7 @@ describe("what an agent's runtime declares", () => {
       body: JSON.stringify({ rule: null }),
     })
     expect(compact.status).toBe(200)
-    await expect(startDream(task)).rejects.toThrow("The agent's runtime keeps no memory Seti can find.")
+    expect((await dreamRefusal(task))?.text).toBe("The agent's runtime keeps no memory Seti can find.")
   })
 
   it("lists a Codex agent Seti's commands its runtime can take, and none of Claude Code's", async () => {
@@ -114,7 +114,7 @@ describe("what an agent's runtime declares", () => {
     expect(listed).toEqual(expect.arrayContaining(['seti:access', 'seti:archive', 'seti:mcp', 'seti:restart']))
     expect(listed).not.toEqual(expect.arrayContaining(['seti:sandbox']))
     expect(listed).not.toContain('seti:bypass')
-    expect(listed).not.toContain('seti:dream')
+    expect(listed).not.toContain('seti:nightly')
     expect(catalog.commands.filter((command) => !own.has(command.name) && command.name === 'compact')).toEqual([])
   })
 

@@ -1,4 +1,5 @@
 import type { ModAgents, ModTerminals } from '@seti/mod-api'
+import { useTasks } from '@/hooks/useTasks'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { FilesDockHost } from '@/panels/files/FilesDockHost'
@@ -15,9 +16,10 @@ import { openTerminalAlone, takenTerminalNames } from '@/panels/terminal/termina
 import { mintTerminal, terminalStore, useTerminalList } from '@/panels/terminal/terminal-store'
 import { GuardedAgentView } from './GuardedAgentView'
 import { ModTerminalActions } from './ModTerminalActions'
+import { shownAgent } from './command-chords'
 
 /** Seti's agent pieces every mod's UI half shares; its docks and messages are added per mod. */
-export const MOD_AGENTS: Omit<ModAgents, 'send' | 'openDock' | 'closeDock'> = {
+export const MOD_AGENTS: Omit<ModAgents, 'send' | 'createFile' | 'openFile' | 'openDock' | 'closeDock'> = {
   View: GuardedAgentView,
   Frame: AgentFrame,
   FilesDockHost,
@@ -27,6 +29,8 @@ export const MOD_AGENTS: Omit<ModAgents, 'send' | 'openDock' | 'closeDock'> = {
   filter: filterAgents,
   placeLabel: shortRepoLabel,
   DRAG_TYPE: AGENT_DRAG_TYPE,
+  useList: () => useTasks().tasks,
+  shown: shownAgent,
   open: (id) => {
     navigate('agents', id)
   },
