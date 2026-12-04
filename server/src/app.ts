@@ -49,7 +49,7 @@ import { connectModLogic } from './mods/logic/service.js'
 import { modLogicHost } from './mods/logic-host.js'
 import { logicOps } from './mods/ops/table.js'
 import { startModTaskEvents } from './mods/task-events.js'
-import { notifyStatusEvent, notifyTurnEnd } from './notifications.js'
+import { notifyStatusEvent, notifyTurnEnd, pushHealth } from './notifications.js'
 import { PAIR_PAGE } from './pair-page.js'
 import { watchPermissionTimeouts } from './permission-timeout.js'
 import { prDiscovery } from './pr-discovery.js'
@@ -266,7 +266,13 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.get('/api/ping', (c) => c.body(null, 204))
   app.get('/api/system', async (c) => {
     const sandbox = { enabled: (await sandboxPolicy.get()).enabled, token_mode: await githubTokenMode() }
-    const info = { permission_mode: PERMISSION_MODE, sandbox, build: shell.build(), disk: diskHealth() }
+    const info = {
+      permission_mode: PERMISSION_MODE,
+      sandbox,
+      build: shell.build(),
+      disk: diskHealth(),
+      push: await pushHealth(),
+    }
     return ok(c, info satisfies SystemInfo)
   })
   app.use('/api/tasks/:id', archivedGuard)

@@ -10,6 +10,7 @@ import { Hono } from 'hono'
 import { ok, valid, validJson } from '../http.js'
 import {
   changeNotificationSettings,
+  noteSeen,
   notificationStatus,
   removePushDevice,
   savePushDevice,
@@ -36,7 +37,11 @@ export const notificationRoutes = new Hono()
     ok(c, await changeNotifyScope(c.req.valid('param').device_id, c.req.valid('json'))),
   )
   .put('/focus', validJson(notificationFocusInput), (c) => {
-    recordFocus(c.req.valid('json'))
+    const report = c.req.valid('json')
+    recordFocus(report)
+    if (report.active || report.agents.length > 0) {
+      noteSeen(report.device_id)
+    }
     return c.body(null, 204)
   })
   .post('/test', validJson(testNotificationInput), async (c) =>

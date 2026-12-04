@@ -50,6 +50,26 @@ test('the phone turns on push, sends a test and changes where a tier goes', asyn
   await main.getByRole('region', { name: 'Tiers' }).screenshot({ path: test.info().outputPath('tiers.png') })
 })
 
+test('a phone without push is asked first and shows why its last push failed', async ({ page }) => {
+  await page.goto('/#settings/notifications')
+  const main = page.getByRole('main')
+  const prompt = main.getByRole('region', { name: 'Push is off on this device' })
+  await expect(prompt).toBeVisible()
+  await expectFitsPhone(page, 'notifications settings asking for push')
+  await prompt.screenshot({ path: test.info().outputPath('push-prompt-phone.png') })
+  await prompt.getByRole('button', { name: 'Turn on' }).tap()
+  await expect(prompt).toBeHidden()
+
+  service.status = 500
+  const devices = main.getByRole('region', { name: 'Push devices' })
+  const send = devices.getByRole('button', { name: /^Test / })
+  await send.scrollIntoViewIfNeeded()
+  await send.tap()
+  await expect(devices.getByTestId('push-device-error')).toContainText('The push service had a problem (500)')
+  await expectFitsPhone(page, 'push devices with a failure')
+  await devices.screenshot({ path: test.info().outputPath('push-devices-phone.png') })
+})
+
 test('an agent that finishes off screen raises no notice on a phone; the agent list shows it', async ({
   page,
   request,

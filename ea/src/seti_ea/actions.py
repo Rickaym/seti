@@ -1079,8 +1079,12 @@ class AgentActions:
                 raise ToolError(f"No test was sent: {e.detail or e.title}.", "No test sent") from e
             raise
         fields = sent if isinstance(sent, dict) else {}
-        failed = int(fields.get("failed") or 0)
-        missed = f" {plural(failed, 'device')} did not take it." if failed else ""
+        answers = [a for a in fields.get("answers") or [] if isinstance(a, dict)]
+        missed = "".join(
+            f" {a.get('label', 'A device')} did not take it: {a.get('reason', 'no answer')}."
+            for a in answers
+            if not a.get("delivered")
+        )
         text = f"Sent a test notification to {plural(int(fields.get('sent') or 0), 'device')}.{missed}"
         return ToolResult(text, "Sent a test notification")
 

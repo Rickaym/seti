@@ -112,6 +112,31 @@ test('push turns on with permission, a test arrives, and settings stick', async 
   await expect(toggle(page, 'Push')).toHaveAttribute('aria-pressed', 'false')
 })
 
+test("a device without push is asked first, and each device shows its push service's last answer", async ({ page }) => {
+  await page.goto('/#settings/notifications')
+  const prompt = main(page).getByRole('region', { name: 'Push is off on this device' })
+  await expect(prompt).toContainText('This browser gets no push notifications')
+  await prompt.getByRole('button', { name: 'Turn on' }).click()
+  await expect(toasts(page).filter({ hasText: 'Push on for this device' })).toBeVisible()
+  await expect(prompt).toBeHidden()
+  await expect(toggle(page, 'Push')).toHaveAttribute('aria-pressed', 'true')
+
+  const devices = main(page).getByRole('region', { name: 'Push devices' })
+  await expect(devices).toContainText('No push delivered yet')
+  await expect(devices).toContainText('Seti last open there')
+  await devices.getByRole('button', { name: /^Test / }).click()
+  await expect(toasts(page).filter({ hasText: 'Test sent to' })).toContainText('The push service took it (201)')
+  await expect(devices).toContainText('Last push delivered')
+
+  service.status = 403
+  await devices.getByRole('button', { name: /^Test / }).click()
+  await expect(toasts(page).filter({ hasText: 'failed' })).toContainText("The push service refused Seti's key (403)")
+  await expect(devices.getByTestId('push-device-error')).toHaveText(
+    /^Failing \d+s ago: The push service refused Seti's key \(403\); turn push off and on again on the device$/,
+  )
+  await devices.screenshot({ path: test.info().outputPath('push-devices.png') })
+})
+
 test('a finished turn off screen toasts its closing line, and pushes once the page is hidden', async ({
   page,
   request,
