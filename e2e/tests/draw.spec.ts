@@ -7,7 +7,7 @@ import {
   drawing,
   drawingsIn,
   drawn,
-  emptyHint,
+  elementCount,
   openFiles,
   prompts,
   seedDrawingAgent,
@@ -27,8 +27,8 @@ test('New drawing makes a file under docs, saves what is drawn, and shows it aga
     await page.goto(`/#agents/${id}`)
     await page.keyboard.press('Control+k')
     await page.keyboard.type('>New drawing')
-    await page.keyboard.press('Enter')
-    await expect(emptyHint(page)).toBeVisible()
+    await page.getByRole('option', { name: /^New drawing/ }).click()
+    await expect(elementCount(page)).toHaveText('0 elements')
     const [made] = drawingsIn(dir).filter((name) => name.startsWith('drawing-'))
     expect(made).toMatch(/^drawing-\d{4}-\d{2}-\d{2}-\d{4}\.excalidraw$/)
     const file = path.join(dir, 'docs', made ?? '')
@@ -36,13 +36,13 @@ test('New drawing makes a file under docs, saves what is drawn, and shows it aga
 
     await drawBoxAndText(page, 'Queue')
     await expect.poll(() => drawn(file)).toEqual({ types: ['rectangle', 'text'], texts: ['Queue'] })
-    await expect(emptyHint(page)).toBeHidden()
+    await expect(elementCount(page)).toHaveText('2 elements')
 
     await page.reload()
     await openFiles(page)
     await openViewerFile(page, made ?? '')
     await expect(drawing(page)).toBeVisible()
-    await expect(emptyHint(page)).toBeHidden()
+    await expect(elementCount(page)).toHaveText('2 elements')
     expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('seti.draw.')))).toEqual(
       [],
     )
@@ -60,7 +60,7 @@ test("an agent's drawing opens from Files untouched, goes to the agent as a pict
     await openFiles(page)
     await openViewerFile(page, 'arch.excalidraw')
     await expect(drawing(page)).toBeVisible()
-    await expect(emptyHint(page)).toBeHidden()
+    await expect(elementCount(page)).toHaveText('5 elements')
     expect(fs.readFileSync(file, 'utf8')).toBe(AGENT_DRAWING)
 
     await drawing(page).getByRole('button', { name: 'Send to agent' }).click()
@@ -82,7 +82,7 @@ test("an agent's drawing opens from Files untouched, goes to the agent as a pict
     ).toBe('PNG')
 
     fs.writeFileSync(file, '{"type":"excalidraw","version":2,"elements":[]}\n')
-    await expect(emptyHint(page)).toBeVisible()
+    await expect(elementCount(page)).toHaveText('0 elements')
   })
 })
 
@@ -107,7 +107,7 @@ test('Alt+W makes a drawing, Full screen fills the window, and Export downloads 
     await page.goto(`/#agents/${id}`)
     await expect(page.getByRole('button', { name: 'Files', exact: true })).toBeVisible()
     await page.keyboard.press('Alt+w')
-    await expect(emptyHint(page)).toBeVisible()
+    await expect(elementCount(page)).toHaveText('0 elements')
     expect(drawingsIn(dir)).toHaveLength(2)
 
     const full = drawing(page).getByRole('button', { name: 'Full screen' })

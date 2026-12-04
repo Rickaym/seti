@@ -6,7 +6,7 @@ import {
   drawing,
   drawingsIn,
   drawn,
-  emptyHint,
+  elementCount,
   prompts,
   seedDrawingAgent,
   withDrawMod,
@@ -37,7 +37,7 @@ test('a drawing made from the palette on a phone saves taps and shows them after
     const palette = page.getByRole('dialog', { name: 'Search Seti' })
     await palette.getByRole('combobox').fill('>new drawing')
     await palette.getByRole('option', { name: /^New drawing/ }).tap()
-    await expect(emptyHint(page)).toBeVisible()
+    await expect(elementCount(page)).toHaveText('0 elements')
     const [made] = drawingsIn(dir).filter((name) => name.startsWith('drawing-'))
     const file = path.join(dir, 'docs', made ?? '')
     await expectFitsPhone(page, 'a new drawing', CANVAS_UI)
@@ -49,7 +49,7 @@ test('a drawing made from the palette on a phone saves taps and shows them after
     await openFiles(page)
     await openViewerFile(page, made ?? '')
     await expect(drawing(page)).toBeVisible()
-    await expect(emptyHint(page)).toBeHidden()
+    await expect(elementCount(page)).toHaveText('2 elements')
   })
 })
 
@@ -59,7 +59,7 @@ test("an agent's drawing fills the phone, and Send gives the agent its picture a
     await page.goto(`/#agents/${id}`)
     await openFiles(page)
     await openViewerFile(page, 'arch.excalidraw')
-    await expect(emptyHint(page)).toBeHidden()
+    await expect(elementCount(page)).toHaveText('5 elements')
     const box = await drawing(page).boundingBox()
     expect(box?.width).toBe(page.viewportSize()?.width)
     await expectFitsPhone(page, 'a drawing in Files', CANVAS_UI)

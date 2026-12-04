@@ -77,6 +77,7 @@ function Canvas({ api, lib, file, first, doc }: CanvasProps) {
   const { Excalidraw, MainMenu, WelcomeScreen } = lib
   const [canvas, setCanvas] = useState<ExcalidrawImperativeAPI | null>(null)
   const [full, setFull] = useState(false)
+  const [count, setCount] = useState<number | null>(null)
   const scene = useRef(first)
   const shownVersion = useRef<number | null>(null)
   const show = useCallback(
@@ -98,11 +99,15 @@ function Canvas({ api, lib, file, first, doc }: CanvasProps) {
     [canvas, lib],
   )
   useEffect(() => {
+    canvas?.scrollToContent(undefined, { fitToContent: true, viewportZoomFactor: 0.9 })
+  }, [canvas])
+  useEffect(() => {
     if (canvas !== null && file.text !== null && doc.incoming(file.text, file.hash) === 'load') {
       show(file.text)
     }
   }, [canvas, doc, file.text, file.hash, show])
   const onChange = (elements: readonly ExcalidrawElement[], _state: unknown, files: BinaryFiles) => {
+    setCount(elements.filter((element) => !element.isDeleted).length)
     const version = lib.hashElementsVersion(elements)
     if (shownVersion.current === null || version === shownVersion.current) {
       shownVersion.current = version
@@ -112,7 +117,11 @@ function Canvas({ api, lib, file, first, doc }: CanvasProps) {
     scene.current = sceneOf(scene.current, elements, files)
     doc.edit(serializeScene(scene.current))
   }
-  const drawn: Drawn = { scene: () => scene.current, flush: async () => doc.flush() }
+  const drawn: Drawn = {
+    scene: () =>
+      canvas === null ? scene.current : sceneOf(scene.current, canvas.getSceneElements(), canvas.getFiles()),
+    flush: async () => doc.flush(),
+  }
   return (
     <div
       data-drawing=""
@@ -120,6 +129,11 @@ function Canvas({ api, lib, file, first, doc }: CanvasProps) {
     >
       <DrawingActions api={api} lib={lib} place={file.place} drawn={drawn} full={full} onFull={setFull} />
       <DocBars api={api} doc={doc} onReload={show} />
+      {count !== null && (
+        <p className="sr-only" data-element-count="">
+          {count === 1 ? '1 element' : `${String(count)} elements`}
+        </p>
+      )}
       <div className="relative min-h-0 flex-1 bg-background">
         <Excalidraw
           excalidrawAPI={setCanvas}

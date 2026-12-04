@@ -54,8 +54,8 @@ export async function withDrawMod(request: APIRequestContext, run: () => Promise
 /** The open drawing's canvas area. */
 export const drawing = (page: Page): Locator => page.locator('[data-drawing]')
 
-/** The empty canvas's welcome hint, which goes once the drawing has elements. */
-export const emptyHint = (page: Page): Locator => drawing(page).getByText(/Pick a tool/)
+/** How many elements the canvas shows, as it tells screen readers. */
+export const elementCount = (page: Page): Locator => drawing(page).locator('[data-element-count]')
 
 /** The drawings in the agent's docs folder, newest name last. */
 export const drawingsIn = (dir: string): string[] =>
