@@ -31,6 +31,7 @@ import {
   MessageSquareReply,
   MessageSquareText,
   MessagesSquare,
+  Plane,
   Webhook,
   type LucideIcon,
 } from 'lucide-react'
@@ -138,6 +139,7 @@ const SETI_STYLES: Record<SetiInput['kind'], { icon: LucideIcon; className: stri
   allowed: { icon: CircleCheck, className: 'border-success text-success' },
   denied: { icon: CircleX, className: 'border-border text-muted-foreground' },
   expired: { icon: Clock, className: 'border-border text-muted-foreground' },
+  back: { icon: Plane, className: 'border-primary text-primary' },
 }
 
 function SetiEntry({ input, queued }: { input: SetiInput; queued: boolean }) {

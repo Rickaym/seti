@@ -10,6 +10,7 @@ import { NavDrawer } from '@/components/NavDrawer'
 import { Sidebar } from '@/components/Sidebar'
 import { TurnNotices } from '@/components/TurnNotices'
 import { Wordmark } from '@/components/Wordmark'
+import { AwaySummary } from '@/components/away/AwaySummary'
 import { EaReplyToasts } from '@/components/ea/EaReplyToasts'
 import { BisectBar } from '@/components/mods/BisectBar'
 import { ModAskToasts } from '@/components/mods/ModAskToasts'
@@ -318,6 +319,7 @@ export function App() {
       <WorkspaceCommands />
       <TerminalCommands />
       <FailureToasts openId={route.section === 'agents' ? route.id : null} />
+      <AwaySummary />
       <TurnNotices route={route} />
       <EaReplyToasts />
       <ModAskToasts />

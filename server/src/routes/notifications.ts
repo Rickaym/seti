@@ -1,4 +1,5 @@
 import {
+  awayInput,
   notifyScopeInput,
   notificationFocusInput,
   notificationSettingsInput,
@@ -7,6 +8,8 @@ import {
   testNotificationInput,
 } from '@seti/shared'
 import { Hono } from 'hono'
+import { awayState, setAway } from '../away.js'
+import { refuseAgent } from '../ea-guard.js'
 import { ok, valid, validJson } from '../http.js'
 import {
   changeNotificationSettings,
@@ -44,6 +47,11 @@ export const notificationRoutes = new Hono()
     }
     return c.body(null, 204)
   })
+  .get('/away', async (c) => {
+    refuseAgent("read the user's Away settings")
+    return ok(c, await awayState())
+  })
+  .put('/away', validJson(awayInput), async (c) => ok(c, await setAway(c.req.valid('json'))))
   .post('/test', validJson(testNotificationInput), async (c) =>
     ok(c, await sendTestNotification(c.req.valid('json').device_id)),
   )

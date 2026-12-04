@@ -3,6 +3,7 @@ import { accessChoices } from './access.js'
 import { agentColorInput, storedAgentColor, type AgentColor } from './agent-color.js'
 import type { TaskSetup } from './agent-start.js'
 import { attachmentRefs, type AttachmentRef, type PromptAttachment } from './attachments.js'
+import type { AwayOutcome } from './away.js'
 import { clientSendId } from './client-send.js'
 import { DEFAULT_PROFILE_ID } from './credentials.js'
 import type { EaNotice } from './ea.js'
@@ -423,6 +424,8 @@ export type MessageBody =
         setting?: SettingNote
         resumed?: boolean
         timed_out?: string
+        /** What Away did with a request of the agent's while the user was away. */
+        away?: AwayOutcome
         memory?: MemoryEvent
         ended_turn?: boolean
         /** A host the agent's sandbox refused, and how many times so far. */

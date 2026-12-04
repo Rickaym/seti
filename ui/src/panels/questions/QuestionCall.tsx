@@ -61,7 +61,7 @@ const answerLine = (question: Question | undefined) => {
   if (question.status !== 'answered' || question.answer === null) {
     return STATUS_TEXT[question.status]
   }
-  const relayed = question.answered_by === 'ea' ? ' (through the EA)' : ''
+  const relayed = { ea: ' (through the EA)', away: ' (by Away)', user: '' }[question.answered_by ?? 'user']
   return `${answerText(question.answer)}${relayed}`
 }
 

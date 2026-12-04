@@ -309,9 +309,20 @@ ACTION_SPECS: list[ToolSpec] = [
         "Mute or unmute one agent's notifications (task with muted), or choose where each attention "
         "tier reaches the user: push (a phone push while away, a toast while Seti has focus, this "
         "call while one is live), toast (only Seti with focus, else the brief), brief (only the "
-        "since-you-left brief) or off. What is left out stays as it is; the answer tells the tiers.",
+        "since-you-left brief) or off. What is left out stays as it is; the answer tells the tiers. "
+        "Also turns Away on or off on the user's word.",
         {
             "task": {**TASK_REF, "description": "The agent to mute or unmute."},
+            "away": {
+                "type": "boolean",
+                "description": "Instead, true turns Away on: Seti answers agents' requests with the "
+                "user's away message and never allows anything; false turns it off.",
+            },
+            "away_hours": {
+                "type": "integer",
+                "enum": [1, 2, 4, 8, 24],
+                "description": "With away true: Away turns itself off after this many hours.",
+            },
             "test": {
                 "type": "boolean",
                 "description": "Instead, send a test push to every device that gets notifications.",
@@ -1088,9 +1099,31 @@ class AgentActions:
         text = f"Sent a test notification to {plural(int(fields.get('sent') or 0), 'device')}.{missed}"
         return ToolResult(text, "Sent a test notification")
 
+    async def _set_away(self, args: Mapping[str, Any]) -> ToolResult:
+        on = arg_bool(args, "away")
+        body: dict[str, Any] = {"on": on}
+        hours = args.get("away_hours")
+        if on and isinstance(hours, int) and not isinstance(hours, bool):
+            body["hours"] = hours
+        state = await self._seti.put("/notifications/away", body)
+        fields = state if isinstance(state, dict) else {}
+        if not on:
+            last = fields.get("last") or {}
+            agents = [a for a in last.get("agents") or [] if isinstance(a, dict)]
+            count = sum(int(a.get(k) or 0) for a in agents for k in ("denied", "answered", "shelved"))
+            told = f" Seti answered {plural(count, 'request')} while away; each agent hears the user is back."
+            return ToolResult(f"Away is off.{told if count else ''}", "Turned Away off")
+        lasts = f" for {plural(body['hours'], 'hour')}" if "hours" in body else " until the user turns it off"
+        return ToolResult(
+            f"Away is on{lasts}: agents' requests get the away message; nothing is allowed.",
+            "Turned Away on",
+        )
+
     async def set_notifications(self, args: Mapping[str, Any]) -> ToolResult:
         if arg_bool(args, "test"):
             return await self._test_notification()
+        if isinstance(args.get("away"), bool | str):
+            return await self._set_away(args)
         ref = arg_str(args, "task", required=False)
         has_muted = isinstance(args.get("muted"), bool | str)
         change = {tier: arg_str(args, tier) for tier in TIERS if isinstance(args.get(tier), str)}

@@ -63,6 +63,10 @@ const requestChange = setiTool({
       case 'waiting':
         return done('The same request already waits for the user; Seti tells you the answer.')
       case 'filed': {
+        if (filed.away !== null) {
+          const waits = 'Your request waits in Seti until the user is back, and Seti tells you the answer.'
+          return { ...done(`Filed. ${filed.away} ${waits}`), request: filed.request }
+        }
         const { change } = filed.request
         if (widensKey(change)) {
           const asked = `Asked the user to let ${change.env} be sent to ${change.hosts.join(', ')}`

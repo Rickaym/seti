@@ -85,6 +85,7 @@ const READS = [
   '/api/mods',
   '/api/mods/:id',
   '/api/notifications',
+  '/api/notifications/away',
   '/api/permissions',
   '/api/permissions/requests',
   '/api/permissions/timeout',
