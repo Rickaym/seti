@@ -10,7 +10,7 @@ export const LIFETIME_LIMITS: Readonly<Record<Exclude<FollowLifetime, 'kept'>, {
 }
 
 /** How long after an agent writes in a chat, or a reply reaches it, any message there does too. */
-export const CHAT_OPEN_MS = 30 * 60_000
+const CHAT_OPEN_MS = 30 * 60_000
 
 /** The end of a chat's open window that starts at `at`. */
 export const openUntil = (at: string): string => new Date(Date.parse(at) + CHAT_OPEN_MS).toISOString()
