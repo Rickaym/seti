@@ -1,6 +1,6 @@
 import type { AwayMode, AwayState } from '@seti/shared'
 import { Plane } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AwayModeChoice } from '@/components/away/AwayModeChoice'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ const MODE_LINES: Record<AwayMode, string> = {
 /** Away while off: a tap opens Hold or Flow and Turn on, so the mode is picked as it turns on. */
 function TurnOn({ away, busy, onTurnOn }: { away: AwayState; busy: boolean; onTurnOn: () => Promise<void> }) {
   const [open, setOpen] = useState(false)
+  const turnOn = useRef<HTMLButtonElement>(null)
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -37,10 +38,19 @@ function TurnOn({ away, busy, onTurnOn }: { away: AwayState; busy: boolean; onTu
           <Plane className="size-3" />
         </StatusBarItem>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="grid w-72 gap-2 p-3 text-sm">
-        <AwayModeChoice value={away.mode} onChange={(mode) => void pickAwayMode(mode)} />
+      <PopoverContent
+        side="top"
+        align="start"
+        className="grid w-72 gap-2 p-3 text-sm"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          turnOn.current?.focus()
+        }}
+      >
+        <AwayModeChoice value={away.mode} hintSide="top" onChange={(mode) => void pickAwayMode(mode)} />
         <p className="text-xs text-muted-foreground">{MODE_LINES[away.mode]}</p>
         <Button
+          ref={turnOn}
           size="sm"
           disabled={busy}
           className="pointer-coarse:min-h-11"

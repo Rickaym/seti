@@ -20,10 +20,13 @@ const MODES: Record<AwayMode, { label: string; icon: LucideIcon; hint: string }>
 export function AwayModeChoice({
   value,
   disabled = false,
+  hintSide = 'bottom',
   onChange,
 }: {
   value: AwayMode
   disabled?: boolean
+  /** Where each mode's tooltip opens, clear of what follows the control. */
+  hintSide?: 'top' | 'bottom'
   onChange: (mode: AwayMode) => void
 }) {
   return (
@@ -32,7 +35,7 @@ export function AwayModeChoice({
         const { label, icon: Icon, hint } = MODES[mode]
         const on = mode === value
         return (
-          <Hint key={mode} text={hint}>
+          <Hint key={mode} text={hint} side={hintSide}>
             <Button
               role="radio"
               aria-checked={on}
