@@ -340,7 +340,9 @@ MISSED = {
 }
 
 
-async def test_search_seti_lists_missed_requests_after_what_waits(tools: EaTools, fake_seti: FakeSeti) -> None:
+async def test_search_seti_lists_missed_requests_after_what_waits(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
     fake_seti.acks = [dict(MISSED)]
     result = await tools.call("search_seti", {"in": "requests"})
     lines = result.text.splitlines()
