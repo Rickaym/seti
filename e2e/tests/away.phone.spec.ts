@@ -9,7 +9,10 @@ test.afterEach(async ({ request }) => {
   await clearAway(request)
 })
 
-test('Away is one tap on a phone, answers requests and sums up on return', async ({ page, request }) => {
+test('Away is one tap on a phone, answers requests and leaves them in Requests, one line each', async ({
+  page,
+  request,
+}) => {
   await page.goto('/#agents')
   await awayItem(page, false).tap()
   await expect(awayItem(page, true)).toBeVisible()
@@ -23,11 +26,24 @@ test('Away is one tap on a phone, answers requests and sums up on return', async
   await expectFitsPhone(page, 'notifications settings with Away on')
 
   await awayItem(page, true).tap()
-  const summary = page.getByRole('dialog', { name: 'While you were away' })
-  await expect(summary).toContainText('Seti answered 3 requests of 3 agents for you and allowed nothing.')
-  await expectFitsPhone(page, 'the summary on return')
-  await summary.getByRole('button', { name: new RegExp(`^${deploy.title}`) }).tap()
-  await expect(page).toHaveURL(new RegExp(`#agents/${deploy.id}$`))
+  await expect(page).toHaveURL(/#requests$/)
+  const missed = page.getByRole('main').getByRole('region', { name: 'Missed' })
+  const deployRow = missed.getByRole('button', { name: /^Denied while you were away: Bash: make deploy/ })
+  await expect(deployRow).toBeVisible()
+  await expect(missed.getByRole('listitem')).toHaveCount(2)
+  expect((await deployRow.boundingBox())?.height ?? 99).toBeLessThanOrEqual(48)
+  await expectFitsPhone(page, 'the Missed section')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.screenshot({ path: test.info().outputPath('phone-missed.png') })
+
+  await deployRow.tap()
+  await page.screenshot({ path: test.info().outputPath('phone-missed-open.png') })
+  await missed.getByRole('button', { name: 'Retry', exact: true }).tap()
+  await expect
+    .poll(async () => transcriptText(request, deploy.id))
+    .toContain('You may ask again for: Bash: make deploy')
+  await missed.getByRole('button', { name: 'Acknowledge all' }).tap()
+  await expect(missed).toHaveCount(0)
   for (const task of [deploy, ask, change]) {
     await expect.poll(async () => transcriptText(request, task.id)).toContain('The user is back')
   }

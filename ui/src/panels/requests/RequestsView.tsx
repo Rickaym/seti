@@ -1,6 +1,6 @@
 import { requestCount, type PendingRequests } from '@seti/shared'
 import { Inbox } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { refreshKnowledgeWaiting } from '@/hooks/useKnowledgeWaiting'
 import { refreshRequests } from '@/hooks/useRequests'
 import { useTasks } from '@/hooks/useTasks'
@@ -39,13 +39,15 @@ interface RequestsViewProps {
   bare?: boolean
   /** Runs once everything that showed is answered, to go back or close. */
   onEmpty?: () => void
+  /** What shows below the requests, such as the ones Seti answered for the user. */
+  children?: ReactNode
 }
 
 /**
  * Pending requests by agent, the ones that hold an agent up first, each answered in place, with
  * a filter by kind and one Submit all for the questions.
  */
-export function RequestsView({ requests, submitLabel, bare = false, onEmpty }: RequestsViewProps) {
+export function RequestsView({ requests, submitLabel, bare = false, onEmpty, children }: RequestsViewProps) {
   const { tasks } = useTasks()
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set())
   const [filter, setFilter] = useState<KindFilter>('all')
@@ -80,6 +82,7 @@ export function RequestsView({ requests, submitLabel, bare = false, onEmpty }: R
             onAnswered={answered}
           />
         ))}
+        {children}
       </div>
       {(answers.total > 0 || answers.summary !== null) && <SubmitBar answers={answers} label={submitLabel} />}
     </>

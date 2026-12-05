@@ -1,18 +1,20 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import type { AwayState, ChangeRequest, Envelope, MessagePage, Task } from '@seti/shared'
-import { openSeedDb } from './db.js'
+import type { ChangeRequest, Envelope, MessagePage, Task } from '@seti/shared'
 import { setiPrompt } from './fake-claude.js'
 import { PERMISSION_PROMPT } from './fake-permission.js'
 import { PUSH_PROMPT } from './fake-question.js'
 import { apiData, expect, unique } from './fixtures.js'
 
-export const AWAY_WORDS = 'Seti answered for the user, who is away:'
+export const AWAY_WORDS = '[Away]'
 
 /** The Away switch in the status bar. */
 export const awayItem = (page: Page, on: boolean) =>
   page.getByRole('contentinfo').getByRole('button', { name: on ? /^Away on/ : 'Away off' })
 
 const MEMORY_CHANGE = { kind: 'command', line: '/seti:memory 12g' }
+
+/** The agents whose change requests Away shelved, for clearAway to deny. */
+const shelved: Task[] = []
 
 async function started(request: APIRequestContext, name: string, prompt: string): Promise<Task> {
   const response = await request.post('/api/tasks', { data: { title: unique(name), prompt, sandbox: false } })
@@ -32,6 +34,7 @@ export async function askWhileAway(request: APIRequestContext): Promise<{ deploy
   const ask = await started(request, 'Away question', PUSH_PROMPT)
   const reason = 'The build needs more memory.'
   const change = await started(request, 'Away change', setiPrompt('request_change', { change: MEMORY_CHANGE, reason }))
+  shelved.push(change)
   for (const task of [deploy, ask]) {
     await expect.poll(async () => transcriptText(request, task.id)).toContain(AWAY_WORDS)
   }
@@ -45,16 +48,13 @@ export async function askWhileAway(request: APIRequestContext): Promise<{ deploy
   return { deploy, ask, change }
 }
 
-/** Turns Away off, denies what it shelved and forgets the summary, so later specs start clean. */
+/** Turns Away off, denies what it shelved and acknowledges its rows, so later specs start clean. */
 export async function clearAway(request: APIRequestContext): Promise<void> {
   await request.put('/api/notifications/away', { data: { on: false, message: '' } })
-  const state = await apiData<AwayState>(request, '/notifications/away')
-  for (const agent of state.last?.agents ?? []) {
-    for (const pending of await apiData<ChangeRequest[]>(request, `/tasks/${agent.task_id}/change-requests`)) {
-      await request.post(`/api/tasks/${agent.task_id}/change-requests/${pending.id}`, { data: { decision: 'deny' } })
+  for (const task of shelved.splice(0)) {
+    for (const pending of await apiData<ChangeRequest[]>(request, `/tasks/${task.id}/change-requests`)) {
+      await request.post(`/api/tasks/${task.id}/change-requests/${pending.id}`, { data: { decision: 'deny' } })
     }
   }
-  const db = openSeedDb()
-  await db.run('UPDATE away_settings SET last_since = NULL')
-  await db.close()
+  await request.post('/api/requests/acks/acknowledge', { data: { all: true } })
 }

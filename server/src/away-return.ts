@@ -9,12 +9,12 @@ const LISTED = 10
 
 const LINES: Record<AwayItem['outcome'], string> = {
   denied: 'Denied',
-  answered: 'Answered with the away message',
+  answered: 'Answered',
   shelved: 'Shelved',
 }
 
 function itemLine(item: AwayItem): string {
-  const again = item.repeats > 0 ? ` (asked ${String(item.repeats + 1)} times)` : ''
+  const again = item.repeats > 0 ? ` (x${String(item.repeats + 1)})` : ''
   return `- ${LINES[item.outcome]}: ${item.what}${again}`
 }
 
@@ -29,11 +29,10 @@ function backInput(since: string, agent: AwayAgent): SetiInput {
     subject: 'Away',
     title: 'The user is back',
     body: [
-      'While the user was away, Seti answered these requests of yours for them:',
+      'Away answered for the user:',
       ...listed,
       ...more,
-      'Ask again for what you shelved or what was denied, if you still need it. A change request that ' +
-        'still waits in Seti needs no new ask.',
+      'Ask again if you still need it; a change request still waiting needs no new ask.',
     ].join('\n'),
     url: null,
   }
@@ -51,7 +50,7 @@ async function pushSummary(agents: readonly AwayAgent[]): Promise<void> {
     title: 'While you were away',
     body: `Seti answered ${plural(total, 'request')} of ${plural(agents.length, 'agent')} for you`,
     tag: 'away',
-    url: '/',
+    url: '/#requests',
     kind: 'finished',
   })
 }
@@ -59,7 +58,7 @@ async function pushSummary(agents: readonly AwayAgent[]): Promise<void> {
 /**
  * Ends one Away's effects: each agent Away answered is told once that the user is back, by an
  * update that starts a turn when it is idle and joins the next turn when it runs; shelved
- * changes come back into Needs you; and one push sums it up.
+ * changes come back into Needs you; and one push sums it up and opens Requests.
  */
 export async function welcomeBack(since: string): Promise<AwayAgent[]> {
   const agents = await away.summary(since)

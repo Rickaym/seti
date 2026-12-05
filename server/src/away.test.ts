@@ -7,6 +7,7 @@ import {
   type AwayState,
   type PermissionPolicy,
   type PermissionRequest,
+  type RequestAcks,
   type Task,
 } from '@seti/shared'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
@@ -96,6 +97,7 @@ const turnOn = async (body: object = {}) => call<AwayState>('PUT', '/notificatio
 const turnOff = async () => call<AwayState>('PUT', '/notifications/away', { on: false })
 const requestsOf = async (taskId: string) => call<PermissionRequest[]>('GET', `/tasks/${taskId}/permission-requests`)
 const rules = async () => (await call<PermissionPolicy>('GET', '/permissions')).rules
+const acksOf = async (taskId: string) => (await call<RequestAcks>('GET', `/requests/acks?task_id=${taskId}`)).acks
 
 /** What the agent's tool call got: its answer's behaviour, message and input. */
 async function reply(taskId: string): Promise<PermissionResult> {
@@ -142,7 +144,7 @@ describe('Away', () => {
     const result = await reply(task.id)
     expect(result).toEqual({
       behavior: 'deny',
-      message: `Seti answered for the user, who is away: ${DEFAULT_AWAY_MESSAGE}`,
+      message: `[Away] ${DEFAULT_AWAY_MESSAGE}`,
     })
     expect(await requestsOf(task.id)).toEqual([])
     expect((await tasks.get(task.id))?.blocked).toBeNull()
@@ -151,10 +153,9 @@ describe('Away', () => {
     expect(audited).toMatchObject({ actor: 'system', subject_id: task.id })
     expect(audited?.detail).toMatchObject({ outcome: 'denied', reason: 'away', what: 'Bash: make deploy' })
     await vi.waitFor(async () => {
-      expect(await notes(task.id)).toEqual([
-        { error: 'Away denied while you were away: Bash: make deploy', away: 'denied' },
-      ])
+      expect(await notes(task.id)).toEqual([{ error: 'Away denied: Bash: make deploy', away: 'denied' }])
     })
+    expect(await acksOf(task.id)).toMatchObject([{ reason: 'away', outcome: 'denied', what: 'Bash: make deploy' }])
   })
 
   it('answers a question with the away words, as Away and never as a pick', async () => {
@@ -163,11 +164,14 @@ describe('Away', () => {
     await call('PUT', '/notifications/away', { message: 'Back at five.' })
     await runTurn(task.id, 'ask Ship it now?')
     const result = await reply(task.id)
-    const text = 'Seti answered for the user, who is away: Back at five.'
+    const text = '[Away] Back at five.'
     expect(result).toMatchObject({ behavior: 'allow', updatedInput: { answers: { 'Ship it now?': text } } })
     const [question] = await questions.forTask(task.id)
     expect(question).toMatchObject({ status: 'answered', answered_by: 'away', answer: { selected: [], other: text } })
     expect((await tasks.get(task.id))?.blocked).toBeNull()
+    expect(await acksOf(task.id)).toMatchObject([
+      { reason: 'away', outcome: 'answered', what: '1 question: Ship it now?' },
+    ])
     await call('PUT', '/notifications/away', { message: '' })
   })
 
@@ -180,7 +184,7 @@ describe('Away', () => {
     await turnOn()
     const result = await reply(task.id)
     expect(result.behavior).toBe('deny')
-    expect(result.behavior === 'deny' ? result.message : '').toContain('who is away')
+    expect(result.behavior === 'deny' ? result.message : '').toContain('[Away] ')
     expect((await requestsOf(task.id)).map((request) => request.state)).toEqual(['denied'])
     expect((await tasks.get(task.id))?.blocked).toBeNull()
   })
@@ -194,10 +198,8 @@ describe('Away', () => {
     }
     const last = await reply(task.id)
     expect(last.behavior === 'deny' ? last.message : '').toContain('Do not ask again until the user is back')
-    const state = await turnOff()
-    const agent = state.last?.agents.find((one) => one.task_id === task.id)
-    expect(agent).toMatchObject({ denied: 1, answered: 0, shelved: 0 })
-    expect(agent?.items).toMatchObject([{ outcome: 'denied', what: 'Bash: make deploy', repeats: 3 }])
+    await turnOff()
+    expect(await acksOf(task.id)).toMatchObject([{ outcome: 'denied', what: 'Bash: make deploy', count: 4 }])
     expect(await notes(task.id)).toHaveLength(1)
   })
 
@@ -209,7 +211,7 @@ describe('Away', () => {
     expect(await reply(task.id)).toMatchObject({ behavior: 'allow' })
   })
 
-  it('tells each agent once that the user is back, with what Away answered, and shows a summary', async () => {
+  it('tells each agent once that the user is back, with what Away answered', async () => {
     const task = await newTask()
     const quiet = await newTask()
     await turnOn()
@@ -217,11 +219,13 @@ describe('Away', () => {
     await reply(task.id)
     const back = await turnOff()
     expect(back).toMatchObject({ on: false, since: null })
-    expect(back.last?.agents.map((agent) => agent.task_id)).toEqual([task.id])
     await vi.waitFor(async () => {
       const [update] = await backUpdates(task.id)
       expect(update?.title).toBe('The user is back')
-      expect(update?.body).toContain('- Denied: Bash: make deploy')
+      expect(update?.body).toBe(
+        'Away answered for the user:\n- Denied: Bash: make deploy\n' +
+          'Ask again if you still need it; a change request still waiting needs no new ask.',
+      )
     })
     expect(await backUpdates(quiet.id)).toEqual([])
     await turnOn()

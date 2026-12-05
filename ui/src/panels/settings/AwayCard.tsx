@@ -8,6 +8,7 @@ import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
 import { changeAway, untilLabel, useAway, useAwayToggle } from '@/hooks/useAway'
 import { toast } from '@/lib/toast'
+import { showMissed } from '@/panels/requests/reveal-missed'
 import { SettingRow, SettingsCard } from './layout'
 
 const UNTIL_OFF = ''
@@ -80,10 +81,14 @@ export function AwayCard() {
         <ToggleButton
           pressed={away?.on === true}
           disabled={busy || away === undefined}
-          onPressedChange={(on) => void toggle(on, hours)}
+          onPressedChange={(on) => void toggle(on, hours).then(async () => (on ? undefined : showMissed()))}
           icon={Plane}
           label="Away"
-          hint={away?.on === true ? 'Turn Away off and see what happened' : "Answer agents' requests while you are out"}
+          hint={
+            away?.on === true
+              ? 'Turn Away off; what Seti answered waits in Requests'
+              : "Answer agents' requests while you are out"
+          }
         />
       </SettingRow>
       <SettingRow label="Back in" description="When Away turns itself off; it applies when you turn it on.">

@@ -9,6 +9,7 @@ import { connectionValue } from './connection-values.js'
 import { setConnectionValue } from './connections.js'
 import { messages, sql, tasks } from './db.js'
 import { pendingRequests } from './pending-requests.js'
+import { listAcks } from './request-acks.js'
 import { REQUEST_TOOLS } from './seti-tools/requests.js'
 import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
@@ -330,5 +331,8 @@ describe('answering a request', () => {
     expect((await updates(caller.id)).at(-1)).toMatchObject({ kind: 'expired' })
     expect((await tasks.get(caller.id))?.blocked).toBeNull()
     expect(await lastAudit('task.change_expired')).toMatchObject({ actor: 'system', subject_id: caller.id })
+    expect((await listAcks(caller.id)).acks).toMatchObject([
+      { reason: 'timed_out', outcome: 'expired', what: 'access to late.example.com:443' },
+    ])
   })
 })

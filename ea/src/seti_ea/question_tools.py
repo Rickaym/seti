@@ -6,6 +6,7 @@ from typing import Any
 
 from seti_ea.format import ago, and_list, duration, plural, until
 from seti_ea.gate import CONFIRMED
+from seti_ea.missed_tools import MissedAnswers, missed_lines, missed_rows
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.toolkit import ToolError, ToolResult, ToolSpec, arg_bool, arg_list, arg_str, dicts, normalize
 
@@ -23,17 +24,19 @@ ANSWER_QUESTION_SPEC = ToolSpec(
     "it. Use only what the user said; never answer on your own judgment, and ask the user when "
     "their answer is unclear. A secret question only the user answers, in Seti; you may dismiss it. "
     "With request instead, allow a held tool call or plan once, or deny it, as the user tells you: "
-    "the tool gives a read-back for the user's yes. List both with search_seti in requests first.",
+    "the tool gives a read-back for the user's yes. List both with search_seti in requests first. "
+    "A missed request takes dismiss to acknowledge it, or decision retry to tell its agent to ask again.",
     {
         "question": {"type": "string", "description": "The question's id from search_seti, or its header."},
         "request": {
             "type": "string",
-            "description": "A held tool call's or plan's id from search_seti requests, instead of question.",
+            "description": "A held tool call's, plan's or missed request's id from search_seti requests, "
+            "instead of question; all with dismiss acknowledges every missed request.",
         },
         "decision": {
             "type": "string",
-            "enum": ["allow", "deny"],
-            "description": "For a request: allow it once, or deny it.",
+            "enum": ["allow", "deny", "retry"],
+            "description": "For a request: allow it once, or deny it; retry only for a missed one.",
         },
         "message": {
             "type": "string",
@@ -210,8 +213,10 @@ async def list_requests(seti: SetiClient, now: datetime, task_id: str | None = N
     notes = dicts(pending.get("notes"))
     shares = dicts(pending.get("shares"))
     timeout = _timeout_line(await seti.get("/permissions/timeout"))
+    missed = missed_lines(await missed_rows(seti, task_id), now)
     if not asked and not access and not calls and not notes and not shares:
-        return ToolResult(f"Nothing waits on the user in Requests. {timeout}".strip(), "No requests")
+        empty = f"Nothing waits on the user in Requests. {timeout}".strip()
+        return ToolResult("\n".join([empty, *missed]), "No requests")
     lines = [DATA_NOTE]
     if asked:
         lines.append(f"{plural(len(asked), 'question')}, which you may pass the user's answers to:")
@@ -241,6 +246,7 @@ async def list_requests(seti: SetiClient, now: datetime, task_id: str | None = N
         ]
     if timeout:
         lines.append(timeout)
+    lines += missed
     count = len(asked) + len(access) + len(calls) + len(notes) + len(shares)
     return ToolResult("\n".join(lines), f"{plural(count, 'request')} waiting")
 
@@ -279,6 +285,7 @@ class QuestionTools:
     def __init__(self, seti: SetiClient, answer_request: Handler) -> None:
         self._seti = seti
         self._answer_request = answer_request
+        self._missed = MissedAnswers(seti)
         self.handlers: dict[str, Handler] = {"answer_question": self.answer_question}
 
     def _item(self, question: Mapping[str, Any], args: Mapping[str, Any]) -> dict[str, Any]:
@@ -293,7 +300,13 @@ class QuestionTools:
         return {"action": "answer", "id": question["id"], "selected": selected, "other": words or None}
 
     async def answer_question(self, args: Mapping[str, Any]) -> ToolResult:
-        if arg_str(args, "request", required=False):
+        ref = arg_str(args, "request", required=False)
+        if ref == "all" and arg_bool(args, "dismiss"):
+            return await self._missed.acknowledge_all()
+        missed = await self._missed.find(ref) if ref else None
+        if missed is not None:
+            return await self._missed.answer(missed, args)
+        if ref:
             return await self._answer_request(args)
         question = _find(dicts(await self._seti.get("/questions")), arg_str(args, "question"))
         item = self._item(question, args)

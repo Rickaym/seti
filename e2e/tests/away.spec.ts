@@ -9,7 +9,10 @@ test.afterEach(async ({ request }) => {
   await clearAway(request)
 })
 
-test('Away answers every request kind, never grants, and sums up on return', async ({ page, request }) => {
+test('Away answers every request kind, never grants, and leaves each answer in Requests to acknowledge', async ({
+  page,
+  request,
+}) => {
   await page.goto('/#agents')
   await expect(awayItem(page, false)).toBeVisible()
   await awayItem(page, false).click()
@@ -25,26 +28,36 @@ test('Away answers every request kind, never grants, and sums up on return', asy
   await page.goto(`/#agents/${ask.id}`)
   await expect(page.getByTestId('question-call')).toContainText('(by Away)')
   await page.goto(`/#agents/${deploy.id}`)
-  await expect(page.getByRole('main').getByText(/^Away denied while you were away: Bash/)).toBeVisible()
-
-  await page.goto('/#requests')
-  await expect(page.getByRole('main').getByRole('region', { name: `Requests from ${change.title}` })).toBeVisible()
+  await expect(page.getByRole('main').getByText(/^Away denied: Bash: make deploy$/)).toBeVisible()
 
   await awayItem(page, true).click()
-  const summary = page.getByRole('dialog', { name: 'While you were away' })
-  await expect(summary).toContainText('Seti answered 3 requests of 3 agents for you and allowed nothing.')
-  await expect(summary.getByRole('button', { name: new RegExp(`^${deploy.title}`) })).toContainText('1 denied')
-  await expect(summary.getByRole('button', { name: new RegExp(`^${ask.title}`) })).toContainText('1 answered')
-  await expect(summary.getByRole('button', { name: new RegExp(`^${change.title}`) })).toContainText('1 shelved')
-  await summary.getByRole('button', { name: new RegExp(`^${change.title}`) }).click()
-  await expect(summary).toHaveCount(0)
-  await expect(page).toHaveURL(new RegExp(`#agents/${change.id}$`))
-  await expect(awayItem(page, false)).toBeVisible()
+  await expect(page).toHaveURL(/#requests$/)
+  const main = page.getByRole('main')
+  await expect(main.getByRole('region', { name: `Requests from ${change.title}` })).toBeVisible()
+  const missed = main.getByRole('region', { name: 'Missed' })
+  const deployRow = missed.getByRole('button', { name: /^Denied while you were away: Bash: make deploy/ })
+  const askRow = missed.getByRole('button', { name: /^Answered while you were away: / })
+  await expect(deployRow).toBeVisible()
+  await expect(askRow).toBeVisible()
+  await expect(missed.getByRole('listitem')).toHaveCount(2)
+  expect((await deployRow.boundingBox())?.height ?? 99).toBeLessThanOrEqual(40)
+  await expect(page.getByRole('contentinfo').getByRole('button', { name: /^2 missed/ })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.screenshot({ path: test.info().outputPath('desktop-missed.png') })
+
+  await deployRow.click()
+  await missed.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect
+    .poll(async () => transcriptText(request, deploy.id))
+    .toContain('You may ask again for: Bash: make deploy')
+  await expect(deployRow).toHaveCount(0)
+  await missed.getByRole('button', { name: /^Acknowledge 1 question/ }).click()
+  await expect(missed).toHaveCount(0)
   for (const task of [deploy, ask, change]) {
     await expect.poll(async () => transcriptText(request, task.id)).toContain('The user is back')
   }
   await page.reload()
-  await expect(page.getByRole('dialog', { name: 'While you were away' })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('region', { name: 'Missed' })).toHaveCount(0)
 })
 
 test('the Away message and the time it lasts are set in Settings, Notifications', async ({ page, request }) => {

@@ -1,4 +1,6 @@
 import {
+  otherSteps,
+  plainLine,
   timedOutMessage,
   timeoutAt,
   timeoutLabel,
@@ -13,6 +15,7 @@ import { inBackground } from './background.js'
 import { tasks } from './db.js'
 import { refuseAgent } from './ea-guard.js'
 import { announce, dropRequest, resolveRequest, waitsFor } from './permission-requests.js'
+import { recordAck } from './request-acks.js'
 import { deliverLateDecision, isLateRequest } from './restart-waits.js'
 import { appendMessage } from './runner.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
@@ -30,6 +33,15 @@ function disarm(requestId: string): void {
   clearTimeout(armed?.deny)
   clearTimeout(armed?.warn ?? undefined)
   timers.delete(requestId)
+}
+
+/** The call in its plain words where Seti has them, else the tool and its summary. */
+function requestWhat(request: PermissionRequest): string {
+  const [first] = request.plain?.actions ?? []
+  if (request.plain !== null && first !== undefined) {
+    return `${plainLine(first)}${otherSteps(request.plain)}`
+  }
+  return request.summary === '' ? request.tool_name : `${request.tool_name}: ${request.summary}`
 }
 
 /** Records the denial in the audit log, then hands it to the agent and notes it in its transcript. */
@@ -54,6 +66,13 @@ async function deliverTimeout(request: PermissionRequest): Promise<void> {
     },
   })
   await resolveRequest(request, { behavior: 'deny', message: timedOutMessage(minutes) })
+  await recordAck({
+    task_id: request.task_id,
+    reason: 'timed_out',
+    outcome: 'denied',
+    ask_key: `permission:${(await permissionRequests.hashOf(request.id)) ?? request.id}`,
+    what: requestWhat(request),
+  })
   if (task?.archived_at === null) {
     const error = `Denied ${request.tool_name}: timed out after ${within} with no answer`
     const payload = { error, timed_out: request.decided_at ?? request.timeout_at ?? request.created_at }

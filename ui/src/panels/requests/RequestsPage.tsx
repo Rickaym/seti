@@ -2,8 +2,10 @@ import { ArrowLeft } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { DetailHeader } from '@/components/SplitPane'
 import { Button } from '@/components/ui/button'
+import { useRequestAcks } from '@/hooks/useRequestAcks'
 import { useScopedRequests } from '@/hooks/useScope'
 import { goBack } from '@/lib/route'
+import { AckSection } from '@/panels/requests/AckSection'
 import { RequestsView } from '@/panels/requests/RequestsView'
 import { REQUESTS } from '@/panels/requests/label'
 
@@ -11,9 +13,15 @@ const back = () => {
   goBack('agents')
 }
 
-/** The open workspace's pending requests in one place; it goes back once all are settled. */
+const noop = () => undefined
+
+/**
+ * The open workspace's pending requests in one place, then what Seti answered for the user; it
+ * goes back once all are settled and nothing waits to be acknowledged.
+ */
 export function RequestsPage() {
   const { requests } = useScopedRequests()
+  const missed = useRequestAcks().acks.length
   return (
     <div className="flex h-full min-h-0 flex-col">
       <DetailHeader>
@@ -29,7 +37,9 @@ export function RequestsPage() {
           What your agents wait on you for: questions, access, plans and tool calls, then notes to approve.
         </div>
       </DetailHeader>
-      <RequestsView requests={requests} submitLabel="Submit all" onEmpty={back} />
+      <RequestsView requests={requests} submitLabel="Submit all" onEmpty={missed === 0 ? back : noop}>
+        <AckSection />
+      </RequestsView>
     </div>
   )
 }

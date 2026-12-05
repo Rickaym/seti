@@ -48,7 +48,7 @@ async function shelveChanges(on: AwayOn): Promise<void> {
   const pending = await changeRequests.allPending(new Date().toISOString())
   for (const request of pending) {
     const what = describeChange(request.change, request.existing)
-    await answerAway(request.task_id, on, { outcome: 'shelved', key: `change:${request.id}`, what })
+    await answerAway(request.task_id, on, { outcome: 'shelved', key: `change:${request.id}`, what, waits: true })
   }
   for (const taskId of new Set(pending.map((request) => request.task_id))) {
     await refreshBlocked(taskId)

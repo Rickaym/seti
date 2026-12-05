@@ -24,6 +24,7 @@ import { refuseAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { keyAsk, placeKeyRequest } from './key-requests.js'
 import { unloadable } from './mcp-selection.js'
+import { recordAck } from './request-acks.js'
 import { allowForEveryAgent } from './sandbox-policy.js'
 import { applyCommand, proposedChange } from './seti-commands/propose.js'
 import { publishedAlready, snapshotProposal } from './shared-tool-proposals.js'
@@ -150,7 +151,9 @@ export async function fileChangeRequest(task: Task, input: FileChangeRequest, sh
   }
   await auditFiled(task, request)
   const what = describeChange(request.change, request.existing)
-  const away = shelve ? await answerIfAway(task.id, { outcome: 'shelved', key: `change:${request.id}`, what }) : null
+  const away = shelve
+    ? await answerIfAway(task.id, { outcome: 'shelved', key: `change:${request.id}`, what, waits: true })
+    : null
   await refreshBlocked(task.id)
   return { outcome: 'filed', request, away }
 }
@@ -267,6 +270,14 @@ export async function allowRefusedHost(task: Task, input: AllowRefusedHostInput)
 export async function expireChangeRequests(): Promise<void> {
   for (const request of await changeRequests.expireDue(new Date().toISOString())) {
     await closeRequest(request, 'expired')
+    const what = describeChange(request.change, request.existing)
+    await recordAck({
+      task_id: request.task_id,
+      reason: 'timed_out',
+      outcome: 'expired',
+      ask_key: `change:${request.id}`,
+      what,
+    })
   }
 }
 

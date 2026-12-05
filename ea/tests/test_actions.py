@@ -450,8 +450,12 @@ async def test_set_notifications_mutes_an_agent_and_changes_where_tiers_go(
 async def test_set_notifications_turns_away_on_and_off(tools: EaTools, fake_seti: FakeSeti) -> None:
     on = await tools.call("set_notifications", {"away": True, "away_hours": 2})
     assert on.text == ("Away is on for 2 hours: agents' requests get the away message; nothing is allowed.")
+    fake_seti.acks = [{"id": f"ack-{n}", "task_id": "t1", "reason": "away"} for n in range(3)]
     off = await tools.call("set_notifications", {"away": False})
-    assert off.text == "Away is off. Seti answered 3 requests while away; each agent hears the user is back."
+    assert off.text == (
+        "Away is off. Seti answered 3 requests while away; they wait in Requests, Missed, to acknowledge, "
+        "and each agent hears the user is back."
+    )
     assert fake_seti.writes() == [
         ("PUT", "/api/notifications/away", {}, {"on": True, "hours": 2}),
         ("PUT", "/api/notifications/away", {}, {"on": False}),

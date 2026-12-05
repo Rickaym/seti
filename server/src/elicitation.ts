@@ -5,6 +5,7 @@ import { answerIfAway, askKey } from './away-answers.js'
 import { takeUserAllowed } from './call-allowed.js'
 import { elicitForm, questionsOf, contentOf, type ElicitForm } from './elicitation-form.js'
 import { askServerQuestions } from './questions.js'
+import { recordAck } from './request-acks.js'
 import { timeoutSettings } from './store/permissions.js'
 
 /** The name a runtime gives a server inside its tool names, as Claude Code does. */
@@ -83,10 +84,20 @@ async function askUser(
   if (shelved !== null) {
     return { action: 'decline', note: shelved }
   }
+  const limit = new AbortController()
   const minutes = (await timeoutSettings.get()).request_timeout_minutes
-  const bounded = [signal, AbortSignal.timeout(minutes * 60_000)]
-  const group = await askServerQuestions(taskId, { server: ask.server, callId }, questions, bounded)
+  const timer =
+    minutes > 0
+      ? setTimeout(() => {
+          limit.abort()
+        }, minutes * 60_000)
+      : undefined
+  const group = await askServerQuestions(taskId, { server: ask.server, callId }, questions, [signal, limit.signal])
+  clearTimeout(timer)
   if (group === null) {
+    if (limit.signal.aborted && !signal.aborted) {
+      await recordAck({ task_id: taskId, reason: 'timed_out', outcome: 'expired', ask_key: key, what })
+    }
     return { action: 'cancel', note: NOTES.unanswered(ask.server) }
   }
   const content = contentOf(form, group)
