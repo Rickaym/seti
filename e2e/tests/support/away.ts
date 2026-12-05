@@ -16,7 +16,8 @@ const MEMORY_CHANGE = { kind: 'command', line: '/seti:memory 12g' }
 /** The agents whose change requests Away shelved, for clearAway to deny. */
 const shelved: Task[] = []
 
-async function started(request: APIRequestContext, name: string, prompt: string): Promise<Task> {
+/** Starts an agent with the prompt, outside the sandbox. */
+export async function started(request: APIRequestContext, name: string, prompt: string): Promise<Task> {
   const response = await request.post('/api/tasks', { data: { title: unique(name), prompt, sandbox: false } })
   expect(response.ok(), 'POST /api/tasks').toBe(true)
   return ((await response.json()) as Envelope<Task>).data
@@ -50,7 +51,7 @@ export async function askWhileAway(request: APIRequestContext): Promise<{ deploy
 
 /** Turns Away off, denies what it shelved and acknowledges its rows, so later specs start clean. */
 export async function clearAway(request: APIRequestContext): Promise<void> {
-  await request.put('/api/notifications/away', { data: { on: false, message: '' } })
+  await request.put('/api/notifications/away', { data: { on: false, message: '', mode: 'hold' } })
   for (const task of shelved.splice(0)) {
     for (const pending of await apiData<ChangeRequest[]>(request, `/tasks/${task.id}/change-requests`)) {
       await request.post(`/api/tasks/${task.id}/change-requests/${pending.id}`, { data: { decision: 'deny' } })

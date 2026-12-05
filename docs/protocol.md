@@ -728,10 +728,11 @@ interrupted only for that.
 
 ### 6.6 Away
 
-- AWAY-1: Away is one install-wide switch, off by default, that the user turns on and off in one
-  tap from the status bar and from Settings, Notifications, on desktop and phone; the EA turns it
-  on or off on the user's word through `set_notifications`, and agents MUST be refused both the
-  switch and its settings. It MAY end by itself after 1, 2, 4, 8 or 24 hours, chosen when it turns
+- AWAY-1: Away is one install-wide switch, off by default, that the user turns on from the status
+  bar (a tap opens the mode and Turn on, AWAY-9) or Settings, Notifications, and off in one tap from
+  either, on desktop and phone; the EA turns it
+  on or off on the user's word through `set_notifications` (in Hold only, AWAY-9), and agents MUST
+  be refused both the switch and its settings. It MAY end by itself after 1, 2, 4, 8 or 24 hours, chosen when it turns
   on. While on, the status bar marks it with its end time, if any. Its message is the user's own
   words or, when they wrote none, "The user is currently away. Proceed with caution if the work is
   reversible; otherwise shelve it and ask for approval again when the user returns." Agents read
@@ -783,6 +784,28 @@ interrupted only for that.
   Seti answered nothing for the user. No push is sent for a row.
   Why: the owner wanted what Seti answered while he was away or silent left in Requests for him to
   acknowledge later, much shorter than the return summary he had not noticed.
+- AWAY-9: Away has two modes, picked where it turns on (the status bar item, whose tap opens Hold
+  or Flow and Turn on, and the Away card), as a two-option segmented control; Hold is the default.
+  Hold is AWAY-2 to AWAY-4. In Flow, Seti MUST allow once, in the user's place, only a held call
+  of a kind `FLOW_KINDS` marks as allowed: a read inside the agent's folders or a shell line on
+  Seti's read-only list, a tool its server marks read-only and not destructive on a server Seti
+  identified, an edit inside the agent's own folders on a sandboxed agent, and a known build, test,
+  lint, format or type-check command with every step accounted for, in the sandbox. Every other
+  call is held as in Hold: plans and mode changes, calls an Ask or review rule or the push check
+  holds, repeats, paths outside the agent's folders, web fetches, sends and posts, pushes, merges,
+  comments, deploys and publishes, shell lines Seti cannot account for, anything but reads on an
+  unsandboxed agent, unproved MCP tools, and anything else. Flow adds no rule, never allows what
+  a Deny rule refuses, shelves what only the user approves as Hold does, and answers questions with
+  the message. It allows at most 20 calls of one agent and 60 across agents an hour, then holds.
+  Each allow is audited as `task.away_allowed` by `system` with mode `flow`, leaves a row with its
+  own mark under Missed (AWAY-8) that offers no Retry, and the agent reads beside the call's result
+  "[Away; only low-stakes calls run] Allowed once while the user is away."; what Flow holds reads
+  "[Away; only low-stakes calls run] <message>". Requests that already wait when Away turns on are
+  held as in Hold. The EA MAY turn Away on in Hold and off on the user's word; picking Flow, or
+  turning Away on while Flow is picked, is the user's alone, and the server MUST refuse the EA and
+  agents.
+  Why: the owner wanted one mode where work keeps flowing while he is away and one where it does
+  not, and Flow grants, so its table is fixed in code and every allow shows afterwards.
 
 ## 7. Trust and permissions
 
