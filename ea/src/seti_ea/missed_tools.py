@@ -10,7 +10,13 @@ from seti_ea.toolkit import ToolError, ToolResult, arg_bool, arg_str, dicts
 
 ID_CHARS = 8
 WHAT_CHARS = 160
-OUTCOMES = {"denied": "Denied", "answered": "Answered", "shelved": "Shelved", "expired": "Expired"}
+OUTCOMES = {
+    "denied": "Denied",
+    "answered": "Answered",
+    "shelved": "Shelved",
+    "expired": "Expired",
+    "allowed": "Allowed once in Flow",
+}
 REASONS = {"away": "while the user was away", "timed_out": "with no answer in time"}
 
 

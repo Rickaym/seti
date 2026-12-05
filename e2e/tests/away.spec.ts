@@ -16,6 +16,7 @@ test('Away answers every request kind, never grants, and leaves each answer in R
   await page.goto('/#agents')
   await expect(awayItem(page, false)).toBeVisible()
   await awayItem(page, false).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click()
   await expect(awayItem(page, true)).toHaveText('Away')
 
   const { deploy, ask, change } = await askWhileAway(request)

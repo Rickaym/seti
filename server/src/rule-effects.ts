@@ -4,7 +4,7 @@ import { gmailSends } from './policy/plain-gmail-table.js'
 import { slackClientSends } from './policy/plain-slack-client.js'
 import { slackSends } from './policy/plain-slack.js'
 import { whatsappSends } from './policy/plain-whatsapp.js'
-import { toolServers } from './review-coverage.js'
+import { toolServers } from './tool-servers.js'
 
 type Identify = (server: string) => Promise<MessagingService | null>
 

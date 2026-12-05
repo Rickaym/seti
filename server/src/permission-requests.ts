@@ -3,6 +3,7 @@ import type { CanUseTool, PermissionMode, PermissionResult, PermissionUpdate } f
 import type { PermissionCaution, PermissionRequest, PermissionRequestKind } from '@seti/shared'
 import { askRuleHolds } from './ask-rule-held.js'
 import { answerAway, answerIfAway, askKey, awayNow } from './away-answers.js'
+import { flowAllow } from './away-flow-gate.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { takeAllowedCall } from './call-allowed.js'
 import { tasks } from './db.js'
@@ -237,7 +238,10 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
   }
 }
 
-/** Away denies a call that would wait for the user before any request shows; it never allows. */
+/**
+ * Away answers a call that would wait for the user before any request shows: Hold denies it, and
+ * Flow allows once what away-flow.ts proves low-stakes and denies the rest.
+ */
 async function awayDenial(taskId: string, ask: Ask, hash: string): Promise<Answer | null> {
   const on = await awayNow()
   if (on === null) {
@@ -245,6 +249,17 @@ async function awayDenial(taskId: string, ask: Ask, hash: string): Promise<Answe
   }
   const summary = await summarize(ask.tool, ask.input)
   const what = summary === '' ? ask.tool : `${ask.tool}: ${summary}`
+  const call = {
+    tool: ask.tool,
+    input: ask.input,
+    kind: ask.kind,
+    caution: ask.caution,
+    cwd: ask.shell?.cwd ?? undefined,
+  }
+  const note = await flowAllow(taskId, on, call, what)
+  if (note !== null) {
+    return { result: { behavior: 'allow', updatedInput: ask.input }, note }
+  }
   const text = await answerAway(taskId, on, { outcome: 'denied', key: `permission:${hash}`, what })
   return { result: { behavior: 'deny', message: text } }
 }
