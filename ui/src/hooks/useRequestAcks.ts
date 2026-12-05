@@ -1,6 +1,6 @@
 import { NO_ACKS, type AcknowledgeInput, type AcknowledgeResult, type RequestAcks } from '@seti/shared'
 import { useMemo } from 'react'
-import { apiPost } from '@/api'
+import { apiGet, apiPost } from '@/api'
 import { usePolled } from '@/hooks/usePolled'
 import { useScope } from '@/hooks/useScope'
 import { createPolledResource } from '@/lib/polled'
@@ -29,4 +29,11 @@ export async function retry(id: string): Promise<AcknowledgeResult> {
   const result = await apiPost<AcknowledgeResult>(`/requests/acks/${id}/retry`)
   acks.refresh()
   return result
+}
+
+/** Whether any row waits now, read fresh rather than from the last poll. */
+export async function anyMissed(): Promise<boolean> {
+  const fresh = await apiGet<RequestAcks>('/requests/acks')
+  acks.refresh()
+  return fresh.acks.length > 0
 }

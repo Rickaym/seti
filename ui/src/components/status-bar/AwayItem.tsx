@@ -1,7 +1,7 @@
 import { Plane } from 'lucide-react'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { untilLabel, useAway, useAwayToggle } from '@/hooks/useAway'
-import { useRequestAcks } from '@/hooks/useRequestAcks'
+import { anyMissed } from '@/hooks/useRequestAcks'
 import { openMissed } from '@/panels/requests/reveal-missed'
 
 /**
@@ -11,14 +11,13 @@ import { openMissed } from '@/panels/requests/reveal-missed'
 export function AwayItem() {
   const away = useAway()
   const { busy, toggle } = useAwayToggle()
-  const missed = useRequestAcks().acks.length
   if (away === undefined) {
     return null
   }
   const until = untilLabel(away.until)
   const back = async () => {
     await toggle(false)
-    if (missed > 0) {
+    if (await anyMissed().catch(() => false)) {
       openMissed()
     }
   }
