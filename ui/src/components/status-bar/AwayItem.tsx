@@ -1,8 +1,7 @@
 import { Plane } from 'lucide-react'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { untilLabel, useAway, useAwayToggle } from '@/hooks/useAway'
-import { anyMissed } from '@/hooks/useRequestAcks'
-import { openMissed } from '@/panels/requests/reveal-missed'
+import { showMissed } from '@/panels/requests/reveal-missed'
 
 /**
  * Away in one tap: quiet while off, marked while on so it is never left on by accident. Turning
@@ -17,9 +16,7 @@ export function AwayItem() {
   const until = untilLabel(away.until)
   const back = async () => {
     await toggle(false)
-    if (await anyMissed().catch(() => false)) {
-      openMissed()
-    }
+    await showMissed()
   }
   const onClick = busy ? undefined : () => void (away.on ? back() : toggle(true))
   if (!away.on) {

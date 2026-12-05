@@ -762,7 +762,7 @@ interrupted only for that.
   once, by a `seti` update of kind `back` that starts a turn when the agent is idle and joins its
   next turn when it runs, what Away answered for it and that it may ask again. Shelved change
   requests return to Needs you. Turning Away off from the status bar opens Requests at Missed
-  (AWAY-8) when it holds a row; no dialog sums it up. One push sums it up and opens Requests.
+  (AWAY-8) when it holds a row, and so does the switch in Settings; no dialog sums it up. One push sums it up and opens Requests.
 - AWAY-7: Requests the EA itself raises to the user (delegate asks) and calls with the EA are not
   agent requests, and Away leaves them alone.
 - AWAY-8: Every request Seti answers in the user's place leaves a row in Requests under Missed
