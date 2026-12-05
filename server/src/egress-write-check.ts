@@ -10,7 +10,7 @@ import { askAboutEgressWrite } from './permission-requests.js'
 
 const ALLOW: EgressWriteAnswer = { allow: true }
 
-const REASON = 'A process this agent started sent this to GitHub, not one of its own commands'
+const REASON = 'No command the agent ran named this write; Allow lets this one through once'
 
 /**
  * Whether a standing choice of the user's lets the write through: a `PushTo` rule naming its

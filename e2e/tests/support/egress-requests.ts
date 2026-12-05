@@ -5,7 +5,7 @@ import { paths } from './env.js'
 
 export const HEADLINE = 'Push feat/x to acme/web'
 export const SENT_BY = 'Sent by a process this agent started, not by one of its own commands'
-export const REASON = 'A process this agent started sent this to GitHub, not one of its own commands'
+export const REASON = 'No command the agent ran named this write; Allow lets this one through once'
 
 const PLAIN: RequestPlain = {
   actions: [{ text: HEADLINE, title: null, quoted: false }],

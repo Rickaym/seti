@@ -11,6 +11,7 @@ test('a push from a process the agent started reads as the push, who sent it, an
   await expect(card.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
   await expect(card.getByRole('button', { name: 'Deny', exact: true })).toBeVisible()
   await expect(card.getByRole('button', { name: 'Always' })).toHaveCount(0)
+  await expect(card.getByText('Command', { exact: true })).toHaveCount(0)
   await card.getByText('Full input').click()
   await expect(card).toContainText('POST github.com/acme/web.git/git-receive-pack')
   for (const scheme of ['light', 'dark'] as const) {
