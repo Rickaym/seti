@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { DEFAULT_AWAY_MESSAGE, type AwayOutcome } from '@seti/shared'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
+import { recordAck } from './request-acks.js'
 import { away } from './store/away.js'
 
 /** The Away that is on now: when it began and the words agents read. */
@@ -19,13 +20,11 @@ export async function awayNow(at = Date.now()): Promise<AwayOn | null> {
   return { since: row.since, message: row.message ?? DEFAULT_AWAY_MESSAGE }
 }
 
-const AGAIN =
-  'You already asked this while the user is away. Do not ask again until the user is back; Seti tells ' +
-  'you when they return.'
+const AGAIN = 'Do not ask again until the user is back.'
 
-/** What the agent reads in place of the user's answer. */
+/** What the agent reads in place of the user's answer: the user's words, marked as Away's. */
 export const awayText = (message: string, repeats = 0) => {
-  const said = `Seti answered for the user, who is away: ${message}`
+  const said = `[Away] ${message}`
   return repeats > 0 ? `${said} ${AGAIN}` : said
 }
 
@@ -34,6 +33,8 @@ export interface AwayAsk {
   outcome: AwayOutcome
   key: string
   what: string
+  /** A change request stays pending in Requests, so it leaves no row to acknowledge. */
+  waits?: boolean
 }
 
 /** A key for the same ask asked again, from its kind and its parts. */
@@ -65,6 +66,9 @@ export async function answerAway(taskId: string, on: AwayOn, ask: AwayAsk): Prom
     what: ask.what,
   })
   const text = awayText(on.message, repeats)
+  if (ask.waits !== true) {
+    await recordAck({ task_id: taskId, reason: 'away', outcome: ask.outcome, ask_key: ask.key, what: ask.what })
+  }
   if (repeats <= 1) {
     const title = (await tasks.get(taskId))?.title ?? taskId
     const again = repeats === 0 ? '' : ' again, and told it not to ask until the user is back'

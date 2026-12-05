@@ -735,7 +735,7 @@ interrupted only for that.
   on. While on, the status bar marks it with its end time, if any. Its message is the user's own
   words or, when they wrote none, "The user is currently away. Proceed with caution if the work is
   reversible; otherwise shelve it and ask for approval again when the user returns." Agents read
-  it as "Seti answered for the user, who is away: <message>".
+  it as "[Away] <message>".
   Why: the owner wanted agents to keep to reversible work while he is out, instead of waiting on
   him or acting on what only he may approve.
 - AWAY-2: Away MUST never grant. While it is on, a call that would wait for the user (PERM-2,
@@ -753,17 +753,36 @@ interrupted only for that.
   open questions answered or shelved, and pending change requests shelved out of Needs you.
 - AWAY-5: The first answer Away gives to each ask within one Away is audited as
   `task.away_answered` by `system` with reason `away`, and noted in the agent's transcript. The
-  same ask again (the same call, question or prompt) gets the message and a plain instruction not
-  to ask again until the user is back; the first repeat is audited and later ones only counted.
-  No push is sent for anything Away answered, and nothing it answered enters Needs you.
+  same ask again (the same call, question or prompt) gets the message and "Do not ask again until
+  the user is back."; the first repeat is audited and later ones only counted. The transcript note
+  is one line, "Away denied: <what>" (answered, shelved), cut to 80 characters. Each answer also
+  leaves a row to acknowledge (AWAY-8), except a shelved change request, which stays a pending
+  request. No push is sent for anything Away answered, and nothing it answered enters Needs you.
 - AWAY-6: When Away turns off, by the user, the EA or its end time, each agent it answered is told
   once, by a `seti` update of kind `back` that starts a turn when the agent is idle and joins its
   next turn when it runs, what Away answered for it and that it may ask again. Shelved change
-  requests return to Needs you. Each device shows once a "While you were away" summary: per agent,
-  how many requests were denied, answered and shelved, each agent opening its chat; one push sums
-  it up.
+  requests return to Needs you. Turning Away off from the status bar opens Requests at Missed
+  (AWAY-8) when it holds a row; no dialog sums it up. One push sums it up and opens Requests.
 - AWAY-7: Requests the EA itself raises to the user (delegate asks) and calls with the EA are not
   agent requests, and Away leaves them alone.
+- AWAY-8: Every request Seti answers in the user's place leaves a row in Requests under Missed
+  until the user acknowledges it: what Away denied, answered or shelved (AWAY-3), a call denied at
+  its timeout (PERM-8), a change request expired after `chg_expiry` (CHG-3), and an MCP server's question
+  cancelled at the request timeout (PERM-27). A row shows on one line the outcome's icon, the
+  agent, the plain words of what was asked (cut, with the whole text in a tooltip), a count when
+  the same ask was answered again for the same reason, and a relative time; a tap opens why, when
+  first, and Retry, Acknowledge, This agent (every row of the agent) and Open. Acknowledge all
+  clears every row. Retry sends the agent a `seti` update of kind `back` ("You may ask again for:
+  <what>") and acknowledges the row; it allows nothing, so the agent asks again and the user
+  answers as usual. Rows are not in Needs you and not counted in "N need you"; a quiet "N missed"
+  status bar item opens them. Acknowledging allows nothing; it is audited as
+  `task.requests_acknowledged` and Retry as `task.retry_told`, by the user or the EA on the user's
+  word (`answer_question`), never an agent. At most 500 rows wait; past that Seti acknowledges the
+  oldest and audits it. Requests cancelled because the agent stopped (PERM-8, a stopped turn's
+  questions) and an MCP confirmation accepted on the user's own Allow (PERM-27) leave no row, as
+  Seti answered nothing for the user. No push is sent for a row.
+  Why: the owner wanted what Seti answered while he was away or silent left in Requests for him to
+  acknowledge later, much shorter than the return summary he had not noticed.
 
 ## 7. Trust and permissions
 
@@ -967,7 +986,8 @@ interrupted only for that.
   the request was raised. A new value applies to waiting requests.
 - PERM-8: At the deadline the request MUST be denied with `timed_out`. The agent is told nobody
   answered, that it is no judgement on the action, and to carry on or ask again. A timeout adds no
-  rule and touches no other request. A request whose session is gone closes as `cancelled`.
+  rule and touches no other request; it leaves a row to acknowledge (AWAY-8). A request whose
+  session is gone closes as `cancelled`.
   Why: an agent must never wait on the user for ever, and must not read silence as refusal.
 - PERM-10: Bypass is per agent, off by default, set only by the user for 2, 8 or 24 h, and not
   offered on a runtime without a classifier. In bypass

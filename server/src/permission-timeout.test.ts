@@ -14,6 +14,7 @@ import { asAgent } from './access.js'
 import { createApp } from './app.js'
 import { messages, tasks } from './db.js'
 import { resumePermissionTimeouts, setPermissionTimeout } from './permission-timeout.js'
+import { listAcks } from './request-acks.js'
 import { endSession, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
@@ -196,6 +197,8 @@ describe('permission request timeout', () => {
       error: 'Denied Bash: timed out after 1 h with no answer',
       timed_out: denied.decided_at,
     })
+    expect((await listAcks(task.id)).acks).toMatchObject([{ reason: 'timed_out', outcome: 'denied', count: 1 }])
+    expect((await listAcks(task.id)).acks[0]?.what).toContain('make deploy')
   })
 
   it('never denies while the timeout is off', async () => {

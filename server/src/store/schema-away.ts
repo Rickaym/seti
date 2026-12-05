@@ -29,3 +29,24 @@ CREATE INDEX away_item_since ON away_item (away_since, task_id);
 ALTER TABLE question DROP CONSTRAINT question_answered_by_check;
 ALTER TABLE question ADD CONSTRAINT question_answered_by_check CHECK (answered_by IN ('user', 'ea', 'away'));
 `
+
+/**
+ * Each request Seti answered for the user, by Away or a timeout, until the user acknowledges it.
+ * The same ask answered again for the same reason counts on its open row.
+ */
+export const REQUEST_ACKS = `
+CREATE TABLE request_ack (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL REFERENCES task(id) ON DELETE CASCADE,
+  reason TEXT NOT NULL CHECK (reason IN ('away', 'timed_out')),
+  outcome TEXT NOT NULL CHECK (outcome IN ('denied', 'answered', 'shelved', 'expired')),
+  ask_key TEXT NOT NULL,
+  what TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 1,
+  first_at TEXT NOT NULL,
+  last_at TEXT NOT NULL,
+  acked_at TEXT
+);
+CREATE UNIQUE INDEX request_ack_open ON request_ack (task_id, ask_key, reason, outcome) WHERE acked_at IS NULL;
+CREATE INDEX request_ack_waiting ON request_ack (last_at) WHERE acked_at IS NULL;
+`

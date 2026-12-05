@@ -37,6 +37,7 @@ const READS = [
   '/api/knowledge/:id',
   '/api/questions',
   '/api/requests',
+  '/api/requests/acks',
   '/api/ping',
   '/api/system',
   '/api/access',

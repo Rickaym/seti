@@ -6,8 +6,10 @@ import { createApp } from './app.js'
 import { tasks } from './db.js'
 import { answerElicitation } from './elicitation.js'
 import { answerQuestions } from './question-answers.js'
+import { listAcks } from './request-acks.js'
 import { endSession, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
+import { timeoutSettings } from './store/permissions.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 /**
@@ -279,5 +281,25 @@ describe("an MCP server's question during a call", () => {
       note: 'The mail MCP server asked the user a question that was not answered in time.',
     })
     expect(await call<Question[]>('GET', `/questions?task_id=${task.id}`)).toEqual([])
+    expect((await listAcks(task.id)).acks).toEqual([])
+  })
+
+  it('cancels a question nobody answers within the request timeout and leaves a row to acknowledge', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      await timeoutSettings.set(15)
+      const task = await newTask()
+      const ask = { server: 'mail', message: 'Send it?', schema: { type: 'object', properties: {} } }
+      const answer = answerElicitation(task.id, ask, new AbortController().signal)
+      await openQuestions(task.id)
+      await vi.advanceTimersByTimeAsync(15 * 60_000)
+      expect((await answer).action).toBe('cancel')
+      expect((await listAcks(task.id)).acks).toMatchObject([
+        { reason: 'timed_out', outcome: 'expired', what: 'A question of the mail MCP server' },
+      ])
+    } finally {
+      vi.useRealTimers()
+      await timeoutSettings.set(60)
+    }
   })
 })

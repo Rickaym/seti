@@ -19,6 +19,7 @@ from seti_ea.format import (
 from seti_ea.gate import CONFIRMED, Confirmations, ask, gate_key
 from seti_ea.handoff_tools import SEND_FILE_SPEC, HandoffTools
 from seti_ea.knowledge_tools import PROPOSE_KNOWLEDGE_SPEC, KnowledgeTools
+from seti_ea.missed_tools import missed_rows
 from seti_ea.my_pack_tools import CHANGE_MY_PACKS_SPEC, MyPackTools
 from seti_ea.process_tools import STOP_PROCESS_SPEC, ProcessTools
 from seti_ea.question_tools import ANSWER_QUESTION_SPEC, QuestionTools
@@ -1105,13 +1106,13 @@ class AgentActions:
         hours = args.get("away_hours")
         if on and isinstance(hours, int) and not isinstance(hours, bool):
             body["hours"] = hours
-        state = await self._seti.put("/notifications/away", body)
-        fields = state if isinstance(state, dict) else {}
+        await self._seti.put("/notifications/away", body)
         if not on:
-            last = fields.get("last") or {}
-            agents = [a for a in last.get("agents") or [] if isinstance(a, dict)]
-            count = sum(int(a.get(k) or 0) for a in agents for k in ("denied", "answered", "shelved"))
-            told = f" Seti answered {plural(count, 'request')} while away; each agent hears the user is back."
+            count = len([row for row in await missed_rows(self._seti) if row.get("reason") == "away"])
+            told = (
+                f" Seti answered {plural(count, 'request')} while away; they wait in Requests, Missed, "
+                "to acknowledge, and each agent hears the user is back."
+            )
             return ToolResult(f"Away is off.{told if count else ''}", "Turned Away off")
         lasts = f" for {plural(body['hours'], 'hour')}" if "hours" in body else " until the user turns it off"
         return ToolResult(

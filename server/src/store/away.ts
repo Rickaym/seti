@@ -1,16 +1,14 @@
 import type { AwayAgent, AwayOutcome } from '@seti/shared'
 import { now, sql } from '../db.js'
 
-/** Away as stored: on while `since` is set; `last_since` names the Away that ended last. */
+/** Away as stored: on while `since` is set. */
 export interface AwayRow {
   since: string | null
   until: string | null
   message: string | null
-  ended_at: string | null
-  last_since: string | null
 }
 
-const OFF: AwayRow = { since: null, until: null, message: null, ended_at: null, last_since: null }
+const OFF: AwayRow = { since: null, until: null, message: null }
 
 /** A request Away answered, as the agent asked it within one Away. */
 export interface NewAwayItem {
@@ -52,8 +50,7 @@ function byAgent(rows: readonly ItemRecord[]): AwayAgent[] {
 
 export const away = {
   get: async (): Promise<AwayRow> =>
-    (await sql<AwayRow[]>`SELECT since, until, message, ended_at, last_since FROM away_settings WHERE id = 1`).at(0) ??
-    OFF,
+    (await sql<AwayRow[]>`SELECT since, until, message FROM away_settings WHERE id = 1`).at(0) ?? OFF,
   /** Turns Away on from `since`; false when it was on already. */
   start: async (since: string, until: string | null): Promise<boolean> =>
     (
@@ -64,8 +61,8 @@ export const away = {
   /** Turns off the Away that began at `since`; false when another change came first. */
   end: async (since: string, at: string): Promise<boolean> =>
     (
-      await sql`UPDATE away_settings SET since = NULL, until = NULL, ended_at = ${at}, last_since = ${since},
-        updated_at = ${at} WHERE id = 1 AND since = ${since}`
+      await sql`UPDATE away_settings SET since = NULL, until = NULL, updated_at = ${at}
+        WHERE id = 1 AND since = ${since}`
     ).count > 0,
   setMessage: async (message: string | null): Promise<void> => {
     await sql`INSERT INTO away_settings (id, message, updated_at) VALUES (1, ${message}, ${now()})

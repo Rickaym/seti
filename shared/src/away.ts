@@ -44,7 +44,7 @@ export interface AwayItem {
   at: string
 }
 
-/** One agent's requests while the user was away, for the summary on return. */
+/** One agent's requests while the user was away, for what it reads on return. */
 export interface AwayAgent {
   task_id: string
   task_title: string
@@ -52,13 +52,6 @@ export interface AwayAgent {
   answered: number
   shelved: number
   items: AwayItem[]
-}
-
-/** What happened while the user was away, by agent. */
-export interface AwaySummary {
-  since: string
-  ended_at: string
-  agents: AwayAgent[]
 }
 
 export interface AwayState {
@@ -69,8 +62,6 @@ export interface AwayState {
   until: string | null
   /** The words agents read; the default when the user wrote none. */
   message: string
-  /** The last time away, until Away turns on again; null before the first or when nothing happened. */
-  last: AwaySummary | null
 }
 
 export const awayCount = (agent: Pick<AwayAgent, 'denied' | 'answered' | 'shelved'>) =>

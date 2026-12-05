@@ -9,6 +9,7 @@ import { messages, tasks } from './db.js'
 import { answerElicitation } from './elicitation.js'
 import { askCodexUser } from './permission-requests.js'
 import { askQuestions } from './questions.js'
+import { listAcks } from './request-acks.js'
 import { askSecret } from './secret-questions.js'
 import { REQUEST_TOOLS } from './seti-tools/requests.js'
 import { callSetiTool } from './seti-tools/server.js'
@@ -67,8 +68,8 @@ describe('Away, by request kind', () => {
     expect(filed.text).toContain('waits in Seti until the user is back')
     expect((await changeRequests.pending(task.id)).map((request) => request.state)).toEqual(['pending'])
     expect((await tasks.get(task.id))?.blocked).toBeNull()
-    const back = await setAway({ on: false })
-    expect(back.last?.agents).toMatchObject([{ task_id: task.id, shelved: 1, denied: 0, answered: 0 }])
+    await setAway({ on: false })
+    expect((await listAcks(task.id)).acks).toEqual([])
     expect((await changeRequests.pending(task.id)).map((request) => request.state)).toEqual(['pending'])
     expect((await tasks.get(task.id))?.blocked).toBe('Asks for access to fixtures.example.com:443')
   })
@@ -88,6 +89,7 @@ describe('Away, by request kind', () => {
     const purpose = { name: 'FIXTURE_TOKEN', purpose: 'Fetch the fixtures', hosts: ['fixtures.example.com'] }
     await expect(askSecret(task, purpose)).rejects.toThrow(AWAY)
     expect(await questions.openList(task.id)).toEqual([])
+    expect((await listAcks(task.id)).acks).toMatchObject([{ reason: 'away', outcome: 'shelved' }])
   })
 
   it("shelves an MCP server's question: declined with the away words, asking nothing", async () => {
@@ -99,6 +101,9 @@ describe('Away, by request kind', () => {
       note: AWAY,
     })
     expect(await questions.openList(task.id)).toEqual([])
+    expect((await listAcks(task.id)).acks).toMatchObject([
+      { reason: 'away', outcome: 'shelved', what: 'A question of the mail MCP server' },
+    ])
   })
 
   it('denies a held call of a runtime without a classifier, with the away words', async () => {

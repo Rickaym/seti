@@ -1,16 +1,28 @@
 import { Plane } from 'lucide-react'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { untilLabel, useAway, useAwayToggle } from '@/hooks/useAway'
+import { useRequestAcks } from '@/hooks/useRequestAcks'
+import { openMissed } from '@/panels/requests/reveal-missed'
 
-/** Away in one tap: quiet while off, marked while on so it is never left on by accident. */
+/**
+ * Away in one tap: quiet while off, marked while on so it is never left on by accident. Turning
+ * it off opens what Seti answered meanwhile, in Requests, when there is any.
+ */
 export function AwayItem() {
   const away = useAway()
   const { busy, toggle } = useAwayToggle()
+  const missed = useRequestAcks().acks.length
   if (away === undefined) {
     return null
   }
   const until = untilLabel(away.until)
-  const onClick = busy ? undefined : () => void toggle(!away.on)
+  const back = async () => {
+    await toggle(false)
+    if (missed > 0) {
+      openMissed()
+    }
+  }
+  const onClick = busy ? undefined : () => void (away.on ? back() : toggle(true))
   if (!away.on) {
     return (
       <StatusBarItem
@@ -40,8 +52,8 @@ export function AwayItem() {
       tooltip={
         <ItemHint title={until === null ? 'Away: on' : `Away: on until ${until}`}>
           <span>
-            Agents' requests get your away message and nothing is allowed. Click when you are back to see what happened
-            and let the agents ask again.
+            Agents' requests get your away message and nothing is allowed. Click when you are back: what Seti answered
+            waits in Requests, under Missed.
           </span>
         </ItemHint>
       }

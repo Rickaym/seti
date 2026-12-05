@@ -7,6 +7,7 @@ import { AwayItem } from '@/components/status-bar/AwayItem'
 import { ChannelsItem } from '@/components/status-bar/ChannelsItem'
 import { DiskItem } from '@/components/status-bar/DiskItem'
 import { McpItem } from '@/components/status-bar/McpItem'
+import { MissedItem } from '@/components/status-bar/MissedItem'
 import { NeedsYouItem } from '@/components/status-bar/NeedsYouItem'
 import { PermissionModeItem } from '@/components/status-bar/PermissionModeItem'
 import { PushItem } from '@/components/status-bar/PushItem'
@@ -33,6 +34,7 @@ for (const item of [
   { key: 'ea', name: 'EA', slot: 'work', view: EaItem },
   { key: 'needs-you', name: 'Agents that need you', slot: 'work', view: NeedsYouItem },
   { key: 'away', name: 'Away', slot: 'work', view: AwayItem },
+  { key: 'missed', name: 'Missed', slot: 'work', view: MissedItem },
   { key: 'account', name: 'Account', slot: 'account', view: AccountItem },
   { key: 'resources', name: 'Resources', slot: 'health', view: ResourcesItem },
   { key: 'disk', name: 'Disk', slot: 'health', view: DiskItem },

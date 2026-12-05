@@ -15,22 +15,15 @@ let timer: ReturnType<typeof setTimeout> | null = null
 
 const HOUR_MS = 3_600_000
 
-/** Away as the user and the EA see it: on or off, until when, the words, and the last time away. */
+/** Away as the user and the EA see it: on or off, until when, and the words agents read. */
 export async function awayState(): Promise<AwayState> {
   const row = await away.get()
   const on = await awayNow()
-  const ended = on === null && row.last_since !== null && row.ended_at !== null
-  const agents = ended && row.last_since !== null ? await away.summary(row.last_since) : []
-  const last =
-    row.last_since !== null && row.ended_at !== null && agents.length > 0
-      ? { since: row.last_since, ended_at: row.ended_at, agents }
-      : null
   return {
     on: on !== null,
     since: on?.since ?? null,
     until: on === null ? null : row.until,
     message: row.message ?? DEFAULT_AWAY_MESSAGE,
-    last,
   }
 }
 
@@ -131,6 +124,8 @@ const NOTES: Record<AwayOutcome, string> = {
   shelved: 'Away shelved',
 }
 
+const NOTE_CHARS = 80
+
 /** Notes each first answer of Away in the agent's transcript, without holding up the agent. */
 function noteAnswer(taskId: string, ask: AwayAsk): void {
   inBackground(`away note: task ${taskId}`, async () => {
@@ -138,7 +133,8 @@ function noteAnswer(taskId: string, ask: AwayAsk): void {
     if (task?.archived_at !== null) {
       return
     }
-    const payload = { error: `${NOTES[ask.outcome]} while you were away: ${ask.what}`, away: ask.outcome }
+    const what = ask.what.length > NOTE_CHARS ? `${ask.what.slice(0, NOTE_CHARS - 3)}...` : ask.what
+    const payload = { error: `${NOTES[ask.outcome]}: ${what}`, away: ask.outcome }
     await inLane(taskId, async () => appendMessage(taskId, { kind: 'seti', payload }))
   })
 }

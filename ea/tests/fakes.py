@@ -737,6 +737,8 @@ class FakeSeti:
     questions: list[dict[str, Any]] = field(default_factory=list)
     change_requests: list[dict[str, Any]] = field(default_factory=list)
     permission_requests: list[dict[str, Any]] = field(default_factory=list)
+    acks: list[dict[str, Any]] = field(default_factory=list)
+    retried: list[str] = field(default_factory=list)
     answered_requests: list[dict[str, Any]] = field(default_factory=list)
     request_timeout_minutes: int = 60
     permission_policy: dict[str, Any] = field(default_factory=dict)
@@ -1003,6 +1005,13 @@ class FakeSeti:
             row["taken"] = True
         return ok(rows)
 
+    def _acknowledge(self, body: dict[str, Any]) -> httpx.Response:
+        ids = body.get("ids")
+        keep = [a for a in self.acks if not (body.get("all") or (ids and a["id"] in ids))]
+        done = len(self.acks) - len(keep)
+        self.acks = keep
+        return ok({"acknowledged": done})
+
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         path = request.url.path
@@ -1033,8 +1042,7 @@ class FakeSeti:
                 self.notifications["settings"].update(body)
                 return ok(self.notifications)
             case ["notifications", "away"]:
-                last = None if body.get("on") else {"agents": [{"denied": 2, "answered": 1, "shelved": 0}]}
-                return ok({"on": body.get("on"), "last": last})
+                return ok({"on": body.get("on")})
             case ["tasks", task_id, "context-packs"]:
                 packs = [
                     {"id": p["id"], "name": p["name"], "kind": p.get("kind", "reference")}
@@ -1452,6 +1460,8 @@ class FakeSeti:
                 return ok(found) if found is not None else err(404, "Task not found")
             case ["permissions", "timeout"]:
                 return ok({"request_timeout_minutes": self.request_timeout_minutes, "updated_at": None})
+            case ["requests", "acks"]:
+                return ok({"acks": [a for a in self.acks if _for_task(a, params)], "more": 0})
             case ["requests"]:
                 return ok(
                     {
@@ -1535,6 +1545,11 @@ class FakeSeti:
         match parts:
             case ["tasks", task_id, "permission-requests", request_id]:
                 return self._answer_request(task_id, request_id, body, request.headers.get("x-seti-ea-ask"))
+            case ["requests", "acks", "acknowledge"]:
+                return self._acknowledge(body)
+            case ["requests", "acks", ack_id, "retry"]:
+                self.retried.append(ack_id)
+                return self._acknowledge({"ids": [ack_id]})
             case ["tasks", task_id, "threads", follow, "stop"]:
                 return ok({"id": int(follow), "task_id": task_id, "stopped_at": "2026-01-03T00:00:00Z"})
             case ["tasks", task_id, "threads"]:
