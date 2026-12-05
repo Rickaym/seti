@@ -203,6 +203,27 @@ describe('Away', () => {
     expect(await notes(task.id)).toHaveLength(1)
   })
 
+  it('in Flow allows a low-stakes call once, holds the rest and adds no rule', async () => {
+    const task = await newTask()
+    const before = await rules()
+    await call('PUT', '/notifications/away', { mode: 'flow' })
+    await turnOn()
+    await runTurn(task.id, 'bash git status')
+    expect(await reply(task.id)).toMatchObject({ behavior: 'allow' })
+    await runTurn(task.id, 'bash make deploy')
+    expect(await reply(task.id)).toEqual({
+      behavior: 'deny',
+      message: `[Away; only low-stakes calls run] ${DEFAULT_AWAY_MESSAGE}`,
+    })
+    expect(await requestsOf(task.id)).toEqual([])
+    expect(await rules()).toEqual(before)
+    expect((await acksOf(task.id)).map((ack) => ack.outcome).toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'allowed',
+      'denied',
+    ])
+    await call('PUT', '/notifications/away', { mode: 'hold' })
+  })
+
   it("keeps the user's own earlier Allow: a granted call still runs while away", async () => {
     const task = await newTask()
     grantOnce(task.id, callHash('Bash', { command: 'make test' }))

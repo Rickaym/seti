@@ -12,9 +12,10 @@ import { createApp } from './app.js'
 import { capabilityCache } from './capabilities.js'
 import { tasks } from './db.js'
 import { addPermissionRules } from './permission-rules.js'
-import { reviewCoverage, reviewGaps, serverRule, toolServers, writingTools } from './review-coverage.js'
+import { reviewCoverage, reviewGaps, writingTools } from './review-coverage.js'
 import { auditEvents } from './store/audit.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { serverRule, toolServers } from './tool-servers.js'
 
 type Hints = Partial<Pick<McpTool, 'read_only' | 'destructive' | 'open_world'>>
 

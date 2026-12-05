@@ -11,6 +11,7 @@ const LINES: Record<AwayItem['outcome'], string> = {
   denied: 'Denied',
   answered: 'Answered',
   shelved: 'Shelved',
+  allowed: 'Allowed once',
 }
 
 function itemLine(item: AwayItem): string {

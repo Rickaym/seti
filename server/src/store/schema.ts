@@ -11,7 +11,7 @@ import { AGENT_GUIDE, SETI_GUIDE_PACK } from './schema-agent-guide.js'
 import { ARCHIVE_FILES, REPEAT_GUARD, RESTART_RESUME, TASK_ARCHIVE } from './schema-archive.js'
 import { TASK_ASIDE } from './schema-asides.js'
 import { SETI_AUTH } from './schema-auth.js'
-import { AWAY, REQUEST_ACKS } from './schema-away.js'
+import { AWAY, AWAY_MODES, REQUEST_ACKS } from './schema-away.js'
 import { CHANGE_REQUESTS } from './schema-change-requests.js'
 import { CHANGELOG } from './schema-changelog.js'
 import { COMPACT_RULES } from './schema-compact.js'
@@ -345,4 +345,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 181, name: 'folder_sizes', sql: FOLDER_SIZES },
   { version: 182, name: 'follow_open_until', sql: FOLLOW_OPEN_UNTIL },
   { version: 183, name: 'request_acks', sql: REQUEST_ACKS },
+  { version: 184, name: 'away_modes', sql: AWAY_MODES },
 ]

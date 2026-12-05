@@ -1,11 +1,75 @@
+import type { AwayMode, AwayState } from '@seti/shared'
 import { Plane } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { AwayModeChoice } from '@/components/away/AwayModeChoice'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
-import { untilLabel, useAway, useAwayToggle } from '@/hooks/useAway'
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { pickAwayMode, untilLabel, useAway, useAwayToggle } from '@/hooks/useAway'
 import { showMissed } from '@/panels/requests/reveal-missed'
 
+const MODE_LINES: Record<AwayMode, string> = {
+  hold: 'Seti allows nothing while you are away.',
+  flow: 'Seti allows once the calls it can prove are low-stakes and holds the rest.',
+}
+
+/** Away while off: a tap opens Hold or Flow and Turn on, so the mode is picked as it turns on. */
+function TurnOn({ away, busy, onTurnOn }: { away: AwayState; busy: boolean; onTurnOn: () => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const turnOn = useRef<HTMLButtonElement>(null)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <StatusBarItem
+          label="Away off"
+          name="Away"
+          tone="muted"
+          onClick={() => {
+            setOpen(true)
+          }}
+          tooltip={
+            <ItemHint title="Away: off">
+              <span>
+                Turn on before you step out: Seti answers agents' requests with your away message, in Hold or Flow.
+              </span>
+            </ItemHint>
+          }
+        >
+          <Plane className="size-3" />
+        </StatusBarItem>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="start"
+        className="grid w-72 gap-2 p-3 text-sm"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          turnOn.current?.focus()
+        }}
+      >
+        <AwayModeChoice value={away.mode} hintSide="top" onChange={(mode) => void pickAwayMode(mode)} />
+        <p className="text-xs text-muted-foreground">{MODE_LINES[away.mode]}</p>
+        <Button
+          ref={turnOn}
+          size="sm"
+          disabled={busy}
+          className="pointer-coarse:min-h-11"
+          onClick={() => {
+            setOpen(false)
+            void onTurnOn()
+          }}
+        >
+          <Plane />
+          Turn on
+        </Button>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 /**
- * Away in one tap: quiet while off, marked while on so it is never left on by accident. Turning
- * it off opens what Seti answered meanwhile, in Requests, when there is any.
+ * Away from the status bar: off, a tap picks Hold or Flow and turns it on; on, it is marked so it
+ * is never left on by accident, and a tap turns it off and opens what Seti answered meanwhile.
  */
 export function AwayItem() {
   const away = useAway()
@@ -13,49 +77,31 @@ export function AwayItem() {
   if (away === undefined) {
     return null
   }
+  if (!away.on) {
+    return <TurnOn away={away} busy={busy} onTurnOn={async () => toggle(true)} />
+  }
   const until = untilLabel(away.until)
+  const word = away.mode === 'flow' ? 'Away Flow' : 'Away'
   const back = async () => {
     await toggle(false)
     await showMissed()
   }
-  const onClick = busy ? undefined : () => void (away.on ? back() : toggle(true))
-  if (!away.on) {
-    return (
-      <StatusBarItem
-        label="Away off"
-        name="Away"
-        tone="muted"
-        onClick={onClick}
-        tooltip={
-          <ItemHint title="Away: off">
-            <span>
-              Turn on before you step out: Seti answers agents' requests with your away message, denies held calls and
-              shelves what only you grant. It never allows anything.
-            </span>
-          </ItemHint>
-        }
-      >
-        <Plane className="size-3" />
-      </StatusBarItem>
-    )
-  }
   return (
     <StatusBarItem
-      label={until === null ? 'Away on' : `Away on until ${until}`}
+      label={until === null ? `${word} on` : `${word} on until ${until}`}
       name="Away"
       tone="warning"
-      onClick={onClick}
+      onClick={busy ? undefined : () => void back()}
       tooltip={
-        <ItemHint title={until === null ? 'Away: on' : `Away: on until ${until}`}>
+        <ItemHint title={until === null ? `${word}: on` : `${word}: on until ${until}`}>
           <span>
-            Agents' requests get your away message and nothing is allowed. Click when you are back: what Seti answered
-            waits in Requests, under Missed.
+            {MODE_LINES[away.mode]} Click when you are back: what Seti answered waits in Requests, under Missed.
           </span>
         </ItemHint>
       }
     >
       <Plane className="size-3" />
-      <span>{until === null ? 'Away' : `Away until ${until}`}</span>
+      <span>{until === null ? word : `${word} until ${until}`}</span>
     </StatusBarItem>
   )
 }

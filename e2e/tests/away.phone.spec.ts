@@ -15,6 +15,7 @@ test('Away is one tap on a phone, answers requests and leaves them in Requests, 
 }) => {
   await page.goto('/#agents')
   await awayItem(page, false).tap()
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).tap()
   await expect(awayItem(page, true)).toBeVisible()
 
   const { deploy, ask, change } = await askWhileAway(request)
