@@ -33,7 +33,7 @@ export const awayText = (message: string, repeats = 0, mode: AwayMode = 'hold') 
 }
 
 /** What the agent reads beside a call Flow allowed once. */
-export const allowedText = () => `${MARKS.flow} Allowed once while the user is away.`
+const allowedText = () => `${MARKS.flow} Allowed once while the user is away.`
 
 /** One request Away answers: what it did, the same key for the same ask, and a few words of it. */
 export interface AwayAsk {

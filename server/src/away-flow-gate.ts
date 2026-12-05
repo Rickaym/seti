@@ -29,7 +29,7 @@ function lastHour(at: number): { agent: (taskId: string) => number; all: number 
 }
 
 /** Whether Flow may allow one more call of the agent now, under both caps. */
-export function underCaps(taskId: string, at = Date.now()): boolean {
+function underCaps(taskId: string, at = Date.now()): boolean {
   const counts = lastHour(at)
   return counts.agent(taskId) < FLOW_AGENT_HOUR && counts.all < FLOW_ALL_HOUR
 }
