@@ -35,13 +35,13 @@ export type BodyRefusal = Refusal & { names: readonly string[] }
 
 const onHost = (entry: EgressPlaceholder, host: string) => entry.hosts.some((pattern) => hostMatches(pattern, host))
 
-const identity = (headers: IncomingHttpHeaders) => {
+export const identity = (headers: IncomingHttpHeaders) => {
   const encoding = (headers['content-encoding'] ?? '').trim().toLowerCase()
   return encoding === '' || encoding === 'identity'
 }
 
 /** Up to `limit` bytes and whether that was all, or null when the client went away first. */
-async function readUpTo(body: Readable, limit: number): Promise<{ head: Buffer; complete: boolean } | null> {
+export async function readUpTo(body: Readable, limit: number): Promise<{ head: Buffer; complete: boolean } | null> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = []
     let size = 0

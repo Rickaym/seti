@@ -5,7 +5,10 @@ import { noteAllowedCall } from './call-allowed.js'
 import { decideCodexCall } from './codex-decide.js'
 import { effectiveCompact } from './compact.js'
 import { tasks } from './db.js'
+import { grantCall } from './egress-grants.js'
+import { decideEgressWrite } from './egress-write-check.js'
 import { elicitVerdict } from './elicitation.js'
+import { namedWrites } from './outward-push.js'
 import { askAboutRepeat, canUseToolFor } from './permission-requests.js'
 import { pushCall } from './push-asks.js'
 import { repeatReason } from './repeat-guard.js'
@@ -16,6 +19,17 @@ import { archiveSettings } from './store/archive.js'
 import { allowedFor } from './store/change-requests.js'
 
 type AskOptions = Parameters<CanUseTool>[2]
+
+/** Grants the GitHub writes an allowed shell call names to the agent's proxy until it ends. */
+async function grantShellWrites(taskId: string, call: ToolCall): Promise<void> {
+  const command = call.shell?.action === 'run' ? call.shell.command : undefined
+  const input = call.input as { cwd?: unknown } | null
+  if (command !== undefined) {
+    const task = await taskOf(taskId)
+    const cwd = typeof input?.cwd === 'string' ? input.cwd : task.cwd
+    grantCall(taskId, call.callId, await namedWrites(task, command, cwd))
+  }
+}
 
 async function taskOf(taskId: string): Promise<Task> {
   const task = await tasks.get(taskId)
@@ -120,6 +134,10 @@ export const turnAnswers = {
     if (verdict.allow && asked.kind === 'mcp') {
       noteSessionApproval(taskId, asked.name, verdict.input ?? asked.input)
     }
+    if (verdict.allow) {
+      await grantShellWrites(taskId, asked)
+    }
     return verdict
   },
+  'egress.write': async (taskId: string, write: NodeAsk<'egress.write'>) => decideEgressWrite(taskId, write),
 }
