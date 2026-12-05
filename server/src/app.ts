@@ -38,11 +38,12 @@ import { diskHealth } from './disk-watch.js'
 import { dreamPreface } from './dreams/preface.js'
 import { watchDroppedPrompts } from './dropped-prompt.js'
 import { watchBlocked, watchTurnEnd } from './ea-turn-watch.js'
+import { tellEgressAnswersWith } from './egress-write-check.js'
 import { jsonEtag } from './etag.js'
 import { githubTokenMode } from './github-token.js'
 import { fail, HttpError, ok } from './http.js'
 import { inputPreface } from './input-preface.js'
-import { wakeAfterTurn, wakeWhenUnblocked } from './inputs.js'
+import { deliverInputs, wakeAfterTurn, wakeTask, wakeWhenUnblocked } from './inputs.js'
 import { defaultLocalAuth } from './local-auth.js'
 import { forgetGoneServersLater } from './mcp-presence.js'
 import { recordMemoryEvents } from './memory-notes.js'
@@ -395,6 +396,11 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   settleLeftoversOnTurnStart()
   onTurnEnd(noteTurnFinished)
   watchPermissionTimeouts()
+  tellEgressAnswersWith(async (taskId, input) => {
+    if ((await deliverInputs(taskId, [input])).outcome !== 'skipped') {
+      await wakeTask(taskId)
+    }
+  })
   watchAway()
   restartQuietOnAnswer()
   clearStatusLinesWhenIdle()

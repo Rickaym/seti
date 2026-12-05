@@ -950,6 +950,28 @@ interrupted only for that.
   the proxy MUST answer that server's calls itself with 403 and a body naming the server, saying
   retrying will not help and the user signs in again on its card, instead of sending them without
   a token; the service log names the agent and the server, at the pace of EGR-16.
+- EGR-19: On GitHub's hosts the proxy MUST hold every request that writes and carries the
+  code-host token until the control plane decides it, and send nothing upstream before. A write is
+  any method but GET, HEAD and OPTIONS on github.com, api.github.com and uploads.github.com, except
+  a fetch (`git-upload-pack`), an LFS batch that only downloads and a GraphQL request whose every
+  operation is a query; a push's refs advertisement is a read, and the push itself carries the refs
+  it updates, which the proxy reads from the head of its body before the pack. What the proxy
+  cannot read is a write. A write goes through when an open shell call of the agent's own, which
+  Seti let run on any runtime, names it as the push check of PERM-15 reads it (the same kind, push
+  or API, and its repository, or any where that check could not place it; a GraphQL write, which
+  names none, on an API one), until that call ends or its turn does; when the user's Allow once on
+  that same write was given in the last 10 minutes, used by one write; on a `PushTo(<owner>)` rule
+  of the user's for its owner; or in Bypass for a repository of the user's own organisations.
+  Anything else is answered at once with 403 and a reason phrase saying Seti asked the user, and
+  raises one request of kind `egress` per write while it waits ("Push feat/x to acme/web", "Merge
+  acme/web#1"), whose note says a process the agent started sent it, with Allow and Deny, no rule,
+  no edit, never `quick` and the caution `write` (PERM-21). It follows PERM-7, PERM-8 and AWAY-2;
+  each answer reaches the agent as a `seti` update of kind `allowed` or `denied`. Each held write is
+  audited once as `task.egress_write_held` and each write an Allow once lets through as
+  `task.egress_write_allowed`, by `system`, with host, repository, kind, method, path and refs and
+  never a header or body. When the control plane does not answer in time the write is refused with 503. Other connections' hosts are not checked this way.
+  Why: the push check reads the agent's own calls only, and a script an allowed command starts
+  reached GitHub with the agent's token for any method.
 
 ### 7.4 Permission rules and requests
 
@@ -992,7 +1014,9 @@ interrupted only for that.
 - PERM-10: Bypass is per agent, off by default, set only by the user for 2, 8 or 24 h, and not
   offered on a runtime without a classifier. In bypass
   the classifier does not apply and a call no rule decides runs without a request; `ask` rules,
-  deny rules, guards, review rules, the repeat guard and the sandbox still hold. Turning it off or its expiry MUST take effect at once. Each change
+  deny rules, guards, review rules, the repeat guard and the sandbox still hold. Processes the
+  agent starts may write to repositories of the user's organisations unasked (EGR-19), which the
+  Bypass confirmation says. Turning it off or its expiry MUST take effect at once. Each change
   is audited and noted in the transcript.
 - PERM-12: An implementation MAY compute its own decision on each call beside the runtime's, in
   shadow. The shadow MUST NOT change, delay or fail any call, and keeps only counts per day: the
@@ -1049,6 +1073,7 @@ interrupted only for that.
   viewing, listing or checking a pull request, and GraphQL calls, are not read), and a push to a
   local path does not ask. An allow rule `PushTo(<owner>)`, which only the user adds, lets
   that code-host owner through for every one of these writes; it is never handed to a runtime.
+  The same writes from a process the command starts are held at the proxy (EGR-19).
 - PERM-16: A request whose shell command names GitHub pull requests lists each once in `prs`
   (`url`, `repo`, `number`, `title`, `ci`), and its card shows up to three, then "+N", between the
   reason and the full input: the repository's short name and number, the title on one line with
