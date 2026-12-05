@@ -16,15 +16,15 @@
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
     "@seti/mod-api": "workspace:*",
-    "lucide-react": "^1.75.0",
+    "lucide-react": "^1.86.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "typescript": "~6.0.3",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   },
   "seti": {
     "assets": {
