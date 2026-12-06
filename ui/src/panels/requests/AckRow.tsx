@@ -1,5 +1,15 @@
 import type { AckOutcome, RequestAck } from '@seti/shared'
-import { Archive, ArrowUpRight, Ban, Check, CheckCheck, MessageSquareReply, RotateCcw, TimerOff } from 'lucide-react'
+import {
+  Archive,
+  ArrowUpRight,
+  Ban,
+  Check,
+  CheckCheck,
+  MessageSquareReply,
+  RotateCcw,
+  ShieldCheck,
+  TimerOff,
+} from 'lucide-react'
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
@@ -16,6 +26,7 @@ const ICONS: Record<AckOutcome, ComponentType<{ className?: string }>> = {
   answered: MessageSquareReply,
   shelved: Archive,
   expired: TimerOff,
+  allowed: ShieldCheck,
 }
 
 /** Runs one action of a row; a failure stays until dismissed. */
@@ -50,19 +61,23 @@ function Action({
 }
 
 function Detail({ ack }: { ack: RequestAck }): ReactNode {
+  const allowed = ack.outcome === 'allowed'
   return (
     <div className="space-y-2 border-t border-border bg-muted/40 px-3 py-2 text-sm">
       <p className="break-words">{ack.what}</p>
       <p className="text-xs text-muted-foreground">
-        {ackSentence(ack)}; first {fullTime(ack.first_at)}. Nothing was allowed.
+        {ackSentence(ack)}; first {fullTime(ack.first_at)}.{' '}
+        {allowed ? 'Flow allowed it without you; no rule was added.' : 'Nothing was allowed.'}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Action
-          hint="Tell the agent you are back and it may ask again"
-          icon={RotateCcw}
-          label="Retry"
-          onClick={() => void attempt(async () => retry(ack.id), `Told ${ack.task_title} it may ask again`)}
-        />
+        {!allowed && (
+          <Action
+            hint="Tell the agent you are back and it may ask again"
+            icon={RotateCcw}
+            label="Retry"
+            onClick={() => void attempt(async () => retry(ack.id), `Told ${ack.task_title} it may ask again`)}
+          />
+        )}
         <Action
           hint="Clear this row; it stays in the audit log"
           icon={Check}

@@ -7,13 +7,20 @@ export const DEFAULT_AWAY_MESSAGE =
 
 export const AWAY_MESSAGE_MAX = 500
 
+/**
+ * How Away answers held calls: Hold denies every one; Flow allows once the calls Seti can prove
+ * are low-stakes and holds the rest as Hold does. Only the user picks Flow.
+ */
+export const AWAY_MODES = ['hold', 'flow'] as const
+export type AwayMode = (typeof AWAY_MODES)[number]
+
 /** How long Away may last before it turns itself off; null lasts until the user turns it off. */
 export const AWAY_HOURS = [1, 2, 4, 8, 24] as const
 export type AwayHours = (typeof AWAY_HOURS)[number]
 
 /**
- * Turns Away on or off, with the hours it lasts when it turns on, or sets the words agents read
- * (an empty text goes back to the default). What is left out stays as it is.
+ * Turns Away on or off, with the hours it lasts when it turns on, sets the words agents read (an
+ * empty text goes back to the default), or picks the mode. What is left out stays as it is.
  */
 export const awayInput = z
   .object({
@@ -23,15 +30,19 @@ export const awayInput = z
       .nullable()
       .optional(),
     message: z.string().trim().max(AWAY_MESSAGE_MAX).optional(),
+    mode: z.enum(AWAY_MODES).optional(),
   })
-  .refine((input) => input.on !== undefined || input.message !== undefined, 'Send on, message or both')
+  .refine(
+    (input) => input.on !== undefined || input.message !== undefined || input.mode !== undefined,
+    'Send on, message, mode or a mix',
+  )
 export type AwayInput = z.infer<typeof awayInput>
 
 /**
- * What Away did with a request: denied a held call, answered a question for the user, or shelved
- * what only the user grants until they are back.
+ * What Away did with a request: denied a held call, answered a question for the user, shelved
+ * what only the user grants until they are back, or allowed a low-stakes call once in Flow.
  */
-export const AWAY_OUTCOMES = ['denied', 'answered', 'shelved'] as const
+export const AWAY_OUTCOMES = ['denied', 'answered', 'shelved', 'allowed'] as const
 export type AwayOutcome = (typeof AWAY_OUTCOMES)[number]
 
 /** One request Away answered or shelved. */
@@ -51,6 +62,7 @@ export interface AwayAgent {
   denied: number
   answered: number
   shelved: number
+  allowed: number
   items: AwayItem[]
 }
 
@@ -62,7 +74,8 @@ export interface AwayState {
   until: string | null
   /** The words agents read; the default when the user wrote none. */
   message: string
+  mode: AwayMode
 }
 
-export const awayCount = (agent: Pick<AwayAgent, 'denied' | 'answered' | 'shelved'>) =>
-  agent.denied + agent.answered + agent.shelved
+export const awayCount = (agent: Pick<AwayAgent, 'denied' | 'answered' | 'shelved' | 'allowed'>) =>
+  agent.denied + agent.answered + agent.shelved + agent.allowed

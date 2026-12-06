@@ -1,11 +1,12 @@
-import { DEFAULT_AWAY_MESSAGE, type AwayInput, type AwayOutcome, type AwayState } from '@seti/shared'
+import { DEFAULT_AWAY_MESSAGE, type AwayInput, type AwayMode, type AwayOutcome, type AwayState } from '@seti/shared'
 import { audit } from './audit.js'
 import { awayNow, onAwayAnswer, type AwayAsk } from './away-answers.js'
 import { welcomeBack } from './away-return.js'
 import { answerWaiting } from './away-sweep.js'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
-import { refuseAgent } from './ea-guard.js'
+import { fromEa, refuseAgent } from './ea-guard.js'
+import { HttpError } from './http.js'
 import { appendMessage } from './runner.js'
 import { away } from './store/away.js'
 import { inLane } from './task-lane.js'
@@ -24,6 +25,7 @@ export async function awayState(): Promise<AwayState> {
     since: on?.since ?? null,
     until: on === null ? null : row.until,
     message: row.message ?? DEFAULT_AWAY_MESSAGE,
+    mode: row.mode,
   }
 }
 
@@ -100,14 +102,44 @@ async function setMessage(message: string): Promise<void> {
   })
 }
 
+const FLOW_IS_THE_USERS =
+  'Flow lets Seti allow calls for the user, so only the user turns it on, in Seti; Away in Hold is yours to switch'
+
+/** Flow grants, so only the user picks it or turns Away on in it; the EA keeps Hold. */
+function refuseFlow(input: AwayInput, stored: AwayMode): void {
+  const mode = input.mode ?? stored
+  if (fromEa() && mode === 'flow' && (input.mode === 'flow' || input.on === true)) {
+    throw new HttpError(403, FLOW_IS_THE_USERS)
+  }
+}
+
+async function setMode(mode: AwayMode, before: AwayMode): Promise<void> {
+  if (mode === before) {
+    return
+  }
+  await away.setMode(mode)
+  await audit.record({
+    actor: 'user',
+    kind: 'system.away_changed',
+    subject_type: 'system',
+    summary: mode === 'flow' ? 'Set Away to Flow: Seti allows low-stakes calls once' : 'Set Away to Hold',
+    detail: { mode, was: before },
+  })
+}
+
 /**
- * Turns Away on or off, or sets its words. The user does, or the EA on the user's word; agents
- * never do. Turning it on only withholds, and turning it off grants nothing.
+ * Turns Away on or off, sets its words, or picks its mode. The user does, or the EA on the user's
+ * word in Hold; agents never do. Hold only withholds; Flow is the user's alone, as it grants.
+ * Turning Away off grants nothing.
  */
 export async function setAway(input: AwayInput): Promise<AwayState> {
   refuseAgent('turn Away on or off')
+  refuseFlow(input, (await away.get()).mode)
   if (input.message !== undefined) {
     await setMessage(input.message)
+  }
+  if (input.mode !== undefined) {
+    await setMode(input.mode, (await away.get()).mode)
   }
   const row = await away.get()
   if (input.on === true && row.since === null) {
@@ -122,6 +154,7 @@ const NOTES: Record<AwayOutcome, string> = {
   denied: 'Away denied',
   answered: 'Away answered',
   shelved: 'Away shelved',
+  allowed: 'Away allowed once',
 }
 
 const NOTE_CHARS = 80

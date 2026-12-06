@@ -106,6 +106,7 @@ export const AUDIT_KINDS = [
   'task.permission_denied',
   'task.permission_timed_out',
   'task.away_answered',
+  'task.away_allowed',
   'task.egress_write_held',
   'task.egress_write_allowed',
   'task.requests_acknowledged',

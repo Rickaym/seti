@@ -7,12 +7,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { sweepCodex } from './codex-install.js'
 import { CODEX_ROOT } from './config.js'
-import { sql } from './db.js'
+import { sql, tasks } from './db.js'
 import { answerPermission } from './permission-rules.js'
 import type { Step } from './runtimes/conformance/script.js'
 import { githubTokens } from './secrets.js'
 import { endSession } from './session-control.js'
 import { codexSettings } from './store/codex-settings.js'
+import { taskInputs } from './store/inputs.js'
 import { permissionRequests } from './store/permissions.js'
 import { routeEgressForTests } from './task-proxy.js'
 import { proofRuns } from './test-codex-proof-suite.js'
@@ -113,6 +114,10 @@ describe.skipIf(!proofRuns())('a script an allowed command starts, in a real san
       'slack.com POST /api/chat.postMessage auth=Bearer',
     ])
     expect(pushed()).toBe('')
+    await vi.waitFor(async () => {
+      expect(await taskInputs.pending(task.id, 10), 'the Allows woke the agent, which read them').toEqual([])
+      expect((await tasks.get(task.id))?.status).not.toBe('running')
+    }, 20_000)
 
     upstream.seen.length = 0
     await run.turn(task, tests, woken, woken)
