@@ -424,6 +424,13 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm release:archive
       - run: |
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          tar -xzf dist/release/seti-*.tar.gz -C "$RUNNER_TEMP/unpacked"
+          if grep -rInE 'seti-live|zsh -ic|/home/(ubuntu|runner)' "$RUNNER_TEMP"/unpacked/*/{deploy,scripts,docs}; then
+            echo 'the archive shows a maintainer layout' >&2
+            exit 1
+          fi
+      - run: |
           pnpm --silent release archive "$RUNNER_TEMP/again" >/dev/null
           cmp dist/release/SHA256SUMS "$RUNNER_TEMP/again/SHA256SUMS"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -4,10 +4,10 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-WorkingDirectory=%h/seti-live
+WorkingDirectory=@SETI_ROOT@
 EnvironmentFile=-%h/.seti/seti.env
 Environment=SETI_NODE=split
-ExecStart=%h/seti-live/scripts/start.sh node
+ExecStart=@SETI_ROOT@/scripts/start.sh node
 Restart=always
 RestartSec=5
 
