@@ -9,11 +9,23 @@ import { decideEgressWrite } from './egress-write-check.js'
 import { answerPermission } from './permission-rules.js'
 import { permissionRequests, permissionRules } from './store/permissions.js'
 
+/** What the host's gh answers, by a piece of its arguments; anything else is not found. */
+const ghAnswers = vi.hoisted((): [string, string][] => [
+  ['user/orgs', 'my-org\n'],
+  ['branches/feat%2Fmine', 'false\n'],
+  ['branches/shared', 'false\n'],
+  ['--head feat/mine', 'me\n'],
+  ['--head shared', 'dana\n'],
+  ['releases/tags/v1', '1\n'],
+])
+
 vi.mock('./github.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   viewerLogin: async () => Promise.resolve('me'),
-  gh: async (args: string[]) =>
-    args.includes('user/orgs') ? Promise.resolve('my-org\n') : Promise.reject(new Error('offline')),
+  gh: async (args: string[]) => {
+    const answer = ghAnswers.find(([match]) => args.join(' ').includes(match))?.[1]
+    return answer === undefined ? Promise.reject(new Error('HTTP 404: Not Found')) : Promise.resolve(answer)
+  },
 }))
 
 const ID = 'egress-check'
@@ -30,7 +42,7 @@ if (task === undefined) {
   throw new Error('the task was not stored')
 }
 
-const base = { refs: [], mutations: [], merge: null }
+const base = { refs: [], mutations: [], merge: null, danger: null }
 const push = (repo: string, refs = ['feat/x']): EgressWrite => ({
   ...base,
   host: 'github.com',
@@ -132,5 +144,31 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
     const until = new Date(Date.now() + 60 * 60 * 1000).toISOString()
     await sql`UPDATE task SET bypass_until = ${until} WHERE id = ${ID}`
     expect(await decideEgressWrite(ID, merge('my-org/third'))).toEqual({ allow: true })
+  })
+
+  it('asks before a destructive change inside the organisations, in Bypass too, worded with what it changes', async () => {
+    const until = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    await sql`UPDATE task SET bypass_until = ${until} WHERE id = ${ID}`
+    const danger = { kind: 'repo_delete' as const, target: null, detail: null }
+    const answer = decideEgressWrite(ID, api('DELETE', '/repos/my-org/app', { danger }))
+    const request = await opened()
+    expect(request.plain?.actions[0]?.text).toBe('Delete the repository my-org/app')
+    expect(request.reason).toMatch(/^Destructive changes ask, in Bypass too/)
+    await answerPermission(task, request.id, { decision: 'deny' })
+    await expect(answer).resolves.toMatchObject({ allow: false, status: 403 })
+  })
+
+  it("asks before deleting a branch someone else's PR uses or a tag a release uses, not a plain branch of one's own", async () => {
+    expect(await decideEgressWrite(ID, push('my-org/app', ['delete feat/mine']))).toEqual({ allow: true })
+    expect(await decideEgressWrite(ID, push('my-org/app', ['delete tag v2']))).toEqual({ allow: true })
+    const shared = decideEgressWrite(ID, push('my-org/app', ['delete shared']))
+    expect((await opened()).plain?.actions[0]?.text).toBe('Delete branch shared on my-org/app, with an open PR by dana')
+    await answerPermission(task, (await opened()).id, { decision: 'deny' })
+    await shared
+    const tag = { kind: 'tag_delete' as const, target: 'v1', detail: null }
+    const released = decideEgressWrite(ID, api('DELETE', '/repos/my-org/app/git/refs/tags/v1', { danger: tag }))
+    expect((await opened()).plain?.actions[0]?.text).toBe('Delete tag v1 on my-org/app, which a release uses')
+    await answerPermission(task, (await opened()).id, { decision: 'deny' })
+    await released
   })
 })

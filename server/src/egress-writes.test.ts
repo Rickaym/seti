@@ -54,6 +54,7 @@ describe('the GitHub request classifier', () => {
         refs: [],
         mutations: [],
         merge: null,
+        danger: null,
       },
     })
     const head = receivePack(

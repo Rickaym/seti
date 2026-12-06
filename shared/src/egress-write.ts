@@ -3,6 +3,24 @@ import { z } from 'zod'
 /** The longest the proxy holds a write open while Seti asks the user about it. */
 export const EGRESS_HOLD_MINUTES = 15
 
+/** The destructive GitHub changes that ask first, inside the user's organisations and in Bypass. */
+export const EGRESS_DANGERS = [
+  'repo_delete',
+  'branch_delete',
+  'tag_delete',
+  'protection',
+  'visibility',
+  'access',
+  'release_publish',
+  'release_delete',
+  'package_delete',
+  'secret',
+  'variable',
+  'deploy_key',
+  'webhook',
+] as const
+export type EgressDanger = (typeof EGRESS_DANGERS)[number]
+
 /** A write a sandboxed process sends to GitHub: a git push, or an API or GraphQL write. */
 export const EGRESS_WRITE_KINDS = ['push', 'api'] as const
 export type EgressWriteKind = (typeof EGRESS_WRITE_KINDS)[number]
@@ -21,6 +39,14 @@ export const egressWrite = z.object({
   refs: z.array(z.string().max(300)).max(50),
   /** The GraphQL mutations a request runs, by field name. */
   mutations: z.array(z.string().max(100)).max(20),
+  /** A destructive change the request makes, which asks whatever else lets writes through. */
+  danger: z
+    .object({
+      kind: z.enum(EGRESS_DANGERS),
+      target: z.string().max(200).nullable(),
+      detail: z.string().max(200).nullable(),
+    })
+    .nullable(),
   /** The pull request a merge names, by number from a REST path or by node id from GraphQL. */
   merge: z
     .object({

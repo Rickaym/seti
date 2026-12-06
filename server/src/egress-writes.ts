@@ -1,8 +1,9 @@
 import { isGitHubOwner, type EgressWrite } from '@seti/shared'
+import { dangerWithBody, graphqlDanger, restDanger } from './egress-danger.js'
 import { parsed, readGraphql } from './egress-graphql.js'
 
 /** What the proxy reads of a request's body before it can tell a GitHub read from a write. */
-export type BodyNeed = 'graphql' | 'lfs' | 'pack' | 'merge'
+export type BodyNeed = 'graphql' | 'lfs' | 'pack' | 'merge' | 'visibility' | 'release'
 
 /** A GitHub request as the proxy classifies it from its head: a read, or a write. */
 export type Classified = { read: true } | { read: false; write: EgressWrite; need: BodyNeed | null }
@@ -29,11 +30,11 @@ function apiRepoOf(pathname: string): string | null {
 }
 
 const writeOf = (
-  base: Omit<EgressWrite, 'refs' | 'mutations' | 'merge'>,
+  base: Omit<EgressWrite, 'refs' | 'mutations' | 'merge' | 'danger'>,
   need: BodyNeed | null = null,
 ): Classified => ({
   read: false,
-  write: { ...base, refs: [], mutations: [], merge: null },
+  write: { ...base, refs: [], mutations: [], merge: null, danger: null },
   need,
 })
 
@@ -71,19 +72,25 @@ export function classifyGitHub(host: string, method: string, requestPath: string
   if (host === 'github.com') {
     return gitClass(verb, url.pathname)
   }
-  const base = { host, method: verb, path: url.pathname, kind: 'api' as const, repo: apiRepoOf(url.pathname) }
-  if (host === 'api.github.com' && verb === 'POST' && url.pathname === '/graphql') {
-    return writeOf(base, 'graphql')
+  return READ_METHODS.has(verb) ? READ : apiClass(host, verb, url.pathname)
+}
+
+/** A write to GitHub's API: GraphQL, a merge, a destructive change, or an ordinary write. */
+function apiClass(host: string, verb: string, pathname: string): Classified {
+  const base = { host, method: verb, path: pathname, kind: 'api' as const, repo: apiRepoOf(pathname) }
+  const write = { ...base, refs: [], mutations: [], merge: null, danger: null }
+  if (host === 'api.github.com' && verb === 'POST' && pathname === '/graphql') {
+    return { read: false, write, need: 'graphql' }
   }
-  const merged = verb === 'PUT' ? REST_MERGE.exec(url.pathname) : null
+  const merged = verb === 'PUT' ? REST_MERGE.exec(pathname) : null
   if (host === 'api.github.com' && merged !== null) {
-    const number = Number(merged[1])
-    const classified = writeOf(base, 'merge')
-    return classified.read
-      ? READ
-      : { ...classified, write: { ...classified.write, merge: { number, node: null, method: null, auto: false } } }
+    const merge = { number: Number(merged[1]), node: null, method: null, auto: false }
+    return { read: false, write: { ...write, merge }, need: 'merge' }
   }
-  return READ_METHODS.has(verb) ? READ : writeOf(base)
+  const danger = restDanger(verb, pathname, base.repo)
+  return danger === null
+    ? { read: false, write, need: null }
+    : { read: false, write: { ...write, danger: danger.danger }, need: danger.body }
 }
 
 /** Whether an LFS batch body asks only to download. */
@@ -143,10 +150,15 @@ export function settleWithBody(write: EgressWrite, need: BodyNeed, body: Buffer 
   }
   if (need === 'graphql') {
     const read = readGraphql(body)
-    return read.reads ? null : { ...write, mutations: read.mutations, merge: read.merge }
+    return read.reads
+      ? null
+      : { ...write, mutations: read.mutations, merge: read.merge, danger: graphqlDanger(read.mutations) }
   }
   if (need === 'lfs') {
     return lfsDownloads(body) ? null : write
+  }
+  if (need === 'visibility' || need === 'release') {
+    return { ...write, danger: write.danger === null ? null : dangerWithBody(write.danger, need, body) }
   }
   if (need === 'merge') {
     return write.merge === null ? write : { ...write, merge: { ...write.merge, method: restMethod(body) } }
