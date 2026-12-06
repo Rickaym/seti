@@ -1,7 +1,8 @@
 import type { EgressWrite } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
+import { mutationFields, onlyQueries, readGraphql } from './egress-graphql.js'
 import { writeHeadline } from './egress-write-words.js'
-import { classifyGitHub, graphqlReads, onlyQueries, pushedRefs, settleWithBody } from './egress-writes.js'
+import { classifyGitHub, pushedRefs, settleWithBody } from './egress-writes.js'
 
 const OLD = 'a'.repeat(40)
 const NEW = 'b'.repeat(40)
@@ -51,6 +52,8 @@ describe('the GitHub request classifier', () => {
         kind: 'push',
         repo: 'acme/web',
         refs: [],
+        mutations: [],
+        merge: null,
       },
     })
     const head = receivePack(
@@ -105,22 +108,72 @@ describe('the GitHub request classifier', () => {
     })
   })
 
-  it('reads a GraphQL query as a read and a mutation, or anything it cannot read, as a write', () => {
+  it("reads gh's GraphQL queries as reads and its mutations by name, a merge with its pull request", () => {
     const view =
       'query PullRequestByNumber($owner: String!, $repo: String!, $pr_number: Int!) {\n' +
       '  repository(owner: $owner, name: $repo) { pullRequest(number: $pr_number) { id title body } }\n}'
     const merge =
       'mutation PullRequestMerge($input: MergePullRequestInput!) { mergePullRequest(input: $input) { clientMutationId } }'
-    expect(graphqlReads(json({ query: view, variables: { owner: 'acme', repo: 'web', pr_number: 1 } }))).toBe(true)
-    expect(graphqlReads(json({ query: '{ viewer { login } }' }))).toBe(true)
-    expect(graphqlReads(json({ query: merge, variables: {} }))).toBe(false)
-    expect(graphqlReads(json([{ query: view }, { query: merge }]))).toBe(false)
-    expect(graphqlReads(json({ extensions: { persistedQuery: { sha256Hash: 'abc' } } }))).toBe(false)
-    expect(graphqlReads(Buffer.from('{not json'))).toBe(false)
-    expect(graphqlReads(json([]))).toBe(false)
+    const auto =
+      'mutation PullRequestAutoMerge($input: EnablePullRequestAutoMergeInput!) {\n' +
+      '  enablePullRequestAutoMerge(input: $input) { clientMutationId }\n}'
+    const comment =
+      'mutation CommentCreate($input: AddCommentInput!) { addComment(input: $input) { commentEdge { node { url } } } }'
+    const create =
+      'mutation PullRequestCreate($input: CreatePullRequestInput!) { createPullRequest(input: $input) { pullRequest { id url } } }'
+    expect(readGraphql(json({ query: view, variables: { owner: 'acme', repo: 'web', pr_number: 1 } }))).toEqual({
+      reads: true,
+    })
+    expect(readGraphql(json({ query: '{ viewer { login } }' }))).toEqual({ reads: true })
+    expect(readGraphql(json({ query: comment, variables: { input: { subjectId: 'PR_x', body: 'hi' } } }))).toEqual({
+      reads: false,
+      mutations: ['addComment'],
+      merge: null,
+    })
+    expect(readGraphql(json({ query: create, variables: { input: {} } }))).toMatchObject({
+      mutations: ['createPullRequest'],
+    })
+    expect(
+      readGraphql(json({ query: merge, variables: { input: { pullRequestId: 'PR_kwDO1', mergeMethod: 'SQUASH' } } })),
+    ).toEqual({
+      reads: false,
+      mutations: ['mergePullRequest'],
+      merge: { number: null, node: 'PR_kwDO1', method: 'squash', auto: false },
+    })
+    expect(readGraphql(json({ query: auto, variables: { input: { pullRequestId: 'PR_kwDO2' } } }))).toMatchObject({
+      merge: { node: 'PR_kwDO2', method: null, auto: true },
+    })
+    const inline =
+      'mutation { a: mergePullRequest(input: {pullRequestId: "PR_kwDO3", mergeMethod: REBASE}) { clientMutationId } }'
+    expect(readGraphql(json({ query: inline }))).toMatchObject({ merge: { node: 'PR_kwDO3', method: 'rebase' } })
+    expect(readGraphql(json([{ query: view }, { query: merge }]))).toMatchObject({ reads: false })
+    expect(readGraphql(json({ extensions: { persistedQuery: { sha256Hash: 'abc' } } }))).toEqual({
+      reads: false,
+      mutations: [],
+      merge: null,
+    })
+    expect(readGraphql(Buffer.from('{not json'))).toMatchObject({ reads: false })
     const write = writeOf('api.github.com', 'POST', '/graphql')
-    expect(write).toMatchObject({ kind: 'api', repo: null })
+    expect(write).toMatchObject({ kind: 'api', repo: null, mutations: [] })
     expect(settleWithBody(write, 'graphql', null)).toEqual(write)
+    expect(settleWithBody(write, 'graphql', json({ query: view }))).toBeNull()
+  })
+
+  it('names the root fields of a mutation, past aliases, arguments and nested selections', () => {
+    expect(
+      mutationFields(
+        'mutation M($i: X!) { r: resolveReviewThread(input: $i) { thread { id } } addLabelsToLabelable(input: {}) { clientMutationId } }',
+      ),
+    ).toEqual(['resolveReviewThread', 'addLabelsToLabelable'])
+    expect(mutationFields('query { viewer { login } }')).toEqual([])
+  })
+
+  it('reads a REST merge with the method its body names', () => {
+    const write = writeOf('api.github.com', 'PUT', '/repos/acme/web/pulls/12/merge')
+    expect(write).toMatchObject({ repo: 'acme/web', merge: { number: 12, node: null, method: null, auto: false } })
+    expect(settleWithBody(write, 'merge', json({ merge_method: 'squash' }))?.merge?.method).toBe('squash')
+    expect(settleWithBody(write, 'merge', json({}))?.merge?.method).toBe('merge')
+    expect(writeOf('api.github.com', 'PUT', '/repos/acme/web/pulls/12')).toMatchObject({ merge: null })
   })
 
   it('finds a mutation past strings, comments and nesting, and refuses what does not close', () => {
@@ -159,5 +212,10 @@ describe('the words of a held write', () => {
       'Write to acme/web through the API',
     )
     expect(writeHeadline(writeOf('api.github.com', 'POST', '/graphql'))).toBe('Write to GitHub through GraphQL')
+    const graphql = writeOf('api.github.com', 'POST', '/graphql')
+    expect(writeHeadline({ ...graphql, mutations: ['resolveReviewThread'] })).toBe('Resolve review thread on GitHub')
+    expect(writeHeadline({ ...graphql, mutations: ['addComment', 'addReaction'] })).toBe(
+      'Add comment and 1 more on GitHub',
+    )
   })
 })

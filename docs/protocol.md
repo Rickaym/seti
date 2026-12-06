@@ -977,35 +977,41 @@ interrupted only for that.
   the proxy MUST answer that server's calls itself with 403 and a body naming the server, saying
   retrying will not help and the user signs in again on its card, instead of sending them without
   a token; the service log names the agent and the server, at the pace of EGR-16.
-- EGR-19: On GitHub's hosts the proxy MUST hold every request that writes and carries the
-  code-host token until the control plane decides it, and send nothing upstream before. A write is
-  any method but GET, HEAD and OPTIONS on github.com, api.github.com and uploads.github.com, except
-  a fetch (`git-upload-pack`), an LFS batch that only downloads and a GraphQL request whose every
-  operation is a query; a push's refs advertisement is a read, and the push itself carries the refs
-  it updates, which the proxy reads from the head of its body before the pack. What the proxy
-  cannot read is a write. A write goes through when an open shell call of the agent's own, which
-  Seti let run on any runtime, names it as the push check of PERM-15 reads it (the same kind, push
-  or API, and its repository, or any where that check could not place it; a GraphQL write, which
-  names none, on an API one), until that call ends or its turn does; when the user's Allow once on
-  that same write was given in the last 10 minutes, used by one write; on a `PushTo(<owner>)` rule
-  of the user's for its owner; or in Bypass for a repository of the user's own organisations.
-  Anything else is answered at once with 403 and a reason phrase saying Seti asked the user, and
-  raises one request of kind `egress` per write while it waits ("Push feat/x to acme/web", "Merge
-  acme/web#1"), whose note says a process the agent started sent it, with Allow and Deny, no rule,
-  no edit, never `quick` and the caution `write` (PERM-21). It follows PERM-7, PERM-8 and AWAY-2;
-  each answer reaches the agent as a `seti` update of kind `allowed` or `denied`. Each held write is
-  audited once as `task.egress_write_held` and each write an Allow once lets through as
-  `task.egress_write_allowed`, by `system`, with host, repository, kind, method, path and refs and
-  never a header or body. When the control plane does not answer in time the write is refused with 503. Other connections' hosts are not checked this way.
-  Why: the push check reads the agent's own calls only, and a script an allowed command starts
-  reached GitHub with the agent's token for any method.
-- EGR-20: An answer to a request on which the proxy set a header from a connection or an MCP
-  sign-in carries an `x-seti-proxy` header with one sentence naming the header and where it came
-  from, and saying it replaced any the agent sent; when the host answered 401 or 403 it also says
-  to tell the user instead of retrying. A 401 or 403 answer to a request whose URL or headers had
-  a connection's value swapped in names the connection and says the value is wrong, expired or
-  lacks access and only the user replaces it in Settings, Connections. The sentence never holds a
-  value, and the sandbox prompt tells the agent to read it.
+- EGR-19: On GitHub's hosts the proxy MUST apply one policy to every request that writes and
+  carries the code-host token, whichever process in the sandbox sends it. A write is any method
+  but GET, HEAD and OPTIONS on github.com, api.github.com and uploads.github.com, except a fetch
+  (`git-upload-pack`), an LFS batch that only downloads and a GraphQL request whose every
+  operation is a query; a push's refs advertisement is a read. The proxy reads the refs a push
+  updates from the head of its body, a REST merge's method from its body and a GraphQL request's
+  mutations and their variables. Inside the user's organisations (PERM-15's own owners) a write
+  goes through unasked, except a merge: `PUT /repos/<o>/<r>/pulls/<n>/merge`, the GraphQL
+  `mergePullRequest`, `enablePullRequestAutoMerge` and `enqueuePullRequest`, and a push that
+  updates the repository's default branch, read from GitHub and cached an hour, `main` or `master`
+  where it cannot be read. Outside them, every write PERM-15 asks about for a command asks here
+  too, and a write whose repository the request does not name (a GraphQL write other than a
+  merge, an API path outside `/repos/`) goes through, as PERM-15 does not read those. An ask is
+  let through by an open shell call of the agent's own that names the write as PERM-15 reads it
+  and that the user's own allow rule or answer let run (for a write outside, any such call, since
+  PERM-15 asked about it), by a `PushTo(<owner>)` rule for a write outside, or by Bypass inside the
+  user's organisations; a call's grant ends when the call or its turn ends. Anything else is held
+  open at the proxy, with a `102 Processing` line every 20 seconds so the client keeps waiting,
+  while one request of kind `egress` per write asks the user; the same write sent again waits on
+  that request. A merge reads as the command `gh pr merge <n> -R <o>/<r> --<method>` would under
+  PERM-19, with the PR's title, checks and reviews read again every half minute, and takes Yes
+  and No on a notification when PERM-19 makes it `quick`; any other held write reads as Seti's
+  headline ("Push main to acme/web", a mutation's name in words with its repository where known),
+  never answerable from a notification. The reason line says why it asks and which process sent
+  it: "From <agent>'s own `<command>`", or "From a process <agent>'s `<command>` started". It has
+  no rule and no edit, follows AWAY-2 and PERM-8 with a timeout of at most 15 minutes, and leaves
+  the AWAY-8 row when it times out. On Allow the held write goes on; on Deny the client gets 403
+  with the user's words; when nobody answers it gets 503, which it may retry. Each held write is
+  audited once as `task.egress_write_held` and each that Allow let on as `task.egress_write_allowed`,
+  by `system`, with host, repository, kind, why, method, path, refs and mutations, never a header
+  or body. When the control plane does not answer the write is refused with 503. Other
+  connections' hosts are not checked this way.
+  Why: the push check reads only the agent's own calls, a script an allowed command starts reached
+  GitHub with the agent's token for any method, and the owner wanted ordinary `gh` work to pass
+  and a merge, by any route, to ask.
 
 ### 7.4 Permission rules and requests
 
@@ -1048,9 +1054,9 @@ interrupted only for that.
 - PERM-10: Bypass is per agent, off by default, set only by the user for 2, 8 or 24 h, and not
   offered on a runtime without a classifier. In bypass
   the classifier does not apply and a call no rule decides runs without a request; `ask` rules,
-  deny rules, guards, review rules, the repeat guard and the sandbox still hold. Processes the
-  agent starts may write to repositories of the user's organisations unasked (EGR-19), which the
-  Bypass confirmation says. Turning it off or its expiry MUST take effect at once. Each change
+  deny rules, guards, review rules, the repeat guard and the sandbox still hold. Merges and
+  pushes to a default branch inside the user's organisations, from the agent or the processes it
+  starts, go through unasked (EGR-19), which the Bypass confirmation says. Turning it off or its expiry MUST take effect at once. Each change
   is audited and noted in the transcript.
 - PERM-12: An implementation MAY compute its own decision on each call beside the runtime's, in
   shadow. The shadow MUST NOT change, delay or fail any call, and keeps only counts per day: the
@@ -1107,7 +1113,7 @@ interrupted only for that.
   viewing, listing or checking a pull request, and GraphQL calls, are not read), and a push to a
   local path does not ask. An allow rule `PushTo(<owner>)`, which only the user adds, lets
   that code-host owner through for every one of these writes; it is never handed to a runtime.
-  The same writes from a process the command starts are held at the proxy (EGR-19).
+  The proxy asks the same about such writes from any process the agent starts (EGR-19).
 - PERM-16: A request whose shell command names GitHub pull requests lists each once in `prs`
   (`url`, `repo`, `number`, `title`, `ci`), and its card shows up to three, then "+N", between the
   reason and the full input: the repository's short name and number, the title on one line with

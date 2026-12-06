@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { decideCodexCall } from './codex-decide.js'
 import { updateCodexSettings } from './codex-status.js'
 import { sql, tasks } from './db.js'
-import { followCallGrants, takeGrant } from './egress-grants.js'
+import { coveringCall, followCallGrants } from './egress-grants.js'
 import { composeRules } from './permission-policy.js'
 import { answerPermission } from './permission-rules.js'
 import { pushCall } from './push-asks.js'
@@ -128,28 +128,41 @@ describe('a push outside the user organisations', () => {
 const granted = await agent('push-grants', 'claude')
 
 describe("the proxy grant of an agent's own command", () => {
-  const push = {
-    host: 'github.com',
-    method: 'POST',
-    path: '/my-org/tool.git/git-receive-pack',
-    kind: 'push' as const,
-    refs: [],
-  }
-
-  it("lets the push a Claude agent's own git push names through until its call ends", async () => {
-    const call = { tool: 'Bash', id: 'toolu_grant', input: { command: 'git push origin main' }, cwd: root }
+  it("covers the writes a Claude agent's own command names until its call ends, a merge only when ruled", async () => {
+    const call = {
+      tool: 'Bash',
+      id: 'toolu_grant',
+      input: { command: 'git push origin main && gh pr merge 3 -R my-org/tool --squash' },
+      cwd: root,
+    }
     expect(await pushCall(granted, call, new AbortController().signal)).toEqual({})
-    expect(takeGrant(granted.id, { ...push, repo: 'my-org/tool' })).toBe('call')
-    expect(takeGrant(granted.id, { ...push, repo: 'other/tool' })).toBeNull()
+    expect(coveringCall(granted.id, { kind: 'push', repo: 'my-org/tool' }, false)).toBe('toolu_grant')
+    expect(coveringCall(granted.id, { kind: 'merge', repo: 'my-org/tool' }, false)).toBe('toolu_grant')
+    expect(
+      coveringCall(granted.id, { kind: 'merge', repo: 'my-org/tool' }, true),
+      'no rule of the user allowed it',
+    ).toBeNull()
     followCallGrants(granted.id, [
       { v: 1, thread: '', type: 'tool.ended', callId: 'toolu_grant', status: 'ok', result: { text: '', images: 0 } },
     ])
-    expect(takeGrant(granted.id, { ...push, repo: 'my-org/tool' })).toBeNull()
+    expect(coveringCall(granted.id, { kind: 'push', repo: 'my-org/tool' }, false)).toBeNull()
+  })
+
+  it("marks the grant ruled when the user's own allow rule lets the command run", async () => {
+    await permissionRules.add(granted.id, 'allow', 'Bash(gh pr merge:*)')
+    const call = {
+      tool: 'Bash',
+      id: 'toolu_ruled',
+      input: { command: 'gh pr merge 3 -R my-org/tool --squash' },
+      cwd: root,
+    }
+    await pushCall(granted, call, new AbortController().signal)
+    expect(coveringCall(granted.id, { kind: 'merge', repo: 'my-org/tool' }, true)).toBe('toolu_ruled')
   })
 
   it('grants nothing for a command that names no write, such as a test run', async () => {
     const call = { tool: 'Bash', id: 'toolu_tests', input: { command: 'pnpm test' }, cwd: root }
     await pushCall(granted, call, new AbortController().signal)
-    expect(takeGrant(granted.id, { ...push, repo: 'my-org/tool' })).toBeNull()
+    expect(coveringCall(granted.id, { kind: 'push', repo: 'my-org/tool' }, false)).toBeNull()
   })
 })

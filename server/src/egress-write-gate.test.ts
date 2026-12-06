@@ -26,7 +26,7 @@ async function sent(req: http.IncomingMessage, plan: BodyPlan): Promise<Buffer> 
 
 const server = http.createServer((req, res) => {
   const host = req.headers['x-host'] as string
-  void gateWrite({ target: { host, port: 443 }, req, res, plan: { kind: 'stream' } }, check).then(async (plan) => {
+  void gateWrite({ target: { host, port: 443 }, req, res, plan: { kind: 'stream' } }, check, 30).then(async (plan) => {
     if (plan !== null) {
       res.end(await sent(req, plan))
     }
@@ -42,6 +42,8 @@ afterAll(() => {
   server.close()
 })
 
+let informed = 0
+
 async function send(host: string, method: string, path: string, body = '') {
   return new Promise<{ status: number; reason: string; body: string }>((resolve, reject) => {
     const req = http.request({ port, method, path, headers: { 'x-host': host } }, (res) => {
@@ -54,6 +56,9 @@ async function send(host: string, method: string, path: string, body = '') {
           body: Buffer.concat(chunks).toString(),
         })
       })
+    })
+    req.on('information', () => {
+      informed++
     })
     req.on('error', reject)
     req.end(body)
@@ -86,6 +91,19 @@ describe('the proxy gate on GitHub writes', () => {
     verdict = { allow: false, status: 403, reason: 'Seti asked the user about this write', body: 'held' }
     const held = await send('api.github.com', 'PUT', '/repos/acme/web/pulls/1/merge', '{}')
     expect(held).toEqual({ status: 403, reason: 'Seti asked the user about this write', body: 'held' })
+  })
+
+  it('keeps a held client waiting with progress lines, then lets the write on once Seti allows it', async () => {
+    informed = 0
+    check = async () =>
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve({ allow: true })
+        }, 200)
+      })
+    const merged = await send('api.github.com', 'PUT', '/repos/acme/web/pulls/1/merge', '{"merge_method":"squash"}')
+    expect(merged).toMatchObject({ status: 200, body: '{"merge_method":"squash"}' })
+    expect(informed).toBeGreaterThan(1)
   })
 
   it('refuses a write when Seti cannot say, and checks nothing when no credential goes on it', async () => {

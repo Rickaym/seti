@@ -1,7 +1,8 @@
 import { isGitHubOwner, type EgressWrite } from '@seti/shared'
+import { parsed, readGraphql } from './egress-graphql.js'
 
 /** What the proxy reads of a request's body before it can tell a GitHub read from a write. */
-export type BodyNeed = 'graphql' | 'lfs' | 'pack'
+export type BodyNeed = 'graphql' | 'lfs' | 'pack' | 'merge'
 
 /** A GitHub request as the proxy classifies it from its head: a read, or a write. */
 export type Classified = { read: true } | { read: false; write: EgressWrite; need: BodyNeed | null }
@@ -27,11 +28,16 @@ function apiRepoOf(pathname: string): string | null {
   return root === 'repos' && isGitHubOwner(owner) && /^[\w.-]+$/.test(repo) ? `${owner}/${repo}` : null
 }
 
-const writeOf = (base: Omit<EgressWrite, 'refs'>, need: BodyNeed | null = null): Classified => ({
+const writeOf = (
+  base: Omit<EgressWrite, 'refs' | 'mutations' | 'merge'>,
+  need: BodyNeed | null = null,
+): Classified => ({
   read: false,
-  write: { ...base, refs: [] },
+  write: { ...base, refs: [], mutations: [], merge: null },
   need,
 })
+
+const REST_MERGE = /^\/repos\/[^/]+\/[^/]+\/pulls\/(\d+)\/merge$/
 
 /** A push's refs advertisement is a read; the push itself, with the refs it updates, writes. */
 function gitClass(method: string, pathname: string): Classified {
@@ -69,80 +75,15 @@ export function classifyGitHub(host: string, method: string, requestPath: string
   if (host === 'api.github.com' && verb === 'POST' && url.pathname === '/graphql') {
     return writeOf(base, 'graphql')
   }
+  const merged = verb === 'PUT' ? REST_MERGE.exec(url.pathname) : null
+  if (host === 'api.github.com' && merged !== null) {
+    const number = Number(merged[1])
+    const classified = writeOf(base, 'merge')
+    return classified.read
+      ? READ
+      : { ...classified, write: { ...classified.write, merge: { number, node: null, method: null, auto: false } } }
+  }
   return READ_METHODS.has(verb) ? READ : writeOf(base)
-}
-
-/** Skips a GraphQL string at `at`, block or plain: the index after it, or -1 if it never ends. */
-function skipString(doc: string, at: number): number {
-  if (doc.startsWith('"""', at)) {
-    let end = doc.indexOf('"""', at + 3)
-    while (end !== -1 && doc[end - 1] === '\\') {
-      end = doc.indexOf('"""', end + 3)
-    }
-    return end === -1 ? -1 : end + 3
-  }
-  for (let i = at + 1; i < doc.length; i++) {
-    const c = doc[i]
-    if (c === '\\') {
-      i++
-    } else if (c === '"') {
-      return i + 1
-    } else if (c === '\n' || c === '\r') {
-      return -1
-    }
-  }
-  return -1
-}
-
-const OPENS = new Set(['{', '(', '['])
-const CLOSES = new Set(['}', ')', ']'])
-const WRITE_OPERATIONS = new Set(['mutation', 'subscription'])
-
-/** One token on: where the next one starts and the nesting there, or null to stop reading. */
-function step(doc: string, at: number, depth: number): { at: number; depth: number } | null {
-  const c = doc.charAt(at)
-  if (c === '#') {
-    const end = doc.indexOf('\n', at)
-    return { at: end === -1 ? doc.length : end, depth }
-  }
-  if (c === '"') {
-    const end = skipString(doc, at)
-    return end === -1 ? null : { at: end, depth }
-  }
-  if (/[A-Za-z_]/.test(c)) {
-    const name = /^[A-Za-z_]\w*/.exec(doc.slice(at))?.[0] ?? c
-    return depth === 0 && WRITE_OPERATIONS.has(name) ? null : { at: at + name.length, depth }
-  }
-  const change = OPENS.has(c) ? 1 : 0
-  const next = depth + change - (CLOSES.has(c) ? 1 : 0)
-  return next < 0 ? null : { at: at + 1, depth: next }
-}
-
-/** Whether a GraphQL document only queries: no operation at its top level is a mutation. */
-export function onlyQueries(doc: string): boolean {
-  let place: { at: number; depth: number } | null = { at: 0, depth: 0 }
-  while (place !== null && place.at < doc.length) {
-    place = step(doc, place.at, place.depth)
-  }
-  return place?.depth === 0
-}
-
-const parsed = (body: Buffer): unknown => {
-  try {
-    return JSON.parse(body.toString('utf8')) as unknown
-  } catch {
-    return null
-  }
-}
-
-const queryOf = (each: unknown): string | null =>
-  typeof each === 'object' && each !== null && 'query' in each && typeof each.query === 'string' ? each.query : null
-
-/** Whether a GraphQL request body holds only queries, one or a batch; anything else writes. */
-export function graphqlReads(body: Buffer): boolean {
-  const json = parsed(body)
-  const all = Array.isArray(json) ? json : [json]
-  return all.length > 0 && all.every((each) => queryOf(each) !== null && onlyQueries(queryOf(each) ?? ''))
 }
 
 /** Whether an LFS batch body asks only to download. */
@@ -186,16 +127,29 @@ export function pushedRefs(head: Buffer): string[] | null {
   return null
 }
 
+const MERGE_METHODS = new Set(['merge', 'squash', 'rebase'])
+
+/** A REST merge's method from its body, `merge` when it names none, as GitHub reads it. */
+function restMethod(body: Buffer): 'merge' | 'squash' | 'rebase' {
+  const json = parsed(body)
+  const method = typeof json === 'object' && json !== null && 'merge_method' in json ? json.merge_method : 'merge'
+  return typeof method === 'string' && MERGE_METHODS.has(method) ? (method as 'merge' | 'squash' | 'rebase') : 'merge'
+}
+
 /** The write once its body is read: a GraphQL query or LFS download is a read after all. */
 export function settleWithBody(write: EgressWrite, need: BodyNeed, body: Buffer | null): EgressWrite | null {
   if (body === null) {
     return write
   }
   if (need === 'graphql') {
-    return graphqlReads(body) ? null : write
+    const read = readGraphql(body)
+    return read.reads ? null : { ...write, mutations: read.mutations, merge: read.merge }
   }
   if (need === 'lfs') {
     return lfsDownloads(body) ? null : write
+  }
+  if (need === 'merge') {
+    return write.merge === null ? write : { ...write, merge: { ...write.merge, method: restMethod(body) } }
   }
   return { ...write, refs: (pushedRefs(body) ?? []).slice(0, 50) }
 }

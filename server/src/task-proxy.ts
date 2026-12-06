@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { LiveGrant, ModelReach, NodeAsk, ProxyGrant } from '@seti/shared'
+import { EGRESS_HOLD_MINUTES, type LiveGrant, type ModelReach, type NodeAsk, type ProxyGrant } from '@seti/shared'
 import { askInTime } from './ask-in-time.js'
 import { SETI_HOME } from './config.js'
 import {
@@ -152,7 +152,7 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
       reportRefused(host)
     },
     onSignInExpired: reportExpired,
-    writeCheck: async (write) => askInTime(taskId, 'egress.write', write),
+    writeCheck: async (write) => askInTime(taskId, 'egress.write', write, (EGRESS_HOLD_MINUTES + 1) * 60_000),
   })
   proxies.set(taskId, started)
   started.catch(() => proxies.delete(taskId))

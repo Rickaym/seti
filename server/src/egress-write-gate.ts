@@ -11,6 +11,25 @@ export type WriteCheck = (write: EgressWrite) => Promise<EgressWriteAnswer>
 /** How much of a receive-pack request the proxy reads for its refs before the pack streams on. */
 const PACK_HEAD = 64 * 1024
 
+/** How often the proxy tells a client it still works on a held write, so it keeps waiting. */
+const KEEP_ALIVE_MS = 20_000
+
+/** Asks Seti about the write while the client waits, telling it at intervals that work goes on. */
+async function waitFor(check: WriteCheck, write: EgressWrite, res: ServerResponse, every: number) {
+  const beat = setInterval(() => {
+    if (!res.headersSent && !res.destroyed) {
+      res.writeProcessing()
+    }
+  }, every)
+  try {
+    return await check(write)
+  } catch {
+    return UNCHECKED
+  } finally {
+    clearInterval(beat)
+  }
+}
+
 const UNCHECKED: EgressWriteAnswer = {
   allow: false,
   status: 503,
@@ -65,6 +84,7 @@ function refuse(res: ServerResponse, refusal: Extract<EgressWriteAnswer, { allow
 export async function gateWrite(
   { target, req, res, plan }: { target: Target; req: IncomingMessage; res: ServerResponse; plan: BodyPlan },
   check: WriteCheck | undefined,
+  keepAliveMs = KEEP_ALIVE_MS,
 ): Promise<BodyPlan | null> {
   if (check === undefined || !isGitHub(target.host)) {
     return plan
@@ -82,7 +102,7 @@ export async function gateWrite(
   if (write === null) {
     return read.plan
   }
-  const answer = await check(write).catch(() => UNCHECKED)
+  const answer = await waitFor(check, write, res, keepAliveMs)
   if (answer.allow) {
     return read.plan
   }

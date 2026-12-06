@@ -1,5 +1,5 @@
 import type { Task } from '@seti/shared'
-import { askRuleHolds } from './ask-rule-held.js'
+import { askRuleHolds, userRuleAllows } from './ask-rule-held.js'
 import { noteAllowedCall } from './call-allowed.js'
 import { grantCall } from './egress-grants.js'
 import { namedWrites, outsidePushes, outsideText, type OutsidePush } from './outward-push.js'
@@ -34,8 +34,9 @@ export async function pushCall(
   if (typeof command !== 'string' || command === '') {
     return {}
   }
-  if (call.id !== undefined) {
-    grantCall(task.id, call.id, await namedWrites(task, command, call.cwd))
+  const writes = await namedWrites(task, command, call.cwd)
+  if (call.id !== undefined && writes.length > 0) {
+    grantCall(task.id, call.id, { writes, ruled: await userRuleAllows(task, call.tool, call.input, call.id) })
   }
   const pushes = await outsidePushes(task, command, call.cwd)
   if (pushes.length === 0) {
@@ -53,6 +54,9 @@ export async function pushCall(
   }
   const answer = await askAboutPush(task.id, asked, [signal])
   if (answer.behavior !== 'deny') {
+    if (call.id !== undefined) {
+      grantCall(task.id, call.id, { writes, ruled: true })
+    }
     noteAllowedCall(task.id, call.id, call.input)
     return {}
   }
