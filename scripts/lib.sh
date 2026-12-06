@@ -167,7 +167,7 @@ UNIT_MARK='# Written by scripts/install.sh from deploy/; run it again to update.
 
 unit_ours() { [[ -f "${UNIT_DIR}/$1" ]] && grep -qxF "$UNIT_MARK" "${UNIT_DIR}/$1"; }
 
-# Writes a unit made from deploy/<name>, unless the file there is one the user wrote themselves.
+# Writes a unit from the template deploy/<name>, filling in this install's paths, unless the file there is one the user wrote themselves.
 render_unit() {
   local name=$1 dest="${UNIT_DIR}/$1" tmp path_line uv file
   if [[ -f $dest ]] && ! unit_ours "$name"; then
@@ -180,10 +180,9 @@ render_unit() {
   tmp="$(mktemp)"
   {
     printf '%s\n' "$UNIT_MARK"
-    sed -e "s#%h/seti-live#${SETI_ROOT}#g" \
+    sed -e "s#@SETI_ROOT@#${SETI_ROOT}#g" \
       -e "s#%h/\\.seti#${SETI_HOME_DIR}#g" \
       -e "s#%h/\\.local/bin/uv#${uv}#g" \
-      -e "s#^ExecStart=.*zsh.*#ExecStart=${SETI_ROOT}/scripts/start.sh#" \
       -e "/^EnvironmentFile=/a Environment=PATH=${path_line}" \
       -e "/^EnvironmentFile=/a Environment=SETI_HOME=${SETI_HOME_DIR}" \
       "${SETI_ROOT}/deploy/${name}"

@@ -4,7 +4,7 @@ After=network-online.target seti.service
 Wants=network-online.target
 
 [Service]
-WorkingDirectory=%h/seti-live
+WorkingDirectory=@SETI_ROOT@
 EnvironmentFile=-%h/.seti/ea.env
 LoadCredential=seti-api-token:%h/.seti/credentials/local-token-ea
 LoadCredential=deepgram-api-key:%h/.seti/credentials/deepgram-api-key

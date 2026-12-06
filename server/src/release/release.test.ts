@@ -207,6 +207,13 @@ describe("Seti's own version files", () => {
     expect(read('CHANGELOG.md')).toMatch(/^[\x20-\x7e\n]*$/)
   })
 
+  it('ship service units that name no maintainer layout', () => {
+    for (const unit of ['seti.service', 'seti-ea.service', 'seti-node.service', 'cloudflared.service']) {
+      expect(read(`deploy/${unit}`)).not.toMatch(/seti-live|zsh|\/home\//)
+    }
+    expect(read('deploy/seti.service')).toContain('ExecStart=@SETI_ROOT@/scripts/start.sh')
+  })
+
   it('name one repository in package.json and the installer', () => {
     const repository = (JSON.parse(read('package.json')) as { repository: { url: string } }).repository.url
     const installer = /SETI_REPO="\$\{SETI_REPO:-([^}]+)\}"/.exec(read('scripts/install.sh'))?.[1]

@@ -711,9 +711,9 @@ stop `seti.service`, unseal the webhook secrets, restore the files, then deploy 
 
 ```sh
 systemctl --user stop seti.service
-systemd-run --user --wait --pipe -p WorkingDirectory="$HOME/seti-live" \
+systemd-run --user --wait --pipe -p WorkingDirectory="$HOME/seti/current" \
   -p LoadCredential=secret-key:"$HOME/.seti/credentials/secret-key" \
   -p EnvironmentFile="$HOME/.seti/seti.env" \
-  /usr/bin/zsh -ic 'source ~/.nvm/nvm.sh && nvm use 24 >/dev/null && pnpm --filter @seti/server secrets unseal-channels'
+  "$(command -v pnpm)" --filter @seti/server secrets unseal-channels
 deploy/migrate-secrets.sh --rollback ~/.seti/pre-credentials-<time>
 ```

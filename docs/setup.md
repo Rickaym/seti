@@ -1177,7 +1177,7 @@ fast-forwards to the new commit, runs `pnpm install --frozen-lockfile` and `pnpm
 build or the health check fails, it rebuilds and restarts the previous commit and prints the
 `pg_restore` command for the dump. The UI is built beside `ui/dist` and swapped in whole once
 complete, so open pages keep working during the build. It works the same from a separate detached
-worktree, such as a live instance in `~/seti-live` next to a development clone in `~/seti`, and
+worktree, such as a live instance beside a development clone, and
 with units you wrote yourself, which it restarts but never rewrites.
 
 ## Uninstalling
