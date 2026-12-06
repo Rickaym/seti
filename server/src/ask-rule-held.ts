@@ -1,7 +1,7 @@
 import os from 'node:os'
 import { claudeToolCall } from '@seti/shared'
 import { tasks } from './db.js'
-import { decide } from './policy/evaluate.js'
+import { decideWithin } from './policy/decide-within.js'
 import { sourcedRules } from './policy/sources.js'
 import { policyCall } from './policy/tool-call.js'
 import type { SourcedRule } from './policy/types.js'
@@ -67,6 +67,6 @@ export async function askRuleHolds(
     home: os.homedir(),
     classifier: false,
   }
-  const decision = decide(policyCall(claudeToolCall(asked.toolUseID, tool, input)), ctx)
+  const decision = decideWithin(policyCall(claudeToolCall(asked.toolUseID, tool, input)), ctx)
   return decision.step === 'ask-rule' ? (reasonForRef(rules, decision.rule) ?? askRuleReason(tool)) : null
 }

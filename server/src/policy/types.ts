@@ -76,6 +76,7 @@ export type DecisionStep =
   | 'allow-rule'
   | 'read-only'
   | 'mode'
+  | 'unreadable'
 
 export interface Decision {
   verdict: Verdict

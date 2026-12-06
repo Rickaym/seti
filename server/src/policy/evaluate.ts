@@ -1,9 +1,10 @@
+import { TOO_LONG, tooLong } from './command-size.js'
 import { anyPlace, everyPlace, insideAny, resolvePath } from './paths.js'
 import { readOnly } from './read-only.js'
 import { matchesCall, prepare, type Prepared } from './rule-match.js'
 import { droppedInAuto } from './rule-parse.js'
 import { criticalRemoval, isProtected } from './safety.js'
-import { commandShape } from './shell-forms.js'
+import { commandShape, denyRead } from './shell-forms.js'
 import { shellAllow, shellMatch } from './shell-rules.js'
 import { splitShell } from './shell-split.js'
 import type {
@@ -54,6 +55,18 @@ function unsafe(call: PolicyCall, ctx: PolicyContext): 'critical' | 'protected' 
     return 'protected'
   }
   return writes.some((one) => anyPlace(one, call.resolved, isProtected)) ? 'linked' : null
+}
+
+/**
+ * Why Seti cannot read a shell line in full, or null when it can: scripts nested deeper than it
+ * reads, or a command past the cap on leading assignments and wrappers.
+ */
+function unreadable(command: string): string | null {
+  const split = splitShell(command)
+  if (split.deep) {
+    return 'Scripts nest too deep to read'
+  }
+  return split.all.some((part) => !denyRead(part).complete) ? 'Too many assignments or wrappers to read' : null
 }
 
 /** Modes that hand undecided calls to the classifier, which drop the broad allow rules first. */
@@ -174,13 +187,22 @@ function afterRules(call: PolicyCall, rules: readonly Prepared[], ctx: PolicyCon
 
 /**
  * Seti's decision on one tool call: guards, then deny, review and ask rules, then what no
- * rule may approve, then allow rules, then the mode. It never allows a call it cannot read.
+ * rule may approve, then allow rules, then the mode. It never allows a call it cannot read: a
+ * shell line over the size bound is asked without being read, and one it reads only in part is
+ * asked after deny and ask rules matched what it did read.
  */
 export function decide(call: PolicyCall, ctx: PolicyContext): Decision {
+  if (call.command !== undefined && tooLong(call.command)) {
+    return decision('ask', 'unreadable', TOO_LONG)
+  }
   const refused = ctx.guard?.(call) ?? null
   if (refused !== null) {
     return decision('deny', 'guard', refused)
   }
+  return byRules(call, ctx)
+}
+
+function byRules(call: PolicyCall, ctx: PolicyContext): Decision {
   const rules = prepare(ctx.rules)
   const deny = firstMatch(ofBehavior(rules, 'deny'), call, ctx)
   if (deny !== undefined) {
@@ -194,6 +216,10 @@ export function decide(call: PolicyCall, ctx: PolicyContext): Decision {
   const ask = firstMatch(ofBehavior(rules, 'ask'), call, ctx)
   if (ask !== undefined) {
     return decision('ask', 'ask-rule', 'An ask rule matches', ask)
+  }
+  const unread = call.command === undefined ? null : unreadable(call.command)
+  if (unread !== null) {
+    return decision('ask', 'unreadable', unread)
   }
   if (call.kind === 'question') {
     return decision('ask', 'question', 'Only the user answers a question')

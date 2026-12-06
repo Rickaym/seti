@@ -1,3 +1,5 @@
+import { spend } from './budget.js'
+
 const escape = (text: string) => text.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
 
 const squash = (text: string) => text.trim().replace(/\s+/g, ' ')
@@ -13,6 +15,7 @@ export function wildcard(glob: string, text: string, single = false): boolean {
   let star = -1
   let resume = 0
   while (t < text.length) {
+    spend()
     if (g < glob.length && (glob[g] === text[t] || (single && glob[g] === '?'))) {
       g += 1
       t += 1

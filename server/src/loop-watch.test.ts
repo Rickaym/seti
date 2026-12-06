@@ -11,9 +11,12 @@ describe('the loop watch', () => {
   it('names where the main thread is when a synchronous job blocks the event loop', () => {
     const script = [
       `const { startLoopWatch } = await import(${JSON.stringify(MODULE)})`,
-      "startLoopWatch({ blockedMs: 1000, repeatMs: 60_000, execArgv: ['--import', 'tsx'] })",
-      'await new Promise((resolve) => setTimeout(resolve, 1500))',
-      'function hoardRows() { const rows = []; const until = Date.now() + 4000; while (Date.now() < until) rows.push({ n: rows.length % 1000 }); return rows.length }',
+      'const shared = new Int32Array(new SharedArrayBuffer(12))',
+      "startLoopWatch({ blockedMs: 1000, repeatMs: 60_000, execArgv: ['--import', 'tsx'], shared })",
+      'const alive = setInterval(() => undefined, 60_000)',
+      'await Atomics.waitAsync(shared, 1, 0).value',
+      'clearInterval(alive)',
+      'function hoardRows() { let rows = []; while (Atomics.load(shared, 2) === 0) { rows.push({ n: rows.length }); if (rows.length > 100_000) rows = [] } return rows.length }',
       'hoardRows()',
       'process.exit(0)',
     ].join('\n')

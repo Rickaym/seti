@@ -15,8 +15,7 @@ import { outsidePushes, type OutsidePush } from './outward-push.js'
 import { guardCommand } from './permission-guard.js'
 import { answerByRules, askCodexUser, type UserAnswer } from './permission-requests.js'
 import { compareOutcomes } from './policy/compare.js'
-import { decide } from './policy/evaluate.js'
-import { namedPaths } from './policy/named-paths.js'
+import { decideWithin, namedPathsWithin } from './policy/decide-within.js'
 import { sourcedRules } from './policy/sources.js'
 import { policyCall } from './policy/tool-call.js'
 import type { Decision, PolicyCall, PolicyContext } from './policy/types.js'
@@ -66,7 +65,7 @@ async function contextOf(task: Task): Promise<PolicyContext> {
 /** The call as the evaluator reads it, with where the paths it names lead. */
 async function readCall(call: ToolCall, ctx: PolicyContext): Promise<PolicyCall> {
   const given = policyCall(call)
-  const resolved = await resolvePaths(namedPaths(given, ctx), [ctx.cwd, ...ctx.dirs, ctx.home])
+  const resolved = await resolvePaths(namedPathsWithin(given, ctx), [ctx.cwd, ...ctx.dirs, ctx.home])
   return resolved.size === 0 ? given : { ...given, resolved }
 }
 
@@ -95,8 +94,12 @@ const shellOf = (read: PolicyCall, call: ToolCall, task: Task) => ({
 })
 
 /** Seti's reason line naming the ask rule that holds the call, or null for any other decision. */
-const ruleReason = (decision: Decision, ctx: PolicyContext) =>
-  decision.step === 'ask-rule' ? (reasonForRef(ctx.rules, decision.rule) ?? decision.reason) : null
+function ruleReason(decision: Decision, ctx: PolicyContext): string | null {
+  if (decision.step === 'unreadable') {
+    return decision.reason
+  }
+  return decision.step === 'ask-rule' ? (reasonForRef(ctx.rules, decision.rule) ?? decision.reason) : null
+}
 
 /** The reason line of a call that goes to the user because nothing else answers it. */
 const userAnswers = (task: Task) => `${RUNTIME_NAMES[task.runtime]} agents ask before every command, edit and tool call`
@@ -222,7 +225,7 @@ export async function decideCodexCall(
   const ctx = await contextOf(task)
   const read = await readCall(call, ctx)
   const started = performance.now()
-  const decision = decide(read, ctx)
+  const decision = decideWithin(read, ctx)
   const slow = performance.now() - started > 50
   if (decision.verdict === 'deny') {
     await auditRefused(task, read, decision)
@@ -309,7 +312,7 @@ async function redecide(id: string, waits: WaitingCall): Promise<void> {
   }
   const ctx = await contextOf(task)
   const read = await readCall(waits.call, ctx)
-  const decision = decide(read, ctx)
+  const decision = decideWithin(read, ctx)
   if (decision.verdict !== 'allow' && decision.verdict !== 'deny') {
     return
   }

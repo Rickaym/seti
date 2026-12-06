@@ -4,7 +4,7 @@ import { workerData } from 'node:worker_threads'
 import { blockLine, type BlockedFrame } from './loop-watch.js'
 
 interface WatchData {
-  beat: Int32Array
+  shared: Int32Array
   blockedMs: number
   repeatMs: number
 }
@@ -45,7 +45,7 @@ let reportedAt = 0
 let checking = false
 
 async function check(): Promise<void> {
-  const stalledMs = Date.now() - Atomics.load(data.beat, 0) * 1000
+  const stalledMs = Date.now() - Atomics.load(data.shared, 0) * 1000
   if (stalledMs < data.blockedMs) {
     reportedAt = 0
     return
@@ -57,6 +57,7 @@ async function check(): Promise<void> {
   const frames = await mainFrames().catch(() => [])
   // The main thread relays a worker's stderr, and it is the one that is stuck.
   fs.writeSync(2, blockLine(Math.round(stalledMs / 1000), frames, process.memoryUsage.rss()))
+  Atomics.add(data.shared, 2, 1)
 }
 
 setInterval(() => {
@@ -68,3 +69,5 @@ setInterval(() => {
     checking = false
   })
 }, CHECK_MS)
+Atomics.store(data.shared, 1, 1)
+Atomics.notify(data.shared, 1)

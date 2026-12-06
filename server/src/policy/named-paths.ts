@@ -1,3 +1,4 @@
+import { tooLong } from './command-size.js'
 import { resolvePath } from './paths.js'
 import { commandShape } from './shell-forms.js'
 import { splitShell } from './shell-split.js'
@@ -29,7 +30,8 @@ function shellWords(command: string): string[] {
  * reads no disk itself.
  */
 export function namedPaths(call: PolicyCall, ctx: Pick<PolicyContext, 'cwd' | 'home'>): string[] {
-  const given = [...call.reads, ...call.writes, ...(call.command === undefined ? [] : shellWords(call.command))]
+  const shell = call.command === undefined || tooLong(call.command) ? [] : shellWords(call.command)
+  const given = [...call.reads, ...call.writes, ...shell]
   const absolute = given
     .filter((word) => word !== '' && !UNSURE.test(word))
     .map((word) => resolvePath(word, ctx.cwd, ctx.home))

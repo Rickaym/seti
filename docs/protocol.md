@@ -1310,6 +1310,21 @@ interrupted only for that.
   messages word pending sends to those chats again at once.
   Why: the owner reads a WhatsApp send by whom it reaches, and a name anyone can set needs its
   number beside it.
+- PERM-30: Reading a shell call MUST take time and memory linear in its length, whatever its
+  shape. In Seti's own decision (PERM-2, and its shadow, PERM-12), a command over 64 KB or 10,000
+  words is not parsed at all: it is asked with the reason line "Command too long to read" in every
+  mode, before guards and rules, and no rule allows it. Its plain words, PR links and paths are not
+  read, and the push check treats it as one that may write. Deny and ask rules match a command as
+  written, past each of its next 31 leading assignments and wrappers, and past the last one, and
+  match at most 32 places where an exec wrapper (`sudo`, `env`, `xargs`, ...) may start the
+  program it runs. A command with more of either, or with substitutions, subshells, `sh -c`
+  scripts or `eval`s nested more than 5 deep, is read only that far: a deny or ask rule that
+  matches what was read still decides, and otherwise the call is asked with a reason line saying
+  why ("Too many assignments or wrappers to read", "Scripts nest too deep to read"), never
+  allowed. A decision that runs past 1 s is stopped and the call asked; the server logs one
+  `heap:` line with the call's tool and size, never its text.
+  Why: one command shaped to blow up the reader stalled the server's event loop until its heap
+  ran out, and padding must never carry a command past a deny rule.
 
 ### 7.5 Guards
 
