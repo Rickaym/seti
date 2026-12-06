@@ -266,6 +266,12 @@ export async function proofRun(scratch: string, binary: string, split: boolean) 
       await codexSettings.set({ ...CODEX_SETTINGS_DEFAULTS, enabled: true, evaluator_decides: false })
       return { asked, ruled, started: fs.readFileSync(marker, 'utf8') }
     },
+    /** A turn of the steps given, answered as the user would; later turns wait for wakes. */
+    turn: async (task: Task, ...turns: Step[][]) => {
+      model.play(turns)
+      await runTurn(task.id, 'go')
+      await untilIdle(task, model)
+    },
     /** A turn that reads the user's skill from its read-only copy in the sandbox's home. */
     skillTurn: async (task: Task) => {
       await runTurn(task.id, 'use the proof skill')

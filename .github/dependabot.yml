@@ -4,44 +4,85 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
     ignore:
       - dependency-name: '@types/node'
         versions: ['>=25']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+      major:
+        update-types: [major]
+      security:
+        applies-to: security-updates
+        update-types: [minor, patch]
     commit-message:
-      prefix: chore
-      include: scope
+      prefix: chore(deps)
 
   - package-ecosystem: uv
     directory: /ea
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+      major:
+        update-types: [major]
+      security:
+        applies-to: security-updates
+        update-types: [minor, patch]
     commit-message:
-      prefix: chore
-      include: scope
+      prefix: chore(deps)
 
   - package-ecosystem: gradle
     directory: /android
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+      major:
+        update-types: [major]
+      security:
+        applies-to: security-updates
+        update-types: [minor, patch]
     commit-message:
-      prefix: chore
-      include: scope
+      prefix: chore(deps)
 
   - package-ecosystem: github-actions
     directories: [/, /.github/actions/setup]
     schedule:
       interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+      major:
+        update-types: [major]
+      security:
+        applies-to: security-updates
+        update-types: [minor, patch]
     commit-message:
-      prefix: ci
+      prefix: chore(deps)
