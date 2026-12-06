@@ -54,7 +54,16 @@ export function seedReleaseRepo(): string {
   run(dir, 'git', 'init', '-q', '--initial-branch=main')
   run(dir, 'git', ...IDENTITY, 'add', '.')
   run(dir, 'git', ...IDENTITY, 'commit', '-q', '-m', 'chore: seed', '--date=2026-12-01T10:00:00Z')
-  run(dir, 'git', ...IDENTITY, 'commit', '-q', '--allow-empty', '-m', 'feat: grid (#2)')
+  run(
+    dir,
+    'git',
+    ...IDENTITY,
+    'commit',
+    '-q',
+    '--allow-empty',
+    '-m',
+    'feat: grid (#2)\n\nCo-authored-by: A <a@example.invalid>',
+  )
   fs.mkdirSync(path.join(dir, 'ui', 'dist'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'ui', 'dist', 'index.html'), '<!doctype html>\n')
   return dir

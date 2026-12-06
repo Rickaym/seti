@@ -83,6 +83,20 @@ function repository(root: string): string {
   return url.replace(/\.git$/, '')
 }
 
+const TRAILER = /^[A-Za-z-]+-by: /
+
+/** A commit body without its sign-off and co-author lines or any email address in it. */
+function withoutPeople(body: string): string {
+  const kept = body.split('\n').filter((line) => !TRAILER.test(line.trim()))
+  const isEmail = (word: string) => word.includes('@') && word.indexOf('.', word.indexOf('@')) > 0
+  return kept
+    .join('\n')
+    .split(/(\s+)/)
+    .filter((word) => !isEmail(word))
+    .join('')
+    .trim()
+}
+
 async function writeMetadata(root: string, dir: string, commit: string, date: string): Promise<void> {
   const info = releaseInfo.parse({
     version: productVersion(root),
@@ -92,7 +106,10 @@ async function writeMetadata(root: string, dir: string, commit: string, date: st
     schema: Math.max(...MIGRATIONS.map((migration) => migration.version)),
     repository: repository(root),
   })
-  const history = releaseHistory.parse({ entries: await readCommits(root, commit, CHANGELOG_LIMIT_MAX + 1) })
+  const commits = await readCommits(root, commit, CHANGELOG_LIMIT_MAX + 1)
+  const history = releaseHistory.parse({
+    entries: commits.map((entry) => ({ ...entry, body: withoutPeople(entry.body) })),
+  })
   fs.writeFileSync(path.join(dir, RELEASE_FILE), `${JSON.stringify(info, null, 2)}\n`)
   fs.writeFileSync(path.join(dir, HISTORY_FILE), `${JSON.stringify(history)}\n`)
 }

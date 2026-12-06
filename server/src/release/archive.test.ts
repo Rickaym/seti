@@ -52,6 +52,7 @@ describe('the release archive', () => {
     })
     const log = await readChangelog(root, 10)
     expect(log.version).toMatchObject({ commit: head, release: '0.3.0' })
+    expect(log.entries.map((entry) => entry.body).join('')).not.toContain('@')
     expect(log.entries.map((entry) => [entry.type, entry.description, entry.pr])).toEqual([
       ['feat', 'grid', 2],
       ['chore', 'seed', null],
