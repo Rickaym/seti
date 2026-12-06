@@ -90,7 +90,12 @@ jobs:
           title="chore(release): ${version}"
           pr="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
           if [[ -z $pr ]]; then
-            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md" --label hold
+            if ! gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md" --label hold; then
+              open="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${BRANCH}?expand=1"
+              echo "::warning::GitHub Actions may not open PRs here; open the release PR at ${open}"
+              printf 'Open the release PR for %s: %s\n' "$version" "$open" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
           else
             gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/body.md" --add-label hold
           fi
