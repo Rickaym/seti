@@ -2,14 +2,16 @@
 useDefault = true
 
 [allowlist]
-description = "Secret-shaped test inputs for Seti's own redaction, and demo ids"
+description = "Secret-shaped test inputs for Seti's own redaction, demo ids, and a public upstream client key"
 paths = [
   '''(^|/)ea/tests/test_redact\.py$''',
   '''(^|/)server/src/scrub\.test\.ts$''',
   '''(^|/)server/src/file-handoff\.test\.ts$''',
   '''(^|/)server/src/mods/ops/net\.test\.ts$''',
   '''(^|/)server/src/knowledge\.test\.ts$''',
+  '''(^|/)server/src/mods/logic/dispatch\.test\.ts$''',
 ]
 regexes = [
   '''[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}''',
+  '''AIzaSyAd15pYlMci_xIp9ko6wkEsDzAAA0Dn0RU''',
 ]
