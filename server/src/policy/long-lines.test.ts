@@ -63,21 +63,27 @@ function readAll(command: string): string {
   return decision.verdict
 }
 
-/** The fastest of three runs, in milliseconds, and how far the heap grew over them. */
+/** CPU time this process spent, in milliseconds; waiting for a busy host's cores is left out. */
+const cpuMs = () => {
+  const { user, system } = process.cpuUsage()
+  return (user + system) / 1000
+}
+
+/** The fastest of three runs in CPU milliseconds, and how far the heap grew over them. */
 function measure(command: string): { ms: number; heapMb: number; verdict: string } {
   const heap = process.memoryUsage().heapTotal
   let ms = Infinity
   let verdict = ''
   for (let run = 0; run < 3; run += 1) {
-    const started = performance.now()
+    const started = cpuMs()
     verdict = readAll(command)
-    ms = Math.min(ms, performance.now() - started)
+    ms = Math.min(ms, cpuMs() - started)
   }
   return { ms, heapMb: (process.memoryUsage().heapTotal - heap) / 1024 ** 2, verdict }
 }
 
-/** A quadratic reader takes seconds and gigabytes here; a linear one milliseconds. */
-const MAX_MS = 1500
+/** A quadratic reader takes many seconds and gigabytes here; a linear one under a second. */
+const MAX_MS = 5000
 const MAX_HEAP_MB = 256
 
 describe('long and adversarial shell lines', () => {

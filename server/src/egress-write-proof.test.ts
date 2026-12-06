@@ -7,13 +7,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { sweepCodex } from './codex-install.js'
 import { CODEX_ROOT } from './config.js'
-import { sql, tasks } from './db.js'
+import { sql } from './db.js'
 import { answerPermission } from './permission-rules.js'
 import type { Step } from './runtimes/conformance/script.js'
 import { githubTokens } from './secrets.js'
 import { endSession } from './session-control.js'
+import { isRunning } from './session-mirror.js'
 import { codexSettings } from './store/codex-settings.js'
-import { taskInputs } from './store/inputs.js'
 import { permissionRequests } from './store/permissions.js'
 import { routeEgressForTests } from './task-proxy.js'
 import { proofRuns } from './test-codex-proof-suite.js'
@@ -21,6 +21,9 @@ import { proofRun, type ProofRun } from './test-codex-proof.js'
 import { modelUpstream } from './test-codex-upstream.js'
 import { clearConnections, keyConnection } from './test-connections.js'
 import { bareRepository, startGitUpstream } from './test-git-upstream.js'
+
+/** The requests for the three GitHub writes, in the order they sort. */
+const HELD = ['Comment on scratch/web#1', 'Merge scratch/web#1', 'Push feat/x to scratch/web']
 
 const SCRIPT = [
   'set +e',
@@ -104,21 +107,19 @@ describe.skipIf(!proofRuns())('a script an allowed command starts, in a real san
     for (const request of await permissionRequests.pending(task.id)) {
       await answerPermission(task, request.id, { decision: 'allow' })
     }
-    expect((await egressAsks(task)).map((row) => row.text).toSorted((a, b) => a.localeCompare(b, 'en'))).toEqual([
-      'Comment on scratch/web#1',
-      'Merge scratch/web#1',
-      'Push feat/x to scratch/web',
-    ])
+    expect((await egressAsks(task)).map((row) => row.text).toSorted((a, b) => a.localeCompare(b, 'en'))).toEqual(HELD)
     expect(seen(), 'no write reached GitHub; Slack connections are not checked').toEqual([
       'github.com GET /scratch/web.git/info/refs?service=git-receive-pack auth=Basic',
       'slack.com POST /api/chat.postMessage auth=Bearer',
     ])
     expect(pushed()).toBe('')
-    await vi.waitFor(async () => {
-      expect(await taskInputs.pending(task.id, 10), 'the Allows woke the agent, which read them').toEqual([])
-      expect((await tasks.get(task.id))?.status).not.toBe('running')
-    }, 20_000)
 
+    await vi.waitFor(() => {
+      for (const headline of HELD) {
+        expect(run.model.told()).toContain(`The user allowed: ${headline}`)
+      }
+      expect(isRunning(task.id), 'the turns the Allows woke have ended').toBe(false)
+    }, 20_000)
     upstream.seen.length = 0
     await run.turn(task, tests, woken, woken)
     expect(seen()).toEqual([
