@@ -16,7 +16,7 @@ async function denyWaiting(on: AwayOn, request: PermissionRequest): Promise<void
   const key = `permission:${(await permissionRequests.hashOf(request.id)) ?? request.id}`
   const ask = { outcome: 'denied', key, what: whatOf(request) } as const
   if (waitsFor(request.id)) {
-    const text = awayText(on.message)
+    const text = awayText(on.message, 0, on.mode)
     const settled = await answerByRules(request.id, { allow: false, message: text, dropped: false }, () => undefined)
     if (settled !== undefined) {
       await answerAway(request.task_id, on, ask)
@@ -24,7 +24,7 @@ async function denyWaiting(on: AwayOn, request: PermissionRequest): Promise<void
     return
   }
   if (isLateRequest(request.id)) {
-    const settled = await permissionRequests.settle(request.id, 'denied', awayText(on.message))
+    const settled = await permissionRequests.settle(request.id, 'denied', awayText(on.message, 0, on.mode))
     if (settled !== undefined) {
       await answerAway(request.task_id, on, ask)
       await deliverLateDecision(settled)
@@ -34,7 +34,7 @@ async function denyWaiting(on: AwayOn, request: PermissionRequest): Promise<void
 
 /** Answers the agents' questions that wait: their own get the away words, the rest are shelved. */
 async function answerQuestions(on: AwayOn): Promise<void> {
-  const settled = await answerForAway(await questions.openList(), awayText(on.message))
+  const settled = await answerForAway(await questions.openList(), awayText(on.message, 0, on.mode))
   for (const question of settled) {
     const shelved = question.kind === 'secret' || question.server !== null
     const what = question.kind === 'secret' ? `The secret ${question.header}` : question.header
