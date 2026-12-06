@@ -268,7 +268,7 @@ setup() {
   . "${here}/lib.sh"
   # shellcheck source=scripts/install-steps.sh
   . "${here}/install-steps.sh"
-  if release_install && [[ -n $VERSION && $VERSION != "$(release_field version)" ]]; then
+  if release_install "$SETI_ROOT" && [[ -n $VERSION && $VERSION != "$(release_field version)" ]]; then
     die "This is Seti $(release_field version)." "Move to ${VERSION} with: seti upgrade --version ${VERSION}"
   fi
   detect_platform

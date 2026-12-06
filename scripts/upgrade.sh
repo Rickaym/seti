@@ -192,7 +192,7 @@ backup() {
 }
 
 main() {
-  if release_install; then
+  if release_install "$SETI_ROOT"; then
     # shellcheck source=scripts/release.sh
     . "${SETI_ROOT}/scripts/release.sh"
     release_main

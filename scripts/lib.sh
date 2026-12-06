@@ -30,8 +30,8 @@ die() {
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
-# True when Seti runs from an unpacked release archive rather than a git checkout.
-release_install() { [[ -f "${1:-$SETI_ROOT}/release.json" ]]; }
+# True when the tree is an unpacked release archive rather than a git checkout.
+release_install() { [[ -f "$1/release.json" ]]; }
 
 # A field of the release.json in the given tree (default this one), such as version or schema.
 release_field() {

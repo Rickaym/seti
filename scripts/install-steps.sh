@@ -238,8 +238,8 @@ postgres_local() {
     $SUDO systemctl enable --now postgresql 2>/dev/null || $SUDO service postgresql start
   fi
   local role
-  role="$(cd / && psql -h "$socket" -d postgres -XAtc \
-    'SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname = current_user' 2>/dev/null || true)"
+  role="$(cd / && { psql -h "$socket" -d postgres -XAtc \
+    'SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname = current_user' 2>/dev/null || true; })"
   case $role in
     t) ok "PostgreSQL role ${user} may create Seti's database" ;;
     f)
@@ -316,7 +316,7 @@ redis_cache() {
 build() {
   local log="${SETI_HOME_DIR}/install.log"
   (umask 077 && mkdir -p "$SETI_HOME_DIR")
-  if release_install; then
+  if release_install "$SETI_ROOT"; then
     step 'Dependencies'
     note "the release's production dependencies, as its lockfile pins them; output in ${log}"
     if ! release_dependencies "$SETI_ROOT" >"$log" 2>&1; then
