@@ -12,6 +12,8 @@ export interface LoopWatchOptions {
   repeatMs?: number
   /** Flags the worker starts with; tests pass a loader, the server's own flags serve otherwise. */
   execArgv?: string[]
+  /** Slot 0 holds the last beat in seconds, slot 1 turns 1 once the watch runs, slot 2 counts lines. */
+  shared?: Int32Array
 }
 
 export interface BlockedFrame {
@@ -47,15 +49,15 @@ export function blockLine(seconds: number, frames: readonly BlockedFrame[], rssB
  * stop.
  */
 export function startLoopWatch(options: LoopWatchOptions = {}): () => void {
-  const beat = new Int32Array(new SharedArrayBuffer(4))
+  const shared = options.shared ?? new Int32Array(new SharedArrayBuffer(12))
   const mark = () => {
-    Atomics.store(beat, 0, Math.floor(Date.now() / 1000))
+    Atomics.store(shared, 0, Math.floor(Date.now() / 1000))
   }
   mark()
   const timer = setInterval(mark, BEAT_MS)
   timer.unref()
   const worker = new Worker(new URL('./loop-watch-worker.ts', import.meta.url), {
-    workerData: { beat, blockedMs: options.blockedMs ?? BLOCKED_MS, repeatMs: options.repeatMs ?? REPEAT_MS },
+    workerData: { shared, blockedMs: options.blockedMs ?? BLOCKED_MS, repeatMs: options.repeatMs ?? REPEAT_MS },
     ...(options.execArgv === undefined ? {} : { execArgv: options.execArgv }),
     stdout: false,
     stderr: false,

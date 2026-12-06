@@ -1,4 +1,5 @@
 import { messagingService } from './mcp-identity.js'
+import { TOO_LONG, tooLong } from './policy/command-size.js'
 import { slackClientSummary } from './policy/plain-slack-client.js'
 import { redactSecrets } from './scrub.js'
 import { slackSendSummary } from './slack/destination.js'
@@ -56,9 +57,12 @@ export function describe(ask: { tool: string; input: Record<string, unknown>; de
 
 /**
  * Why Claude Code asked, in its own words, never the agent's: its description of the call, which
- * Claude Code also hands on, is left out.
+ * Claude Code also hands on, is left out. A command too long for Seti to read says so instead.
  */
 export function reasonOf(options: AskOptions, input: Record<string, unknown>): string | null {
+  if (typeof input.command === 'string' && tooLong(input.command)) {
+    return TOO_LONG
+  }
   const given = options.decisionReason?.trim() ?? ''
   const reason = given === '' || given === input.description ? null : given
   const blocked = options.blockedPath === undefined ? '' : `Path: ${options.blockedPath}`

@@ -6,6 +6,7 @@ import { agentGitSeen } from './git.js'
 import type { OpenPr } from './github.js'
 import { agentGitView } from './outward-folder.js'
 import { pushTarget } from './outward-push.js'
+import { tooLong } from './policy/command-size.js'
 import { outwardCalls } from './policy/outward.js'
 import { plainCommand, type PlainContext, type PlainWrite } from './policy/plain-command.js'
 import { partialCommand } from './policy/plain-partial.js'
@@ -201,9 +202,10 @@ export async function plainWords(taskId: string, source: PrSource | undefined): 
   return worded?.plain ?? null
 }
 
-/** Whether the line writes to a code host, as the push check reads it. */
+/** Whether the line writes to a code host, as the push check reads it; one too long to read may. */
 export const writesUnsaid = (source: PrSource | undefined): boolean =>
-  source !== undefined && outwardCalls(source.command, source.cwd ?? null, os.homedir()).length > 0
+  source !== undefined &&
+  (tooLong(source.command) || outwardCalls(source.command, source.cwd ?? null, os.homedir()).length > 0)
 
 /**
  * Reads a shown request's plain words again once its PRs' titles and checks had time to arrive,

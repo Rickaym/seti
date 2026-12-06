@@ -24,7 +24,7 @@ const PARAMS: Record<string, readonly string[]> = {
   Agent: ['model', 'isolation', 'subagent_type', 'run_in_background', 'name', 'mode', 'team_name'],
 }
 
-const ALIASES: Record<string, string> = { Task: 'Agent' }
+const ALIASES = new Map([['Task', 'Agent']])
 
 /** Tools whose path rules Claude Code accepts but never matches; `Edit` or `Read` say it. */
 const PATHLESS = new Set(['Write', 'MultiEdit', 'NotebookEdit', 'Glob', 'Grep'])
@@ -101,7 +101,7 @@ export function parseRule(text: string): RuleTarget {
   if (hasGlob(raw)) {
     return spec === undefined ? { type: 'tool-glob', glob: raw } : { type: 'never' }
   }
-  const name = ALIASES[raw] ?? raw
+  const name = ALIASES.get(raw) ?? raw
   if (spec === undefined || spec === '*') {
     return { type: 'tool', name }
   }

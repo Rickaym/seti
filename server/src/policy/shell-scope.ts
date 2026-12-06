@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { expand, expandPartly } from './shell-expand.js'
-import { denyForms, rawWords } from './shell-forms.js'
-import { shellSteps, type ShellStep } from './shell-split.js'
+import { denyWords, rawWords } from './shell-forms.js'
+import { evalScript, NESTING, shellSteps, type ShellStep } from './shell-split.js'
 
 /**
  * One command of a line, its words expanded where Seti can, and the folder it runs in. Commands
@@ -9,12 +9,15 @@ import { shellSteps, type ShellStep } from './shell-split.js'
  */
 export type Visit = (forms: readonly string[][], dir: string | null, chain: number) => void
 
-const NESTING = 3
 const SEPARATORS = new Set(['', ';', '\n', '&', ';;'])
 const PIPES = new Set(['|', '|&'])
 const ASSIGNED = /^([A-Za-z_]\w*)(\+?=|\[)/
 const SETTERS = new Set(['let', 'declare', 'typeset', 'local'])
 const DIR = 'dir'
+/** A longer folder is past what `cd` reaches on Linux, so it is unknown. */
+const PATH_MAX = 4096
+/** Past this many variables none is known: a real line sets few, and copies stay small. */
+const MAX_VARS = 64
 
 const unquote = (word: string) => word.replace(/\\(.)/g, '$1').replace(/["']/g, '')
 
@@ -49,10 +52,10 @@ function trustedNames(line: string): (name: string) => boolean {
       plain.add(name)
     }
   }
+  const defaulted = new Set([...line.matchAll(/\$\{([A-Za-z_]\w*):?=/g)].map((found) => found[1]))
   return (name) => {
     const count = uses.get(name) ?? 0
-    const defaulted = line.includes(`\${${name}:=`) || line.includes(`\${${name}=`)
-    return !defaulted && (count === 0 || (count === 1 && plain.has(name)))
+    return !defaulted.has(name) && (count === 0 || (count === 1 && plain.has(name)))
   }
 }
 
@@ -81,10 +84,11 @@ class Scope {
     if (named === null || named === '' || named === '-') {
       return null
     }
-    if (path.isAbsolute(named)) {
-      return path.resolve(named)
+    if (!path.isAbsolute(named) && this.dir === null) {
+      return null
     }
-    return this.dir === null ? null : path.resolve(this.dir, named)
+    const to = path.isAbsolute(named) ? named : `${this.dir ?? ''}/${named}`
+    return to.length > PATH_MAX ? null : path.resolve(to)
   }
 
   /** What a `cd`, `pushd` or `popd` does, as the keys it changes. */
@@ -117,6 +121,9 @@ class Scope {
       const value = plain && trusted(name) ? expand(words[from + at]?.slice(name.length + 1) ?? '', this.vars) : null
       this.vars.set(name, value)
     })
+    if (this.vars.size > MAX_VARS) {
+      this.vars.clear()
+    }
     return names.map((name) => `$${name}`)
   }
 
@@ -160,8 +167,14 @@ interface Walk {
   chain: () => number
 }
 
+/** A command's forms as deny rules read them, and the script its `eval` runs, if it is one. */
+interface Command {
+  forms: readonly string[][]
+  evaluated: string | null
+}
+
 /** Changes a command makes to the shell it runs in, as the keys it changes. */
-function effects(forms: readonly string[][], scope: Scope, walk: Walk, depth: number): string[] {
+function effects({ forms, evaluated }: Command, scope: Scope, walk: Walk, depth: number): string[] {
   const assigned = scope.assign(forms[0] ?? [], walk.trusted)
   const words = forms[forms.length - 1] ?? []
   const program = unquote(words[0] ?? '')
@@ -169,7 +182,7 @@ function effects(forms: readonly string[][], scope: Scope, walk: Walk, depth: nu
     return [...assigned, ...scope.sourced()]
   }
   if (program === 'eval' && depth < NESTING) {
-    walkSteps(words.slice(1).join(' '), scope, walk, depth + 1)
+    walkSteps(evaluated ?? words.slice(1).join(' '), scope, walk, depth + 1)
     return assigned
   }
   return [...assigned, ...scope.move(words)]
@@ -181,19 +194,24 @@ function walkSteps(line: string, scope: Scope, walk: Walk, depth: number): void 
     if (chain === 0 || step.before !== '&&' || step.guarded) {
       chain = walk.chain()
     }
+    const read = denyWords(step.text)
+    const forms = read.starts.map((at) => read.words.slice(at))
+    const evaluated = unquote(forms[forms.length - 1]?.[0] ?? '') === 'eval' ? evalScript(step.text) : null
     if (depth < NESTING) {
-      step.nested.forEach((script) => {
-        walkSteps(script, scope.copy(), walk, depth + 1)
-      })
+      step.nested
+        .filter((script) => script !== evaluated)
+        .forEach((script) => {
+          walkSteps(script, scope.copy(), walk, depth + 1)
+        })
     }
-    const forms = denyForms(step.text).map((form) => rawWords(form))
+    const expanded = read.words.map((word) => expandPartly(word, scope.vars))
     walk.visit(
-      forms.map((words) => words.map((word) => expandPartly(word, scope.vars))),
+      read.starts.map((at) => expanded.slice(at)),
       scope.dir,
       chain,
     )
     const own = !PIPES.has(step.before) && !PIPES.has(step.after) && step.after !== '&'
-    scope.settle(step, own ? effects(forms, scope, walk, depth) : [])
+    scope.settle(step, own ? effects({ forms, evaluated }, scope, walk, depth) : [])
   }
 }
 

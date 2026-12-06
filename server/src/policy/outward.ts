@@ -2,7 +2,7 @@ import path from 'node:path'
 import { ghWrites } from './outward-gh.js'
 import { inMade, madeFolder, type MadeFolders } from './outward-made.js'
 import { current, ghRepo, optionValue, positional, type Outward } from './outward-where.js'
-import { denyForms, rawWords } from './shell-forms.js'
+import { denyWords, rawWords } from './shell-forms.js'
 import { walkLine } from './shell-scope.js'
 import { shellCommands } from './shell-split.js'
 
@@ -149,7 +149,11 @@ function rewritesGit(words: readonly string[]): boolean {
 /** Why the line's own words could send a push or a gh call elsewhere than Seti reads, if they do. */
 export function rerouting(parts: readonly string[]): { git?: string; gh?: string } {
   const words = parts.flatMap((part) => rawWords(part).map(unquote))
-  const forms = parts.flatMap((part) => denyForms(part).map((form) => rawWords(form).map(unquote)))
+  const forms = parts.flatMap((part) => {
+    const read = denyWords(part)
+    const plain = read.words.map(unquote)
+    return read.starts.map((at) => plain.slice(at))
+  })
   const assigned = words.flatMap((word) => /^([A-Z_]\w*)=/.exec(word)?.[1] ?? [])
   const changes = forms.some((form) => form[0] === 'git' && rewritesGit(form)) || words.some((w) => GIT_FILES.test(w))
   const env = assigned.some((name) => name.startsWith('GIT_') && !HARMLESS_GIT_ENV.test(name))

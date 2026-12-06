@@ -1,4 +1,4 @@
-import { denyForms, rawWords } from './shell-forms.js'
+import { denyWords } from './shell-forms.js'
 
 /** A heredoc a command opened: the line that ends it, and how its body reads. */
 export interface Heredoc {
@@ -18,9 +18,12 @@ const unquote = (word: string) => word.replace(/\\(.)/g, '$1').replace(/["']/g, 
 export function runsInput(line: string): boolean {
   return line
     .split(/&&|\|\|?|;|&/)
-    .flatMap((command) => denyForms(command))
-    .some((form) => {
-      const program = unquote(rawWords(form)[0] ?? '')
+    .flatMap((command) => {
+      const read = denyWords(command)
+      return read.starts.map((at) => read.words[at] ?? '')
+    })
+    .some((word) => {
+      const program = unquote(word)
       return SHELLS.has(program) || SHELLS.has(program.split('/').pop() ?? '')
     })
 }

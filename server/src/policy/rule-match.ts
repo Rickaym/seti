@@ -28,8 +28,8 @@ function targetOf(text: string): RuleTarget {
 export const prepare = (rules: readonly SourcedRule[]): Prepared[] =>
   rules.map((rule) => ({ rule, target: targetOf(rule.text) }))
 
-const ALIASES: Record<string, string> = { Task: 'Agent' }
-const nameOf = (call: PolicyCall) => ALIASES[call.name] ?? call.name
+const ALIASES = new Map([['Task', 'Agent']])
+const nameOf = (call: PolicyCall) => ALIASES.get(call.name) ?? call.name
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const READ_TOOLS = new Set(['Read', 'NotebookRead', 'LS', 'Glob', 'Grep'])
