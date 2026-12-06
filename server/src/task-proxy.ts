@@ -152,6 +152,7 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
       reportRefused(host)
     },
     onSignInExpired: reportExpired,
+    writeCheck: async (write) => askInTime(taskId, 'egress.write', write),
   })
   proxies.set(taskId, started)
   started.catch(() => proxies.delete(taskId))
