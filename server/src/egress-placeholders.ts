@@ -67,6 +67,12 @@ function swapHeaders(headers: IncomingHttpHeaders, placeholder: string, value: s
 export const placeholderAllowed = (entry: EgressPlaceholder, host: string, port: number) =>
   port === 443 && entry.hosts.some((pattern) => hostMatches(pattern, host))
 
+/** The connections whose placeholders the request path or headers carry. */
+function carried(path: string, headers: IncomingHttpHeaders, entries: readonly EgressPlaceholder[]) {
+  const texts = [path, ...headerTexts(headers)]
+  return entries.filter((entry) => texts.some((text) => carries(text, entry.placeholder)))
+}
+
 /**
  * The request path and headers with every placeholder they carry swapped for its key, or the
  * keys whose placeholders head somewhere their hosts do not cover. Bodies pass unread.
@@ -77,8 +83,7 @@ export async function swapPlaceholders(
   headers: IncomingHttpHeaders,
   entries: readonly EgressPlaceholder[],
 ): Promise<Swapped> {
-  const texts = [path, ...headerTexts(headers)]
-  const found = entries.filter((entry) => texts.some((text) => carries(text, entry.placeholder)))
+  const found = carried(path, headers, entries)
   const blocked = found.filter((entry) => !placeholderAllowed(entry, target.host, target.port))
   if (blocked.length > 0) {
     return { kind: 'blocked', names: blocked.map((entry) => entry.name) }
@@ -107,6 +112,8 @@ export const blockedText = (host: string, names: readonly string[]) =>
 export interface Keyed {
   path: string
   headers: IncomingHttpHeaders
+  /** The connections whose values were swapped into the path or headers. */
+  swapped: readonly string[]
 }
 
 export interface Refusal {
@@ -123,7 +130,7 @@ export async function keyRequest(
 ): Promise<Keyed | Refusal> {
   const { target, path, headers } = request
   if (entries.length === 0) {
-    return { path, headers }
+    return { path, headers, swapped: [] }
   }
   const swapped = await swapPlaceholders(target, path, headers, entries)
   if (swapped.kind === 'blocked') {
@@ -134,5 +141,6 @@ export async function keyRequest(
     const body = `Seti sandbox proxy has no value for the connection ${swapped.name}. Ask the user to set it.`
     return { status: 502, reason: 'Bad Gateway', body }
   }
-  return { path: swapped.path, headers: swapped.headers }
+  const names = carried(path, headers, entries).map((entry) => entry.name)
+  return { path: swapped.path, headers: swapped.headers, swapped: names }
 }

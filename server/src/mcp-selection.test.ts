@@ -210,6 +210,27 @@ describe('MCP defaults', () => {
     }
   })
 
+  it("leaves out another directory's local server, and its proxy sign-in, unless the agent turns it on", async () => {
+    const elsewhere = path.join(scratch, 'elsewhere')
+    fs.mkdirSync(elsewhere, { recursive: true })
+    const staging = { type: 'http', url: 'https://staging.test/api/mcp' }
+    fs.writeFileSync(hostClaudeJson(), JSON.stringify({ projects: { [elsewhere]: { mcpServers: { staging } } } }))
+    probe.snapshots = [snapshot([...SERVERS, server('staging', { scope: 'local' })])]
+    try {
+      const task = await newTask(true)
+      const listed = (await send<TaskMcpServer[]>('GET', `/tasks/${task.id}/mcp`)).data
+      expect(listed.find((entry) => entry.name === 'staging')).toMatchObject({ enabled: false, borrowed: true })
+      expect(await taskDeniedServers(task.id)).toContain('staging')
+      await taskMcpChoices.set(task.id, { staging: true })
+      expect(await taskDeniedServers(task.id)).not.toContain('staging')
+      const home = await newTask(true)
+      await sql`UPDATE task SET cwd = ${elsewhere} WHERE id = ${home.id}`
+      expect(await taskDeniedServers(home.id)).not.toContain('staging')
+    } finally {
+      fs.rmSync(hostClaudeJson())
+    }
+  })
+
   it('refuses a name with control characters', async () => {
     expect((await send('PUT', '/mcp/defaults/bad%0Aname', { enabled: false })).status).toBe(400)
   })

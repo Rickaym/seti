@@ -334,6 +334,7 @@ class Egress {
       return
     }
     const { headers, applied, url } = prepared
+    const named = { applied, swapped: keyed.swapped }
     const address = await this.reach(target)
     if (address instanceof Error) {
       answer(res, 502, address.message)
@@ -353,7 +354,7 @@ class Egress {
       })
     const renewable = applied.filter((entry) => entry.rule.renew !== undefined)
     if (renewable.length === 0 || url === null) {
-      relay({ host: target.host, req, res, plan }, send(headersForBody(headers, plan)))
+      relay({ host: target.host, req, res, plan, sent: named }, send(headersForBody(headers, plan)))
       return
     }
     await relayRenewing({
@@ -365,6 +366,7 @@ class Egress {
       headers,
       renewable,
       send,
+      sent: named,
       answer: (status, body) => {
         answer(res, status, body)
       },
