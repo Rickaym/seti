@@ -29,6 +29,9 @@ export async function retryAck(id: string): Promise<AcknowledgeResult> {
   if (ack === undefined) {
     throw new HttpError(404, 'This row was already acknowledged')
   }
+  if (ack.outcome === 'allowed') {
+    throw new HttpError(409, 'Flow allowed this call once; there is nothing to ask again')
+  }
   const delivered = await deliverInputs(ack.task_id, [retryInput(ack)])
   if (delivered.outcome === 'skipped') {
     throw new HttpError(409, delivered.reason)

@@ -195,14 +195,24 @@ export async function taskMcpNames(
   return { enabled: names(true), disabled: names(false), unusable }
 }
 
-/** What a task's session leaves out, read at every session start and in its setup key. */
+/** Local servers of other directories as off, unless a default of the user's turns one on. */
+const lentOff = (scope: LocalScope, defaults: McpChoices): McpChoices => ({
+  ...Object.fromEntries([...scope.local.keys()].filter(scope.borrowed).map((name) => [name, false])),
+  ...defaults,
+})
+
+/**
+ * What a task's session leaves out, read at every session start and in its setup key. A local
+ * server of other directories is off unless turned on, as its list shows, and so is its sign-in.
+ */
 export async function taskDeniedServers(taskId: string): Promise<string[]> {
-  const [defaults, { choices, set }, small] = await Promise.all([
+  const [defaults, { choices, set }, small, scope] = await Promise.all([
     mcpDefaults.all(),
     taskChoices(taskId),
     onSmallWindow(taskId),
+    taskScope(taskId),
   ])
-  return deniedServers(small ? allOff(defaults) : defaults, { ...set, ...choices })
+  return deniedServers(small ? allOff(defaults) : lentOff(scope, defaults), { ...set, ...choices })
 }
 
 /** Connector ids of claude.ai connectors among the named servers, for the sandbox proxy. */

@@ -190,6 +190,7 @@ describe('request bodies through the egress proxy', () => {
       hosts: [MINTED_HOST],
       port: 443,
       header: 'authorization',
+      source: 'a test rule',
       value: async () => Promise.resolve('Bearer stale'),
       renew: async () => Promise.resolve('Bearer fresh'),
     }
@@ -219,6 +220,7 @@ describe('request bodies through the egress proxy', () => {
         hosts: [MINTED_HOST],
         port: 443,
         header: 'authorization',
+        source: 'a test rule',
         value: async () => Promise.resolve('Bearer stale'),
         renew: async () => Promise.resolve('Bearer fresh'),
       }

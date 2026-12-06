@@ -2,6 +2,7 @@ import type http from 'node:http'
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http'
 import { headersForBody, PlaceholderInBody, type BodyPlan } from './egress-body.js'
 import { withoutHopByHop } from './egress-hosts.js'
+import { withNote, type Sent } from './egress-note.js'
 import type { Applied } from './egress-rules.js'
 import { heldBody } from './egress-send.js'
 
@@ -17,6 +18,7 @@ export interface RenewingCall {
   renewable: readonly Applied[]
   send: (headers: OutgoingHttpHeaders) => http.ClientRequest
   answer: (status: number, body: string) => void
+  sent: Sent
 }
 
 const REPLAY_LIMIT = 32 * 1024 * 1024
@@ -31,8 +33,9 @@ async function exchange(out: http.ClientRequest, body: Buffer): Promise<Incoming
   })
 }
 
-function pipeResponse(upstream: IncomingMessage, res: ServerResponse): void {
-  res.writeHead(upstream.statusCode ?? 502, withoutHopByHop(upstream.headers))
+function pipeResponse(upstream: IncomingMessage, res: ServerResponse, sent: Sent): void {
+  const status = upstream.statusCode ?? 502
+  res.writeHead(status, withNote(withoutHopByHop(upstream.headers), sent, status))
   upstream.pipe(res)
 }
 
@@ -72,7 +75,7 @@ export async function relayRenewing(call: RenewingCall): Promise<void> {
   }
   const retry = first.statusCode === 401 ? await renewed(call, headers) : null
   if (retry === null) {
-    pipeResponse(first, call.res)
+    pipeResponse(first, call.res, call.sent)
     return
   }
   first.resume()
@@ -81,5 +84,5 @@ export async function relayRenewing(call: RenewingCall): Promise<void> {
     unreachable(second)
     return
   }
-  pipeResponse(second, call.res)
+  pipeResponse(second, call.res, call.sent)
 }

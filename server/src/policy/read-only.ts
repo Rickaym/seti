@@ -89,23 +89,23 @@ const cd: Check = ({ words }, ctx, moved) => {
   return target !== undefined && rest.length === 0 && !GLOB.test(target) && readsInside(target, moved, ctx)
 }
 
-const COMMANDS: Record<string, Check> = {
-  ls: pathsInside,
-  cat: pathsInside,
-  head: pathsInside,
-  tail: pathsInside,
-  wc: pathsInside,
-  stat: pathsInside,
-  du: pathsInside,
-  diff: pathsInside,
-  echo: () => true,
-  pwd: () => true,
-  which: ({ words }) => words.slice(1).every((word) => word === '-a' || !word.startsWith('-')),
-  grep,
-  find,
-  git,
-  cd,
-}
+const COMMANDS = new Map<string, Check>([
+  ['ls', pathsInside],
+  ['cat', pathsInside],
+  ['head', pathsInside],
+  ['tail', pathsInside],
+  ['wc', pathsInside],
+  ['stat', pathsInside],
+  ['du', pathsInside],
+  ['diff', pathsInside],
+  ['echo', () => true],
+  ['pwd', () => true],
+  ['which', ({ words }) => words.slice(1).every((word) => word === '-a' || !word.startsWith('-'))],
+  ['grep', grep],
+  ['find', find],
+  ['git', git],
+  ['cd', cd],
+])
 
 /** Characters that redirect, substitute or expand: a line with any is not read-only. */
 const UNREAD = /[<>$`]/
@@ -128,7 +128,7 @@ export function readOnly(command: string, policy: PolicyContext, resolved?: Reso
   let moved = false
   return split.top.every((part) => {
     const shape = commandShape(part)
-    const check = COMMANDS[shape.words[0] ?? '']
+    const check = COMMANDS.get(shape.words[0] ?? '')
     const direct = shape.forms.length === 1 && !shape.exactOnly
     const ok = direct && check?.({ words: shape.words, raw: rawWords(part) }, ctx, moved) === true
     moved ||= shape.words[0] === 'cd'

@@ -1,3 +1,5 @@
+import { spend } from './budget.js'
+
 /** A file a command writes or reads through a redirection. */
 interface Redirect {
   dir: 'out' | 'in'
@@ -23,25 +25,26 @@ function nextQuote(quote: string | null, char: string): string | null {
   return quote === char ? null : quote
 }
 
+const SPACE = /\s/
+
 /** Splits a command into words as written, quotes kept, at unquoted whitespace. */
 export function rawWords(text: string): string[] {
   const words: string[] = []
-  let word = ''
+  let start = 0
   let quote: string | null = null
   for (let i = 0; i < text.length; i += 1) {
+    spend()
     const char = text[i] ?? ''
     if (char === '\\' && quote !== "'") {
-      word += char + (text[i + 1] ?? '')
       i += 1
-    } else if (quote === null && /\s/.test(char)) {
-      words.push(word)
-      word = ''
+    } else if (quote === null && SPACE.test(char)) {
+      words.push(text.slice(start, i))
+      start = i + 1
     } else {
       quote = nextQuote(quote, char)
-      word += char
     }
   }
-  words.push(word)
+  words.push(text.slice(start))
   return words.filter((w) => w !== '')
 }
 
@@ -100,20 +103,23 @@ function options(words: readonly string[], from: number, paired: readonly string
 type WrapperSpan = (words: readonly string[], at: number) => number | null
 
 /** Wrappers Claude Code strips before matching: how many words each takes, or null when not one. */
-const WRAPPERS: Record<string, WrapperSpan> = {
-  timeout: (words, at) => {
-    const end = options(words, at + 1, ['-s', '-k', '--signal', '--kill-after'])
-    return DURATION.test(words[end] ?? '') ? end + 1 - at : null
-  },
-  time: (words, at) => options(words, at + 1, []) - at,
-  nice: (words, at) => options(words, at + 1, ['-n']) - at,
-  nohup: () => 1,
-  noglob: () => 1,
-  builtin: () => 1,
-  stdbuf: (words, at) => options(words, at + 1, ['-i', '-o', '-e']) - at,
-  command: (words, at) => (['-v', '-V'].includes(words[at + 1] ?? '') ? null : options(words, at + 1, []) - at),
-  xargs: (words, at) => ((words[at + 1] ?? '-').startsWith('-') ? null : 1),
-}
+const WRAPPERS = new Map<string, WrapperSpan>([
+  [
+    'timeout',
+    (words, at) => {
+      const end = options(words, at + 1, ['-s', '-k', '--signal', '--kill-after'])
+      return DURATION.test(words[end] ?? '') ? end + 1 - at : null
+    },
+  ],
+  ['time', (words, at) => options(words, at + 1, []) - at],
+  ['nice', (words, at) => options(words, at + 1, ['-n']) - at],
+  ['nohup', () => 1],
+  ['noglob', () => 1],
+  ['builtin', () => 1],
+  ['stdbuf', (words, at) => options(words, at + 1, ['-i', '-o', '-e']) - at],
+  ['command', (words, at) => (['-v', '-V'].includes(words[at + 1] ?? '') ? null : options(words, at + 1, []) - at)],
+  ['xargs', (words, at) => ((words[at + 1] ?? '-').startsWith('-') ? null : 1)],
+])
 
 /** Programs that run another program they are handed, which a wildcard rule never approves. */
 const EXEC_WRAPPERS = new Set([
@@ -155,26 +161,46 @@ const FIND_ACTIONS = new Set([
   '-files0-from',
 ])
 
-/** Strips leading assignments that pass `keep` and the wrappers after them. */
-function strip(raw: readonly string[], assignment: (word: string) => boolean): string[][] {
-  const steps: string[][] = [[...raw]]
-  let words = [...raw]
+/** Steps past this many are not kept: real lines lead with a few assignments and wrappers. */
+export const MAX_STEPS = 32
+
+/** Where each step past leading assignments and wrappers starts, as indexes into the words. */
+interface Steps {
+  /** The first `MAX_STEPS` starts, then the last one; the first is always 0. */
+  starts: number[]
+  /** Whether every start is kept, so forms past the cap are not missing. */
+  complete: boolean
+}
+
+/** Strips leading assignments that pass `assignment` and the wrappers after them, in one pass. */
+function strip(raw: readonly string[], assignment: (word: string) => boolean): Steps {
+  const plain = raw.map(unquote)
+  const starts = [0]
+  let at = 0
+  let skipped = false
   for (;;) {
-    const name = unquote(words[0] ?? '')
-    const span = assignment(words[0] ?? '') ? 1 : (WRAPPERS[name]?.(words.map(unquote), 0) ?? null)
-    if (span === null || span <= 0 || span >= words.length) {
-      return steps
+    const span = assignment(raw[at] ?? '') ? 1 : (WRAPPERS.get(plain[at] ?? '')?.(plain, at) ?? null)
+    if (span === null || span <= 0 || at + span >= raw.length) {
+      break
     }
-    words = words.slice(span)
-    steps.push(words)
+    at += span
+    if (starts.length < MAX_STEPS) {
+      starts.push(at)
+    } else {
+      skipped = true
+    }
   }
+  if (skipped) {
+    starts.push(at)
+  }
+  return { starts, complete: !skipped }
 }
 
 /** One command as allow rules see it, from its text as written. */
 export function commandShape(text: string): CommandShape {
   const { words: raw, redirects } = withoutRedirects(rawWords(text))
-  const steps = strip(raw, isSafeAssignment)
-  const last = steps[steps.length - 1] ?? []
+  const { starts } = strip(raw, isSafeAssignment)
+  const last = raw.slice(starts[starts.length - 1] ?? 0)
   const words = last.map(unquote)
   const [program = '', ...args] = words
   const exactOnly = EXEC_WRAPPERS.has(program) || (program === 'find' && args.some((arg) => FIND_ACTIONS.has(arg)))
@@ -182,13 +208,53 @@ export function commandShape(text: string): CommandShape {
   return { forms, words, redirects, exactOnly }
 }
 
-/** Texts a deny or ask rule may match: past any assignment, each wrapper, what exec wrappers run. */
-export function denyForms(text: string): string[] {
-  const { words: raw } = withoutRedirects(rawWords(text))
-  const steps = strip(raw, (word) => ASSIGNMENT.test(word))
-  const last = steps[steps.length - 1] ?? []
-  const handed = EXEC_WRAPPERS.has(unquote(last[0] ?? ''))
-    ? last.flatMap((word, i) => (i > 0 && !word.startsWith('-') ? [last.slice(i)] : []))
-    : []
-  return [...new Set([...steps, ...handed].map((words) => words.join(' ')).filter((form) => form !== ''))]
+/** The texts deny and ask rules match, and whether they are all there. */
+export interface DenyForms {
+  forms: string[]
+  /**
+   * False past `MAX_STEPS` leading assignments and wrappers, or as many words an exec wrapper
+   * may run: the first forms and the last are kept, and the line counts as not read.
+   */
+  complete: boolean
 }
+
+/** Where an exec wrapper at `from` may start the program it runs: each later non-option word. */
+function handedStarts(words: readonly string[], from: number): Steps {
+  if (!EXEC_WRAPPERS.has(unquote(words[from] ?? ''))) {
+    return { starts: [], complete: true }
+  }
+  const starts: number[] = []
+  for (let i = from + 1; i < words.length; i += 1) {
+    if (!(words[i] ?? '').startsWith('-')) {
+      if (starts.length === MAX_STEPS) {
+        return { starts, complete: false }
+      }
+      starts.push(i)
+    }
+  }
+  return { starts, complete: true }
+}
+
+/** A command's words without redirections, and where each form deny and ask rules match starts. */
+export interface DenyWords {
+  words: string[]
+  /** Each form is `words.slice(start)`: past assignments and wrappers, and what exec wrappers run. */
+  starts: number[]
+  complete: boolean
+}
+
+export function denyWords(text: string): DenyWords {
+  const { words } = withoutRedirects(rawWords(text))
+  const steps = strip(words, (word) => ASSIGNMENT.test(word))
+  const handed = handedStarts(words, steps.starts[steps.starts.length - 1] ?? 0)
+  const starts = [...steps.starts, ...handed.starts].filter((at) => at < words.length)
+  return { words, starts, complete: steps.complete && handed.complete }
+}
+
+/** Texts a deny or ask rule may match: past any assignment, each wrapper, what exec wrappers run. */
+export function denyRead(text: string): DenyForms {
+  const { words, starts, complete } = denyWords(text)
+  return { forms: starts.map((at) => words.slice(at).join(' ')), complete }
+}
+
+export const denyForms = (text: string): string[] => denyRead(text).forms

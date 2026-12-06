@@ -23,6 +23,8 @@ const homeLines = (task: Task) =>
 const SANDBOX_LINES = [
   'Dotfiles, ~/.seti, ~/.ssh, cloud credentials and the Docker socket are not available.',
   "Seti's proxy adds the credentials for GitHub and the Claude API: use https remotes and do not look for tokens.",
+  "Where Seti's proxy set or swapped in a credential, the answer's x-seti-proxy header says which; read it " +
+    '(curl -i) before guessing about a 401 or 403.',
 ]
 
 async function awsLine(task: Task): Promise<string> {

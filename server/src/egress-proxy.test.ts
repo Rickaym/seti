@@ -619,6 +619,7 @@ describe('egress proxy', () => {
       hosts: ['*.rules.test'],
       port: 443,
       header: 'x-api-key',
+      source: 'a test rule',
       value: async () => Promise.resolve('rule-key-123'),
     }
     const running = await proxy(async () => Promise.resolve([]), both, [rule])
@@ -637,6 +638,7 @@ describe('egress proxy', () => {
       hosts: ['api.rules.test'],
       port: 443,
       header: 'authorization',
+      source: 'a test rule',
       value: async () => Promise.resolve(null),
     }
     const listed = await proxy(async () => Promise.resolve(['api.rules.test']), both, [rule])
@@ -696,6 +698,7 @@ describe('egress proxy', () => {
       hosts: ['static.rules.test'],
       port: 443,
       header: 'authorization',
+      source: 'a test rule',
       value: async () => Promise.resolve('Bearer stale-token'),
     }
     const running = await proxy(async () => Promise.resolve([]), both, [rule])

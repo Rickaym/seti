@@ -1,3 +1,5 @@
+import { spend } from './budget.js'
+import { tooLong } from './command-size.js'
 import { rawWords } from './shell-forms.js'
 import { heredocAt, heredocBody, runsInput, type Heredoc } from './shell-heredoc.js'
 
@@ -9,11 +11,14 @@ export interface ShellSplit {
   all: string[]
   /** Whether allow rules may approve it: fully read, with no nesting, heredoc or loose operator. */
   plain: boolean
+  /** Scripts nest deeper than Seti reads, so `all` may miss commands and the line is not read. */
+  deep: boolean
 }
 
 /** Claude Code prompts for longer commands whatever the rules say. */
 const MAX_CHARS = 10_000
-const NESTING = 3
+/** Substitutions, subshells and shell scripts read this deep; each level reads its text once. */
+export const NESTING = 5
 
 interface Scan {
   parts: string[]
@@ -44,13 +49,20 @@ class Scanner {
 
   /** Whether heredoc bodies read as data rather than as commands. */
   private readonly docsAsData: boolean
+  /** Per delimiter, the earliest place its line was looked for and not found, so never again. */
+  private readonly unended = new Map<string, number>()
 
   constructor(line: string, docsAsData = false) {
     this.line = line
     this.docsAsData = docsAsData
   }
 
+  /** A line over the size bound reads as no commands and incomplete, without a look inside. */
   run(): Scan {
+    if (tooLong(this.line)) {
+      this.scan.complete = false
+      return this.scan
+    }
     let i = 0
     while (i < this.line.length) {
       i = this.step(i)
@@ -71,6 +83,13 @@ class Scanner {
     }
   }
 
+  /** Encloses a bracket's text unless another bracket holds it, which reads it at the next level. */
+  private encloseOuter(from: number, to: number): void {
+    if (this.opens.length === 0 && this.tick === -1) {
+      this.enclose(this.line.slice(from, to))
+    }
+  }
+
   private enclose(text: string): void {
     this.scan.inner.push(text)
     this.scan.innerAt.push(this.scan.parts.length)
@@ -88,7 +107,7 @@ class Scanner {
     const bodies: string[] = []
     let at = i + 1
     for (const doc of docs) {
-      const read = heredocBody(this.line, at, doc)
+      const read = this.body(at, doc)
       if (read === null) {
         return null
       }
@@ -107,7 +126,20 @@ class Scanner {
     return at
   }
 
+  private body(at: number, doc: Heredoc): { body: string; end: number } | null {
+    const key = `${String(doc.tabs)}:${doc.delimiter}`
+    if ((this.unended.get(key) ?? Infinity) <= at) {
+      return null
+    }
+    const read = heredocBody(this.line, at, doc)
+    if (read === null) {
+      this.unended.set(key, at)
+    }
+    return read
+  }
+
   private step(i: number): number {
+    spend()
     const char = this.line[i] ?? ''
     if (char === '\n' && this.quote === null && this.docs.length > 0) {
       const next = this.heredocs(i)
@@ -162,7 +194,7 @@ class Scanner {
       if (open === undefined) {
         this.scan.complete = false
       } else {
-        this.enclose(this.line.slice(open.at + 1, i))
+        this.encloseOuter(open.at + 1, i)
         this.quote = open.quote
       }
       return i + 1
@@ -177,8 +209,9 @@ class Scanner {
       this.tickQuote = this.quote
       this.quote = null
     } else {
-      this.enclose(this.line.slice(this.tick + 1, i))
+      const from = this.tick + 1
       this.tick = -1
+      this.encloseOuter(from, i)
       this.quote = this.tickQuote
     }
   }
@@ -246,27 +279,39 @@ function shellScript(words: readonly string[], at: number): string | null {
   return script ? (words[next] ?? null) : null
 }
 
+/** The script the first `eval` of a command runs: every word after it, later `eval`s included. */
+function evalOf(words: readonly string[]): string | null {
+  const at = words.indexOf('eval')
+  return at === -1 ? null : unwrap(words.slice(at + 1).join(' '))
+}
+
+export const evalScript = (part: string): string | null => evalOf(rawWords(part))
+
 /** Scripts a command hands to a shell with `-c` or to `eval`, which run as commands of their own. */
 function scripts(part: string): string[] {
   const words = rawWords(part)
-  const found = words.flatMap((word, at) => {
-    if (word === 'eval') {
-      return [words.slice(at + 1).join(' ')]
-    }
+  const shells = words.flatMap((word, at) => {
     const script = SHELLS.has(word) ? shellScript(words, at) : null
-    return script === null ? [] : [script]
+    return script === null ? [] : [unwrap(script)]
   })
-  return found.map(unwrap).filter((script) => script.trim() !== '')
+  return [...shells, evalOf(words) ?? ''].filter((script) => script.trim() !== '')
 }
 
-function everything(line: string, depth: number, docsAsData = false): string[] {
+/** Every command a line runs, and whether some nest deeper than `NESTING`. */
+interface Reach {
+  commands: string[]
+  deep: boolean
+}
+
+function everything(line: string, depth: number, docsAsData = false): Reach {
   const scan = new Scanner(line, docsAsData).run()
   const own = scan.parts.map(bare).filter((part) => part !== '')
+  const inner = [...scan.inner, ...own.flatMap(scripts)]
   if (depth >= NESTING) {
-    return own
+    return { commands: own, deep: inner.length > 0 }
   }
-  const deeper = [...scan.inner, ...own.flatMap(scripts)].flatMap((inner) => everything(inner, depth + 1, docsAsData))
-  return [...own, ...deeper]
+  const deeper = inner.map((one) => everything(one, depth + 1, docsAsData))
+  return { commands: [...own, ...deeper.flatMap((reach) => reach.commands)], deep: deeper.some((reach) => reach.deep) }
 }
 
 /** One command of a line in order, with what joins it to its neighbours and what it nests. */
@@ -285,10 +330,16 @@ export interface ShellStep {
 /** Cuts a shell line into its own commands in order, each with the scripts nested in it. */
 export function shellSteps(line: string): ShellStep[] {
   const scan = new Scanner(line, true).run()
+  const inside = new Map<number, string[]>()
+  scan.inner.forEach((text, index) => {
+    const at = scan.innerAt[index] ?? -1
+    const list = inside.get(at) ?? []
+    list.push(text)
+    inside.set(at, list)
+  })
   const steps = scan.parts.map((part, at) => {
     const text = bare(part)
-    const inner = scan.inner.filter((_, index) => scan.innerAt[index] === at)
-    const nested = [...inner, ...scripts(text)]
+    const nested = [...(inside.get(at) ?? []), ...scripts(text)]
     return { text, before: scan.ops[at - 1] ?? '', after: scan.ops[at] ?? '', guarded: KEYWORDS.test(part), nested }
   })
   return steps.filter((step) => step.text !== '')
@@ -301,17 +352,28 @@ export function shellParts(line: string): { text: string; after: string }[] {
 }
 
 /** Every command a line runs, nested ones included, with heredoc bodies read as data. */
-export const shellCommands = (line: string): string[] => [...new Set(everything(line, 0, true))]
+export const shellCommands = (line: string): string[] => [...new Set(everything(line, 0, true).commands)]
+
+/** The last line split, since one decision splits the same line at each of its steps. */
+let last: { line: string; split: Readonly<ShellSplit> } | null = null
 
 /** Cuts a shell line into its commands, as Claude Code does before it matches Bash rules. */
-export function splitShell(line: string): ShellSplit {
+export function splitShell(line: string): Readonly<ShellSplit> {
+  if (last?.line !== line) {
+    last = { line, split: Object.freeze(cut(line)) }
+  }
+  return last.split
+}
+
+function cut(line: string): ShellSplit {
   const scan = new Scanner(line).run()
   const top = scan.parts
+  const reach = everything(line, 0)
   const plain =
     scan.complete &&
     !scan.nested &&
     top.length > 0 &&
     line.length <= MAX_CHARS &&
     !top.some((part) => CONTROL.test(`${part} `))
-  return { top, all: [...new Set(everything(line, 0))], plain }
+  return { top, all: [...new Set(reach.commands)], plain, deep: reach.deep }
 }

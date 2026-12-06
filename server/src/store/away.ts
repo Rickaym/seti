@@ -1,4 +1,4 @@
-import type { AwayAgent, AwayOutcome } from '@seti/shared'
+import type { AwayAgent, AwayMode, AwayOutcome } from '@seti/shared'
 import { now, sql } from '../db.js'
 
 /** Away as stored: on while `since` is set. */
@@ -6,9 +6,10 @@ export interface AwayRow {
   since: string | null
   until: string | null
   message: string | null
+  mode: AwayMode
 }
 
-const OFF: AwayRow = { since: null, until: null, message: null }
+const OFF: AwayRow = { since: null, until: null, message: null, mode: 'hold' }
 
 /** A request Away answered, as the agent asked it within one Away. */
 export interface NewAwayItem {
@@ -39,6 +40,7 @@ function byAgent(rows: readonly ItemRecord[]): AwayAgent[] {
       denied: 0,
       answered: 0,
       shelved: 0,
+      allowed: 0,
       items: [],
     }
     agent[row.outcome] += 1
@@ -50,7 +52,7 @@ function byAgent(rows: readonly ItemRecord[]): AwayAgent[] {
 
 export const away = {
   get: async (): Promise<AwayRow> =>
-    (await sql<AwayRow[]>`SELECT since, until, message FROM away_settings WHERE id = 1`).at(0) ?? OFF,
+    (await sql<AwayRow[]>`SELECT since, until, message, mode FROM away_settings WHERE id = 1`).at(0) ?? OFF,
   /** Turns Away on from `since`; false when it was on already. */
   start: async (since: string, until: string | null): Promise<boolean> =>
     (
@@ -64,6 +66,10 @@ export const away = {
       await sql`UPDATE away_settings SET since = NULL, until = NULL, updated_at = ${at}
         WHERE id = 1 AND since = ${since}`
     ).count > 0,
+  setMode: async (mode: AwayMode): Promise<void> => {
+    await sql`INSERT INTO away_settings (id, mode, updated_at) VALUES (1, ${mode}, ${now()})
+      ON CONFLICT (id) DO UPDATE SET mode = excluded.mode, updated_at = excluded.updated_at`
+  },
   setMessage: async (message: string | null): Promise<void> => {
     await sql`INSERT INTO away_settings (id, message, updated_at) VALUES (1, ${message}, ${now()})
       ON CONFLICT (id) DO UPDATE SET message = excluded.message, updated_at = excluded.updated_at`

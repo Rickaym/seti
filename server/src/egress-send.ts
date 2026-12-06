@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { answer, type Target } from './egress-answers.js'
 import { planBody, PlaceholderInBody, TOO_LARGE, watchRest, type BodyPlan } from './egress-body.js'
 import { withoutHopByHop } from './egress-hosts.js'
+import { withNote, type Sent } from './egress-note.js'
 import type { EgressPlaceholder } from './egress-placeholders.js'
 
 /** A request from the sandbox on its way to `host`, with its body planned. */
@@ -11,6 +12,8 @@ export interface Relayed {
   req: IncomingMessage
   res: ServerResponse
   plan: BodyPlan
+  /** What the proxy put on the request, which its answer names. */
+  sent?: Sent
 }
 
 /**
@@ -35,10 +38,11 @@ export async function bodyOf(
 }
 
 /** Sends the request's body as planned and relays the answer back to the sandbox. */
-export function relay({ host, req, res, plan }: Relayed, out: http.ClientRequest): void {
+export function relay({ host, req, res, plan, sent }: Relayed, out: http.ClientRequest): void {
   let refused = false
   out.on('response', (upstream) => {
-    res.writeHead(upstream.statusCode ?? 502, withoutHopByHop(upstream.headers))
+    const status = upstream.statusCode ?? 502
+    res.writeHead(status, withNote(withoutHopByHop(upstream.headers), sent, status))
     upstream.pipe(res)
   })
   out.on('error', (e) => {
