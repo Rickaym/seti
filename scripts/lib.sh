@@ -39,7 +39,7 @@ release_dependencies() {
     const dev = pkg.devDependencies ?? {}
     console.log(pkg.pnpm.onlyBuiltDependencies.filter((name) => !(name in dev)).join(" "))
   ' "${root}/package.json")"
-  (cd "$root" && pnpm install --frozen-lockfile --prod --ignore-scripts && pnpm rebuild "${builds[@]}")
+  (cd "$root" && pnpm install --frozen-lockfile --prod --ignore-scripts && pnpm rebuild -r "${builds[@]}")
 }
 
 # What a split Seti's node runs, as one id: its bundled code and the package files that pin it.
