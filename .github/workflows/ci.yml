@@ -492,8 +492,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
-      SERVED: ${{ runner.temp }}/served
-      BUILT: ${{ runner.temp }}/built
       RELEASES_PORT: '8765'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -507,6 +505,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm build
+      - run: |
+          echo "SERVED=$RUNNER_TEMP/served" >> "$GITHUB_ENV"
+          echo "BUILT=$RUNNER_TEMP/built" >> "$GITHUB_ENV"
       - run: |
           git config user.name ci
           git config user.email ci@seti.invalid
