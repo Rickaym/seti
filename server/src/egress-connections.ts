@@ -43,7 +43,12 @@ export function connectionRule(
     const checked = safe(found)
     return checked === null ? null : header.template.replaceAll(VALUE_PLACEHOLDER, checked)
   }
-  const base = { hosts: connection.hosts, port: HTTPS_PORT, header: header.name.toLowerCase() }
+  const base = {
+    hosts: connection.hosts,
+    port: HTTPS_PORT,
+    header: header.name.toLowerCase(),
+    source: `the connection ${connection.name}`,
+  }
   if (!connection.minted) {
     return { ...base, value: async () => fill(await value(connection, null)) }
   }
@@ -76,6 +81,7 @@ export const mcpLoginRules = (targets: readonly string[], mint: (url: URL) => Pr
       hosts: [target.slice(0, at)],
       port: Number(target.slice(at + 1)),
       header: 'authorization',
+      source: "the host's sign-in to an MCP server on this host",
       value: async (url) => {
         const found = await mint(url)
         if (found.token !== null) {

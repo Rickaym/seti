@@ -4,8 +4,8 @@ import { z } from 'zod'
 export const ACK_REASONS = ['away', 'timed_out'] as const
 export type AckReason = (typeof ACK_REASONS)[number]
 
-/** What Seti did with it: denied a call, answered a question, shelved or let it expire. */
-export const ACK_OUTCOMES = ['denied', 'answered', 'shelved', 'expired'] as const
+/** What Seti did: denied, answered, shelved, let it expire, or allowed it once in Flow. */
+export const ACK_OUTCOMES = ['denied', 'answered', 'shelved', 'expired', 'allowed'] as const
 export type AckOutcome = (typeof ACK_OUTCOMES)[number]
 
 /**
@@ -55,6 +55,7 @@ export const ACK_OUTCOME_WORDS: Record<AckOutcome, string> = {
   answered: 'Answered',
   shelved: 'Shelved',
   expired: 'Expired',
+  allowed: 'Allowed once',
 }
 
 /** Why, as a few words after the outcome. */

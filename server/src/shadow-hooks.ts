@@ -9,8 +9,7 @@ import { claudeToolCall, urlAllowed, WEBFETCH_BLOCKED, type Task } from '@seti/s
 import { nodeLink } from './node-link.js'
 import { guardCommand, type GuardScope } from './permission-guard.js'
 import { policyMode } from './policy/claude-call.js'
-import { decide } from './policy/evaluate.js'
-import { namedPaths } from './policy/named-paths.js'
+import { decideWithin, namedPathsWithin } from './policy/decide-within.js'
 import { ShadowTracker, type ShadowRecord } from './policy/shadow.js'
 import { sourcedRules } from './policy/sources.js'
 import { policyCall } from './policy/tool-call.js'
@@ -111,10 +110,10 @@ export function shadowHooks(
     const given = policyCall(claudeToolCall(input.tool_use_id, input.tool_name, input.tool_input))
     const mode = policyMode(input.permission_mode)
     const ctx = { ...(await rules()), mode }
-    const resolved = await resolvePaths(namedPaths(given, ctx), [ctx.cwd, ...ctx.dirs, ctx.home])
+    const resolved = await resolvePaths(namedPathsWithin(given, ctx), [ctx.cwd, ...ctx.dirs, ctx.home])
     const call = resolved.size === 0 ? given : { ...given, resolved }
     const started = performance.now()
-    const decision = decide(call, ctx)
+    const decision = decideWithin(call, ctx)
     const slow = performance.now() - started > SLOW_MS
     const facts = { kind: call.kind, tool: call.mcp === undefined ? call.name : 'mcp', mode, sandboxed, slow }
     tracker.decided(input.tool_use_id, facts, decision)

@@ -728,10 +728,11 @@ interrupted only for that.
 
 ### 6.6 Away
 
-- AWAY-1: Away is one install-wide switch, off by default, that the user turns on and off in one
-  tap from the status bar and from Settings, Notifications, on desktop and phone; the EA turns it
-  on or off on the user's word through `set_notifications`, and agents MUST be refused both the
-  switch and its settings. It MAY end by itself after 1, 2, 4, 8 or 24 hours, chosen when it turns
+- AWAY-1: Away is one install-wide switch, off by default, that the user turns on from the status
+  bar (a tap opens the mode and Turn on, AWAY-9) or Settings, Notifications, and off in one tap from
+  either, on desktop and phone; the EA turns it
+  on or off on the user's word through `set_notifications` (in Hold only, AWAY-9), and agents MUST
+  be refused both the switch and its settings. It MAY end by itself after 1, 2, 4, 8 or 24 hours, chosen when it turns
   on. While on, the status bar marks it with its end time, if any. Its message is the user's own
   words or, when they wrote none, "The user is currently away. Proceed with caution if the work is
   reversible; otherwise shelve it and ask for approval again when the user returns." Agents read
@@ -783,6 +784,30 @@ interrupted only for that.
   Seti answered nothing for the user. No push is sent for a row.
   Why: the owner wanted what Seti answered while he was away or silent left in Requests for him to
   acknowledge later, much shorter than the return summary he had not noticed.
+- AWAY-9: Away has two modes, picked where it turns on (the status bar item, whose tap opens Hold
+  or Flow and Turn on, and the Away card), as a two-option segmented control; Hold is the default.
+  Hold is AWAY-2 to AWAY-4. In Flow, Seti MUST allow once, in the user's place, only a held call
+  of a kind `FLOW_KINDS` marks as allowed: a read inside the agent's folders or a shell line on
+  Seti's read-only list, a tool its server marks read-only and not destructive on a server Seti
+  identified, and an edit inside the agent's own folders on a sandboxed agent that touches no git config or
+  hook, `.gitattributes`, `.claude`, `.mcp.json`, `.codex`, `.gemini`, agent instruction file, CI
+  file, commit hook, `.envrc`, editor folder or Seti workspace file. Every other
+  call is held as in Hold: builds, tests, linters, package scripts and interpreters, which run the
+  repository's code with the agent's connections; plans and mode changes, calls an Ask or review rule or the push check
+  holds, repeats, paths outside the agent's folders, web fetches, sends and posts, pushes, merges,
+  comments, deploys and publishes, shell lines Seti cannot account for, anything but reads on an
+  unsandboxed agent, unproved MCP tools, and anything else. Flow adds no rule, never allows what
+  a Deny rule refuses, shelves what only the user approves as Hold does, and answers questions with
+  the message. It allows at most 20 calls of one agent and 60 across agents an hour, then holds.
+  Each allow is audited as `task.away_allowed` by `system` with mode `flow`, leaves a row with its
+  own mark under Missed (AWAY-8) that offers no Retry, and the agent reads beside the call's result
+  "[Away; only low-stakes calls run] Allowed once while the user is away."; what Flow holds reads
+  "[Away; only low-stakes calls run] <message>". Requests that already wait when Away turns on are
+  held as in Hold. The EA MAY turn Away on in Hold and off on the user's word; picking Flow, or
+  turning Away on while Flow is picked, is the user's alone, and the server MUST refuse the EA and
+  agents.
+  Why: the owner wanted one mode where work keeps flowing while he is away and one where it does
+  not, and Flow grants, so its table is fixed in code and every allow shows afterwards.
 
 ## 7. Trust and permissions
 
@@ -921,6 +946,8 @@ interrupted only for that.
   never the host's own. SSH is off by default; a host is usable only with a login in the
   credential for it and every jump host, with pinned host keys and only those logins' keys.
 - EGR-12: Tool servers an agent leaves out MUST be denied to its runtime and get no proxy sign-in.
+  A local server of other directories is left out unless the agent, its credential or a default
+  turns it on, as the agent's server list shows.
 - EGR-13: A maintenance session's proxy allows the model provider alone, with the agent's model
   login: no connection, allowlist, claude.ai connector, cloud or SSH, and no placeholder is issued.
   It carries the agent's model hosts (EGR-17), and audits each request it refuses for a
@@ -972,6 +999,13 @@ interrupted only for that.
   never a header or body. When the control plane does not answer in time the write is refused with 503. Other connections' hosts are not checked this way.
   Why: the push check reads the agent's own calls only, and a script an allowed command starts
   reached GitHub with the agent's token for any method.
+- EGR-20: An answer to a request on which the proxy set a header from a connection or an MCP
+  sign-in carries an `x-seti-proxy` header with one sentence naming the header and where it came
+  from, and saying it replaced any the agent sent; when the host answered 401 or 403 it also says
+  to tell the user instead of retrying. A 401 or 403 answer to a request whose URL or headers had
+  a connection's value swapped in names the connection and says the value is wrong, expired or
+  lacks access and only the user replaces it in Settings, Connections. The sentence never holds a
+  value, and the sandbox prompt tells the agent to read it.
 
 ### 7.4 Permission rules and requests
 
@@ -1335,6 +1369,21 @@ interrupted only for that.
   messages word pending sends to those chats again at once.
   Why: the owner reads a WhatsApp send by whom it reaches, and a name anyone can set needs its
   number beside it.
+- PERM-30: Reading a shell call MUST take time and memory linear in its length, whatever its
+  shape. In Seti's own decision (PERM-2, and its shadow, PERM-12), a command over 64 KB or 10,000
+  words is not parsed at all: it is asked with the reason line "Command too long to read" in every
+  mode, before guards and rules, and no rule allows it. Its plain words, PR links and paths are not
+  read, and the push check treats it as one that may write. Deny and ask rules match a command as
+  written, past each of its next 31 leading assignments and wrappers, and past the last one, and
+  match at most 32 places where an exec wrapper (`sudo`, `env`, `xargs`, ...) may start the
+  program it runs. A command with more of either, or with substitutions, subshells, `sh -c`
+  scripts or `eval`s nested more than 5 deep, is read only that far: a deny or ask rule that
+  matches what was read still decides, and otherwise the call is asked with a reason line saying
+  why ("Too many assignments or wrappers to read", "Scripts nest too deep to read"), never
+  allowed. A decision that runs past 1 s is stopped and the call asked; the server logs one
+  `heap:` line with the call's tool and size, never its text.
+  Why: one command shaped to blow up the reader stalled the server's event loop until its heap
+  ran out, and padding must never carry a command past a deny rule.
 
 ### 7.5 Guards
 
@@ -2325,7 +2374,9 @@ store, the audit chain and every record.
   connector, MCP sign-in, connection and AWS value it puts on a request, and the node's ssh agents
   ask for their keys on each load; the node keeps none between requests. A changed or removed
   connection therefore applies to the next request, with no delay, and a changed ssh key or host
-  reloads the node's ssh agents. A sandbox the control plane builds gets the AWS token of the
+  reloads the node's ssh agents. A connection's hosts, header or credentials the user changes in
+  Settings reach the running proxies of the agents that carried or now carry it at once, so they
+  too apply to the next request. A sandbox the control plane builds gets the AWS token of the
   node's proxy. While the control plane restarts, a request that needs a value, or the agent's
   allowed hosts, ssh hops or AWS switch, waits for it up to 30 seconds; after that the proxy
   answers 503, which clients retry.

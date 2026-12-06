@@ -1,4 +1,4 @@
-import type { AwayHours, AwayInput, AwayState } from '@seti/shared'
+import type { AwayHours, AwayInput, AwayMode, AwayState } from '@seti/shared'
 import { useState } from 'react'
 import { apiPut, errorText } from '@/api'
 import { usePolled } from '@/hooks/usePolled'
@@ -37,4 +37,13 @@ export function useAwayToggle(): { busy: boolean; toggle: (on: boolean, hours?: 
     }
   }
   return { busy, toggle }
+}
+
+/** Picks Hold or Flow; a failure stays until dismissed. */
+export async function pickAwayMode(mode: AwayMode): Promise<void> {
+  try {
+    await changeAway({ mode })
+  } catch (e) {
+    toast.error(errorText(e), { duration: Infinity })
+  }
 }

@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { errorText } from '@/api'
 import { OptionSelect } from '@/components/OptionSelect'
 import { ToggleButton } from '@/components/ToggleButton'
+import { AwayModeChoice } from '@/components/away/AwayModeChoice'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
-import { changeAway, untilLabel, useAway, useAwayToggle } from '@/hooks/useAway'
+import { changeAway, pickAwayMode, untilLabel, useAway, useAwayToggle } from '@/hooks/useAway'
 import { toast } from '@/lib/toast'
 import { showMissed } from '@/panels/requests/reveal-missed'
 import { SettingRow, SettingsCard } from './layout'
@@ -17,7 +18,7 @@ const hoursLabel = (hours: AwayHours) => (hours === 1 ? '1 hour' : `${String(hou
 
 function awayDescription(away: AwayState | undefined): string {
   if (away?.on !== true) {
-    return "Off. While on, Seti answers agents' requests with your message: held calls are denied, questions answered, and what only you grant is shelved until you are back. It never allows anything."
+    return "Off. While on, Seti answers agents' requests with your message: held calls are denied, questions answered, and what only you grant is shelved until you are back. In Flow it also allows once the calls it can prove are low-stakes."
   }
   const until = untilLabel(away.until)
   return until === null ? 'On until you turn it off.' : `On until ${until}, then it turns itself off.`
@@ -89,6 +90,16 @@ export function AwayCard() {
               ? 'Turn Away off; what Seti answered waits in Requests'
               : "Answer agents' requests while you are out"
           }
+        />
+      </SettingRow>
+      <SettingRow
+        label="Mode"
+        description="Hold allows nothing; Flow lets low-stakes calls run once and holds the rest."
+      >
+        <AwayModeChoice
+          value={away?.mode ?? 'hold'}
+          disabled={away === undefined}
+          onChange={(mode) => void pickAwayMode(mode)}
         />
       </SettingRow>
       <SettingRow label="Back in" description="When Away turns itself off; it applies when you turn it on.">

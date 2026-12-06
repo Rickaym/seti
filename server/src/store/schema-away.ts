@@ -50,3 +50,14 @@ CREATE TABLE request_ack (
 CREATE UNIQUE INDEX request_ack_open ON request_ack (task_id, ask_key, reason, outcome) WHERE acked_at IS NULL;
 CREATE INDEX request_ack_waiting ON request_ack (last_at) WHERE acked_at IS NULL;
 `
+
+/** Away's mode, Hold or Flow, and the calls Flow allowed once in the user's place. */
+export const AWAY_MODES = `
+ALTER TABLE away_settings ADD COLUMN mode TEXT NOT NULL DEFAULT 'hold' CHECK (mode IN ('hold', 'flow'));
+ALTER TABLE away_item DROP CONSTRAINT away_item_outcome_check;
+ALTER TABLE away_item ADD CONSTRAINT away_item_outcome_check
+  CHECK (outcome IN ('denied', 'answered', 'shelved', 'allowed'));
+ALTER TABLE request_ack DROP CONSTRAINT request_ack_outcome_check;
+ALTER TABLE request_ack ADD CONSTRAINT request_ack_outcome_check
+  CHECK (outcome IN ('denied', 'answered', 'shelved', 'expired', 'allowed'));
+`

@@ -8,6 +8,7 @@ import {
   connectionValueInput,
 } from '@seti/shared'
 import { Hono } from 'hono'
+import { connectionsReachAgents } from '../connection-reach.js'
 import { createFromTemplate } from '../connection-templates.js'
 import {
   clearConnectionValue,
@@ -27,6 +28,18 @@ import { settleConnection } from '../key-requests.js'
 const validId = valid('param', connectionParams)
 const validSlot = valid('param', connectionSlotParams)
 
+/** The credentials that carry a connection now, whose agents' proxies a change must reach. */
+const carriersOf = async (id: string) => (await getConnection(id)).profiles.map((profile) => profile.id)
+
+/** Runs a change of a connection, then hands it to the agents that carried or now carry it. */
+async function reaching<T>(id: string, change: () => Promise<T>): Promise<T> {
+  const before = await carriersOf(id)
+  const done = await change()
+  const after = await carriersOf(id).catch(() => [])
+  await connectionsReachAgents([...before, ...after])
+  return done
+}
+
 /** Connections: settings in and out, values in only. The EA reaches none of it. */
 export const connectionRoutes = new Hono()
   .use('*', notEa('see or change connections or their values'))
@@ -39,11 +52,13 @@ export const connectionRoutes = new Hono()
     return ok(c, await Promise.all(made.map(settleConnection)))
   })
   .get('/:id', validId, async (c) => ok(c, await getConnection(c.req.valid('param').id)))
-  .put('/:id', validId, validJson(connectionInput), async (c) =>
-    ok(c, await settleConnection(await updateConnection(c.req.valid('param').id, c.req.valid('json')))),
-  )
+  .put('/:id', validId, validJson(connectionInput), async (c) => {
+    const { id } = c.req.valid('param')
+    return ok(c, await reaching(id, async () => settleConnection(await updateConnection(id, c.req.valid('json')))))
+  })
   .delete('/:id', validId, async (c) => {
-    await deleteConnection(c.req.valid('param').id)
+    const { id } = c.req.valid('param')
+    await reaching(id, async () => deleteConnection(id))
     return c.body(null, 204)
   })
   .put('/:id/values/:slot', validSlot, validJson(connectionValueInput), async (c) => {
@@ -54,10 +69,9 @@ export const connectionRoutes = new Hono()
     const { id, slot } = c.req.valid('param')
     return ok(c, await clearConnectionValue(id, slot))
   })
-  .put('/:id/credentials', validId, validJson(connectionProfilesInput), async (c) =>
-    ok(
-      c,
-      await settleConnection(await setConnectionProfiles(c.req.valid('param').id, c.req.valid('json').profile_ids)),
-    ),
-  )
+  .put('/:id/credentials', validId, validJson(connectionProfilesInput), async (c) => {
+    const { id } = c.req.valid('param')
+    const { profile_ids } = c.req.valid('json')
+    return ok(c, await reaching(id, async () => settleConnection(await setConnectionProfiles(id, profile_ids))))
+  })
   .post('/:id/test', validId, async (c) => ok(c, await testConnectionMint(c.req.valid('param').id)))
