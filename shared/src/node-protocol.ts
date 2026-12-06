@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { egressWrite, egressWriteAnswer } from './egress-write.js'
 import { MEMORY_EVENTS } from './memory.js'
 import { policyShadowCount } from './policy-shadow.js'
 import { cpuScopeSchema, memoryScopeSchema } from './processes.js'
@@ -230,6 +231,11 @@ const askSchemas = {
     ask: z.object({ connection: z.string().min(1), refused: z.string().nullable() }),
     answer: z.object({ value: z.string().nullable() }),
   },
+  /**
+   * Decides a credentialed GitHub write the agent's proxy read: let through on a grant, else
+   * refused at once while the user is asked. The proxy sends nothing upstream before the answer.
+   */
+  'egress.write': { ask: egressWrite, answer: egressWriteAnswer },
   /** The private keys of the agent's usable ssh hosts, for its ssh agent. */
   'ssh.keys': { ask: z.object({}), answer: z.object({ keys: z.array(z.string()) }) },
   /** Credentials of the AWS role of the agent's credential, or null without a role. */

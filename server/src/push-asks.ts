@@ -1,7 +1,8 @@
 import type { Task } from '@seti/shared'
 import { askRuleHolds } from './ask-rule-held.js'
 import { noteAllowedCall } from './call-allowed.js'
-import { outsidePushes, outsideText, type OutsidePush } from './outward-push.js'
+import { grantCall } from './egress-grants.js'
+import { namedWrites, outsidePushes, outsideText, type OutsidePush } from './outward-push.js'
 import { askAboutPush } from './permission-requests.js'
 
 /** What the agent's push hook returns: nothing to add, or the user's refusal. */
@@ -18,8 +19,9 @@ export const pushReason = (pushes: readonly OutsidePush[]): string => [...new Se
 const ownersOf = (pushes: readonly OutsidePush[]) => pushes.flatMap((push) => (push.owner === null ? [] : [push.owner]))
 
 /**
- * Holds a Claude agent's command that pushes, forks or writes outside the user's organisations
- * until the user answers, and answers what the agent's push hook returns. When one of the user's
+ * Grants the GitHub writes a Claude agent's command names to its proxy until the call ends, then
+ * holds a command that pushes, forks or writes outside the user's organisations until the user
+ * answers, and answers what the agent's push hook returns. When one of the user's
  * Ask rules holds the same call, the one request says so and follows its rules; the yes is noted,
  * so the runtime's own check of that rule does not ask again. Deny rules still refuse it after.
  */
@@ -31,6 +33,9 @@ export async function pushCall(
   const command = call.input.command
   if (typeof command !== 'string' || command === '') {
     return {}
+  }
+  if (call.id !== undefined) {
+    grantCall(task.id, call.id, await namedWrites(task, command, call.cwd))
   }
   const pushes = await outsidePushes(task, command, call.cwd)
   if (pushes.length === 0) {

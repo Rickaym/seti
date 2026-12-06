@@ -44,6 +44,7 @@ import { relayUpgrade, tunnel } from './egress-relay.js'
 import { relayRenewing } from './egress-replay.js'
 import { ruleCovers, type EgressRule } from './egress-rules.js'
 import { bodyOf, relay } from './egress-send.js'
+import { gateWrite, type WriteCheck } from './egress-write-gate.js'
 import type { SandboxCa } from './sandbox-ca.js'
 
 /** Where connections for a host really go; tests point them at local fakes. */
@@ -78,6 +79,8 @@ export interface EgressOptions {
   onRefused?: (host: string) => void
   /** A request went unsent because the host's sign-in to this MCP server expired. */
   onSignInExpired?: (server: string) => void
+  /** Decides each credentialed GitHub write before it leaves; every write passes when left out. */
+  writeCheck?: WriteCheck
   upstream?: Upstream
 }
 
@@ -312,8 +315,8 @@ class Egress {
       req.resume()
       return
     }
-    const plan = await bodyOf({ target, req, res }, this.bodyEntries(target), this.options.onBlocked)
-    if (plan === null) {
+    const planned = await bodyOf({ target, req, res }, this.bodyEntries(target), this.options.onBlocked)
+    if (planned === null) {
       return
     }
     const connector = connectorOf(target.host, keyed.path)
@@ -331,6 +334,11 @@ class Egress {
     if (prepared.expired !== null) {
       answer(res, 403, this.expired(prepared.expired))
       req.resume()
+      return
+    }
+    const check = prepared.headers.authorization === undefined ? undefined : this.options.writeCheck
+    const plan = await gateWrite({ target, req, res, plan: planned }, check)
+    if (plan === null) {
       return
     }
     const { headers, applied, url } = prepared
