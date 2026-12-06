@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { Changelog } from '@seti/shared'
 import { seeChangelogBefore } from './support/changelog-news.js'
+import { SOURCE_RELEASE } from './support/changelog.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { modToggle } from './support/mods.js'
 
@@ -91,6 +92,7 @@ test("the About settings page shows the version, the update and what's new", asy
   const about = page.locator('[data-slot="detail-pane"]')
   await expect(about.getByRole('heading', { name: 'About', level: 2 })).toBeVisible()
   await expect(about.getByRole('link', { name: commit.slice(0, 7) })).toBeVisible()
+  await expect(about.getByText(`Seti ${SOURCE_RELEASE} at`)).toBeVisible()
   await expect(about.locator('[data-update="available"]')).toContainText('2 new commits on main')
   await expect(whatsNew(page).getByRole('region').first()).toBeVisible()
 })

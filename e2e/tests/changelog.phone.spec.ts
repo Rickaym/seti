@@ -1,4 +1,5 @@
 import { seeChangelogBefore } from './support/changelog-news.js'
+import { SOURCE_RELEASE } from './support/changelog.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 
@@ -22,6 +23,7 @@ test('on a phone the menu carries the news dot to the About page in Settings tha
   await item.click()
   await expect(page).toHaveURL(/#settings\/about$/)
 
+  await expect(main.getByText(`Seti ${SOURCE_RELEASE} at`)).toBeVisible()
   await expect(main.locator('[data-update="available"]')).toContainText('2 new commits on main')
   await expect(main.locator('li[data-commit]').filter({ has: page.locator('[data-news]') })).toHaveCount(3)
   const breaking = main.getByRole('listitem').filter({ hasText: 'keep tools within the limit' })

@@ -1,7 +1,6 @@
 {
   "name": "@seti/server",
   "private": true,
-  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "NODE_ENV=development tsx watch src/index.ts",
@@ -19,7 +18,8 @@
     "mod": "tsx src/mod-cli.ts",
     "check-types": "tsc --noEmit",
     "test": "vitest run",
-    "migrate-from-sqlite": "tsx src/migrate-from-sqlite.ts"
+    "migrate-from-sqlite": "tsx src/migrate-from-sqlite.ts",
+    "release": "tsx src/release/cli.ts"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.327",

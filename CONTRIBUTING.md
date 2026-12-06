@@ -331,11 +331,22 @@ ASCII and YAML carries no comments. Prettier keeps the line breaks in Markdown, 
 
 ## Releases and the changelog
 
-`main` is the release line; there are no server release tags and no changelog file. An install
-follows `origin/main` with `scripts/upgrade.sh`, which builds, backs up the database, restarts and
-rolls back when the health check fails. Seti's What's new list shows the commits since the running
-version, listing `feat`, `fix` and `perf` commits and leaving out dependency bumps. Because each PR
-lands as one squashed commit, its title is its changelog entry.
+`main` is where every change lands, and releases mark points on it with semantic versions. The
+root `package.json` holds the one product version; `pnpm release` writes it into `ea/pyproject.toml`
+and `ea/uv.lock` too, and the mod API keeps its own version in `shared/src/mods.ts`, which each
+release names. Because each PR lands as one squashed commit, its title decides the release: `fix`
+and `perf` make a patch release, `feat` a minor one, and `!` or a `BREAKING CHANGE:` footer a major
+one; before 1.0 a breaking change raises the minor version. `chore`, `docs`, `test`, `refactor`,
+`ci` and dependency bumps make no release on their own.
+
+After each push to `main`, the release workflow keeps one PR open on the `release/next` branch,
+titled `chore(release): X.Y.Z`. It sets the version and adds the release's section to
+`CHANGELOG.md`: upgrade notes first, then Features, Fixes and Performance. The PR carries the `hold`
+label, so only a maintainer merges it; merging it tags `vX.Y.Z` and publishes the GitHub release
+with the same notes. When a change asks something of whoever upgrades, such as a long migration, a
+setting to flip or a re-pair, give one of its commits an `Upgrade-note:` footer; the line becomes an
+upgrade note. Settings, About reads the same commits with the same rules, so What's new and the
+changelog agree.
 
 Maintainers release the Android app with `pnpm android:release` to Firebase App Distribution, which
 tags `android/v<version>-<n>`, and with `pnpm android:release --play` to Google Play, which tags

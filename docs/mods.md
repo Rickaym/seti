@@ -480,8 +480,9 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.37.0, which drops `api.app.useTheme` and `api.agents.shown`, which no
-mod uses any more, and lets a `modPage` command's `when` hide it; 1.36.0 added `api.documents`
+This Seti offers mod API 1.38.0, which adds `release`, the release version such as 0.2.0, to the
+version `api.version` reports; 1.37.0 dropped `api.app.useTheme` and `api.agents.shown`, which no
+mod uses any more, and let a `modPage` command's `when` hide it; 1.36.0 added `api.documents`
 (larger documents for bundled mods) and the kit's `FloatingWindow` and `windowPlace`; 1.35.0 added the `modPage` command place, the `CHORDS_FIRST` panel
 marker and `api.agents.useList`; 1.34.0 added file viewers that save the file they show (`saves`,
 with `place`, `hash` and `save` in the viewer's props), files in `api.agents.send`,

@@ -22,6 +22,8 @@ export interface ChangelogEntry {
 export interface SetiVersion {
   commit: string
   date: string
+  /** The release version, such as 0.2.0, the root package.json states; null when it states none. */
+  release: string | null
 }
 
 interface ChangelogNews {
