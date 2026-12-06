@@ -2,7 +2,8 @@ import { EGRESS_HOLD_MINUTES, type EgressWrite, type EgressWriteAnswer, type Tas
 import { audit } from './audit.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { tasks } from './db.js'
-import { defaultBranches, pullOfNode } from './egress-github-facts.js'
+import { dangerHeadline, dangerPlain } from './egress-danger-words.js'
+import { branchRisk, defaultBranches, pullOfNode, tagReleased } from './egress-github-facts.js'
 import { coveringCall, type HeldWrite } from './egress-grants.js'
 import { deniedAnswer, unansweredAnswer, writeHeadline, writePlain } from './egress-write-words.js'
 import { allowedOwners, ownOwners } from './outward-push.js'
@@ -13,16 +14,20 @@ import { currentToolCall, openCommand } from './tool-calls.js'
 const ALLOW: EgressWriteAnswer = { allow: true }
 
 /** Why the proxy asks about a write: a merge, a push to the default branch, or outside the user. */
-type Why = 'merge' | 'default' | 'outside'
+type Why = 'danger' | 'merge' | 'default' | 'outside'
+
+type Danger = NonNullable<EgressWrite['danger']>
 
 /** A held write as Seti reads it: why it asks, the repository and the pull request it merges. */
 interface Read {
   why: Why
   held: HeldWrite
   pull: { repo: string; number: number } | null
+  danger: Danger | null
 }
 
 const REASONS: Readonly<Record<Why, string>> = {
+  danger: 'Destructive changes ask, in Bypass too',
   merge: 'Merges ask',
   default: "Pushes to a repository's default branch ask",
   outside: 'Writes outside your organisations ask',
@@ -49,6 +54,39 @@ async function toDefault(write: EgressWrite, repo: string | null): Promise<boole
   return branches.some((branch) => defaults.includes(branch))
 }
 
+/** A deleted branch or tag that asks: a branch at risk, or a tag a release uses; else null. */
+async function riskyDelete(repo: string, ref: string): Promise<Danger | null> {
+  if (ref.startsWith('tag ')) {
+    const tag = ref.slice('tag '.length)
+    return (await tagReleased(repo, tag)) ? { kind: 'tag_delete', target: tag, detail: null } : null
+  }
+  const risk = await branchRisk(repo, ref)
+  return risk === null ? null : { kind: 'branch_delete', target: ref, detail: risk }
+}
+
+/** The destructive change a write makes, confirmed where a delete asks only when it matters. */
+async function dangerOf(write: EgressWrite, repo: string | null): Promise<Danger | null> {
+  const { danger } = write
+  if (
+    repo !== null &&
+    danger !== null &&
+    danger.target !== null &&
+    (danger.kind === 'branch_delete' || danger.kind === 'tag_delete')
+  ) {
+    return riskyDelete(repo, danger.kind === 'tag_delete' ? `tag ${danger.target}` : danger.target)
+  }
+  if (danger !== null || repo === null) {
+    return danger
+  }
+  for (const ref of write.refs.filter((one) => one.startsWith('delete '))) {
+    const risky = await riskyDelete(repo, ref.slice('delete '.length))
+    if (risky !== null) {
+      return risky
+    }
+  }
+  return null
+}
+
 /** Why Seti asks about the write, or null for an ordinary write inside the user's organisations. */
 async function readWrite(task: Task, write: EgressWrite): Promise<Read | null> {
   const pull = write.merge === null ? null : await pullOf(write)
@@ -56,13 +94,18 @@ async function readWrite(task: Task, write: EgressWrite): Promise<Read | null> {
   const owner = repo?.split('/')[0]?.toLowerCase()
   const outside = owner !== undefined && !(await ownOwners(task)).has(owner)
   const kind = write.merge === null ? write.kind : 'merge'
+  const read = (why: Why, danger: Danger | null = null): Read => ({ why, held: { kind, repo }, pull, danger })
+  const danger = await dangerOf(write, repo)
+  if (danger !== null) {
+    return read('danger', danger)
+  }
   if (outside) {
-    return { why: 'outside', held: { kind, repo }, pull }
+    return read('outside')
   }
   if (write.merge !== null) {
-    return { why: 'merge', held: { kind, repo }, pull }
+    return read('merge')
   }
-  return (await toDefault(write, repo)) ? { why: 'default', held: { kind, repo }, pull } : null
+  return (await toDefault(write, repo)) ? read('default') : null
 }
 
 /**
@@ -73,6 +116,9 @@ async function readWrite(task: Task, write: EgressWrite): Promise<Read | null> {
 async function letThrough(task: Task, { why, held }: Read): Promise<boolean> {
   if (coveringCall(task.id, held, why !== 'outside') !== null) {
     return true
+  }
+  if (why === 'danger') {
+    return false
   }
   const owner = held.repo?.split('/')[0]?.toLowerCase()
   if (why === 'outside') {
@@ -118,6 +164,7 @@ async function auditHeld(task: Task, write: EgressWrite, read: Read, allowed: bo
       repo: read.held.repo,
       kind: read.held.kind,
       why: read.why,
+      danger: read.danger?.kind ?? null,
       method: write.method,
       path: write.path,
       refs: write.refs,
@@ -131,15 +178,24 @@ function cautionOf(read: Read): 'outward' | 'write' | undefined {
   if (read.why === 'outside') {
     return 'outward'
   }
-  return read.pull === null ? 'write' : undefined
+  return read.pull === null || read.danger !== null ? 'write' : undefined
+}
+
+/** The request's words: a destructive change, a merge as PERM-19 words it, or Seti's headline. */
+function wordsOf(write: EgressWrite, read: Read, from: string) {
+  if (read.danger !== null) {
+    return { plain: dangerPlain(dangerHeadline(read.danger, read.held.repo, write.method), from) }
+  }
+  return read.pull === null
+    ? { plain: writePlain(write, from) }
+    : { shell: { command: mergeCommand(write, read.pull) } }
 }
 
 /** Asks the user and waits for the answer, while the proxy holds the request open. */
 async function askUser(task: Task, write: EgressWrite, read: Read): Promise<EgressWriteAnswer> {
   await auditHeld(task, write, read, false)
   const from = senderOf(task, read.held)
-  const pull = read.pull
-  const words = pull === null ? { plain: writePlain(write, from) } : { shell: { command: mergeCommand(write, pull) } }
+  const words = wordsOf(write, read, from)
   const caution = cautionOf(read)
   const install = (await timeoutSettings.get()).request_timeout_minutes
   const ids: string[] = []

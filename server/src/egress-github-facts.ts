@@ -1,4 +1,4 @@
-import { gh } from './github.js'
+import { gh, viewerLogin } from './github.js'
 import { cache } from './redis.js'
 
 const HOUR_S = 60 * 60
@@ -41,5 +41,53 @@ export async function pullOfNode(node: string): Promise<{ repo: string; number: 
     return /^[\w.-]+\/[\w.-]+$/.test(repo) && /^\d+$/.test(number) ? { repo, number: Number(number) } : null
   } catch {
     return null
+  }
+}
+
+/** Whether gh failed because GitHub answered that the thing does not exist. */
+const notFound = (e: unknown) => e instanceof Error && /HTTP 404|Not Found/i.test(e.message)
+
+/**
+ * Why deleting a branch asks: it is the default, it is protected, or someone else has an open PR
+ * from it; null when it is a plain feature branch. When Seti cannot read it, it asks.
+ */
+export async function branchRisk(repo: string, branch: string): Promise<string | null> {
+  if ((await defaultBranches(repo)).includes(branch)) {
+    return 'the default branch'
+  }
+  try {
+    const name = encodeURIComponent(branch)
+    if ((await gh(['api', `repos/${repo}/branches/${name}`, '--jq', '.protected'])).trim() === 'true') {
+      return 'a protected branch'
+    }
+    const authors = await gh([
+      'pr',
+      'list',
+      '-R',
+      repo,
+      '--head',
+      branch,
+      '--state',
+      'open',
+      '--json',
+      'author',
+      '--jq',
+      '.[].author.login',
+    ])
+    const me = (await viewerLogin()).toLowerCase()
+    const other = authors.split('\n').find((login) => login.trim() !== '' && login.trim().toLowerCase() !== me)
+    return other === undefined ? null : `with an open PR by ${other.trim()}`
+  } catch (e) {
+    return notFound(e) ? null : 'a branch Seti could not read'
+  }
+}
+
+/** Whether a release uses the tag; true when Seti cannot tell, so deleting it asks. */
+export async function tagReleased(repo: string, tag: string): Promise<boolean> {
+  try {
+    await gh(['api', `repos/${repo}/releases/tags/${encodeURIComponent(tag)}`, '--jq', '.id'])
+    return true
+  } catch (e) {
+    return !notFound(e)
   }
 }

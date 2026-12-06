@@ -987,7 +987,17 @@ interrupted only for that.
   goes through unasked, except a merge: `PUT /repos/<o>/<r>/pulls/<n>/merge`, the GraphQL
   `mergePullRequest`, `enablePullRequestAutoMerge` and `enqueuePullRequest`, and a push that
   updates the repository's default branch, read from GitHub and cached an hour, `main` or `master`
-  where it cannot be read. Outside them, every write PERM-15 asks about for a command asks here
+  where it cannot be read. A destructive change asks inside and outside them and in Bypass:
+  deleting a repository; deleting a branch that is the default, protected, or the head of an open
+  PR by someone else; deleting a tag a release uses; changing branch protection or rulesets;
+  changing a repository's visibility, collaborators or team access; publishing a release (a draft
+  passes) or deleting a release, release asset or package; and setting or deleting Actions,
+  Dependabot or Codespaces secrets, Actions variables, deploy keys and webhooks, by REST or by the
+  GraphQL mutations that make them (`deleteRef`, branch protection and ruleset mutations,
+  `updateTeamsRepository`, `deletePackageVersion`). Only the user's own allow rule or answer for
+  the agent's command that names it lets one through, and it reads as what it changes ("Make
+  acme/web public", "Delete branch shared on acme/web, with an open PR by dana"), never answerable
+  from a notification. Outside them, every write PERM-15 asks about for a command asks here
   too, and a write whose repository the request does not name (a GraphQL write other than a
   merge, an API path outside `/repos/`) goes through, as PERM-15 does not read those. An ask is
   let through by an open shell call of the agent's own that names the write as PERM-15 reads it

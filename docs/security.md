@@ -283,7 +283,11 @@ the proxy applies one policy to every GitHub request that carries your token, wh
 other branches, pull requests, issues, comments, reviews, labels, workflow runs and every GraphQL
 write but a merge. A merge asks, by any route: `gh pr merge`, the REST merge, GraphQL's merge,
 auto-merge and merge queue mutations, and a push to the default branch. Outside your
-organisations, what the push check asks about for a command asks here too. Your allow rules,
+organisations, what the push check asks about for a command asks here too. Destructive changes
+ask everywhere, in Bypass too: deleting a repository, a release, a package, a tag a release uses
+or a branch that is the default, protected or someone else's open PR; changing branch
+protection, rulesets, visibility, collaborators or team access; publishing a release; and
+setting or deleting secrets, Actions variables, deploy keys and webhooks. Your allow rules,
 your answer to the command itself, `PushTo` rules and Bypass let an ask through as they do for
 commands.
 

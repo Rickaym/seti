@@ -3,7 +3,7 @@ import { apiPatch, apiPut, errorText } from '@/api'
 import { toast } from '@/lib/toast'
 
 export const BYPASS_DETAIL =
-  "Runs every tool without asking for the hours you pick, then turns off by itself. Merges and pushes to a default branch in your organisations, from it or the scripts it starts, also go through unasked. Ask rules still ask; deny rules, Seti's guards and the sandbox still apply."
+  "Runs every tool without asking for the hours you pick, then turns off by itself. Merges and pushes to a default branch in your organisations, from it or the scripts it starts, also go through unasked; destructive changes such as deleting a repository still ask. Ask rules still ask; deny rules, Seti's guards and the sandbox still apply."
 
 export const SANDBOX_HINT = {
   on: 'Sandbox on: this agent sees its code, not your dotfiles, keys or Seti. Turn it off for docker or local databases.',
