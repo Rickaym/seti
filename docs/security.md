@@ -274,6 +274,24 @@ because a mask catches only an exact copy: a host that escapes, encodes, compres
 value would pass it anyway, and masking would mean holding and rewriting every response from the
 host. Treat a host with Body on as able to show the value to the agent if it echoes its input.
 
+## Writes from processes an agent starts
+
+The push check reads an agent's own commands. A script one of them starts, such as a test run, a
+Makefile target or a file the agent just wrote, reaches GitHub through the same egress proxy, so
+the proxy checks those writes itself ([EGR-19](protocol.md#73-egress)). It reads every GitHub
+request that carries your token: fetches, clones, reads of the API and GraphQL queries pass; a
+push, an API call that writes or a GraphQL mutation goes through only while one of the agent's own
+open commands names that write (its `git push`, `gh pr merge` and the like, which Seti let run),
+on your `PushTo` rule for the owner, in Bypass inside your organisations, or once on your Allow.
+Anything else is refused before it leaves, and you get a request that names the write ("Push
+feat/x to acme/web") and says a process sent it. Allow lets that same write through once in the
+next ten minutes and Seti tells the agent to run it again; Deny tells the agent no. A push from a
+background job, `nohup` or a stdio MCP server inside the sandbox is such a process too.
+
+The check covers GitHub only. Other connections' hosts get their values on every method, as
+before, and hosts on the allowlist without a connection are tunnelled unread, carrying nothing of
+yours.
+
 ## What Seti downloads
 
 Seti downloads two programs by itself, each only after you turn its runtime on in Settings,
@@ -649,6 +667,8 @@ inside its own sandbox and permissions, and never posts to everyone.
 - Review rules for one tool trust the server's own annotations to list its other writing tools; a
   rule for the whole server does not depend on them.
 - Seti writes to a GitHub PR in one case: the preview label, while the PR previews mod is on.
+- A process an agent starts can write to a connection's hosts other than GitHub's with the
+  connection's value, as the agent's own command can (Writes from processes an agent starts).
 - An unsandboxed agent can write its folders' settings like any other file; asking before a
   command that is not read-only, and before an edit of those files, is the only guard there.
 - Claude Code applies a mid-session change of a folder's settings unless a hook blocks it; Seti's

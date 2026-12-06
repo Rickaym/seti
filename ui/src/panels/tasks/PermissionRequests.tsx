@@ -86,7 +86,8 @@ const COMMAND = 'bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pr
 
 /** The command as written, under Command when Seti words it above; a worded tool call has Details. */
 function Command({ request }: { request: PermissionRequest }) {
-  if (request.summary === '' || (request.plain !== null && request.tool_name.startsWith('mcp__'))) {
+  const worded = request.plain !== null && (request.tool_name.startsWith('mcp__') || request.kind === 'egress')
+  if (request.summary === '' || worded) {
     return null
   }
   const steps = request.plain?.steps ?? null

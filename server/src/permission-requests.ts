@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { CanUseTool, PermissionMode, PermissionResult, PermissionUpdate } from '@anthropic-ai/claude-agent-sdk'
-import type { PermissionCaution, PermissionRequest, PermissionRequestKind } from '@seti/shared'
+import type { PermissionCaution, PermissionRequest, PermissionRequestKind, RequestPlain } from '@seti/shared'
 import { askRuleHolds } from './ask-rule-held.js'
 import { answerAway, answerIfAway, askKey, awayNow } from './away-answers.js'
 import { flowAllow } from './away-flow-gate.js'
@@ -159,6 +159,8 @@ interface Ask {
   shell?: PrSource
   /** Told the request's id once it waits for the user. */
   opened?: (id: string) => void
+  /** Seti's own words for a request that is no tool call, such as a write a process sent. */
+  plain?: RequestPlain
 }
 
 /** The call the user allowed after a restart cut it off runs once without a second request. */
@@ -266,6 +268,9 @@ async function awayDenial(taskId: string, ask: Ask, hash: string): Promise<Answe
 
 /** The call in plain words, and its caution: a code-host write without them asks for care too. */
 async function wordsOf(taskId: string, ask: Ask) {
+  if (ask.plain !== undefined) {
+    return { plain: ask.plain, caution: ask.caution ?? null }
+  }
   const shell = shellOf(ask)
   const plain = shell === undefined ? await plainCall(taskId, ask.tool, ask.input) : await plainWords(taskId, shell)
   const unsaid = (plain === null || plain.others > 0) && writesUnsaid(shell)
@@ -376,6 +381,15 @@ export const askForReview = async (
   call: Pick<Ask, 'tool' | 'callId' | 'input'>,
   signals: readonly AbortSignal[],
 ): Promise<Answer> => askUser(taskId, { ...call, kind: 'review', reason: REVIEW_REASON, suggestions: [] }, signals)
+
+/** Asks the user about a GitHub write a process of the agent sent: Allow, Deny, no rule or edit. */
+export const askAboutEgressWrite = async (
+  taskId: string,
+  asked: Pick<Ask, 'tool' | 'input' | 'reason' | 'plain' | 'opened'>,
+  signals: readonly AbortSignal[],
+): Promise<PermissionResult> =>
+  (await askUser(taskId, { ...asked, kind: 'egress', caution: 'write', suggestions: [], rewrites: false }, signals))
+    .result
 
 /** What the user answered a request, or that the session dropped it before they did. */
 export type UserAnswer =
