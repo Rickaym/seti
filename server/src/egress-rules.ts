@@ -13,6 +13,8 @@ export interface EgressRule {
   port: number
   /** Lowercase header name. */
   header: string
+  /** Where the value comes from, as the agent is told; never the value. */
+  source: string
   /** The header value for a request, null when the rule has none, or the sign-in that expired. */
   value: (url: URL) => Promise<string | null | SignInExpired>
   /** A fresh value after the upstream answered 401 to `refused`; absent when it cannot renew. */

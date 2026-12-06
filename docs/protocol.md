@@ -921,6 +921,8 @@ interrupted only for that.
   never the host's own. SSH is off by default; a host is usable only with a login in the
   credential for it and every jump host, with pinned host keys and only those logins' keys.
 - EGR-12: Tool servers an agent leaves out MUST be denied to its runtime and get no proxy sign-in.
+  A local server of other directories is left out unless the agent, its credential or a default
+  turns it on, as the agent's server list shows.
 - EGR-13: A maintenance session's proxy allows the model provider alone, with the agent's model
   login: no connection, allowlist, claude.ai connector, cloud or SSH, and no placeholder is issued.
   It carries the agent's model hosts (EGR-17), and audits each request it refuses for a
@@ -972,6 +974,13 @@ interrupted only for that.
   never a header or body. When the control plane does not answer in time the write is refused with 503. Other connections' hosts are not checked this way.
   Why: the push check reads the agent's own calls only, and a script an allowed command starts
   reached GitHub with the agent's token for any method.
+- EGR-20: An answer to a request on which the proxy set a header from a connection or an MCP
+  sign-in carries an `x-seti-proxy` header with one sentence naming the header and where it came
+  from, and saying it replaced any the agent sent; when the host answered 401 or 403 it also says
+  to tell the user instead of retrying. A 401 or 403 answer to a request whose URL or headers had
+  a connection's value swapped in names the connection and says the value is wrong, expired or
+  lacks access and only the user replaces it in Settings, Connections. The sentence never holds a
+  value, and the sandbox prompt tells the agent to read it.
 
 ### 7.4 Permission rules and requests
 
@@ -2340,7 +2349,9 @@ store, the audit chain and every record.
   connector, MCP sign-in, connection and AWS value it puts on a request, and the node's ssh agents
   ask for their keys on each load; the node keeps none between requests. A changed or removed
   connection therefore applies to the next request, with no delay, and a changed ssh key or host
-  reloads the node's ssh agents. A sandbox the control plane builds gets the AWS token of the
+  reloads the node's ssh agents. A connection's hosts, header or credentials the user changes in
+  Settings reach the running proxies of the agents that carried or now carry it at once, so they
+  too apply to the next request. A sandbox the control plane builds gets the AWS token of the
   node's proxy. While the control plane restarts, a request that needs a value, or the agent's
   allowed hosts, ssh hops or AWS switch, waits for it up to 30 seconds; after that the proxy
   answers 503, which clients retry.
