@@ -468,8 +468,10 @@ jobs:
           corepack enable pnpm
           bash -c '. scripts/lib.sh && release_dependencies "$PWD"'
           mkdir -p -m 700 "$SETI_HOME/credentials"
-          for name in secret-key local-token-user local-token-ea; do
-            (umask 077 && node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' > "$SETI_HOME/credentials/$name")
+          key() { node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString(process.argv[1]))' "$1"; }
+          (umask 077 && key base64 > "$SETI_HOME/credentials/secret-key")
+          for name in local-token-user local-token-ea; do
+            (umask 077 && key base64url > "$SETI_HOME/credentials/$name")
           done
           scripts/start.sh > "$RUNNER_TEMP/seti.log" 2>&1 &
           if ! SETI_TOKEN_FILE="$SETI_HOME/credentials/local-token-user" deploy/health-check.sh 180; then
