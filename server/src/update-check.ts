@@ -7,6 +7,7 @@ import { inBackground } from './background.js'
 import { runningVersion } from './changelog.js'
 import { readCommits } from './commits.js'
 import { git } from './git.js'
+import { installedRelease } from './release-install.js'
 
 const exec = promisify(execFile)
 
@@ -83,6 +84,10 @@ async function check(dir: string): Promise<SetiUpdate> {
   const version = await runningVersion(dir)
   if (version === null) {
     return unknown('Seti does not run from a git checkout.')
+  }
+  const release = installedRelease(dir)
+  if (release !== null) {
+    return unknown(`Seti runs release ${release.version} from its archive, so it has no branch to compare with.`)
   }
   let latest: string
   try {

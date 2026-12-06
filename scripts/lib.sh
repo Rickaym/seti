@@ -30,6 +30,18 @@ die() {
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# Installs a release's production dependencies as its lockfile pins them, then builds only the
+# native packages package.json allows, so no development tool's script runs.
+release_dependencies() {
+  local root=$1 builds=()
+  read -r -a builds <<<"$(node -e '
+    const pkg = require(process.argv[1])
+    const dev = pkg.devDependencies ?? {}
+    console.log(pkg.pnpm.onlyBuiltDependencies.filter((name) => !(name in dev)).join(" "))
+  ' "${root}/package.json")"
+  (cd "$root" && pnpm install --frozen-lockfile --prod --ignore-scripts && pnpm rebuild "${builds[@]}")
+}
+
 # What a split Seti's node runs, as one id: its bundled code and the package files that pin it.
 node_build_id() {
   local root=$1

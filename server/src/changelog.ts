@@ -3,20 +3,27 @@ import { CHANGELOG_LIMIT_MAX, type Changelog, type SetiVersion } from '@seti/sha
 import { type Commit, FIELD, isoDate, readCommits } from './commits.js'
 import { git } from './git.js'
 import { productVersionOf } from './product-version.js'
+import { installedHistory, installedRelease } from './release-install.js'
 import { changelogStore } from './store/changelog.js'
+
+/** The version a release archive states, for Seti unpacked from one rather than cloned. */
+function releaseVersion(dir: string): SetiVersion | null {
+  const release = installedRelease(dir)
+  return release === null ? null : { commit: release.commit, date: release.date, release: release.version }
+}
 
 async function readVersion(dir: string): Promise<SetiVersion | null> {
   try {
     const top = await git(dir, 'rev-parse', '--show-toplevel')
     if (fs.realpathSync(top) !== fs.realpathSync(dir)) {
-      return null
+      return releaseVersion(dir)
     }
     const [commit, date] = (await git(dir, 'log', '-1', `--format=%H${FIELD}%cI`, 'HEAD')).split(FIELD)
     return commit === undefined || date === undefined
       ? null
       : { commit, date: isoDate(date), release: productVersionOf(dir) }
   } catch {
-    return null
+    return releaseVersion(dir)
   }
 }
 
@@ -49,13 +56,21 @@ async function history(dir: string, head: string): Promise<Commit[]> {
   if (found !== undefined) {
     return found
   }
-  const read = readCommits(dir, head, CHANGELOG_LIMIT_MAX + 1).catch(() => [])
+  const read =
+    installedRelease(dir)?.commit === head
+      ? Promise.resolve(installedHistory(dir))
+      : readCommits(dir, head, CHANGELOG_LIMIT_MAX + 1).catch(() => [])
   histories.set(key, read)
   return read
 }
 
 /** Commits on the first-parent line after `base` up to `head`; null when git does not know `base`. */
 async function since(dir: string, base: string, head: string): Promise<Set<string> | null> {
+  if (installedRelease(dir)?.commit === head) {
+    const commits = (await history(dir, head)).map((commit) => commit.commit)
+    const at = commits.indexOf(base)
+    return at === -1 ? null : new Set(commits.slice(0, at))
+  }
   try {
     const out = await git(dir, 'rev-list', '--first-parent', `${base}..${head}`)
     return new Set(out.split('\n').filter((line) => line !== ''))

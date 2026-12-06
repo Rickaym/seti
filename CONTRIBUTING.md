@@ -348,6 +348,15 @@ setting to flip or a re-pair, give one of its commits an `Upgrade-note:` footer;
 upgrade note. Settings, About reads the same commits with the same rules, so What's new and the
 changelog agree.
 
+Each release attaches `seti-X.Y.Z.tar.gz`, `SHA256SUMS` and a build provenance attestation. The
+archive is a ready-to-run tree: the server source that tsx runs, the built UI, the shared packages,
+bundled mods, the EA, deploy units, the install scripts, docs and licence, plus `release.json` and
+`changelog.json`, which stand in for git so About shows the release and its history. Tests, e2e,
+the Android app and development tooling stay out; production dependencies install from the lockfile
+on the machine. `pnpm release:archive` builds the same archive locally in `dist/release`, byte for
+byte the same for the same commit. CI builds it on every PR, unpacks it in a clean container,
+starts Seti from it against a fresh database and checks its health.
+
 Maintainers release the Android app with `pnpm android:release` to Firebase App Distribution, which
 tags `android/v<version>-<n>`, and with `pnpm android:release --play` to Google Play, which tags
 `android/play/v<version>-<n>`.
