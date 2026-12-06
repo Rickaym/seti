@@ -108,7 +108,7 @@ function heldKind(call: FlowCall): FlowKind | null {
   if (call.kind === 'repeat') {
     return 'repeat'
   }
-  if (call.caution === 'outward' || call.caution === 'write') {
+  if (call.kind === 'egress' || call.caution === 'outward' || call.caution === 'write') {
     return 'outward'
   }
   return call.caution === 'folder' ? 'outside' : null

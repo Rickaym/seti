@@ -19,7 +19,7 @@ export const FLOW_KINDS = {
   },
   plan: { allows: false, why: 'A plan approval or a mode change decides how the agent works from then on' },
   rule_held: { allows: false, why: "The user's own Ask rule or a review rule asks to see this call first" },
-  outward: { allows: false, why: 'The push check found a write outside the user organisations' },
+  outward: { allows: false, why: 'The push check, or the egress proxy holding a write a process sent' },
   repeat: { allows: false, why: 'The agent repeats a call with the same result, which wants a look' },
   outside: { allows: false, why: "It names a path outside the agent's folders" },
   network: { allows: false, why: 'It fetches from or searches the web, which may reach hosts not allowed' },

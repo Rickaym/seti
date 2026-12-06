@@ -63,6 +63,7 @@ const CASES: readonly [string, FlowCall, FlowKind, Partial<FlowContext>?][] = [
   ['a review rule hold', { tool: 'mcp__gmail__search_threads', input: {}, kind: 'review' }, 'rule_held'],
   ['the push check', { ...bash('git push origin main'), caution: 'outward' }, 'outward'],
   ['a repeat', { ...bash('pnpm test'), kind: 'repeat' }, 'repeat'],
+  ['a write a process sent, held at the proxy', { tool: 'git push', input: {}, kind: 'egress' }, 'outward'],
   ['a path outside', { tool: 'Read', input: { file_path: '/etc/shadow' }, kind: 'tool' }, 'outside'],
   ['an edit outside', { tool: 'Edit', input: { file_path: '/home/u/.bashrc' }, kind: 'tool' }, 'outside'],
   ['a blocked path', { tool: 'Read', input: { file_path: 'a' }, kind: 'tool', caution: 'folder' }, 'outside'],
