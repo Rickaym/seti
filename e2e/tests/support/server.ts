@@ -5,7 +5,7 @@ import path from 'node:path'
 import type { Readable } from 'node:stream'
 import { setTimeout as delay } from 'node:timers/promises'
 import { markerEnv } from '../../../server/src/test-leaks.js'
-import { SOURCE_HISTORY, UPSTREAM_HISTORY } from './changelog.js'
+import { SOURCE_HISTORY, SOURCE_RELEASE, UPSTREAM_HISTORY } from './changelog.js'
 import { dropDatabases } from './db.js'
 import { DEMO_DATABASE_URL, LOCAL_TOKENS, paths, PLUGIN, serverEnv, SPLIT_NODE } from './env.js'
 import { seedSessions } from './sessions.js'
@@ -63,6 +63,7 @@ function seedSource(dir: string, origin: string): void {
   }
   fs.mkdirSync(dir, { recursive: true })
   git(dir, 'init', '--initial-branch=main')
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ version: SOURCE_RELEASE }))
   commitHistory(dir, SOURCE_HISTORY)
   git(paths.root, 'init', '--bare', '--initial-branch=main', origin)
   git(dir, 'remote', 'add', 'origin', origin)

@@ -1,3 +1,6 @@
+/** The release version the checkout's package.json states. */
+export const SOURCE_RELEASE = '0.4.2'
+
 /** The history of the checkout each worker's Seti reads its changelog from, oldest first. */
 export const SOURCE_HISTORY = [
   { date: '2026-10-01T09:00:00Z', message: 'chore: seed' },

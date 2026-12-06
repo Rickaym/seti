@@ -1,7 +1,12 @@
 {
   "name": "seti",
+  "version": "0.1.0",
   "private": true,
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Rickaym/seti.git"
+  },
   "type": "module",
   "packageManager": "pnpm@10.32.1",
   "engines": {
@@ -28,6 +33,7 @@
     "check:ea": "cd ea && uv sync --locked --quiet && uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest -q",
     "banner": "node scripts/banner.mjs",
     "android:release": "node scripts/android-release.mjs",
+    "release": "pnpm --silent --filter @seti/server release",
     "pilot:call": "node scripts/pilot-call.mjs",
     "test": "pnpm -r run test",
     "e2e": "pnpm --filter @seti/e2e e2e",

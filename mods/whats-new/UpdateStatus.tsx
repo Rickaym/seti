@@ -5,10 +5,15 @@ import { useWhatsNew } from './mod-context'
 
 const plural = (count: number, one: string, many: string) => `${String(count)} ${count === 1 ? one : many}`
 
-/** The running commit as a link, and when it was made. */
+/** The running release and commit, the commit as a link, and when it was made. */
 export function RunningVersion({ version }: { version: SetiVersion }) {
   return (
     <>
+      {version.release !== null && (
+        <span data-release={version.release} className="font-medium text-foreground">
+          Seti {version.release} at{' '}
+        </span>
+      )}
       <a
         href={commitUrl(version.commit)}
         target="_blank"

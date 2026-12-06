@@ -4,7 +4,8 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import type { SetiUpdate } from '@seti/shared'
 import { inBackground } from './background.js'
-import { readCommits, runningVersion } from './changelog.js'
+import { runningVersion } from './changelog.js'
+import { readCommits } from './commits.js'
 import { git } from './git.js'
 
 const exec = promisify(execFile)
@@ -95,7 +96,7 @@ async function check(dir: string): Promise<SetiUpdate> {
     return {
       ...base,
       state: missing.length > 0 ? 'available' : 'current',
-      latest: head === undefined ? null : { commit: head.commit, date: head.date },
+      latest: head === undefined ? null : { commit: head.commit, date: head.date, release: null },
       behind: missing.length,
       notable: missing.filter((commit) => commit.notable).length,
       error: null,

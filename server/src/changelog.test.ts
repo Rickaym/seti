@@ -6,7 +6,8 @@ import type { SetiVersionApi } from '@seti/mod-api'
 import type { Changelog } from '@seti/shared'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { asMod } from './access.js'
-import { isNotable, parseCommit, readChangelog } from './changelog.js'
+import { readChangelog } from './changelog.js'
+import { isNotable, parseCommit } from './commits.js'
 import { versionApi } from './mods/version.js'
 import { changelogStore } from './store/changelog.js'
 import { checkForUpdate, updateCommand } from './update-check.js'
@@ -113,6 +114,7 @@ function commit(dir: string, message: string, day: number): string {
 function seedRepo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-changelog-'))
   run(dir, 'init', '-q', '--initial-branch=main')
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ version: '0.3.1' }))
   commit(dir, 'chore: seed', 1)
   const feat = commit(dir, 'feat: add the grid (#1)', 2)
   const fix = commit(dir, 'fix(ea)!: keep tools in range (#2)\n\nThe EA went quiet on calls.', 3)
@@ -148,7 +150,7 @@ describe('the seti.version capability', () => {
 
   it('lists first-parent commits, newest first, with the running version', async () => {
     const log = await version.changelog(200)
-    expect(log.version).toEqual({ commit: repo.shas.docs, date: '2026-10-05T12:00:00.000Z' })
+    expect(log.version).toEqual({ commit: repo.shas.docs, date: '2026-10-05T12:00:00.000Z', release: '0.3.1' })
     expect(log.entries.map((e) => [e.type, e.scope, e.description, e.pr, e.notable])).toEqual([
       ['docs', null, 'explain the grid', null, false],
       ['perf', null, 'faster lists', 4, true],

@@ -1,0 +1,124 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: plan
+    if: ${{ !github.event.repository.fork }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      releasable: ${{ steps.plan.outputs.releasable }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - id: plan
+        run: |
+          stated="$(node -p 'require("./package.json").version')"
+          subject="$(git log -1 --format=%s)"
+          if [[ $subject == "chore(release): ${stated}"* ]] && ! git rev-parse -q --verify "refs/tags/v${stated}" >/dev/null; then
+            printf 'version=%s\nreleasable=false\npublish=true\n' "$stated" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          plan="$(pnpm --silent release plan)"
+          printf '%s\n' "$plan"
+          {
+            printf 'version=%s\n' "$(jq -r .version <<<"$plan")"
+            printf 'releasable=%s\n' "$(jq -r .releasable <<<"$plan")"
+            printf 'publish=false\n'
+          } >> "$GITHUB_OUTPUT"
+
+  release-pr:
+    name: release PR
+    needs: plan
+    if: needs.plan.outputs.releasable == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      BRANCH: release/next
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+      DISPATCH_CI: ${{ secrets.RELEASE_TOKEN == '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: |
+          git switch -C "$BRANCH"
+          version="$(pnpm --silent release prepare)"
+          test -n "$version"
+          pnpm exec prettier --write CHANGELOG.md package.json >/dev/null
+          pnpm check:text
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898283+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet --all --message "chore(release): ${version}"
+          git push --force --quiet origin "HEAD:refs/heads/${BRANCH}"
+          {
+            printf 'Merging this PR releases Seti %s: it tags v%s and publishes the GitHub release.\n\n' "$version" "$version"
+            pnpm --silent release notes "$version"
+          } > "$RUNNER_TEMP/body.md"
+          title="chore(release): ${version}"
+          pr="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [[ -z $pr ]]; then
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md" --label hold
+          else
+            gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/body.md" --add-label hold
+          fi
+          if [[ $DISPATCH_CI == true ]]; then
+            gh workflow run ci.yml --ref "$BRANCH"
+          fi
+
+  publish:
+    name: publish
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: |
+          pnpm --silent release notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          gh release create "v${VERSION}" --target "$GITHUB_SHA" --title "Seti ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md"
