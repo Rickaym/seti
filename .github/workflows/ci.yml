@@ -420,6 +420,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - run: shellcheck -x scripts/*.sh scripts/seti deploy/*.sh
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm release:archive
       - run: |
@@ -483,3 +484,83 @@ jobs:
             const log = require(process.argv[1])
             if (log.version?.release !== process.argv[2] || log.entries.length !== 1) process.exit(1)
           ' "$RUNNER_TEMP/changelog.json" "$stated"
+
+  install-release:
+    name: install from a release
+    needs: changes
+    if: needs.changes.outputs.archive == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      SERVED: ${{ runner.temp }}/served
+      BUILT: ${{ runner.temp }}/built
+      RELEASES_PORT: '8765'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm build
+      - run: |
+          git config user.name ci
+          git config user.email ci@seti.invalid
+          repo="http://127.0.0.1:${RELEASES_PORT}/owner/seti.git"
+          release() {
+            node -e '
+              const fs = require("node:fs")
+              const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"))
+              pkg.version = process.argv[1]
+              pkg.repository.url = process.argv[2]
+              fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n")
+            ' "$1" "$repo"
+            git commit --quiet --all --message "chore(release): $1"
+            pnpm --silent release archive "$BUILT/v$1" >/dev/null
+            cp CHANGELOG.md "$BUILT/v$1/CHANGELOG.md"
+          }
+          release 90.0.0
+          release 90.1.0
+          sed -i '1i throw new Error("this release fails its health check on purpose")' server/src/index.ts
+          release 90.2.0
+          git reset --quiet --hard "HEAD~3"
+          mkdir -p "$SERVED"
+          cp -r "$BUILT/v90.0.0" "$SERVED/"
+      - run: |
+          nohup pnpm --silent --filter @seti/server release-fake-server "$SERVED" "$RELEASES_PORT" > "$RUNNER_TEMP/releases.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS -o /dev/null "http://127.0.0.1:${RELEASES_PORT}/owner/seti/releases/latest/download/install.sh" && break
+            sleep 1
+          done
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: |
+          curl -fsSL "http://127.0.0.1:${RELEASES_PORT}/owner/seti/releases/latest/download/install.sh" |
+            SETI_REPO="http://127.0.0.1:${RELEASES_PORT}/owner/seti.git" bash -s -- --yes --service
+          seti version | grep -F 'Seti 90.0.0'
+          seti status | grep -F 'answers'
+      - run: |
+          cp -r "$BUILT/v90.1.0" "$SERVED/"
+          seti upgrade --check | tee "$RUNNER_TEMP/check.txt"
+          grep -F 'Latest     90.1.0' "$RUNNER_TEMP/check.txt"
+          seti upgrade
+          seti version | grep -F 'Seti 90.1.0'
+      - run: |
+          cp -r "$BUILT/v90.2.0" "$SERVED/"
+          if seti upgrade; then
+            echo 'the broken release was not rolled back' >&2
+            exit 1
+          fi
+          seti version | grep -F 'Seti 90.1.0'
+          seti status | grep -F 'answers'
+      - run: |
+          seti rollback
+          seti version | grep -F 'Seti 90.0.0'
+          seti status | grep -F 'answers'
+      - if: failure()
+        run: |
+          journalctl --user -u seti.service -n 200 --no-pager || true
+          cat "$RUNNER_TEMP/releases.log" || true

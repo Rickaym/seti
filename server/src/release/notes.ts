@@ -1,4 +1,5 @@
 import { isNotable, type ParsedCommit } from '../commits.js'
+import { compareVersions } from './version.js'
 
 /** What one release says: its version, day, mod API and the commits since the last one. */
 export interface ReleaseSection {
@@ -100,4 +101,28 @@ export function prependSection(changelog: string, section: string): string {
     return `${changelog.trimEnd()}\n\n${section}`
   }
   return [...lines.slice(0, first), ...section.trimEnd().split('\n'), '', ...lines.slice(first)].join('\n')
+}
+
+const HEADING = /^## (\d+\.\d+\.\d+) /
+
+const newer = (a: string, b: string): boolean => compareVersions(a, b) > 0
+
+/** The upgrade notes of every release after `from` up to `to`, oldest first. */
+export function upgradeNotesBetween(
+  changelog: string,
+  from: string,
+  to: string,
+): { version: string; notes: string[] }[] {
+  const versions = changelog.split('\n').flatMap((text) => HEADING.exec(text)?.[1] ?? [])
+  return versions
+    .filter((version) => newer(version, from) && !newer(version, to))
+    .reverse()
+    .map((version) => {
+      const lines = (sectionOf(changelog, version) ?? '').split('\n')
+      const start = lines.indexOf('### Upgrade notes')
+      const rest = start === -1 ? [] : lines.slice(start + 1)
+      const end = rest.findIndex((text) => text.startsWith('### '))
+      const notes = (end === -1 ? rest : rest.slice(0, end)).filter((text) => text.startsWith('- '))
+      return { version, notes: notes.map((text) => text.slice(2)) }
+    })
 }

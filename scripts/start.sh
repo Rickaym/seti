@@ -15,7 +15,8 @@ if [[ ${1:-} == node ]]; then
   # shellcheck source=scripts/lib.sh
   source "${root}/scripts/lib.sh"
   run_dir="${SETI_HOME:-${HOME}/.seti}/run"
-  mkdir -p -m 700 "$run_dir"
+  mkdir -p "$run_dir"
+  chmod 700 "$run_dir"
   SETI_BUILD_ID="$(node_build_id "$root")"
   export SETI_BUILD_ID
   printf '%s\n' "$SETI_BUILD_ID" >"${run_dir}/node.build"

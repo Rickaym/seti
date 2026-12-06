@@ -284,3 +284,25 @@ export async function removeNestedDir(
   await fs.promises.rm(dir, { recursive: true, maxRetries: 2 })
   return null
 }
+
+const RELEASE_DIR = /^(?:seti-\d+\.\d+\.\d+|\.unpack\.[A-Za-z0-9]+)$/
+
+/**
+ * Removes an unpacked release, or an unpack an installer left behind, from right in the releases
+ * folder of an install; returns why it refused instead when the folder is not one or is in use.
+ */
+export async function removeReleaseDir(releasesRoot: string, name: string): Promise<string | null> {
+  if (!RELEASE_DIR.test(name)) {
+    return `${name} is not a release folder`
+  }
+  const dir = path.join(releasesRoot, name)
+  if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() !== true) {
+    return `${dir} is not a folder`
+  }
+  const refusal = await busyReason(dir)
+  if (refusal !== null) {
+    return refusal
+  }
+  await fs.promises.rm(dir, { recursive: true, maxRetries: 2 })
+  return null
+}

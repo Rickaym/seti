@@ -1,23 +1,34 @@
 #!/usr/bin/env bash
-# Upgrades this Seti clone: pull, install, build, back up the database, restart, check, roll back.
+# Upgrades Seti: a release install to another release, or a clone to a newer commit; backs up the
+# database, restarts, checks health and rolls back. seti upgrade and seti rollback run it.
 set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/upgrade.sh [--ref <ref>] [--no-backup] [--no-restart] [--force]
+Usage: seti upgrade [--version <x.y.z>] [--check] [--no-backup] [--no-restart] [--force]
+       seti rollback [--force]
+       scripts/upgrade.sh [--ref <ref>] [--no-backup] [--no-restart] [--force]   (a git clone)
 
-Fetches the new version, installs and builds it, dumps the database to SETI_HOME/pg-dumps
-(keeping the newest 10), restarts seti.service and seti-ea.service when they run, and waits for
-the health check. A separate node (seti-node.service) restarts only when what it runs changed.
-Seti applies database migrations itself when it starts. When the build or the health check
-fails, it puts the previous version back and says how to restore the dump.
+A release install downloads the new release beside the running one and verifies it, installs its
+dependencies, dumps the database to SETI_HOME/pg-dumps (keeping the newest 10), points
+<dir>/current at it, restarts seti.service and seti-ea.service when they run, and waits for the
+health check. A clone fetches and builds the new commit instead. A separate node
+(seti-node.service) restarts only when what it runs changed. Seti applies database migrations
+itself when it starts, and a migration that ran is never undone: when the health check fails,
+the previous version comes back only if it knows every migration in the database; otherwise
+Seti stays on the new version and the message says how to restore the dump. A release install
+keeps the last 3 releases for seti rollback.
 
 Options:
-  --ref <ref>    what to upgrade to (default origin/main)
-  --no-backup    skip the database dump
-  --no-restart   install and build only; restart Seti yourself
-  --force        upgrade even with local changes, or rebuild when already up to date
-  -h, --help     show this help
+  --version <x.y.z>  the release to move to (default the latest)
+  --check            print the installed and latest release and the upgrade notes between them
+  --rollback         go back to the release that ran before (seti rollback)
+  --ref <ref>        a clone: what to upgrade to (default origin/main)
+  --no-backup        skip the database dump
+  --no-restart       install only; restart Seti yourself
+  --force            reinstall the same version, upgrade a clone with local changes, or roll
+                     back past migrations after you restored the dump
+  -h, --help         show this help
 USAGE
 }
 
@@ -25,12 +36,19 @@ USAGE
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 REF=origin/main
+REF_ARG=''
+VERSION_ARG=''
+CHECK=0
+ROLLBACK=0
 BACKUP=1
 RESTART=1
 FORCE=0
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --ref) REF=$2; shift ;;
+    --ref) REF=$2; REF_ARG=$2; shift ;;
+    --version) VERSION_ARG=$2; shift ;;
+    --check) CHECK=1 ;;
+    --rollback) ROLLBACK=1 ;;
     --no-backup) BACKUP=0 ;;
     --no-restart) RESTART=0 ;;
     --force) FORCE=1 ;;
@@ -106,6 +124,9 @@ restart_units() {
   systemctl --user restart "${units[@]}"
 }
 
+# What a failed step before the restart does; a release install replaces it in release.sh.
+upgrade_failed() { roll_back "$1"; }
+
 # Puts the previous commit back, rebuilds it, and restarts it when Seti was restarted.
 roll_back() {
   local reason=$1
@@ -148,13 +169,14 @@ fetch_target() {
   ok "${PREVIOUS:0:12} -> ${TARGET:0:12}"
 }
 
+# Dumps the database to a file named after the version that ran before ($1).
 backup() {
   step 'Backing up the database'
   local url
   url="$(database_url)"
-  have pg_dump || roll_back 'pg_dump is missing (sudo apt-get install postgresql-client, or pass --no-backup)'
+  have pg_dump || upgrade_failed 'pg_dump is missing (sudo apt-get install postgresql-client, or pass --no-backup)'
   (umask 077 && mkdir -p "$DUMP_DIR")
-  DUMP="${DUMP_DIR}/seti-$(date -u +%Y%m%dT%H%M%SZ)-${PREVIOUS:0:12}.pgdump"
+  DUMP="${DUMP_DIR}/seti-$(date -u +%Y%m%dT%H%M%SZ)-${1:0:12}.pgdump"
   if (umask 077 && pg_dump -Fc -d "$url" -f "$DUMP" 2>/dev/null); then
     ok "dumped to ${DUMP}"
     find "$DUMP_DIR" -maxdepth 1 -name 'seti-*-*.pgdump' -type f | sort -r | tail -n "+$((DUMPS_KEPT + 1))" |
@@ -164,12 +186,20 @@ backup() {
   rm -f -- "$DUMP"
   DUMP=''
   if (cd / && psql -XAtq -d "$url" -c 'SELECT 1' >/dev/null 2>&1); then
-    roll_back 'pg_dump could not dump the database'
+    upgrade_failed 'pg_dump could not dump the database'
   fi
   note 'no database yet; nothing to back up'
 }
 
 main() {
+  if release_install; then
+    # shellcheck source=scripts/release.sh
+    . "${SETI_ROOT}/scripts/release.sh"
+    release_main
+    return
+  fi
+  [[ -z $VERSION_ARG && $CHECK -eq 0 && $ROLLBACK -eq 0 ]] ||
+    die 'This is a git clone; --version, --check and --rollback are for release installs.' 'Use --ref <ref>.'
   fetch_target
   RESTARTED=0
   DUMP=''
@@ -178,7 +208,7 @@ main() {
   install_and_build || roll_back 'the build failed'
   ok 'built'
   refresh_units
-  [[ $BACKUP -eq 0 ]] || backup
+  [[ $BACKUP -eq 0 ]] || backup "$PREVIOUS"
   if [[ $RESTART -eq 0 ]]; then
     ok "built ${TARGET:0:12}; restart Seti to run it"
     return 0

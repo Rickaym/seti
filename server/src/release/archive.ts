@@ -9,6 +9,7 @@ import { CHANGELOG_LIMIT_MAX, MOD_API_VERSION } from '@seti/shared'
 import { readCommits } from '../commits.js'
 import { git } from '../git.js'
 import { HISTORY_FILE, RELEASE_FILE, releaseHistory, releaseInfo } from '../release-install.js'
+import { MIGRATIONS } from '../store/schema.js'
 import { productVersion } from './plan.js'
 
 /** What the archive takes from the commit: what an install runs, nothing for development. */
@@ -31,6 +32,9 @@ const TRACKED = [
   'deploy',
   'docs',
   'scripts/install.sh',
+  'scripts/install-steps.sh',
+  'scripts/release.sh',
+  'scripts/seti',
   'scripts/upgrade.sh',
   'scripts/start.sh',
   'scripts/lib.sh',
@@ -48,7 +52,7 @@ const LEFT_OUT = [
 /** Built output that the commit does not hold. */
 const BUILT = ['ui/dist']
 
-/** The files a release attaches beside the archive, and the archive's own name. */
+/** The archive and the SHA256SUMS of everything a release attaches: it and install.sh. */
 export interface ReleaseArchive {
   archive: string
   sums: string
@@ -85,6 +89,7 @@ async function writeMetadata(root: string, dir: string, commit: string, date: st
     commit,
     date,
     modApi: MOD_API_VERSION,
+    schema: Math.max(...MIGRATIONS.map((migration) => migration.version)),
     repository: repository(root),
   })
   const history = releaseHistory.parse({ entries: await readCommits(root, commit, CHANGELOG_LIMIT_MAX + 1) })
@@ -139,7 +144,11 @@ export async function buildArchive(root: string, out: string): Promise<ReleaseAr
   const archive = path.join(out, `${name}.tar.gz`)
   await pipeline(fs.createReadStream(tar), createGzip({ level: 9 }), fs.createWriteStream(archive))
   fs.rmSync(tar)
+  const installer = path.join(out, 'install.sh')
+  const script = await git(root, 'show', `${commit}:scripts/install.sh`)
+  fs.writeFileSync(installer, `${script}\n`, { mode: 0o755 })
   const sums = path.join(out, 'SHA256SUMS')
-  fs.writeFileSync(sums, `${sha256(archive)}  ${path.basename(archive)}\n`)
+  const lines = [installer, archive].map((file) => `${sha256(file)}  ${path.basename(file)}\n`)
+  fs.writeFileSync(sums, lines.join(''))
   return { archive, sums }
 }

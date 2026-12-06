@@ -52,3 +52,15 @@ export function nextVersion(current: string, bump: Bump): string {
       return `${String(major)}.${String(minor)}.${String(patch + 1)}`
   }
 }
+
+/** Orders X.Y.Z versions oldest first; anything else sorts before every version. */
+export function compareVersions(a: string, b: string): number {
+  const x = parseVersion(a) ?? [-1, -1, -1]
+  const y = parseVersion(b) ?? [-1, -1, -1]
+  for (const at of [0, 1, 2] as const) {
+    if (x[at] !== y[at]) {
+      return x[at] - y[at]
+    }
+  }
+  return 0
+}

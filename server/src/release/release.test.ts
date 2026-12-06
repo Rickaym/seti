@@ -5,7 +5,7 @@ import path from 'node:path'
 import { MOD_API_VERSION } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { parseCommit } from '../commits.js'
-import { prependSection, renderSection, sectionOf, upgradeNotes } from './notes.js'
+import { prependSection, renderSection, sectionOf, upgradeNotes, upgradeNotesBetween } from './notes.js'
 import { planRelease, writeRelease } from './plan.js'
 import { nextVersion, parseVersion, releaseBump } from './version.js'
 
@@ -124,6 +124,42 @@ function seed(): string {
 }
 
 const empty = (dir: string, message: string) => run(dir, 'commit', '-q', '--allow-empty', '-m', message)
+
+describe('the upgrade notes between two releases', () => {
+  it('lists each release after the installed one up to the target, oldest first', () => {
+    const changelog = [
+      '# Changelog',
+      '',
+      '## 0.4.0 - 2026-12-09',
+      '',
+      '### Upgrade notes',
+      '',
+      '- re-pair the Android app',
+      '',
+      '### Fixes',
+      '',
+      '- a fix',
+      '',
+      '## 0.3.0 - 2026-12-08',
+      '',
+      '### Features',
+      '',
+      '- a feature',
+      '',
+      '## 0.2.0 - 2026-12-07',
+      '',
+      '### Upgrade notes',
+      '',
+      '- already applied',
+      '',
+    ].join('\n')
+    expect(upgradeNotesBetween(changelog, '0.2.0', '0.4.0')).toEqual([
+      { version: '0.3.0', notes: [] },
+      { version: '0.4.0', notes: ['re-pair the Android app'] },
+    ])
+    expect(upgradeNotesBetween(changelog, '0.4.0', '0.4.0')).toEqual([])
+  })
+})
 
 describe('planning a release', () => {
   it('releases the version package.json states when no release was tagged yet', async () => {

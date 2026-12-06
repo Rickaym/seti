@@ -9,6 +9,8 @@ export const releaseInfo = z.object({
   commit: z.string().regex(/^[0-9a-f]{40}$/),
   date: z.iso.datetime({ offset: true }),
   modApi: z.string(),
+  /** The newest database migration it applies; an older release runs on no newer schema. */
+  schema: z.number().int(),
   repository: z.url(),
 })
 
