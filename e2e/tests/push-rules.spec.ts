@@ -18,7 +18,7 @@ test('the user adds PushTo(owner) as an allow rule, and only as one', async ({ p
   await expect(page.getByText('PushTo takes one owner and only allows', { exact: false })).toBeVisible()
 
   await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'allow')
-  await rules(page).getByRole('button', { name: 'About pushes elsewhere' }).click()
+  await rules(page).getByRole('button', { name: 'About GitHub rules' }).click()
   await expect(page.getByText('lets them do it on that owner', { exact: false })).toBeVisible()
   await page.keyboard.press('Escape')
   await rules(page).getByRole('button', { name: 'Add' }).click()

@@ -279,23 +279,23 @@ host. Treat a host with Body on as able to show the value to the agent if it ech
 The push check reads an agent's own commands. A script one of them starts, such as a test run, a
 Makefile target or a file the agent just wrote, reaches GitHub through the same egress proxy, so
 the proxy applies one policy to every GitHub request that carries your token, whoever sends it
-([EGR-19](protocol.md#73-egress)). Inside your organisations, ordinary work passes: pushes to
-other branches, pull requests, issues, comments, reviews, labels, workflow runs and every GraphQL
-write but a merge. A merge asks, by any route: `gh pr merge`, the REST merge, GraphQL's merge,
-auto-merge and merge queue mutations, and a push to the default branch. Outside your
-organisations, what the push check asks about for a command asks here too. Destructive changes
-ask everywhere, in Bypass too: deleting a repository, a release, a package, a tag a release uses
-or a branch that is the default, protected or someone else's open PR; changing branch
-protection, rulesets, visibility, collaborators or team access; publishing a release; and
-setting or deleting secrets, Actions variables, deploy keys and webhooks. Your allow rules,
-your answer to the command itself, `PushTo` rules and Bypass let an ask through as they do for
-commands.
+([EGR-19](protocol.md#73-egress)). By default a write asks, unless the agent's own command names
+it (its `git push`, `gh pr comment`, `gh api` and the like) or Bypass covers it. Your rules decide
+first: `GitHub(comment)`, `GitHub(pr: acme/*)` or `GitHub(*)` as Allow, Ask or Deny, global or
+for one agent. `GitHub(*)` covers ordinary work and never a merge or a destructive change, which a
+rule must name. To let agents do normal GitHub work and ask only before merges, add Allow
+`GitHub(*)`; Ask `GitHub(merge)` keeps merges asking even where another rule would allow them.
+A held write offers Always, which adds the rule for that kind and repository.
+
+Destructive changes ask in Bypass too: deleting a repository, a release, a package, a tag a
+release uses or a branch that is the default, protected or someone else's open PR; changing
+branch protection, rulesets, visibility, collaborators or team access; publishing a release; and
+setting or deleting secrets, Actions variables, deploy keys and webhooks.
 
 An ask holds the request open while you decide, so the command waits instead of failing. The
-request reads as the merge ("Merge acme/web#12 by squash", the PR's title, checks and reviews)
-and says which process sent it. Allow lets the command go on; Deny refuses it with your words;
-after 15 minutes without an answer it is refused with a status the client may retry, and the
-request waits under Missed.
+request reads as what it does and says which process sent it. Allow lets the command go on; Deny
+refuses it with your words; after 15 minutes without an answer it is refused with a status the
+client may retry, and the request waits under Missed.
 
 The check covers GitHub only. Other connections' hosts get their values on every method, as
 before, and hosts on the allowlist without a connection are tunnelled unread, carrying nothing of

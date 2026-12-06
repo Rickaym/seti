@@ -87,18 +87,46 @@ afterEach(async () => {
 })
 
 describe('a GitHub write the proxy reads, whichever process sent it', () => {
-  it("lets ordinary writes inside the user's organisations through unasked", async () => {
-    const graphql = api('POST', '/graphql', { mutations: ['addComment'] })
+  it('asks about an ordinary write by default, and Always adds the rule that lets the next one through', async () => {
+    const comment = api('POST', '/repos/my-org/app/issues/1/comments')
+    const answer = decideEgressWrite(ID, comment)
+    const request = await opened()
+    expect(request.plain?.actions[0]?.text).toBe('Comment on my-org/app#1')
+    expect(request.reason).toBe('GitHub writes ask until a rule of yours allows them. From a process Egress started')
+    expect(request.suggestions).toEqual(['GitHub(comment: my-org/app)'])
+    await answerPermission(task, request.id, { decision: 'always', scope: 'agent' })
+    await expect(answer).resolves.toEqual({ allow: true })
+    expect((await permissionRules.list(ID)).map((rule) => `${rule.behavior} ${rule.rule}`)).toEqual([
+      'allow GitHub(comment: my-org/app)',
+    ])
+    expect(await decideEgressWrite(ID, comment)).toEqual({ allow: true })
+  })
+
+  it("follows the user's GitHub rules for any process: GitHub(*) leaves merges out, Ask beats Allow, Deny refuses", async () => {
+    await permissionRules.add(ID, 'allow', 'GitHub(*)')
     for (const write of [
       push('my-org/app'),
-      api('POST', '/repos/my-org/app/issues/1/comments'),
       api('POST', '/repos/my-org/app/pulls/1/comments/2/replies'),
-      api('POST', '/repos/my-org/app/actions/workflows/3/dispatches'),
-      graphql,
+      api('POST', '/repos/my-org/app/actions/runs/3/rerun-failed-jobs'),
+      api('POST', '/graphql', { mutations: ['addComment', 'resolveReviewThread'] }),
       api('DELETE', '/user/keys/1'),
     ]) {
       expect(await decideEgressWrite(ID, write)).toEqual({ allow: true })
     }
+    const merged = decideEgressWrite(ID, merge())
+    expect((await opened()).suggestions, 'a merge offers no Always').toEqual([])
+    await answerPermission(task, (await opened()).id, { decision: 'deny' })
+    await merged
+    await permissionRules.add(ID, 'ask', 'GitHub(label: my-org/*)')
+    const labelled = decideEgressWrite(ID, api('POST', '/repos/my-org/app/issues/1/labels'))
+    expect((await opened()).reason).toMatch(/^Your Ask rule holds this: GitHub\(label: my-org\/\*\)/)
+    await answerPermission(task, (await opened()).id, { decision: 'deny' })
+    await labelled
+    await permissionRules.add(ID, 'deny', 'GitHub(workflow)')
+    expect(await decideEgressWrite(ID, api('POST', '/repos/my-org/app/actions/workflows/3/dispatches'))).toMatchObject({
+      allow: false,
+      status: 403,
+    })
     expect(await pending()).toEqual([])
   })
 
@@ -107,7 +135,7 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
     const request = await opened()
     expect(request).toMatchObject({ kind: 'egress', tool_name: 'GitHub', suggestions: [], editable: false })
     expect(request.plain?.actions[0]?.text).toMatch(/^Merge my-org\/app#12 by squash/)
-    expect(request.reason).toBe('Merges ask. From a process Egress started')
+    expect(request.reason).toBe('Merges ask unless your rule allows them. From a process Egress started')
     const retry = decideEgressWrite(ID, merge())
     expect(await pending(), 'a retry waits on the same request').toHaveLength(1)
     await answerPermission(task, request.id, { decision: 'allow' })
@@ -159,6 +187,7 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
   })
 
   it("asks before deleting a branch someone else's PR uses or a tag a release uses, not a plain branch of one's own", async () => {
+    await permissionRules.add(ID, 'allow', 'GitHub(push)')
     expect(await decideEgressWrite(ID, push('my-org/app', ['delete feat/mine']))).toEqual({ allow: true })
     expect(await decideEgressWrite(ID, push('my-org/app', ['delete tag v2']))).toEqual({ allow: true })
     const shared = decideEgressWrite(ID, push('my-org/app', ['delete shared']))
