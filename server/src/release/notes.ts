@@ -19,8 +19,7 @@ const GROUPS = [
   { title: 'Fixes', types: new Set(['fix']) },
   { title: 'Performance', types: new Set(['perf']) },
 ] as const
-const FIRST_RELEASE =
-  'The first versioned release of Seti. Earlier changes are in the git history and in Settings, About.'
+const FIRST_RELEASE = 'The first versioned release of Seti. It lists what landed since versioning began.'
 const TYPOGRAPHY = new Map<number, string>([
   [0x2018, "'"],
   [0x2019, "'"],

@@ -41,12 +41,19 @@ async function lastTag(dir: string): Promise<string | null> {
   }
 }
 
+/** The commit that added CHANGELOG.md; the first release lists what landed after it. */
+async function firstChangelog(dir: string): Promise<string> {
+  const added = await git(dir, 'log', '--diff-filter=A', '--format=%H', '--', 'CHANGELOG.md')
+  return added.split('\n').at(-1) ?? 'HEAD'
+}
+
 /** What the next release is: its version, the tag before it and the commits it brings. */
 export async function planRelease(dir: string): Promise<ReleasePlan> {
   const tag = await lastTag(dir)
   if (tag === null) {
     const version = productVersion(dir)
-    return { version, tag: tagOf(version), previous: null, first: true, releasable: true, commits: [] }
+    const commits = await readCommits(dir, `${await firstChangelog(dir)}..HEAD`, SCAN)
+    return { version, tag: tagOf(version), previous: null, first: true, releasable: true, commits }
   }
   const previous = tag.slice(1)
   const commits = await readCommits(dir, `${tag}..HEAD`, SCAN)

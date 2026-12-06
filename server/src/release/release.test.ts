@@ -169,7 +169,9 @@ describe('planning a release', () => {
     expect(plan).toMatchObject({ version: '0.1.0', tag: 'v0.1.0', previous: null, first: true, releasable: true })
     writeRelease(dir, plan, '2026-12-07')
     const changelog = fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8')
-    expect(sectionOf(changelog, '0.1.0')).toMatch(/^Mod API .*\n\nThe first versioned release of Seti\./)
+    expect(sectionOf(changelog, '0.1.0')).toMatch(
+      /^Mod API .*\n\nThe first versioned release of Seti\..*\n\n### Features\n\n- grid \(#1\)\n$/,
+    )
   })
 
   it('bumps from the last tag, writes every version and makes nothing from upkeep', async () => {
