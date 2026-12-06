@@ -982,46 +982,48 @@ interrupted only for that.
   but GET, HEAD and OPTIONS on github.com, api.github.com and uploads.github.com, except a fetch
   (`git-upload-pack`), an LFS batch that only downloads and a GraphQL request whose every
   operation is a query; a push's refs advertisement is a read. The proxy reads the refs a push
-  updates from the head of its body, a REST merge's method from its body and a GraphQL request's
-  mutations and their variables. Inside the user's organisations (PERM-15's own owners) a write
-  goes through unasked, except a merge: `PUT /repos/<o>/<r>/pulls/<n>/merge`, the GraphQL
-  `mergePullRequest`, `enablePullRequestAutoMerge` and `enqueuePullRequest`, and a push that
-  updates the repository's default branch, read from GitHub and cached an hour, `main` or `master`
-  where it cannot be read. A destructive change asks inside and outside them and in Bypass:
-  deleting a repository; deleting a branch that is the default, protected, or the head of an open
-  PR by someone else; deleting a tag a release uses; changing branch protection or rulesets;
-  changing a repository's visibility, collaborators or team access; publishing a release (a draft
-  passes) or deleting a release, release asset or package; and setting or deleting Actions,
-  Dependabot or Codespaces secrets, Actions variables, deploy keys and webhooks, by REST or by the
-  GraphQL mutations that make them (`deleteRef`, branch protection and ruleset mutations,
-  `updateTeamsRepository`, `deletePackageVersion`). Only the user's own allow rule or answer for
-  the agent's command that names it lets one through, and it reads as what it changes ("Make
-  acme/web public", "Delete branch shared on acme/web, with an open PR by dana"), never answerable
-  from a notification. Outside them, every write PERM-15 asks about for a command asks here
-  too, and a write whose repository the request does not name (a GraphQL write other than a
-  merge, an API path outside `/repos/`) goes through, as PERM-15 does not read those. An ask is
-  let through by an open shell call of the agent's own that names the write as PERM-15 reads it
-  and that the user's own allow rule or answer let run (for a write outside, any such call, since
-  PERM-15 asked about it), by a `PushTo(<owner>)` rule for a write outside, or by Bypass inside the
-  user's organisations; a call's grant ends when the call or its turn ends. Anything else is held
-  open at the proxy, with a `102 Processing` line every 20 seconds so the client keeps waiting,
-  while one request of kind `egress` per write asks the user; the same write sent again waits on
-  that request. A merge reads as the command `gh pr merge <n> -R <o>/<r> --<method>` would under
-  PERM-19, with the PR's title, checks and reviews read again every half minute, and takes Yes
-  and No on a notification when PERM-19 makes it `quick`; any other held write reads as Seti's
-  headline ("Push main to acme/web", a mutation's name in words with its repository where known),
-  never answerable from a notification. The reason line says why it asks and which process sent
-  it: "From <agent>'s own `<command>`", or "From a process <agent>'s `<command>` started". It has
-  no rule and no edit, follows AWAY-2 and PERM-8 with a timeout of at most 15 minutes, and leaves
-  the AWAY-8 row when it times out. On Allow the held write goes on; on Deny the client gets 403
-  with the user's words; when nobody answers it gets 503, which it may retry. Each held write is
-  audited once as `task.egress_write_held` and each that Allow let on as `task.egress_write_allowed`,
-  by `system`, with host, repository, kind, why, method, path, refs and mutations, never a header
-  or body. When the control plane does not answer the write is refused with 503. Other
-  connections' hosts are not checked this way.
+  updates from the head of its body, a REST merge's method and a repository or release change from
+  its body, and a GraphQL request's mutations and their variables. Each write has kinds: `comment`,
+  `pr`, `review`, `issue`, `label`, `rerun`, `workflow`, `release`, `push` or `write`; `merge` for
+  `PUT .../pulls/<n>/merge`, `mergePullRequest`, `enablePullRequestAutoMerge`, `enqueuePullRequest`
+  and a push that updates the repository's default branch (read from GitHub and cached an hour,
+  `main` or `master` where it cannot be read); or a destructive kind: deleting a repository;
+  deleting a branch that is the default, protected or the head of an open PR by someone else;
+  deleting a tag a release uses; changing branch protection or rulesets; changing visibility,
+  collaborators or team access; publishing a release (a draft passes); deleting a release, asset or
+  package; or setting or deleting secrets, Actions variables, deploy keys or webhooks.
+  The user's rules decide first: `GitHub(<kind>)` or `GitHub(<kind>: <owner>/<repo>)`, the repo
+  part `*` for every repository of an owner, are Allow, Ask or Deny rules, global or per agent, read
+  only by Seti and never handed to a runtime; Deny wins over Ask over Allow, and an Allow covers a
+  write only when it covers every kind it makes. `GitHub(*)` covers every kind but `merge` and the
+  destructive ones, which a rule must name. When no rule decides, the write goes through on an open
+  shell call of the agent's own that names it as PERM-15 reads it, or as `gh api graphql`
+  mutations, `gh run rerun`, `gh run cancel` and `gh workflow run`, until that call or its turn ends
+  (a merge or destructive change only when the user's own allow rule or answer let that call run);
+  on a `PushTo(<owner>)` rule outside the user's organisations; or in Bypass inside them, except a
+  destructive change. Anything else asks, as it does by default. A Deny rule answers 403 at once.
+  An ask is held open at the proxy, with a `102 Processing` line every 20 seconds so the client
+  keeps waiting, while one request of kind `egress` per write asks the user; the same write sent
+  again waits on that request. A merge reads as the command `gh pr merge <n> -R <o>/<r> --<method>`
+  would under PERM-19, with the PR's title, checks and reviews read again every half minute, and
+  takes Yes and No on a notification when PERM-19 makes it `quick`; any other held write reads as
+  Seti's headline ("Comment on acme/web#12", "Make acme/web public", a mutation's name in words),
+  never answerable from a notification. The reason line says why it asks, or names the Ask rule that
+  holds it, and which process sent it: "From <agent>'s own `<command>`", or "From a process
+  <agent>'s `<command>` started". A write of ordinary kinds that no Ask rule holds offers Always,
+  which adds `GitHub(<kind>: <owner>/<repo>)` for each kind, or with no repository `GitHub(<kind>)`,
+  for the agent or every agent, worded before it is added ("Always allow comments on acme/web");
+  a merge or destructive change never offers it. A request has no edit, follows AWAY-2 and PERM-8
+  with a timeout of at most 15 minutes, and leaves the AWAY-8 row when it times out. On Allow the
+  held write goes on; on Deny the client gets 403 with the user's words; when nobody answers it
+  gets 503, which it may retry. Each held write is audited once as `task.egress_write_held` and
+  each that Allow let on as `task.egress_write_allowed`, by `system`, with host, repository,
+  kinds, why, method, path, refs and mutations, never a header or body. When the control plane
+  does not answer the write is refused with 503. Other connections' hosts are not checked this
+  way.
   Why: the push check reads only the agent's own calls, a script an allowed command starts reached
-  GitHub with the agent's token for any method, and the owner wanted ordinary `gh` work to pass
-  and a merge, by any route, to ask.
+  GitHub with the agent's token for any method, and the owner wanted to allow GitHub work himself,
+  by kind and repository, with merges and destructive changes asking.
 
 ### 7.4 Permission rules and requests
 

@@ -1,9 +1,10 @@
 import fs from 'node:fs'
 import os from 'node:os'
-import { pushRuleOwner, type Task } from '@seti/shared'
+import { pushRuleOwner, type GitHubKind, type Task } from '@seti/shared'
 import { agentGitReading, agentGitSeen } from './git.js'
 import { gh, viewerLogin } from './github.js'
 import { agentGitView, type AgentGitView } from './outward-folder.js'
+import { cliWrites } from './policy/cli-writes.js'
 import { outwardCalls, type Outward, type OutwardAction } from './policy/outward.js'
 import { rewriteUrl } from './push-url.js'
 import { cache } from './redis.js'
@@ -305,16 +306,32 @@ export async function outsidePushes(task: Task, command: string, cwd: string | n
 
 /** A write a shell line names, as the proxy's grant reads it: `owner/repo`, or null for any. */
 export interface NamedWrite {
-  kind: 'push' | 'api' | 'merge'
+  kind: GitHubKind | '*'
   repo: string | null
 }
 
-/** The grant kind of a write the push check reads: a merge, a push, or any other API write. */
+/** The GitHub kinds of the push check's writes; an API write through `gh api` covers every one. */
+const ACTION_KINDS: Readonly<Record<string, GitHubKind | '*'>> = {
+  push: 'push',
+  fork: 'write',
+  pr: 'pr',
+  api: '*',
+  'pr comment': 'comment',
+  'issue comment': 'comment',
+  'pr review': 'review',
+  'pr merge': 'merge',
+}
+
+/** The grant kind of a write the push check reads, by its action and the CLI group it is in. */
 function grantKind(action: OutwardAction): NamedWrite['kind'] {
-  if (action === 'pr merge') {
-    return 'merge'
+  const named = ACTION_KINDS[action]
+  if (named !== undefined) {
+    return named
   }
-  return action === 'push' ? 'push' : 'api'
+  if (action.startsWith('issue ')) {
+    return 'issue'
+  }
+  return action.startsWith('release ') ? 'release' : 'pr'
 }
 
 /** The GitHub repository a reached place names; null for any, undefined for none on GitHub. */
@@ -335,8 +352,9 @@ function githubRepo(given: Reached): string | null | undefined {
  */
 export async function namedWrites(task: Task, command: string, cwd: string | null): Promise<NamedWrite[]> {
   const calls = outwardCalls(command, cwd, os.homedir())
+  const cli = cliWrites(command)
   if (calls.length === 0) {
-    return []
+    return cli
   }
   const view = await agentGitView(task)
   const found = await Promise.all(
@@ -347,5 +365,5 @@ export async function namedWrites(task: Task, command: string, cwd: string | nul
       }),
     ),
   )
-  return found.flat()
+  return [...found.flat(), ...cli]
 }

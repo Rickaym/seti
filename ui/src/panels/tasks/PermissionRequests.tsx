@@ -1,5 +1,6 @@
 import {
   answerWords,
+  githubRuleWords,
   mcpCallDetails,
   DEFAULT_RUNTIME,
   plainLine,
@@ -220,6 +221,12 @@ function usePlainAnswers(taskId: string): Plain {
   return caps === null || caps.call_edits ? null : caps.label
 }
 
+/** What Always adds, in words where Seti has them: "Always allow comments on acme/web". */
+const alwaysWords = (rules: readonly string[]) =>
+  rules.every((rule) => githubRuleWords('allow', rule) !== null)
+    ? rules.map((rule) => githubRuleWords('allow', rule)).join('; ')
+    : `Adds ${rules.join(', ')}`
+
 /** One tool call the agent waits on, with Allow, Always and Deny. */
 export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const seen = useSeenCard<HTMLElement>(permissionCardKey(request.id))
@@ -234,7 +241,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const rules = request.suggestions.length > 0
   const repeat = request.kind === 'repeat'
   const always = rules || repeat
-  const alwaysHint = repeat ? REPEAT_ALWAYS : `Adds ${request.suggestions.join(', ')}`
+  const alwaysHint = repeat ? REPEAT_ALWAYS : alwaysWords(request.suggestions)
   const words = answerWords(request.plain)
 
   const answer = async (decision: PermissionDecision, lookUp?: string) =>

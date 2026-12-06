@@ -12,7 +12,7 @@ test('PushTo is added with taps and fits the phone', async ({ page, request }) =
   await page.goto('/#settings/permissions')
   const rules = page.getByRole('region', { name: 'Global rules' })
   await tapOption(rules.getByRole('combobox', { name: 'Rule action' }), 'allow')
-  await rules.getByRole('button', { name: 'About pushes elsewhere' }).tap()
+  await rules.getByRole('button', { name: 'About GitHub rules' }).tap()
   await expect(page.getByText('lets them do it on that owner', { exact: false })).toBeVisible()
   await expectFitsPhone(page, 'PushTo tip')
   await page.keyboard.press('Escape')

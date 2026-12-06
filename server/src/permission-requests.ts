@@ -390,10 +390,12 @@ export const askForReview = async (
 /** Asks the user about a GitHub write the agent's proxy holds: Allow, Deny, no rule or edit. */
 export const askAboutEgressWrite = async (
   taskId: string,
-  asked: Pick<Ask, 'tool' | 'input' | 'reason' | 'plain' | 'shell' | 'caution' | 'opened' | 'timeoutMinutes'>,
+  asked: Pick<
+    Ask,
+    'tool' | 'input' | 'reason' | 'plain' | 'shell' | 'caution' | 'opened' | 'timeoutMinutes' | 'suggestions'
+  >,
   signals: readonly AbortSignal[],
-): Promise<PermissionResult> =>
-  (await askUser(taskId, { ...asked, kind: 'egress', suggestions: [], rewrites: false }, signals)).result
+): Promise<PermissionResult> => (await askUser(taskId, { ...asked, kind: 'egress', rewrites: false }, signals)).result
 
 /** What the user answered a request, or that the session dropped it before they did. */
 export type UserAnswer =

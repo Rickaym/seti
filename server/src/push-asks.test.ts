@@ -136,16 +136,16 @@ describe("the proxy grant of an agent's own command", () => {
       cwd: root,
     }
     expect(await pushCall(granted, call, new AbortController().signal)).toEqual({})
-    expect(coveringCall(granted.id, { kind: 'push', repo: 'my-org/tool' }, false)).toBe('toolu_grant')
-    expect(coveringCall(granted.id, { kind: 'merge', repo: 'my-org/tool' }, false)).toBe('toolu_grant')
+    expect(coveringCall(granted.id, { kinds: ['push'], repo: 'my-org/tool' }, true)).toBe('toolu_grant')
+    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' }, true)).toBe('toolu_grant')
     expect(
-      coveringCall(granted.id, { kind: 'merge', repo: 'my-org/tool' }, true),
+      coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' }),
       'no rule of the user allowed it',
     ).toBeNull()
     followCallGrants(granted.id, [
       { v: 1, thread: '', type: 'tool.ended', callId: 'toolu_grant', status: 'ok', result: { text: '', images: 0 } },
     ])
-    expect(coveringCall(granted.id, { kind: 'push', repo: 'my-org/tool' }, false)).toBeNull()
+    expect(coveringCall(granted.id, { kinds: ['push'], repo: 'my-org/tool' }, true)).toBeNull()
   })
 
   it("marks the grant ruled when the user's own allow rule lets the command run", async () => {
@@ -157,12 +157,23 @@ describe("the proxy grant of an agent's own command", () => {
       cwd: root,
     }
     await pushCall(granted, call, new AbortController().signal)
-    expect(coveringCall(granted.id, { kind: 'merge', repo: 'my-org/tool' }, true)).toBe('toolu_ruled')
+    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' })).toBe('toolu_ruled')
   })
 
   it('grants nothing for a command that names no write, such as a test run', async () => {
     const call = { tool: 'Bash', id: 'toolu_tests', input: { command: 'pnpm test' }, cwd: root }
     await pushCall(granted, call, new AbortController().signal)
-    expect(coveringCall(granted.id, { kind: 'push', repo: 'my-org/tool' }, false)).toBeNull()
+    expect(coveringCall(granted.id, { kinds: ['push'], repo: 'my-org/tool' }, true)).toBeNull()
+  })
+
+  it('names the gh writes the push check leaves out: GraphQL mutations, reruns and workflow runs', async () => {
+    const command =
+      'gh api graphql -f query=\'mutation{resolveReviewThread(input:{threadId:"x"}){thread{id}}}\' && gh run rerun 5 -R my-org/tool && gh workflow run ci.yml'
+    const call = { tool: 'Bash', id: 'toolu_cli', input: { command }, cwd: root }
+    await pushCall(granted, call, new AbortController().signal)
+    expect(coveringCall(granted.id, { kinds: ['review'], repo: null })).toBe('toolu_cli')
+    expect(coveringCall(granted.id, { kinds: ['rerun'], repo: 'my-org/tool' })).toBe('toolu_cli')
+    expect(coveringCall(granted.id, { kinds: ['workflow'], repo: 'my-org/tool' })).toBe('toolu_cli')
+    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' })).not.toBe('toolu_cli')
   })
 })

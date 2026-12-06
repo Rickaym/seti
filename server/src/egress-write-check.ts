@@ -1,120 +1,40 @@
-import { EGRESS_HOLD_MINUTES, type EgressWrite, type EgressWriteAnswer, type Task } from '@seti/shared'
+import {
+  EGRESS_HOLD_MINUTES,
+  GITHUB_KINDS,
+  githubRuleText,
+  type EgressWrite,
+  type EgressWriteAnswer,
+  type Task,
+} from '@seti/shared'
 import { audit } from './audit.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { tasks } from './db.js'
 import { dangerHeadline, dangerPlain } from './egress-danger-words.js'
-import { branchRisk, defaultBranches, pullOfNode, tagReleased } from './egress-github-facts.js'
 import { coveringCall, type HeldWrite } from './egress-grants.js'
+import { githubVerdict } from './egress-rules-check.js'
+import { readWrite, type Read, type Why } from './egress-write-read.js'
 import { deniedAnswer, unansweredAnswer, writeHeadline, writePlain } from './egress-write-words.js'
-import { allowedOwners, ownOwners } from './outward-push.js'
+import { allowedOwners } from './outward-push.js'
 import { askAboutEgressWrite } from './permission-requests.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
 import { currentToolCall, openCommand } from './tool-calls.js'
 
 const ALLOW: EgressWriteAnswer = { allow: true }
 
-/** Why the proxy asks about a write: a merge, a push to the default branch, or outside the user. */
-type Why = 'danger' | 'merge' | 'default' | 'outside'
-
-type Danger = NonNullable<EgressWrite['danger']>
-
-/** A held write as Seti reads it: why it asks, the repository and the pull request it merges. */
-interface Read {
-  why: Why
-  held: HeldWrite
-  pull: { repo: string; number: number } | null
-  danger: Danger | null
-}
-
 const REASONS: Readonly<Record<Why, string>> = {
   danger: 'Destructive changes ask, in Bypass too',
-  merge: 'Merges ask',
-  default: "Pushes to a repository's default branch ask",
+  merge: 'Merges ask unless your rule allows them',
   outside: 'Writes outside your organisations ask',
-}
-
-async function pullOf(write: EgressWrite): Promise<Read['pull']> {
-  const merge = write.merge
-  if (merge === null) {
-    return null
-  }
-  if (merge.number !== null && write.repo !== null) {
-    return { repo: write.repo, number: merge.number }
-  }
-  return merge.node === null ? null : pullOfNode(merge.node)
-}
-
-/** Whether a push updates the repository's default branch, which merges by another route. */
-async function toDefault(write: EgressWrite, repo: string | null): Promise<boolean> {
-  const branches = write.refs.filter((ref) => !ref.startsWith('tag ') && !ref.startsWith('delete '))
-  if (write.kind !== 'push' || repo === null || branches.length === 0) {
-    return false
-  }
-  const defaults = await defaultBranches(repo)
-  return branches.some((branch) => defaults.includes(branch))
-}
-
-/** A deleted branch or tag that asks: a branch at risk, or a tag a release uses; else null. */
-async function riskyDelete(repo: string, ref: string): Promise<Danger | null> {
-  if (ref.startsWith('tag ')) {
-    const tag = ref.slice('tag '.length)
-    return (await tagReleased(repo, tag)) ? { kind: 'tag_delete', target: tag, detail: null } : null
-  }
-  const risk = await branchRisk(repo, ref)
-  return risk === null ? null : { kind: 'branch_delete', target: ref, detail: risk }
-}
-
-/** The destructive change a write makes, confirmed where a delete asks only when it matters. */
-async function dangerOf(write: EgressWrite, repo: string | null): Promise<Danger | null> {
-  const { danger } = write
-  if (
-    repo !== null &&
-    danger !== null &&
-    danger.target !== null &&
-    (danger.kind === 'branch_delete' || danger.kind === 'tag_delete')
-  ) {
-    return riskyDelete(repo, danger.kind === 'tag_delete' ? `tag ${danger.target}` : danger.target)
-  }
-  if (danger !== null || repo === null) {
-    return danger
-  }
-  for (const ref of write.refs.filter((one) => one.startsWith('delete '))) {
-    const risky = await riskyDelete(repo, ref.slice('delete '.length))
-    if (risky !== null) {
-      return risky
-    }
-  }
-  return null
-}
-
-/** Why Seti asks about the write, or null for an ordinary write inside the user's organisations. */
-async function readWrite(task: Task, write: EgressWrite): Promise<Read | null> {
-  const pull = write.merge === null ? null : await pullOf(write)
-  const repo = pull?.repo ?? write.repo
-  const owner = repo?.split('/')[0]?.toLowerCase()
-  const outside = owner !== undefined && !(await ownOwners(task)).has(owner)
-  const kind = write.merge === null ? write.kind : 'merge'
-  const read = (why: Why, danger: Danger | null = null): Read => ({ why, held: { kind, repo }, pull, danger })
-  const danger = await dangerOf(write, repo)
-  if (danger !== null) {
-    return read('danger', danger)
-  }
-  if (outside) {
-    return read('outside')
-  }
-  if (write.merge !== null) {
-    return read('merge')
-  }
-  return (await toDefault(write, repo)) ? read('default') : null
+  write: 'GitHub writes ask until a rule of yours allows them',
 }
 
 /**
- * Whether a choice of the user's lets the write through: the user's rule or answer for the call
- * of the agent's that names it (any call that names a write outside, which the push check asked
- * about), a `PushTo` rule for the owner, or Bypass inside the user's organisations.
+ * Whether a choice of the user's lets the write through when no GitHub rule of theirs decides:
+ * the agent's own command that names it (one the user's rule or answer let run, for a merge or a
+ * destructive change), a `PushTo` rule outside the user's organisations, or Bypass inside them.
  */
 async function letThrough(task: Task, { why, held }: Read): Promise<boolean> {
-  if (coveringCall(task.id, held, why !== 'outside') !== null) {
+  if (coveringCall(task.id, held) !== null) {
     return true
   }
   if (why === 'danger') {
@@ -127,6 +47,15 @@ async function letThrough(task: Task, { why, held }: Read): Promise<boolean> {
   return (await permissionModeOf(task)) === 'bypassPermissions'
 }
 
+/** The rules Always would add: one per ordinary kind at the write's repository; none for merges. */
+function alwaysRules(read: Read, held: string | null): string[] {
+  const ordinary = read.held.kinds.filter((kind) => (GITHUB_KINDS as readonly string[]).includes(kind))
+  if (held !== null || ordinary.length !== read.held.kinds.length) {
+    return []
+  }
+  return ordinary.map((kind) => githubRuleText(kind, read.held.repo))
+}
+
 const quoted = (command: string) => {
   const shown = command.length > 60 ? `${command.slice(0, 57)}...` : command
   return `\`${shown}\``
@@ -134,7 +63,7 @@ const quoted = (command: string) => {
 
 /** Which process sent the write: the agent's own command that names it, or what it started. */
 function senderOf(task: Task, held: HeldWrite): string {
-  const own = coveringCall(task.id, held, false)
+  const own = coveringCall(task.id, held, true)
   const command = own === null ? null : openCommand(task.id, own)
   if (command !== null) {
     return `From ${task.title}'s own ${quoted(command)}`
@@ -162,7 +91,7 @@ async function auditHeld(task: Task, write: EgressWrite, read: Read, allowed: bo
       title: task.title,
       host: write.host,
       repo: read.held.repo,
-      kind: read.held.kind,
+      kinds: [...read.held.kinds],
       why: read.why,
       danger: read.danger?.kind ?? null,
       method: write.method,
@@ -192,7 +121,7 @@ function wordsOf(write: EgressWrite, read: Read, from: string) {
 }
 
 /** Asks the user and waits for the answer, while the proxy holds the request open. */
-async function askUser(task: Task, write: EgressWrite, read: Read): Promise<EgressWriteAnswer> {
+async function askUser(task: Task, write: EgressWrite, read: Read, held: string | null): Promise<EgressWriteAnswer> {
   await auditHeld(task, write, read, false)
   const from = senderOf(task, read.held)
   const words = wordsOf(write, read, from)
@@ -204,7 +133,8 @@ async function askUser(task: Task, write: EgressWrite, read: Read): Promise<Egre
     {
       tool: 'GitHub',
       input: { request: `${write.method} ${write.host}${write.path}`, repository: read.held.repo, refs: write.refs },
-      reason: `${REASONS[read.why]}. ${from}`,
+      reason: held === null ? `${REASONS[read.why]}. ${from}` : `Your Ask rule holds this: ${held}. ${from}`,
+      suggestions: alwaysRules(read, held),
       ...words,
       ...(caution === undefined ? {} : { caution }),
       timeoutMinutes: Math.min(install, EGRESS_HOLD_MINUTES),
@@ -226,22 +156,21 @@ async function askUser(task: Task, write: EgressWrite, read: Read): Promise<Egre
 /** Writes waiting for the user, by agent and write, so a retry waits on the same answer. */
 const holding = new Map<string, Promise<EgressWriteAnswer>>()
 
-async function holdOpen(task: Task, write: EgressWrite, read: Read): Promise<EgressWriteAnswer> {
+async function holdOpen(task: Task, write: EgressWrite, read: Read, held: string | null): Promise<EgressWriteAnswer> {
   const key = [task.id, write.method, write.path, ...write.refs, write.merge?.node ?? ''].join(' ')
   const waiting = holding.get(key)
   if (waiting !== undefined) {
     return waiting
   }
-  const asked = askUser(task, write, read).finally(() => holding.delete(key))
+  const asked = askUser(task, write, read, held).finally(() => holding.delete(key))
   holding.set(key, asked)
   return asked
 }
 
 /**
- * Decides a credentialed GitHub write an agent's proxy read, whichever process sent it. Ordinary
- * writes inside the user's organisations pass; a merge, a push to the default branch and a write
- * outside them ask unless a choice of the user's covers them. An ask holds the write open until
- * the user answers or the request times out.
+ * Decides a credentialed GitHub write an agent's proxy read, whichever process sent it, by the
+ * user's `GitHub(...)` rules first (Deny over Ask over Allow), then the agent's own command, a
+ * `PushTo` rule or Bypass. Anything else asks, holding the write open until the user answers.
  */
 export async function decideEgressWrite(taskId: string, write: EgressWrite): Promise<EgressWriteAnswer> {
   const task = await tasks.get(taskId)
@@ -249,8 +178,15 @@ export async function decideEgressWrite(taskId: string, write: EgressWrite): Pro
     return deniedAnswer(write, 'This agent no longer exists in Seti.')
   }
   const read = await readWrite(task, write)
-  if (read === null || (await letThrough(task, read))) {
+  const verdict = await githubVerdict(task.id, read.held.kinds, read.held.repo)
+  if (verdict?.behavior === 'deny') {
+    return deniedAnswer(write, `Your Deny rule ${verdict.rule} refuses it.`)
+  }
+  if (verdict?.behavior === 'ask') {
+    return holdOpen(task, write, read, verdict.rule)
+  }
+  if (verdict?.behavior === 'allow' || (await letThrough(task, read))) {
     return ALLOW
   }
-  return holdOpen(task, write, read)
+  return holdOpen(task, write, read, null)
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { GITHUB_HINT, githubRuleFits } from './github-rules.js'
 import { lenientArray, orDefault, type ResponseSchema } from './lenient.js'
 import { CI_STATES, type CiState } from './prs.js'
 import { requestPlainSchema, type RequestPlain } from './request-plain.js'
@@ -102,6 +103,10 @@ export const addPermissionRuleInput = z
     path: ['rule'],
   })
   .refine((input) => pushRuleFits(input.behavior, input.rule), { message: PUSH_HINT, path: ['rule'] })
+  .refine((input) => githubRuleFits(input.rule) && (input.behavior !== 'review' || !input.rule.startsWith('GitHub')), {
+    message: GITHUB_HINT,
+    path: ['rule'],
+  })
 export type AddPermissionRuleInput = z.input<typeof addPermissionRuleInput>
 
 const BATCH_MAX = 300
@@ -120,6 +125,7 @@ export const addPermissionRulesInput = z
     message: PUSH_HINT,
     path: ['rules'],
   })
+  .refine((input) => input.rules.every((rule) => githubRuleFits(rule)), { message: GITHUB_HINT, path: ['rules'] })
 export type AddPermissionRulesInput = z.input<typeof addPermissionRulesInput>
 
 const ruleId = z.coerce.number().int().positive()

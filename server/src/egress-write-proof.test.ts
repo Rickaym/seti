@@ -12,6 +12,7 @@ import type { Step } from './runtimes/conformance/script.js'
 import { githubTokens } from './secrets.js'
 import { endSession } from './session-control.js'
 import { codexSettings } from './store/codex-settings.js'
+import { permissionRules } from './store/permissions.js'
 import { routeEgressForTests } from './task-proxy.js'
 import { proofRuns } from './test-codex-proof-suite.js'
 import { proofRun, type ProofRun } from './test-codex-proof.js'
@@ -75,6 +76,7 @@ describe.skipIf(!proofRuns())('a script an allowed command starts, in a real san
     })
     task = await run.agent()
     plantTests(task.cwd)
+    await permissionRules.add(task.id, 'allow', 'GitHub(*)')
   }, 60_000)
 
   const seen = () => upstream.seen.map((r) => `${r.host} ${r.method} ${r.path} auth=${r.auth}`)
@@ -97,7 +99,7 @@ describe.skipIf(!proofRuns())('a script an allowed command starts, in a real san
     })
   })
 
-  it("lets the script's ordinary writes through and holds its merge open until the user allows it", async () => {
+  it("lets the script's writes through on the user's GitHub(*) rule and holds its merge open until Allow", async () => {
     const tests: Step[] = [{ call: { tool: 'sh', args: { cmd: 'pnpm test' } } }, { say: 'done' }]
     await run.turn(task, tests)
     expect(seen(), 'the merge went on once the user allowed it, within the same command').toEqual([

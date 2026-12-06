@@ -50,10 +50,10 @@ const REVIEW_TIP =
   'Review holds each call of an MCP tool or server for you to check and edit before it runs, in Bypass too.'
 
 const PUSH_TIP =
-  "Agents ask before they push, fork, open a pull request, or comment on, review, merge or change a pull request, issue or release outside your organisations. PushTo(owner), such as PushTo(acme), lets them do it on that owner's repositories without asking."
+  "Agents ask before they push, fork, open a pull request, or comment on, review, merge or change a pull request, issue or release outside your organisations. PushTo(owner), such as PushTo(acme), lets them do it on that owner's repositories without asking. GitHub(kind), such as GitHub(comment) or GitHub(pr: acme/*), covers that kind of GitHub write from an agent or any process it starts: comment, pr, review, issue, label, rerun, workflow, release, push, write or merge. GitHub(*) covers them all except merges and destructive changes, which a rule must name."
 
 const TIPS: Partial<Record<PermissionBehavior, { label: string; text: string }>> = {
-  allow: { label: 'About pushes elsewhere', text: PUSH_TIP },
+  allow: { label: 'About GitHub rules', text: PUSH_TIP },
   review: { label: 'About review rules', text: REVIEW_TIP },
 }
 
