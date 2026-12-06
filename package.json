@@ -34,6 +34,7 @@
     "banner": "node scripts/banner.mjs",
     "android:release": "node scripts/android-release.mjs",
     "release": "pnpm --silent --filter @seti/server release",
+    "release:archive": "pnpm build && pnpm --silent release archive",
     "pilot:call": "node scripts/pilot-call.mjs",
     "test": "pnpm -r run test",
     "e2e": "pnpm --filter @seti/e2e e2e",

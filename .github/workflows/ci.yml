@@ -23,6 +23,7 @@ jobs:
       e2e: ${{ steps.filter.outputs.e2e }}
       ea: ${{ steps.filter.outputs.ea }}
       android: ${{ steps.filter.outputs.android }}
+      archive: ${{ steps.filter.outputs.archive }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -46,6 +47,7 @@ jobs:
             echo "e2e=$(has "^(server|ui|shared|e2e|packages|mods)/|$shared")"
             echo "ea=$(has '^ea/|^\.github/')"
             echo "android=$(has '^android/|^\.github/')"
+            echo "archive=$(has "^(server|ui|shared|packages|mods|scripts|deploy|ea)/|$shared")"
           } >> "$GITHUB_OUTPUT"
 
   static:
@@ -401,3 +403,85 @@ jobs:
         with:
           log-accepted-android-sdk-licenses: false
       - run: ./gradlew --no-daemon --stacktrace lint test assembleDebug
+
+  archive:
+    name: archive
+    needs: changes
+    if: needs.changes.outputs.archive == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm release:archive
+      - run: |
+          pnpm --silent release archive "$RUNNER_TEMP/again" >/dev/null
+          cmp dist/release/SHA256SUMS "$RUNNER_TEMP/again/SHA256SUMS"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seti-release
+          path: dist/release
+          retention-days: 1
+
+  archive-install:
+    name: archive install
+    needs: archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container:
+      image: node:24-bookworm@sha256:9a870218441ce75f25e49dff2ab2a8eefd47004b77da810b4b51986adf4cffcc
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      SETI_HOME: /srv/seti-home
+      SETI_DATABASE_URL: postgres://postgres:postgres@postgres:5432/seti
+      SETI_REDIS_URL: 'off'
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: seti-release
+          path: release
+      - run: |
+          cd release
+          sha256sum --check SHA256SUMS
+          mkdir -p /srv/seti
+          tar -xzf seti-*.tar.gz -C /srv/seti
+      - run: |
+          cd /srv/seti/seti-*
+          corepack enable pnpm
+          bash -c '. scripts/lib.sh && release_dependencies "$PWD"'
+          mkdir -p -m 700 "$SETI_HOME/credentials"
+          key() { node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString(process.argv[1]))' "$1"; }
+          (umask 077 && key base64 > "$SETI_HOME/credentials/secret-key")
+          for name in local-token-user local-token-ea; do
+            (umask 077 && key base64url > "$SETI_HOME/credentials/$name")
+          done
+          scripts/start.sh > "$RUNNER_TEMP/seti.log" 2>&1 &
+          if ! SETI_TOKEN_FILE="$SETI_HOME/credentials/local-token-user" deploy/health-check.sh 180; then
+            tail -n 80 "$RUNNER_TEMP/seti.log"
+            exit 1
+          fi
+          stated="$(node -p 'require("./release.json").version')"
+          curl -sf -H 'Host: seti.localhost:3006' -H "Authorization: Bearer $(cat "$SETI_HOME/credentials/local-token-user")" \
+            http://127.0.0.1:3006/api/mods/whats-new/changelog?limit=1 > "$RUNNER_TEMP/changelog.json"
+          node -e '
+            const log = require(process.argv[1]).data
+            if (log.version?.release !== process.argv[2] || log.entries.length !== 1) process.exit(1)
+          ' "$RUNNER_TEMP/changelog.json" "$stated"

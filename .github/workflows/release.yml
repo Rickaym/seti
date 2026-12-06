@@ -103,9 +103,44 @@ jobs:
             gh workflow run ci.yml --ref "$BRANCH"
           fi
 
+  build:
+    name: build archive
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: |
+          pnpm release:archive
+          test -f "dist/release/seti-${VERSION}.tar.gz"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: dist/release/seti-${{ needs.plan.outputs.version }}.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: seti-release
+          path: dist/release
+          retention-days: 1
+
   publish:
     name: publish
-    needs: plan
+    needs: [plan, build]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -124,6 +159,14 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: seti-release
+          path: dist/release
       - run: |
-          pnpm --silent release notes "$VERSION" > "$RUNNER_TEMP/notes.md"
-          gh release create "v${VERSION}" --target "$GITHUB_SHA" --title "Seti ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md"
+          {
+            pnpm --silent release notes "$VERSION"
+            printf '\n### Verify the download\n\n'
+            printf '```sh\nsha256sum --check SHA256SUMS\ngh attestation verify seti-%s.tar.gz --repo %s\n```\n' "$VERSION" "$GITHUB_REPOSITORY"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "v${VERSION}" dist/release/* --target "$GITHUB_SHA" --title "Seti ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md"

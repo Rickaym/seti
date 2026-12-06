@@ -25,7 +25,7 @@ const SCAN = 2000
 const tagOf = (version: string): string => `v${version}`
 
 /** The product version in the root package.json, the one place Seti's version lives. */
-function productVersion(dir: string): string {
+export function productVersion(dir: string): string {
   const version = productVersionOf(dir)
   if (version === null || parseVersion(version) === null) {
     throw new Error('The root package.json has no version of the form X.Y.Z')

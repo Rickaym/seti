@@ -1,12 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { buildArchive } from './archive.js'
 import { sectionOf } from './notes.js'
 import { planRelease, writeRelease } from './plan.js'
 
 const USAGE = `Usage: pnpm release <command>
   plan               print the next release as JSON
   prepare [date]     write the next release's version and changelog section (date YYYY-MM-DD)
-  notes <version>    print a released version's notes from CHANGELOG.md`
+  notes <version>    print a released version's notes from CHANGELOG.md
+  archive [dir]      build the release archive and SHA256SUMS in dir (default dist/release)`
 
 const root = path.resolve(import.meta.dirname, '../../..')
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -38,6 +40,11 @@ async function main([command, arg]: string[]): Promise<number> {
         return 1
       }
       process.stdout.write(notes)
+      return 0
+    }
+    case 'archive': {
+      const { archive, sums } = await buildArchive(root, path.resolve(arg ?? path.join(root, 'dist', 'release')))
+      process.stdout.write(`${archive}\n${sums}\n`)
       return 0
     }
     default:
