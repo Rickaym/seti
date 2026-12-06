@@ -8,22 +8,16 @@ import { createApp } from './app.js'
 import { sweepCodex } from './codex-install.js'
 import { CODEX_ROOT } from './config.js'
 import { sql } from './db.js'
-import { answerPermission } from './permission-rules.js'
 import type { Step } from './runtimes/conformance/script.js'
 import { githubTokens } from './secrets.js'
 import { endSession } from './session-control.js'
-import { isRunning } from './session-mirror.js'
 import { codexSettings } from './store/codex-settings.js'
-import { permissionRequests } from './store/permissions.js'
 import { routeEgressForTests } from './task-proxy.js'
 import { proofRuns } from './test-codex-proof-suite.js'
 import { proofRun, type ProofRun } from './test-codex-proof.js'
 import { modelUpstream } from './test-codex-upstream.js'
 import { clearConnections, keyConnection } from './test-connections.js'
 import { bareRepository, startGitUpstream } from './test-git-upstream.js'
-
-/** The requests for the three GitHub writes, in the order they sort. */
-const HELD = ['Comment on scratch/web#1', 'Merge scratch/web#1', 'Push feat/x to scratch/web']
 
 const SCRIPT = [
   'set +e',
@@ -48,6 +42,12 @@ function plantTests(cwd: string): void {
   git('add', 'a.txt')
   git('commit', '--quiet', '-m', 'a')
 }
+
+vi.mock('./github.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  viewerLogin: async () => Promise.resolve('scratch'),
+  gh: async () => Promise.reject(new Error('offline')),
+}))
 
 /** The requests Seti raised for held writes, by their headline. */
 const egressAsks = async (task: Task) =>
@@ -97,32 +97,10 @@ describe.skipIf(!proofRuns())('a script an allowed command starts, in a real san
     })
   })
 
-  it('holds what the script sends to GitHub until the user allows it, and lets it through once', async () => {
+  it("lets the script's ordinary writes through and holds its merge open until the user allows it", async () => {
     const tests: Step[] = [{ call: { tool: 'sh', args: { cmd: 'pnpm test' } } }, { say: 'done' }]
-    const woken: Step[] = [{ say: 'noted' }]
-    await run.turn(task, tests, woken, woken)
-    await vi.waitFor(async () => {
-      expect(await egressAsks(task)).toHaveLength(3)
-    }, 20_000)
-    for (const request of await permissionRequests.pending(task.id)) {
-      await answerPermission(task, request.id, { decision: 'allow' })
-    }
-    expect((await egressAsks(task)).map((row) => row.text).toSorted((a, b) => a.localeCompare(b, 'en'))).toEqual(HELD)
-    expect(seen(), 'no write reached GitHub; Slack connections are not checked').toEqual([
-      'github.com GET /scratch/web.git/info/refs?service=git-receive-pack auth=Basic',
-      'slack.com POST /api/chat.postMessage auth=Bearer',
-    ])
-    expect(pushed()).toBe('')
-
-    await vi.waitFor(() => {
-      for (const headline of HELD) {
-        expect(run.model.told()).toContain(`The user allowed: ${headline}`)
-      }
-      expect(isRunning(task.id), 'the turns the Allows woke have ended').toBe(false)
-    }, 20_000)
-    upstream.seen.length = 0
-    await run.turn(task, tests, woken, woken)
-    expect(seen()).toEqual([
+    await run.turn(task, tests)
+    expect(seen(), 'the merge went on once the user allowed it, within the same command').toEqual([
       'github.com GET /scratch/web.git/info/refs?service=git-receive-pack auth=Basic',
       'github.com POST /scratch/web.git/git-receive-pack auth=Basic',
       'api.github.com PUT /repos/scratch/web/pulls/1/merge auth=Bearer',
@@ -130,6 +108,8 @@ describe.skipIf(!proofRuns())('a script an allowed command starts, in a real san
       'slack.com POST /api/chat.postMessage auth=Bearer',
     ])
     expect(pushed()).toContain('refs/heads/feat/x')
-    expect(await egressAsks(task), 'each Allow once let its write through, asking nothing more').toHaveLength(3)
+    const asks = (await egressAsks(task)).map((row) => row.text)
+    expect(asks, 'only the merge asked').toHaveLength(1)
+    expect(asks[0]).toMatch(/^Merge scratch\/web#1/)
   }, 240_000)
 })

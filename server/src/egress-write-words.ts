@@ -12,12 +12,28 @@ const API_WRITES: readonly [string, RegExp, (repo: string, n: string) => string]
   ['POST', /^\/forks$/, (repo) => `Fork ${repo}`],
 ]
 
+/** A mutation's name in words: `updatePullRequestBranch` reads "Update pull request branch". */
+const mutationWords = (name: string): string => {
+  const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`
+}
+
+/** What a GraphQL write does, by its mutations: "Resolve review thread on GitHub". */
+function graphqlHeadline(mutations: readonly string[]): string {
+  const [first] = mutations
+  if (first === undefined) {
+    return 'Write to GitHub through GraphQL'
+  }
+  const more = mutations.length > 1 ? ` and ${String(mutations.length - 1)} more` : ''
+  return `${mutationWords(first)}${more} on GitHub`
+}
+
 function apiHeadline(write: EgressWrite, repo: string): string {
   if (write.host === 'uploads.github.com') {
     return `Upload a release asset to ${repo}`
   }
   if (write.path === '/graphql') {
-    return 'Write to GitHub through GraphQL'
+    return graphqlHeadline(write.mutations)
   }
   const rest = write.repo === null ? write.path : write.path.slice(`/repos/${write.repo}`.length)
   for (const [method, shape, words] of API_WRITES) {
@@ -49,13 +65,11 @@ export function writeHeadline(write: EgressWrite): string {
   return write.kind === 'push' ? pushHeadline(write.refs, repo) : apiHeadline(write, repo)
 }
 
-const SENT_BY = 'Sent by a process this agent started, not by one of its own commands'
-
-/** The request's words: the headline, never answerable from a notification, Allow and Deny. */
-export function writePlain(write: EgressWrite): RequestPlain {
+/** The request's words: the headline and who sent it, never answerable from a notification. */
+export function writePlain(write: EgressWrite, from: string): RequestPlain {
   return {
     actions: [{ text: writeHeadline(write), title: null, quoted: false }],
-    note: SENT_BY,
+    note: from,
     warn: false,
     quick: false,
     message: null,
@@ -68,18 +82,24 @@ export function writePlain(write: EgressWrite): RequestPlain {
   }
 }
 
-const NOUN = { push: 'push', api: 'write' } as const
-
-/** What the client reads in place of GitHub's answer: Seti held the write and asked the user. */
-export function heldAnswer(write: EgressWrite) {
-  const noun = NOUN[write.kind]
+/** What the client reads in place of GitHub's answer when the user denied the write. */
+export function deniedAnswer(write: EgressWrite, message: string) {
   return {
     allow: false as const,
     status: 403,
-    reason: `Seti asked the user about this ${noun}`,
+    reason: 'The user denied this write',
+    body: `Seti sandbox proxy: the user denied "${writeHeadline(write)}", so nothing was sent. ${message}`,
+  }
+}
+
+/** What the client reads when nobody answered in time: nothing was sent, and it may try again. */
+export function unansweredAnswer(write: EgressWrite) {
+  return {
+    allow: false as const,
+    status: 503,
+    reason: 'Nobody answered in time',
     body:
-      `Seti sandbox proxy: held "${writeHeadline(write)}" and sent nothing. A process you started made it, ` +
-      'not one of your own commands, so Seti asked the user. Do not retry now: Seti tells you when they ' +
-      `answer. To ${noun} without asking, run the ${noun} as a command of its own.`,
+      `Seti sandbox proxy: held "${writeHeadline(write)}" while Seti asked the user, and nobody answered in ` +
+      'time, so nothing was sent. It is no judgement on the write: try again later, or tell the user.',
   }
 }

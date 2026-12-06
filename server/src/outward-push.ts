@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import os from 'node:os'
-import { pushRuleOwner, type EgressWriteKind, type Task } from '@seti/shared'
+import { pushRuleOwner, type Task } from '@seti/shared'
 import { agentGitReading, agentGitSeen } from './git.js'
 import { gh, viewerLogin } from './github.js'
 import { agentGitView, type AgentGitView } from './outward-folder.js'
@@ -305,8 +305,16 @@ export async function outsidePushes(task: Task, command: string, cwd: string | n
 
 /** A write a shell line names, as the proxy's grant reads it: `owner/repo`, or null for any. */
 export interface NamedWrite {
-  kind: EgressWriteKind
+  kind: 'push' | 'api' | 'merge'
   repo: string | null
+}
+
+/** The grant kind of a write the push check reads: a merge, a push, or any other API write. */
+function grantKind(action: OutwardAction): NamedWrite['kind'] {
+  if (action === 'pr merge') {
+    return 'merge'
+  }
+  return action === 'push' ? 'push' : 'api'
 }
 
 /** The GitHub repository a reached place names; null for any, undefined for none on GitHub. */
@@ -335,7 +343,7 @@ export async function namedWrites(task: Task, command: string, cwd: string | nul
     calls.map(async (call) =>
       (await reached(call, view)).flatMap((given) => {
         const repo = githubRepo(given)
-        return repo === undefined ? [] : [{ kind: call.action === 'push' ? ('push' as const) : ('api' as const), repo }]
+        return repo === undefined ? [] : [{ kind: grantKind(call.action), repo }]
       }),
     ),
   )

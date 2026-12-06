@@ -1,69 +1,57 @@
-import type { EgressWrite, RuntimeEvent } from '@seti/shared'
+import type { RuntimeEvent } from '@seti/shared'
 import type { NamedWrite } from './outward-push.js'
 
 /** How long a call's grant may outlive its start when its end never arrives. */
 const CALL_CAP_MS = 60 * 60 * 1000
 
-/** How long the user's Allow once waits for the write it allowed. */
-export const ONCE_MS = 10 * 60 * 1000
-
+/**
+ * The writes an open call of the agent names. `ruled` marks a call the user's own rule or answer
+ * let run, which alone lets a merge or a push to the default branch through.
+ */
 interface CallGrant {
   writes: readonly NamedWrite[]
+  ruled: boolean
   until: number
 }
 
-interface OnceGrant {
-  write: string
-  until: number
+/** A write the proxy holds, as a grant reads it: its kind and repository, null where unknown. */
+export interface HeldWrite {
+  kind: NamedWrite['kind']
+  repo: string | null
 }
-
-/** A write as the user saw it: host, method, path and the refs a push updates. */
-export const writeKey = (write: EgressWrite) =>
-  [write.host, write.method, write.path.toLowerCase(), ...write.refs.toSorted((a, b) => a.localeCompare(b, 'en'))].join(
-    ' ',
-  )
 
 /** The writes each agent's open calls name, by call id; a call's end takes its grant away. */
 const calls = new Map<string, Map<string, CallGrant>>()
-/** Writes the user allowed once, each used by one write. */
-const once = new Map<string, OnceGrant[]>()
 
 const same = (a: string | null, b: string | null) => a !== null && b !== null && a.toLowerCase() === b.toLowerCase()
 
-/** Grants the writes a call the agent may run names, until the call ends. */
-export function grantCall(taskId: string, callId: string, writes: readonly NamedWrite[], now = Date.now()): void {
+/** Grants the writes a call the agent may run names, until the call ends; a ruled call stays so. */
+export function grantCall(
+  taskId: string,
+  callId: string,
+  { writes, ruled }: { writes: readonly NamedWrite[]; ruled: boolean },
+  now = Date.now(),
+): void {
   if (writes.length === 0) {
     return
   }
   const open = calls.get(taskId) ?? new Map<string, CallGrant>()
-  open.set(callId, { writes, until: now + CALL_CAP_MS })
+  const before = open.get(callId)
+  open.set(callId, { writes, ruled: ruled || before?.ruled === true, until: now + CALL_CAP_MS })
   calls.set(taskId, open)
 }
 
-/** Grants the one write the user saw, sent again, as their Allow once does. */
-export function grantOnce(taskId: string, write: EgressWrite, now = Date.now()): void {
-  once.set(taskId, [...(once.get(taskId) ?? []), { write: writeKey(write), until: now + ONCE_MS }])
-}
+const covers = (named: NamedWrite, held: HeldWrite) =>
+  named.kind === held.kind && (named.repo === null || same(named.repo, held.repo))
 
-/** Whether a call's write covers this one: same kind, its repository or any, or GraphQL's none. */
-const callCovers = (named: NamedWrite, write: EgressWrite) =>
-  named.kind === write.kind && (named.repo === null || write.repo === null || same(named.repo, write.repo))
-
-/** What lets the write through: an open call that names it, the user's Allow once, or nothing. */
-export function takeGrant(taskId: string, write: EgressWrite, now = Date.now()): 'call' | 'once' | null {
-  for (const grant of calls.get(taskId)?.values() ?? []) {
-    if (grant.until > now && grant.writes.some((named) => callCovers(named, write))) {
-      return 'call'
+/** The open call of the agent that names the write, `ruled` when it must be; null for none. */
+export function coveringCall(taskId: string, held: HeldWrite, ruled: boolean, now = Date.now()): string | null {
+  for (const [callId, grant] of calls.get(taskId) ?? []) {
+    if (grant.until > now && (grant.ruled || !ruled) && grant.writes.some((named) => covers(named, held))) {
+      return callId
     }
   }
-  const live = (once.get(taskId) ?? []).filter((grant) => grant.until > now)
-  const key = writeKey(write)
-  const at = live.findIndex((grant) => grant.write === key)
-  if (at !== -1) {
-    live.splice(at, 1)
-  }
-  once.set(taskId, live)
-  return at === -1 ? null : 'once'
+  return null
 }
 
 /** Ends the grants of calls that ended; a turn's end ends every call of the turn. */
@@ -84,7 +72,7 @@ export function followCallGrants(taskId: string, events: readonly RuntimeEvent[]
   }
 }
 
-/** Forgets the call grants of an agent whose session closed; an Allow once waits for its time. */
+/** Forgets the call grants of an agent whose session closed. */
 export function forgetCallGrants(taskId: string): void {
   calls.delete(taskId)
 }

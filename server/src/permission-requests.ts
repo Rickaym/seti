@@ -161,7 +161,12 @@ interface Ask {
   opened?: (id: string) => void
   /** Seti's own words for a request that is no tool call, such as a write a process sent. */
   plain?: RequestPlain
+  /** Minutes before the request times out, where it waits less than the install's timeout. */
+  timeoutMinutes?: number
 }
+
+/** How long the request waits: its own timeout, else the install's. */
+const timeoutOf = async (ask: Ask) => ask.timeoutMinutes ?? (await timeoutSettings.get()).request_timeout_minutes
 
 /** The call the user allowed after a restart cut it off runs once without a second request. */
 async function allowedAlready(taskId: string, ask: Ask, hash: string): Promise<Answer | null> {
@@ -224,7 +229,7 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
       editable: ask.kind !== 'repeat' && (ask.rewrites ?? rewritesInput()) && isEditable(ask.tool, ask.input),
       plain,
       input_hash: hash,
-      timeout_minutes: (await timeoutSettings.get()).request_timeout_minutes,
+      timeout_minutes: await timeoutOf(ask),
     })
     if (waiting.has(id)) {
       ask.opened?.(id)
@@ -382,14 +387,13 @@ export const askForReview = async (
   signals: readonly AbortSignal[],
 ): Promise<Answer> => askUser(taskId, { ...call, kind: 'review', reason: REVIEW_REASON, suggestions: [] }, signals)
 
-/** Asks the user about a GitHub write a process of the agent sent: Allow, Deny, no rule or edit. */
+/** Asks the user about a GitHub write the agent's proxy holds: Allow, Deny, no rule or edit. */
 export const askAboutEgressWrite = async (
   taskId: string,
-  asked: Pick<Ask, 'tool' | 'input' | 'reason' | 'plain' | 'opened'>,
+  asked: Pick<Ask, 'tool' | 'input' | 'reason' | 'plain' | 'shell' | 'caution' | 'opened' | 'timeoutMinutes'>,
   signals: readonly AbortSignal[],
 ): Promise<PermissionResult> =>
-  (await askUser(taskId, { ...asked, kind: 'egress', caution: 'write', suggestions: [], rewrites: false }, signals))
-    .result
+  (await askUser(taskId, { ...asked, kind: 'egress', suggestions: [], rewrites: false }, signals)).result
 
 /** What the user answered a request, or that the session dropped it before they did. */
 export type UserAnswer =

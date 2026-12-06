@@ -1,5 +1,5 @@
 import os from 'node:os'
-import { claudeToolCall } from '@seti/shared'
+import { claudeToolCall, type Task } from '@seti/shared'
 import { tasks } from './db.js'
 import { decideWithin } from './policy/decide-within.js'
 import { sourcedRules } from './policy/sources.js'
@@ -58,7 +58,18 @@ export async function askRuleHolds(
   if (task === undefined) {
     return null
   }
-  const rules = sourcedRules(await ruleSources(task))
+  const { rules, decision } = await decidedByRules(task, { tool, input, id: asked.toolUseID })
+  return decision.step === 'ask-rule' ? (reasonForRef(rules, decision.rule) ?? askRuleReason(tool)) : null
+}
+
+/** How the agent's rules alone decide a call, with no classifier; `own` leaves out Seti's allows. */
+async function decidedByRules(
+  task: Task,
+  call: { tool: string; input: Record<string, unknown>; id: string },
+  own = false,
+) {
+  const all = sourcedRules(await ruleSources(task))
+  const rules = own ? all.filter((rule) => !(rule.behavior === 'allow' && rule.ref.startsWith('builtin:'))) : all
   const ctx = {
     mode: 'ask' as const,
     rules,
@@ -67,6 +78,11 @@ export async function askRuleHolds(
     home: os.homedir(),
     classifier: false,
   }
-  const decision = decideWithin(policyCall(claudeToolCall(asked.toolUseID, tool, input)), ctx)
-  return decision.step === 'ask-rule' ? (reasonForRef(rules, decision.rule) ?? askRuleReason(tool)) : null
+  return { rules, decision: decideWithin(policyCall(claudeToolCall(call.id, call.tool, call.input)), ctx) }
+}
+
+/** Whether an allow rule of the user's, not one of Seti's built-ins, lets the call run unasked. */
+export async function userRuleAllows(task: Task, tool: string, input: Record<string, unknown>, toolUseId: string) {
+  const { decision } = await decidedByRules(task, { tool, input, id: toolUseId }, true)
+  return decision.verdict === 'allow' && decision.step === 'allow-rule'
 }

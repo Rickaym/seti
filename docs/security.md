@@ -278,15 +278,20 @@ host. Treat a host with Body on as able to show the value to the agent if it ech
 
 The push check reads an agent's own commands. A script one of them starts, such as a test run, a
 Makefile target or a file the agent just wrote, reaches GitHub through the same egress proxy, so
-the proxy checks those writes itself ([EGR-19](protocol.md#73-egress)). It reads every GitHub
-request that carries your token: fetches, clones, reads of the API and GraphQL queries pass; a
-push, an API call that writes or a GraphQL mutation goes through only while one of the agent's own
-open commands names that write (its `git push`, `gh pr merge` and the like, which Seti let run),
-on your `PushTo` rule for the owner, in Bypass inside your organisations, or once on your Allow.
-Anything else is refused before it leaves, and you get a request that names the write ("Push
-feat/x to acme/web") and says a process sent it. Allow lets that same write through once in the
-next ten minutes and Seti tells the agent to run it again; Deny tells the agent no. A push from a
-background job, `nohup` or a stdio MCP server inside the sandbox is such a process too.
+the proxy applies one policy to every GitHub request that carries your token, whoever sends it
+([EGR-19](protocol.md#73-egress)). Inside your organisations, ordinary work passes: pushes to
+other branches, pull requests, issues, comments, reviews, labels, workflow runs and every GraphQL
+write but a merge. A merge asks, by any route: `gh pr merge`, the REST merge, GraphQL's merge,
+auto-merge and merge queue mutations, and a push to the default branch. Outside your
+organisations, what the push check asks about for a command asks here too. Your allow rules,
+your answer to the command itself, `PushTo` rules and Bypass let an ask through as they do for
+commands.
+
+An ask holds the request open while you decide, so the command waits instead of failing. The
+request reads as the merge ("Merge acme/web#12 by squash", the PR's title, checks and reviews)
+and says which process sent it. Allow lets the command go on; Deny refuses it with your words;
+after 15 minutes without an answer it is refused with a status the client may retry, and the
+request waits under Missed.
 
 The check covers GitHub only. Other connections' hosts get their values on every method, as
 before, and hosts on the allowlist without a connection are tunnelled unread, carrying nothing of

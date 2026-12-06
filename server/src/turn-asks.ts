@@ -20,14 +20,14 @@ import { allowedFor } from './store/change-requests.js'
 
 type AskOptions = Parameters<CanUseTool>[2]
 
-/** Grants the GitHub writes an allowed shell call names to the agent's proxy until it ends. */
-async function grantShellWrites(taskId: string, call: ToolCall): Promise<void> {
-  const command = call.shell?.action === 'run' ? call.shell.command : undefined
-  const input = call.input as { cwd?: unknown } | null
-  if (command !== undefined) {
+/** Grants the GitHub writes a shell call the user's rules or answer allowed names, until it ends. */
+async function grantShellWrites(taskId: string, callId: string, command: string | undefined, cwd: unknown) {
+  if (command !== undefined && callId !== '') {
     const task = await taskOf(taskId)
-    const cwd = typeof input?.cwd === 'string' ? input.cwd : task.cwd
-    grantCall(taskId, call.callId, await namedWrites(task, command, cwd))
+    grantCall(taskId, callId, {
+      writes: await namedWrites(task, command, typeof cwd === 'string' ? cwd : task.cwd),
+      ruled: true,
+    })
   }
 }
 
@@ -110,6 +110,8 @@ export const turnAnswers = {
     const { result, note } = await canUseToolFor(taskId, signal)(tool, input, asked, cwd)
     if (result.behavior === 'allow') {
       noteSessionApproval(taskId, tool, result.updatedInput ?? input)
+      const command = tool === 'Bash' && typeof input.command === 'string' ? input.command : undefined
+      await grantShellWrites(taskId, asked.toolUseID, command, cwd)
     }
     return note === undefined ? { result } : { result, context: note }
   },
@@ -135,7 +137,8 @@ export const turnAnswers = {
       noteSessionApproval(taskId, asked.name, verdict.input ?? asked.input)
     }
     if (verdict.allow) {
-      await grantShellWrites(taskId, asked)
+      const command = asked.shell?.action === 'run' ? asked.shell.command : undefined
+      await grantShellWrites(taskId, asked.callId, command, (asked.input as { cwd?: unknown } | null)?.cwd)
     }
     return verdict
   },
