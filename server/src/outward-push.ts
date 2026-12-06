@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import os from 'node:os'
-import { pushRuleOwner, type Task } from '@seti/shared'
+import { pushRuleOwner, type EgressWriteKind, type Task } from '@seti/shared'
 import { agentGitReading, agentGitSeen } from './git.js'
 import { gh, viewerLogin } from './github.js'
 import { agentGitView, type AgentGitView } from './outward-folder.js'
@@ -79,7 +79,7 @@ async function organisations(): Promise<string[]> {
 }
 
 /** Owners the agent pushes to without asking: the gh login, its organisations, the agent's repos. */
-async function ownOwners(task: Task): Promise<Set<string>> {
+export async function ownOwners(task: Task): Promise<Set<string>> {
   const login = await viewerLogin().catch(() => null)
   const repos = task.repos.map((repo) => repo.slug.split('/')[0] ?? '')
   const all = [...(login === null ? [] : [login]), ...(await organisations()), ...repos]
@@ -253,7 +253,7 @@ async function reached(call: Outward, view: AgentGitView): Promise<Reached[]> {
 }
 
 /** Owners the user's own `PushTo(owner)` allow rules name, global and the agent's. */
-async function allowedOwners(taskId: string): Promise<Set<string>> {
+export async function allowedOwners(taskId: string): Promise<Set<string>> {
   const rules = [...(await permissionRules.list(null)), ...(await permissionRules.list(taskId))]
   const owners = rules.flatMap((rule) => {
     const named = rule.behavior === 'allow' ? pushRuleOwner(rule.rule) : null
@@ -301,4 +301,43 @@ export async function outsidePushes(task: Task, command: string, cwd: string | n
     .flat()
     .filter((push): push is OutsidePush => push !== null)
     .filter((push) => push.owner === null || !allowed.has(push.owner.toLowerCase()))
+}
+
+/** A write a shell line names, as the proxy's grant reads it: `owner/repo`, or null for any. */
+export interface NamedWrite {
+  kind: EgressWriteKind
+  repo: string | null
+}
+
+/** The GitHub repository a reached place names; null for any, undefined for none on GitHub. */
+function githubRepo(given: Reached): string | null | undefined {
+  if (typeof given !== 'string') {
+    return null
+  }
+  const repo = repoOf(given)
+  if (repo?.host !== 'github.com') {
+    return undefined
+  }
+  return repo.repo === '' ? null : `${repo.owner}/${repo.repo}`.toLowerCase()
+}
+
+/**
+ * Every GitHub push and write a shell line names, inside the user's organisations or not, read as
+ * the push check reads them; a place it cannot read counts as any repository.
+ */
+export async function namedWrites(task: Task, command: string, cwd: string | null): Promise<NamedWrite[]> {
+  const calls = outwardCalls(command, cwd, os.homedir())
+  if (calls.length === 0) {
+    return []
+  }
+  const view = await agentGitView(task)
+  const found = await Promise.all(
+    calls.map(async (call) =>
+      (await reached(call, view)).flatMap((given) => {
+        const repo = githubRepo(given)
+        return repo === undefined ? [] : [{ kind: call.action === 'push' ? ('push' as const) : ('api' as const), repo }]
+      }),
+    ),
+  )
+  return found.flat()
 }

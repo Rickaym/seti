@@ -132,10 +132,10 @@ export const PERMISSION_REQUEST_STATES = ['pending', 'allowed', 'denied', 'cance
 export type PermissionRequestState = (typeof PERMISSION_REQUEST_STATES)[number]
 
 /**
- * Why Seti asks: a call no rule allows, a call the agent repeats with the same result, or an MCP
- * call a review rule holds for the user to check.
+ * Why Seti asks: a call no rule allows, a call the agent repeats with the same result, an MCP
+ * call a review rule holds for the user to check, or a GitHub write a process of the agent sent.
  */
-export const PERMISSION_REQUEST_KINDS = ['tool', 'repeat', 'review'] as const
+export const PERMISSION_REQUEST_KINDS = ['tool', 'repeat', 'review', 'egress'] as const
 export type PermissionRequestKind = (typeof PERMISSION_REQUEST_KINDS)[number]
 
 /**

@@ -18,6 +18,7 @@ import { withSpend } from './codex-spend.js'
 import { auditBlockedKey } from './connection-egress.js'
 import { linkCreatedPrs } from './created-prs.js'
 import { messages, tasks } from './db.js'
+import { followCallGrants, forgetCallGrants } from './egress-grants.js'
 import { withGeminiCost } from './gemini-spend.js'
 import { noteGmailReads } from './gmail/reads.js'
 import { reportMemoryEvent } from './memory-scope.js'
@@ -93,6 +94,7 @@ async function withCost(taskId: string, m: ClaudeMessage): Promise<ClaudeMessage
 async function record(taskId: string, body: MessageBody, events: readonly RuntimeEvent[]): Promise<void> {
   const outward = outwardCalls(events)
   trackToolCalls(taskId, events)
+  followCallGrants(taskId, events)
   const row = await appendMessage(taskId, body, outward)
   await audit.outwardCalls(taskId, events, outward)
   await audit.classifierDenial(taskId, events)
@@ -165,6 +167,7 @@ async function reportEnd(taskId: string, status: TaskStatus, lastError: string |
 async function sessionClosed(taskId: string, since: number | null): Promise<void> {
   sessionSince.delete(taskId)
   forgetToolCalls(taskId)
+  forgetCallGrants(taskId)
   forgetSessionTools(taskId)
   if (since !== null && (await hadRunningSubtask(taskId, since))) {
     await publishSubtasks(taskId, openQuerySince(taskId))

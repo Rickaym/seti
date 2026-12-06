@@ -22,6 +22,7 @@ function controlEnd(answer: ControlEnd['answer']['prompt.open']) {
     'secret.mint': none,
     'aws.credentials': none,
     'connection.value': none,
+    'egress.write': none,
     'access.reach': none,
     'ssh.keys': none,
     'tools.list': none,
