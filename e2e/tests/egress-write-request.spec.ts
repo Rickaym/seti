@@ -1,9 +1,18 @@
 import { FACTS, HEADLINE, REASON, seedEgressMerge, TITLE } from './support/egress-requests.js'
 import { expect, test, unique } from './support/fixtures.js'
+import { notices } from './support/request-notices.js'
+
+test.use({ failureToasts: true })
 
 test('a merge a process sent reads as the merge with its PR, who sent it, and Yes or No', async ({ page }) => {
   const title = unique('Held merge')
+  await page.goto('/#settings')
   const id = await seedEgressMerge(title)
+  const notice = notices(page).getByRole('region', { name: new RegExp(`from ${title}$`) })
+  await expect(notice).toContainText(HEADLINE)
+  await expect(notice.getByRole('button', { name: /^Yes/ })).toBeVisible()
+  await expect(page.getByRole('contentinfo')).toContainText('1 need you')
+  await notice.screenshot({ path: test.info().outputPath('egress-merge-notice-desktop.png') })
   await page.goto(`/#agents/${id}`)
   const card = page.getByRole('region', { name: 'Permission request for GitHub' })
   await expect(card).toContainText(HEADLINE)
