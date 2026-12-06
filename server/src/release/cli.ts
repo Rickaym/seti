@@ -17,6 +17,9 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 function pending(from: string, to: string, file: string): number {
   const releases = upgradeNotesBetween(fs.readFileSync(file, 'utf8'), from, to)
   process.stdout.write('Upgrade notes\n')
+  if (releases.length === 0) {
+    process.stdout.write('  none\n')
+  }
   for (const { version, notes } of releases) {
     const lines = notes.length === 0 ? ['none'] : notes
     process.stdout.write(

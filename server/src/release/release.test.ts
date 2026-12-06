@@ -204,4 +204,10 @@ describe("Seti's own version files", () => {
     expect(read('ea/uv.lock')).toContain(`name = "seti-ea"\nversion = "${version}"`)
     expect(read('CHANGELOG.md')).toMatch(/^[\x20-\x7e\n]*$/)
   })
+
+  it('name one repository in package.json and the installer', () => {
+    const repository = (JSON.parse(read('package.json')) as { repository: { url: string } }).repository.url
+    const installer = /SETI_REPO="\$\{SETI_REPO:-([^}]+)\}"/.exec(read('scripts/install.sh'))?.[1]
+    expect(installer?.toLowerCase()).toBe(repository.toLowerCase())
+  })
 })

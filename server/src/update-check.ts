@@ -87,7 +87,7 @@ async function check(dir: string): Promise<SetiUpdate> {
   }
   const release = installedRelease(dir)
   if (release !== null) {
-    return unknown(`Seti runs release ${release.version} from its archive, so it has no branch to compare with.`)
+    return unknown(`Seti runs release ${release.version}; seti upgrade --check looks for a newer one.`)
   }
   let latest: string
   try {

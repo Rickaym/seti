@@ -66,7 +66,7 @@ install_tree() {
 prune_releases() {
   local kept=("$(basename "$RELEASE_TREE")")
   [[ ! -r $PREVIOUS_FILE ]] || kept+=("$(<"$PREVIOUS_FILE")")
-  pnpm --silent --dir "${CURRENT}/server" run release-prune "$RELEASES" "${kept[@]}" | while IFS= read -r line; do
+  (cd "$CURRENT" && pnpm --silent --dir server run release-prune "$RELEASES" "${kept[@]}") | while IFS= read -r line; do
     note "$line"
   done
 }
@@ -106,7 +106,7 @@ release_check() {
   fi
   notes="$(mktemp)"
   if curl -fsSL --retry 3 -o "$notes" "$(release_repo)/raw/v${latest}/CHANGELOG.md"; then
-    pnpm --silent --dir "${RELEASE_TREE}/server" run release pending "$from" "$latest" "$notes"
+    (cd "$RELEASE_TREE" && pnpm --silent --dir server run release pending "$from" "$latest" "$notes")
   else
     warn "could not read the changelog of ${latest}; see $(release_repo)/releases"
   fi
@@ -165,9 +165,11 @@ release_rollback() {
   switch_to "$tree"
   printf '%s\n' "$(basename "$RELEASE_TREE")" >"$PREVIOUS_FILE"
   refresh_units
-  if restart_units; then
-    health_check 180 || die "Seti ${to} did not become healthy." 'See why with: seti logs'
+  if ! restart_units; then
+    ok "Seti ${to} is in place; restart Seti to run it"
+    return 0
   fi
+  health_check 180 || die "Seti ${to} did not become healthy." 'See why with: seti logs'
   ok "Seti ${to} runs again; seti upgrade --version ${from} returns to ${from}"
 }
 

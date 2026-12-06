@@ -1,7 +1,7 @@
 import { compareVersions, parseVersion } from './version.js'
 
 /** How many unpacked releases an install keeps for `seti rollback`, the running one included. */
-export const RELEASES_KEPT = 3
+const RELEASES_KEPT = 3
 
 const UNPACK = /^\.unpack\.[A-Za-z0-9]+$/
 

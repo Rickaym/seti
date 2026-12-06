@@ -357,6 +357,13 @@ on the machine. `pnpm release:archive` builds the same archive locally in `dist/
 byte the same for the same commit. CI builds it on every PR, unpacks it in a clean container,
 starts Seti from it against a fresh database and checks its health.
 
+Installs from a release run that archive: `scripts/install.sh` downloads and verifies it, unpacks
+it into `~/seti/releases` and links `~/seti/current`, and `seti upgrade` and `seti rollback`
+(`scripts/seti`, `scripts/upgrade.sh` and `scripts/release.sh`) move between releases. A clone
+keeps upgrading from `origin/main` with `scripts/upgrade.sh`. CI runs the real one-liner against
+releases served from the runner, upgrades, forces a failed health check that must roll back, and
+rolls back by hand. See [Upgrading](docs/setup.md#upgrading).
+
 Maintainers release the Android app with `pnpm android:release` to Firebase App Distribution, which
 tags `android/v<version>-<n>`, and with `pnpm android:release --play` to Google Play, which tags
 `android/play/v<version>-<n>`.

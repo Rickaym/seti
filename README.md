@@ -120,13 +120,16 @@ Every flow works on a phone, and the EA can do almost everything you can, except
 On Linux with systemd (Ubuntu 24.04 is the reference), as a user with sudo:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rickaym/seti/main/scripts/install.sh | bash -s -- --with-ea
+curl -fsSL https://github.com/rickaym/seti/releases/latest/download/install.sh | bash -s -- --with-ea
 ```
 
-The installer asks before each step that needs sudo, sets up PostgreSQL, Node.js, bubblewrap, `gh`
-and the Claude Code CLI, and starts Seti as a systemd user service on `127.0.0.1:3006`. Leave out
-`--with-ea` to skip the voice assistant, or add `--with-redis` for Seti's own cache. You can read
-the [install script](scripts/install.sh) before you run it.
+The installer downloads the latest release and checks it against its checksums, asks before each
+step that needs sudo, sets up PostgreSQL, Node.js, bubblewrap, `gh` and the Claude Code CLI, and
+starts Seti as a systemd user service on `127.0.0.1:3006`. Leave out `--with-ea` to skip the voice
+assistant, add `--with-redis` for Seti's own cache, or pin a release with `--version 0.1.0`. You
+can read the [install script](scripts/install.sh) before you run it. Later, `seti upgrade --check`
+shows what a new release brings and `seti upgrade` installs it; see
+[Upgrading](docs/setup.md#upgrading).
 
 1. Open a new shell, then sign in to Claude Code (`claude`, then `/login`) and to GitHub
    (`gh auth login`).
