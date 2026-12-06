@@ -483,7 +483,7 @@ jobs:
           curl -sf -H 'Host: seti.localhost:3006' -H "Authorization: Bearer $(cat "$SETI_HOME/credentials/local-token-user")" \
             http://127.0.0.1:3006/api/mods/whats-new/changelog?limit=1 > "$RUNNER_TEMP/changelog.json"
           node -e '
-            const log = require(process.argv[1])
+            const log = require(process.argv[1]).data
             if (log.version?.release !== process.argv[2] || log.entries.length !== 1) process.exit(1)
           ' "$RUNNER_TEMP/changelog.json" "$stated"
 
