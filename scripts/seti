@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# The seti command: the version, state, upgrades, rollback, checks and logs of this Seti install.
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: seti <command> [options]
+
+Commands:
+  version                         the version Seti runs
+  status                          the version, the services and whether Seti answers
+  upgrade [--version <x.y.z>]     move to the latest release, or the one given
+  upgrade --check                 print the latest release and the upgrade notes before it
+  rollback [--force]              go back to the release that ran before
+  doctor                          check the install and say what to fix
+  logs                            follow Seti's logs
+  help                            show this help
+
+seti upgrade --help lists every upgrade option.
+USAGE
+}
+
+# The tree to act on: <dir>/current for a release install, else the clone this command is in.
+install_root() {
+  local tree
+  tree="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd -P)"
+  if [[ -f "${tree}/release.json" && "$(basename "$(dirname "$tree")")" == releases ]]; then
+    printf '%s/current' "$(dirname "$(dirname "$tree")")"
+  else
+    printf '%s' "$tree"
+  fi
+}
+
+version_line() {
+  local root=$1
+  if release_install "$root"; then
+    printf 'Seti %s (%s)\n' "$(release_field version "$root")" "$(release_field commit "$root" | cut -c1-12)"
+  else
+    printf 'Seti %s at %s (git clone in %s)\n' "$(node -p 'require(process.argv[1]).version' "${root}/package.json")" \
+      "$(git -C "$root" rev-parse --short=12 HEAD)" "$root"
+  fi
+}
+
+status() {
+  local root=$1 unit state
+  version_line "$root"
+  printf 'Install   %s\n' "$(cd "$root" && pwd -P)"
+  for unit in seti.service seti-node.service seti-ea.service; do
+    unit_enabled "$unit" || continue
+    state="$(systemctl --user is-active "$unit" 2>/dev/null || true)"
+    printf 'Service   %s %s\n' "$unit" "$state"
+  done
+  if health_check 5 >/dev/null 2>&1; then
+    printf 'Health    answers and refuses calls without the local token\n'
+  else
+    printf 'Health    does not answer; see seti logs and seti doctor\n'
+  fi
+}
+
+logs() {
+  local units=()
+  for unit in seti.service seti-node.service seti-ea.service; do
+    if unit_enabled "$unit"; then
+      units+=(-u "$unit")
+    fi
+  done
+  [[ ${#units[@]} -gt 0 ]] || die 'No Seti service runs here.' 'Seti started with scripts/start.sh logs to its terminal.'
+  exec journalctl --user -f -n 100 "${units[@]}"
+}
+
+main() {
+  local root command=${1:-help}
+  root="$(install_root)"
+  # shellcheck source=scripts/lib.sh
+  . "${root}/scripts/lib.sh"
+  [[ $# -eq 0 ]] || shift
+  case $command in
+    version) use_node && version_line "$root" ;;
+    status) use_node && status "$root" ;;
+    upgrade) exec "${root}/scripts/upgrade.sh" "$@" ;;
+    rollback) exec "${root}/scripts/upgrade.sh" --rollback "$@" ;;
+    doctor) use_node && cd "$root" && exec pnpm --silent seti:doctor ;;
+    logs) logs ;;
+    help | -h | --help) usage ;;
+    *) printf 'Unknown command: %s\n\n' "$command" >&2; usage >&2; exit 2 ;;
+  esac
+}
+
+main "$@"

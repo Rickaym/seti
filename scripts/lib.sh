@@ -8,7 +8,7 @@ export NVM_VERSION=v0.40.4
 export npm_config_update_notifier=false COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 export PATH="${HOME}/.local/bin:${PATH}"
 
-if [[ -t 1 ]]; then
+if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
   C_BOLD=$'\033[1m' C_GREEN=$'\033[32m' C_YELLOW=$'\033[33m' C_RED=$'\033[31m' C_OFF=$'\033[0m'
 else
   C_BOLD='' C_GREEN='' C_YELLOW='' C_RED='' C_OFF=''
@@ -29,6 +29,15 @@ die() {
 }
 
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# True when the tree is an unpacked release archive rather than a git checkout.
+release_install() { [[ -f "$1/release.json" ]]; }
+
+# A field of the release.json in the given tree (default this one), such as version or schema.
+release_field() {
+  node -e 'process.stdout.write(String(require(process.argv[1])[process.argv[2]] ?? ""))' \
+    "${2:-$SETI_ROOT}/release.json" "$1"
+}
 
 # Installs a release's production dependencies as its lockfile pins them, then builds only the
 # native packages package.json allows, so no development tool's script runs.

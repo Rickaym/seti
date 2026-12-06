@@ -5,7 +5,7 @@ import path from 'node:path'
 import { MOD_API_VERSION } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { parseCommit } from '../commits.js'
-import { prependSection, renderSection, sectionOf, upgradeNotes } from './notes.js'
+import { prependSection, renderSection, sectionOf, upgradeNotes, upgradeNotesBetween } from './notes.js'
 import { planRelease, writeRelease } from './plan.js'
 import { nextVersion, parseVersion, releaseBump } from './version.js'
 
@@ -125,6 +125,42 @@ function seed(): string {
 
 const empty = (dir: string, message: string) => run(dir, 'commit', '-q', '--allow-empty', '-m', message)
 
+describe('the upgrade notes between two releases', () => {
+  it('lists each release after the installed one up to the target, oldest first', () => {
+    const changelog = [
+      '# Changelog',
+      '',
+      '## 0.4.0 - 2026-12-09',
+      '',
+      '### Upgrade notes',
+      '',
+      '- re-pair the Android app',
+      '',
+      '### Fixes',
+      '',
+      '- a fix',
+      '',
+      '## 0.3.0 - 2026-12-08',
+      '',
+      '### Features',
+      '',
+      '- a feature',
+      '',
+      '## 0.2.0 - 2026-12-07',
+      '',
+      '### Upgrade notes',
+      '',
+      '- already applied',
+      '',
+    ].join('\n')
+    expect(upgradeNotesBetween(changelog, '0.2.0', '0.4.0')).toEqual([
+      { version: '0.3.0', notes: [] },
+      { version: '0.4.0', notes: ['re-pair the Android app'] },
+    ])
+    expect(upgradeNotesBetween(changelog, '0.4.0', '0.4.0')).toEqual([])
+  })
+})
+
 describe('planning a release', () => {
   it('releases the version package.json states when no release was tagged yet', async () => {
     const dir = seed()
@@ -133,7 +169,9 @@ describe('planning a release', () => {
     expect(plan).toMatchObject({ version: '0.1.0', tag: 'v0.1.0', previous: null, first: true, releasable: true })
     writeRelease(dir, plan, '2026-12-07')
     const changelog = fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8')
-    expect(sectionOf(changelog, '0.1.0')).toMatch(/^Mod API .*\n\nThe first versioned release of Seti\./)
+    expect(sectionOf(changelog, '0.1.0')).toMatch(
+      /^Mod API .*\n\nThe first versioned release of Seti\..*\n\n### Features\n\n- grid \(#1\)\n$/,
+    )
   })
 
   it('bumps from the last tag, writes every version and makes nothing from upkeep', async () => {
@@ -167,5 +205,11 @@ describe("Seti's own version files", () => {
     expect(read('ea/pyproject.toml')).toMatch(new RegExp(`^version = "${version}"$`, 'm'))
     expect(read('ea/uv.lock')).toContain(`name = "seti-ea"\nversion = "${version}"`)
     expect(read('CHANGELOG.md')).toMatch(/^[\x20-\x7e\n]*$/)
+  })
+
+  it('name one repository in package.json and the installer', () => {
+    const repository = (JSON.parse(read('package.json')) as { repository: { url: string } }).repository.url
+    const installer = /SETI_REPO="\$\{SETI_REPO:-([^}]+)\}"/.exec(read('scripts/install.sh'))?.[1]
+    expect(installer?.toLowerCase()).toBe(repository.toLowerCase())
   })
 })

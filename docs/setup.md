@@ -1,19 +1,30 @@
 # Installing Seti
 
-TLDR: on Linux, run the one-line installer. It checks the machine, installs what is missing
-(asking before anything that needs sudo), builds Seti, writes its settings and secrets, and runs it
-as a systemd user service on `127.0.0.1:3006`. Open `http://seti.localhost:3006` and sign in with
-the token in `~/.seti/credentials/local-token-user`. `scripts/upgrade.sh` updates it later, and
-`pnpm seti:doctor` says what is wrong and how to fix it.
+TLDR: on Linux, run the installer of the latest release. It downloads the release archive, checks
+it against its `SHA256SUMS`, installs what the machine is missing (asking before anything that
+needs sudo), writes Seti's settings and secrets, runs it as a systemd user service on
+`127.0.0.1:3006`, and puts the `seti` command on your PATH. Open `http://seti.localhost:3006` and
+sign in with the token in `~/.seti/credentials/local-token-user`. Later, `seti upgrade` moves it
+to a new release and `seti rollback` goes back.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rickaym/seti/main/scripts/install.sh | bash
+curl -fsSL https://github.com/rickaym/seti/releases/latest/download/install.sh | bash
 ```
 
 ## Quickstart
 
-1. Run the installer as the user Seti should run as (not root). From a clone, run
-   `scripts/install.sh` instead; through curl, it clones Seti to `~/seti` first.
+1. Run the installer as the user Seti should run as (not root). The command above fetches the
+   installer attached to the latest release, so the script you run is the released one. To pin a
+   version, take that release's installer and name the version:
+
+   ```sh
+   curl -fsSL https://github.com/rickaym/seti/releases/download/v0.1.0/install.sh | bash -s -- --version 0.1.0
+   ```
+
+   The address on the main branch,
+   `https://raw.githubusercontent.com/rickaym/seti/main/scripts/install.sh`, runs the same
+   installer and also installs the latest release.
+
 2. When it finishes, open a new shell so it finds the tools the installer added to `~/.local/bin`
    and nvm, then log in to Claude Code (`claude`, then `/login`) and to GitHub (`gh auth login`).
    Agents use your Claude login; Seti lists and watches your PRs, in any repo, with your `gh`
@@ -26,17 +37,19 @@ curl -fsSL https://raw.githubusercontent.com/rickaym/seti/main/scripts/install.s
    starts in a fresh folder of its own under `~/work` and clones the repos it needs, so there is
    no repo or directory to pick first.
 
-Pass options after `bash -s --` when you use curl:
+Pass options after `bash -s --`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rickaym/seti/main/scripts/install.sh | bash -s -- --yes --with-ea
+curl -fsSL https://github.com/rickaym/seti/releases/latest/download/install.sh | bash -s -- --yes --with-ea
 ```
 
 | Option                 | What it does                                                           |
 | ---------------------- | ---------------------------------------------------------------------- |
+| `--version <x.y.z>`    | Installs that release instead of the latest                            |
+| `--channel main`       | Clones the main branch and builds it on the machine, for developers    |
 | `--yes`                | Accepts every default without asking, for scripts and CI               |
-| `--dir <path>`         | Where curl clones Seti; `~/seti` by default                            |
-| `--ref <ref>`          | Branch or tag to clone; `main` by default                              |
+| `--dir <path>`         | Where Seti lives; `~/seti` by default                                  |
+| `--ref <ref>`          | With `--channel main`: the branch or tag to clone; `main` by default   |
 | `--database-url <url>` | Uses an existing PostgreSQL database instead of installing one         |
 | `--port <port>`        | Listens on another port at `127.0.0.1`                                 |
 | `--service`            | Installs and starts the systemd units without asking                   |
@@ -45,9 +58,45 @@ curl -fsSL https://raw.githubusercontent.com/rickaym/seti/main/scripts/install.s
 | `--with-redis`         | Also sets up Seti's own Redis (Linux, sudo)                            |
 | `--split-node`         | Runs agents in a separate node unit (see Separate node below)          |
 | `--no-system`          | Never runs sudo; stops with the command to run when a package is due   |
+| `--download-only`      | With `--version`: downloads, verifies and unpacks it, then stops       |
+| `--dry-run`            | Prints what the installer would do, then stops                         |
+
+The installer prints its plan and asks once before it starts; `--yes` or a run without a terminal
+takes yes. `NO_COLOR` turns colour off. It runs only from its last line, so a download cut short
+runs nothing, and it uses sudo only to install system packages, set up the bwrap AppArmor profile
+and turn on lingering, each after asking.
+
+A release install lives in `~/seti`: each release unpacks into `~/seti/releases/seti-<version>`,
+`~/seti/current` links the one that runs, and the units run `~/seti/current`. The archive carries
+the server, the built UI, the bundled mods, the EA, the deploy units and the docs; the installer
+installs the production dependencies its lockfile pins, so nothing builds on the machine. When
+`gh` is installed and signed in, the installer also checks the archive's build attestation, which
+proves the release workflow of this repository built it; otherwise it checks the checksum only and
+says so. To check one yourself:
+
+```sh
+sha256sum --check SHA256SUMS
+gh attestation verify seti-0.1.0.tar.gz --repo rickaym/seti
+```
 
 The installer is idempotent. Run it again to repair an install: it keeps every secret and setting
-that exists, adds what is missing, rebuilds, and restarts the service. It never prints a secret.
+that exists, adds what is missing, and restarts the service. On a release install it first moves
+to the latest release, or to `--version`, with `seti upgrade`. A clone in `~/seti` stays a clone:
+the installer repairs it and builds it as before. Before the first release is published, the
+installer installs from the main branch.
+
+## The seti command
+
+| Command                          | What it does                                                    |
+| -------------------------------- | --------------------------------------------------------------- |
+| `seti version`                   | The version and commit Seti runs                                |
+| `seti status`                    | The version, the state of each service and whether Seti answers |
+| `seti upgrade --check`           | The installed and latest release and the upgrade notes between  |
+| `seti upgrade`                   | Moves to the latest release (see Upgrading)                     |
+| `seti upgrade --version <x.y.z>` | Moves to that release, newer or older                           |
+| `seti rollback`                  | Goes back to the release that ran before                        |
+| `seti doctor`                    | Checks the install and says what to fix                         |
+| `seti logs`                      | Follows the logs of Seti's services                             |
 
 ## Requirements
 
@@ -1080,41 +1129,56 @@ the same with `list_channels` and `upcoming`.
 ## Upgrading
 
 ```sh
-~/seti/scripts/upgrade.sh
+seti upgrade --check     # the latest release and its upgrade notes
+seti upgrade             # or: seti upgrade --version 0.2.0
 ```
 
-Seti checks `origin/main` itself: Settings, About says when main has commits the running version
-lacks, lists what changed, and shows this command.
+Releases follow semantic versioning, and each one's notes start with upgrade notes when a change
+asks something of you, such as a long migration or a setting to flip. Read them with
+`seti upgrade --check` or in `CHANGELOG.md`. On a release install, `seti upgrade`:
 
-It refuses a checkout with local changes, fetches `origin/main` (`--ref` picks another), and then:
-
-1. Fast-forwards the branch, or moves a detached checkout, to the new commit.
-2. Runs `pnpm install --frozen-lockfile` and `pnpm build`, and `uv sync` when the EA is set up.
-   When the build fails, it puts the previous commit back and stops; the running Seti is untouched.
-   The UI is built beside `ui/dist` and swapped in whole once complete, so open pages keep
-   working during the build; after the restart each open page moves to the new version by itself
-   when you are not typing, or shows Update in the status bar.
-3. Rewrites the units the installer wrote, so they follow changes to `deploy/`.
-4. Dumps the database to `~/.seti/pg-dumps/seti-<time>-<previous commit>.pgdump`, owner-only,
+1. Downloads the release into `~/seti/releases` beside the running one and checks it against its
+   `SHA256SUMS` (and its attestation when `gh` can check it). The running Seti is untouched.
+2. Installs its production dependencies, and the EA's when the EA is set up. When that fails, it
+   stops and Seti keeps running the release it ran.
+3. Dumps the database to `~/.seti/pg-dumps/seti-<time>-<previous version>.pgdump`, owner-only,
    keeping the newest 10 of its own dumps.
-5. Restarts `seti.service` and `seti-ea.service`. Seti applies new migrations as it starts.
+4. Points `~/seti/current` at the new release in one rename, and rewrites the units the installer
+   wrote so they follow changes to `deploy/`.
+5. Restarts `seti.service` and `seti-ea.service`; a separate node restarts only when what it runs
+   changed. Seti applies new migrations as it starts.
 6. Runs `deploy/health-check.sh`: ping, a refused call without the token, an accepted one with it.
-   When that fails, it rebuilds and restarts the previous commit and prints the `pg_restore`
-   command for the dump, for the rare upgrade whose migrations the old version cannot read.
+7. Keeps the newest three releases for `seti rollback` and removes older ones.
 
-`--no-restart` only installs and builds; `--no-backup` skips the dump. Without systemd it builds
-and tells you to restart `scripts/start.sh`. It works the same from a separate detached worktree,
-such as a live instance in `~/seti-live` next to a development clone in `~/seti`, and with units
-you wrote yourself, which it restarts but never rewrites.
-
-To go back by hand: check the previous commit out, `pnpm install --frozen-lockfile && pnpm build`,
-restart the service, and restore the dump if the newer version changed the schema:
+When the health check fails, it goes back to the previous release by itself, but only when that
+release knows every migration in the database: a migration that ran is never undone. When the new
+release has migrated the database, Seti stays on it and the message shows the `pg_restore` command
+for the dump taken in step 3. To go back then, stop Seti, restore the dump, and run
+`seti rollback --force`:
 
 ```sh
 systemctl --user stop seti.service
 pg_restore --clean --if-exists --no-owner -d 'postgresql:///seti?host=/var/run/postgresql' ~/.seti/pg-dumps/<dump>
-systemctl --user start seti.service
+seti rollback --force
 ```
+
+`seti rollback` makes the same check: it goes back to the release that ran before when that
+release fits the database, and otherwise says to restore the dump first. `--no-restart` only
+installs and switches; `--no-backup` skips the dump. Without systemd, `seti upgrade` switches the
+release and tells you to restart `scripts/start.sh`.
+
+### Upgrading a clone
+
+A clone, from `--channel main` or `git clone`, upgrades with `~/seti/scripts/upgrade.sh`. Settings,
+About says when main has commits the running version lacks, lists what changed, and shows this
+command. It refuses a checkout with local changes, fetches `origin/main` (`--ref` picks another),
+fast-forwards to the new commit, runs `pnpm install --frozen-lockfile` and `pnpm build` (and
+`uv sync` when the EA is set up), then backs up, restarts and checks health as above. When the
+build or the health check fails, it rebuilds and restarts the previous commit and prints the
+`pg_restore` command for the dump. The UI is built beside `ui/dist` and swapped in whole once
+complete, so open pages keep working during the build. It works the same from a separate detached
+worktree, such as a live instance in `~/seti-live` next to a development clone in `~/seti`, and
+with units you wrote yourself, which it restarts but never rewrites.
 
 ## Uninstalling
 
@@ -1123,7 +1187,8 @@ systemctl --user disable --now seti.service seti-ea.service cloudflared.service
 rm -f ~/.config/systemd/user/{seti,seti-ea,cloudflared}.service
 systemctl --user daemon-reload
 dropdb seti                        # deletes every task, transcript and setting
-rm -rf ~/.seti ~/seti              # data, secrets, agent worktrees and the clone
+rm -f ~/.local/bin/seti            # the seti command
+rm -rf ~/.seti ~/seti              # data, secrets, agent worktrees, releases or the clone
 ```
 
 Keep `~/.seti/credentials/secret-key` and a database dump if you might come back. Optional system

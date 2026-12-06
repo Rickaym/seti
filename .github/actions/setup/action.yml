@@ -14,7 +14,7 @@ runs:
       env:
         PLAYWRIGHT_DEPS: ${{ inputs.playwright-deps }}
       run: |
-        source <(sed -n '/^APT_PREVIEW=(/,/)$/p' scripts/install.sh)
+        source <(sed -n '/^APT_PREVIEW=(/,/)$/p' scripts/install-steps.sh)
         packages="bubblewrap socat openssh-server ripgrep libnss3-tools ${APT_PREVIEW[*]}"
         archives="$RUNNER_TEMP/apt-archives"
         scope=base
