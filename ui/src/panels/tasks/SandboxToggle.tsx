@@ -1,8 +1,8 @@
 import type { AgentCapabilities, Task } from '@seti/shared'
-import { RotateCw, Shield } from 'lucide-react'
+import { RotateCw } from 'lucide-react'
 import { useState } from 'react'
 import { Hint } from '@/components/Hint'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { Button } from '@/components/ui/button'
 import { useSystem } from '@/hooks/useSystem'
 import { SANDBOX_HINT, SANDBOX_RESTARTS, saveSandbox } from '@/panels/tasks/setting-actions'
@@ -29,12 +29,12 @@ function SandboxToggle({ task, running, onChanged }: { task: Task; running: bool
   }
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      <ToggleButton
-        pressed={task.sandbox}
-        onPressedChange={(sandbox) => {
+      <SettingSwitch
+        showLabel
+        checked={task.sandbox}
+        onCheckedChange={(sandbox) => {
           void save(sandbox)
         }}
-        icon={Shield}
         label="Sandbox"
         hint={`${task.sandbox ? SANDBOX_HINT.on : SANDBOX_HINT.off} ${SANDBOX_RESTARTS}`}
       />

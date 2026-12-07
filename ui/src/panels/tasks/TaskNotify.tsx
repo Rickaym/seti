@@ -1,7 +1,6 @@
 import type { Task } from '@seti/shared'
-import { Bell, BellOff } from 'lucide-react'
 import { apiPatch, errorText } from '@/api'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { toast } from '@/lib/toast'
 
 /** Whether the agent's finished turns and needs-you states notify; muting covers every device. */
@@ -16,15 +15,14 @@ export function TaskNotify({ task, onChanged }: { task: Task; onChanged: () => v
     }
   }
   return (
-    <ToggleButton
-      pressed={on}
-      onPressedChange={(notify) => void save(notify)}
-      icon={on ? Bell : BellOff}
+    <SettingSwitch
+      checked={on}
+      onCheckedChange={(notify) => void save(notify)}
       label="Notify"
       hint={
         on
-          ? 'Its finished turns and failures notify you. Press to mute it on every device.'
-          : 'Muted on every device: no push, toast or chime for it. Press to notify again.'
+          ? 'Its finished turns and failures notify you. Switch off to mute it on every device.'
+          : 'Muted on every device: no push, toast or chime for it. Switch on to notify again.'
       }
     />
   )

@@ -1,7 +1,7 @@
 import type { DreamSettings } from '@seti/shared'
 import { dreams, idleAgent } from './support/dreams.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
+import { expectFitsPhone, expectSwitchTarget, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { tapOption } from './support/select.js'
 
@@ -45,10 +45,10 @@ test('Dreaming is configured in full on a phone, on a night the clocks change', 
   const id = await idleAgent(request)
   await page.goto(`/#agents/${id}`)
   await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).tap()
-  const nightly = dreams(page).getByRole('button', { name: 'Nightly' })
+  const nightly = dreams(page).getByRole('switch', { name: 'Nightly' })
   await nightly.scrollIntoViewIfNeeded()
-  await expectTouchTarget(nightly)
+  await expectSwitchTarget(nightly)
   await nightly.tap()
-  await expect(nightly).toHaveAttribute('aria-pressed', 'false')
+  await expect(nightly).toHaveAttribute('aria-checked', 'false')
   await expectFitsPhone(page, 'the dream actions with the nightly switch')
 })
