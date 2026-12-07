@@ -1,10 +1,11 @@
 import { z } from 'zod'
+import { clip } from './clip.js'
 import type { ToolCall } from './events.js'
 
 /** The longest server question Seti shows; the rest is cut, since the text is the server's own. */
 export const ELICIT_MESSAGE_MAX = 2000
 
-const clamp = (max: number) => (text: string) => (text.length > max ? `${text.slice(0, max - 3)}...` : text)
+const clamp = (max: number) => (text: string) => clip(text, max)
 
 /**
  * A question an MCP server asks its client during one of the agent's calls (MCP

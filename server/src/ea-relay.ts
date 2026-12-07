@@ -1,9 +1,10 @@
 import {
+  clip,
   EA_RELAY_COPY_WORDS,
   EA_RELAY_LIMITS,
-  findPrUrls,
   type EaRelay,
   type EaRelayInput,
+  findPrUrls,
   type Task,
 } from '@seti/shared'
 import { audit } from './audit.js'
@@ -23,7 +24,7 @@ const LABEL_CHARS = 80
 
 const oneLine = (text: string, max = LABEL_CHARS) => {
   const line = text.replace(/\s+/g, ' ').trim()
-  return line.length <= max ? line : `${line.slice(0, max - 3)}...`
+  return clip(line, max)
 }
 
 /** The fixed frame Seti puts before every relayed message; the EA cannot change or drop it. */

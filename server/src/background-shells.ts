@@ -1,11 +1,12 @@
 import {
   type BackgroundShell,
   type BackgroundShellStatus,
+  clip,
+  type EventOf,
   type MessageRow,
-  type ShellStopCause,
   nonBlank,
   rowEvents,
-  type EventOf,
+  type ShellStopCause,
 } from '@seti/shared'
 import { eachMessageAfter } from './message-pages.js'
 import { redactSecrets } from './scrub.js'
@@ -44,7 +45,7 @@ interface ShellCall {
 /** Secrets redacted and clipped, for showing a command line. */
 export function displayCommand(command: string, max = COMMAND_CHARS): string {
   const redacted = redactSecrets(command)
-  return redacted.length > max ? `${redacted.slice(0, max - 3)}...` : redacted
+  return clip(redacted, max)
 }
 
 const ENDED_BY_PATCH: Partial<Record<string, Ended>> = { completed: 'completed', failed: 'failed', killed: 'killed' }

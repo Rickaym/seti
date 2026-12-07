@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { proofFile, type ProofFeature, type ProofOutcome, type ProofRow, type StoredRuntime } from '@seti/shared'
+import { clip, type ProofFeature, proofFile, type ProofOutcome, type ProofRow, type StoredRuntime } from '@seti/shared'
 import { ProofFailure } from './api.js'
 
 const REASON_MAX = 300
@@ -21,7 +21,7 @@ export function cleanReason(text: string): string {
     .replaceAll(/[\u2018\u2019]/g, "'")
     .replaceAll(/[\u201c\u201d]/g, '"')
     .replaceAll(/[^\x20-\x7e]/g, '?')
-  return line.length > REASON_MAX ? `${line.slice(0, REASON_MAX - 3)}...` : line
+  return clip(line, REASON_MAX)
 }
 
 /** What a feature's attempt became: a pass, a failure the run explains, a skip, or not applicable. */

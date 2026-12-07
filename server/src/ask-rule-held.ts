@@ -1,5 +1,5 @@
 import os from 'node:os'
-import { claudeToolCall, type Task } from '@seti/shared'
+import { claudeToolCall, clip, type Task } from '@seti/shared'
 import { tasks } from './db.js'
 import { decideWithin } from './policy/decide-within.js'
 import { sourcedRules } from './policy/sources.js'
@@ -15,7 +15,7 @@ interface Asked {
 
 const RULE_CHARS = 80
 
-const shorten = (rule: string) => (rule.length > RULE_CHARS ? `${rule.slice(0, RULE_CHARS - 3)}...` : rule)
+const shorten = (rule: string) => clip(rule, RULE_CHARS)
 
 /** Seti's reason line for a call an ask rule holds, naming the rule; Seti's own rules say so. */
 const askRuleReason = (rule: string, builtIn = false): string =>

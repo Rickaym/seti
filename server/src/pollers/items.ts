@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { normalizeEventKind, POLLER_LIMITS, type PollerItem } from '@seti/shared'
+import { clip, normalizeEventKind, POLLER_LIMITS, type PollerItem } from '@seti/shared'
 
 /** What a run returned, once Seti checked it: usable items, why others were left out, the state. */
 export interface ReadOutput {
@@ -14,8 +14,6 @@ export interface ReadOutput {
 const TEXT_MAX = { key: 200, title: 200, body: 2000, url: 2000, field: 200 } as const
 const SHOWN_FIELDS = 30
 const INVALID_SHOWN = 20
-
-const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 3)}...`)
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

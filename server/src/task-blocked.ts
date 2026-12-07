@@ -1,10 +1,11 @@
 import {
-  describeChange,
-  plainAsk,
-  timesOutSoon,
   type ChangeRequest,
+  clip,
+  describeChange,
   type PermissionRequest,
+  plainAsk,
   type Question,
+  timesOutSoon,
 } from '@seti/shared'
 import { awayNow } from './away-answers.js'
 import { inBackground } from './background.js'
@@ -16,8 +17,6 @@ import { restartCuts } from './store/restart.js'
 import { onAnyTaskEvent, publish } from './task-events.js'
 
 const LINE_CHARS = 120
-
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 3)}...` : text)
 
 /** Why an agent waits on the user besides a permission request; the order is their priority. */
 const STALL_SOURCES = ['mcp', 'silent'] as const

@@ -1,12 +1,10 @@
-import type { AcknowledgeInput, AcknowledgeResult, RequestAcks } from '@seti/shared'
+import { clip, type AcknowledgeInput, type AcknowledgeResult, type RequestAcks } from '@seti/shared'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { fromEa, refuseAgent } from './ea-guard.js'
 import { ACK_CAP, requestAcks, type NewRequestAck } from './store/request-acks.js'
 
 const WHAT_CHARS = 300
-
-const clip = (text: string) => (text.length > WHAT_CHARS ? `${text.slice(0, WHAT_CHARS - 3)}...` : text)
 
 const plural = (count: number) => `${String(count)} request${count === 1 ? '' : 's'}`
 
@@ -43,7 +41,7 @@ export async function auditAcknowledged(rows: readonly { task_id: string }[], by
  * each answer staying in the audit log. No push is sent for a row.
  */
 export async function recordAck(ack: NewRequestAck): Promise<void> {
-  await requestAcks.record({ ...ack, what: clip(ack.what) })
+  await requestAcks.record({ ...ack, what: clip(ack.what, WHAT_CHARS) })
   const over = await requestAcks.overCap()
   if (over.length > 0) {
     await auditAcknowledged(await requestAcks.acknowledge(over), 'cap')

@@ -2,17 +2,18 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   archivedRefusal,
+  type AuditActor,
+  clip,
   formatBytes,
+  secretNameProblem,
+  type Task,
   TEAM_FILE_BYTES_MAX,
   TEAM_INBOX_DIR,
   TEAM_TEXT_MAX,
-  type AuditActor,
-  type Task,
   type TeamFileCopy,
   type TeamFileInput,
   type TeamFileSent,
   type TeamPosted,
-  secretNameProblem,
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
@@ -207,7 +208,7 @@ function noteLine(note: string | undefined, room: number): string {
   if (note === undefined || note === '' || room < 4) {
     return '.'
   }
-  const shown = note.length <= room ? note : `${note.slice(0, room - 3)}...`
+  const shown = clip(note, room)
   return `: ${shown}`
 }
 

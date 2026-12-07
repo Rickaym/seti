@@ -1,6 +1,6 @@
 import os from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
-import type { PermissionRequest, PlainAction, RequestPlain, Task } from '@seti/shared'
+import { clip, type PermissionRequest, type PlainAction, type RequestPlain, type Task } from '@seti/shared'
 import { tasks } from './db.js'
 import { agentGitSeen } from './git.js'
 import type { OpenPr } from './github.js'
@@ -86,7 +86,7 @@ const oneLine = (text: string) => {
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS - 3)}...` : line
+  return clip(line, TITLE_CHARS)
 }
 
 const CI_WORDS: Readonly<Record<string, string>> = {
