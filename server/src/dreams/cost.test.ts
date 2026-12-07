@@ -15,7 +15,7 @@ import { claudeSession } from '../runtimes/claude/session.js'
 import { adapterFor } from '../runtimes/registry.js'
 import { nightRuns } from '../store/dream-nights.js'
 import { sandboxPolicy } from '../store/sandbox.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 import { dreamAgent } from './now.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -46,16 +46,7 @@ afterAll(() => {
   fs.rmSync(scratch, { recursive: true, force: true })
 })
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(method: string, url: string, body?: unknown): Promise<{ status: number; data: T }> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const parsed = (await res.json()) as { data?: T; error?: { detail: string } }
-  return { status: res.status, data: (parsed.data ?? parsed.error?.detail ?? null) as T }
-}
+const { send } = userApi(app)
 
 /** What Claude Code's SDK sends for a dream: a report through the dream server, then its result. */
 function claudeTransport(result: Partial<SDKMessage>): (host: DreamHost) => Query {

@@ -17,7 +17,8 @@ import { taskArchives } from '../store/archive.js'
 import { auditEvents } from '../store/audit.js'
 import { dreamRuns, type DreamEnd } from '../store/dreams.js'
 import { sandboxPolicy } from '../store/sandbox.js'
-import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
+import { EA_AUTH } from '../test-auth.js'
 import { keepBefore, keptBefore } from './kept.js'
 import { dreamLog } from './log.js'
 import { snapshotMemory } from './memory-snapshot.js'
@@ -54,21 +55,7 @@ afterAll(() => {
   fs.rmSync(scratch, { recursive: true, force: true })
 })
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(
-  method: string,
-  url: string,
-  body?: unknown,
-  auth: Record<string, string> = USER_AUTH,
-): Promise<{ status: number; data: T }> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const parsed = (await res.json()) as { data?: T; error?: { detail: string } }
-  return { status: res.status, data: (parsed.data ?? parsed.error?.detail ?? null) as T }
-}
+const { send } = userApi(app)
 
 /** A runtime whose dream writes one memory line, tries a forbidden write, and reports. */
 function fakeDream(): { dream: DreamSupport; seen: { spec?: DreamSpec; refused?: string | null } } {
