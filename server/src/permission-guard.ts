@@ -161,10 +161,13 @@ function scriptOf([program, ...args]: readonly string[]): string | null {
 }
 
 /** Scripts a shell -c or eval runs, which the guard checks as commands of their own. */
-const innerScripts = (command: string) =>
-  simpleCommands(command)
-    .flatMap((simple) => scriptOf(simple.words) ?? [])
-    .filter((script) => script !== '')
+const innerScripts = (command: string) => [
+  ...new Set(
+    shellCommands(command)
+      .flatMap((one) => scriptOf(named(commandWords(one.words)).words) ?? [])
+      .filter((script) => script !== ''),
+  ),
+]
 
 function guardAt(command: string, scope: GuardScope, depth: number): string | null {
   if (KILL_BY_NAME.test(runnable(command))) {
