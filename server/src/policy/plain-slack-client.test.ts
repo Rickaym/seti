@@ -47,7 +47,13 @@ describe('plainSlackClient sends', () => {
     expect(plain?.actions).toEqual([
       { text: 'Send to #team-core', title: null, quoted: false, hint: `Channel ${CORE}` },
     ])
-    expect(plain).toMatchObject({ message: 'Deploy done', sends: true, quick: true, note: null, accounted: true })
+    expect(plain).toMatchObject({
+      message: 'Deploy done',
+      sends: true,
+      quick: true,
+      note: 'Plain text',
+      accounted: true,
+    })
     expect(plain?.edit).toMatchObject({ field: 'text', broadcasts: true, subject: null, html: null })
   })
 
@@ -55,7 +61,7 @@ describe('plainSlackClient sends', () => {
     const plain = send({ channel_id: '#elsewhere', text: 'hi', content_type: 'text/plain' }, look({ resolved: null }))
     expect(plain?.actions[0]?.text).toBe('Send to #elsewhere')
     expect(plain?.actions[0]?.hint).toBeUndefined()
-    expect(plain).toMatchObject({ note: 'Seti does not know this channel', quick: false })
+    expect(plain).toMatchObject({ note: 'Seti does not know this channel. Plain text', quick: false })
   })
 
   it('shows the name as given even when Seti knows its id by another name', () => {
@@ -79,13 +85,39 @@ describe('plainSlackClient sends', () => {
     expect(send({ channel_id: CORE, text: 'hi' })?.note).toBe('Markdown')
   })
 
+  it('shows Markdown as Slack posts it: lines one break apart run together, and says how many', () => {
+    const text = 'Status\n\n\u2022 *first*\n\u2022 second\n- a list item\n- another'
+    const plain = send({ channel_id: CORE, text, content_type: 'text/markdown' })
+    expect(plain).toMatchObject({
+      message: 'Status\n\n\u2022 *first*\u2022 second\n- a list item\n- another',
+      note: 'Markdown: Slack joins 1 line break',
+    })
+    expect(plain?.breaks).toMatchObject({ args: { content_type: 'text/plain' }, message: text, note: 'Plain text' })
+    expect(plain?.breaks?.hint).toContain('text/plain')
+  })
+
+  it('offers no way to keep line breaks that Slack keeps already', () => {
+    expect(send({ channel_id: CORE, text: 'one\n\ntwo', content_type: 'text/markdown' })?.breaks).toBeUndefined()
+    expect(send({ channel_id: CORE, text: 'one\ntwo', content_type: 'text/plain' })).toMatchObject({
+      message: 'one\ntwo',
+      note: 'Plain text',
+    })
+    expect(send({ channel_id: CORE, text: 'one\ntwo', content_type: 'text/plain' })?.breaks).toBeUndefined()
+  })
+
+  it('keeps the careful facts in the note the plain text form shows', () => {
+    const plain = send({ channel_id: CORE, text: 'Heads up @here\nnow' })
+    expect(plain?.note).toBe('Notifies everyone in #team-core. Markdown: Slack joins 1 line break')
+    expect(plain?.breaks?.note).toBe('Notifies everyone in #team-core. Plain text')
+  })
+
   it('asks for a careful read of a broadcast, hidden characters or a stale name', () => {
     const loud = send({ channel_id: CORE, text: 'Heads up @here', content_type: 'text/plain' })
-    expect(loud).toMatchObject({ warn: true, quick: false, note: 'Notifies everyone in #team-core' })
+    expect(loud).toMatchObject({ warn: true, quick: false, note: 'Notifies everyone in #team-core. Plain text' })
     const hidden = send({ channel_id: CORE, text: 'pay\u200b now', content_type: 'text/plain' })
     expect(hidden).toMatchObject({ message: 'pay now', warn: true, quick: false })
     const stale = send({ channel_id: CORE, text: 'hi', content_type: 'text/plain' }, look({ staleSince: '2026-09-01' }))
-    expect(stale).toMatchObject({ quick: false, note: 'Name last seen 2026-09-01' })
+    expect(stale).toMatchObject({ quick: false, note: 'Name last seen 2026-09-01. Plain text' })
   })
 
   it('leaves a call it cannot account for to the generic form', () => {

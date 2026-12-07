@@ -14,7 +14,7 @@ function bandSettings(values: Record<string, unknown> | null): BandSettings {
     return LOADING
   }
   return {
-    weather: values.weather !== false,
+    weather: values.weather === true,
     units: values.units === 'Fahrenheit' ? 'F' : 'C',
     location: typeof values.location === 'string' ? parseLocation(values.location) : null,
   }

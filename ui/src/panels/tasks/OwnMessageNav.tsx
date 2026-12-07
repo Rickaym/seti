@@ -1,8 +1,11 @@
 import { ChevronDown, ChevronUp, LoaderCircle, UserRound } from 'lucide-react'
+import { useRef, type RefObject } from 'react'
 import { Hint } from '@/components/Hint'
 import { chordAria, chordLabel, CHORDS, type Chord } from '@/components/shortcuts/chords'
 import { Button } from '@/components/ui/button'
 import type { OwnDirection, OwnNav } from '@/lib/own-messages'
+import { cn } from '@/lib/utils'
+import { useOverRequestCard } from './use-over-request-card'
 
 const STEPS: Record<OwnDirection, { label: string; chord: Chord }> = {
   back: { label: 'Previous message of yours', chord: CHORDS.ownBack },
@@ -41,27 +44,39 @@ function StepButton({
   )
 }
 
-/** Steps back and forward through the user's own messages, from the corner of the transcript. */
+/**
+ * Steps back and forward through the user's own messages, from the corner of the transcript.
+ * It steps aside while a request card is under it, so the card's buttons stay reachable.
+ */
 export function OwnMessageNav({
   nav,
   seeking,
+  scroller,
   onStep,
 }: {
   nav: OwnNav
   /** The direction of a step still loading its message, or null. */
   seeking: OwnDirection | null
+  scroller: RefObject<HTMLElement | null>
   onStep: (direction: OwnDirection) => void
 }) {
-  if (!nav.show && seeking === null) {
+  const box = useRef<HTMLDivElement>(null)
+  const shown = nav.show || seeking !== null
+  const overCard = useOverRequestCard(box, scroller, shown)
+  if (!shown) {
     return null
   }
   const { position } = nav
   return (
     <div
+      ref={box}
       role="group"
       aria-label="Your messages"
       data-testid="own-message-nav"
-      className="absolute right-3 bottom-[calc(0.75rem+var(--notice-bar-room,0px))] flex flex-col items-center border border-border bg-background shadow-md"
+      className={cn(
+        'absolute right-3 bottom-[calc(0.75rem+var(--notice-bar-room,0px))] flex flex-col items-center border border-border bg-background shadow-md',
+        overCard && 'invisible',
+      )}
     >
       <StepButton
         direction="back"

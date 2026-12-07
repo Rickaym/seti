@@ -37,7 +37,7 @@ export function announceSaved(result: SettingsPatchResult, onUndone: () => void)
             label: 'Undo',
             onClick: () => {
               apiPost(`/revisions/${String(revision)}/revert`, {}).then(onUndone, (e: unknown) => {
-                toast.error(errorText(e), { duration: Infinity })
+                toast.error(errorText(e))
               })
             },
           },

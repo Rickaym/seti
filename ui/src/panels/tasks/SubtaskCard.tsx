@@ -117,12 +117,7 @@ function CardPrs({ urls }: { urls: readonly string[] }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="xs"
-          data-testid="subtask-prs-count"
-          className="shrink-0 text-primary pointer-coarse:min-h-11"
-        >
+        <Button variant="ghost" size="xs" data-testid="subtask-prs-count" className="shrink-0 text-primary">
           <GitPullRequest />
           {urls.length} PRs
         </Button>
