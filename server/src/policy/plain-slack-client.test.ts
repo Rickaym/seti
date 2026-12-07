@@ -92,7 +92,8 @@ describe('plainSlackClient sends', () => {
       message: 'Status\n\n\u2022 *first*\u2022 second\n- a list item\n- another',
       note: 'Markdown: Slack joins 1 line break',
     })
-    expect(plain?.breaks).toEqual({ args: { content_type: 'text/plain' }, message: text, note: 'Plain text' })
+    expect(plain?.breaks).toMatchObject({ args: { content_type: 'text/plain' }, message: text, note: 'Plain text' })
+    expect(plain?.breaks?.hint).toContain('text/plain')
   })
 
   it('offers no way to keep line breaks that Slack keeps already', () => {

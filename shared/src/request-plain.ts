@@ -48,6 +48,8 @@ export interface KeepBreaks {
   message: string
   /** The muted line then, such as "Plain text". */
   note: string
+  /** What picking it changes, for its tooltip. */
+  hint: string
 }
 
 /** An email a request sends, saves or forwards, as its header reads; every address in full. */
@@ -107,6 +109,7 @@ const keepBreaksSchema = z.object({
   args: z.record(z.string(), z.string()),
   message: z.string(),
   note: z.string(),
+  hint: z.string(),
 }) satisfies ResponseSchema<KeepBreaks>
 
 const plainEmailSchema = z.object({

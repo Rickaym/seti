@@ -155,6 +155,9 @@ const EDIT: MessageEdit = {
 }
 
 const PLAIN_TEXT = 'Plain text'
+const KEEP_HINT =
+  'Sends it as plain text (content_type text/plain): Slack keeps every line break and shows ' +
+  'Markdown marks such as **bold** as typed. The text itself does not change.'
 
 /** The content type for the muted line, with how many line breaks Markdown joins. */
 function kindOf(markdown: boolean, joined: number): string {
@@ -170,7 +173,7 @@ function kindOf(markdown: boolean, joined: number): string {
 /** The send as plain text, which keeps every line break, where Markdown would join some. */
 function keptBreaks(shown: string, joined: number, notes: readonly string[]): KeepBreaks | undefined {
   const note = [...notes, PLAIN_TEXT].join('. ')
-  return joined === 0 ? undefined : { args: { content_type: 'text/plain' }, message: shown, note }
+  return joined === 0 ? undefined : { args: { content_type: 'text/plain' }, message: shown, note, hint: KEEP_HINT }
 }
 
 /**

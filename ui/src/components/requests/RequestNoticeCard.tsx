@@ -26,6 +26,7 @@ import { NoticeCard } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
 import { useMessageEdit, type MessageDraft } from '@/hooks/useMessageEdit'
+import { keptPlain } from '@/lib/message-edit'
 import { messageClamps } from '@/lib/plain-message'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
@@ -207,7 +208,8 @@ function useNoticeMessage(item: NoticeItem, light: boolean) {
   const [read, setRead] = useState(false)
   const message = request?.plain?.message ?? null
   const unread = message !== null && !read && messageClamps(message)
-  return { request, plain: request?.plain ?? null, draft, unread, setRead }
+  const plain = request?.plain ?? null
+  return { request, plain: plain === null ? null : keptPlain(plain, draft?.keep === true), draft, unread, setRead }
 }
 
 /** One request as a calm notification: who asks, what, when, and the buttons its weight allows. */
