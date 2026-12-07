@@ -22,10 +22,10 @@ const SEPARATORS = /&&|\|\||[;&|\n()]/
 const KILL_BY_NAME = /(^|[\s;&|(`$'"])(pkill|killall)(\s|$)/
 const COMPUTED = /[$`]/
 const GLOB = /[*?[]/
-const unquote = (word: string) => word.replace(/^['"]|['"]$/g, '')
+const trimQuotes = (word: string) => word.replace(/^['"]|['"]$/g, '')
 
 const simpleCommand = (segment: string): SimpleCommand =>
-  commandWords(segment.trim().split(/\s+/).filter(Boolean).map(unquote))
+  commandWords(segment.trim().split(/\s+/).filter(Boolean).map(trimQuotes))
 
 const isRecursive = (flag: string) =>
   flag === '--recursive' || (/^-[A-Za-z]+$/.test(flag) && (flag.includes('r') || flag.includes('R')))

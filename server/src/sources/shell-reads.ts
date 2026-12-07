@@ -1,12 +1,11 @@
 import path from 'node:path'
 import type { ToolCall } from '@seti/shared'
 import { tasks } from '../db.js'
-import { rawWords } from '../policy/shell-forms.js'
+import { rawWords, unquote } from '../policy/shell-forms.js'
 import { walkLine } from '../policy/shell-scope.js'
 import { shellSteps, type ShellStep } from '../policy/shell-split.js'
 import { fileItem, placeFile } from './files.js'
 import { linesLocator, NUMBERED, type FoundItem } from './item.js'
-import { unquote } from './line-output.js'
 
 /** A shell line that may print files with `cat`, `head`, `tail`, `sed -n` or `nl`. */
 export interface ShellReadAsk {

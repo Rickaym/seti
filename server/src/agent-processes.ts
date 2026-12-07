@@ -115,7 +115,7 @@ function taskTree(host: ProcessHost, taskId: string): Node[] {
   return nodes
 }
 
-const unquote = (text: string) => text.replaceAll(`'"'"'`, `'`)
+const unescapeQuote = (text: string) => text.replaceAll(`'"'"'`, `'`)
 
 /** Ties each running shell's process tree to it: by its output file, else by its command line. */
 function linkShells(proc: Proc, nodes: readonly Node[], running: ReadonlyMap<string, string>): void {
@@ -130,7 +130,7 @@ function linkShells(proc: Proc, nodes: readonly Node[], running: ReadonlyMap<str
       .fdTargets(node.stat.pid)
       .map((target) => OUTPUT_FILE.exec(target)?.[1])
       .find((id) => id !== undefined && running.has(id))
-    const line = unquote(node.argv.join(' '))
+    const line = unescapeQuote(node.argv.join(' '))
     const byCommand = [...running].find(([, command]) => command.trim() !== '' && line.includes(command.slice(0, 200)))
     node.shellId = byFile ?? byCommand?.[0] ?? null
   }

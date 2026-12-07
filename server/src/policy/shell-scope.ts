@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { expand, expandPartly } from './shell-expand.js'
-import { denyWords, rawWords } from './shell-forms.js'
+import { denyWords, rawWords, unquote } from './shell-forms.js'
 import { evalScript, NESTING, shellSteps, type ShellStep } from './shell-split.js'
 
 /**
@@ -18,8 +18,6 @@ const DIR = 'dir'
 const PATH_MAX = 4096
 /** Past this many variables none is known: a real line sets few, and copies stay small. */
 const MAX_VARS = 64
-
-const unquote = (word: string) => word.replace(/\\(.)/g, '$1').replace(/["']/g, '')
 
 /** Every word of a line and of the scripts it nests, as written. */
 function lineWords(line: string, depth: number): string[] {
