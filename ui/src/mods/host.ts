@@ -53,7 +53,7 @@ async function start(manifest: ModManifest, mod: Pick<ModInfo, 'tier' | 'off_swi
     running.set(manifest.id, { disposers, switches })
   } catch (e) {
     disposeAll(disposers)
-    toast.error(`The ${manifest.name} mod did not start here`, { description: errorText(e), duration: Infinity })
+    toast.error(`The ${manifest.name} mod did not start here`, { description: errorText(e) })
   }
 }
 

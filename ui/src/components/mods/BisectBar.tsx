@@ -18,7 +18,7 @@ export function BisectBar() {
     try {
       await call()
     } catch (e) {
-      toast.error('Seti did not change the bisect', { description: errorText(e), duration: Infinity })
+      toast.error('Seti did not change the bisect', { description: errorText(e) })
     } finally {
       setBusy(false)
       refreshMods()

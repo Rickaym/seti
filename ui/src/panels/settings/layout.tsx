@@ -1,6 +1,9 @@
+import { ArrowLeft } from 'lucide-react'
 import { useContext, type ComponentProps, type ReactNode } from 'react'
 import { BackButton } from '@/components/SplitPane'
 import { PageHeader, PageLayout } from '@/components/crud/PageHeader'
+import { Button } from '@/components/ui/button'
+import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { OpenAsJson } from './json/OpenAsJson'
 import { jsonCardOf, SettingsPageContext } from './json/json-card'
@@ -8,6 +11,23 @@ import { jsonCardOf, SettingsPageContext } from './json/json-card'
 /** Back to the list of settings pages, on phones where a page fills the screen. */
 function SettingsBack() {
   return <BackButton section="settings" label="settings" />
+}
+
+/** Back from a detail page to the settings page that lists it, on every screen size. */
+export function SettingsPageBack({ page, label }: { page: string; label: string }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      className="-ml-2 shrink-0"
+      aria-label={`Back to ${label}`}
+      onClick={() => {
+        navigate('settings', page)
+      }}
+    >
+      <ArrowLeft />
+    </Button>
+  )
 }
 
 /** A settings page's header; a page whose settings the JSON page holds gets a way there. */

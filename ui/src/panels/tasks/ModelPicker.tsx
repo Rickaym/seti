@@ -37,7 +37,7 @@ function EffortSelect({ pick, offers, onChange, disabled }: PickerProps) {
       }}
     >
       <Hint text="Reasoning effort; Default leaves it to the runtime">
-        <SelectTrigger aria-label="Effort" size="sm" className="min-w-0 pointer-coarse:h-11">
+        <SelectTrigger aria-label="Effort" size="sm" className="min-w-0">
           <Gauge aria-hidden className="size-3.5 text-muted-foreground" />
           <SelectValue />
         </SelectTrigger>
