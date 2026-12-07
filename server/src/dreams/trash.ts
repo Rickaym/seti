@@ -5,6 +5,7 @@ import { audit } from '../audit.js'
 import { TRASH_ROOT } from '../config.js'
 import { diskHealth } from '../disk-watch.js'
 import { refuseAgent, refuseDelegates } from '../ea-guard.js'
+import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { removeOwnedDir } from '../owned-dirs.js'
 import { trashItems } from '../store/dream-proposals.js'
@@ -130,7 +131,7 @@ export const sweepTrash = async () => purgeTrash(false)
 export function startTrashSweep(): void {
   const sweep = () => {
     void sweepTrash().catch((e: unknown) => {
-      process.stderr.write(`dreams: the trash sweep failed: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`dreams: the trash sweep failed: ${errorText(e)}\n`)
     })
   }
   setInterval(sweep, SWEEP_MS).unref()

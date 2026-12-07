@@ -1,4 +1,4 @@
-import { roleLabel, type MessageRow, type TeamMember, agentTexts, rowEvents } from '@seti/shared'
+import { agentTexts, clip, type MessageRow, oneLine, roleLabel, rowEvents, type TeamMember } from '@seti/shared'
 import { messages } from '../db.js'
 import { packForDisplay } from '../seti-guide.js'
 import { rolePacksByTask } from '../store/context.js'
@@ -23,8 +23,6 @@ export interface Roster {
   inactive: number
 }
 
-const clip = (text: string) => (text.length <= LINE_CHARS ? text : `${text.slice(0, LINE_CHARS - 3)}...`)
-
 /** The first line of the agent's latest words, as a hint of what the task is doing. */
 export function latestLine(rows: readonly MessageRow[]): string | null {
   for (const row of rows.toReversed()) {
@@ -36,7 +34,7 @@ export function latestLine(rows: readonly MessageRow[]): string | null {
         .map((part) => part.trim())
         .find((part) => part !== '')
       if (line !== undefined) {
-        return clip(line)
+        return clip(line, LINE_CHARS)
       }
     }
   }
@@ -72,7 +70,7 @@ export async function loadRoster(): Promise<Roster> {
   }
 }
 
-const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim()
+const cell = (text: string) => oneLine(text.replace(/\|/g, '\\|'))
 
 export function renderMembers(roster: Roster, taskId: string): string {
   const rows = roster.active.map((member) =>

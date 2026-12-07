@@ -1,4 +1,4 @@
-import { STATUS_LINE_MAX } from '@seti/shared'
+import { oneLine, STATUS_LINE_MAX } from '@seti/shared'
 import { z } from 'zod'
 import { tasks } from '../db.js'
 import { setTaskCwd } from '../task-location.js'
@@ -18,7 +18,7 @@ const setStatus = setiTool({
       .describe(`Plain text; Seti keeps the first ${String(STATUS_LINE_MAX)} characters. Empty clears it.`),
   },
   run: async ({ text }, ctx) => {
-    const line = text.replace(/\s+/g, ' ').trim().slice(0, STATUS_LINE_MAX).trimEnd()
+    const line = oneLine(text).slice(0, STATUS_LINE_MAX).trimEnd()
     await tasks.setStatusLine(ctx.caller.id, line === '' ? null : line)
     return done(line === '' ? 'Cleared your status.' : `Your status reads: ${line}`)
   },

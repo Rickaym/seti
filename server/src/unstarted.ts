@@ -1,4 +1,5 @@
 import { startFailure } from '@seti/shared'
+import { errorText } from './error-text.js'
 import type { NextMessage } from './next-message.js'
 
 /**
@@ -29,6 +30,6 @@ export function firstUnstarted(taskId: string): string | null {
 
 /** The error a session failed with, which says so when the session could not start. */
 export function sessionError(e: unknown, started: boolean): string {
-  const text = e instanceof Error ? e.message : String(e)
+  const text = errorText(e)
   return started ? text : startFailure(text)
 }

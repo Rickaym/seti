@@ -1,4 +1,4 @@
-import type { SourceKind } from '@seti/shared'
+import { isRecord, type SourceKind } from '@seti/shared'
 
 /**
  * One citable item an adapter found in a tool result. Its text stays in the transcript: `spans`
@@ -34,9 +34,6 @@ export function parseJson(text: string): unknown {
     return undefined
   }
 }
-
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export const stringAt = (record: Record<string, unknown>, key: string): string | null => {
   const value = record[key]

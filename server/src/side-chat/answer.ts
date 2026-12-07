@@ -1,5 +1,5 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { SideChatEvent } from '@seti/shared'
+import { clip, type SideChatEvent } from '@seti/shared'
 import { redactSecrets } from '../scrub.js'
 
 /** Least time between two snapshots of a streaming answer. */
@@ -15,16 +15,16 @@ export function streamingText(text: string): string {
   return redactSecrets(text.slice(0, end))
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+const isObjectLike = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
 const stringField = (input: unknown, key: string): string | null =>
-  isRecord(input) && typeof input[key] === 'string' ? input[key] : null
+  isObjectLike(input) && typeof input[key] === 'string' ? input[key] : null
 
 /** "Read src/app.ts" for a read the answer makes, redacted and cut short. */
 function toolLine(name: string, input: unknown): string {
   const target = stringField(input, 'file_path') ?? stringField(input, 'pattern') ?? stringField(input, 'path') ?? ''
   const line = redactSecrets(`${name} ${target}`.trim())
-  return line.length > TOOL_CHARS ? `${line.slice(0, TOOL_CHARS - 3)}...` : line
+  return clip(line, TOOL_CHARS)
 }
 
 /** The text a streamed delta adds, when the message is one of the main thread's text deltas. */
@@ -59,10 +59,10 @@ export class AnswerStream {
     const content: unknown[] = Array.isArray(m.message.content) ? m.message.content : []
     let tool: string | null = null
     for (const block of content) {
-      if (isRecord(block) && block.type === 'text' && typeof block.text === 'string') {
+      if (isObjectLike(block) && block.type === 'text' && typeof block.text === 'string') {
         this.blocks.push(block.text)
         this.partial = ''
-      } else if (isRecord(block) && block.type === 'tool_use' && typeof block.name === 'string') {
+      } else if (isObjectLike(block) && block.type === 'tool_use' && typeof block.name === 'string') {
         tool = toolLine(block.name, block.input)
       }
     }

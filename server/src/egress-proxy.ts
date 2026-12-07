@@ -45,6 +45,7 @@ import { relayRenewing } from './egress-replay.js'
 import { ruleCovers, type EgressRule } from './egress-rules.js'
 import { bodyOf, relay } from './egress-send.js'
 import { gateWrite, type WriteCheck } from './egress-write-gate.js'
+import { errorText } from './error-text.js'
 import type { SandboxCa } from './sandbox-ca.js'
 
 /** Where connections for a host really go; tests point them at local fakes. */
@@ -296,9 +297,7 @@ class Egress {
     try {
       return await this.upstream.address(target.host, target.port)
     } catch (e) {
-      return new Error(
-        `Seti sandbox proxy could not reach ${target.host}: ${e instanceof Error ? e.message : String(e)}`,
-      )
+      return new Error(`Seti sandbox proxy could not reach ${target.host}: ${errorText(e)}`)
     }
   }
 

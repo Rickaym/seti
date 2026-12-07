@@ -1,4 +1,4 @@
-import { languageOf, type CodeLanguage } from '@seti/shared'
+import { type CodeLanguage, isRecord, languageOf } from '@seti/shared'
 import { escapeHtml, renderMarkdown } from '../share-markdown.js'
 import { numberedText } from './code.js'
 import { rasterSize, rasterType } from './image.js'
@@ -13,8 +13,6 @@ const OUTPUT_IMAGE_MAX = 4 * 1024 * 1024
 const MARKDOWN_MAX = 256 * 1024
 
 type Json = Record<string, unknown>
-
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Notebook text is a string or a list of lines. */
 function textOf(value: unknown): string {
@@ -34,9 +32,9 @@ const outputText = (text: string, className = 'out') =>
   `<pre class="${className}">${escapeHtml(clipText(text.replace(ANSI, '')))}</pre>`
 
 function languageOfNotebook(notebook: Json): CodeLanguage {
-  const metadata = isObject(notebook.metadata) ? notebook.metadata : {}
-  const info = isObject(metadata.language_info) ? metadata.language_info : {}
-  const kernel = isObject(metadata.kernelspec) ? metadata.kernelspec : {}
+  const metadata = isRecord(notebook.metadata) ? notebook.metadata : {}
+  const info = isRecord(metadata.language_info) ? metadata.language_info : {}
+  const kernel = isRecord(metadata.kernelspec) ? metadata.kernelspec : {}
   const name = typeof info.name === 'string' ? info.name : kernel.language
   return languageOf(typeof name === 'string' ? name : 'python') ?? 'python'
 }
@@ -72,7 +70,7 @@ function outputHtml(output: Json, slots: ImageSlots): string {
     const trace = textOf(Array.isArray(output.traceback) ? output.traceback.map((line) => `${String(line)}\n`) : [])
     return outputText(trace === '' ? `${textOf(output.ename)}: ${textOf(output.evalue)}` : trace, 'out err')
   }
-  const data = isObject(output.data) ? output.data : {}
+  const data = isRecord(output.data) ? output.data : {}
   const image = imageOutput(data, slots)
   if (image !== null) {
     return image
@@ -97,7 +95,7 @@ async function cellHtml(cell: Json, language: CodeLanguage, slots: ImageSlots): 
     return `<section class="cell">${outputText(source, 'src')}</section>`
   }
   const code = await numberedText(source, language, false)
-  const outputs = Array.isArray(cell.outputs) ? cell.outputs.filter(isObject) : []
+  const outputs = Array.isArray(cell.outputs) ? cell.outputs.filter(isRecord) : []
   const count = typeof cell.execution_count === 'number' ? `[${String(cell.execution_count)}]` : '[ ]'
   return [
     `<section class="cell code"><div class="prompt">${count}</div>`,
@@ -115,10 +113,10 @@ export async function notebookPreview(content: Buffer, slots: ImageSlots): Promi
   } catch {
     return null
   }
-  if (!isObject(notebook) || !Array.isArray(notebook.cells)) {
+  if (!isRecord(notebook) || !Array.isArray(notebook.cells)) {
     return null
   }
-  const cells = notebook.cells.filter(isObject)
+  const cells = notebook.cells.filter(isRecord)
   const language = languageOfNotebook(notebook)
   const shown: string[] = []
   for (const cell of cells.slice(0, CELLS_MAX)) {

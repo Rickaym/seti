@@ -2,6 +2,7 @@ import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { promptUsage, type AcpRecord } from '@seti/shared'
 import { z } from 'zod'
+import { errorText } from '../../error-text.js'
 import type { Launcher } from '../../launcher.js'
 import type { StdioServer } from '../../tool-relay.js'
 import type { InputContent, RuntimeSession, SessionInput, SessionReport } from '../adapter.js'
@@ -59,8 +60,6 @@ function promptOf(content: InputContent): unknown[] {
 const QUIET_MS = 500
 
 const UNREADABLE = { v: 1, thread: '', type: 'vendor', name: 'acp', unreadable: true } as const
-
-const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /** Drives one ACP agent process over its stdio: one prompt per input, in order. */
 class Driver {

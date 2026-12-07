@@ -1,4 +1,4 @@
-import { type MessageRow, agentTexts, eventsOf, rowEvents } from '@seti/shared'
+import { agentTexts, clip, eventsOf, type MessageRow, rowEvents } from '@seti/shared'
 import { messages } from './db.js'
 import { redactSecrets } from './scrub.js'
 
@@ -19,7 +19,7 @@ export function firstLine(text: string): string {
       )
       .find((part) => part !== '') ?? ''
   const clean = redactSecrets(line)
-  return clean.length <= LINE_CHARS ? clean : `${clean.slice(0, LINE_CHARS - 3)}...`
+  return clip(clean, LINE_CHARS)
 }
 
 /** The text the turn's last result reports, or '' without one. */

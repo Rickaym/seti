@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { MOD_LIMITS, type ModCaller, type ModCapabilityName, type ModEvent, type ModGrantScopes } from '@seti/shared'
+import { errorText } from '../../error-text.js'
 import type { ModEventResult, ModLogicJob } from './child.js'
 import { ModState } from './mod-state.js'
 
@@ -144,7 +145,7 @@ export function createModEvents(deps: ModEventsDeps) {
       running += 1
       void execute(state, pending)
         .catch((e: unknown) => {
-          pending.resolve(busy(e instanceof Error ? e.message : String(e)))
+          pending.resolve(busy(errorText(e)))
         })
         .finally(() => {
           state.finished()

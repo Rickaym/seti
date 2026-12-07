@@ -1,5 +1,6 @@
 import type { ModBisectState } from '@seti/shared'
 import { audit } from '../audit.js'
+import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { modBisectRows, type BisectRow } from '../store/mod-lifecycle.js'
 import { modHost } from './bundled.js'
@@ -24,7 +25,7 @@ async function apply(wanted: ReadonlyMap<string, boolean>): Promise<void> {
     const mod = modHost.get(id)
     if (mod !== undefined && mod.enabled !== on && mod.problem === null) {
       await modHost.setEnabled(id, on).catch((e: unknown) => {
-        process.stderr.write(`mods: bisect left ${id} as it was: ${e instanceof Error ? e.message : String(e)}\n`)
+        process.stderr.write(`mods: bisect left ${id} as it was: ${errorText(e)}\n`)
       })
     }
   }

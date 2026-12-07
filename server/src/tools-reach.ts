@@ -4,6 +4,7 @@ import { audit } from './audit.js'
 import { sandboxed } from './aws-access.js'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
+import { errorText } from './error-text.js'
 import { deliverInputs, wakeTask } from './inputs.js'
 import { watchSessionMcp } from './mcp-session-status.js'
 import { controlLink } from './node-link.js'
@@ -179,7 +180,7 @@ async function settle(taskId: string): Promise<void> {
     await reach(taskId)
   } catch (e) {
     releasePending(taskId, true)
-    process.stderr.write(`tools: task ${taskId}: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`tools: task ${taskId}: ${errorText(e)}\n`)
   } finally {
     reaching.delete(taskId)
     if (again.delete(taskId)) {

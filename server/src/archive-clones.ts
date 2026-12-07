@@ -1,6 +1,7 @@
 import type { Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
+import { errorText } from './error-text.js'
 import { folderUnsavedWork } from './git-state.js'
 import { busyReason, removalRefusal, removeOwnedDir } from './owned-dirs.js'
 import { forgetSizes, freshSize } from './size-cache.js'
@@ -23,9 +24,7 @@ async function freeClone(dir: string, others: readonly Task[]): Promise<CloneOut
     return kept(refusal)
   }
   const { bytes } = await freshSize(dir)
-  const removal = await removeOwnedDir(dir, 'scratch', others).catch((e: unknown) =>
-    e instanceof Error ? e.message : String(e),
-  )
+  const removal = await removeOwnedDir(dir, 'scratch', others).catch((e: unknown) => errorText(e))
   if (removal !== null) {
     return kept(removal)
   }

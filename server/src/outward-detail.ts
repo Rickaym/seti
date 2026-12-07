@@ -1,4 +1,4 @@
-import { serverDisplayName, shortServer, type AuditDetail, type ToolCall } from '@seti/shared'
+import { type AuditDetail, clip, oneLine, serverDisplayName, shortServer, type ToolCall } from '@seti/shared'
 import { shellCommand } from './outward.js'
 import { redactSecrets, scrubInput } from './scrub.js'
 
@@ -67,12 +67,10 @@ function bound(value: unknown, budget: Budget, depth: number): unknown {
   )
 }
 
-const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
-
 /** The first PREVIEW_LENGTH characters of text on one line. */
 export function preview(text: string): string {
   const line = oneLine(text)
-  return line.length > PREVIEW_LENGTH ? `${line.slice(0, PREVIEW_LENGTH - 3)}...` : line
+  return clip(line, PREVIEW_LENGTH)
 }
 
 /** MCP server `plugin_slack_slack`'s `slack_send_message` reads as `Slack send_message`. */

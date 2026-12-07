@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { walkSize, type Walked } from './dir-size.js'
+import { errorText } from './error-text.js'
 import { bornMs, findCandidates, lastChange, reposWithin } from './folder-scans.js'
 import { heapPressed } from './heap-watch.js'
 import { lastUses, lookAt, unusedIn } from './idle-walk.js'
@@ -115,7 +116,7 @@ async function runOne(queued: Queued): Promise<void> {
   try {
     send({ type: 'done', id: queued.id, result: await perform(queued) })
   } catch (e) {
-    send({ type: 'failed', id: queued.id, error: e instanceof Error ? e.message : String(e) })
+    send({ type: 'failed', id: queued.id, error: errorText(e) })
   } finally {
     cancelled.delete(queued.id)
   }

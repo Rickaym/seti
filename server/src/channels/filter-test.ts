@@ -1,4 +1,5 @@
 import {
+  clip,
   normalizeEventKind,
   type webhookFilterTestInput,
   type WebhookFilterTestResult,
@@ -10,7 +11,6 @@ import { redactCredentials } from '../scrub.js'
 import { channelStore, type ChannelRecord } from '../store/channels.js'
 import type { FilterEventInput } from './filter-protocol.js'
 import { filterInput, runFilter, type FilterPool, type FilterVerdict } from './filter-run.js'
-import { clip } from './publish.js'
 import { channelSource } from './sender-info.js'
 import { pastedHeaders } from './sender-sample.js'
 

@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads'
+import { errorText } from './error-text.js'
 
 /** How often the main thread marks that its event loop still turns. */
 const BEAT_MS = 1000
@@ -64,7 +65,7 @@ export function startLoopWatch(options: LoopWatchOptions = {}): () => void {
   })
   worker.unref()
   worker.on('error', (e: unknown) => {
-    process.stderr.write(`loop watch: stopped: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`loop watch: stopped: ${errorText(e)}\n`)
   })
   return () => {
     clearInterval(timer)

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import type { ClaudeLogin, ClaudeLoginSecretName, ClaudeLogins } from '@seti/shared'
+import { isRecord, type ClaudeLogin, type ClaudeLoginSecretName, type ClaudeLogins } from '@seti/shared'
 import { audit } from './audit.js'
 import {
   aboutOf,
@@ -17,6 +17,7 @@ import {
 import { CLAUDE_HOME } from './config.js'
 import { now } from './db.js'
 import { fromDelegate } from './ea-guard.js'
+import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { sealedSecrets, secret } from './secrets.js'
 import { loginRows, type LoginRow } from './store/claude-logins.js'
@@ -43,10 +44,8 @@ async function openSlot(id: string): Promise<LoginSlot | null> {
   } catch {
     throw new Error(`The saved login ${id} does not read as a Claude Code login`)
   }
-  const isObject = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value)
-  return isObject(parsed.oauth)
-    ? { oauth: parsed.oauth, account: isObject(parsed.account) ? parsed.account : null }
+  return isRecord(parsed.oauth)
+    ? { oauth: parsed.oauth, account: isRecord(parsed.account) ? parsed.account : null }
     : null
 }
 
@@ -412,7 +411,7 @@ export function startLoginKeeper(): void {
   const keeper = createLoginKeeper()
   const run = () => {
     keeper.check().catch((e: unknown) => {
-      process.stderr.write(`login-keeper: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`login-keeper: ${errorText(e)}\n`)
     })
   }
   run()

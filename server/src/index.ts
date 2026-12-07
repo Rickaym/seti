@@ -42,6 +42,7 @@ import { followLiveContext } from './ea-context.js'
 import { startInboxSweeper } from './ea-deliver.js'
 import { startEaIndex } from './ea-index.js'
 import { watchInterrupted } from './ea-turn-watch.js'
+import { errorText } from './error-text.js'
 import { startGeminiKeeper } from './gemini-install.js'
 import { importAgentTokenFile } from './github-token.js'
 import { startHeapWatch } from './heap-watch.js'
@@ -96,7 +97,7 @@ const ACCOUNT_REFRESH_MS = 5 * 60 * 1000
 
 function refreshCapabilities(): void {
   capabilityCache.refresh(os.homedir()).catch((e: unknown) => {
-    process.stderr.write(`capability probe failed: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`capability probe failed: ${errorText(e)}\n`)
   })
 }
 
@@ -159,7 +160,7 @@ function indexOlderMessages(): void {
       }
     })
     .catch((e: unknown) => {
-      process.stderr.write(`search: indexing older messages failed: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`search: indexing older messages failed: ${errorText(e)}\n`)
     })
 }
 
@@ -172,7 +173,7 @@ function rescrubOlderRows(): void {
       }
     })
     .catch((e: unknown) => {
-      process.stderr.write(`scrub: re-scrubbing stored rows failed: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`scrub: re-scrubbing stored rows failed: ${errorText(e)}\n`)
     })
 }
 
@@ -190,7 +191,7 @@ function fillOlderRows(): void {
       }
     })
     .catch((e: unknown) => {
-      process.stderr.write(`events: filling older messages failed: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`events: filling older messages failed: ${errorText(e)}\n`)
     })
 }
 
@@ -199,7 +200,7 @@ async function cutTurns(): Promise<void> {
   try {
     await cutRunningTurns()
   } catch (e) {
-    process.stderr.write(`stop: could not record the running turns: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`stop: could not record the running turns: ${errorText(e)}\n`)
   }
 }
 

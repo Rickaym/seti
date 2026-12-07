@@ -9,6 +9,7 @@ import {
 } from '@seti/shared'
 import type { RawData, WebSocket } from 'ws'
 import { z } from 'zod'
+import { errorText } from '../error-text.js'
 import type { RemoteControl } from '../node-link.js'
 import { AskOutbox, JournalOutbox } from '../node-outbox.js'
 import { readFrame } from './wire.js'
@@ -25,8 +26,6 @@ export interface NodeSessions {
 
 /** The agent a command acts on, when it names one. */
 const commanded = z.object({ agent: z.string() })
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const within = async (work: Promise<unknown>, ms: number) =>
   Promise.race([work, new Promise((resolve) => setTimeout(resolve, ms).unref())])

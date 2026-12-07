@@ -1,4 +1,4 @@
-import { hostsIn } from '@seti/shared'
+import { clip, hostsIn } from '@seti/shared'
 import { redactSecrets } from '../scrub.js'
 
 const PIPE_TO_SHELL = /\|\s*(?:sudo\s+)?(?:sh|bash|zsh|python3?|node|perl|ruby)\b/
@@ -40,7 +40,7 @@ export function tripwire(file: string, before: string, after: string): string[] 
   return addedLines(before, after).flatMap((line) => {
     const reason = why(line, known)
     const text = redactSecrets(line.trim())
-    const shown = text.length > SHOWN ? `${text.slice(0, SHOWN - 3)}...` : text
+    const shown = clip(text, SHOWN)
     return reason === null ? [] : [`Seti: ${file} gained a line that ${reason}: "${shown}"`]
   })
 }

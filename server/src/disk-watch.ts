@@ -12,6 +12,7 @@ import {
 import { audit } from './audit.js'
 import { SCRATCH_ROOT, SETI_HOME } from './config.js'
 import { diskLevel, diskTrend, TREND_WINDOW_MS, worsened, worstLevel } from './disk-trend.js'
+import { errorText } from './error-text.js'
 import { pushToEveryDevice } from './notifications.js'
 import { diskStore } from './store/disk.js'
 
@@ -139,7 +140,7 @@ export async function diskHealthWithin(maxAgeMs: number, at = Date.now()): Promi
 export function startDiskWatch(): void {
   const run = () => {
     checkDisks().catch((e: unknown) => {
-      process.stderr.write(`disk watch: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`disk watch: ${errorText(e)}\n`)
     })
   }
   run()

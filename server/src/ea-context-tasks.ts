@@ -1,21 +1,22 @@
 import {
+  type AgentTodo,
   displayStatus,
   fallbackReason,
-  modelLabel,
-  prStates,
-  todoProgress,
-  todoText,
-  type AgentTodo,
+  isAgentOutput,
   type LinkedPrState,
   type MessageRow,
+  modelLabel,
+  oneLine,
+  prStates,
   type PullRequest,
+  rowEvents,
   type RuntimeEvent,
   type SubtaskBrief,
   type Task,
   type TaskDisplayStatus,
   type TeamMessage,
-  isAgentOutput,
-  rowEvents,
+  todoProgress,
+  todoText,
 } from '@seti/shared'
 import { toolLabel } from './digest.js'
 
@@ -87,7 +88,7 @@ export interface Section {
 }
 
 export function clip(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, ' ').trim()
+  const flat = oneLine(text)
   return flat.length > max ? `${flat.slice(0, max - 3).trimEnd()}...` : flat
 }
 

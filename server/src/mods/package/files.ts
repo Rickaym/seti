@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { parse as parseJs, tokenizer, tokTypes } from 'acorn'
 import { parse as parseHtml, type DefaultTreeAdapterTypes } from 'parse5'
+import { errorText } from '../../error-text.js'
 
 type HtmlNode = DefaultTreeAdapterTypes.Node
 
@@ -16,8 +17,6 @@ export function textOf(bytes: Buffer): string | null {
     return null
   }
 }
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** Why the logic bundle cannot run as one self-contained module, or null when it can. */
 export function logicProblem(file: string, source: string): string | null {

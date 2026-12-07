@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import type { ClaudeCredentialMode, SecretName } from '@seti/shared'
 import { CONNECTOR_SCOPE } from './claude-login-file.js'
 import { hostLoginKey, loginPaths, savedAccessToken } from './claude-logins.js'
+import { errorText } from './error-text.js'
 import { secret, secretStamp } from './secrets.js'
 
 const CLAUDE_TOKEN: SecretName = 'claude_oauth_token'
@@ -55,7 +56,7 @@ async function storedToken(): Promise<string | null> {
   try {
     return await secret(CLAUDE_TOKEN)
   } catch (e) {
-    process.stderr.write(`sandbox: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`sandbox: ${errorText(e)}\n`)
     return null
   }
 }

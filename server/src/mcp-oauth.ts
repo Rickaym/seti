@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { SandboxMcpState } from '@seti/shared'
+import { isRecord, type SandboxMcpState } from '@seti/shared'
+import { errorText } from './error-text.js'
 import { within } from './path-within.js'
 
 /** How early a token counts as expired, so a request never leaves with one about to lapse. */
@@ -12,7 +13,6 @@ const REFRESH_TIMEOUT_MS = 15_000
 
 type Json = Record<string, unknown>
 
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : undefined)
 
 /** One remote MCP server the host's Claude Code signed in to, as stored under `mcpOAuth`. */
@@ -32,7 +32,7 @@ export interface McpLogin {
 const keyName = (key: string) => key.split('|')[0] ?? key
 
 function parseLogin(key: string, entry: unknown, clientSecret: string | undefined): McpLogin | null {
-  if (!isObject(entry)) {
+  if (!isRecord(entry)) {
     return null
   }
   const serverUrl = text(entry.serverUrl)
@@ -43,7 +43,7 @@ function parseLogin(key: string, entry: unknown, clientSecret: string | undefine
   if (url.protocol !== 'https:' && !isLoopback(url)) {
     return null
   }
-  const discovery = isObject(entry.discoveryState) ? entry.discoveryState : {}
+  const discovery = isRecord(entry.discoveryState) ? entry.discoveryState : {}
   return {
     key,
     name: text(entry.serverName) ?? keyName(key),
@@ -63,7 +63,7 @@ const isLoopback = (url: URL) => url.protocol === 'http:' && ['127.0.0.1', 'loca
 function readFile(file: string): Json | null {
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return isObject(parsed) ? parsed : null
+    return isRecord(parsed) ? parsed : null
   } catch {
     return null
   }
@@ -72,10 +72,10 @@ function readFile(file: string): Json | null {
 /** The secrets `claude mcp add --client-secret` stored for servers' own OAuth clients, by key. */
 function clientSecrets(data: Json | null): Map<string, string> {
   const config = data?.mcpOAuthClientConfig
-  const entries = isObject(config) ? Object.entries(config) : []
+  const entries = isRecord(config) ? Object.entries(config) : []
   return new Map(
     entries.flatMap(([key, entry]) => {
-      const secret = isObject(entry) ? text(entry.clientSecret) : undefined
+      const secret = isRecord(entry) ? text(entry.clientSecret) : undefined
       return secret === undefined ? [] : [[key, secret] as const]
     }),
   )
@@ -85,7 +85,7 @@ function clientSecrets(data: Json | null): Map<string, string> {
 export function readMcpLogins(file: string): McpLogin[] {
   const data = readFile(file)
   const logins = data?.mcpOAuth
-  if (!isObject(logins)) {
+  if (!isRecord(logins)) {
     return []
   }
   const secrets = clientSecrets(data)
@@ -168,7 +168,7 @@ async function tokenEndpoint(login: McpLogin, fetcher: Fetch): Promise<string> {
     try {
       const res = await fetcher(url, { signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS) })
       const body: unknown = res.ok ? await res.json() : null
-      const endpoint = isObject(body) ? text(body.token_endpoint) : undefined
+      const endpoint = isRecord(body) ? text(body.token_endpoint) : undefined
       if (endpoint !== undefined && allowedEndpoint(endpoint)) {
         return endpoint
       }
@@ -196,7 +196,7 @@ async function refreshGrant(login: McpLogin, refreshToken: string, fetcher: Fetc
     signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
   })
   const body: unknown = await res.json().catch(() => null)
-  const json = isObject(body) ? body : {}
+  const json = isRecord(body) ? body : {}
   if (!res.ok) {
     const error = text(json.error) ?? `HTTP ${String(res.status)}`
     if (error === 'invalid_grant' || error === 'invalid_client' || error === 'unauthorized_client') {
@@ -264,7 +264,7 @@ function writeRefreshedLocked(file: string, before: McpLogin, update: Json): boo
   const stat = fs.lstatSync(file, { throwIfNoEntry: false })
   const data = readFile(file)
   const logins = data?.mcpOAuth
-  if (stat?.isFile() !== true || data === null || !isObject(logins) || !isObject(logins[before.key])) {
+  if (stat?.isFile() !== true || data === null || !isRecord(logins) || !isRecord(logins[before.key])) {
     return false
   }
   const entry = logins[before.key] as Json
@@ -329,7 +329,7 @@ export function createMcpTokens(file: string, fetcher: Fetch = fetch, now: () =>
     } catch (e) {
       const dead = e instanceof DeadGrantError
       failures.set(login.key, { refreshToken, dead, at: now() })
-      const reason = e instanceof Error ? e.message : String(e)
+      const reason = errorText(e)
       process.stderr.write(`sandbox: refreshing the ${login.name} MCP token failed: ${reason}\n`)
       return null
     }

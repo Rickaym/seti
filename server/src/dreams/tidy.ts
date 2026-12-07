@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import type { DreamCleanup, DreamRun, Task } from '@seti/shared'
 import { audit } from '../audit.js'
 import { tasks } from '../db.js'
+import { errorText } from '../error-text.js'
 import { folderUnsavedWork, reposIn } from '../git-state.js'
 import { busyReason, removeOwnedDir } from '../owned-dirs.js'
 import { forgetSizes, freshSize } from '../size-cache.js'
@@ -103,7 +104,7 @@ async function trashOne(task: Task, cleanup: DreamCleanup, listed: ReadonlyMap<s
   try {
     await applyIntoTrash(cleanup, checked)
   } catch (e) {
-    await dreamCleanups.settle(cleanup.id, 'refused', e instanceof Error ? e.message : String(e))
+    await dreamCleanups.settle(cleanup.id, 'refused', errorText(e))
     return 0
   }
   await dreamCleanups.settle(cleanup.id, 'trashed', null, checked.bytes)
@@ -156,7 +157,7 @@ export async function tidyWorkspace(
     try {
       freed[kind] = await step()
     } catch (e) {
-      found.push(`Seti: the ${kind} tidy stopped: ${e instanceof Error ? e.message : String(e)}`)
+      found.push(`Seti: the ${kind} tidy stopped: ${errorText(e)}`)
     }
   }
   return { freed, found }

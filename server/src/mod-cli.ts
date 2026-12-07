@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { consentLines, consentWarnings, modAdds, shortModHash } from '@seti/shared'
+import { errorText } from './error-text.js'
 
 const USAGE = 'Usage: pnpm mod check <folder> | pnpm mod dev <folder>'
 
@@ -56,6 +57,6 @@ try {
   await main()
   process.exit(0)
 } catch (e) {
-  process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`)
+  process.stderr.write(`${errorText(e)}\n`)
   process.exit(1)
 }

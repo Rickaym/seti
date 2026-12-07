@@ -1,5 +1,6 @@
 import { createClient } from '@redis/client'
 import { DATABASE_URL, REDIS_URL } from './config.js'
+import { errorText } from './error-text.js'
 import { databaseOf } from './pg.js'
 
 /** Instances that share one Redis, such as scratch runs and tests, each keep to their own keys. */
@@ -22,7 +23,7 @@ let lastWarning = ''
 let closing = false
 
 function warn(e: unknown): void {
-  const message = e instanceof Error ? e.message : String(e)
+  const message = errorText(e)
   if (!closing && message !== lastWarning) {
     lastWarning = message
     process.stderr.write(`redis: ${message}; caching and cross-process events wait until it is back\n`)

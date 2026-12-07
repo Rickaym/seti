@@ -1,3 +1,4 @@
+import { isRecord } from '@seti/shared'
 import type { RpcCall } from '../json-rpc.js'
 
 /**
@@ -20,9 +21,6 @@ export const OPTED_OUT: readonly string[] = [
   'item/mcpToolCall/progress',
   'turn/diff/updated',
 ]
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The remote's address without a user name or password in it. */
 function bareUrl(url: unknown): unknown {

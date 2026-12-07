@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import {
+  clip,
+  isRecord,
   isYesNo,
+  type Question,
   QUESTION_DESCRIPTION_MAX,
   QUESTION_HEADER_MAX,
   QUESTION_LABEL_MAX,
   QUESTION_OPTIONS_MAX,
   QUESTION_PROMPT_MAX,
-  type Question,
   type QuestionOption,
 } from '@seti/shared'
 import { audit } from './audit.js'
@@ -26,11 +28,6 @@ import { refreshBlocked } from './task-blocked.js'
 export const ASK_TOOL = 'AskUserQuestion'
 
 const QUESTIONS_MAX = 4
-
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 3)}...` : text)
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 

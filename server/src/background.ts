@@ -1,9 +1,8 @@
+import { errorText } from './error-text.js'
 /** Detached work still running, which shutdown waits for before the database closes. */
 const running = new Set<Promise<void>>()
 const stoppers: (() => Promise<void>)[] = []
 let stopping = false
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** Starts work nobody awaits and logs its failure; after shutdown began, work is dropped. */
 export function inBackground(label: string, work: () => Promise<unknown>): void {

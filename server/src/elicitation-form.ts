@@ -1,11 +1,13 @@
 import {
+  clip,
+  type ElicitValue,
+  isRecord,
+  type McpElicitationAsk,
+  type Question,
   QUESTION_HEADER_MAX,
   QUESTION_LABEL_MAX,
   QUESTION_OPTIONS_MAX,
   QUESTION_PROMPT_MAX,
-  type ElicitValue,
-  type McpElicitationAsk,
-  type Question,
 } from '@seti/shared'
 import type { ServerQuestion } from './questions.js'
 import { redactSecrets } from './scrub.js'
@@ -40,15 +42,10 @@ const SECRET_WORDS = [
   /one[\s_-]?time|card[\s_-]?number/i,
 ]
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
 const strings = (value: unknown): string[] | null =>
   Array.isArray(value) && value.every((each) => typeof each === 'string') ? value : null
-
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 3)}...` : text)
 
 function looksSecret(key: string, spec: Record<string, unknown>): boolean {
   const words = [key, textOf(spec.title), textOf(spec.description)].join(' ')

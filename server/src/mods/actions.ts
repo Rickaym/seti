@@ -15,6 +15,7 @@ import {
 } from '@seti/shared'
 import { audit } from '../audit.js'
 import { fromAgent, fromEa, refuseAtSelf, refuseMod } from '../ea-guard.js'
+import { errorText } from '../error-text.js'
 import { describeIssues, HttpError } from '../http.js'
 import { isolation } from '../script-sandbox.js'
 import { DIRECT, type SettingsWrite } from '../settings-write.js'
@@ -141,7 +142,7 @@ async function toggle(mod: HostedMod, enabled: boolean): Promise<void> {
     return
   }
   await modHost.setEnabled(mod.manifest?.id ?? '', enabled).catch((e: unknown) => {
-    throw new HttpError(409, `The ${nameOf(mod)} mod could not start: ${e instanceof Error ? e.message : String(e)}`)
+    throw new HttpError(409, `The ${nameOf(mod)} mod could not start: ${errorText(e)}`)
   })
   await audit.record({
     actor: 'user',

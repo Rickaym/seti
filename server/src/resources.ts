@@ -14,6 +14,7 @@ import type {
 } from '@seti/shared'
 import { CLAUDE_HOME, SETI_HOME } from './config.js'
 import { tasks } from './db.js'
+import { errorText } from './error-text.js'
 import { agentParents } from './node-pid.js'
 import { environValue, hostCpuPercent, mountOf, parseMeminfo, Proc, type CpuTimes, type ProcStat } from './proc.js'
 import {
@@ -159,7 +160,7 @@ export class ResourceSampler {
     try {
       await this.sample()
     } catch (e) {
-      process.stderr.write(`resource sample failed: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`resource sample failed: ${errorText(e)}\n`)
     }
   }
 
@@ -336,7 +337,7 @@ export class ResourceSampler {
         : [{ taskId, pids: [stat.pid, ...descendants(scan.children, stat.pid).map((kid) => kid.pid)] }],
     )
     this.onTrees(trees).catch((e: unknown) => {
-      process.stderr.write(`noting agents' folders failed: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`noting agents' folders failed: ${errorText(e)}\n`)
     })
     this.cpuTrails = new Map(found.map(({ stat }, i) => [keyOf(stat), measured[i]?.candidate.cpu ?? []]))
     for (const key of this.taskOfProcess.keys()) {

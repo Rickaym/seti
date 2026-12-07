@@ -1,5 +1,6 @@
 import { Registry, setiSubdomainOf } from '@seti/shared'
 import type { MiddlewareHandler } from 'hono'
+import { errorText } from './error-text.js'
 import { fail } from './http.js'
 import { downstreamResponseHeaders, isTrustedSubdomainRequest, upstreamRequestHeaders, upstreamUrl } from './proxy.js'
 
@@ -68,6 +69,6 @@ export const subdomainProxy: MiddlewareHandler = async (c, next) => {
     relayed.add(response)
     return response
   } catch (e) {
-    return c.text(`Upstream unreachable: ${e instanceof Error ? e.message : String(e)}`, 502)
+    return c.text(`Upstream unreachable: ${errorText(e)}`, 502)
   }
 }
