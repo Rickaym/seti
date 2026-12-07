@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { useMods } from '@/hooks/useMods'
 import { navigate } from '@/lib/route'
-import { SettingsBody } from '../layout'
-import { ModsBack, ModIdentity } from './ModIdentity'
+import { SettingsBody, SettingsPageBack } from '../layout'
+import { ModIdentity } from './ModIdentity'
 import { ModBadges, ModToggle } from './ModRow'
 import { ModStart } from './ModStart'
 import { ModTabs } from './ModTabs'
@@ -118,7 +118,10 @@ function ThirdPartyActions({ mod }: { mod: ModInfo }) {
 
 function Missing({ id, error }: { id: string; error: string | null }) {
   return (
-    <SettingsBody narrow header={<PageHeader level={2} title="Mods" back={<ModsBack />} />}>
+    <SettingsBody
+      narrow
+      header={<PageHeader level={2} title="Mods" back={<SettingsPageBack page="mods" label="mods" />} />}
+    >
       <p className={error === null ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
         {error ?? `Seti has no mod ${id}. It may have been uninstalled.`}
       </p>
@@ -135,7 +138,10 @@ export function ModDetailPage({ id, tab }: { id: string; tab: string | null }) {
   const [shown, setShown] = useState(tab)
   if (mod === undefined) {
     return data === undefined && error === null ? (
-      <SettingsBody narrow header={<PageHeader level={2} title="Mods" back={<ModsBack />} />}>
+      <SettingsBody
+        narrow
+        header={<PageHeader level={2} title="Mods" back={<SettingsPageBack page="mods" label="mods" />} />}
+      >
         <p className="text-sm text-muted-foreground">Loading...</p>
       </SettingsBody>
     ) : (
@@ -154,7 +160,7 @@ export function ModDetailPage({ id, tab }: { id: string; tab: string | null }) {
         <PageHeader
           level={2}
           title={mod.display_name}
-          back={<ModsBack />}
+          back={<SettingsPageBack page="mods" label="mods" />}
           heading={
             <ModIdentity
               icon={mod.icon}
