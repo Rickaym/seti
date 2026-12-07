@@ -15,13 +15,13 @@ import { FlaskConical, Plus, Save } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { OptionSelect } from '@/components/OptionSelect'
 import { SettingsLink } from '@/components/SettingsLink'
 import { CodeEditor } from '@/components/code-editor/CodeEditor'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/lib/toast'
 import { PollerTestView } from './PollerTestView'
@@ -211,26 +211,18 @@ export function PollerEditor({
       </Field>
       {editing === null ? (
         <Field label="Template">
-          <Select
+          <OptionSelect
+            label="Template"
+            className="w-full"
             value={draft.preset}
-            onValueChange={(value) => {
+            choices={templates.map((entry) => ({ value: entry.id, label: entry.label }))}
+            onChange={(value) => {
               const picked = templates.find((entry) => entry.id === value)
               if (picked !== undefined) {
                 pickPreset(picked)
               }
             }}
-          >
-            <SelectTrigger aria-label="Template" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {templates.map((entry) => (
-                <SelectItem key={entry.id} value={entry.id}>
-                  {entry.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
         </Field>
       ) : (
         <div />

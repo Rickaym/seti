@@ -3,11 +3,11 @@ import { Download, Pencil, PenLine, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { CopyIconButton } from '@/components/CopyButton'
+import { OptionSelect } from '@/components/OptionSelect'
 import { ToggleButton } from '@/components/ToggleButton'
 import { HighlightedCode } from '@/components/highlight/HighlightedCode'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { RevisionHistory } from '@/panels/revisions/RevisionHistory'
 import { SettingsBody, SettingsCard, SettingsHeader } from '../layout'
 import { useMovedCard } from '../use-moved-card'
@@ -51,24 +51,19 @@ function Filters({ filter, onFilter }: { filter: DocFilter; onFilter: (filter: D
           }}
         />
       </div>
-      <Select
+      <OptionSelect
+        label="Group"
+        size="sm"
+        className="w-40"
         value={filter.group ?? ALL}
-        onValueChange={(value) => {
+        choices={[
+          { value: ALL, label: 'All groups' },
+          ...SETTINGS_DOC_GROUPS.map((value) => ({ value, label: GROUP_LABELS[value] ?? value })),
+        ]}
+        onChange={(value) => {
           onFilter({ ...filter, group: value === ALL ? null : value })
         }}
-      >
-        <SelectTrigger aria-label="Group" size="sm" className="w-40">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>All groups</SelectItem>
-          {SETTINGS_DOC_GROUPS.map((value) => (
-            <SelectItem key={value} value={value}>
-              {GROUP_LABELS[value] ?? value}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      />
       <ToggleButton
         pressed={filter.modified}
         onPressedChange={(modified) => {
