@@ -192,7 +192,7 @@ interface DenyProps {
 
 function DenyButton({ plain, label, busy, onDeny }: DenyProps) {
   const button = (
-    <Button size="sm" variant="ghost" className={ACTION} disabled={busy} onClick={onDeny}>
+    <Button size="sm" variant="outline" className={ACTION} disabled={busy} onClick={onDeny}>
       <X />
       {label}
     </Button>

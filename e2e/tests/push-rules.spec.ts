@@ -12,12 +12,12 @@ const rules = (page: Page) => page.getByRole('region', { name: 'Global rules' })
 test('the user adds PushTo(owner) as an allow rule, and only as one', async ({ page, request }) => {
   const rule = `PushTo(${unique('acme')})`
   await page.goto('/#settings/permissions')
-  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'deny')
+  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'Deny')
   await rules(page).getByRole('textbox', { name: 'New rule' }).fill(rule)
   await rules(page).getByRole('button', { name: 'Add' }).click()
   await expect(page.getByText('PushTo takes one owner and only allows', { exact: false })).toBeVisible()
 
-  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'allow')
+  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'Allow')
   await rules(page).getByRole('button', { name: 'About GitHub rules' }).click()
   await expect(page.getByText('lets them do it on that owner', { exact: false })).toBeVisible()
   await page.keyboard.press('Escape')

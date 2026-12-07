@@ -290,7 +290,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
             </Button>
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               className={ACTION}
               disabled={busy}
               onClick={() => void answer({ decision: 'deny' })}
