@@ -1,4 +1,5 @@
 import type { ProfileSummary } from '@seti/shared'
+import { CardNote } from '@/components/CardNote'
 import { Switch } from '@/components/ui/switch'
 
 /** One switch per credential: which bundles carry the connection. Off is the normal start. */
@@ -16,7 +17,7 @@ export function CredentialSwitches({
   onToggle: (id: string, on: boolean) => void
 }) {
   if (credentials === null) {
-    return <p className="p-3 text-xs text-muted-foreground">Loading...</p>
+    return <CardNote>Loading...</CardNote>
   }
   return (
     <ul aria-label="Credentials">

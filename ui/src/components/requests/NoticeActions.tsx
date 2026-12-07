@@ -215,7 +215,7 @@ function TextAnswer({ question, agent, gate, onSettled }: TextProps) {
         disabled={busy}
         placeholder="Answer"
         aria-label={`Answer: ${agent}`}
-        className="h-8 min-w-0 flex-1 pointer-coarse:h-11"
+        className="h-8 min-w-0 flex-1"
         onChange={(event) => {
           setText(event.target.value)
         }}

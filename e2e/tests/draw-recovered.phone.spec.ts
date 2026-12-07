@@ -34,5 +34,6 @@ test("on a phone, the mod's page saves a recovered drawing as a file in the pick
       .getByRole('option', { name: new RegExp(path.basename(dir)) })
       .tap()
     await expect.poll(() => fs.existsSync(path.join(dir, 'docs', 'queue.excalidraw'))).toBe(true)
+    await expect(dialog.getByText('Every recovered drawing is saved as a file.')).toBeVisible()
   })
 })

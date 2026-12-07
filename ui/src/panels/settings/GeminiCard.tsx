@@ -2,6 +2,7 @@ import { GEMINI_MODELS, type GeminiSettingsInput, type GeminiStatus } from '@set
 import { Gem, Scale } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { ModelSelect } from '@/components/ModelSelect'
 import { RuntimeIcon } from '@/components/RuntimeIcon'
 import { ToggleButton } from '@/components/ToggleButton'
@@ -118,7 +119,7 @@ export function GeminiCard() {
   if (data === undefined) {
     return (
       <SettingsCard title="Gemini">
-        <p className="px-3 py-3 text-muted-foreground">{error ?? 'Loading...'}</p>
+        <CardNote>{error ?? 'Loading...'}</CardNote>
       </SettingsCard>
     )
   }

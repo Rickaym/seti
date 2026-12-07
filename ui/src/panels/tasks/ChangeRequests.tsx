@@ -184,7 +184,7 @@ function KeyField({
           aria-label={label}
           title={label}
           aria-pressed={shown}
-          className="pointer-coarse:size-11"
+
           onClick={() => {
             setShown((prev) => !prev)
           }}
@@ -251,6 +251,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
   return (
     <section
       ref={seen}
+      data-request-card
       aria-label={`Change request: ${title(edit.shown, scope)}`}
       className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', className)}
     >

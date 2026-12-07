@@ -2,7 +2,11 @@ import { expect, test } from './support/fixtures.js'
 import { modToggle } from './support/mods.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { tapOption } from './support/select.js'
-import { band, mockWeather, NOW, resetWeatherMod } from './support/weather.js'
+import { band, mockWeather, NOW, resetWeatherMod, weatherOn } from './support/weather.js'
+
+test.beforeEach(async ({ request }) => {
+  await weatherOn(request)
+})
 
 test.afterEach(async ({ request }) => {
   await resetWeatherMod(request)

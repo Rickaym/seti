@@ -90,7 +90,7 @@ export function ReminderCard({
       onChange(next)
       const last = next.reminder.runs[0]
       if (last?.outcome === 'error' || last?.outcome === 'timeout') {
-        toast.error(`Run failed: ${last.error ?? 'unknown error'}`, { duration: Infinity, closeButton: true })
+        toast.error(`Run failed: ${last.error ?? 'unknown error'}`)
       } else {
         toast.success(last?.outcome === 'ok' ? 'Delivered' : 'Nothing to deliver')
       }

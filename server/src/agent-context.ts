@@ -12,6 +12,7 @@ import { registerContextProvider } from './session-options.js'
 import { importedContext } from './sessions.js'
 import { contextPackPrompt, userPackPrompt, workspaceContext } from './seti-guide.js'
 import { leanToolsContext, setiToolSets, setiToolsContext } from './seti-tools/server.js'
+import { slackClientContext } from './slack-client-context.js'
 import { taskFolderContext } from './task-location.js'
 
 /**
@@ -29,6 +30,7 @@ export function registerAgentContext(): void {
   registerContextProvider(cpuPrompt, { trim: 5 })
   registerContextProvider(setiToolsContext, { trim: 0, lean: leanToolsContext })
   registerContextProvider(mcpOffContext, { trim: 4 })
+  registerContextProvider(slackClientContext, { trim: 4 })
   registerContextProvider(knowledgeContext, { trim: 1 })
   registerContextProvider(houseRulesContext)
   registerContextProvider(questionsContext)

@@ -42,7 +42,7 @@ export function AwayModeChoice({
               size="xs"
               variant={on ? 'secondary' : 'ghost'}
               disabled={disabled}
-              className="pointer-coarse:min-h-11"
+
               onClick={() => {
                 if (!on) {
                   onChange(mode)

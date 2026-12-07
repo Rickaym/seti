@@ -2,6 +2,7 @@ import type { Share, ShareList } from '@seti/shared'
 import { Link2Off } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPost, apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
@@ -116,9 +117,7 @@ function SharesCard({ list, onChange }: { list: ShareList; onChange: () => void 
       }
     >
       {list.shares.length === 0 ? (
-        <p className="px-3 py-3 text-muted-foreground">
-          No file is shared. Open a file in an agent's Files and use Share to make a link.
-        </p>
+        <CardNote>No file is shared. Open a file in an agent's Files and use Share to make a link.</CardNote>
       ) : (
         list.shares.map((share) => <ShareRow key={share.id} share={share} now={now} onChange={onChange} />)
       )}

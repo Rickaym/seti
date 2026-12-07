@@ -2,7 +2,7 @@ import path from 'node:path'
 import type { Candidate } from './folder-scans.js'
 import { isRepoRoot } from './git-dirs.js'
 import { agentGitWithin } from './git.js'
-import { within } from './owned-dirs.js'
+import { within } from './path-within.js'
 
 const GIT_TIMEOUT_MS = 10_000
 const GIT_BATCH = 100
@@ -29,7 +29,7 @@ async function trackedIn(repo: string, rels: readonly string[]): Promise<Set<str
   for (const chunk of chunks(rels)) {
     const listed = await agentGitWithin(GIT_TIMEOUT_MS, repo, 'ls-files', '-z', '--', ...chunk)
     for (const file of listed.split('\0').filter((name) => name !== '')) {
-      const owner = chunk.find((rel) => file === rel || file.startsWith(`${rel}/`))
+      const owner = chunk.find((rel) => within(file, rel))
       if (owner !== undefined) {
         tracked.add(owner)
       }

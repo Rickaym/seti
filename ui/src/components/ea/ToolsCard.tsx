@@ -2,6 +2,7 @@ import { eaToolsAnswer, type EaTool, type EaToolGate } from '@seti/shared'
 import { ChevronRight, CircleHelp, Hand, Search, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGetValid, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
@@ -133,10 +134,8 @@ export function ToolsCard() {
         spoken or typed yes to that exact request. The rest run when you ask. It has no tools for secret values,
         credentials, connections, share links or sign-in; those stay yours.
       </p>
-      {loaded.status === 'loading' && <p className="px-3 py-2 text-muted-foreground">Loading...</p>}
-      {loaded.status === 'down' && (
-        <p className="px-3 py-2 text-muted-foreground">The EA is not running, so it cannot list its tools.</p>
-      )}
+      {loaded.status === 'loading' && <CardNote>Loading...</CardNote>}
+      {loaded.status === 'down' && <CardNote>The EA is not running, so it cannot list its tools.</CardNote>}
       {loaded.status === 'error' && <p className="px-3 py-2 text-destructive">{loaded.message}</p>}
       {loaded.status === 'ok' && (
         <>

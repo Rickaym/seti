@@ -29,13 +29,12 @@ async function decide(ask: ModAsk, decision: ModAskDecision, modName: string): P
     if (answered.state === 'failed') {
       toast.error(`${modName}: the allowed action failed`, {
         description: answered.outcome ?? undefined,
-        duration: Infinity,
       })
     } else if (answered.state === 'done') {
       toast.success(answered.outcome ?? 'Done')
     }
   } catch (e) {
-    toast.error(`Your answer to ${modName} did not reach Seti`, { description: errorText(e), duration: Infinity })
+    toast.error(`Your answer to ${modName} did not reach Seti`, { description: errorText(e) })
   } finally {
     asks.refresh()
   }

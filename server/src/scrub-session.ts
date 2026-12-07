@@ -38,11 +38,11 @@ const COOKIE_ATTRIBUTE =
   /^(?:path|domain|expires|max-age|samesite|secure|httponly|priority|partitioned|version|comment)$/i
 const TOKEN_CHARS = /^[\w.~+/%=-]+$/
 
-const unquote = (value: string) => value.replace(/^\\{0,3}["'[{]?/, '')
+const dropLeadingQuote = (value: string) => value.replace(/^\\{0,3}["'[{]?/, '')
 const isCodeLike = (value: string) => CODE_LIKE.some((shape) => shape.test(value))
 
 /** Whether a value is a placeholder, a variable or a redaction rather than a literal secret. */
-const isPlaceholder = (value: string) => PLACEHOLDER.test(unquote(value)) || PLACEHOLDER.test(value)
+const isPlaceholder = (value: string) => PLACEHOLDER.test(dropLeadingQuote(value)) || PLACEHOLDER.test(value)
 
 /** A long generated value: base64 or hex-like, with lower and upper case letters and digits. */
 const isTokenShaped = (value: string) =>
