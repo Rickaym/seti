@@ -11,12 +11,13 @@ import {
 import { SETI_HOME, WORKTREE_ROOT } from './config.js'
 import { contentType } from './content-type.js'
 import { HttpError } from './http.js'
+import { withinFolder } from './path-within.js'
 import { credentialFindings } from './scrub.js'
 import { markdownImages } from './share-markdown.js'
 import { rasterType } from './share-preview/image.js'
 import { rendersMarkdown } from './share-preview/render.js'
 import type { ShareAssetRow } from './store/shares.js'
-import { locate, looksLikeText, openChecked, realOr, sha256, within, type FileContext } from './task-files.js'
+import { locate, looksLikeText, openChecked, realOr, sha256, type FileContext } from './task-files.js'
 
 const ASSETS_MAX = 50
 
@@ -24,10 +25,10 @@ const ASSETS_MAX = 50
 function inSetiData(real: string, files: FileContext): boolean {
   const home = realOr(SETI_HOME)
   const worktrees = realOr(WORKTREE_ROOT)
-  if (!within(real, home)) {
+  if (!withinFolder(real, home)) {
     return false
   }
-  return !within(real, files.rules.workspace) && !(within(real, worktrees) && real !== worktrees)
+  return !withinFolder(real, files.rules.workspace) && !(withinFolder(real, worktrees) && real !== worktrees)
 }
 
 interface CheckedFile {

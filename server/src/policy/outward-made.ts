@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { within } from '../path-within.js'
 import type { Outward } from './outward-where.js'
 
 /** What makes a folder the line enters later: a clone of a URL, or a worktree of a repository. */
@@ -113,8 +114,6 @@ export function madeFolder(
   }
   return { folder, made: isClone ? { cloned: first } : { worktreeOf: dir } }
 }
-
-const within = (child: string, parent: string) => child === parent || child.startsWith(parent + path.sep)
 
 /** Where a clone the line made sends what is pushed from it, by the remote or URL the call names. */
 function fromClone(call: Outward, cloned: string): Outward {

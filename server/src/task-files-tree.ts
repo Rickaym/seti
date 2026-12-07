@@ -5,15 +5,16 @@ import { rebuildableKind } from './folder-scans.js'
 import { isRepoRoot } from './git-dirs.js'
 import { gitBadge } from './git-state.js'
 import { agentGitWithin } from './git.js'
+import { withinFolder } from './path-within.js'
 import { cachedSize, measuring } from './size-cache.js'
 import { listDir } from './task-files-list.js'
-import { within, type FileContext, type Located } from './task-files.js'
+import { type FileContext, type Located } from './task-files.js'
 
 const IGNORE_TIMEOUT_MS = 3000
 
 /** Whether git ignores a build output folder, asked of the nearest repository inside the root. */
 async function ignoredByGit(dir: string, root: string): Promise<boolean> {
-  for (let repo = path.dirname(dir); within(repo, root); repo = path.dirname(repo)) {
+  for (let repo = path.dirname(dir); withinFolder(repo, root); repo = path.dirname(repo)) {
     if (isRepoRoot(repo)) {
       return agentGitWithin(IGNORE_TIMEOUT_MS, repo, 'check-ignore', '--quiet', '--', path.relative(repo, dir)).then(
         () => true,
