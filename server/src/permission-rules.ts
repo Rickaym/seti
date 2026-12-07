@@ -238,7 +238,8 @@ async function callOf(request: PermissionRequest, input: AnswerPermissionInput) 
   const original = waitingInput(request.id)
   const unchanged = { call: original, edited: {}, lengths: [], shown: undefined }
   if (isLateRequest(request.id)) {
-    if (Object.keys(input.fields ?? {}).length > 0 || input.text !== undefined || input.subject !== undefined) {
+    const edits = [input.text, input.subject].some((value) => value !== undefined) || input.keep_breaks === true
+    if (Object.keys(input.fields ?? {}).length > 0 || edits) {
       throw new HttpError(409, 'A restart ended this call, so it cannot be edited; allow or deny it as it is')
     }
     return unchanged

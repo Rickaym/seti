@@ -79,7 +79,7 @@ export async function eaAnswerOnWord(
   if (input.decision === 'always' || input.scope === 'global') {
     throw new HttpError(403, "The EA cannot always allow a call; a rule is the user's to add, in Seti")
   }
-  if (input.fields !== undefined) {
+  if (input.fields !== undefined || input.keep_breaks === true) {
     throw new HttpError(403, 'The EA cannot edit a call; the user does that in Seti')
   }
   const request = await permissionRequests.get(requestId)

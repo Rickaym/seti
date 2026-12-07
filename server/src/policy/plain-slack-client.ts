@@ -1,6 +1,14 @@
-import { notifiesEveryone, readableSlack, slackPlace, type MessageEdit, type RequestPlain } from '@seti/shared'
+import {
+  notifiesEveryone,
+  readableSlack,
+  slackPlace,
+  type KeepBreaks,
+  type MessageEdit,
+  type RequestPlain,
+} from '@seti/shared'
 import { oneLineName, shownMessage } from './plain-message.js'
 import { MESSAGE_MAX, readableBroadcasts, SLACK_ID, TS } from './plain-slack.js'
+import { slackMarkdown } from './slack-markdown.js'
 
 /**
  * The tools a stdio server must offer before the user can mark it as their Slack: those of the
@@ -146,21 +154,51 @@ const EDIT: MessageEdit = {
   simplifies: false,
 }
 
-/** A message the client sends: the quoted text, its facts, and whether a notification may send it. */
+const PLAIN_TEXT = 'Plain text'
+
+/** The content type for the muted line, with how many line breaks Markdown joins. */
+function kindOf(markdown: boolean, joined: number): string {
+  if (!markdown) {
+    return PLAIN_TEXT
+  }
+  if (joined === 0) {
+    return 'Markdown'
+  }
+  return `Markdown: Slack joins ${String(joined)} line break${joined === 1 ? '' : 's'}`
+}
+
+/** The send as plain text, which keeps every line break, where Markdown would join some. */
+function keptBreaks(shown: string, joined: number, notes: readonly string[]): KeepBreaks | undefined {
+  const note = [...notes, PLAIN_TEXT].join('. ')
+  return joined === 0 ? undefined : { args: { content_type: 'text/plain' }, message: shown, note }
+}
+
+/**
+ * A message the client sends: the quoted text as Slack will show it for its content type, its
+ * facts, whether a notification may send it, and how to keep line breaks Markdown would join.
+ */
 function sendOf(input: Record<string, unknown>, place: Place, look: SlackClientLookup) {
   const raw = typeof input.text === 'string' ? input.text : ''
-  const message = shownMessage(readableBroadcasts(readableSlack(raw, look.names, false)))
+  const readable = (text: string) => shownMessage(readableBroadcasts(readableSlack(text, look.names, false)))
+  const message = readable(raw)
   const broadcast = notifiesEveryone(raw)
   const markdown = input.content_type !== 'text/plain'
+  const posted = markdown ? slackMarkdown(raw) : { text: raw, joined: 0 }
   const notes = [
     place.unknown ?? '',
     broadcast ? `Notifies everyone in ${place.shown}` : '',
     look.staleSince === null ? '' : `Name last seen ${look.staleSince}`,
     message.hid ? 'Hidden characters removed here' : '',
-    markdown ? 'Markdown' : '',
   ].filter((note) => note !== '')
   const careful = place.unknown !== null || broadcast || look.staleSince !== null || message.hid
-  return { notes, warn: broadcast || message.hid, quick: !careful, message: message.text }
+  return {
+    notes,
+    kind: kindOf(markdown, posted.joined),
+    warn: broadcast || message.hid,
+    quick: !careful,
+    message: readable(posted.text).text,
+    breaks: keptBreaks(message.text, posted.joined, notes),
+  }
 }
 
 /**
@@ -190,9 +228,9 @@ export function plainSlackClient(
     const quick = place.unknown === null && look.staleSince === null
     return { ...bare, note, warn: false, quick, message: null, sends: false, edit: null }
   }
-  const sent = sendOf(input, place, look)
-  const note = sent.notes.length === 0 ? null : sent.notes.join('. ')
-  return { ...bare, note, warn: sent.warn, quick: sent.quick, message: sent.message, sends: true, edit: EDIT }
+  const { notes, kind, breaks, ...sent } = sendOf(input, place, look)
+  const note = [...notes, kind].join('. ')
+  return { ...bare, ...sent, note, sends: true, edit: EDIT, ...(breaks === undefined ? {} : { breaks }) }
 }
 
 /** One line of a client send for a summary: where it goes as written, then its text. */

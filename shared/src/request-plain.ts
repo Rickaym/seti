@@ -37,6 +37,19 @@ export interface MessageEdit {
   simplifies: boolean
 }
 
+/**
+ * How a send keeps the line breaks its destination would otherwise join, which the user may pick
+ * before it goes: the arguments that do it and what the request shows then.
+ */
+export interface KeepBreaks {
+  /** The arguments that keep every line break, such as `content_type: text/plain`. */
+  args: Record<string, string>
+  /** The message as its readers will see it with those arguments. */
+  message: string
+  /** The muted line then, such as "Plain text". */
+  note: string
+}
+
 /** An email a request sends, saves or forwards, as its header reads; every address in full. */
 export interface PlainEmail {
   to: string[]
@@ -69,6 +82,8 @@ export interface RequestPlain {
   sends: boolean
   /** The message argument the user may edit in place; null when the call has none. */
   edit: MessageEdit | null
+  /** How the send keeps the line breaks its destination joins; absent when it joins none. */
+  breaks?: KeepBreaks
   /** The email's header for a mail call; null for any other call. */
   email: PlainEmail | null
   /** How many steps of the line the actions leave out; 0 when they account for all of it. */
@@ -87,6 +102,12 @@ const messageEditSchema = z.object({
   html: orDefault('html', z.string().nullable(), null),
   simplifies: orDefault('simplifies', z.boolean(), false),
 }) satisfies ResponseSchema<MessageEdit>
+
+const keepBreaksSchema = z.object({
+  args: z.record(z.string(), z.string()),
+  message: z.string(),
+  note: z.string(),
+}) satisfies ResponseSchema<KeepBreaks>
 
 const plainEmailSchema = z.object({
   to: orDefault('to', z.array(z.string()), []),
@@ -118,6 +139,7 @@ export const requestPlainSchema = z.object({
   message: orDefault('message', z.string().nullable(), null),
   sends: orDefault('sends', z.boolean(), false),
   edit: orDefault('edit', messageEditSchema.nullable(), null),
+  breaks: keepBreaksSchema.exactOptional(),
   email: orDefault('email', plainEmailSchema.nullable(), null),
   others: orDefault('others', z.number().int().nonnegative(), 0),
   steps: orDefault('steps', z.array(plainStepSchema).nullable(), null),
