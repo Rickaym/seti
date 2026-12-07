@@ -3,7 +3,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { GEMINI_CONFIG_MOUNT, geminiLocks, prepareGemini } from './sandbox-gemini.js'
-import { sandboxMounts, type Mount, type SandboxLayout } from './sandbox-mounts.js'
+import { hostView, sandboxMounts, type Mount, type SandboxLayout } from './sandbox-mounts.js'
+
+const mountsOf = (layout: SandboxLayout) => sandboxMounts(layout, hostView(layout))
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seti-gemini-mounts-')))
 const make = (...parts: string[]) => {
@@ -43,7 +45,7 @@ const blank = path.join(taskDir, 'empty-file')
 
 describe("a Gemini CLI agent's mounts", () => {
   it("leave out Claude Code's configuration and cover Gemini CLI's settings, trust and hooks", () => {
-    const mounts = sandboxMounts(layout())
+    const mounts = mountsOf(layout())
     expect(mounts.filter((mount) => 'dest' in mount && mount.dest.startsWith(claudeHome))).toEqual([])
     for (const name of ['settings.json', 'trustedFolders.json', 'trusted_hooks.json']) {
       const dest = path.join(home, '.gemini', name)
@@ -52,7 +54,7 @@ describe("a Gemini CLI agent's mounts", () => {
   })
 
   it('cover the variables, system prompt, policies, extensions, skills, agents and startup files', () => {
-    const mounts = sandboxMounts(layout())
+    const mounts = mountsOf(layout())
     const files = [
       ...['.env', 'system.md', 'GEMINI.md'].map((name) => path.join(home, '.gemini', name)),
       ...['.env', '.bashrc', '.profile', '.zshenv'].map((name) => path.join(home, name)),
@@ -72,7 +74,7 @@ describe("a Gemini CLI agent's mounts", () => {
   })
 
   it("cover each working folder's own .gemini folder after the folder itself is mounted", () => {
-    const mounts = sandboxMounts(layout())
+    const mounts = mountsOf(layout())
     for (const dir of [repo, extra]) {
       const dest = path.join(dir, '.gemini')
       expect(find(mounts, dest)).toEqual([{ kind: 'ro-bind', src: empty, dest }])

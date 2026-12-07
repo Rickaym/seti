@@ -28,6 +28,7 @@ their own. Seti uses the reference values in the protocol's Appendix A.
 | `seti-ea.service`     | The EA in `ea/`, a pipecat process with its own token                      | 14            |
 | Poller workers        | Worker threads in the server (`SETI_POLLER_WORKERS`, 2 by default)         | CHN-12        |
 | Filter workers        | Two worker threads in the server, a fresh QuickJS engine per delivery      | CHN-32        |
+| Mount workers         | Two worker threads in the server that read the host for a sandbox's mounts | 7.2           |
 | Reminder runs         | A fresh `node --permission` child per run, inside `bwrap --unshare-all`    | CHN-20        |
 | Mod logic runner      | Long-lived children (`SETI_MOD_WORKERS`), a fresh QuickJS engine per event | MOD-12        |
 | Converters            | poppler, LibreOffice, ffmpeg, ffprobe and resvg for share pages, sandboxed | PUB-7         |
@@ -205,6 +206,9 @@ builds the mount list of SBX-2: a private home under `~/.seti/sandbox`, the agen
 Code configuration and approved shared tool folders read-only. The directory the server runs from
 is never mounted, except the shared tool server's own file, read-only. Ubuntu 23.10 and later need
 the AppArmor profile for `bwrap` that the installer adds ([Setup](setup.md#sandbox)).
+Reading the host for that list (home folders, every repository's worktrees, the covers it makes)
+runs once per sandbox in a worker thread (`sandbox-view.ts`); the server then assembles the mounts
+from that view without touching the disk.
 
 - **Network.** The namespace has only loopback. `socat` bridges `127.0.0.1:3128` to the agent's
   egress proxy in the server, over a unix socket. The proxy terminates TLS for Anthropic, GitHub,

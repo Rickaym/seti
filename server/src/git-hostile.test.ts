@@ -22,7 +22,7 @@ import {
 } from './git.js'
 import { removeWorktree } from './owned-dirs.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
-import { sandboxMounts } from './sandbox-mounts.js'
+import { hostView, sandboxMounts, type SandboxLayout } from './sandbox-mounts.js'
 import { seedCaches } from './warm-caches.js'
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seti-hostile-git-')))
@@ -318,7 +318,7 @@ function inSandbox(cwd: string, script: string): string {
     fs.mkdirSync(path.join(taskDir, dir), { recursive: true })
   }
   const caDir = fs.mkdtempSync(path.join(root, 'ca-'))
-  const mounts = sandboxMounts({
+  const layout: SandboxLayout = {
     home: path.join(root, 'home'),
     setiHome: SETI_HOME,
     worktreeRoot: WORKTREE_ROOT,
@@ -334,8 +334,8 @@ function inSandbox(cwd: string, script: string): string {
     hidden: [],
     pathEnv: '/usr/bin:/bin',
     sessionId: null,
-  })
-  const args = [...bwrapArgs(mounts, cwd), 'sh', '-c', script]
+  }
+  const args = [...bwrapArgs(sandboxMounts(layout, hostView(layout)), cwd), 'sh', '-c', script]
   const bwrap = binaryPath('bwrap')
   if (bwrap === null) {
     throw new Error('bwrap is not installed')

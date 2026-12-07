@@ -7,7 +7,7 @@ import { createPack } from '../context-changes.js'
 import { messages, tasks } from '../db.js'
 import { inputPreface } from '../input-preface.js'
 import { endSession, runTurn } from '../runner.js'
-import { sandboxMounts, type SandboxLayout } from '../sandbox-mounts.js'
+import { hostView, sandboxMounts, type SandboxLayout } from '../sandbox-mounts.js'
 import { sessionOptions } from '../session-spec.js'
 import { auditEvents } from '../store/audit.js'
 import { revisions } from '../store/revisions.js'
@@ -288,7 +288,7 @@ describe('sessions', () => {
     }
     fs.mkdirSync(path.join(layout.taskDir, 'home'), { recursive: true })
     fs.mkdirSync(layout.home, { recursive: true })
-    expect(sandboxMounts(layout)).toContainEqual({ kind: 'bind', src: dir, dest: dir })
+    expect(sandboxMounts(layout, hostView(layout))).toContainEqual({ kind: 'bind', src: dir, dest: dir })
   })
 })
 

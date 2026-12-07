@@ -7,6 +7,7 @@ import { bwrapArgs } from './sandbox-bwrap.js'
 import { sandboxClaudeJson, sandboxServers } from './sandbox-claude-json.js'
 import { codexLocks } from './sandbox-codex.js'
 import {
+  hostView,
   mountProblem,
   projectSlug,
   SANDBOX_CA,
@@ -16,6 +17,8 @@ import {
   type SandboxLayout,
   WORK_DIR,
 } from './sandbox-mounts.js'
+
+const mountsOf = (layout: SandboxLayout) => sandboxMounts(layout, hostView(layout))
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seti-mounts-')))
 const home = path.join(root, 'home')
@@ -102,7 +105,7 @@ const dests = (mounts: readonly Mount[], kind?: Mount['kind']) =>
 const find = (mounts: readonly Mount[], dest: string) => mounts.filter((mount) => mount.dest === dest)
 
 describe('sandboxMounts', () => {
-  const mounts = sandboxMounts(layout())
+  const mounts = mountsOf(layout())
 
   it('mounts the system read-only and gives the task its own home and /tmp', () => {
     expect(mounts.slice(0, 2)).toEqual([
@@ -117,7 +120,7 @@ describe('sandboxMounts', () => {
   it('binds the task workspace at its host path, so attachment paths hold inside the sandbox', () => {
     const workspace = make(setiHome, 'workspace', 'task-1')
     const uploads = path.join(workspace, 'uploads', 'report.pdf')
-    const mounted = find(sandboxMounts(layout({ workspace })), workspace)
+    const mounted = find(mountsOf(layout({ workspace })), workspace)
     expect(mounted).toEqual([{ kind: 'bind', src: workspace, dest: workspace }])
     expect(uploads.startsWith(`${mounted[0]?.dest ?? ''}/`)).toBe(true)
   })
@@ -166,13 +169,11 @@ describe('sandboxMounts', () => {
 
   it('keeps the checkpoints of a resumed session from before the sandbox', () => {
     const history = make(claudeHome, 'file-history', 'session-1')
-    const resumed = sandboxMounts(layout({ sessionId: 'session-1' }))
+    const resumed = mountsOf(layout({ sessionId: 'session-1' }))
     expect(find(resumed, path.join(home, '.claude', 'file-history', 'session-1'))).toEqual([
       { kind: 'bind', src: history, dest: path.join(home, '.claude', 'file-history', 'session-1') },
     ])
-    expect(dests(sandboxMounts(layout({ sessionId: 'session-2' }))).some((dest) => dest.includes('session-2'))).toBe(
-      false,
-    )
+    expect(dests(mountsOf(layout({ sessionId: 'session-2' }))).some((dest) => dest.includes('session-2'))).toBe(false)
   })
 
   it('covers git config and hooks read-only, since they run code on the host', () => {
@@ -186,7 +187,7 @@ describe('sandboxMounts', () => {
   })
 
   it("binds a worktree's shared .git writable and guards its pointer file", () => {
-    const wt = sandboxMounts(layout({ cwd: worktree }))
+    const wt = mountsOf(layout({ cwd: worktree }))
     expect(find(wt, commonGit)).toEqual([{ kind: 'bind', src: commonGit, dest: commonGit }])
     expect(dests(wt, 'ro-bind')).toEqual(
       expect.arrayContaining([
@@ -216,7 +217,7 @@ describe('sandboxMounts', () => {
     touch(path.join(stale, 'commondir'), '../..\n')
     touch(path.join(stale, 'gitdir'), `${path.join(root, 'elsewhere', 'their-worktree', '.git')}\n`)
     for (const forged of [direct, viaAdmin, unrecorded]) {
-      const reached = sandboxMounts(layout({ cwd: forged })).filter((mount) => mount.dest.startsWith(foreign))
+      const reached = mountsOf(layout({ cwd: forged })).filter((mount) => mount.dest.startsWith(foreign))
       expect(reached, forged).toEqual([])
       expect(canonicalRoot(forged), forged).not.toBe(foreign)
     }
@@ -239,7 +240,7 @@ describe('sandboxMounts', () => {
   })
 
   it("masks Seti's and Claude Code's homes when a task directory holds them", () => {
-    const outer = sandboxMounts(layout({ home: path.join(root, 'elsewhere'), cwd: home }))
+    const outer = mountsOf(layout({ home: path.join(root, 'elsewhere'), cwd: home }))
     expect(find(outer, setiHome)).toEqual([{ kind: 'tmpfs', dest: setiHome }])
     expect(find(outer, claudeHome)).toEqual([{ kind: 'tmpfs', dest: claudeHome }])
     expect(find(outer, path.join(home, '.ssh'))).toEqual([{ kind: 'tmpfs', dest: path.join(home, '.ssh') }])
@@ -255,7 +256,7 @@ describe('sandboxMounts', () => {
 
   it("shows browsers the sandbox's copy of the CA's NSS database in its home, after the home itself", () => {
     const browserDb = path.join(taskDir, 'nssdb')
-    const withDb = sandboxMounts(layout({ browserDb }))
+    const withDb = mountsOf(layout({ browserDb }))
     const nssdb = path.join(home, '.pki', 'nssdb')
     expect(find(withDb, nssdb)).toEqual([{ kind: 'bind', src: browserDb, dest: nssdb }])
     expect(withDb.findIndex((mount) => mount.dest === nssdb)).toBeGreaterThan(
@@ -276,7 +277,7 @@ describe('sandboxMounts', () => {
 })
 
 describe('the home directory of an older agent with home access', () => {
-  const mounts = sandboxMounts(layout())
+  const mounts = mountsOf(layout())
   const code = path.join(home, 'code')
 
   it("binds the top-level code folders writable and the shared work folder, never the host's home", () => {
@@ -295,7 +296,7 @@ describe('the home directory of an older agent with home access', () => {
     const secretTool = path.join(home, '.ssh', 'tool')
     make(home, '.ssh')
     touch(secretTool)
-    const pinned = sandboxMounts(layout({ readOnly: [binary, secretTool], excluded: [liveCheckout] }))
+    const pinned = mountsOf(layout({ readOnly: [binary, secretTool], excluded: [liveCheckout] }))
     expect(find(pinned, binary)).toEqual([{ kind: 'ro-bind', src: binary, dest: binary }])
     expect(find(pinned, secretTool)).toEqual([])
     expect(find(pinned, liveCheckout).filter((mount) => mount.kind !== 'tmpfs')).toEqual([])
@@ -303,7 +304,7 @@ describe('the home directory of an older agent with home access', () => {
 
   it("mounts a shared tool's plugin folder read-only though it lies in Seti's own data", () => {
     const tool = make(setiHome, 'shared-tools', 'invoices-0123456789ab')
-    const pinned = sandboxMounts(layout({ readOnly: [tool] }))
+    const pinned = mountsOf(layout({ readOnly: [tool] }))
     expect(find(pinned, tool)).toEqual([{ kind: 'ro-bind', src: tool, dest: tool }])
     expect(dests(pinned, 'bind')).not.toContain(path.join(setiHome, 'shared-tools'))
     expect(dests(pinned)).not.toContain(setiHome)
@@ -334,7 +335,7 @@ describe('the home directory of an older agent with home access', () => {
     expect(readOnly).toContain(otherAdmin)
     expect(readOnly).toContain(worktreeGit)
     expect(readOnly).not.toContain(branchAdmin)
-    const own = dests(sandboxMounts(layout({ cwd: worktree })), 'ro-bind')
+    const own = dests(mountsOf(layout({ cwd: worktree })), 'ro-bind')
     expect(own).not.toContain(worktreeGit)
     expect(own).toContain(otherAdmin)
   })
@@ -357,20 +358,20 @@ describe('the home directory of an older agent with home access', () => {
     const outside = record('outside', path.join(root, 'elsewhere'))
     touch(path.join(taskDir, 'home', '.seti', 'worktrees', 'task-2', '.git'), `gitdir: ${otherAdmin}\n`)
 
-    const readOnly = dests(sandboxMounts(layout()), 'ro-bind')
+    const readOnly = dests(mountsOf(layout()), 'ro-bind')
     expect(readOnly).not.toContain(own)
     expect(readOnly).not.toContain(nested)
     expect(readOnly).not.toContain(branchAdmin)
     expect(readOnly).toEqual(expect.arrayContaining([others, missing, emptied, outside, otherAdmin]))
 
     const second = make(setiHome, 'sandbox', 'task-2')
-    const fromOther = dests(sandboxMounts(layout({ taskDir: second })), 'ro-bind')
+    const fromOther = dests(mountsOf(layout({ taskDir: second })), 'ro-bind')
     expect(fromOther).not.toContain(others)
     expect(fromOther).toEqual(expect.arrayContaining([own, nested, missing]))
   })
 
   it("binds the main checkout's memory read-only for a worktree task, not its other sessions", () => {
-    const wt = sandboxMounts(layout({ cwd: worktree }))
+    const wt = mountsOf(layout({ cwd: worktree }))
     const memory = path.join('projects', projectSlug(mainRepo), 'memory')
     const inside = path.join(home, '.claude')
     expect(find(wt, path.join(inside, memory))).toEqual([
@@ -389,7 +390,7 @@ describe('a private sandbox, as every new agent gets', () => {
   const clone = make(own, 'app')
   make(clone, '.git', 'hooks')
   touch(path.join(clone, '.git', 'config'))
-  const mounts = sandboxMounts(layout({ cwd: own, homeAccess: false }))
+  const mounts = mountsOf(layout({ cwd: own, homeAccess: false }))
   const sources = mounts.flatMap((mount) => ('src' in mount ? [mount.src] : []))
   const outsideDotFolders = (dir: string) => !path.relative(home, dir).startsWith('.')
 
@@ -405,7 +406,7 @@ describe('a private sandbox, as every new agent gets', () => {
 
   it('leaves the home folders out when home access is left unsaid', () => {
     const unsaid = Object.fromEntries(Object.entries(layout({ cwd: own })).filter(([key]) => key !== 'homeAccess'))
-    expect(sandboxMounts(unsaid as unknown as SandboxLayout)).toEqual(mounts)
+    expect(mountsOf(unsaid as unknown as SandboxLayout)).toEqual(mounts)
   })
 
   it('keeps the toolchains read-only and the package caches writable', () => {
@@ -421,18 +422,18 @@ describe('a private sandbox, as every new agent gets', () => {
   })
 
   it('works in a clone inside its folder with the folder still bound, and leaves the clone git config its own', () => {
-    const moved = sandboxMounts(layout({ cwd: clone, dirs: [own], homeAccess: false, ownRoot: work }))
+    const moved = mountsOf(layout({ cwd: clone, dirs: [own], homeAccess: false, ownRoot: work }))
     expect(dests(moved, 'bind')).toEqual(expect.arrayContaining([own, clone]))
     expect(dests(moved, 'ro-bind').filter((dest) => dest.startsWith(own))).toEqual([])
     expect(dests(moved)).not.toContain(neighbour)
   })
 
   it('still covers the git config and hooks of a checkout of the user that an older agent runs in', () => {
-    const inCheckout = sandboxMounts(layout({ homeAccess: false, ownRoot: work }))
+    const inCheckout = mountsOf(layout({ homeAccess: false, ownRoot: work }))
     expect(dests(inCheckout, 'ro-bind')).toEqual(
       expect.arrayContaining([path.join(repo, '.git', 'config'), path.join(repo, '.git', 'hooks')]),
     )
-    const inWorktree = sandboxMounts(layout({ cwd: worktree, homeAccess: false, ownRoot: work }))
+    const inWorktree = mountsOf(layout({ cwd: worktree, homeAccess: false, ownRoot: work }))
     expect(dests(inWorktree, 'bind')).toContain(commonGit)
     expect(dests(inWorktree, 'ro-bind')).toEqual(
       expect.arrayContaining([
@@ -448,19 +449,19 @@ describe('a private sandbox, as every new agent gets', () => {
     const admin = make(own, 'forged-admin')
     touch(path.join(forged, '.git'), `gitdir: ${admin}\n`)
     touch(path.join(admin, 'commondir'), `${commonGit}\n`)
-    const forgedMounts = sandboxMounts(layout({ cwd: forged, dirs: [own], homeAccess: false, ownRoot: work }))
+    const forgedMounts = mountsOf(layout({ cwd: forged, dirs: [own], homeAccess: false, ownRoot: work }))
     const reached = forgedMounts.filter(
       (mount) => mount.dest.startsWith(mainRepo) || ('src' in mount && mount.src.startsWith(mainRepo)),
     )
     expect(reached).toEqual([])
     expect(dests(forgedMounts).some((dest) => dest.includes(projectSlug(mainRepo)))).toBe(false)
-    const older = sandboxMounts(layout({ cwd: forged, dirs: [own] }))
+    const older = mountsOf(layout({ cwd: forged, dirs: [own] }))
     expect(dests(older, 'bind')).toContain(commonGit)
   })
 
   it('takes the home folders away from an older agent once its home access is switched off', () => {
-    const before = sandboxMounts(layout({ cwd: worktree }))
-    const after = sandboxMounts(layout({ cwd: worktree, homeAccess: false }))
+    const before = mountsOf(layout({ cwd: worktree }))
+    const after = mountsOf(layout({ cwd: worktree, homeAccess: false }))
     const lost = dests(before).filter((dest) => !dests(after).includes(dest))
     expect(lost).toEqual(expect.arrayContaining([path.join(home, 'code'), branchCheckout, work]))
     expect(dests(after, 'bind')).toEqual(expect.arrayContaining([worktree, commonGit]))
@@ -652,7 +653,7 @@ describe('sandboxClaudeJson', () => {
 
 describe("a Codex agent's mounts", () => {
   it("leave out Claude Code's configuration and lock Codex's settings, variables and command rules", () => {
-    const mounts = sandboxMounts(layout({ codex: true }))
+    const mounts = mountsOf(layout({ codex: true }))
     expect(dests(mounts).filter((dest) => dest.startsWith(path.join(home, '.claude')))).toEqual([])
     const codex = path.join(home, '.codex')
     const blank = path.join(taskDir, 'empty-file')
@@ -667,7 +668,7 @@ describe("a Codex agent's mounts", () => {
   })
 
   it("cover Codex's sign-in, environments, instructions, roles, skills and the shell's startup files", () => {
-    const mounts = sandboxMounts(layout({ codex: true }))
+    const mounts = mountsOf(layout({ codex: true }))
     const codex = path.join(home, '.codex')
     const masked = ['auth.json', 'environments.toml', 'AGENTS.md', 'AGENTS.override.md'].map((name) =>
       path.join(codex, name),
@@ -681,7 +682,7 @@ describe("a Codex agent's mounts", () => {
   })
 
   it("show the user's skills read-only in a read-only skills home, and give Codex's own a fresh folder", () => {
-    const mounts = sandboxMounts(layout({ codex: true }))
+    const mounts = mountsOf(layout({ codex: true }))
     const skillsHome = path.join(home, '.agents')
     expect(find(mounts, skillsHome)).toEqual([
       { kind: 'ro-bind', src: path.join(taskDir, 'agents-home'), dest: skillsHome },

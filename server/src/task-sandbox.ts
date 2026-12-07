@@ -35,6 +35,7 @@ import {
 import { sandboxBrowserDb } from './sandbox-nssdb.js'
 import { sandboxDirs, type SandboxDirs } from './sandbox-own-dirs.js'
 import { prepareSandboxSsh } from './sandbox-ssh-files.js'
+import { sandboxView } from './sandbox-view.js'
 import { homeExcluded, type SandboxContext, sandboxHiddenPaths } from './sandbox.js'
 import { SSH_AGENT_SOCKET, stopSshAgent } from './ssh-agent.js'
 import {
@@ -432,9 +433,9 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const ready = { ...layout, caDir, systemBundle, browserDb, ssh: reach.ssh }
   writeSandboxEnv(path.join(dir, 'run'), reach.options.connections ?? {})
   const env = sandboxEnv(process.env, ctx.home, reach.options)
+  const view = await sandboxView(ready)
   const command = (program: string, args: readonly string[], options: SandboxCommandOptions = {}) => {
-    const extra = path.isAbsolute(program) ? [program] : []
-    const mounts = sandboxMounts({ ...ready, readOnly: [...ready.readOnly, ...extra] })
+    const mounts = sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : [])
     const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat), 'seti', program]
     const argv = [...bwrapArgs(mounts, layout.cwd, options.interactive === true), ...init, ...args]
     const scope = options.scope ?? null
@@ -452,7 +453,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   return {
     env,
     command,
-    dirs: sandboxDirs(sandboxMounts(ready), layout),
+    dirs: sandboxDirs(sandboxMounts(ready, view), layout),
     spawn: (program, args, options = {}) => {
       const run = command(program, args, options)
       return launch(options.scope ?? null, run.program, run.args, (file, fileArgs) =>
