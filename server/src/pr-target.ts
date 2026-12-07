@@ -1,15 +1,13 @@
 import type { ToolCall } from '@seti/shared'
 import { shellCommand } from './outward.js'
+import { shellCommands as lineCommands } from './policy/shell-split.js'
+import { commandWords, shellCommands } from './shell-words.js'
 
 /** A PR a tool call names: its number, and its owner/repo when the call says it. */
 export interface PrTarget {
   repo: string | null
   number: number
 }
-
-const QUOTED = /"(?:\\.|[^"\\])*"|'[^']*'/g
-const WORD = /[|;&]+|\n|[^\s|;&]+/g
-const SEPARATOR = /^(?:[|;&]+|\n)$/
 
 /** Flags of `gh pr comment`, `review`, `merge` and `close` that take the next word as their value. */
 const VALUE_FLAGS = new Set([
@@ -75,27 +73,14 @@ function ghTarget(args: readonly string[]): PrTarget | null {
   return acts ? ghPrTarget(args.slice(2)) : null
 }
 
-/** Shell words with their quotes taken off; a quoted word keeps no spaces or separators inside. */
-const shellWords = (command: string): string[] =>
-  command.replace(QUOTED, (quoted) => quoted.slice(1, -1).replace(/[\s|;&]/g, '_')).match(WORD) ?? []
-
 /** The PRs the gh commands in a shell command act on, where they name one. */
 function bashTargets(command: string): PrTarget[] {
-  const words = shellWords(command)
-  const targets: PrTarget[] = []
-  for (const [index, word] of words.entries()) {
-    if (word !== 'gh') {
-      continue
-    }
-    const rest = words.slice(index + 1)
-    const end = rest.findIndex((next) => SEPARATOR.test(next))
-    const args = end === -1 ? rest : rest.slice(0, end)
-    const target = ghTarget(args)
-    if (target !== null) {
-      targets.push(target)
-    }
-  }
-  return targets
+  const commands = lineCommands(command).flatMap((text) => shellCommands(text))
+  return commands.flatMap((one) => {
+    const [program, ...args] = commandWords(one.words).words
+    const target = program === 'gh' ? ghTarget(args) : null
+    return target === null ? [] : [target]
+  })
 }
 
 function mcpTarget(input: unknown): PrTarget | null {

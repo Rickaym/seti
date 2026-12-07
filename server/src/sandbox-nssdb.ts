@@ -24,6 +24,7 @@ async function certutil(program: string, args: readonly string[], input = ''): P
         reject(new Error(`certutil ${args[0] ?? ''} failed: ${error.message}`))
       }
     })
+    child.stdin?.on('error', () => undefined)
     child.stdin?.end(input)
   })
 }
