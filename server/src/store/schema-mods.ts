@@ -84,6 +84,17 @@ export const BLOBS_ONE_STYLE = `
 DELETE FROM mod_settings WHERE mod_id = 'blobs' AND key = 'style';
 `
 
+/**
+ * The weather lookups start off on a new install; an install already in use keeps them on unless
+ * the user stored a choice, so it looks the same after the upgrade.
+ */
+export const WEATHER_LOOKUPS_OFF = `
+INSERT INTO mod_settings (mod_id, key, value, updated_at)
+SELECT 'weather', 'weather', 'true'::jsonb, to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+WHERE EXISTS (SELECT 1 FROM user_settings) OR EXISTS (SELECT 1 FROM task)
+ON CONFLICT (mod_id, key) DO NOTHING;
+`
+
 /** Larger documents a bundled mod keeps, such as drawings, apart from its small values. */
 export const MOD_DOCUMENTS = `
 CREATE TABLE mod_document (

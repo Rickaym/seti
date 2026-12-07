@@ -1,6 +1,6 @@
 import type { PermissionRequest } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { editableMessage, messageState, sendsOnKey } from '@/lib/message-edit'
+import { editableMessage, keptPlain, messageState, sendsOnKey } from '@/lib/message-edit'
 
 const EDIT = { field: 'message', max: 20, broadcasts: true, subject: null, html: null, simplifies: false }
 
@@ -26,7 +26,12 @@ const request = (patch: Partial<PermissionRequest> = {}): PermissionRequest =>
 
 describe('a message edited in place', () => {
   it('starts from the text the call sends, not the words the quote shows', () => {
-    expect(editableMessage(request())).toEqual({ edit: EDIT, original: 'Hi <@U0123456789>', subject: null })
+    expect(editableMessage(request())).toEqual({
+      edit: EDIT,
+      original: 'Hi <@U0123456789>',
+      subject: null,
+      breaks: null,
+    })
   })
 
   it('is offered only where the server lets the call be edited and words its message', () => {
@@ -66,6 +71,16 @@ describe('a message edited in place', () => {
       simplified: 'Formatting will be simplified to paragraphs',
     })
     expect(messageState(email, 'Hi', '')).toMatchObject({ edited: true, problem: null })
+  })
+
+  it('shows the message and note of the kept line breaks only once the user picks them', () => {
+    const breaks = { args: { content_type: 'text/plain' }, message: 'one\ntwo', note: 'Plain text', hint: 'Plain' }
+    const plain = { ...request().plain, message: 'onetwo', note: 'Markdown: Slack joins 1 line break', breaks }
+    const req = request({ plain: plain as PermissionRequest['plain'] })
+    expect(editableMessage(req)?.breaks).toEqual(breaks)
+    const p = req.plain
+    expect(p === null ? null : keptPlain(p, false)).toMatchObject({ message: 'onetwo' })
+    expect(p === null ? null : keptPlain(p, true)).toMatchObject({ message: 'one\ntwo', note: 'Plain text' })
   })
 
   it('sends on Ctrl or Cmd with Enter only', () => {

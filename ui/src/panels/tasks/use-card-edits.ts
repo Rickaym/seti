@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useMessageEdit, type MessageDraft } from '@/hooks/useMessageEdit'
 import { useCallFields } from '@/panels/tasks/use-call-fields'
 
-/** The in-place edits the full form starts from: the message, its HTML written again, the subject. */
+/** The in-place edits the full form starts from: the message, its HTML, the subject, kept breaks. */
 function carryOver(draft: MessageDraft, set: (field: string, value: string) => void): void {
   const { edit, subject } = draft.message
   if (draft.state.body) {
@@ -14,6 +14,11 @@ function carryOver(draft: MessageDraft, set: (field: string, value: string) => v
   }
   if (edit.subject !== null && draft.subject !== null && draft.subject !== subject) {
     set(edit.subject, draft.subject)
+  }
+  if (draft.keep) {
+    for (const [key, value] of Object.entries(draft.message.breaks?.args ?? {})) {
+      set(key, value)
+    }
   }
 }
 

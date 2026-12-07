@@ -15,7 +15,7 @@ export function UnreadRequestCard({ taskId, label }: { taskId: string; label: st
       </p>
       <Button
         size="sm"
-        className="pointer-coarse:h-11"
+
         onClick={() => {
           openRequestsIn(taskId)
         }}

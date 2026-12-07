@@ -1323,8 +1323,19 @@ interrupted only for that.
   name up among the names it learned (CHN-33), and exactly one id shows in the line's tooltip;
   none or several add "Seti does not know this channel" (or person) and the request gets only
   Open. A send reads "Send to #team-core", "Message @dana" or "Reply in a thread in #team-core",
-  quotes `text` as the message, Markdown as its source with the fact "Markdown" (the server's
-  default), and takes notes, `quick` and broadcasts as PERM-20 and edits as GRD-13. A reaction
+  quotes `text` as Slack will show it, with its content type as the last fact: "Plain text"
+  quotes it as written; `text/markdown` (the server's default) quotes it as the server posts it,
+  which drops each line break inside a paragraph so the lines run together with nothing between,
+  while blank lines, list items, quotes, headings and code keep their lines, and the fact reads
+  "Markdown: Slack joins 3 line breaks" (or "Markdown" when it joins none). A send whose
+  Markdown joins a line break carries `breaks`: the arguments that keep them (`content_type:
+text/plain`), the message quoted as written and the note then; the card offers it as the Line
+  breaks toggle, and an answer with `keep_breaks` sends those arguments and nothing else
+  changes, the text byte for byte included. Seti never rewrites the text to keep its breaks.
+  `keep_breaks` is an edit (GRD-13): the EA is refused it, and an agent with the server reads one
+  line saying that Markdown joins single line breaks and naming `text/plain` or blank lines
+  between paragraphs. The send takes notes, `quick` and broadcasts as PERM-20 and edits as
+  GRD-13. A reaction
   reads "React :eyes: to a message in #team-core" or "Remove your :eyes: reaction from a message
   in #team-core", answers Yes or No and has nothing to edit. A rule for these tools is tagged
   `sends` (PERM-24).
@@ -1481,7 +1492,8 @@ interrupted only for that.
   Ctrl or Cmd+Enter sending. The answer carries only the new text; the server puts it in the one
   argument that holds the message (a Slack `message` or upload `initial_comment`, the `text` of a
   Slack server of PERM-26, a WhatsApp `message` or `caption`) and takes every other argument from
-  the call as asked. An allow MUST
+  the call as asked, so the edited text reaches the tool byte for byte, line breaks, spaces and
+  backslashes as typed. An allow MUST
   refuse an empty message or one over the destination's length, and MUST word the edited call
   again: an edit that turns a quick send careful (such as an added @here) is refused unless the
   answer came from the card, which shows that state. The audit adds each edited field's length

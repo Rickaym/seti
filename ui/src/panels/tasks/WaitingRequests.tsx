@@ -34,7 +34,7 @@ function PendingNotes({ taskId, notes }: { taskId: string; notes: readonly Knowl
       </ul>
       <Button
         size="sm"
-        className="pointer-coarse:h-11"
+
         onClick={() => {
           openRequestsIn(taskId)
         }}

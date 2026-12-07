@@ -35,7 +35,7 @@ function Recipients({ label, addresses }: { label: string; addresses: readonly s
           <Button
             size="xs"
             variant="ghost"
-            className="-ml-2 w-fit text-muted-foreground pointer-coarse:h-11"
+            className="-ml-2 w-fit text-muted-foreground"
             aria-expanded={false}
             onClick={() => {
               setOpen(true)
@@ -68,7 +68,7 @@ function SubjectEditor({ draft, onSubmit }: { draft: MessageDraft; onSubmit: () 
         aria-label="Subject"
         value={value}
         placeholder="No subject"
-        className="h-7 min-w-0 px-1.5 text-xs md:text-xs pointer-coarse:h-11"
+        className="h-7 min-w-0 px-1.5 text-xs md:text-xs"
         onChange={(event) => {
           draft.setSubject(event.target.value.replace(/[\r\n]+/g, ' '))
         }}
