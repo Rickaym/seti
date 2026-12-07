@@ -24,6 +24,7 @@ import type { MessageDraft } from '@/hooks/useMessageEdit'
 import { useSeenCard } from '@/hooks/useSeenCard'
 import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { useTasks } from '@/hooks/useTasks'
+import { keptPlain } from '@/lib/message-edit'
 import { permissionCardKey } from '@/lib/request-notices'
 import { toast } from '@/lib/toast'
 import { toolLabel } from '@/lib/tool-label'
@@ -120,16 +121,13 @@ function CallLines({ request, draft, onSend }: LinesProps) {
   if (isPlan(request)) {
     return null
   }
-  const shown = request.plain?.message ?? null
-  const email = request.plain?.email ?? null
+  const plain = request.plain === null ? null : keptPlain(request.plain, draft?.keep === true)
+  const shown = plain?.message ?? null
+  const email = plain?.email ?? null
   return (
     <>
-      {request.plain !== null && (
-        <PlainWords
-          plain={{ ...request.plain, actions: request.plain.actions.slice(1) }}
-          bare={draft !== null}
-          className="text-sm"
-        />
+      {plain !== null && (
+        <PlainWords plain={{ ...plain, actions: plain.actions.slice(1) }} bare={draft !== null} className="text-sm" />
       )}
       {email !== null && request.plain !== null && (
         <EmailView plain={request.plain} email={email} tool={request.tool_name} draft={draft} onSubmit={onSend} />

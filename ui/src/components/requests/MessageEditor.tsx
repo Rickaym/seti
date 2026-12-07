@@ -1,7 +1,9 @@
-import { ChevronDown, Pencil, RotateCcw } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, Pencil, RotateCcw, WrapText } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Hint } from '@/components/Hint'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import type { MessageDraft } from '@/hooks/useMessageEdit'
 import { sendsOnKey } from '@/lib/message-edit'
 import { messageClamps } from '@/lib/plain-message'
@@ -52,6 +54,26 @@ function EditLines({ draft, onReset }: { draft: MessageDraft; onReset: () => voi
       {careful !== null && <p className="text-2xs text-warning-text">{careful}</p>}
       {simplified !== null && <p className="text-2xs text-muted-foreground">{simplified}</p>}
     </div>
+  )
+}
+
+/** The switch that sends the message so its destination keeps every line break it would join. */
+function KeepBreaks({ draft }: { draft: MessageDraft }) {
+  const id = useId()
+  const breaks = draft.message.breaks
+  if (breaks === null) {
+    return null
+  }
+  return (
+    <Hint text={breaks.hint}>
+      <span className="flex w-fit items-center gap-1.5 pl-2.5 text-2xs text-muted-foreground pointer-coarse:min-h-11">
+        <Switch id={id} size="sm" checked={draft.keep} onCheckedChange={draft.setKeep} />
+        <label htmlFor={id} className="flex items-center gap-1">
+          <WrapText aria-hidden className="size-3" />
+          Line breaks
+        </label>
+      </span>
+    </Hint>
   )
 }
 
@@ -161,6 +183,7 @@ export function MessageEditor({ draft, shown, tool, clamp = false, onRead, onSub
           setOpen(false)
         }}
       />
+      <KeepBreaks draft={draft} />
     </div>
   )
 }
