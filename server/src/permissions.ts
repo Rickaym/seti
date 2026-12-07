@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { errorText } from './error-text.js'
 
 const GROUP_OTHER = 0o077
 
@@ -59,6 +60,6 @@ export function enforcePrivateHome(home: string, backups: string): void {
       process.stderr.write(`permissions: ${fix.path} was ${octal(fix.from)}, now ${octal(fix.to)}\n`)
     }
   } catch (e) {
-    process.stderr.write(`permissions: could not check ${home}: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`permissions: could not check ${home}: ${errorText(e)}\n`)
   }
 }

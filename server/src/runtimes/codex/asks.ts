@@ -1,4 +1,5 @@
 import type { ToolCall } from '@seti/shared'
+import { errorText } from '../../error-text.js'
 import type { RpcCall, JsonRpc } from '../json-rpc.js'
 import type { ReportQueue } from '../report-queue.js'
 import { askedOf, type CodexDecide } from './approvals.js'
@@ -42,7 +43,7 @@ export class Asks {
     try {
       asked = askedOf(message.method, message.params, this.context.started)
     } catch (e) {
-      rpc.refuse(message.id, e instanceof Error ? e.message : String(e))
+      rpc.refuse(message.id, errorText(e))
       return
     }
     if (asked === null) {
@@ -76,7 +77,7 @@ export class Asks {
         answer(control.signal.aborted ? asked.cancelled : asked.reply(verdict))
       },
       (e: unknown) => {
-        answer(asked.reply({ allow: false, message: e instanceof Error ? e.message : String(e) }))
+        answer(asked.reply({ allow: false, message: errorText(e) }))
       },
     )
   }

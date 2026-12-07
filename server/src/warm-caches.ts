@@ -6,6 +6,7 @@ import { performance } from 'node:perf_hooks'
 import { promisify } from 'node:util'
 import type { Repo, WarmCacheSeed, WarmCacheSettings } from '@seti/shared'
 import { WORKTREE_ROOT } from './config.js'
+import { errorText } from './error-text.js'
 import { agentGitRaw, listWorktrees } from './git.js'
 
 const exec = promisify(execFile)
@@ -268,8 +269,6 @@ export interface SeedRequest {
   budgetMs?: number
   worktreeRoot?: string
 }
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const emptySeed = (repo: string): WarmCacheSeed => ({
   repo,

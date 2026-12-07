@@ -13,6 +13,7 @@ import { audit } from '../audit.js'
 import { SAFE_MODE_FORCED } from '../config.js'
 import { now } from '../db.js'
 import { fromDelegate } from '../ea-guard.js'
+import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { pushToEveryDevice } from '../notifications.js'
 import { modAsks } from '../store/mod-asks.js'
@@ -134,7 +135,7 @@ export async function decideModAsk(id: string, decision: ModAskDecision): Promis
   if (allowed) {
     const outcome = await runAllowed(ask).then(
       (text) => ({ state: 'done' as const, text }),
-      (e: unknown) => ({ state: 'failed' as const, text: e instanceof Error ? e.message : String(e) }),
+      (e: unknown) => ({ state: 'failed' as const, text: errorText(e) }),
     )
     await modAsks.finish(ask.id, outcome.state, outcome.text)
   }

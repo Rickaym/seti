@@ -8,6 +8,7 @@ import {
   type Task,
 } from '@seti/shared'
 import { requireRuntime } from '../codex-status.js'
+import { errorText } from '../error-text.js'
 import { readSendable } from '../file-handoff.js'
 import { gh } from '../github.js'
 import { HttpError } from '../http.js'
@@ -40,7 +41,7 @@ async function unready({ runtime, models }: RuntimeOffer, caller: Task): Promise
     await requireRuntime(runtime, caller.profile_id)
     return null
   } catch (e) {
-    return e instanceof Error ? e.message : String(e)
+    return errorText(e)
   }
 }
 
@@ -128,7 +129,7 @@ async function prDiff(caller: Task, url: string): Promise<string> {
     throw refuse(`${url} is not linked to you; link it first, or review only your own pull requests.`)
   }
   const diff = await gh(['pr', 'diff', url, '--color', 'never']).catch((e: unknown) => {
-    throw refuse(`GitHub gave no diff for ${url}: ${e instanceof Error ? e.message : String(e)}`)
+    throw refuse(`GitHub gave no diff for ${url}: ${errorText(e)}`)
   })
   return diff.length <= LIMITS.context ? diff : `${diff.slice(0, LIMITS.context)}${CUT}`
 }

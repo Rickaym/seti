@@ -9,6 +9,7 @@ import {
   type Task,
 } from '@seti/shared'
 import { SETI_HOME } from './config.js'
+import { errorText } from './error-text.js'
 import { githubTokens, secret, secrets } from './secrets.js'
 
 /** The env file that held the agent token before the secret store; imported once at startup. */
@@ -49,7 +50,7 @@ async function openToken(name: StoredSecretName): Promise<string | null> {
   try {
     return await secret(name)
   } catch (e) {
-    process.stderr.write(`sandbox: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`sandbox: ${errorText(e)}\n`)
     return null
   }
 }

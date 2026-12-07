@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { z } from 'zod'
+import { errorText } from './error-text.js'
 import { describeIssues, HttpError } from './http.js'
 
 const MANIFEST = path.join('.claude-plugin', 'plugin.json')
@@ -34,7 +35,7 @@ function readJson(file: string): unknown {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8')) as unknown
   } catch (e) {
-    throw new HttpError(400, `${MANIFEST} is not valid JSON: ${e instanceof Error ? e.message : String(e)}`)
+    throw new HttpError(400, `${MANIFEST} is not valid JSON: ${errorText(e)}`)
   }
 }
 

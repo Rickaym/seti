@@ -1,6 +1,7 @@
 import type { EaNoticeSeverity, PrInput, Task, TaskInput } from '@seti/shared'
 import { now, tasks } from './db.js'
 import { clip } from './ea-inbox.js'
+import { errorText } from './error-text.js'
 import { redactSecrets } from './scrub.js'
 import { channelSubscriptions } from './store/channel-subscriptions.js'
 import { eaInbox, eaWatches } from './store/inbox.js'
@@ -47,8 +48,6 @@ async function watchEvent(task: Pick<Task, 'id' | 'title'>, notice: WatchNotice)
     await queueNotice(task, notice)
   }
 }
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** Watch hooks run inside turn cleanup and the PR poller, which must never fail on their account. */
 export async function guarded(what: string, fn: () => Promise<void>): Promise<void> {

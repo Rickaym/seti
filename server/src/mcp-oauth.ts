@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { SandboxMcpState } from '@seti/shared'
+import { errorText } from './error-text.js'
 
 /** How early a token counts as expired, so a request never leaves with one about to lapse. */
 const EXPIRY_SKEW_MS = 60_000
@@ -328,7 +329,7 @@ export function createMcpTokens(file: string, fetcher: Fetch = fetch, now: () =>
     } catch (e) {
       const dead = e instanceof DeadGrantError
       failures.set(login.key, { refreshToken, dead, at: now() })
-      const reason = e instanceof Error ? e.message : String(e)
+      const reason = errorText(e)
       process.stderr.write(`sandbox: refreshing the ${login.name} MCP token failed: ${reason}\n`)
       return null
     }

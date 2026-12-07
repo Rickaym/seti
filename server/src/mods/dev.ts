@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import type { ModInstallPreview } from '@seti/shared'
 import { audit } from '../audit.js'
 import { inBackground } from '../background.js'
+import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { modDevMode } from '../store/mod-lifecycle.js'
 import { modLogs } from '../store/mod-logic.js'
@@ -47,7 +48,7 @@ function reload(modId: string): void {
       lastProblem.delete(modId)
       await reloadDev(row, pkg)
     } catch (e) {
-      const problem = e instanceof Error ? e.message : String(e)
+      const problem = errorText(e)
       if (lastProblem.get(modId) !== problem) {
         lastProblem.set(modId, problem)
         await modLogs.system(modId, `Reload failed: ${problem}`, 'error')

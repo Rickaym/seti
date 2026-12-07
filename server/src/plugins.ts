@@ -12,6 +12,7 @@ import { audit } from './audit.js'
 import { followedChoices } from './credential-access.js'
 import { tasks } from './db.js'
 import { refuseAgent } from './ea-guard.js'
+import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { cliErrorText, createPluginCli, type DetailsTarget, type PluginCli } from './plugin-cli.js'
 import { pluginStamp, readPluginFolder, resolvePluginPath, type PluginManifest } from './plugin-folder.js'
@@ -69,7 +70,7 @@ function readFolder(folder: string): { manifest: PluginManifest } | { problem: s
   try {
     return { manifest: readPluginFolder(folder) }
   } catch (e) {
-    return { problem: e instanceof Error ? e.message : String(e) }
+    return { problem: errorText(e) }
   }
 }
 

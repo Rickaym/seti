@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { InstallFailure } from '@seti/shared'
+import { errorText } from './error-text.js'
 
 /** A fetch that failed, with the reason Settings shows and a message without any secret. */
 export class InstallError extends Error {
@@ -80,7 +81,7 @@ async function request(url: string, from: number, signal: AbortSignal): Promise<
     return await fetch(url, { headers, redirect: 'error', signal })
   } catch (e) {
     const cause = e instanceof Error && e.cause instanceof Error ? e.cause : e
-    const why = cause instanceof Error ? cause.message : String(cause)
+    const why = errorText(cause)
     throw new InstallError('network', `Could not reach ${new URL(url).host}: ${why}`)
   }
 }
@@ -111,7 +112,7 @@ export async function download(url: string, file: string): Promise<void> {
     }
     const out = fs.createWriteStream(file, { flags: response.status === 206 ? 'a' : 'w', mode: 0o600 })
     await pipeline(Readable.fromWeb(response.body), heartbeat(alive), out).catch((e: unknown) => {
-      const why = e instanceof Error ? e.message : String(e)
+      const why = errorText(e)
       throw DISK_CODES.has(errno(e)) ? e : new InstallError('network', `The download was cut: ${why}`)
     })
   } finally {

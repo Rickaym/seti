@@ -12,6 +12,7 @@ import {
 import { audit } from './audit.js'
 import { credential, missingCredential } from './credentials.js'
 import { now, type Db } from './db.js'
+import { errorText } from './error-text.js'
 import { parseKey, secretBox, type SecretBox } from './secret-box.js'
 import { secretRows, type SecretRecord } from './store/secrets.js'
 
@@ -53,7 +54,7 @@ export async function secret(name: StoredSecretName): Promise<string | null> {
   try {
     return storeBox().open(row.sealed, context(name))
   } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = errorText(e)
     throw new SecretUnreadableError(`The stored ${name} cannot be read: ${reason}. Set it again in Settings.`)
   }
 }

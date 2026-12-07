@@ -1,5 +1,6 @@
 import { POLLER_LIMITS } from '@seti/shared'
 import { XMLParser } from 'fast-xml-parser'
+import { errorText } from '../error-text.js'
 
 /** One entry of an RSS or Atom feed, as parseFeed gives it to a poll script. */
 export interface FeedEntry {
@@ -90,7 +91,7 @@ export function parseFeed(xml: string): FeedEntry[] {
   try {
     doc = parser.parse(xml) as unknown
   } catch (e) {
-    throw new Error(`Not a feed: ${e instanceof Error ? e.message : String(e)}`, { cause: e })
+    throw new Error(`Not a feed: ${errorText(e)}`, { cause: e })
   }
   const root = isNode(doc) ? doc : {}
   const rss = isNode(root.rss) && isNode(root.rss.channel) ? nodes(root.rss.channel.item) : null

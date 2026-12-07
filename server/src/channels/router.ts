@@ -7,6 +7,7 @@ import {
 } from '@seti/shared'
 import { now } from '../db.js'
 import { routeChannelEvent } from '../ea-inbox.js'
+import { errorText } from '../error-text.js'
 import { deliverInputs, type InputOutcome } from '../inputs.js'
 import { channelRouting, ROUTE_ATTEMPTS } from '../store/channel-routing.js'
 import { channelSubscriptions } from '../store/channel-subscriptions.js'
@@ -38,7 +39,7 @@ async function deliver(sub: ChannelSubscription, event: ChannelEvent): Promise<I
   return deliverInputs(sub.task_id, [channelInput(event, sub)])
 }
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const message = (e: unknown) => errorText(e)
 
 /**
  * Fans a stored event out to every subscriber of its channel whose filter takes it, skipping the

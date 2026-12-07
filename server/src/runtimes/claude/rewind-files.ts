@@ -1,4 +1,5 @@
 import { getSessionMessages, query, type SDKUserMessage, type SessionMessage } from '@anthropic-ai/claude-agent-sdk'
+import { errorText } from '../../error-text.js'
 import type { Launcher } from '../../launcher.js'
 import { claudeLaunch } from './realise.js'
 
@@ -113,7 +114,7 @@ export async function rewindFiles(
     const done = await resumed.rewindFiles(promptUuid)
     return { ...done, filesChanged: done.filesChanged ?? planned.filesChanged ?? [] }
   } catch (e) {
-    return { canRewind: false, error: e instanceof Error ? e.message : String(e) }
+    return { canRewind: false, error: errorText(e) }
   } finally {
     clearTimeout(timer)
     abortController.abort()

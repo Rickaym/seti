@@ -3,6 +3,7 @@ import type { CleanPlan, CleanTarget, RemovalResult, Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { refuseAgent } from './ea-guard.js'
+import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { removeNestedDir, type NestedIn } from './owned-dirs.js'
 import { judgeCandidates } from './rebuildable.js'
@@ -86,9 +87,7 @@ async function removeTargets(task: Task, planned: Planned, wanted: ReadonlySet<s
       continue
     }
     const bytes = (await freshSize(dir)).bytes
-    const refusal = await removeNestedDir(dir, inside, others).catch((e: unknown) =>
-      e instanceof Error ? e.message : String(e),
-    )
+    const refusal = await removeNestedDir(dir, inside, others).catch((e: unknown) => errorText(e))
     if (refusal !== null) {
       result.refused.push({ path: dir, reason: refusal })
       continue

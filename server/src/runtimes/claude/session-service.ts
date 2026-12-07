@@ -17,6 +17,7 @@ import type {
   SuggestedPr,
   Task,
 } from '@seti/shared'
+import { errorText } from '../../error-text.js'
 import type { OpenPr } from '../../github.js'
 import { HttpError } from '../../http.js'
 import type { ImportedTaskInput } from '../../tasks.js'
@@ -268,7 +269,7 @@ export function createSessionService(deps: SessionDeps) {
         const task = await importSession(session_id, input)
         results.push({ session_id, task_id: task.id, error: null })
       } catch (e) {
-        results.push({ session_id, task_id: null, error: e instanceof Error ? e.message : String(e) })
+        results.push({ session_id, task_id: null, error: errorText(e) })
       }
     }
     return results

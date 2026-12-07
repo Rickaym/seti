@@ -22,6 +22,7 @@ import { newHookId } from '../channels/signature.js'
 import { POLLER_LOOPBACK, POLLER_WORKERS } from '../config.js'
 import { pollerSecretValues } from '../connection-values.js'
 import { now } from '../db.js'
+import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { redactSecrets } from '../scrub.js'
 import { channelSubscriptions } from '../store/channel-subscriptions.js'
@@ -146,7 +147,7 @@ function changeEvent(change: Change): Emitted {
 
 type RunBase = Pick<PollerRun, 'channel_id' | 'trigger' | 'due_at' | 'started_at' | 'duration_ms' | 'logs'>
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const message = (e: unknown) => errorText(e)
 
 /** Counts a failed run and records it; subscribers hear once it has failed often enough. */
 async function recordFailure(record: PollerRecord, base: RunBase, error: string): Promise<number> {

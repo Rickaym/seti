@@ -1,6 +1,7 @@
 import { createHash, randomUUID, type KeyObject } from 'node:crypto'
 import type { MintSettings, StoredSecretName } from '@seti/shared'
 import { SignJWT } from 'jose'
+import { errorText } from './error-text.js'
 import { algorithmOf, KeyError, privateKey, serviceAccount, x5t } from './jwt-keys.js'
 
 /** A connection's mint settings with the stored secret behind each slot it has set. */
@@ -282,7 +283,7 @@ export function createTokenMinter(deps: MinterDeps) {
         signal: AbortSignal.timeout(MINT_TIMEOUT_MS),
       })
     } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e)
+      const reason = errorText(e)
       throw new MintError(redact(`the token endpoint could not be reached: ${reason}`, request.used))
     }
     if (!res.ok) {

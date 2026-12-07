@@ -4,6 +4,7 @@ import { asAgent } from '../access.js'
 import { setiPlan } from '../context-plan.js'
 import { STARTED_BY_AGENT, WORKERS_OFF } from '../crew/delegate-limits.js'
 import { tasks } from '../db.js'
+import { errorText } from '../error-text.js'
 import { describeIssues } from '../http.js'
 import type { HostTool } from '../runtimes/claude/tool-server.js'
 import { scrubValue } from '../scrub.js'
@@ -18,11 +19,11 @@ const SETI_SERVER = 'seti'
 /** Long answers are cut here, below Claude Code's own limit, so the agent gets the cut note. */
 const RESULT_MAX = 40_000
 
-const errorText = (e: unknown) => {
+const toolErrorText = (e: unknown) => {
   if (e instanceof z.ZodError) {
     return describeIssues(e)
   }
-  return e instanceof Error ? e.message : String(e)
+  return errorText(e)
 }
 
 function textOf(result: unknown): string {
@@ -71,7 +72,7 @@ export async function callSetiTool(
     const result = await asAgent(caller, async () => current.call(args, ctx), workers)
     return { content: [{ type: 'text' as const, text: textOf(result) }] }
   } catch (e) {
-    return { content: [{ type: 'text' as const, text: errorText(e) }], isError: true }
+    return { content: [{ type: 'text' as const, text: toolErrorText(e) }], isError: true }
   }
 }
 

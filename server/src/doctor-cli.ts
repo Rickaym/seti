@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { isLoopback, optionalKeys, report, type Check } from './doctor.js'
+import { errorText } from './error-text.js'
 
 const USAGE = `Usage: pnpm seti:doctor [--env-file <file>]
 
@@ -80,7 +81,7 @@ async function nodeChecks(): Promise<Check[]> {
   try {
     checkNodeSocket(NODE_SOCKET, process.getuid?.() ?? -1)
   } catch (e) {
-    const label = e instanceof Error ? e.message : String(e)
+    const label = errorText(e)
     return [{ section, state: 'fail', label, fix: `chmod 700 ${path.dirname(NODE_SOCKET)}, then restart the node` }]
   }
   return [{ section, state: 'ok', label: `the node listens on ${NODE_SOCKET}, which only this user can reach` }]
@@ -95,7 +96,7 @@ async function main(): Promise<void> {
   const envFile = loadSettings(values['env-file'])
   process.stdout.write(`Seti doctor, settings from ${envFile ?? 'the environment only'}\n\n`)
   const checks = await import('./doctor-checks.js').catch((e: unknown) => {
-    const label = `Seti cannot read its settings: ${e instanceof Error ? e.message : String(e)}`
+    const label = `Seti cannot read its settings: ${errorText(e)}`
     const fix = `edit ${envFile ?? 'the environment'}; docs/setup.md lists every variable`
     process.stdout.write(report([{ section: 'Configuration', state: 'fail', label, fix }]))
     return null

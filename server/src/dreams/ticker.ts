@@ -1,6 +1,7 @@
 import type { DreamSettings } from '@seti/shared'
 import { audit } from '../audit.js'
 import { tasks } from '../db.js'
+import { errorText } from '../error-text.js'
 import { dreamNights, dreamSettings, nightRuns } from '../store/dream-nights.js'
 import { dreamGates } from './gates.js'
 import { planNight } from './planner.js'
@@ -170,7 +171,7 @@ export function startDreamTicker(): void {
   const tick = () => {
     ticking ??= dreamTick({ now: Date.now, gates: dreamGates, start: startNightly })
       .catch((e: unknown) => {
-        process.stderr.write(`dreams: the nightly tick failed: ${e instanceof Error ? e.message : String(e)}\n`)
+        process.stderr.write(`dreams: the nightly tick failed: ${errorText(e)}\n`)
       })
       .finally(() => {
         ticking = null

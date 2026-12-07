@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { audit } from './audit.js'
 import { CLAUDE_HOME, SETI_HOME } from './config.js'
+import { errorText } from './error-text.js'
 import { replaceFile, withStorageLock } from './mcp-oauth.js'
 import type { SecretBox } from './secret-box.js'
 import { storeBox } from './secrets.js'
@@ -203,7 +204,7 @@ export function startMcpLoginKeeper(): void {
         })
       }
     } catch (e) {
-      process.stderr.write(`mcp-keeper: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`mcp-keeper: ${errorText(e)}\n`)
     }
   }
   run()

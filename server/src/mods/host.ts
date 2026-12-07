@@ -15,6 +15,7 @@ import {
   type ModTier,
 } from '@seti/shared'
 import { pollerTemplates, webhookSources } from '../channels/sources.js'
+import { errorText } from '../error-text.js'
 import { modLogs } from '../store/mod-logic.js'
 import { modHostSettings, modStates } from '../store/mods.js'
 import { serverApi } from './api.js'
@@ -58,8 +59,6 @@ export interface HostOptions {
   /** The third-party mods to host at start. */
   installed?: () => Promise<readonly InstalledMod[]>
 }
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** A bundled mod marked required: part of Seti, so it is always on. */
 export const isRequired = (mod: HostedMod): boolean => mod.tier === 'bundled' && mod.manifest?.required === true

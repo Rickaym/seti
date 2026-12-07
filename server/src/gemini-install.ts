@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import type { GeminiSettings, InstallFailure } from '@seti/shared'
 import { audit } from './audit.js'
 import { GEMINI_ROOT } from './config.js'
+import { errorText } from './error-text.js'
 import { entryIn, fetchGemini, holdsBundle, versionDir, type GeminiPin } from './gemini-fetch.js'
 import { GEMINI_PIN } from './gemini-pin.js'
 import { removeOwnedDir } from './owned-dirs.js'
@@ -21,9 +22,7 @@ const running = new Map<string, Promise<void>>()
 const failures = new Map<string, GeminiInstallFailure>()
 
 const failureOf = (e: unknown): GeminiInstallFailure =>
-  e instanceof InstallError
-    ? { reason: e.reason, message: e.message }
-    : { reason: 'disk', message: e instanceof Error ? e.message : String(e) }
+  e instanceof InstallError ? { reason: e.reason, message: e.message } : { reason: 'disk', message: errorText(e) }
 
 /** Where Seti's copy of the pinned version stands: checked on disk, installing, or failed. */
 export async function geminiCopy(pin: GeminiPin = GEMINI_PIN): Promise<GeminiCopy> {
@@ -121,7 +120,7 @@ async function sweepGemini(): Promise<void> {
 
 const sweepQuietly = () =>
   void sweepGemini().catch((e: unknown) => {
-    process.stderr.write(`gemini: the sweep failed: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`gemini: the sweep failed: ${errorText(e)}\n`)
   })
 
 /** After the user changed the settings: installs when they turned Gemini on, tidies up when off. */
@@ -145,6 +144,6 @@ export function startGeminiKeeper(): void {
       }
     })
     .catch((e: unknown) => {
-      process.stderr.write(`gemini: could not read the settings: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`gemini: could not read the settings: ${errorText(e)}\n`)
     })
 }

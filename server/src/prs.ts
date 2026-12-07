@@ -9,6 +9,7 @@ import {
   type RelatedPr,
 } from '@seti/shared'
 import { repos } from './db.js'
+import { errorText } from './error-text.js'
 import { canPollGithub } from './github-cache.js'
 import { addPreviewLabel, viewerLogin, type OpenPr } from './github.js'
 import { HttpError } from './http.js'
@@ -73,7 +74,7 @@ async function load(rowsFirst: boolean): Promise<Loaded> {
     const listed = new Set(rows.map((pr) => pr.url))
     return { prs: [...rows, ...others(listed)].sort(newestFirst), linked, more: list.more, error: null }
   } catch (e) {
-    const error = e instanceof Error ? e.message : String(e)
+    const error = errorText(e)
     return { prs: others(new Set()).sort(newestFirst), linked, more: 0, error }
   }
 }
