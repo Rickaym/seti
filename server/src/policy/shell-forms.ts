@@ -48,7 +48,8 @@ export function rawWords(text: string): string[] {
   return words.filter((w) => w !== '')
 }
 
-const unquote = (word: string) => word.replace(/\\(.)/g, '$1').replace(/["']/g, '')
+/** A word with its backslash escapes resolved and every quote dropped, as allow rules read it. */
+export const unquote = (word: string) => word.replace(/\\(.)/g, '$1').replace(/["']/g, '')
 
 const REDIRECT = /^\d*(&>>|&>|>>|>\||>&|<<<|<&|<>|>|<)(.*)$/s
 const NO_FILE = /^(\/dev\/(null|stdout|stderr|fd\/\d+)|\d+|-)$/

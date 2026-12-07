@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { PermissionCaution, PermissionRequestKind, Task } from '@seti/shared'
 import { FLOW_KINDS, PROTECTED_NAMES, RUNS_CODE, type FlowKind } from './away-flow-kinds.js'
 import { messagingService, type MessagingService } from './mcp-identity.js'
+import { within } from './path-within.js'
 import { outwardCalls } from './policy/outward.js'
 import { insideAny, resolvePath } from './policy/paths.js'
 import { plainSteps } from './policy/plain-shell.js'
@@ -53,7 +54,7 @@ function pathsOf(input: Record<string, unknown>, ctx: FlowContext): string[] {
 
 /** Whether a path changes what runs outside the sandbox or on the next start, or is Seti's own. */
 function protectedPath(place: string, ctx: FlowContext): boolean {
-  const seti = ctx.setiFiles.some((file) => place === file || place.startsWith(`${file}/`))
+  const seti = ctx.setiFiles.some((file) => within(place, file))
   return seti || place.split('/').some((part) => PROTECTED_NAMES.has(part))
 }
 

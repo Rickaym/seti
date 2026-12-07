@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { within } from './path-within.js'
 import { type Mount, privateMounts, type SandboxLayout } from './sandbox-mounts.js'
 
 /** Home entries that hold the agent's logins, memory or runtime state, never removed whole. */
@@ -14,8 +15,6 @@ export interface SandboxDirs {
   /** Home entries that hold logins, memory or runtime state. */
   kept: readonly string[]
 }
-
-const within = (child: string, parent: string) => child === parent || child.startsWith(`${parent}/`)
 
 /** The sandbox's own folders as `mounts` leave them; a later mount over one takes it away. */
 export function sandboxDirs(mounts: readonly Mount[], layout: Pick<SandboxLayout, 'home' | 'taskDir'>): SandboxDirs {

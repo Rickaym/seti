@@ -2,6 +2,7 @@ import type { Connection } from '@seti/shared'
 import { Save, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { navigate } from '@/lib/route'
@@ -134,9 +135,7 @@ export function ConnectionDetail({
       <Carriers connection={connection} onChanged={onChanged} />
       {connection.pollers.length > 0 && (
         <SettingsCard title="Pollers">
-          <p className="p-3 text-muted-foreground">
-            {connection.pollers.join(', ')} send its value. Rename or delete it after changing them.
-          </p>
+          <CardNote>{connection.pollers.join(', ')} send its value. Rename or delete it after changing them.</CardNote>
         </SettingsCard>
       )}
       <div className="flex flex-wrap items-center gap-2">
