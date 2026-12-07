@@ -114,4 +114,13 @@ describe.skipIf(!proofRuns())('a script an allowed command starts, in a real san
     expect(asks, 'only the merge asked').toHaveLength(1)
     expect(asks[0]).toMatch(/^Merge scratch\/web#1/)
   }, 240_000)
+
+  it("asks once about the agent's own merge: its Yes to the command lets that merge through", async () => {
+    upstream.seen.length = 0
+    const before = (await egressAsks(task)).length
+    const merge = 'GH_TOKEN=x gh api -X PUT repos/scratch/web/pulls/2/merge -f merge_method=squash'
+    await run.turn(task, [{ call: { tool: 'sh', args: { cmd: merge } } }, { say: 'merged' }])
+    expect(seen()).toContain('api.github.com PUT /repos/scratch/web/pulls/2/merge auth=Bearer')
+    expect(await egressAsks(task), 'the proxy did not ask again').toHaveLength(before)
+  }, 120_000)
 })

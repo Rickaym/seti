@@ -36,7 +36,8 @@ export async function pushCall(
   }
   const writes = await namedWrites(task, command, call.cwd)
   if (call.id !== undefined && writes.length > 0) {
-    grantCall(task.id, call.id, { writes, ruled: await userRuleAllows(task, call.tool, call.input, call.id) })
+    const ruled = (await userRuleAllows(task, call.tool, call.input, call.id)) ? 'rule' : null
+    grantCall(task.id, call.id, { writes, ruled })
   }
   const pushes = await outsidePushes(task, command, call.cwd)
   if (pushes.length === 0) {
@@ -55,7 +56,7 @@ export async function pushCall(
   const answer = await askAboutPush(task.id, asked, [signal])
   if (answer.behavior !== 'deny') {
     if (call.id !== undefined) {
-      grantCall(task.id, call.id, { writes, ruled: true })
+      grantCall(task.id, call.id, { writes, ruled: 'answer' })
     }
     noteAllowedCall(task.id, call.id, call.input)
     return {}

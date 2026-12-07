@@ -163,9 +163,9 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
   })
 
   it("lets a merge through on the user's rule or answer for the agent's own command, and in Bypass", async () => {
-    grantCall(ID, 'own-merge', { writes: [{ kind: 'merge', repo: 'my-org/app' }], ruled: true })
+    grantCall(ID, 'own-merge', { writes: [{ kind: 'merge', repo: 'my-org/app' }], ruled: 'answer' })
     expect(await decideEgressWrite(ID, merge())).toEqual({ allow: true })
-    grantCall(ID, 'classified', { writes: [{ kind: 'merge', repo: 'my-org/other' }], ruled: false })
+    grantCall(ID, 'classified', { writes: [{ kind: 'merge', repo: 'my-org/other' }], ruled: null })
     const asked = decideEgressWrite(ID, merge('my-org/other'))
     await answerPermission(task, (await opened()).id, { decision: 'allow' })
     await expect(asked).resolves.toEqual({ allow: true })
@@ -199,5 +199,16 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
     expect((await opened()).plain?.actions[0]?.text).toBe('Delete tag v1 on my-org/app, which a release uses')
     await answerPermission(task, (await opened()).id, { decision: 'deny' })
     await released
+  })
+
+  it('asks about a merge once: an Ask rule yields to the answer the user gave the command, not to a standing rule', async () => {
+    await permissionRules.add(ID, 'ask', 'GitHub(merge)')
+    grantCall(ID, 'answered-merge', { writes: [{ kind: 'merge', repo: 'my-org/app', pr: 12 }], ruled: 'answer' })
+    expect(await decideEgressWrite(ID, merge())).toEqual({ allow: true })
+    grantCall(ID, 'rule-merge', { writes: [{ kind: 'merge', repo: 'my-org/rule', pr: 12 }], ruled: 'rule' })
+    const asked = decideEgressWrite(ID, merge('my-org/rule'))
+    expect((await opened()).reason).toMatch(/^Your Ask rule holds this: GitHub\(merge\)/)
+    await answerPermission(task, (await opened()).id, { decision: 'deny' })
+    await asked
   })
 })

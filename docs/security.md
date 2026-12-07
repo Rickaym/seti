@@ -285,7 +285,9 @@ first: `GitHub(comment)`, `GitHub(pr: acme/*)` or `GitHub(*)` as Allow, Ask or D
 for one agent. `GitHub(*)` covers ordinary work and never a merge or a destructive change, which a
 rule must name. To let agents do normal GitHub work and ask only before merges, add Allow
 `GitHub(*)`; Ask `GitHub(merge)` keeps merges asking even where another rule would allow them.
-A held write offers Always, which adds the rule for that kind and repository.
+A held write offers Always, which adds the rule for that kind and repository. A merge asks once:
+your Yes to the agent's own `gh pr merge` covers the merge it makes for that pull request, so the
+proxy does not ask again, while a merge from a script or another process asks.
 
 Destructive changes ask in Bypass too: deleting a repository, a release, a package, a tag a
 release uses or a branch that is the default, protected or someone else's open PR; changing

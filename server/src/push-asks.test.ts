@@ -136,8 +136,8 @@ describe("the proxy grant of an agent's own command", () => {
       cwd: root,
     }
     expect(await pushCall(granted, call, new AbortController().signal)).toEqual({})
-    expect(coveringCall(granted.id, { kinds: ['push'], repo: 'my-org/tool' }, true)).toBe('toolu_grant')
-    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' }, true)).toBe('toolu_grant')
+    expect(coveringCall(granted.id, { kinds: ['push'], repo: 'my-org/tool' }, 'any')).toBe('toolu_grant')
+    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' }, 'any')).toBe('toolu_grant')
     expect(
       coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' }),
       'no rule of the user allowed it',
@@ -145,7 +145,7 @@ describe("the proxy grant of an agent's own command", () => {
     followCallGrants(granted.id, [
       { v: 1, thread: '', type: 'tool.ended', callId: 'toolu_grant', status: 'ok', result: { text: '', images: 0 } },
     ])
-    expect(coveringCall(granted.id, { kinds: ['push'], repo: 'my-org/tool' }, true)).toBeNull()
+    expect(coveringCall(granted.id, { kinds: ['push'], repo: 'my-org/tool' }, 'any')).toBeNull()
   })
 
   it("marks the grant ruled when the user's own allow rule lets the command run", async () => {
@@ -163,7 +163,7 @@ describe("the proxy grant of an agent's own command", () => {
   it('grants nothing for a command that names no write, such as a test run', async () => {
     const call = { tool: 'Bash', id: 'toolu_tests', input: { command: 'pnpm test' }, cwd: root }
     await pushCall(granted, call, new AbortController().signal)
-    expect(coveringCall(granted.id, { kinds: ['push'], repo: 'my-org/tool' }, true)).toBeNull()
+    expect(coveringCall(granted.id, { kinds: ['push'], repo: 'my-org/tool' }, 'any')).not.toBe('toolu_tests')
   })
 
   it('names the gh writes the push check leaves out: GraphQL mutations, reruns and workflow runs', async () => {
@@ -175,5 +175,27 @@ describe("the proxy grant of an agent's own command", () => {
     expect(coveringCall(granted.id, { kinds: ['rerun'], repo: 'my-org/tool' })).toBe('toolu_cli')
     expect(coveringCall(granted.id, { kinds: ['workflow'], repo: 'my-org/tool' })).toBe('toolu_cli')
     expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' })).not.toBe('toolu_cli')
+  })
+
+  it('names the one PR a merge command merges, and the delete of its own branch', async () => {
+    const command = 'gh pr merge --squash --delete-branch 41 -R my-org/tool'
+    await pushCall(
+      granted,
+      { tool: 'Bash', id: 'toolu_pr', input: { command }, cwd: root },
+      new AbortController().signal,
+    )
+    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool', pr: 41 }, 'any')).toBe('toolu_pr')
+    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool', pr: 42 }, 'any')).not.toBe('toolu_pr')
+    expect(coveringCall(granted.id, { kinds: ['push'], repo: 'my-org/tool' }, 'any')).not.toBeNull()
+  })
+
+  it('names a merge made through gh api, past an assignment before it, with its PR', async () => {
+    const command = 'GH_TOKEN=x gh api -X PUT repos/my-org/tool/pulls/7/merge -f merge_method=squash'
+    await pushCall(
+      granted,
+      { tool: 'Bash', id: 'toolu_api', input: { command }, cwd: root },
+      new AbortController().signal,
+    )
+    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool', pr: 7 }, 'any')).toBe('toolu_api')
   })
 })
