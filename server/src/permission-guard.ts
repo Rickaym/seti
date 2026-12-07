@@ -24,7 +24,8 @@ const COMPUTED = /[$`]/
 const KILL_REFUSED =
   'Agents do not kill processes by name, which can stop other agents and Seti; kill a PID you started.'
 const GLOB = /[*?[]/
-const KILLERS = new Set(['pkill', 'killall'])
+const KILLERS = new Set(['pkill', 'killall', 'killall5'])
+const LOOKUPS = new Set(['pgrep', 'pidof'])
 
 /** A program as the guard names it: `/bin/rm` and `./rm` are rm. */
 const named = (simple: SimpleCommand): SimpleCommand => {
@@ -116,20 +117,82 @@ function runsOthers(words: readonly string[], scope: GuardScope): string | null 
   return null
 }
 
+/** `rsync --delete` removes what the source lacks from its destination, the last path it names. */
+function rsyncDeletes(words: readonly string[], cwd: string | null, scope: GuardScope): string | null {
+  if (!words.some((word) => word.startsWith('--del'))) {
+    return null
+  }
+  const target = words.slice(1).findLast((word) => !word.startsWith('-')) ?? ''
+  const problem = pathProblem(target, cwd, scope)
+  return problem === null ? null : `rsync --delete refused: ${problem}.`
+}
+
+/** `kill -1` signals every process the user runs, Seti and other agents included. */
+function killsAll(words: readonly string[]): boolean {
+  const [, first = '', ...rest] = words
+  if (first === '-s' || first === '-n') {
+    return rest.slice(1).includes('-1')
+  }
+  return (first.startsWith('-') ? rest : words.slice(1)).includes('-1')
+}
+
+/** A program the guard cannot name, run with a recursive flag, is read as the rm it may be. */
+const computedRemoval = (words: readonly string[]) =>
+  COMPUTED.test(words[0] ?? '') && words.slice(1).some((word) => word.startsWith('-') && isRecursive(word))
+
 function segmentProblem(command: SimpleCommand, cwd: string | null, scope: GuardScope): string | null {
-  if (KILLERS.has(command.words[0] ?? '')) {
+  const [name = '', ...args] = command.words
+  if (KILLERS.has(name) || (name === 'fuser' && args.some((arg) => /^-\w*k/.test(arg)))) {
     return KILL_REFUSED
   }
-  if (command.words[0] === 'rm') {
+  if (name === 'kill' && killsAll(command.words)) {
+    return 'kill -1 refused: it signals every process the user runs, Seti and other agents included.'
+  }
+  if (name === 'rm' || computedRemoval(command.words)) {
     return removals(command, cwd, scope)
+  }
+  if (name === 'rsync') {
+    return rsyncDeletes(command.words, cwd, scope)
   }
   return outputs(command.words, cwd, scope) ?? runsOthers(command.words, scope)
 }
 
+/** A process list from pgrep or pidof that a kill in the same line acts on: a kill by name. */
+const killsByLookup = (commands: readonly SimpleCommand[]) =>
+  commands.some((one) => LOOKUPS.has(one.words[0] ?? '')) && commands.some((one) => one.words[0] === 'kill')
+
+/** Words an alias defined earlier in the line stands for, put in place of its name. */
+function unaliased(simple: SimpleCommand, aliases: Map<string, string[]>): SimpleCommand {
+  const [name = '', ...args] = simple.words
+  const words = aliases.get(name)
+  return words === undefined ? simple : { ...simple, words: [...words, ...args] }
+}
+
+function learnAliases(words: readonly string[], aliases: Map<string, string[]>): void {
+  for (const definition of words.slice(1)) {
+    const at = definition.indexOf('=')
+    if (at > 0) {
+      const value = shellCommands(definition.slice(at + 1))[0]?.words ?? []
+      aliases.set(
+        definition.slice(0, at),
+        value.map((word, i) => (i === 0 ? path.basename(word) : word)),
+      )
+    }
+  }
+}
+
 function segmentsCheck(command: string, scope: GuardScope): string | null {
   let cwd: string | null = null
-  for (const simple of simpleCommands(command)) {
-    if (simple.words[0] === 'cd') {
+  const aliases = new Map<string, string[]>()
+  const commands = simpleCommands(command)
+  if (killsByLookup(commands)) {
+    return KILL_REFUSED
+  }
+  for (const given of commands) {
+    const simple = unaliased(given, aliases)
+    if (simple.words[0] === 'alias') {
+      learnAliases(simple.words, aliases)
+    } else if (simple.words[0] === 'cd') {
       cwd = cdTarget(simple.words, cwd, scope.home)
     } else {
       const problem = segmentProblem(simple, cwd, scope)
