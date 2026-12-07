@@ -34,7 +34,7 @@ export async function copySelection(term: Terminal): Promise<void> {
   try {
     await navigator.clipboard.writeText(text)
   } catch {
-    toast.error('The browser did not let Seti copy to the clipboard', { duration: Infinity })
+    toast.error('The browser did not let Seti copy to the clipboard')
   }
 }
 
@@ -46,7 +46,7 @@ export async function pasteClipboard(term: Terminal): Promise<void> {
       term.paste(text)
     }
   } catch {
-    toast.error('The browser did not let Seti read the clipboard', { duration: Infinity })
+    toast.error('The browser did not let Seti read the clipboard')
   }
 }
 

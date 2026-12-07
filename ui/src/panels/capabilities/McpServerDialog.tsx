@@ -12,10 +12,10 @@ import {
 import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
+import { OptionSelect } from '@/components/OptionSelect'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from '@/lib/toast'
 import { OAuthFields, type OAuthForm } from './OAuthFields'
 import { PairRows } from './PairRows'
@@ -120,24 +120,19 @@ function LocationField({ form, set, repos }: { form: Form; set: (patch: Partial<
   }
   return (
     <Field label={form.scope === 'project' ? 'Repo' : 'Directory'}>
-      <Select
+      <OptionSelect
+        label="Location"
+        placeholder="Pick a repo"
+        className="w-full"
         value={form.location}
-        onValueChange={(location) => {
+        choices={[
+          ...(form.scope === 'local' ? [{ value: HOME, label: 'Home directory' }] : []),
+          ...repos.map((repo) => ({ value: repo.id, label: repo.slug })),
+        ]}
+        onChange={(location) => {
           set({ location })
         }}
-      >
-        <SelectTrigger aria-label="Location" className="w-full">
-          <SelectValue placeholder="Pick a repo" />
-        </SelectTrigger>
-        <SelectContent>
-          {form.scope === 'local' && <SelectItem value={HOME}>Home directory</SelectItem>}
-          {repos.map((repo) => (
-            <SelectItem key={repo.id} value={repo.id}>
-              {repo.slug}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      />
     </Field>
   )
 }
@@ -273,45 +268,29 @@ export function McpServerDialog({
         />
       </Field>
       <Field label="Transport">
-        <Select
+        <OptionSelect
+          label="Transport"
+          className="w-full"
           value={form.transport}
-          onValueChange={(value) => {
+          choices={MCP_ADD_TRANSPORTS.map((t) => ({ value: t, label: TRANSPORT_LABEL[t] }))}
+          onChange={(value) => {
             const transport = MCP_ADD_TRANSPORTS.find((t) => t === value) ?? 'http'
             set({ transport, pairs: [newPair()] })
           }}
-        >
-          <SelectTrigger aria-label="Transport" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {MCP_ADD_TRANSPORTS.map((t) => (
-              <SelectItem key={t} value={t}>
-                {TRANSPORT_LABEL[t]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       </Field>
       <Field label="Config scope">
-        <Select
+        <OptionSelect
+          label="Config scope"
+          className="w-full"
           value={form.scope}
-          onValueChange={(value) => {
+          choices={MCP_CONFIG_SCOPES.map((s) => ({ value: s, label: SCOPE_LABEL[s] }))}
+          onChange={(value) => {
             const scope = MCP_CONFIG_SCOPES.find((s) => s === value) ?? 'user'
             const location = scope === 'project' && form.location === HOME ? '' : form.location
             set({ scope, location })
           }}
-        >
-          <SelectTrigger aria-label="Config scope" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {MCP_CONFIG_SCOPES.map((s) => (
-              <SelectItem key={s} value={s}>
-                {SCOPE_LABEL[s]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       </Field>
       <LocationField form={form} set={set} repos={repos} />
       <TransportFields form={form} set={set} />

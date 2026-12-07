@@ -17,10 +17,11 @@ import {
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { HttpError } from './http.js'
+import { withinFolder, within } from './path-within.js'
 import { sandboxContext } from './session-options.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { teamMembers } from './store/team.js'
-import { fileRules, isHidden, openChecked, pathProblem, taskRoots, within, type FileContext } from './task-files.js'
+import { fileRules, isHidden, openChecked, pathProblem, taskRoots, type FileContext } from './task-files.js'
 import { ensureMember, postTeamMessage } from './team.js'
 import { workspaceDir, WORKSPACE_ENV } from './workspace/dir.js'
 import { copyInto } from './workspace/files.js'
@@ -55,8 +56,7 @@ export function lexicalPath(raw: string, task: Task): string {
     throw refuse(403, raw, 'climbs with ..; give the path itself')
   }
   const variable = `$${WORKSPACE_ENV}`
-  const expanded =
-    raw === variable || raw.startsWith(`${variable}/`) ? workspaceDir(task.id) + raw.slice(variable.length) : raw
+  const expanded = within(raw, variable) ? workspaceDir(task.id) + raw.slice(variable.length) : raw
   return path.isAbsolute(expanded) ? path.normalize(expanded) : path.join(task.cwd, expanded)
 }
 
@@ -93,7 +93,7 @@ function openSource(raw: string, files: FileContext): Source {
     throw refuse(403, raw, 'is a hidden path')
   }
   const real = realOf(lexical, raw)
-  if (!files.roots.some((root) => root.real !== null && within(real, root.real))) {
+  if (!files.roots.some((root) => root.real !== null && withinFolder(real, root.real))) {
     throw refuse(403, raw, 'is outside your working folders and workspace')
   }
   const problem = pathProblem(real, files.rules)
@@ -258,7 +258,7 @@ function eaProblem(source: Source, files: FileContext): string | null {
   }
   const root = files.roots
     .map((each) => each.real)
-    .find((real): real is string => real !== null && within(source.real, real))
+    .find((real): real is string => real !== null && withinFolder(source.real, real))
   const rel = root === undefined ? '' : path.relative(root, source.real)
   return rel.split(path.sep).some((part) => part.startsWith('.')) ? 'is a dot file, which the EA does not open' : null
 }

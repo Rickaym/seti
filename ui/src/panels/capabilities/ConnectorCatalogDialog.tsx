@@ -2,10 +2,13 @@ import type { McpConnector } from '@seti/shared'
 import { Loader2, Plug, Plus, Search, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { ServiceIcon } from '@/components/service-icon/ServiceIcon'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { SECTION_LABEL } from '@/lib/section-label'
+import { cn } from '@/lib/utils'
 import { useConnectors } from './useConnectors'
 import { NEXT_SESSION_NOTE, usePluginAction } from './usePluginAction'
 
@@ -71,7 +74,7 @@ function Group({
   }
   return (
     <section aria-label={label}>
-      <h3 className="bg-muted/40 px-3 py-1 text-2xs font-medium text-muted-foreground uppercase">{label}</h3>
+      <h3 className={cn('bg-muted/40 px-3 py-1', SECTION_LABEL)}>{label}</h3>
       <ul>
         {connectors.map((connector) => (
           <ConnectorRow
@@ -147,9 +150,9 @@ export function ConnectorCatalogDialog({
             </p>
           )}
           {!loading && common.length === 0 && registry.length === 0 && error === '' && (
-            <p className="px-3 py-4 text-muted-foreground">
+            <CardNote>
               {searching ? 'Nothing matches. Add it as a custom server.' : 'Type to search the MCP Registry.'}
-            </p>
+            </CardNote>
           )}
           {loading && (
             <p className="flex items-center gap-1.5 px-3 py-2 text-muted-foreground">

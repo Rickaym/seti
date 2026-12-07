@@ -55,7 +55,7 @@ function YesNo({ question, draft, onDraft }: FieldProps) {
             role="radio"
             aria-checked={picked}
             variant={picked ? 'default' : 'outline'}
-            className="min-w-20 flex-1 pointer-coarse:min-h-11 sm:flex-none"
+            className="min-w-20 flex-1 sm:flex-none"
             title={option.description ?? undefined}
             onClick={() => {
               onDraft(toggleOption(question, draft, option.label))
@@ -164,7 +164,13 @@ export function QuestionField({ question, draft, onDraft, onDismiss }: FieldProp
       ? 'Dismiss this question without answering; the agent decides itself'
       : `Decline: the ${server} server gets no answer`
   return (
-    <section ref={seen} aria-labelledby={heading} data-question-id={question.id} className="space-y-2 py-3">
+    <section
+      ref={seen}
+      aria-labelledby={heading}
+      data-question-id={question.id}
+      data-request-card
+      className="space-y-2 py-3"
+    >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 space-y-1">
           <h3 id={heading} className="text-xs font-semibold text-muted-foreground">

@@ -451,7 +451,7 @@ export function TranscriptPane({
         </div>
       </section>
       <LatestButton stretch={stretch} unseen={unseen} onJump={jumpToLatest} />
-      {!covered && <OwnMessageNav nav={own.nav} seeking={own.seeking} onStep={own.step} />}
+      {!covered && <OwnMessageNav nav={own.nav} seeking={own.seeking} scroller={scroller} onStep={own.step} />}
     </div>
   )
 }

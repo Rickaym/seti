@@ -1,10 +1,29 @@
 import { expect, test } from './support/fixtures.js'
 import { modToggle } from './support/mods.js'
 import { pickOption } from './support/select.js'
-import { band, mockWeather, NOW, resetWeatherMod } from './support/weather.js'
+import { band, mockWeather, NOW, resetWeatherMod, weatherOn } from './support/weather.js'
+
+test.beforeEach(async ({ request }) => {
+  await weatherOn(request)
+})
 
 test.afterEach(async ({ request }) => {
   await resetWeatherMod(request)
+})
+
+test('a new install draws the sun and moon and asks for no weather until the user turns it on', async ({
+  page,
+  request,
+}) => {
+  await resetWeatherMod(request)
+  const asked = await mockWeather(page)
+  await page.clock.setFixedTime(NOW)
+  await page.goto('/#settings/weather.settings')
+  const settings = page.getByRole('main').getByRole('region', { name: 'Settings' })
+  await expect(settings.getByRole('button', { name: 'Weather', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await expect(band(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  expect(asked).toEqual([])
+  expect((await request.get('/api/mods/weather/forecast?lat=1&lon=2')).status()).toBe(409)
 })
 
 test('the band draws the weather at the zone point and names it in its label', async ({ page }) => {

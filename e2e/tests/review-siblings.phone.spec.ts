@@ -12,7 +12,7 @@ test('the review checklist fits a phone and adds the chosen rules with taps', as
   try {
     await page.goto('/#settings/permissions')
     const rules = page.getByRole('region', { name: 'Global rules' })
-    await tapOption(rules.getByRole('combobox', { name: 'Rule action' }), 'review')
+    await tapOption(rules.getByRole('combobox', { name: 'Rule action' }), 'Review')
     await rules.getByRole('textbox', { name: 'New rule' }).fill(server.tool('send_message'))
     await rules.getByRole('button', { name: 'Add' }).tap()
 
@@ -49,7 +49,7 @@ test("the checklist opens over an agent's settings on a phone", async ({ page })
   await mockChatServer(page, server, `/tasks/${id}/permissions`)
   await page.goto(`/#agents/${id}`)
   const details = await openAgentSettings(page, 'Access')
-  await tapOption(details.getByRole('combobox', { name: 'Rule action' }), 'review')
+  await tapOption(details.getByRole('combobox', { name: 'Rule action' }), 'Review')
   await details.getByRole('textbox', { name: 'New rule' }).fill(server.tool('send_message'))
   await details.getByRole('button', { name: 'Add', exact: true }).tap()
 

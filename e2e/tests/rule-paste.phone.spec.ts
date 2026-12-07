@@ -15,7 +15,7 @@ test('the ten Gmail tools pasted on a phone wrap as chips, add with one tap and 
   await removeGmailRules(request)
   await page.goto('/#settings/permissions')
   const rules = page.getByRole('region', { name: 'Global rules' })
-  await tapOption(rules.getByRole('combobox', { name: 'Rule action' }), 'allow')
+  await tapOption(rules.getByRole('combobox', { name: 'Rule action' }), 'Allow')
   const field = rules.getByRole('textbox', { name: 'New rule' })
   await field.tap()
   await page.keyboard.insertText(GMAIL_PASTE)

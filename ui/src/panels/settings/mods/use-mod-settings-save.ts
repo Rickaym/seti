@@ -16,7 +16,7 @@ export function useModSettingsSave(id: string, onSaved: (detail: ModDetail) => v
           refreshModSettings(id)
         },
         (e: unknown) => {
-          toast.error('Seti did not save the setting', { description: errorText(e), duration: Infinity })
+          toast.error('Seti did not save the setting', { description: errorText(e) })
         },
       )
     },

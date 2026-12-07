@@ -2,16 +2,18 @@ import type { ContextFile, ContextPack, RevisionObjectType } from '@seti/shared'
 import { Lightbulb, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AgentChangedMark } from '@/components/AgentChangedMark'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useKnowledgeWaiting } from '@/hooks/useKnowledgeWaiting'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { cn } from '@/lib/utils'
 import { knowledgeSelection, NEW_PACK, NEW_ROLE, packSelection } from '@/panels/context/selection'
 
 function SectionHeader({ title, action }: { title: string; action?: ReactNode }) {
   return (
     <div className="flex h-9 items-center justify-between border-b border-border px-3">
-      <span className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">{title}</span>
+      <span className={SECTION_LABEL}>{title}</span>
       {action}
     </div>
   )
@@ -202,9 +204,7 @@ export function ContextList({
             />
           }
         />
-        {references.length === 0 && (
-          <p className="px-3 py-3 text-xs text-muted-foreground">No packs yet. Create one to attach it to agents.</p>
-        )}
+        {references.length === 0 && <CardNote>No packs yet. Create one to attach it to agents.</CardNote>}
         <PackItems packs={references} selected={selected} onSelect={onSelect} agentChanged={agentChanged} />
       </section>
       <section aria-label="Roles">

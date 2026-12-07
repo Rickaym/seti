@@ -1,27 +1,9 @@
 import { shortModHash, type ModIcon, type ModInfo, type ModManifest } from '@seti/shared'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
-import { navigate } from '@/lib/route'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { ModGlyph } from './ModGlyph'
 import { CATEGORY_LABELS, publisherOf } from './mod-list'
-
-/** Back to the list of mods, on every screen size: a mod's page sits inside Settings, Mods. */
-export function ModsBack() {
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className="-ml-2 shrink-0"
-      aria-label="Back to mods"
-      onClick={() => {
-        navigate('settings', 'mods')
-      }}
-    >
-      <ArrowLeft />
-    </Button>
-  )
-}
 
 /** A mod's icon, name, publisher and version, as its page and the add preview head them. */
 export function ModIdentity({
@@ -55,7 +37,7 @@ export function ModIdentity({
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">{label}</dt>
+      <dt className={SECTION_LABEL}>{label}</dt>
       <dd className="mt-0.5 wrap-anywhere">{children}</dd>
     </div>
   )

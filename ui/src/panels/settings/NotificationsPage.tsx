@@ -106,7 +106,7 @@ function WorkspaceOnlyRow() {
     try {
       await setWorkspaceOnly(next)
     } catch (e) {
-      toast.error(errorText(e), { duration: Infinity })
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }

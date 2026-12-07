@@ -77,7 +77,7 @@ export function AccessFooter({
           <Button
             size="sm"
             variant="ghost"
-            className="pointer-coarse:h-11"
+
             disabled={busy || own.length === 0}
             onClick={() => void reset()}
           >
@@ -97,7 +97,7 @@ export function AccessFooter({
           <Button
             size="sm"
             variant="outline"
-            className="pointer-coarse:h-11"
+
             disabled={busy || !view.sandboxed}
             onClick={() => void look()}
           >

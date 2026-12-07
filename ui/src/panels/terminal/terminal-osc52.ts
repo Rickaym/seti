@@ -38,7 +38,6 @@ async function writeClipboard(text: string): Promise<void> {
   } catch {
     toast.error('The browser did not let a program in the terminal copy to the clipboard', {
       id: 'terminal-osc52',
-      duration: Infinity,
     })
   }
 }

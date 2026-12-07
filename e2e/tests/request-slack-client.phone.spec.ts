@@ -18,6 +18,9 @@ test.afterEach(async ({ page, request }) => {
   }
 })
 
+/** What the stand-in agent's tool result says it ran, as it appears inside the transcript's JSON. */
+const ranWith = (input: Record<string, unknown>) => JSON.stringify(`ran with ${JSON.stringify(input)}`).slice(1, -1)
+
 test("on a phone a send of the user's own Slack server is edited in place and sent from the notification", async ({
   page,
   request,
@@ -46,6 +49,35 @@ test("on a phone a send of the user's own Slack server is edited in place and se
     .toBe(1)
   const { messages } = await apiData<MessagePage>(request, `/tasks/${task.id}/messages?limit=100`)
   expect(JSON.stringify(messages)).toContain('Release 91 is live.')
+})
+
+test('on a phone a Markdown send keeps its line breaks with one tap before Send', async ({ page, request }) => {
+  const server = await markedSlackClient()
+  servers.push(server)
+  await page.goto('/#settings')
+  const text = 'Release 91 is live\nThanks all'
+  const input = { channel_id: '#team-core', text, content_type: 'text/markdown' }
+  const { task, card } = await askedFor(page, request, clientTool(server, 'conversations_add_message'), input)
+  await expect(card.getByTestId('plain-message')).toHaveText('Release 91 is liveThanks all')
+  await expect(card).toContainText('Markdown: Slack joins 1 line break')
+  const keep = card.getByRole('switch', { name: 'Line breaks' })
+  await expectTouchTarget(keep.locator('xpath=..'), 'Line breaks')
+  await keep.tap()
+  await expect(card.getByTestId('plain-message')).toHaveText(text)
+  await expect(card).toContainText('Plain text')
+  await expectFitsPhone(page, 'a Markdown send with its line breaks kept')
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await card.screenshot({ path: test.info().outputPath(`phone-line-breaks-${scheme}.png`) })
+  }
+  await card.getByRole('button', { name: `Send: ${task.title}` }).tap()
+  await expect(card).toHaveCount(0)
+  await expect
+    .poll(async () => {
+      const { messages } = await apiData<MessagePage>(request, `/tasks/${task.id}/messages?limit=100`)
+      return JSON.stringify(messages).includes(ranWith({ ...input, content_type: 'text/plain' }))
+    })
+    .toBe(true)
 })
 
 test('on a phone a reaction takes Yes from the notification', async ({ page, request }) => {

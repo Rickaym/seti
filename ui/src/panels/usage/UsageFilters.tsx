@@ -54,7 +54,7 @@ export function UsageFilters({
           <Input
             type="date"
             aria-label="From"
-            className="h-8 w-auto pointer-coarse:h-11"
+            className="h-8 w-auto"
             value={filter.from}
             onChange={(e) => {
               onChange({ ...filter, from: e.target.value })
@@ -63,7 +63,7 @@ export function UsageFilters({
           <Input
             type="date"
             aria-label="To"
-            className="h-8 w-auto pointer-coarse:h-11"
+            className="h-8 w-auto"
             value={filter.to}
             onChange={(e) => {
               onChange({ ...filter, to: e.target.value })
@@ -94,7 +94,7 @@ export function UsageFilters({
         <Button
           variant="outline"
           size="sm"
-          className="pointer-coarse:min-h-11"
+
           aria-label={`Show every agent, not only ${filter.agent.name}`}
           onClick={() => {
             onChange({ ...filter, agent: null })
