@@ -48,6 +48,8 @@ async function install(args: string[], options: { repo?: string; piped?: boolean
   const piped = options.piped === true
   // eslint-disable-next-line sonarjs/no-os-command-from-path -- tests use the bash on PATH
   const child = spawn('bash', piped ? ['-s', '--', ...args] : [INSTALLER, ...args], { env })
+  // A script that exits on a bad option before it reads its input closes the pipe; that is fine.
+  child.stdin.on('error', () => undefined)
   child.stdin.end(piped ? fs.readFileSync(INSTALLER) : '')
   let stdout = ''
   let stderr = ''
