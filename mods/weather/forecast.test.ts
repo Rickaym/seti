@@ -40,13 +40,18 @@ const answer = async (body: unknown, status = 200): Promise<ModFetchResponse> =>
   Promise.resolve({ status, url: '', headers: [], body: JSON.stringify(body) })
 
 /** The weather mod's server half on a fake mod API, with its cache in memory. */
-function startWeather(fetch: (url: string) => Promise<ModFetchResponse>, env: Record<string, string> = {}) {
+function startWeather(
+  fetch: (url: string) => Promise<ModFetchResponse>,
+  env: Record<string, string> = {},
+  settings: Record<string, unknown> = { weather: true },
+) {
   const routes = new Map<string, ModRouteHandler>()
   const cached = new Map<string, { value: unknown; ttl: number }>()
   const fetchMock = vi.fn(fetch)
   const api = {
     fetch: fetchMock,
     env: (name: string) => env[name],
+    settings: { get: async () => Promise.resolve(settings) },
     cache: {
       get: async (key: string) => Promise.resolve(cached.get(key)?.value),
       set: async (key: string, value: unknown, ttl: number) => {
@@ -147,6 +152,12 @@ describe('forecastUrl', () => {
 })
 
 describe('GET /api/mods/weather/forecast', () => {
+  it('asks nothing while Weather is off, as it is on a new install', async () => {
+    const { forecast, fetchMock } = startWeather(async () => answer(openMeteoBody()), {}, { weather: false })
+    expect((await forecast({ lat: '52.5', lon: '13.4' })).status).toBe(409)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('asks Open-Meteo for the rounded point and answers in Seti shape', async () => {
     const { forecast, fetchMock } = startWeather(async () => answer(openMeteoBody()))
     const { status, data } = await forecast({ lat: '52.5234', lon: '13.4049' })
