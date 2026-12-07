@@ -40,7 +40,7 @@ export function AgentFixCi({ agent, prs, inline = false, onSent }: AgentFixCiPro
   }
   return (
     <Hint text={hint}>
-      <Button size="xs" className="shrink-0 pointer-coarse:min-h-11" data-testid="fix-ci-all" onClick={send}>
+      <Button size="xs" className="shrink-0" data-testid="fix-ci-all" onClick={send}>
         <Wrench />
         Fix CI
       </Button>

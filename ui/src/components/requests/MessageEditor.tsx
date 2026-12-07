@@ -36,7 +36,7 @@ function EditLines({ draft, onReset }: { draft: MessageDraft; onReset: () => voi
         <Button
           size="xs"
           variant="ghost"
-          className="text-muted-foreground pointer-coarse:h-11"
+          className="text-muted-foreground"
           title="Restore the agent's text"
           onClick={onReset}
         >
