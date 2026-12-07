@@ -2,6 +2,7 @@ import { type CodexSettingsInput, type CodexStatus } from '@seti/shared'
 import { Scale, TerminalSquare } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { ToggleButton } from '@/components/ToggleButton'
 import { useInstallPoll } from '@/hooks/useInstallPoll'
 import { refreshRuntimes, useRuntimes } from '@/hooks/useRuntimes'
@@ -80,7 +81,7 @@ export function CodexCard() {
   if (data === undefined) {
     return (
       <SettingsCard title="Codex">
-        <p className="px-3 py-3 text-muted-foreground">{error ?? 'Loading...'}</p>
+        <CardNote>{error ?? 'Loading...'}</CardNote>
       </SettingsCard>
     )
   }

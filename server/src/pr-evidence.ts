@@ -28,7 +28,7 @@ const PREFIXES = new Set(['', 'env', 'command', 'exec', 'time', 'timeout', 'nice
 
 const WRAPPERS = new Set(['(', ')', "'", '"'])
 
-function unquote(token: string): string {
+function unwrapToken(token: string): string {
   let start = 0
   let end = token.length
   while (start < end && WRAPPERS.has(token.charAt(start))) {
@@ -60,7 +60,7 @@ interface PushTargets {
 
 /** The arguments after `git push` in one shell segment; null when the segment runs no push. */
 function pushArgs(segment: string): string[] | null {
-  const tokens = segment.trim().split(/\s+/).map(unquote)
+  const tokens = segment.trim().split(/\s+/).map(unwrapToken)
   const git = tokens.indexOf('git')
   if (git === -1 || !tokens.slice(0, git).every((token) => PREFIX_ARG.test(token) || PREFIXES.has(token))) {
     return null

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
-import path from 'node:path'
 import { mcpEnabled, type Task } from '@seti/shared'
 import { canonicalRoot } from './git-dirs.js'
+import { within } from './path-within.js'
 import { hostClaudeJson } from './sandbox-mcp.js'
 import { mcpDefaults, taskMcpChoices } from './store/mcp.js'
 
@@ -53,7 +53,7 @@ export const isBorrowed = (local: ReadonlyMap<string, readonly string[]>, own: r
 
 /** A directory as the user writes it, with ~ for the home directory. */
 export function tilde(dir: string, home = os.homedir()): string {
-  return dir === home || dir.startsWith(`${home}${path.sep}`) ? `~${dir.slice(home.length)}` : dir
+  return within(dir, home) ? `~${dir.slice(home.length)}` : dir
 }
 
 /** Local servers of other directories that a session in `own` lacks; per name the first wins. */

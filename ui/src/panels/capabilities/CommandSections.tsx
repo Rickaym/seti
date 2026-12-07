@@ -1,9 +1,9 @@
 import type { CommandGroup, CommandInfo, ModelEntry, SubagentInfo } from '@seti/shared'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
+import { CardNote } from '@/components/CardNote'
 import { cn } from '@/lib/utils'
 import { PluginTag } from './RuntimeTag'
-import { EmptyRow } from './Section'
 
 const GROUP_OPEN_LIMIT = 15
 
@@ -43,7 +43,7 @@ function commandMeta(command: CommandInfo): string {
 
 export function CommandList({ commands }: { commands: CommandInfo[] }) {
   if (commands.length === 0) {
-    return <EmptyRow>No matching commands.</EmptyRow>
+    return <CardNote>No matching commands.</CardNote>
   }
   return (
     <ul>
@@ -85,7 +85,7 @@ function Group({ group, forceOpen }: { group: CommandGroup; forceOpen: boolean }
 
 export function SkillGroups({ groups, forceOpen }: { groups: CommandGroup[]; forceOpen: boolean }) {
   if (groups.length === 0) {
-    return <EmptyRow>No matching skills.</EmptyRow>
+    return <CardNote>No matching skills.</CardNote>
   }
   return (
     <div>
@@ -98,7 +98,7 @@ export function SkillGroups({ groups, forceOpen }: { groups: CommandGroup[]; for
 
 export function SubagentList({ agents }: { agents: SubagentInfo[] }) {
   if (agents.length === 0) {
-    return <EmptyRow>No subagents.</EmptyRow>
+    return <CardNote>No subagents.</CardNote>
   }
   return (
     <ul>
@@ -117,7 +117,7 @@ export function SubagentList({ agents }: { agents: SubagentInfo[] }) {
 
 export function ModelList({ models }: { models: ModelEntry[] }) {
   if (models.length === 0) {
-    return <EmptyRow>No models.</EmptyRow>
+    return <CardNote>No models.</CardNote>
   }
   return (
     <ul>

@@ -2,6 +2,7 @@ import { endpointHost, type ModelEndpoint } from '@seti/shared'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
@@ -129,7 +130,7 @@ export function EndpointsCard() {
         {codexOn ? '' : ' Turn Codex on to use one.'}
       </p>
       {endpoints.length === 0 ? (
-        <p className="px-3 py-2.5 text-muted-foreground">None yet.</p>
+        <CardNote>None yet.</CardNote>
       ) : (
         endpoints.map((endpoint) => <EndpointRow key={endpoint.id} endpoint={endpoint} />)
       )}

@@ -2,6 +2,7 @@ import type { Orphan, RemovalResult, RemoveOrphansInput } from '@seti/shared'
 import { Copy, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -118,7 +119,7 @@ export function OrphansCard({ orphans }: { orphans: readonly Orphan[] }) {
         </Button>
       </SettingRow>
       {orphans.length === 0 ? (
-        <p className="px-3 py-3 text-muted-foreground">No orphans; every folder belongs to an agent.</p>
+        <CardNote>No orphans; every folder belongs to an agent.</CardNote>
       ) : (
         <ul aria-label="Orphans" className="divide-y divide-border">
           {orphans.map((orphan) => (

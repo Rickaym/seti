@@ -1,4 +1,5 @@
 import type { ComposerCommand, UsageAgent, UsageSkill } from '@seti/shared'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { SettingsCard } from '@/panels/settings/layout'
 import { UsageTable, type UsageColumn } from './UsageTable'
@@ -31,7 +32,7 @@ export function SkillsCard({
   return (
     <SettingsCard title="Skills">
       {used.length === 0 ? (
-        <p className="px-3 py-2 text-muted-foreground">No skills used in this range.</p>
+        <CardNote>No skills used in this range.</CardNote>
       ) : (
         <UsageTable
           label="Skills"
@@ -95,7 +96,7 @@ export function AgentsCard({
   return (
     <SettingsCard title="Agents">
       {agents.length === 0 ? (
-        <p className="px-3 py-2 text-muted-foreground">No agent made a call in this range.</p>
+        <CardNote>No agent made a call in this range.</CardNote>
       ) : (
         <UsageTable
           label="Agents"

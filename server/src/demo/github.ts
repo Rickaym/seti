@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { within } from '../path-within.js'
 
 /** A pull request on the demo's fake GitHub; Seti reads it through the in-process `gh`. */
 export interface DemoPr {
@@ -36,7 +37,7 @@ export function registerDemoRepo(slug: string, dir: string): void {
 export function repoForDir(dir: string): string {
   const resolved = path.resolve(dir)
   for (const [root, slug] of repoDirs) {
-    if (resolved === root || resolved.startsWith(root + path.sep)) {
+    if (within(resolved, root)) {
       return slug
     }
   }
