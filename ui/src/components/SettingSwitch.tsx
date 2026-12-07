@@ -18,7 +18,9 @@ export function SettingSwitch({
 }) {
   return (
     <Hint text={hint}>
-      <Switch aria-label={label} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
+      <span className="inline-flex">
+        <Switch aria-label={label} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
+      </span>
     </Hint>
   )
 }
