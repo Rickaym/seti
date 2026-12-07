@@ -2,9 +2,9 @@ import os from 'node:os'
 import path from 'node:path'
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk'
 import { beneath } from './path-within.js'
-import { shellCommands as lineCommands } from './policy/shell-split.js'
 import { protectedWrite } from './protected-writes.js'
 import { ownBySandbox, type SandboxDirs } from './sandbox-own-dirs.js'
+import { named, simpleCommands } from './shell-commands.js'
 import { cdTarget, commandWords, expandHome, shellCommands, type SimpleCommand } from './shell-words.js'
 
 /** Where an agent may remove or write trees: its own directories and the temporary one. */
@@ -27,16 +27,6 @@ const KILL_REFUSED =
 const GLOB = /[*?[]/
 const KILLERS = new Set(['pkill', 'killall', 'killall5'])
 const LOOKUPS = new Set(['pgrep', 'pidof'])
-
-/** A program as the guard names it: `/bin/rm` and `./rm` are rm. */
-const named = (simple: SimpleCommand): SimpleCommand => {
-  const [program, ...args] = simple.words
-  return program === undefined ? simple : { ...simple, words: [path.basename(program), ...args] }
-}
-
-/** Every simple command a line runs, nested ones included, its words as the program gets them. */
-const simpleCommands = (command: string): SimpleCommand[] =>
-  lineCommands(command).flatMap((text) => shellCommands(text).map((one) => named(commandWords(one.words))))
 
 const isRecursive = (flag: string) =>
   flag === '--recursive' || (/^-[A-Za-z]+$/.test(flag) && (flag.includes('r') || flag.includes('R')))

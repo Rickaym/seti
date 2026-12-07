@@ -1,7 +1,6 @@
 import type { ToolCall } from '@seti/shared'
 import { shellCommand } from './outward.js'
-import { shellCommands as lineCommands } from './policy/shell-split.js'
-import { commandWords, shellCommands } from './shell-words.js'
+import { simpleCommands } from './shell-commands.js'
 
 /** A PR a tool call names: its number, and its owner/repo when the call says it. */
 export interface PrTarget {
@@ -75,9 +74,8 @@ function ghTarget(args: readonly string[]): PrTarget | null {
 
 /** The PRs the gh commands in a shell command act on, where they name one. */
 function bashTargets(command: string): PrTarget[] {
-  const commands = lineCommands(command).flatMap((text) => shellCommands(text))
-  return commands.flatMap((one) => {
-    const [program, ...args] = commandWords(one.words).words
+  return simpleCommands(command).flatMap(({ words }) => {
+    const [program, ...args] = words
     const target = program === 'gh' ? ghTarget(args) : null
     return target === null ? [] : [target]
   })

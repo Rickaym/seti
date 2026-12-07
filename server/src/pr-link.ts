@@ -1,17 +1,38 @@
 import { findPrUrls, type RuntimeEvent, type ToolCall } from '@seti/shared'
 import { isOutward, shellCommand } from './outward.js'
+import { simpleCommands } from './shell-commands.js'
 
-const GH_PR_CREATE = /\bgh\s+pr\s+create\b/
-const GH_API_PULLS = /\bgh\s+api\b[^\n|;&]*\brepos\/[\w.-]+\/[\w.-]+\/pulls(?![\w/])/
 const SENDS_FIELDS = /(?:-X|--method)[\s=]*POST\b|\s(?:-f|-F|--field|--raw-field|--input)[\s=]/i
 const READS_ONLY = /(?:-X|--method)[\s=]*GET\b/i
+const FIELD_FLAGS = new Set(['-f', '-F', '--field', '--raw-field', '--input'])
+const PULLS_PATH = /^\/?repos\/[\w.-]+\/[\w.-]+\/pulls$/
+
+/** The method a `gh api` call names with -X or --method, upper case, or null. */
+function apiMethod(args: readonly string[]): string | null {
+  const at = args.findIndex((arg) => arg === '-X' || arg === '--method')
+  const joined = args.find((arg) => /^(?:-X|--method=)./.test(arg))
+  const method = at === -1 ? joined?.replace(/^(?:-X|--method=)/, '') : args[at + 1]
+  return method === undefined ? null : method.toUpperCase()
+}
+
+/** `gh api` POSTing to a repository's pulls: given a POST, or fields and no other method. */
+function apiCreatesPr(args: readonly string[]): boolean {
+  if (!args.some((arg) => PULLS_PATH.test(arg))) {
+    return false
+  }
+  const method = apiMethod(args)
+  const fields = args.some((arg) => FIELD_FLAGS.has(arg) || /^--(?:raw-)?field=|^-[fF]./.test(arg))
+  return method === 'POST' || (method === null && fields)
+}
 
 /** `gh pr create`, or a `gh api` POST to a repo pulls endpoint (gh POSTs when given fields). */
 export function createsPr(command: string): boolean {
-  if (GH_PR_CREATE.test(command)) {
-    return true
-  }
-  return GH_API_PULLS.test(command) && SENDS_FIELDS.test(command) && !READS_ONLY.test(command)
+  return simpleCommands(command).some(({ words: [program, group, ...rest] }) => {
+    if (program !== 'gh') {
+      return false
+    }
+    return (group === 'pr' && rest[0] === 'create') || (group === 'api' && apiCreatesPr(rest))
+  })
 }
 
 const MCP_CREATE_PR = /(?:^|__)create_pull_request$/i
