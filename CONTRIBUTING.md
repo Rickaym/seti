@@ -295,7 +295,9 @@ Report a vulnerability through GitHub's private vulnerability reporting on
 
 - Labels are one or two words with a lucide icon ("Import", not "Import sessions"); detail goes
   in a tooltip. People remember actions by their icons.
-- A binary mode is a toggle or a switch, never a select.
+- An on/off setting in a settings row is a switch at the row's right. A pressed toggle button is
+  for a mode in a toolbar or a header, or one of several modes in a row of buttons. Neither is
+  ever a select.
 - Every flow works on a phone, configuration included. Touch targets stay large enough for a
   finger, and nothing scrolls sideways.
 - Needs you holds the agents that cannot go on without the user, each with a reason line, and the

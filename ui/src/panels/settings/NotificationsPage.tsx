@@ -1,8 +1,8 @@
 import type { NotificationStatus } from '@seti/shared'
-import { BellRing, Layers, Send, Volume2 } from 'lucide-react'
+import { BellRing, Send } from 'lucide-react'
 import { useState } from 'react'
 import { errorText } from '@/api'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { Button } from '@/components/ui/button'
 import { useNotifications } from '@/hooks/useNotifications'
 import { useWorkspaceOnly } from '@/hooks/useNotifyScope'
@@ -41,11 +41,10 @@ function PushRow({ status, subscribed }: { status: NotificationStatus | undefine
   const { busy, key, toggle, test } = usePushToggle(status)
   return (
     <SettingRow label="Push notifications" stack description={pushDescription(status, subscribed)}>
-      <ToggleButton
-        pressed={subscribed}
+      <SettingSwitch
+        checked={subscribed}
         disabled={busy || pushBlocker() !== null || key === null}
-        onPressedChange={(on) => void toggle(on)}
-        icon={BellRing}
+        onCheckedChange={(on) => void toggle(on)}
         label="Push"
         hint={subscribed ? 'Stop push notifications on this device' : 'Get push notifications on this device'}
       />
@@ -83,16 +82,15 @@ function SoundRow() {
       label="Sound"
       description="A short chime while Seti is open: one for a finished turn, another for an agent that needs you. Kept per browser."
     >
-      <ToggleButton
-        pressed={on}
-        onPressedChange={(next) => {
+      <SettingSwitch
+        checked={on}
+        onCheckedChange={(next) => {
           setSoundOn(next)
           setOn(next)
           if (next) {
             playSound('finished')
           }
         }}
-        icon={Volume2}
         label="Sound"
         hint={on ? 'Stay quiet' : 'Play a chime'}
       />
@@ -122,11 +120,10 @@ function WorkspaceOnlyRow() {
           : 'Off: this device hears about agents in every workspace.'
       }
     >
-      <ToggleButton
-        pressed={on}
+      <SettingSwitch
+        checked={on}
         disabled={busy}
-        onPressedChange={(next) => void change(next)}
-        icon={Layers}
+        onCheckedChange={(next) => void change(next)}
         label="Workspace only"
         hint="Notify this device only about agents in the workspace it has open"
       />

@@ -32,10 +32,10 @@ test('the phone turns on push, sends a test and changes where a tier goes', asyn
   await expect(main.getByRole('heading', { name: 'Notifications', level: 2 })).toBeVisible()
   await expectFitsPhone(page, 'notifications settings')
 
-  const push = main.getByRole('button', { name: 'Push', exact: true })
+  const push = main.getByRole('switch', { name: 'Push', exact: true })
   await push.scrollIntoViewIfNeeded()
   await push.click()
-  await expect(push).toHaveAttribute('aria-pressed', 'true')
+  await expect(push).toHaveAttribute('aria-checked', 'true')
   await expect(main.getByRole('region', { name: 'Push devices' })).toContainText('(this device)')
   await main.getByRole('button', { name: 'Test push', exact: true }).click()
   await expect(toasts(page).filter({ hasText: 'Test sent' })).toBeVisible()

@@ -24,16 +24,16 @@ test.afterEach(async ({ request }) => {
 })
 
 const main = (page: Page) => page.getByRole('main')
-const toggle = (page: Page, name: string) => main(page).getByRole('button', { name, exact: true })
+const toggle = (page: Page, name: string) => main(page).getByRole('switch', { name, exact: true })
 const tier = (page: Page, name: string) => main(page).getByRole('combobox', { name: `${name} tier` })
 const pushesFor = (id: string) => service.pushes.filter((push) => push.payload.tag === id)
 
 async function turnOnPush(page: Page): Promise<void> {
   await page.goto('/#settings/notifications')
-  await expect(toggle(page, 'Push')).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle(page, 'Push')).toHaveAttribute('aria-checked', 'false')
   await toggle(page, 'Push').click()
   await expect(toasts(page).filter({ hasText: 'Push on for this device' })).toBeVisible()
-  await expect(toggle(page, 'Push')).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle(page, 'Push')).toHaveAttribute('aria-checked', 'true')
 }
 
 async function finishAgent(request: APIRequestContext, title: string): Promise<string> {
@@ -86,7 +86,7 @@ test('push turns on with permission, a test arrives, and settings stick', async 
   const devices = main(page).getByRole('region', { name: 'Push devices' })
   await expect(devices).toContainText('(this device)')
 
-  await toggle(page, 'Test push').click()
+  await main(page).getByRole('button', { name: 'Test push', exact: true }).click()
   await expect(toasts(page).filter({ hasText: 'Test sent' })).toBeVisible()
   await expect.poll(() => service.pushes.length).toBe(1)
   const [sent] = service.pushes
@@ -98,18 +98,18 @@ test('push turns on with permission, a test arrives, and settings stick', async 
   await page.getByRole('option', { name: 'Brief' }).click()
   await expect(tier(page, 'Active')).toHaveText('Brief')
   await toggle(page, 'Sound').click()
-  await expect(toggle(page, 'Sound')).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle(page, 'Sound')).toHaveAttribute('aria-checked', 'false')
   await page.reload()
   await expect(tier(page, 'Active')).toHaveText('Brief')
   await expect(tier(page, 'Urgent')).toHaveText('Push')
   await tier(page, 'Urgent').click()
   await expect(page.getByRole('option')).toHaveText(['Push', 'Toast'])
   await page.keyboard.press('Escape')
-  await expect(toggle(page, 'Sound')).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle(page, 'Sound')).toHaveAttribute('aria-checked', 'false')
 
   await devices.getByRole('button', { name: /^Remove / }).click()
   await expect(devices).toContainText('No device gets push yet.')
-  await expect(toggle(page, 'Push')).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle(page, 'Push')).toHaveAttribute('aria-checked', 'false')
 })
 
 test("a device without push is asked first, and each device shows its push service's last answer", async ({ page }) => {
@@ -119,7 +119,7 @@ test("a device without push is asked first, and each device shows its push servi
   await prompt.getByRole('button', { name: 'Turn on' }).click()
   await expect(toasts(page).filter({ hasText: 'Push on for this device' })).toBeVisible()
   await expect(prompt).toBeHidden()
-  await expect(toggle(page, 'Push')).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle(page, 'Push')).toHaveAttribute('aria-checked', 'true')
 
   const devices = main(page).getByRole('region', { name: 'Push devices' })
   await expect(devices).toContainText('No push delivered yet')

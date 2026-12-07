@@ -1,7 +1,6 @@
 import { EA_CLIENT_MESSAGES, callQualityText, type EaHealth } from '@seti/shared'
-import { Forward, UserRoundCheck, VolumeX } from 'lucide-react'
 import { useCallback } from 'react'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { AddressSetting } from '@/components/ea/AddressSetting'
 import {
   DeviceNotes,
@@ -119,10 +118,9 @@ export function EaPage() {
             <TestSpeaker />
           </SettingRow>
           <SettingRow label="EA voice" description="Silences the EA until you turn it back on; it still hears you.">
-            <ToggleButton
-              pressed={call.outputMuted}
-              onPressedChange={store.setOutputMuted}
-              icon={VolumeX}
+            <SettingSwitch
+              checked={call.outputMuted}
+              onCheckedChange={store.setOutputMuted}
               label="Mute EA"
               hint="Mute the EA's voice in this browser"
             />
@@ -161,7 +159,6 @@ export function EaPage() {
             <EaSwitchSetting
               state={settings}
               name="inbox_relays"
-              icon={Forward}
               label="Relays"
               hint="The EA may pass an inbox item to the agent it is about, in its own words, and tells you"
             />
@@ -174,7 +171,6 @@ export function EaPage() {
             <EaSwitchSetting
               state={settings}
               name="pass_tasks_on"
-              icon={UserRoundCheck}
               label="Pass on"
               hint="The EA passes tasks to the fitting agent without asking first"
             />

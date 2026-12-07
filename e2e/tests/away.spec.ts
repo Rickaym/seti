@@ -68,7 +68,7 @@ test('the Away message and the time it lasts are set in Settings, Notifications'
   await card.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(card.getByRole('button', { name: 'Default' })).toBeEnabled()
   await pickOption(card.getByRole('combobox', { name: 'Back in' }), '2 hours')
-  await card.getByRole('button', { name: 'Away', exact: true }).click()
+  await card.getByRole('switch', { name: 'Away', exact: true }).click()
   await expect(card.getByText(/^On until .+, then it turns itself off\.$/)).toBeVisible()
   await expect(awayItem(page, true)).toHaveText(/^Away until /)
   const { deploy } = await askWhileAway(request)
