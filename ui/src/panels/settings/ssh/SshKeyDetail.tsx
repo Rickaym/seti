@@ -1,5 +1,5 @@
 import { sshKeyName, sshKeyUpdateInput, type SshKey, type SshKeyUpdateInput, type SshStatus } from '@seti/shared'
-import { ArrowLeft, ChevronRight, FileKey, Plus, Replace, Trash2 } from 'lucide-react'
+import { ChevronRight, FileKey, Plus, Replace, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, apiPatch, errorText } from '@/api'
 import { CopyButton } from '@/components/CopyButton'
@@ -12,24 +12,12 @@ import { useConfirm } from '@/components/ui/confirm-context'
 import { Input } from '@/components/ui/input'
 import { navigate } from '@/lib/route'
 import { toast } from '@/lib/toast'
-import { SettingsBody, SettingsCard } from '../layout'
+import { SettingsBody, SettingsCard, SettingsPageBack } from '../layout'
 import { NewHostDialog } from './NewHostDialog'
 import { RenameTitle } from './RenameTitle'
 import { sourceText } from './key-choice'
 import { PathField, PrivateKeyField } from './key-fields'
 import { openHost, type SshState } from './ssh-state'
-
-const toList = () => {
-  navigate('settings', 'ssh')
-}
-
-function ListBack() {
-  return (
-    <Button variant="ghost" size="icon-sm" className="-ml-2 shrink-0" aria-label="Back to SSH" onClick={toList}>
-      <ArrowLeft />
-    </Button>
-  )
-}
 
 type Swap = 'paste' | 'file'
 
@@ -229,7 +217,10 @@ export function SshKeyDetail({ id, state }: { id: string; state: SshState }) {
     const loading = status === null && error === ''
     const message = status === null ? error : 'No such SSH key. It may have been removed.'
     return (
-      <SettingsBody narrow header={<PageHeader level={2} title="SSH key" back={<ListBack />} />}>
+      <SettingsBody
+        narrow
+        header={<PageHeader level={2} title="SSH key" back={<SettingsPageBack page="ssh" label="SSH" />} />}
+      >
         <p className={loading ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
           {loading ? 'Loading...' : message}
         </p>
@@ -245,7 +236,7 @@ export function SshKeyDetail({ id, state }: { id: string; state: SshState }) {
           title={sshKey.name}
           heading={<KeyTitle key={sshKey.name} sshKey={sshKey} reload={reload} />}
           description={sourceText(sshKey)}
-          back={<ListBack />}
+          back={<SettingsPageBack page="ssh" label="SSH" />}
           actions={<KeyActions sshKey={sshKey} reload={reload} />}
         />
       }

@@ -1,12 +1,12 @@
 import type { CredentialProfile, CredentialsOverview } from '@seti/shared'
-import { ArrowLeft, Check, Trash2 } from 'lucide-react'
+import { Check, Trash2 } from 'lucide-react'
 import { apiDelete, errorText } from '@/api'
 import { PageHeader } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { navigate } from '@/lib/route'
 import { toast } from '@/lib/toast'
-import { SettingsBody } from '../layout'
+import { SettingsBody, SettingsPageBack } from '../layout'
 import { ProfileAccess } from './ProfileAccess'
 import { ProfileAgents } from './ProfileAgents'
 import { ProfileAws } from './ProfileAws'
@@ -14,18 +14,6 @@ import { ProfileConnections } from './ProfileConnections'
 import { ProfileGitHub } from './ProfileGitHub'
 import { ProfileSshHosts } from './ProfileSshHosts'
 import { ProfileTitle } from './ProfileTitle'
-
-const toList = () => {
-  navigate('settings', 'credentials')
-}
-
-function ListBack() {
-  return (
-    <Button variant="ghost" size="icon-sm" className="-ml-2 shrink-0" aria-label="Back to credentials" onClick={toList}>
-      <ArrowLeft />
-    </Button>
-  )
-}
 
 function deleteMessage(profile: CredentialProfile): string {
   const { agents } = profile
@@ -89,7 +77,16 @@ export function ProfileDetail({
     const loading = overview === null && error === ''
     const status = overview === null ? error : 'No such credential. It may have been deleted.'
     return (
-      <SettingsBody narrow header={<PageHeader level={2} title="Credentials" back={<ListBack />} />}>
+      <SettingsBody
+        narrow
+        header={
+          <PageHeader
+            level={2}
+            title="Credentials"
+            back={<SettingsPageBack page="credentials" label="credentials" />}
+          />
+        }
+      >
         <p className={loading ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
           {loading ? 'Loading...' : status}
         </p>
@@ -105,7 +102,7 @@ export function ProfileDetail({
           title={profile.name}
           heading={<ProfileTitle key={profile.name} profile={profile} onRenamed={reload} />}
           description={profile.builtin ? DESCRIPTION.builtin : DESCRIPTION.custom}
-          back={<ListBack />}
+          back={<SettingsPageBack page="credentials" label="credentials" />}
           actions={profile.builtin ? undefined : <DeleteProfile profile={profile} />}
         />
       }

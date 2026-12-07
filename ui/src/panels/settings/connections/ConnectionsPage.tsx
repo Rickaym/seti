@@ -1,12 +1,12 @@
 import type { Connection } from '@seti/shared'
-import { ArrowLeft, ChevronRight, CircleDashed, Plus, TriangleAlert } from 'lucide-react'
+import { ChevronRight, CircleDashed, Plus, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { PageHeader } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
 import { navigate } from '@/lib/route'
-import { SettingsBody, SettingsHeader, SettingsList } from '../layout'
+import { SettingsBody, SettingsHeader, SettingsList, SettingsPageBack } from '../layout'
 import { AddConnection } from './AddConnection'
 import { ConnectionDetail } from './ConnectionDetail'
 import { kindLabel, statusText } from './connection-form'
@@ -138,26 +138,12 @@ function ConnectionList() {
   )
 }
 
-function Back() {
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className="-ml-2 shrink-0"
-      aria-label="Back to connections"
-      onClick={() => {
-        navigate('settings', 'connections')
-      }}
-    >
-      <ArrowLeft />
-    </Button>
-  )
-}
-
 function ConnectionPage({ id }: { id: string }) {
   const { list, setList, error, reload } = useConnections()
   const connection = list?.find((entry) => entry.id === id)
-  const header = (title: string) => <PageHeader level={2} title={title} back={<Back />} />
+  const header = (title: string) => (
+    <PageHeader level={2} title={title} back={<SettingsPageBack page="connections" label="connections" />} />
+  )
   if (connection === undefined) {
     const waiting = error === '' ? 'Loading...' : error
     const text = list === null ? waiting : 'No such connection. It may have been deleted.'
