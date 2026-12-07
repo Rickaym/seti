@@ -1,5 +1,5 @@
 import type { Question } from '@seti/shared'
-import { Ban, KeyRound, Save } from 'lucide-react'
+import { KeyRound, Save, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
@@ -75,7 +75,7 @@ export function ReplaceSecretField({ question, value, onValue, onDeny, onSave }:
       <div className="flex items-center justify-end gap-2">
         <Hint text="Keep the stored value; the agent goes on without a new one">
           <Button variant="outline" size="sm" onClick={onDeny}>
-            <Ban />
+            <X />
             Deny
           </Button>
         </Hint>

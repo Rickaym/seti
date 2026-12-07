@@ -12,7 +12,7 @@ test('a review fits the phone, and its message is edited and sent with taps', as
   const rule = `mcp__${unique('chat').replace(/\W/g, '_')}`
   await page.goto('/#settings/permissions')
   const rules = page.getByRole('region', { name: 'Global rules' })
-  await tapOption(rules.getByRole('combobox', { name: 'Rule action' }), 'review')
+  await tapOption(rules.getByRole('combobox', { name: 'Rule action' }), 'Review')
   await rules.getByRole('textbox', { name: 'New rule' }).fill(rule)
   await rules.getByRole('button', { name: 'Add' }).tap()
   await expect(rules.getByText(rule, { exact: true })).toBeVisible()
