@@ -16,7 +16,7 @@ const LEGACY_AGENT_TOKEN_FILE = path.join(SETI_HOME, 'agent.env')
 
 const ASSIGNMENT = /^(?:export\s+)?GH_TOKEN\s*=(.*)$/
 
-const unquote = (value: string) => value.replace(/^(["'])(.*)\1$/, '$2')
+const stripPairedQuotes = (value: string) => value.replace(/^(["'])(.*)\1$/, '$2')
 
 /** GH_TOKEN from an env file, or null when the file or the variable is missing or empty. */
 export function readTokenFile(file: string): string | null {
@@ -30,7 +30,7 @@ export function readTokenFile(file: string): string | null {
     .split('\n')
     .map((line) => ASSIGNMENT.exec(line.trim())?.[1])
     .findLast((match) => match !== undefined)
-  const token = value === undefined ? '' : unquote(value.trim())
+  const token = value === undefined ? '' : stripPairedQuotes(value.trim())
   return token === '' ? null : token
 }
 
