@@ -1,3 +1,4 @@
+import { oneLine } from '@seti/shared'
 import type { SubscriptionFacts } from '../store/dream-tidies.js'
 
 const DAY_MS = 24 * 60 * 60_000
@@ -20,11 +21,11 @@ export function unused(facts: SubscriptionFacts, at: number): boolean {
 }
 
 /** Names and kinds come from the user and from senders: one short line each, as data. */
-const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 60)
+const shortLine = (text: string) => oneLine(text).slice(0, 60)
 
 const filterWords = (events: string | null) => {
   const kinds = events === null ? null : (JSON.parse(events) as string[])
-  return kinds === null ? 'every event' : kinds.map(oneLine).join(', ')
+  return kinds === null ? 'every event' : kinds.map(shortLine).join(', ')
 }
 
 function sourceState(facts: SubscriptionFacts): string {
@@ -41,7 +42,7 @@ function activity(facts: SubscriptionFacts): string {
   if (facts.channel_events === 0) {
     return `the channel took no events in ${String(QUIET_DAYS)} days`
   }
-  const kinds = facts.kinds.length === 0 ? '' : `, kinds ${facts.kinds.map(oneLine).join(', ')}`
+  const kinds = facts.kinds.length === 0 ? '' : `, kinds ${facts.kinds.map(shortLine).join(', ')}`
   return `the channel took ${String(facts.channel_events)} events in ${String(QUIET_DAYS)} days${kinds}, none for this agent`
 }
 
@@ -52,7 +53,7 @@ function factsLine(facts: SubscriptionFacts, at: number): string {
       ? 'nothing ever delivered'
       : `last delivery ${facts.last_delivered_at.slice(0, 10)} (${String(daysSince(facts.last_delivered_at, at))} days ago)`
   return [
-    `sub-${String(facts.id)}: ${facts.source} "${oneLine(facts.channel_name)}", takes ${filterWords(facts.events)}`,
+    `sub-${String(facts.id)}: ${facts.source} "${shortLine(facts.channel_name)}", takes ${filterWords(facts.events)}`,
     `subscribed ${facts.created_at.slice(0, 10)}; ${last}; ${activity(facts)}${sourceState(facts)}`,
   ].join('; ')
 }

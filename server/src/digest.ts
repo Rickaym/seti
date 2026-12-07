@@ -1,17 +1,18 @@
 import {
   compactedWithin,
-  QUIET_LABELS,
-  quietReason,
   type DigestKind,
   type DigestLine,
   type MessageRow,
+  oneLine,
   type PromptPayload,
+  QUIET_LABELS,
+  quietReason,
+  rowEvents,
   type RuntimeEvent,
   type ShellResult,
   type SubtaskBrief,
   type TaskInput,
   type ToolCall,
-  rowEvents,
   toolEnds,
 } from '@seti/shared'
 import { redactCredentials, redactSecrets } from './scrub.js'
@@ -29,8 +30,6 @@ const quietResult = (call: ToolCall) => call.kind === 'read' || (call.kind === '
 
 /** Input fields that name what a tool other than a command worked on, in order of preference. */
 const TARGET_FIELDS = ['file_path', 'notebook_path', 'path', 'pattern', 'url', 'query', 'description', 'skill']
-
-const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /** Redacts before cutting, so a cut never leaves part of a credential behind. */
 function clip(text: string, max: number): string {

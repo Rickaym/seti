@@ -1,9 +1,10 @@
 import {
   EA_RELAY_COPY_WORDS,
   EA_RELAY_LIMITS,
-  findPrUrls,
   type EaRelay,
   type EaRelayInput,
+  findPrUrls,
+  oneLine,
   type Task,
 } from '@seti/shared'
 import { audit } from './audit.js'
@@ -21,8 +22,8 @@ import { ensureMember, postTeamMessage } from './team.js'
 
 const LABEL_CHARS = 80
 
-const oneLine = (text: string, max = LABEL_CHARS) => {
-  const line = text.replace(/\s+/g, ' ').trim()
+const label = (text: string, max = LABEL_CHARS) => {
+  const line = oneLine(text)
   return line.length <= max ? line : `${line.slice(0, max - 3)}...`
 }
 
@@ -36,12 +37,12 @@ async function sourceLabel(item: RelayItem): Promise<string> {
   switch (item.kind) {
     case 'channel_event': {
       const name = item.channel_id === null ? undefined : await eaRelays.channelName(item.channel_id)
-      return name === undefined ? 'an alert' : `an alert in the ${oneLine(name)} channel`
+      return name === undefined ? 'an alert' : `an alert in the ${label(name)} channel`
     }
     case 'team_mention':
-      return `a group chat message from ${oneLine(item.source)}`
+      return `a group chat message from ${label(item.source)}`
     case 'watch_event':
-      return `an update of ${oneLine(item.source)}`
+      return `an update of ${label(item.source)}`
     case 'followup':
     case 'reminder':
       return 'a follow-up'
@@ -102,7 +103,7 @@ async function recipientTask(to: string): Promise<Task> {
   const member = (await teamMembers.byHandles([ref])).at(0)
   const task = (await tasks.get(ref)) ?? (member === undefined ? undefined : await tasks.get(member.task_id))
   if (task === undefined) {
-    throw new HttpError(404, `No agent has the id or handle ${oneLine(ref, 40)}`)
+    throw new HttpError(404, `No agent has the id or handle ${label(ref, 40)}`)
   }
   if (task.archived_at !== null) {
     throw new HttpError(409, `${task.title} is archived; it gets no relays until the user restores it`)

@@ -1,3 +1,4 @@
+import { oneLine } from '@seti/shared'
 import { messagingService } from './mcp-identity.js'
 import { TOO_LONG, tooLong } from './policy/command-size.js'
 import { slackClientSummary } from './policy/plain-slack-client.js'
@@ -34,7 +35,7 @@ export async function summarize(tool: string, input: Record<string, unknown>): P
   const service = tool.startsWith('mcp__') ? await messagingService(server) : null
   const slack = service === 'slack' ? await slackSendSummary(tool, input) : null
   const shown = (service === 'slack-client' ? slackClientSummary(tool, input) : slack) ?? text
-  return clip(redactSecrets(shown.replace(/\s+/g, ' ').trim()), SUMMARY_CHARS)
+  return clip(redactSecrets(oneLine(shown)), SUMMARY_CHARS)
 }
 
 const DESCRIPTION_CHARS = 200
