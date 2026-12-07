@@ -35,11 +35,19 @@ const REMOVED: Record<ObjectArea, string> = {
   context: 'deleting this copy does not delete the CLAUDE.md file; empty it instead',
 }
 
+/** The folders Seti mirrors data into and those below; the rest of a workspace is the agent's. */
 function subfolders(root: string): string[] {
-  return fs
-    .readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)))
+  return Object.values(OBJECT_DIRS).flatMap((area) => {
+    const top = path.join(root, area)
+    if (fs.statSync(top, { throwIfNoEntry: false })?.isDirectory() !== true) {
+      return []
+    }
+    const below = fs
+      .readdirSync(top, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)))
+    return [area, ...below]
+  })
 }
 
 const areaOf = (rel: string): ObjectArea | null =>

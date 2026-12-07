@@ -162,10 +162,13 @@ with another top-level folder.
   `SIZE_CAPS` and marks such a size `capped`; one walk also sizes every folder directly inside.
   `server/src/size-cache.ts` keeps sizes for 10 minutes or longer, saves them in `folder_sizes`
   so a restart does not walk again, and serves the old value while a new one is measured (RES-19).
-  Every walk and every look into folders (`server/src/folder-scans.ts`) runs in the storage worker,
-  a child process with its own heap cap at the lowest priority (`server/src/storage-worker.ts`,
+  Every walk and every look into folders (`server/src/folder-scans.ts`, and the dream tidy's list
+  and use checks in `server/src/idle-walk.ts`) runs in the storage worker, a child process with
+  its own heap cap at the lowest priority (`server/src/storage-worker.ts`,
   `server/src/storage-child.ts`, RES-27); plans and work checks wait their turn in
-  `server/src/background-memo.ts`.
+  `server/src/background-memo.ts`. ESLint refuses a synchronous folder listing on the server
+  outside the files `eslint/sync-fs-fence.js` names, and any synchronous disk call in
+  `server/src/dreams/`.
 - **Tree.** `GET /api/tasks/:id/files/tree` (`server/src/task-files-tree.ts`) lists one folder
   through the same checks as `files/list`, with each folder's cached size, a rebuildable mark and
   a git badge from `git status --porcelain=v2 --branch` (`server/src/git-state.ts`, cached for 30

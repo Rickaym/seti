@@ -54,7 +54,7 @@ describe('a Claude Code dream', () => {
   const options = dreamOptions(
     spec,
     launcher,
-    host(() => null),
+    host(async () => Promise.resolve(null)),
     new AbortController(),
   )
 
@@ -85,7 +85,7 @@ describe('a Claude Code dream', () => {
     const refusing = dreamOptions(
       spec,
       launcher,
-      host((call) => (call.kind === 'edit' ? 'A dream writes only its memory folder.' : null)),
+      host(async (call) => Promise.resolve(call.kind === 'edit' ? 'A dream writes only its memory folder.' : null)),
       new AbortController(),
     )
     const [matcher] = refusing.hooks?.PreToolUse ?? []

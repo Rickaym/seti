@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { ToolCall, ToolKind } from '@seti/shared'
 import { readOnly } from '../policy/read-only.js'
@@ -68,23 +68,30 @@ function shellAnswer(call: ToolCall, places: DreamPlaces): GateAnswer {
   return 'A dream runs only commands that read, one at a time on named paths, without globs, redirections or chains: ls, cat, head, tail, wc, stat, du, diff, grep, find without actions, and git status, log, diff, show, branch, worktree list and stash list. List and read files with Glob, Grep and Read, and write memory with Write or Edit.'
 }
 
-/** Bytes and files the memory folder holds now, as the host sees it. */
-function folderSize(dir: string): { bytes: number; files: number } {
+/** Entries a look at the memory folder reads; past them it counts as over its limit. */
+const FOLDER_ENTRIES_MAX = 4 * MEMORY_CAP.files
+
+/** Bytes and files the memory folder holds now, as the host sees it; null past what a look reads. */
+async function folderSize(dir: string): Promise<{ bytes: number; files: number } | null> {
   let bytes = 0
   let files = 0
-  const walk = (at: string) => {
-    for (const entry of fs.readdirSync(at, { withFileTypes: true })) {
+  let seen = 0
+  const queue = [dir]
+  for (let at = queue.pop(); at !== undefined; at = queue.pop()) {
+    const entries = await fs.readdir(at, { withFileTypes: true }).catch(() => [])
+    seen += entries.length
+    if (seen > FOLDER_ENTRIES_MAX) {
+      return null
+    }
+    for (const entry of entries) {
       const full = path.join(at, entry.name)
       if (entry.isDirectory()) {
-        walk(full)
+        queue.push(full)
       } else if (entry.isFile()) {
         files += 1
-        bytes += fs.statSync(full).size
+        bytes += (await fs.stat(full)).size
       }
     }
-  }
-  if (fs.existsSync(dir)) {
-    walk(dir)
   }
   return { bytes, files }
 }
@@ -101,7 +108,7 @@ interface Change {
 }
 
 /** Why one file change is refused, or null; the memory folder is checked on the host. */
-function changeAnswer({ file, change }: Change, places: DreamPlaces, hostMemory: string): GateAnswer {
+async function changeAnswer({ file, change }: Change, places: DreamPlaces, hostMemory: string): Promise<GateAnswer> {
   const inMemory = inside(file, places.memory)
   if (!inMemory && !inside(file, places.night)) {
     return `A dream writes only its memory folder, ${places.memory}. Everything else is read-only; put what matters in the report.`
@@ -121,20 +128,29 @@ function changeAnswer({ file, change }: Change, places: DreamPlaces, hostMemory:
 }
 
 /** Why a change to a memory file is refused: a file that is not text, or the folder's limit. */
-function memoryAnswer(host: string, change: Change['change'], hostMemory: string): GateAnswer {
-  const existing = fs.existsSync(host) ? fs.readFileSync(host) : null
+async function memoryAnswer(host: string, change: Change['change'], hostMemory: string): Promise<GateAnswer> {
+  const existing = await fs.readFile(host).catch((e: unknown) => {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
+      return null
+    }
+    throw e
+  })
   if (existing !== null && asText(existing) === null) {
     return 'That file is not text; a dream changes only text files.'
   }
-  const now = folderSize(hostMemory)
-  const files = now.files + (existing === null ? 1 : 0)
-  if (now.bytes + growth(change, existing?.length ?? 0) > MEMORY_CAP.bytes || files > MEMORY_CAP.files) {
+  const now = await folderSize(hostMemory)
+  const files = (now?.files ?? Infinity) + (existing === null ? 1 : 0)
+  if (
+    now === null ||
+    now.bytes + growth(change, existing?.length ?? 0) > MEMORY_CAP.bytes ||
+    files > MEMORY_CAP.files
+  ) {
     return `The memory folder would pass its limit of ${String(MEMORY_CAP.bytes / 1024)} KB or ${String(MEMORY_CAP.files)} files. Merge and shorten instead.`
   }
   return null
 }
 
-function editAnswer(call: ToolCall, places: DreamPlaces, hostMemory: string): GateAnswer {
+async function editAnswer(call: ToolCall, places: DreamPlaces, hostMemory: string): Promise<GateAnswer> {
   const changes = call.edit?.changes ?? []
   if (changes.length === 0) {
     return 'That edit names no file.'
@@ -143,7 +159,7 @@ function editAnswer(call: ToolCall, places: DreamPlaces, hostMemory: string): Ga
     const file = path.resolve(places.cwd, change.path)
     const answer =
       change.op === 'write' || change.op === 'update'
-        ? changeAnswer({ file, change }, places, hostMemory)
+        ? await changeAnswer({ file, change }, places, hostMemory)
         : 'A dream does not delete or move files.'
     if (answer !== null) {
       return answer
@@ -152,7 +168,7 @@ function editAnswer(call: ToolCall, places: DreamPlaces, hostMemory: string): Ga
   return null
 }
 
-type Decide = (call: ToolCall, places: DreamPlaces, hostMemory: string) => GateAnswer
+type Decide = (call: ToolCall, places: DreamPlaces, hostMemory: string) => GateAnswer | Promise<GateAnswer>
 
 /** The kinds of call a dream may make; every other kind is refused. */
 const BY_KIND: Partial<Record<ToolKind, Decide>> = {
@@ -171,7 +187,7 @@ const BY_KIND: Partial<Record<ToolKind, Decide>> = {
  * sandbox shows, writes only inside the memory and night folders and without a credential or
  * past the memory limit, shell lines that only read, and the report; nothing else.
  */
-export function dreamGate(call: ToolCall, places: DreamPlaces, hostMemory: string): GateAnswer {
+export async function dreamGate(call: ToolCall, places: DreamPlaces, hostMemory: string): Promise<GateAnswer> {
   const decide = BY_KIND[call.kind]
   return decide === undefined
     ? `A dream cannot use ${call.name}: it reads, writes its memory folder and reports, and nothing else.`

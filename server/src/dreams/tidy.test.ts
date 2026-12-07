@@ -69,8 +69,8 @@ async function agent(title: string, at?: string): Promise<Task> {
   return task
 }
 
-const listedOf = (task: Task) =>
-  new Map(unusedFiles(tidyRoots(task)).map((item): [string, Unused] => [item.path, item]))
+const listedOf = async (task: Task) =>
+  new Map((await unusedFiles(tidyRoots(task), 'test unused')).items.map((item): [string, Unused] => [item.path, item]))
 
 const newRun = async (task: Task) =>
   dreamRuns.start({ task_id: task.id, night: '2026-12-01', kind: 'nightly', model: 'm' })
@@ -93,7 +93,7 @@ describe("a dream's workspace tidy", () => {
       age(target, 20)
     }
 
-    const listed = [...listedOf(task).keys()].sort((a, b) => a.localeCompare(b))
+    const listed = [...(await listedOf(task)).keys()].sort((a, b) => a.localeCompare(b))
 
     expect(listed).toEqual([path.join(task.cwd, 'downloads'), exportDir].sort((a, b) => a.localeCompare(b)))
   })
@@ -107,7 +107,7 @@ describe("a dream's workspace tidy", () => {
       age(target, 20)
     }
     await agent('Neighbour', path.join(task.cwd, 'shared'))
-    const listed = listedOf(task)
+    const listed = await listedOf(task)
     const run = await newRun(task)
     const propose = async (target: string) => fileProposal(task, run, listed, { target, reason: 'stale' })
 
@@ -175,7 +175,7 @@ describe("a dream's workspace tidy", () => {
     write(path.join(task.cwd, 'old', 'node_modules', 'i.js'), 10)
     age(zip, 20)
     age(path.join(task.cwd, 'old'), 20)
-    const listed = listedOf(task)
+    const listed = await listedOf(task)
     const run = await newRun(task)
     await fileProposal(task, run, listed, { target: zip, reason: 'stale' })
 
@@ -191,7 +191,7 @@ describe("a dream's workspace tidy", () => {
     const task = await agent('Sweeper')
     const zip = write(path.join(task.cwd, 'old.zip'), 2 * MB)
     age(zip, 20)
-    const listed = listedOf(task)
+    const listed = await listedOf(task)
     const run = await newRun(task)
     await fileProposal(task, run, listed, { target: zip, reason: 'stale' })
     await tidyWorkspace(task, run, listed)

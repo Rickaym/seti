@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { DreamCleanup, TrashItem } from '@seti/shared'
 import { audit } from '../audit.js'
@@ -18,16 +18,16 @@ const TRASH_KEEP_TIGHT_MS = 3 * DAY_MS
 const SWEEP_MS = 60 * 60_000
 
 /** A fresh folder in the trash for one item, one level below its root. */
-function newSlot(cleanupId: number): string {
-  fs.mkdirSync(TRASH_ROOT, { recursive: true, mode: 0o700 })
-  return fs.mkdtempSync(path.join(TRASH_ROOT, `p${String(cleanupId)}-`))
+async function newSlot(cleanupId: number): Promise<string> {
+  await fs.mkdir(TRASH_ROOT, { recursive: true, mode: 0o700 })
+  return fs.mkdtemp(path.join(TRASH_ROOT, `p${String(cleanupId)}-`))
 }
 
 /** Moves a path into a trash slot; across disks it refuses rather than copy and delete. */
 async function moveIn(from: string, slot: string): Promise<string> {
   const to = path.join(slot, path.basename(from))
   try {
-    fs.renameSync(from, to)
+    await fs.rename(from, to)
   } catch (e) {
     await removeOwnedDir(slot, 'trash', [])
     const crossDisk = (e as NodeJS.ErrnoException).code === 'EXDEV'
@@ -38,7 +38,7 @@ async function moveIn(from: string, slot: string): Promise<string> {
 
 /** Moves what a dream's tidy checked into the trash, restorable until its keep ends. */
 export async function applyIntoTrash(cleanup: DreamCleanup, checked: Checked): Promise<TrashItem> {
-  const trashPath = await moveIn(checked.path, newSlot(cleanup.id))
+  const trashPath = await moveIn(checked.path, await newSlot(cleanup.id))
   const item = await trashItems.add({
     task_id: cleanup.task_id,
     proposal_id: cleanup.id,
@@ -69,10 +69,10 @@ export async function restoreFromTrash(id: number): Promise<TrashItem> {
     throw new HttpError(404, 'No such item in the trash')
   }
   const { item, trashPath } = found
-  if (fs.existsSync(item.original_path)) {
+  if ((await fs.lstat(item.original_path).catch(() => null)) !== null) {
     throw new HttpError(409, `${item.original_path} is taken; move it away first`)
   }
-  fs.renameSync(trashPath, item.original_path)
+  await fs.rename(trashPath, item.original_path)
   await removeOwnedDir(path.dirname(trashPath), 'trash', [])
   await trashItems.restored(item.id)
   await audit.record({
