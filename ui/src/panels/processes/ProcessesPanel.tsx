@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useNow } from '@/hooks/useNow'
 import { PANES } from '@/lib/pane-size'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { WIDE_BUTTON, WIDE_LABEL } from '@/lib/wide-label'
@@ -210,7 +211,7 @@ function ProcessRow({ process, onStop }: { process: AgentProcess; onStop: (p: Ag
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section aria-label={title} className="space-y-2">
-      <h3 className="text-2xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+      <h3 className={SECTION_LABEL}>{title}</h3>
       {children}
     </section>
   )

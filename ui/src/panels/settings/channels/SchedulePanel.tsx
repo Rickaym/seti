@@ -5,6 +5,8 @@ import { apiGet } from '@/api'
 import { browserTimezone } from '@/components/schedule/cron'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { navigate } from '@/lib/route'
+import { SECTION_LABEL } from '@/lib/section-label'
+import { cn } from '@/lib/utils'
 import { DeliveryLabel } from './DeliveryPicker'
 import {
   AGENDA_RANGES,
@@ -92,7 +94,7 @@ function Entry({ entry, onOpen }: { entry: AgendaEntry; onOpen: (entry: AgendaEn
 function Day({ day, onOpen }: { day: AgendaDay; onOpen: (entry: AgendaEntry) => void }) {
   return (
     <section aria-label={day.label}>
-      <h3 className="mb-1.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">{day.label}</h3>
+      <h3 className={cn('mb-1.5', SECTION_LABEL)}>{day.label}</h3>
       <ul className="border border-border bg-card text-xs">
         {day.entries.map((entry) => (
           <Entry key={entry.key} entry={entry} onOpen={onOpen} />

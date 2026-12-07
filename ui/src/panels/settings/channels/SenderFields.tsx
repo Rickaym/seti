@@ -4,6 +4,8 @@ import { OptionSelect } from '@/components/OptionSelect'
 import { Field } from '@/components/crud/CrudForm'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { SECTION_LABEL } from '@/lib/section-label'
+import { cn } from '@/lib/utils'
 import type { SenderForm } from './sender-form'
 
 type Set = (change: Partial<SenderForm>) => void
@@ -107,9 +109,7 @@ function Toggle({
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="col-span-full grid grid-cols-1 gap-4 border-t border-border pt-3 sm:grid-cols-2">
-      <legend className="float-left col-span-full text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-        {title}
-      </legend>
+      <legend className={cn('float-left col-span-full', SECTION_LABEL)}>{title}</legend>
       {children}
     </fieldset>
   )

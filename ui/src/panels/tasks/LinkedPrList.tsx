@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useBatches } from '@/hooks/useBatches'
 import { useNarrow } from '@/hooks/useMedia'
 import { refreshTasks } from '@/hooks/useTasks'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { relativeTime } from '@/lib/time'
 import { TOUCH_TARGET } from '@/lib/touch'
 import { cn } from '@/lib/utils'
@@ -119,7 +120,12 @@ function GroupedRows({ matches, ...shared }: RowsProps) {
     <>
       {groups.map(({ group, count, rows }) => (
         <section key={group} aria-label={PR_GROUPS[group].title}>
-          <h3 className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-popover px-3 py-1 text-2xs font-semibold text-muted-foreground uppercase">
+          <h3
+            className={cn(
+              'sticky top-0 z-10 flex items-center justify-between border-b border-border bg-popover px-3 py-1',
+              SECTION_LABEL,
+            )}
+          >
             {PR_GROUPS[group].title}
             <span className="tabular-nums">{count}</span>
           </h3>
