@@ -1,5 +1,5 @@
-import type { ToolCall } from '@seti/shared'
-import { at, isRecord, parseJson, stringAt, type FoundItem, type ParseResult } from './item.js'
+import { isRecord, type ToolCall } from '@seti/shared'
+import { at, parseJson, stringAt, type FoundItem, type ParseResult } from './item.js'
 import {
   isConversation,
   isSlackTs,

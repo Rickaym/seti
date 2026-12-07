@@ -14,17 +14,17 @@ export interface Block {
 type CodexRow = Extract<MessageRow, { kind: 'sdk'; runtime: 'codex' }>
 type Fields = Record<string, unknown>
 
-const isRecord = (value: unknown): value is Fields => typeof value === 'object' && value !== null
+const isObjectLike = (value: unknown): value is Fields => typeof value === 'object' && value !== null
 
 const isCodexRow = (row: MessageRow): row is CodexRow => row.kind === 'sdk' && row.runtime === 'codex'
 
 /** The notification a Codex row stores: its method and params. */
 function noteOf(row: MessageRow): { method: string; params: Fields } | null {
-  if (!isCodexRow(row) || !isRecord(row.payload.message)) {
+  if (!isCodexRow(row) || !isObjectLike(row.payload.message)) {
     return null
   }
   const { method, params } = row.payload.message
-  return typeof method === 'string' && isRecord(params) ? { method, params } : null
+  return typeof method === 'string' && isObjectLike(params) ? { method, params } : null
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
@@ -36,14 +36,14 @@ const added = (diff: unknown): string =>
     .flatMap((line) => (line.startsWith('+') && !line.startsWith('+++') ? [line.slice(1)] : []))
     .join('\n')
 
-const changesOf = (item: Fields): Fields[] => (Array.isArray(item.changes) ? item.changes.filter(isRecord) : [])
+const changesOf = (item: Fields): Fields[] => (Array.isArray(item.changes) ? item.changes.filter(isObjectLike) : [])
 
 /** The call a Codex item makes, as a tool use, and what it answered, as a tool result. */
 function itemBlocks(item: Fields): Block[] {
   switch (item.type) {
     case 'mcpToolCall': {
       const use = { type: 'tool_use', name: `mcp__${text(item.server)}__${text(item.tool)}`, input: item.arguments }
-      return isRecord(item.result) ? [use, { type: 'tool_result', content: item.result.content }] : [use]
+      return isObjectLike(item.result) ? [use, { type: 'tool_result', content: item.result.content }] : [use]
     }
     case 'commandExecution': {
       const use = { type: 'tool_use', name: 'Bash', input: { command: item.command } }
@@ -71,7 +71,7 @@ export function codexBlocks(row: MessageRow): Block[] {
   if (note.method.endsWith('/outputDelta')) {
     return [{ type: 'tool_result', content: note.params.delta }]
   }
-  return isRecord(note.params.item) ? itemBlocks(note.params.item) : []
+  return isObjectLike(note.params.item) ? itemBlocks(note.params.item) : []
 }
 
 /** How a hidden row is made: which blocks carry a direct message, and what a field becomes. */
@@ -89,7 +89,7 @@ function hiddenItem(item: Fields, hiding: Hiding): Fields {
   const answer = result !== undefined && hiding.marked(result)
   switch (item.type) {
     case 'mcpToolCall': {
-      const args = isRecord(item.arguments) ? item.arguments : {}
+      const args = isObjectLike(item.arguments) ? item.arguments : {}
       const hiddenArgs = Object.fromEntries(Object.keys(args).map((key) => [key, hiding.field(key, args[key])]))
       return { ...item, ...(call ? { arguments: hiddenArgs } : {}), ...(answer ? { result: HIDDEN_RESULT } : {}) }
     }
@@ -122,7 +122,7 @@ export function codexHidden(row: MessageRow, hiding: Hiding): MessageRow {
   let hidden: Fields = params
   if (note.method.endsWith('/outputDelta')) {
     hidden = { ...params, delta: DIRECT_HIDDEN }
-  } else if (isRecord(params.item)) {
+  } else if (isObjectLike(params.item)) {
     hidden = { ...params, item: hiddenItem(params.item, hiding) }
   }
   const message = { ...note, params: hidden }

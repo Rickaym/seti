@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { isRecord } from '@seti/shared'
 import { replaceFile, withStorageLock } from './mcp-oauth.js'
 
 type Json = Record<string, unknown>
 
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
 
 /** Claude Code's credentials file and its global config, which names the signed-in account. */
@@ -38,13 +38,13 @@ function readJson(file: string): { data: Json; mode: number } | null {
   }
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return isObject(parsed) ? { data: parsed, mode: stat.mode & 0o777 } : null
+    return isRecord(parsed) ? { data: parsed, mode: stat.mode & 0o777 } : null
   } catch {
     return null
   }
 }
 
-const signedIn = (oauth: unknown): oauth is Json => isObject(oauth) && text(oauth.accessToken) !== null
+const signedIn = (oauth: unknown): oauth is Json => isRecord(oauth) && text(oauth.accessToken) !== null
 
 /** The stable identity Claude Code itself compares logins by: account and organization ids. */
 export function identityOf(account: Json | null): string | null {
@@ -71,7 +71,7 @@ export function readHostLogin(paths: LoginPaths): HostLogin | null {
     return null
   }
   const account = readJson(paths.config)?.data.oauthAccount
-  const slot = { oauth, account: isObject(account) ? account : null }
+  const slot = { oauth, account: isRecord(account) ? account : null }
   return { ...slot, ...aboutOf(slot), identity: identityOf(slot.account) }
 }
 
@@ -79,7 +79,7 @@ export function readHostLogin(paths: LoginPaths): HostLogin | null {
 export function readConfigDirLogin(dir: string): LoginSlot | null {
   const oauth = readJson(path.join(dir, '.credentials.json'))?.data.claudeAiOauth
   const account = readJson(path.join(dir, '.claude.json'))?.data.oauthAccount
-  return signedIn(oauth) ? { oauth, account: isObject(account) ? account : null } : null
+  return signedIn(oauth) ? { oauth, account: isRecord(account) ? account : null } : null
 }
 
 const LOCK_TRIES = 30

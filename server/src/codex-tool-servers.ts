@@ -1,4 +1,4 @@
-import { hostMatches, MCP_TRANSPORTS, type McpTransport, type ProxyGrant, type Task } from '@seti/shared'
+import { hostMatches, isRecord, MCP_TRANSPORTS, type McpTransport, type ProxyGrant, type Task } from '@seti/shared'
 import { ownProjects, readHostConfig, taskBorrowedServers } from './mcp-borrowed.js'
 import { serverProblem } from './runtimes/capabilities.js'
 import { sandboxServers } from './sandbox-claude-json.js'
@@ -17,8 +17,6 @@ export interface UnusableServer {
   reason: string
 }
 
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-
 const strings = (value: unknown): string[] | null =>
   Array.isArray(value) && value.every((each) => typeof each === 'string') ? value : null
 
@@ -30,8 +28,8 @@ const transportOf = (server: Json): McpTransport['type'] | null => {
 
 /** One filtered server entry as Codex takes it, or why it cannot. */
 function codexServer(name: string, server: unknown): CodexToolServer | UnusableServer {
-  const type = isObject(server) ? transportOf(server) : null
-  if (!isObject(server) || type === null) {
+  const type = isRecord(server) ? transportOf(server) : null
+  if (!isRecord(server) || type === null) {
     return { name, reason: 'Its configuration cannot be read.' }
   }
   const problem = serverProblem('codex', { name, type, plugin: false })
@@ -62,8 +60,8 @@ export function codexServersOf(
     scope.grant.connections.some(
       (each) => each.header !== null && each.hosts.some((pattern) => hostMatches(pattern, hostname)),
     )
-  const projects = isObject(host.projects) ? host.projects : {}
-  const serversOf = (entry: unknown): Json => (isObject(entry) && isObject(entry.mcpServers) ? entry.mcpServers : {})
+  const projects = isRecord(host.projects) ? host.projects : {}
+  const serversOf = (entry: unknown): Json => (isRecord(entry) && isRecord(entry.mcpServers) ? entry.mcpServers : {})
   const local = ownProjects(scope.cwd).map((dir) => serversOf(projects[dir]))
   const all: Json = { ...scope.borrowed, ...serversOf(host) }
   for (const servers of local.toReversed()) {

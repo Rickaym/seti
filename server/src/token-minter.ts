@@ -1,5 +1,5 @@
 import { createHash, randomUUID, type KeyObject } from 'node:crypto'
-import type { MintSettings, StoredSecretName } from '@seti/shared'
+import { isRecord, type MintSettings, type StoredSecretName } from '@seti/shared'
 import { SignJWT } from 'jose'
 import { algorithmOf, KeyError, privateKey, serviceAccount, x5t } from './jwt-keys.js'
 
@@ -52,7 +52,6 @@ const marginOf = (token: MintedToken) => Math.min(MAX_MARGIN_MS, (token.expiresA
 
 type Json = Record<string, unknown>
 
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
 
 /** Replaces each known secret in a message, so a provider echoing one cannot leak it. */
@@ -245,8 +244,8 @@ class Builder {
 
 async function readError(res: Response, used: readonly string[]): Promise<MintError> {
   const body: unknown = await res.json().catch(() => null)
-  const code = isObject(body) ? text(body.error) : null
-  const description = isObject(body) ? text(body.error_description) : null
+  const code = isRecord(body) ? text(body.error) : null
+  const description = isRecord(body) ? text(body.error_description) : null
   const detail = [code, description].filter((part) => part !== null).join(': ')
   const said = detail === '' ? '' : ` (${detail})`
   const reason = `the token endpoint answered ${String(res.status)}${said}`
@@ -289,8 +288,8 @@ export function createTokenMinter(deps: MinterDeps) {
       throw await readError(res, request.used)
     }
     const body: unknown = await res.json().catch(() => null)
-    const token = isObject(body) ? text(body.access_token) : null
-    if (!isObject(body) || token === null) {
+    const token = isRecord(body) ? text(body.access_token) : null
+    if (!isRecord(body) || token === null) {
       throw new MintError('the token endpoint answered without an access_token')
     }
     if (!HEADER_SAFE.test(token)) {

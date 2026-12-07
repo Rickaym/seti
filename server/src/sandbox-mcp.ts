@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { urlAllowed, type SandboxMcpServer, type SandboxPolicy } from '@seti/shared'
+import { isRecord, type SandboxMcpServer, type SandboxPolicy, urlAllowed } from '@seti/shared'
 import { CLAUDE_HOME } from './config.js'
 import { MCP_PROXY_HOST } from './egress-hosts.js'
 import {
@@ -50,8 +50,6 @@ export const proxiedServers = (tokens: McpTokens = mcpTokens, denied: ReadonlySe
 
 type Json = Record<string, unknown>
 
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-
 const filled = (value: unknown) => typeof value === 'string' && value !== ''
 
 function readJsonFile(file: string): { data: Json; mode: number } | null {
@@ -61,7 +59,7 @@ function readJsonFile(file: string): { data: Json; mode: number } | null {
   }
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return isObject(parsed) ? { data: parsed, mode: stat.mode & 0o777 } : null
+    return isRecord(parsed) ? { data: parsed, mode: stat.mode & 0o777 } : null
   } catch {
     return null
   }
@@ -86,13 +84,13 @@ export function forgetSandboxSignIns(claudeDir: string, proxied: ReadonlySet<str
     withStorageLock(credentials, () => {
       const file = readJsonFile(credentials)
       const logins = file?.data.mcpOAuth
-      if (file === null || !isObject(logins)) {
+      if (file === null || !isRecord(logins)) {
         return
       }
       const kept = without(
         logins,
         (key, entry) =>
-          isObject(entry) &&
+          isRecord(entry) &&
           !filled(entry.accessToken) &&
           !filled(entry.refreshToken) &&
           proxied.has(loginName(key, entry)),
