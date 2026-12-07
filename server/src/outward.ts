@@ -1,4 +1,6 @@
 import type { RuntimeEvent, ToolCall } from '@seti/shared'
+import { tooLong } from './policy/command-size.js'
+import { outwardCalls as lineOutward } from './policy/outward.js'
 import { sharedToolWrites } from './shared-tool-writes.js'
 
 const WRITE_WORDS = new Set([
@@ -110,7 +112,10 @@ export function isOutward(call: ToolCall): boolean {
     return sharedToolWrites(call.name) ?? mcpNameKind(call.mcp.tool) !== 'read'
   }
   const command = shellCommand(call)
-  return OUTWARD_BASH.some((re) => re.test(command))
+  if (OUTWARD_BASH.some((re) => re.test(command))) {
+    return true
+  }
+  return command !== '' && !tooLong(command) && lineOutward(command, null, null).length > 0
 }
 
 /** The ids of the calls in these events that can change something outside this machine. */
