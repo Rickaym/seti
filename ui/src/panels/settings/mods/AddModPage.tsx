@@ -11,9 +11,9 @@ import { refreshMods } from '@/hooks/useMods'
 import { withStepUp } from '@/lib/passkeys'
 import { navigate } from '@/lib/route'
 import { toast } from '@/lib/toast'
-import { SettingsBody } from '../layout'
+import { SettingsBody, SettingsPageBack } from '../layout'
 import { ConsentView, PreviewAdds } from './ConsentView'
-import { ModIdentity, ModsBack } from './ModIdentity'
+import { ModIdentity } from './ModIdentity'
 import { ModMarkdown } from './ModMarkdown'
 import { allBound, kb, type Bindings } from './install-state'
 
@@ -200,7 +200,7 @@ export function AddModPage() {
           level={2}
           title="Add a mod"
           description="Seti reads the package and shows what it may do. Nothing runs until you install it."
-          back={<ModsBack />}
+          back={<SettingsPageBack page="mods" label="mods" />}
         />
       }
     >
