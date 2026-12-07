@@ -265,6 +265,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   return (
     <section
       ref={seen}
+      data-request-card
       aria-label={plan ? 'Plan approval' : `Permission request for ${toolLabel(request.tool_name)}`}
       className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', className)}
     >
