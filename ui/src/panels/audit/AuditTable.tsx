@@ -3,6 +3,7 @@ import { AlertTriangle, AudioLines, ChevronRight, Globe } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useNarrow } from '@/hooks/useMedia'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import {
@@ -70,7 +71,7 @@ function SummaryToggle({
 function SentField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-0.5">
-      <dt className="text-2xs font-semibold text-muted-foreground uppercase">{label}</dt>
+      <dt className={SECTION_LABEL}>{label}</dt>
       <dd className="min-w-0">{children}</dd>
     </div>
   )

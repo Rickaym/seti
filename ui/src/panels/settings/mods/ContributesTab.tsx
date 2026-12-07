@@ -1,4 +1,5 @@
 import type { ModManifest } from '@seti/shared'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { contributionGroups } from './mod-contributes'
 
 /** What the mod adds to Seti, group by group, as its manifest declares it. */
@@ -11,7 +12,7 @@ export function ContributesTab({ manifest }: { manifest: ModManifest | null }) {
     <div className="grid max-w-[72ch] gap-5">
       {groups.map((group) => (
         <section key={group.title} aria-label={group.title} className="space-y-1.5">
-          <h3 className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">{group.title}</h3>
+          <h3 className={SECTION_LABEL}>{group.title}</h3>
           <ul className="border border-border bg-card">
             {group.items.map((item) => (
               <li key={item.name} className="border-b border-border px-3 py-2 last:border-b-0">

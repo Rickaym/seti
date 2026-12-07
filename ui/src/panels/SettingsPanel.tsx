@@ -6,6 +6,7 @@ import { useNarrow } from '@/hooks/useMedia'
 import { useNewsPages } from '@/lib/mod-views'
 import { PANES } from '@/lib/pane-size'
 import { navigate } from '@/lib/route'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { cn } from '@/lib/utils'
 import { AboutPage } from '@/panels/settings/AboutPage'
 import { AgentsPage } from '@/panels/settings/AgentsPage'
@@ -93,9 +94,7 @@ function SettingsNav({ selected, opened, nested }: { selected: string; opened: b
     <nav aria-label="Settings pages" className="min-h-0 flex-1 overflow-y-auto pb-2">
       {groups.map((group) => (
         <div key={group.group} role="group" aria-label={group.group}>
-          <div className="px-3 pt-3 pb-1 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-            {group.group}
-          </div>
+          <div className={cn('px-3 pt-3 pb-1', SECTION_LABEL)}>{group.group}</div>
           {group.pages.map((page) => {
             const Icon = page.icon
             const current = shown && page.key === selected
