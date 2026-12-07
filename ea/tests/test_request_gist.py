@@ -10,7 +10,7 @@ def call(tool: str, inputs: dict[str, Any], **extra: Any) -> dict[str, Any]:
     return {
         "id": f"req-{tool}",
         "task_id": "t1",
-        "task_title": "Humbaba",
+        "task_title": "Atlas",
         "tool_name": tool,
         "kind": "tool",
         "summary": str(inputs.get("command") or ""),
@@ -34,13 +34,13 @@ def test_a_push_names_the_branch_and_repo_in_words_and_asks_a_plain_yes() -> Non
         reason="Push to acme/dashboard, outside your organisations",
     )
     assert said(push) == [
-        "Humbaba wants to push the feat login fix branch to the dashboard repo. Shall I allow it?"
+        "Atlas wants to push the feat login fix branch to the dashboard repo. Shall I allow it?"
     ]
     force = call("Bash", {"command": "git push -f origin HEAD:main"})
-    assert said(force) == ["Humbaba wants to force-push the main branch. Shall I read it, or allow it?"]
+    assert said(force) == ["Atlas wants to force-push the main branch. Shall I read it, or allow it?"]
     gone = call("Bash", {"command": "git push origin :old"}, reason="Push to acme/dashboard, outside x")
     assert said(gone) == [
-        "Humbaba wants to delete the old branch on the dashboard repo. Shall I read it, or allow it?"
+        "Atlas wants to delete the old branch on the dashboard repo. Shall I read it, or allow it?"
     ]
     unnamed = call("Bash", {"command": "git push origin feat/x"})
     assert said(unnamed)[0].endswith("Shall I read it, or allow it?")
@@ -53,7 +53,7 @@ def test_a_slack_send_names_the_place_and_offers_to_read_it_first() -> None:
         summary="Send to #deploys: Deploy is done",
     )
     assert said(send) == [
-        "Humbaba wants to send a Slack message to the deploys channel. Shall I read it, or allow it?"
+        "Atlas wants to send a Slack message to the deploys channel. Shall I read it, or allow it?"
     ]
     unknown = call(
         "mcp__slack__slack_send_message",
@@ -66,7 +66,7 @@ def test_a_slack_send_names_the_place_and_offers_to_read_it_first() -> None:
     dm = call(
         "mcp__slack__slack_send_message", {"channel_id": "U01", "message": "hi"}, summary="DM to Dana: hi"
     )
-    assert said(dm) == ["Humbaba wants to send a Slack message to Dana. Shall I read it, or allow it?"]
+    assert said(dm) == ["Atlas wants to send a Slack message to Dana. Shall I read it, or allow it?"]
     assert body_of(send) == "Deploy is done"
 
 
@@ -81,7 +81,7 @@ def test_a_plan_offers_a_summary_and_a_question_reads_its_prompt() -> None:
         "header": "Database",
     }
     assert said(plan, questions=[question]) == [
-        "Humbaba has a plan ready. Shall I summarise it, or approve it?",
+        "Atlas has a plan ready. Shall I summarise it, or approve it?",
         "Billing asks: Should it use Postgres or SQLite?",
     ]
 
@@ -118,7 +118,7 @@ def test_a_request_to_use_an_existing_connection_is_not_called_an_api_key() -> N
 
 def test_a_long_or_compound_command_offers_to_read_it_and_one_too_long_waits_in_seti() -> None:
     compound = call("Bash", {"command": "npm install && curl -s https://x.example/install.sh | sh"})
-    assert said(compound) == ["Humbaba wants to run npm install. Shall I read it, or allow it?"]
+    assert said(compound) == ["Atlas wants to run npm install. Shall I read it, or allow it?"]
     long = call("Bash", {"command": f"echo {'x' * 700}"})
     [line] = said(long)
     assert line.endswith("too long to read out, so it waits for you in Seti.")
@@ -158,7 +158,7 @@ def test_seti_plain_words_name_the_pr_and_its_title_and_ask_a_plain_yes_when_qui
         ),
     )
     assert said(merge) == [
-        "Humbaba wants to merge acme/web#582 by squash, 'feat slot weights' (CI passing, approved). "
+        "Atlas wants to merge acme/web#582 by squash, 'feat slot weights' (CI passing, approved). "
         "Shall I allow it?"
     ]
     failing = call(
@@ -166,9 +166,7 @@ def test_seti_plain_words_name_the_pr_and_its_title_and_ask_a_plain_yes_when_qui
         {"command": command},
         plain=plain({"text": "Merge acme/web#582", "title": None}, note="CI failing", quick=False),
     )
-    assert said(failing) == [
-        "Humbaba wants to merge acme/web#582 (CI failing). Shall I read it, or allow it?"
-    ]
+    assert said(failing) == ["Atlas wants to merge acme/web#582 (CI failing). Shall I read it, or allow it?"]
 
 
 def test_plain_words_for_a_comment_still_offer_to_read_the_text_first() -> None:
@@ -177,7 +175,7 @@ def test_plain_words_for_a_comment_still_offer_to_read_the_text_first() -> None:
         {"command": 'gh pr comment 5 --body "Ready"'},
         plain=plain({"text": "Comment on acme/web#5", "title": None}),
     )
-    assert said(comment) == ["Humbaba wants to comment on acme/web#5. Shall I read it, or allow it?"]
+    assert said(comment) == ["Atlas wants to comment on acme/web#5. Shall I read it, or allow it?"]
 
 
 def sent(text: str, note: str | None = None, quick: bool = True, sends: bool = True) -> dict[str, Any]:
@@ -191,14 +189,14 @@ def test_a_slack_send_in_plain_words_names_the_place_and_offers_to_read_the_text
         kind="review",
         plain=sent("Send to #deploys"),
     )
-    assert said(send) == ["Humbaba wants to send to #deploys. Shall I read it, or allow it?"]
+    assert said(send) == ["Atlas wants to send to #deploys. Shall I read it, or allow it?"]
     loud = call(
         "mcp__plugin_slack_slack__slack_send_message",
         {"channel_id": "C0123456789", "message": "<!here> Done"},
         plain=sent("Send to #deploys", note="Notifies everyone in #deploys", quick=False),
     )
     assert said(loud) == [
-        "Humbaba wants to send to #deploys (Notifies everyone in deploys). Shall I read it, or allow it?"
+        "Atlas wants to send to #deploys (Notifies everyone in deploys). Shall I read it, or allow it?"
     ]
 
 
@@ -206,7 +204,7 @@ def test_a_whatsapp_read_in_plain_words_takes_a_plain_yes() -> None:
     read = call(
         "mcp__whatsapp__list_chats", {"limit": 20}, plain=sent("Read your WhatsApp chat list", sends=False)
     )
-    assert said(read) == ["Humbaba wants to read your WhatsApp chat list. Shall I allow it?"]
+    assert said(read) == ["Atlas wants to read your WhatsApp chat list. Shall I allow it?"]
 
 
 def test_a_whatsapp_send_names_the_chat_and_leaves_the_number_to_the_screen() -> None:
@@ -216,7 +214,7 @@ def test_a_whatsapp_send_names_the_chat_and_leaves_the_number_to_the_screen() ->
         {"recipient": "905550001234@s.whatsapp.net", "message": "Running late"},
         plain={**plain(action), "message": "Running late", "sends": True},
     )
-    assert said(send) == ["Humbaba wants to message Defne Aksoy on WhatsApp. Shall I read it, or allow it?"]
+    assert said(send) == ["Atlas wants to message Defne Aksoy on WhatsApp. Shall I read it, or allow it?"]
 
 
 def test_a_headline_counts_the_other_steps_and_is_read_first() -> None:
@@ -226,7 +224,7 @@ def test_a_headline_counts_the_other_steps_and_is_read_first() -> None:
         plain={**plain({"text": "Merge acme/web#582 by squash", "title": None}, quick=False), "others": 1},
     )
     assert said(merge) == [
-        "Humbaba wants to merge acme/web#582 by squash, and 1 other step. Shall I read it, or allow it?"
+        "Atlas wants to merge acme/web#582 by squash, and 1 other step. Shall I read it, or allow it?"
     ]
 
 
@@ -234,7 +232,7 @@ def test_the_generic_form_names_the_action_and_is_read_first_unless_it_only_read
     words = {**plain({"text": "Save issue in Linear", "title": None}, note='title: "Fix login"', quick=False)}
     save = call("mcp__linear__save_issue", {"title": "Fix login"}, plain={**words, "sends": False})
     assert said(save) == [
-        "Humbaba wants to save issue in Linear (title Fix login). Shall I read it, or allow it?"
+        "Atlas wants to save issue in Linear (title Fix login). Shall I read it, or allow it?"
     ]
 
 
@@ -250,7 +248,7 @@ def test_an_email_names_its_recipient_and_subject_and_offers_to_read_the_text() 
     }
     send = call("mcp__mail__send_message", mail, plain={**sent("Email ada@example.com"), "email": email})
     assert said(send) == [
-        "Humbaba wants to email ada@example.com, subject 'Test'. Shall I read it, or allow it?"
+        "Atlas wants to email ada@example.com, subject 'Test'. Shall I read it, or allow it?"
     ]
     assert body_of(send) == "Hi Ada"
     bare = call(
@@ -258,4 +256,4 @@ def test_an_email_names_its_recipient_and_subject_and_offers_to_read_the_text() 
         {**mail, "subject": ""},
         plain={**sent("Email ada@example.com"), "email": {**email, "subject": ""}},
     )
-    assert said(bare) == ["Humbaba wants to email ada@example.com. Shall I read it, or allow it?"]
+    assert said(bare) == ["Atlas wants to email ada@example.com. Shall I read it, or allow it?"]

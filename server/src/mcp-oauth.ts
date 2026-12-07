@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { SandboxMcpState } from '@seti/shared'
+import { within } from './path-within.js'
 
 /** How early a token counts as expired, so a request never leaves with one about to lapse. */
 const EXPIRY_SKEW_MS = 60_000
@@ -115,7 +116,7 @@ const rank = (login: McpLogin) => login.url.pathname.length * 2 + Number(holdsTo
 
 const underPath = (request: URL) => (login: McpLogin) => {
   const base = trimSlash(login.url.pathname)
-  return request.pathname === base || request.pathname.startsWith(`${base}/`) || base === ''
+  return within(request.pathname, base) || base === ''
 }
 
 /**

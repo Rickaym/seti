@@ -1,3 +1,4 @@
+import { CardNote } from '@/components/CardNote'
 import { DefaultSwitch } from '@/panels/access/DefaultSwitch'
 import { useAccessCatalog } from '@/panels/access/access'
 import { SettingsCard } from '../layout'
@@ -15,10 +16,10 @@ export function AwsDefault() {
         )
       }
     >
-      <p className="p-3 text-muted-foreground">
+      <CardNote>
         AWS for agents that do not choose: short-lived keys for the role in each agent&apos;s credential. Picking a
         credential with a role turns AWS on for that agent.
-      </p>
+      </CardNote>
     </SettingsCard>
   )
 }

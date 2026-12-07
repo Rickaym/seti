@@ -143,7 +143,7 @@ export async function expectFieldNames(page: Page, request: APIRequestContext): 
 
 /** A signed Slack app_mention to a new webhook that reports to the EA; the webhook's id. */
 export async function mentionReachesEa(request: APIRequestContext, baseURL: string): Promise<string> {
-  await seedSlackNames({ U0E2ERICKY: 'Ricky', C0E2EOPS01: 'ops' })
+  await seedSlackNames({ U0E2EOWNER: 'Sam', C0E2EOPS01: 'ops' })
   const created = await request.post('/api/channels', {
     data: { name: unique('Slack mentions'), preset: 'slack', secret: SECRET, subscribe_ea: true },
   })
@@ -152,7 +152,7 @@ export async function mentionReachesEa(request: APIRequestContext, baseURL: stri
   const body = JSON.stringify({
     type: 'event_callback',
     event_id: `Ev${randomUUID()}`,
-    event: { type: 'app_mention', text: '<@U0E2ERICKY> is C0E2EOPS01 on fire?', ts: '1700000001.000100' },
+    event: { type: 'app_mention', text: '<@U0E2EOWNER> is C0E2EOPS01 on fire?', ts: '1700000001.000100' },
   })
   const at = String(Math.floor(Date.now() / 1000))
   const signed = `v0:${at}:${body}`
@@ -168,6 +168,6 @@ export async function mentionReachesEa(request: APIRequestContext, baseURL: stri
   expect(sent.status).toBe(200)
   const due = await request.get('/api/ea/inbox/due', { headers: EA_HEADERS })
   expect(due.ok()).toBe(true)
-  expect(JSON.stringify(await due.json())).toContain('@Ricky is #ops on fire?')
+  expect(JSON.stringify(await due.json())).toContain('@Sam is #ops on fire?')
   return channel.id
 }

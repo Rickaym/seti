@@ -2,6 +2,7 @@ import type { EaContext, EaIndexStatus } from '@seti/shared'
 import { RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Button } from '@/components/ui/button'
 import { SettingRow, SettingsCard } from '@/panels/settings/layout'
 
@@ -57,7 +58,7 @@ export function LiveContextCard() {
         Before each message the EA reads this snapshot, so status questions need no tool call. Asked what an agent
         decided or found, it also searches the index of what agents and PRs said.
       </p>
-      {loaded.status === 'loading' && <p className="px-3 py-2 text-muted-foreground">Loading...</p>}
+      {loaded.status === 'loading' && <CardNote>Loading...</CardNote>}
       {loaded.status === 'error' && <p className="px-3 py-2 text-destructive">{loaded.message}</p>}
       {loaded.status === 'ok' && (
         <>

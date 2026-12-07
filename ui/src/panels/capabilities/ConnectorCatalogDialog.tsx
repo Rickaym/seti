@@ -2,6 +2,7 @@ import type { McpConnector } from '@seti/shared'
 import { Loader2, Plug, Plus, Search, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { ServiceIcon } from '@/components/service-icon/ServiceIcon'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -147,9 +148,9 @@ export function ConnectorCatalogDialog({
             </p>
           )}
           {!loading && common.length === 0 && registry.length === 0 && error === '' && (
-            <p className="px-3 py-4 text-muted-foreground">
+            <CardNote>
               {searching ? 'Nothing matches. Add it as a custom server.' : 'Type to search the MCP Registry.'}
-            </p>
+            </CardNote>
           )}
           {loading && (
             <p className="flex items-center gap-1.5 px-3 py-2 text-muted-foreground">
