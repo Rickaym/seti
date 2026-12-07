@@ -1,20 +1,10 @@
-import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import type { ArchivedTaskEntry, TaskListEntry } from '@seti/shared'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { apiData, armed, expect, test, toasts, unique } from './support/fixtures.js'
 import { setModEnabled } from './support/mods.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { expectArchiveClear, expectFlushAtRest, seedEveryMark } from './support/row-marks.js'
-
-async function seedAgent(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  await db.idleTask(id, title, paths.checkout, new Date().toISOString())
-  await db.close()
-  return id
-}
 
 async function box(locator: Locator): Promise<{ x: number; width: number; height: number }> {
   const found = await locator.boundingBox()
@@ -34,7 +24,7 @@ test('on a phone the list menu puts Archive on each row, one tap archives and Un
   request,
 }) => {
   const title = unique('Phone row archive')
-  const id = await seedAgent(title)
+  const id = await seedIdleAgent(title)
   await page.goto('/#agents')
   await expect(row(page, id)).toBeVisible()
   await expect(archiveOf(page, title), 'rows stay plain until asked').toBeHidden()

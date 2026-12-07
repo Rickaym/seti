@@ -1,20 +1,10 @@
-import { randomUUID } from 'node:crypto'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings, showSection, type SettingsSection } from './support/agent-settings.js'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
-async function seedAgent(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  await db.idleTask(id, title, paths.checkout, new Date().toISOString())
-  await db.close()
-  return id
-}
-
 test('the Agents header on a phone holds new and the menu, fits, and its menu reaches import', async ({ page }) => {
-  await seedAgent('Phone list header')
+  await seedIdleAgent('Phone list header')
   await page.goto('/#agents')
   const header = page.getByRole('heading', { name: 'Agents', level: 1 }).locator('..')
   await expect(header.getByRole('button')).toHaveCount(3)
@@ -39,7 +29,7 @@ test('the Agents header on a phone holds new and the menu, fits, and its menu re
 })
 
 test('every settings tab is reachable on a phone with touch-sized tabs and the actions in view', async ({ page }) => {
-  const id = await seedAgent('Phone settings tabs')
+  const id = await seedIdleAgent('Phone settings tabs')
   await page.goto(`/#agents/${id}`)
   const sheet = await openAgentSettings(page)
   const sections: readonly SettingsSection[] = ['General', 'Access', 'Team', 'Session']
@@ -55,8 +45,8 @@ test('every settings tab is reachable on a phone with touch-sized tabs and the a
 })
 
 test('the agent filter on a phone hides behind the search button until opened', async ({ page }) => {
-  await seedAgent('Phone filter alpha')
-  await seedAgent('Phone filter beta')
+  await seedIdleAgent('Phone filter alpha')
+  await seedIdleAgent('Phone filter beta')
   await page.goto('/#agents')
   const main = page.getByRole('main')
   const field = main.getByRole('searchbox', { name: 'Filter agents' })
