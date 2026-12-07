@@ -1,12 +1,14 @@
 import {
+  applySuggestion,
   DEFAULT_ALLOWED_DOMAINS,
   sandboxPolicyInput,
+  type PatternSuggestion,
   type ClaudeCredentialMode,
   type GitHubTokenMode,
   type SandboxPolicyInput,
   type SandboxStatus,
 } from '@seti/shared'
-import { RotateCcw, Save } from 'lucide-react'
+import { RotateCcw, Save, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPut, errorText } from '@/api'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
@@ -15,6 +17,7 @@ import { Switch } from '@/components/ui/switch'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
 import { refreshSystem } from '@/hooks/useSystem'
 import { toast } from '@/lib/toast'
+import { HostPatterns } from './HostPatterns'
 import { SandboxMcpCard } from './SandboxMcpCard'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from './layout'
 
@@ -78,12 +81,7 @@ function SandboxForm({ status, onSaved }: { status: SandboxStatus; onSaved: (nex
     setForm((prev) => ({ ...prev, ...next }))
   }
 
-  const save = async () => {
-    const input: SandboxPolicyInput = {
-      enabled: form.enabled,
-      allowed_domains: lines(form.domains),
-      hidden_paths: lines(form.hidden),
-    }
+  const persist = async (input: SandboxPolicyInput, done: string, undo?: SandboxPolicyInput) => {
     const parsed = sandboxPolicyInput.safeParse(input)
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? 'Check the lists')
@@ -93,13 +91,32 @@ function SandboxForm({ status, onSaved }: { status: SandboxStatus; onSaved: (nex
     try {
       const saved = await apiPut<SandboxStatus>('/sandbox', input)
       refreshSystem()
-      toast.success('Sandbox saved')
+      const action =
+        undo === undefined
+          ? undefined
+          : { label: 'Undo', icon: Undo2, onClick: () => void persist(undo, 'Hosts put back') }
+      toast.success(done, { action })
       onSaved(saved)
     } catch (e) {
       toast.error(errorText(e))
     } finally {
       setSaving(false)
     }
+  }
+
+  const inputOf = (domains: string[]): SandboxPolicyInput => ({
+    enabled: form.enabled,
+    allowed_domains: domains,
+    hidden_paths: lines(form.hidden),
+  })
+  const save = async () => persist(inputOf(lines(form.domains)), 'Sandbox saved')
+  const collapse = async (suggestion: PatternSuggestion) => {
+    const before = lines(form.domains)
+    await persist(
+      inputOf(applySuggestion(before, suggestion)),
+      `${String(suggestion.replaces.length)} hosts replaced by ${suggestion.entry}`,
+      inputOf(before),
+    )
   }
 
   return (
@@ -169,8 +186,10 @@ function SandboxForm({ status, onSaved }: { status: SandboxStatus; onSaved: (nex
               }}
             />
             <p className="text-2xs text-muted-foreground">
-              One per line; *.example.com for subdomains. Claude itself is always reachable.
+              One per line; *.example.com for subdomains, name*.example.com or name{'{n}'}.example.com for names that
+              vary in their first part ({'{n}'} is digits). Claude itself is always reachable.
             </p>
+            <HostPatterns entries={lines(form.domains)} disabled={saving} onApply={(next) => void collapse(next)} />
           </div>
         </SettingsCard>
         <SandboxMcpCard servers={status.mcp_servers} />

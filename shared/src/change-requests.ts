@@ -1,6 +1,15 @@
 import { getDomain } from 'tldts'
 import { z } from 'zod'
 import { connectionEnv, connectionHost, connectionValue } from './connections.js'
+import {
+  describeHostPattern,
+  HOST_OR_PATTERN,
+  hostPatternCaution,
+  hostPatternRefusal,
+  isHostPattern,
+  isSubdomainWildcard,
+  tenantOf,
+} from './host-patterns.js'
 import { isRecord, orDefault, type ResponseSchema } from './lenient.js'
 import { SETI_LINE_MAX } from './seti-commands/limits.js'
 import { sharedToolProposal, type SharedToolChange } from './shared-tools.js'
@@ -69,11 +78,41 @@ export const siteOf = (host: string): string => {
 
 /** What makes a requested host broader than one name, for the card to show before Allow. */
 export function hostFlags(host: string): string[] {
+  const pattern = isHostPattern(host) && !isSubdomainWildcard(host) ? describeHostPattern(host) : null
+  const caution = hostPatternCaution(host)
   return [
     ...(host.startsWith('*.') ? [`Wildcard: every subdomain of ${host.slice(2)}`] : []),
+    ...(pattern === null ? [] : [`Pattern: ${pattern}`]),
+    ...(caution === null ? [] : [caution]),
     ...(IPV4.test(host) ? ['An address, not a name: whatever runs there now'] : []),
   ]
 }
+
+const HOST_PATTERN = new RegExp(`^${HOST_OR_PATTERN}$`)
+
+/** Why a host or host pattern may not be asked for or allowed through a request, or null. */
+export function requestPatternRefusal(host: string): string | null {
+  const whole = /^(\*|\{n\})\./.test(host) && tenantOf(host.slice(host.indexOf('.') + 1)) !== null
+  const refusal = (whole ? hostPatternRefusal(host) : null) ?? hostRefusal(host) ?? hostPatternRefusal(host)
+  if (refusal !== null || !host.startsWith('{n}.')) {
+    return refusal
+  }
+  return suffixWildcardRefusal(host.slice(4))
+}
+
+/** A host an allow_host request names: one host, or a pattern the allowlist takes. */
+export const requestHostPattern = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(HOST_PATTERN, 'Use a host such as api.example.com, *.example.com or name{n}.example.com, without a port')
+  .superRefine((host, ctx) => {
+    const refusal = requestPatternRefusal(host)
+    if (refusal !== null) {
+      ctx.addIssue({ code: 'custom', message: refusal })
+    }
+  })
 
 export const requestHost = z
   .string()
@@ -103,7 +142,7 @@ const requestKeyHost = connectionHost.superRefine((host, ctx) => {
 export const requestedChange = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('allow_host'),
-    host: requestHost,
+    host: requestHostPattern,
     port: z.number().int().min(1).max(65_535).default(HTTPS_PORT),
   }),
   z.object({
@@ -269,6 +308,8 @@ export const answerChangeInput = z.discriminatedUnion('decision', [
     decision: z.literal('allow'),
     scope: z.enum(HOST_SCOPES).default('agent'),
     value: connectionValue.optional(),
+    /** The host or pattern the user put in place of the asked host before Allow. */
+    host: requestHostPattern.optional(),
   }),
   z.object({ decision: z.literal('deny') }),
 ])

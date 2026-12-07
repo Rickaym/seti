@@ -93,7 +93,8 @@ describe('request_change', () => {
     ['10.1.2.3', 'never requestable'],
     ['*.com', 'whole top-level domain'],
     ['*.co.uk', 'Every site under co.uk belongs to someone else'],
-    ['*.github.io', 'Every site under github.io belongs to someone else'],
+    ['*.github.io', 'reaches any GitHub Pages site, including ones other people control'],
+    ['*.blob.core.windows.net', 'reaches any Azure storage account, including ones other people control'],
   ])('refuses %s outright', async (host, refusal) => {
     const result = await ask(await newTask(), { kind: 'allow_host', host })
     expect(result).toMatchObject({ isError: true })

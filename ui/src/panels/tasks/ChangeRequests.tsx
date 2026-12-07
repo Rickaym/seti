@@ -31,6 +31,7 @@ import { useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useHostEdit } from '@/hooks/useHostEdit'
 import { refreshRequests } from '@/hooks/useRequests'
 import { useSeenCard } from '@/hooks/useSeenCard'
 import { useSingleFlight } from '@/hooks/useSingleFlight'
@@ -38,6 +39,7 @@ import { refreshTasks } from '@/hooks/useTasks'
 import { changeCardKey } from '@/lib/request-notices'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { HostEditor } from './HostEdit'
 import { KeyReach } from './KeyReach'
 import { SharedToolProposal } from './SharedToolProposal'
 
@@ -211,6 +213,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
   const [scope, setScope] = useState<HostScope>('agent')
   const [key, setKey] = useState('')
   const [replacing, setReplacing] = useState(false)
+  const edit = useHostEdit(request)
   const Icon = KIND_ICONS[request.change.kind]
   const label = REQUEST_ASK_LABELS[changeAsk(request)]
 
@@ -239,12 +242,16 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
   const host = request.change.kind === 'allow_host'
   const existing = request.change.kind === 'api_key' ? request.existing : null
   const keyed = request.change.kind === 'api_key' && !widensKey(request.change) && (existing === null || replacing)
-  const allow = (): AnswerChangeInput =>
-    keyed && key !== '' ? { decision: 'allow', scope, value: key } : { decision: 'allow', scope }
+  const allow = (): AnswerChangeInput => {
+    if (edit.edited !== null) {
+      return { decision: 'allow', scope, host: edit.edited }
+    }
+    return keyed && key !== '' ? { decision: 'allow', scope, value: key } : { decision: 'allow', scope }
+  }
   return (
     <section
       ref={seen}
-      aria-label={`Change request: ${title(request, scope)}`}
+      aria-label={`Change request: ${title(edit.shown, scope)}`}
       className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', className)}
     >
       <div className="flex items-start gap-2">
@@ -252,10 +259,15 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
           <title>{label}</title>
         </Icon>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="font-medium text-foreground">{title(request, scope)}</p>
+          <p className="font-medium text-foreground">{title(edit.shown, scope)}</p>
           <p className="text-muted-foreground">{request.reason}</p>
-          <ChangeDetail request={request} scope={scope} />
-          {request.flags.map((flag) => (
+          <ChangeDetail request={edit.shown} scope={scope} />
+          <HostEditor
+            edit={edit}
+            disabled={busy}
+            onAllow={(pattern) => void answer({ decision: 'allow', scope, host: pattern })}
+          />
+          {edit.flags.map((flag) => (
             <p key={flag} className="flex items-center gap-1 text-warning-text">
               <TriangleAlert className="size-3 shrink-0" aria-hidden />
               {flag}
@@ -272,7 +284,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
             />
           )}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <Button size="sm" className={ACTION} disabled={busy} onClick={() => void answer(allow())}>
+            <Button size="sm" className={ACTION} disabled={busy || edit.invalid} onClick={() => void answer(allow())}>
               <Check />
               Allow
             </Button>
@@ -286,6 +298,20 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
               <X />
               Deny
             </Button>
+            {host && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-pressed={edit.text !== null}
+                title="Change the host or make it a pattern before Allow"
+                className={`${ACTION} ${PRESSED}`}
+                disabled={busy}
+                onClick={edit.toggle}
+              >
+                <PencilLine />
+                Edit host
+              </Button>
+            )}
             {existing?.replaceable === true && (
               <Button
                 size="sm"

@@ -1,6 +1,7 @@
-import { sandboxPolicyInput, type SandboxPolicy, type SandboxPolicyInput } from '@seti/shared'
+import { allowlistRefusal, sandboxPolicyInput, type SandboxPolicy, type SandboxPolicyInput } from '@seti/shared'
 import { audit } from './audit.js'
 import { refuseAgent } from './ea-guard.js'
+import { HttpError } from './http.js'
 import { sandboxPolicy } from './store/sandbox.js'
 
 const added = (before: readonly string[], after: readonly string[]) => after.filter((entry) => !before.includes(entry))
@@ -28,7 +29,14 @@ async function auditChange(before: SandboxPolicy, after: SandboxPolicy): Promise
 export async function saveSandboxPolicy(input: SandboxPolicyInput): Promise<SandboxPolicy> {
   refuseAgent('change the sandbox')
   const before = await sandboxPolicy.get()
-  const saved = await sandboxPolicy.save(sandboxPolicyInput.parse(input))
+  const parsed = sandboxPolicyInput.parse(input)
+  const refusal = added(before.allowed_domains, parsed.allowed_domains)
+    .map(allowlistRefusal)
+    .find((reason): reason is string => reason !== null)
+  if (refusal !== undefined) {
+    throw new HttpError(400, refusal)
+  }
+  const saved = await sandboxPolicy.save(parsed)
   await auditChange(before, saved)
   return saved
 }
