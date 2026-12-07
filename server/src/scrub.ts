@@ -1,4 +1,4 @@
-import type { AuditDetail } from '@seti/shared'
+import { clip, type AuditDetail } from '@seti/shared'
 import { REDACTED, redactSessions, scrubField, scrubStoragePair, sessionFindings } from './scrub-session.js'
 
 export const MAX_SUMMARY = 300
@@ -174,10 +174,6 @@ export function scrubInput(value: unknown): unknown {
     )
   }
   return value
-}
-
-function clip(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 3)}...` : text
 }
 
 /** One line, secrets redacted, at most MAX_SUMMARY characters. */

@@ -1,5 +1,5 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { SideChatEvent } from '@seti/shared'
+import { clip, type SideChatEvent } from '@seti/shared'
 import { redactSecrets } from '../scrub.js'
 
 /** Least time between two snapshots of a streaming answer. */
@@ -24,7 +24,7 @@ const stringField = (input: unknown, key: string): string | null =>
 function toolLine(name: string, input: unknown): string {
   const target = stringField(input, 'file_path') ?? stringField(input, 'pattern') ?? stringField(input, 'path') ?? ''
   const line = redactSecrets(`${name} ${target}`.trim())
-  return line.length > TOOL_CHARS ? `${line.slice(0, TOOL_CHARS - 3)}...` : line
+  return clip(line, TOOL_CHARS)
 }
 
 /** The text a streamed delta adds, when the message is one of the main thread's text deltas. */

@@ -1,6 +1,7 @@
 import {
-  EA_FOLLOWUP_MAX_DEPTH,
   type ChannelEvent,
+  clip,
+  EA_FOLLOWUP_MAX_DEPTH,
   type EaFollowup,
   type eaFollowupInput,
   type EaInboxItem,
@@ -15,7 +16,8 @@ import { localLabel, normaliseZone, resolveWhen, WhenError } from './when.js'
 
 const BODY_CHARS = 1200
 
-export const clip = (text: string, max = BODY_CHARS) => (text.length <= max ? text : `${text.slice(0, max - 3)}...`)
+/** A notice body cut to the length a notification shows. */
+export const clipBody = (text: string) => clip(text, BODY_CHARS)
 
 const followupLabel = (item: EaInboxItem) =>
   item.timezone === null ? item.due_at : localLabel(new Date(item.due_at), item.timezone)

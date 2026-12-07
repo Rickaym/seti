@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { SideAnswer, SideChatEvent, SideChatInput, Task } from '@seti/shared'
+import { clip, type SideAnswer, type SideChatEvent, type SideChatInput, type Task } from '@seti/shared'
 import { refuseArchived } from '../archive-guard.js'
 import { CLAUDE_HOME } from '../config.js'
 import { now } from '../db.js'
@@ -57,7 +57,7 @@ async function* once(text: string): AsyncGenerator<SessionInput> {
 
 const clipped = (text: string) => {
   const clean = redactSecrets(text.trim())
-  return clean.length > ERROR_CHARS ? `${clean.slice(0, ERROR_CHARS - 3)}...` : clean
+  return clip(clean, ERROR_CHARS)
 }
 
 function failureOf(m: SDKResultMessage): string | null {

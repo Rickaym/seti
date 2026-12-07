@@ -1,4 +1,5 @@
 import {
+  clip,
   type ElicitValue,
   isRecord,
   type McpElicitationAsk,
@@ -45,8 +46,6 @@ const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
 const strings = (value: unknown): string[] | null =>
   Array.isArray(value) && value.every((each) => typeof each === 'string') ? value : null
-
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 3)}...` : text)
 
 function looksSecret(key: string, spec: Record<string, unknown>): boolean {
   const words = [key, textOf(spec.title), textOf(spec.description)].join(' ')

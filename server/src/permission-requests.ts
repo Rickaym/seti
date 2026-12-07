@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { CanUseTool, PermissionMode, PermissionResult, PermissionUpdate } from '@anthropic-ai/claude-agent-sdk'
-import type { PermissionCaution, PermissionRequest, PermissionRequestKind, RequestPlain } from '@seti/shared'
+import {
+  clip,
+  type PermissionCaution,
+  type PermissionRequest,
+  type PermissionRequestKind,
+  type RequestPlain,
+} from '@seti/shared'
 import { askRuleHolds } from './ask-rule-held.js'
 import { answerAway, answerIfAway, askKey, awayNow } from './away-answers.js'
 import { flowAllow } from './away-flow-gate.js'
@@ -50,8 +56,6 @@ export async function resolveRequest(request: PermissionRequest, result: Permiss
   resolve?.(note === undefined ? { result } : { result, note })
   return resolve !== undefined
 }
-
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 3)}...` : text)
 
 /** The call's input as a request shows it: secrets redacted, cut to a size the page can show. */
 export function inputText(input: Record<string, unknown>): string {

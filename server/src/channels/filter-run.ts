@@ -1,4 +1,5 @@
 import {
+  clip,
   WEBHOOK_FILTER_FIELDS,
   WEBHOOK_FILTER_HEADER_REFUSED,
   WEBHOOK_FILTER_HEADERS,
@@ -10,7 +11,6 @@ import { errorText } from '../error-text.js'
 import { createWorkerPool, type WorkerPool } from '../quickjs/pool.js'
 import { redactSecrets } from '../scrub.js'
 import type { FilterEventInput, FilterReply, FilterRequest, FilterReturn } from './filter-protocol.js'
-import { clip } from './publish.js'
 
 export type FilterPool = Pick<WorkerPool<FilterRequest, FilterReply>, 'run'>
 

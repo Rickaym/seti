@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { CanUseTool, PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import {
+  clip,
   isRecord,
   isYesNo,
   type Question,
@@ -27,8 +28,6 @@ import { refreshBlocked } from './task-blocked.js'
 export const ASK_TOOL = 'AskUserQuestion'
 
 const QUESTIONS_MAX = 4
-
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 3)}...` : text)
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 

@@ -1,3 +1,4 @@
+import { clip } from '@seti/shared'
 import { messagingService } from './mcp-identity.js'
 import { TOO_LONG, tooLong } from './policy/command-size.js'
 import { slackClientSummary } from './policy/plain-slack-client.js'
@@ -11,8 +12,6 @@ interface AskOptions {
 }
 
 const SUMMARY_CHARS = 300
-
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 3)}...` : text)
 
 const firstText = (input: Record<string, unknown>, keys: readonly string[]) =>
   keys.map((key) => input[key]).find((value): value is string => typeof value === 'string' && value.trim() !== '')

@@ -1,4 +1,4 @@
-import { PACK_KINDS, type ContextPack, type PackKind, type Revision } from '@seti/shared'
+import { clip, type ContextPack, PACK_KINDS, type PackKind, type Revision } from '@seti/shared'
 import { frontBoolean, frontString, parseFrontMatter, renderFrontMatter, type FrontMatter } from './front-matter.js'
 
 const SLUG_MAX = 60
@@ -50,7 +50,7 @@ const dropSetiLines = (text: string) =>
 
 const noteLine = (revision: Revision) => {
   const text = (revision.reason ?? '').replace(/\s+/g, ' ').trim()
-  const clipped = text.length <= NOTE_CHARS ? text : `${text.slice(0, NOTE_CHARS - 3)}...`
+  const clipped = clip(text, NOTE_CHARS)
   const task = revision.task_title === null ? '' : ` (${revision.task_title})`
   const who = revision.actor === 'agent' ? `agent${task}` : 'user'
   return `- ${revision.at.slice(0, 10)} ${who}: ${clipped}`

@@ -1,9 +1,10 @@
 import {
+  type AuditActor,
+  clip,
   handleCandidates,
   isDirect,
   isReservedHandle,
   parseMentions,
-  type AuditActor,
   type Task,
   type TeamDelivery,
   type TeamDeliveryMode,
@@ -51,8 +52,6 @@ export { authorLabel } from './team-author.js'
 
 /** A message's author fields and text, before it names who it goes to. */
 type AuthoredText = Awaited<ReturnType<typeof authorFields>> & { text: string }
-
-const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 3)}...`)
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
