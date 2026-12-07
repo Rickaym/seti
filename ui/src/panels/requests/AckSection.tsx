@@ -46,7 +46,7 @@ export function AckSection() {
           <span className="ml-2 text-xs font-normal text-muted-foreground tabular-nums">{acks.length + more}</span>
         </h2>
         <Hint text="Clear every row; each stays in the audit log">
-          <Button variant="ghost" size="sm" className="pointer-coarse:min-h-11" onClick={() => void acknowledgeAll()}>
+          <Button variant="ghost" size="sm" onClick={() => void acknowledgeAll()}>
             <CheckCheck />
             Acknowledge all
           </Button>

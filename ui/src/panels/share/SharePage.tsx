@@ -15,7 +15,7 @@ function NothingShared() {
       </p>
       <Button
         variant="outline"
-        className="pointer-coarse:min-h-11"
+
         onClick={() => {
           navigate('home')
         }}

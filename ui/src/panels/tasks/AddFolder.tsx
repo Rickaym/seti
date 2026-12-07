@@ -37,7 +37,7 @@ export function AddFolder({ task, onChanged }: { task: Task; onChanged: () => vo
           aria-label="Folder path"
           autoComplete="off"
           spellCheck={false}
-          className="h-8 min-w-0 flex-1 basis-48 font-mono text-xs pointer-coarse:h-11"
+          className="h-8 min-w-0 flex-1 basis-48 font-mono text-xs"
           placeholder="/srv/team/hiring"
           value={path}
           aria-invalid={error !== null}
