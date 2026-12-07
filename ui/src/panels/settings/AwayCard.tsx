@@ -1,9 +1,9 @@
 import { AWAY_HOURS, AWAY_MESSAGE_MAX, DEFAULT_AWAY_MESSAGE, type AwayHours, type AwayState } from '@seti/shared'
-import { Plane, RotateCcw, Save } from 'lucide-react'
+import { RotateCcw, Save } from 'lucide-react'
 import { useState } from 'react'
 import { errorText } from '@/api'
 import { OptionSelect } from '@/components/OptionSelect'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { AwayModeChoice } from '@/components/away/AwayModeChoice'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
@@ -78,12 +78,11 @@ export function AwayCard() {
   const [hours, setHours] = useState<AwayHours | null>(null)
   return (
     <SettingsCard title="Away">
-      <SettingRow label="Away" stack description={awayDescription(away)}>
-        <ToggleButton
-          pressed={away?.on === true}
+      <SettingRow label="Away" description={awayDescription(away)}>
+        <SettingSwitch
+          checked={away?.on === true}
           disabled={busy || away === undefined}
-          onPressedChange={(on) => void toggle(on, hours).then(async () => (on ? undefined : showMissed()))}
-          icon={Plane}
+          onCheckedChange={(on) => void toggle(on, hours).then(async () => (on ? undefined : showMissed()))}
           label="Away"
           hint={
             away?.on === true

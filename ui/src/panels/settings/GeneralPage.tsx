@@ -1,4 +1,5 @@
-import { ListCollapse, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
+import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { ToggleButton } from '@/components/ToggleButton'
 import { useTheme, type Mode } from '@/components/theme/theme-context'
 import { useToolGrouping } from '@/hooks/useToolGrouping'
@@ -49,10 +50,9 @@ function TranscriptCard() {
         label="Group tool calls"
         description="Folds a run of tool calls into one row that opens to list them. Kept per browser."
       >
-        <ToggleButton
-          pressed={grouping}
-          onPressedChange={setGrouping}
-          icon={ListCollapse}
+        <SettingSwitch
+          checked={grouping}
+          onCheckedChange={setGrouping}
           label="Group calls"
           hint={grouping ? 'Show every tool call on its own row' : 'Fold runs of tool calls into one row'}
         />
