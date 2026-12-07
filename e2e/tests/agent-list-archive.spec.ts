@@ -1,8 +1,6 @@
-import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { ArchivedTaskEntry, TaskListEntry } from '@seti/shared'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { HOLD_PROMPT } from './support/fake-claude.js'
 import { apiData, armed, expect, test, toasts, unique } from './support/fixtures.js'
 import { setModEnabled } from './support/mods.js'
@@ -17,14 +15,6 @@ import {
 } from './support/row-marks.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
-
-async function seedAgent(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  await db.idleTask(id, title, paths.checkout, new Date().toISOString())
-  await db.close()
-  return id
-}
 
 const main = (page: Page) => page.getByRole('main')
 const row = (page: Page, id: string) => main(page).locator(`[data-task-id="${id}"]`)
@@ -41,7 +31,7 @@ test('a row shows Archive on hover, archives the open agent in one click and Und
   request,
 }) => {
   const title = unique('E2E row archive')
-  const id = await seedAgent(title)
+  const id = await seedIdleAgent(title)
   await page.goto(`/#agents/${id}`)
   await expect(main(page).getByRole('heading', { name: title })).toBeVisible()
   const archive = archiveOf(page, title)
@@ -77,8 +67,8 @@ test('a row shows Archive on hover, archives the open agent in one click and Und
 
 test('Archive on a row is reachable from the keyboard', async ({ page, request }) => {
   const title = unique('E2E row keys')
-  const id = await seedAgent(title)
-  const other = await seedAgent(unique('E2E row stays'))
+  const id = await seedIdleAgent(title)
+  const other = await seedIdleAgent(unique('E2E row stays'))
   await page.goto(`/#agents/${other}`)
   const archive = archiveOf(page, title)
   const open = row(page, id).getByRole('button')
@@ -122,7 +112,7 @@ test('a working agent shows Archive disabled with the reason, and it does nothin
 
 test('Archive agents in the list menu keeps Archive on every row until Done', async ({ page }) => {
   const titles = [unique('E2E tidy one'), unique('E2E tidy two')]
-  const ids = [await seedAgent(titles[0] ?? ''), await seedAgent(titles[1] ?? '')]
+  const ids = [await seedIdleAgent(titles[0] ?? ''), await seedIdleAgent(titles[1] ?? '')]
   await page.goto('/#agents')
   await expect(row(page, ids[0] ?? '')).toBeVisible()
   await page.mouse.move(0, 0)
