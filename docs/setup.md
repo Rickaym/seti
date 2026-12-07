@@ -1043,6 +1043,39 @@ event reaches them only when the webhook's filter keeps it, or, without a filter
 you. Other messages are recorded as ignored, so subscribing to message events does not flood the
 EA. A filter that returns `true` sends every message on, as before.
 
+### WhatsApp
+
+Seti works with WhatsApp through [whatsapp-mcp](https://github.com/verygoodplugins/whatsapp-mcp).
+That project has two parts: a Go bridge, which holds your WhatsApp session, and an MCP server,
+which gives agents tools to read chats and send messages. Seti treats an MCP server as WhatsApp
+when both of these hold:
+
+- It is a stdio server in the user scope of your Claude Code config.
+- Its command or arguments contain `whatsapp`, and Host is on for it (see
+  [An MCP server that needs your machine](#an-mcp-server-that-needs-your-machine)).
+
+A send through such a server then asks you in plain words and names the chat (PERM-20). Seti
+learns chat names from the chat lists the server's tools return (PERM-29).
+
+Replies reach agents through the bridge's webhook:
+
+1. In Seti, open Settings, Channels, New, Webhook, pick Seti signature and create it. Copy the URL
+   and the secret.
+2. Set the bridge's `WEBHOOK_URL` to that URL. The bridge must send the secret as
+   `Authorization: Bearer <secret>`.
+3. On the webhook's card, turn on Chats, Groups or both in the Replies row. Both start off.
+
+Each message arrives as one JSON POST. Seti reads these fields:
+
+| Field                                      | Required | Holds                                                                    |
+| ------------------------------------------ | -------- | ------------------------------------------------------------------------ |
+| `chatJID`                                  | yes      | The chat: `<number>@s.whatsapp.net`, `<digits>@lid` or a group's `@g.us` |
+| `sender`, `content`, `messageId`           | yes      | Who wrote, the text, and the message id                                  |
+| `isFromMe`                                 | yes      | `true` for your own account's messages, which Seti skips                 |
+| `senderName`, `chatName`, `quotedIsFromMe` | no       | Names to show, and whether a group reply quotes one of your messages     |
+
+Seti also skips any payload that has an `eventType`, such as a reaction.
+
 ### Webhook filters
 
 A filter is a short piece of JavaScript that runs on each verified delivery before any subscriber
