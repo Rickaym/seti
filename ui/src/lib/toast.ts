@@ -17,7 +17,7 @@ export interface ToastOptions {
   /** A notice raised again with the same id replaces the shown one instead of adding another. */
   id?: string
   description?: ReactNode
-  /** Milliseconds before it leaves; Infinity keeps it. Failures always stay. */
+  /** Milliseconds before it leaves; Infinity keeps it. Failures always stay, so they take none. */
   duration?: number
   action?: ToastAction | undefined
   actions?: readonly ToastAction[]
@@ -33,8 +33,6 @@ export interface ToastOptions {
   workspaceId?: string | null
   /** When the event happened, for its age and its place in the stack; now by default. */
   at?: string
-  /** Unused; every notice has a dismiss button. Kept so existing calls need no change. */
-  closeButton?: boolean
   /** The screen already shows it, as a moved switch or a copy check does; a phone skips it. */
   phoneQuiet?: boolean
   /** The notice in plain words where its title is not text, for a phone's one line. */

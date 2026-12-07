@@ -34,7 +34,7 @@ function MessageRow({ message }: { message: string }) {
       setDraft(state.message)
       toast.success('Saved the away message')
     } catch (e) {
-      toast.error(errorText(e), { duration: Infinity })
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }

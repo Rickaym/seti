@@ -30,7 +30,7 @@ const row = (touch: boolean, className?: string) =>
 
 async function reroute(store: EaCallStore): Promise<void> {
   if (!(await store.reroute())) {
-    toast.error('Could not switch the audio', { description: 'Hang up and call again.', duration: Infinity })
+    toast.error('Could not switch the audio', { description: 'Hang up and call again.' })
   }
 }
 

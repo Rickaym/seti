@@ -15,7 +15,7 @@ const acknowledgeAll = async () => {
   try {
     await acknowledge({ all: true })
   } catch (e) {
-    toast.error(errorText(e), { duration: Infinity })
+    toast.error(errorText(e))
   }
 }
 
