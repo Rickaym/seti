@@ -48,7 +48,7 @@ function useEndNotice(lastEnd: CallEnd | null): void {
   useEffect(() => {
     const notice = endNotice(lastEnd)
     if (notice !== null) {
-      toast(notice.title, { description: notice.description, duration: Infinity, closeButton: true })
+      toast(notice.title, { description: notice.description, duration: Infinity })
     }
   }, [lastEnd])
 }

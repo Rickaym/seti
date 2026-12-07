@@ -61,7 +61,7 @@ function ModOffLine({ mod }: { mod: ModInfo }) {
       await apiPatch(`/mods/${mod.id}`, { enabled: true })
       refreshMods()
     } catch (e) {
-      toast.error(`${mod.name} did not turn on`, { description: errorText(e), duration: Infinity })
+      toast.error(`${mod.name} did not turn on`, { description: errorText(e) })
     } finally {
       setBusy(false)
     }

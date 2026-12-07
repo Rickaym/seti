@@ -35,7 +35,7 @@ async function attempt(action: () => Promise<unknown>, done: string): Promise<vo
     await action()
     toast.success(done)
   } catch (e) {
-    toast.error(errorText(e), { duration: Infinity })
+    toast.error(errorText(e))
   }
 }
 
