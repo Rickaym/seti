@@ -30,7 +30,7 @@ function SuggestionRow({
       <Button
         size="sm"
         variant="outline"
-        className="pointer-coarse:h-11"
+
         title={`Remove ${suggestion.replaces.join(', ')} and keep ${suggestion.entry}`}
         disabled={disabled}
         onClick={() => {

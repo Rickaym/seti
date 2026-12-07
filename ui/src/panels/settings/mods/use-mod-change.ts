@@ -12,7 +12,7 @@ export function useModChange() {
     try {
       await withStepUp(work)
     } catch (e) {
-      toast.error(failure, { description: errorText(e), duration: Infinity })
+      toast.error(failure, { description: errorText(e) })
     } finally {
       setBusy(false)
       refreshMods()

@@ -36,7 +36,7 @@ export function LifetimeChoice({
               aria-checked={on}
               size="xs"
               variant={on ? 'secondary' : 'ghost'}
-              className="pointer-coarse:min-h-11"
+
               onClick={() => {
                 if (!on) {
                   onChange(lifetime)

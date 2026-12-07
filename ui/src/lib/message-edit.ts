@@ -1,4 +1,10 @@
-import { notifiesEveryone, type MessageEdit, type PermissionRequest } from '@seti/shared'
+import {
+  notifiesEveryone,
+  type KeepBreaks,
+  type MessageEdit,
+  type PermissionRequest,
+  type RequestPlain,
+} from '@seti/shared'
 
 /** A message the user may edit in place: its argument, and its text as the call sends it. */
 export interface EditableMessage {
@@ -6,6 +12,8 @@ export interface EditableMessage {
   original: string
   /** An email's subject as the call sends it, empty for none; null when the call sets none. */
   subject: string | null
+  /** How the send keeps line breaks its destination would join; null when it joins none. */
+  breaks: KeepBreaks | null
 }
 
 /** The call's arguments as the request carries them; empty when they do not parse. */
@@ -29,11 +37,18 @@ export function editableMessage(request: PermissionRequest | null): EditableMess
   if (typeof value !== 'string') {
     return null
   }
+  const breaks = request.plain?.breaks ?? null
   if (edit.subject === null) {
-    return { edit, original: value, subject: null }
+    return { edit, original: value, subject: null, breaks }
   }
   const subject = call[edit.subject]
-  return { edit, original: value, subject: typeof subject === 'string' ? subject : '' }
+  return { edit, original: value, subject: typeof subject === 'string' ? subject : '', breaks }
+}
+
+/** The request's words as the send will go: with its line breaks kept once the user picks that. */
+export function keptPlain(plain: RequestPlain, keep: boolean): RequestPlain {
+  const breaks = plain.breaks
+  return keep && breaks !== undefined ? { ...plain, note: breaks.note, message: breaks.message } : plain
 }
 
 /** What an edit did to the message: changed, stopped it from sending, or asked for a careful read. */
@@ -62,7 +77,11 @@ function problemOf(value: string, max: number): string | null {
 
 const SIMPLIFIED = 'Formatting will be simplified to paragraphs'
 
-export function messageState(message: EditableMessage, value: string, subject: string | null = null): MessageState {
+export function messageState(
+  message: Pick<EditableMessage, 'edit' | 'original' | 'subject'>,
+  value: string,
+  subject: string | null = null,
+): MessageState {
   const body = value !== message.original
   const edited = body || (subject !== null && subject !== message.subject)
   if (!body) {

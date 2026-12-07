@@ -38,7 +38,7 @@ export function useWrite(onSaved: () => void, onRefused: (refusal: SettingsWrite
         onRefused(outcome.refused)
       }
     } catch (e) {
-      toast.error(errorText(e), { duration: Infinity })
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }

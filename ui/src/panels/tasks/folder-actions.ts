@@ -11,6 +11,6 @@ export async function removeFolder(task: Task, dir: string, onChanged: () => voi
     toast.success(`Removed ${dir}. ${FOLDERS_APPLY}`)
     onChanged()
   } catch (e) {
-    toast.error(errorText(e), { duration: Infinity })
+    toast.error(errorText(e))
   }
 }

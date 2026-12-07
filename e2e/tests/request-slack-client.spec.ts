@@ -82,6 +82,38 @@ test('a #name Seti does not know shows as given, Markdown as its source, and onl
   await card.screenshot({ path: test.info().outputPath('unknown-channel.png') })
 })
 
+const LINES = 'Release 91 is live\n- web\n- api\nThanks all\nsee you'
+
+test('a Markdown send shows the lines Slack joins, and Line breaks sends it as plain text', async ({
+  page,
+  request,
+}) => {
+  const server = await marked()
+  await page.goto('/#settings')
+  const input = { channel_id: '#team-core', text: LINES, content_type: 'text/markdown' }
+  const { task } = await askedFor(page, request, clientTool(server, 'conversations_add_message'), input)
+  await page.goto(`/#agents/${task.id}`)
+  const chat = sendCard(page)
+  await expect(chat.getByTestId('plain-message')).toHaveText('Release 91 is live\n- web\n- apiThanks allsee you')
+  await expect(chat).toContainText('Markdown: Slack joins 2 line breaks')
+  const keep = chat.getByRole('switch', { name: 'Line breaks' })
+  await keep.hover()
+  await expect(page.getByRole('tooltip')).toContainText('content_type text/plain')
+  await chat.screenshot({ path: test.info().outputPath('markdown-joined.png') })
+  await keep.click()
+  await expect(chat.getByTestId('plain-message')).toHaveText(LINES)
+  await expect(chat).toContainText('Plain text')
+  await expect(chat).not.toContainText('Slack joins')
+  await chat.screenshot({ path: test.info().outputPath('markdown-kept.png') })
+  await chat.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chat).toHaveCount(0)
+
+  const { messages } = await apiData<MessagePage>(request, `/tasks/${task.id}/messages?limit=100`)
+  expect(JSON.stringify(messages)).toContain(ranWith({ ...input, content_type: 'text/plain' }))
+  const asked = await apiData<PermissionRequest[]>(request, `/tasks/${task.id}/permission-requests`)
+  expect(asked.map((one) => [one.state, one.edited])).toEqual([['allowed', ['content_type']]])
+})
+
 test('a reaction reads as React :emoji: with Yes and No and nothing to edit', async ({ page, request }) => {
   const server = await marked()
   await page.goto('/#settings')

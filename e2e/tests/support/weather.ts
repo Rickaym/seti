@@ -56,5 +56,10 @@ export const band = (page: Page) => page.getByRole('banner').getByRole('img', { 
 /** Turns the weather mod back on with its default settings, so the next test starts clean. */
 export async function resetWeatherMod(request: APIRequestContext): Promise<void> {
   await setModEnabled(request, 'weather', true)
-  await request.patch('/api/mods/weather', { data: { settings: { weather: true, units: 'Celsius', location: '' } } })
+  await request.patch('/api/mods/weather', { data: { settings: { weather: false, units: 'Celsius', location: '' } } })
+}
+
+/** Turns the weather lookups on, which a new install leaves off. */
+export async function weatherOn(request: APIRequestContext): Promise<void> {
+  await request.patch('/api/mods/weather', { data: { settings: { weather: true } } })
 }

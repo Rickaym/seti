@@ -53,7 +53,7 @@ function TurnOn({ away, busy, onTurnOn }: { away: AwayState; busy: boolean; onTu
           ref={turnOn}
           size="sm"
           disabled={busy}
-          className="pointer-coarse:min-h-11"
+
           onClick={() => {
             setOpen(false)
             void onTurnOn()

@@ -20,7 +20,7 @@ export function SecretInput({ name, value, onValue }: SecretInputProps) {
         type={shown ? 'text' : 'password'}
         autoComplete="off"
         spellCheck={false}
-        className="font-mono pointer-coarse:min-h-11"
+        className="font-mono"
         placeholder="Enter the value"
         value={value}
         onChange={(event) => {
@@ -33,7 +33,7 @@ export function SecretInput({ name, value, onValue }: SecretInputProps) {
         aria-label={toggle}
         title={toggle}
         aria-pressed={shown}
-        className="pointer-coarse:size-11"
+
         onClick={() => {
           setShown((prev) => !prev)
         }}

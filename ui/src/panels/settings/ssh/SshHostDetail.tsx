@@ -1,5 +1,5 @@
 import { sshHostRenameInput, type SshCheck, type SshHost, type SshStatus } from '@seti/shared'
-import { ArrowLeft, CircleCheck, CircleX, ScanSearch, ShieldCheck, Trash2 } from 'lucide-react'
+import { CircleCheck, CircleX, ScanSearch, ShieldCheck, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
@@ -10,25 +10,13 @@ import { useConfirm } from '@/components/ui/confirm-context'
 import { navigate } from '@/lib/route'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { SettingRow, SettingsBody, SettingsCard } from '../layout'
+import { SettingRow, SettingsBody, SettingsCard, SettingsPageBack } from '../layout'
 import { RenameTitle } from './RenameTitle'
 import { SshHostDefault } from './SshHostDefault'
 import { HostFactsCard } from './SshHostFields'
 import { takeCheckRequest, type SshState } from './ssh-state'
 
 type Update = (next: SshStatus) => void
-
-const toList = () => {
-  navigate('settings', 'ssh')
-}
-
-function ListBack() {
-  return (
-    <Button variant="ghost" size="icon-sm" className="-ml-2 shrink-0" aria-label="Back to SSH" onClick={toList}>
-      <ArrowLeft />
-    </Button>
-  )
-}
 
 interface HostCheck {
   check: SshCheck | null
@@ -288,7 +276,10 @@ export function SshHostDetail({ alias, state }: { alias: string; state: SshState
     const loading = status === null && error === ''
     const message = status === null ? error : 'No such SSH host. It may have been deleted.'
     return (
-      <SettingsBody narrow header={<PageHeader level={2} title={alias} back={<ListBack />} />}>
+      <SettingsBody
+        narrow
+        header={<PageHeader level={2} title={alias} back={<SettingsPageBack page="ssh" label="SSH" />} />}
+      >
         <p className={loading ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
           {loading ? 'Loading...' : message}
         </p>
@@ -304,7 +295,7 @@ export function SshHostDetail({ alias, state }: { alias: string; state: SshState
           title={host.alias}
           heading={<HostTitle key={host.alias} host={host} onUpdate={setStatus} />}
           description={host.route}
-          back={<ListBack />}
+          back={<SettingsPageBack page="ssh" label="SSH" />}
           actions={<DeleteHost host={host} onUpdate={setStatus} />}
         />
       }
