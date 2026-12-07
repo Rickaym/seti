@@ -17,6 +17,7 @@ import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { messages, tasks } from './db.js'
 import { watchUpdatesWaiting } from './ea-watch.js'
+import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import type { NextMessage } from './next-message.js'
 import { appendMessage, autoQueueBlocker, isRunning, publish, runAutoTurn } from './runner.js'
@@ -192,7 +193,7 @@ async function tryWake(taskId: string): Promise<string | null> {
       return null
     } catch (e) {
       // Callers include turn cleanup and startup, where a throw would take the server down.
-      const text = e instanceof Error ? e.message : String(e)
+      const text = errorText(e)
       process.stderr.write(`could not hand updates to task ${taskId}: ${text}\n`)
       return `Could not start a turn: ${text}`
     }
@@ -222,9 +223,7 @@ export async function releaseHeld(taskId: string): Promise<void> {
   try {
     await deliverPending(taskId, 'user', { priority: 'next', held: true })
   } catch (e) {
-    process.stderr.write(
-      `could not hand held updates to task ${taskId}: ${e instanceof Error ? e.message : String(e)}\n`,
-    )
+    process.stderr.write(`could not hand held updates to task ${taskId}: ${errorText(e)}\n`)
   }
 }
 

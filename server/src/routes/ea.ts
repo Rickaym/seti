@@ -17,6 +17,7 @@ import { claimSend, releaseSend, sendKey } from '../client-sends.js'
 import { credential } from '../credentials.js'
 import { recordChatReply, repeatedChat } from '../ea-chat-sends.js'
 import { fromDelegate } from '../ea-guard.js'
+import { errorText } from '../error-text.js'
 import { fail, ok, validJson } from '../http.js'
 
 const CONNECT_TIMEOUT_MS = 2_000
@@ -34,7 +35,7 @@ function errorCode(e: unknown): string {
   if (e instanceof Error && 'code' in e && typeof e.code === 'string') {
     return e.code
   }
-  return e instanceof Error ? e.message : String(e)
+  return errorText(e)
 }
 
 /** Sends one request to the bot; connecting has its own short deadline, answering a longer one. */
@@ -121,7 +122,7 @@ async function relay(c: Context, target: EaTarget, forward: Forward, unreachable
     if (e instanceof EaUnreachable) {
       return unreachable(c, `Nothing answers at ${target.url} (${e.message})`)
     }
-    const detail = e instanceof Error ? e.message : String(e)
+    const detail = errorText(e)
     return fail(c, e instanceof EaTimeout ? 504 : 502, 'EA did not answer', detail)
   }
   const headers = new Headers({ 'cache-control': NO_STORE })

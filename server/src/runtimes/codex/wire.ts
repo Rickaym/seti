@@ -1,13 +1,13 @@
 import type { CodexMessage } from '@seti/shared'
 import { trimStrings, type Wire } from '../../wire-text.js'
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+const isObjectLike = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
 /** The item a notification is about, whose call loses text when the message is cut. */
 function itemIds(message: unknown): string[] {
-  const params = isRecord(message) ? message.params : undefined
-  const item = isRecord(params) ? params.item : undefined
-  const id = isRecord(item) ? item.id : undefined
+  const params = isObjectLike(message) ? message.params : undefined
+  const item = isObjectLike(params) ? params.item : undefined
+  const id = isObjectLike(item) ? item.id : undefined
   return typeof id === 'string' ? [id] : []
 }
 

@@ -188,7 +188,7 @@ test.describe('the EA page', () => {
     await page.goto('/#settings/ea')
     const main = page.getByRole('main')
     const audio = main.getByRole('region', { name: 'Audio' })
-    await expect(audio.getByRole('button', { name: 'Mute EA' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(audio.getByRole('switch', { name: 'Mute EA' })).toHaveAttribute('aria-checked', 'false')
     const connection = main.getByRole('region', { name: 'Connection' })
     for (const label of ['Voice model', 'Call relay', 'Reply time', 'Relay test']) {
       await expect(connection.getByText(label, { exact: true })).toBeVisible()

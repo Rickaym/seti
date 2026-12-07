@@ -6,6 +6,7 @@ import type { SetiUpdate } from '@seti/shared'
 import { inBackground } from './background.js'
 import { runningVersion } from './changelog.js'
 import { readCommits } from './commits.js'
+import { errorText } from './error-text.js'
 import { git } from './git.js'
 import { installedRelease } from './release-install.js'
 
@@ -55,7 +56,7 @@ function reason(e: unknown): string {
       }
     }
   }
-  return e instanceof Error ? e.message : String(e)
+  return errorText(e)
 }
 
 /** Fetches the branch with the checkout's own git credentials and answers its newest commit. */

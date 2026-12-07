@@ -22,6 +22,7 @@ import { inBackground } from './background.js'
 import { firstLine } from './closing-line.js'
 import { tasks } from './db.js'
 import { eaCarries, routeAttention } from './ea-attention.js'
+import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { needsYouCount } from './needs-you-count.js'
 import { audienceOf } from './notify-scope.js'
@@ -30,7 +31,6 @@ import {
   deliverAll,
   deliveredCount,
   endpointProblem,
-  errorText,
   publicKey,
   request,
   topicOf,

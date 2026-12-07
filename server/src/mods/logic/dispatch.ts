@@ -12,6 +12,7 @@ import {
   type ModOpArgs,
 } from '@seti/shared'
 import { asMod } from '../../access.js'
+import { errorText } from '../../error-text.js'
 import { HttpError } from '../../http.js'
 import { redactValues } from '../../pollers/fetch.js'
 import { redactSecrets } from '../../scrub.js'
@@ -114,7 +115,7 @@ function failure(e: unknown, counters: EventCounters): OpReply {
   if (e instanceof HttpError) {
     return refuse(codeOf(e.status), cleanText(e.message, counters))
   }
-  return refuse('failed', cleanText(e instanceof Error ? e.message : String(e), counters))
+  return refuse('failed', cleanText(errorText(e), counters))
 }
 
 const sourceOf = (run: ModEventRun) => ({

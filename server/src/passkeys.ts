@@ -10,6 +10,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server'
+import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { authSettingsRows, passkeyRows, type PasskeyRow } from './store/auth.js'
 
@@ -142,7 +143,7 @@ export async function registerPasskey(
       supportedAlgorithmIDs: ALGORITHMS,
     })
   } catch (e) {
-    throw new HttpError(400, `The passkey could not be verified: ${e instanceof Error ? e.message : String(e)}`)
+    throw new HttpError(400, `The passkey could not be verified: ${errorText(e)}`)
   }
   if (!verification.verified) {
     throw new HttpError(400, 'The passkey could not be verified')
@@ -250,6 +251,6 @@ async function verifyAssertion(
     if (e instanceof SignInFailure) {
       throw e
     }
-    throw new SignInFailure(e instanceof Error ? e.message : String(e))
+    throw new SignInFailure(errorText(e))
   }
 }

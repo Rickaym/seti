@@ -12,7 +12,7 @@ import { pluginStateFiles, stateWatch } from './plugin-state.js'
 import { createPluginCatalog, retireBundledPlugins, sdkPlugins, taskPluginConfigs } from './plugins.js'
 import { auditEvents } from './store/audit.js'
 import { setiPlugins, taskPluginChoices } from './store/plugins.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -47,16 +47,7 @@ afterAll(() => {
 
 const app = createApp()
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(method: string, url: string, body?: unknown): Promise<{ status: number; data: T }> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  return { status: res.status, data: (text === '' ? null : (JSON.parse(text) as { data: T }).data) as T }
-}
+const { send } = userApi(app)
 
 function makePlugin(name: string, manifest: unknown = { name, version: '1.0.0', description: `${name} tools` }) {
   const dir = path.join(scratch, 'plugins', name)

@@ -3,6 +3,7 @@ import type { McpAuthDone, McpAuthStart } from '@seti/shared'
 import { spawn } from 'node-pty'
 import { capabilityCache, probeEnv, scrubUrls } from './capabilities.js'
 import { CLAUDE_BIN } from './config.js'
+import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 
 /** The slice of a pseudo-terminal child the sign-in uses, so tests can inject a fake. */
@@ -223,7 +224,7 @@ const SECRET_FIX = "Enter the client secret on the server's card in Settings, MC
 
 /** The scrubbed failure; names the fix when the provider asked for a client secret. */
 const message = (e: unknown) => {
-  const text = scrubOutput(e instanceof Error ? e.message : String(e))
+  const text = scrubOutput(errorText(e))
   return MISSING_SECRET.test(text) ? `${text} ${SECRET_FIX}` : text
 }
 

@@ -1,4 +1,5 @@
 import { parentPort } from 'node:worker_threads'
+import { errorText } from '../error-text.js'
 import { redactSecrets } from '../scrub.js'
 import { runScript } from './engine.js'
 import { parseFeed } from './feed.js'
@@ -29,7 +30,7 @@ async function perform(request: RunRequest): Promise<WorkerMessage> {
     }
     return { type: 'result', runId, result }
   } catch (e) {
-    return { type: 'error', runId, error: clean(e instanceof Error ? e.message : String(e)) }
+    return { type: 'error', runId, error: clean(errorText(e)) }
   } finally {
     secrets.clear()
     values.length = 0

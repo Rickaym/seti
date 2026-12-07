@@ -1,24 +1,26 @@
 import {
   CHANNEL_ACTIVITY_SHOWN,
+  clip,
+  type EaNoticeSeverity,
   nextRuns,
   REMINDER_LIMITS,
-  UPCOMING_RUNS,
-  type EaNoticeSeverity,
   type ReminderChannelInfo,
+  type reminderCreateInput,
   type ReminderRun,
   type ReminderStatus,
-  type ReminderTestResult,
-  type reminderCreateInput,
   type reminderTestInput,
+  type ReminderTestResult,
   type reminderUpdateInput,
+  UPCOMING_RUNS,
 } from '@seti/shared'
 import type { z } from 'zod'
 import { channelHealth } from '../channels/health.js'
-import { clip, eventDraft, publishEvent, routedReason } from '../channels/publish.js'
+import { eventDraft, publishEvent, routedReason } from '../channels/publish.js'
 import { routeEvent } from '../channels/router.js'
 import { signalTasks, subscribedTasks } from '../channels/service.js'
 import { newHookId } from '../channels/signature.js'
 import { now } from '../db.js'
+import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { channelSubscriptions } from '../store/channel-subscriptions.js'
 import { channelStore } from '../store/channels.js'
@@ -144,7 +146,7 @@ const contextOf = (record: Pick<ReminderRecord, 'last_run_at' | 'last_output' | 
 const errorOf = (outcome: ScriptOutcome) => ('error' in outcome ? outcome.error : null)
 const messageOf = (outcome: ScriptOutcome) => ('message' in outcome ? outcome.message : null)
 
-const describe = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const describe = (e: unknown) => errorText(e)
 
 /** Delivers a run's message; a delivery that throws turns the run into a failed one. */
 async function delivered(record: ReminderRecord, result: ScriptOutcome, at: string): Promise<ScriptOutcome> {

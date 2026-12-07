@@ -1,5 +1,6 @@
 import type { FollowedThread, ThreadInput } from '@seti/shared'
 import { now } from '../db.js'
+import { errorText } from '../error-text.js'
 import { deliverInputs } from '../inputs.js'
 import { redactSecrets } from '../scrub.js'
 import { threadReaders } from '../store/thread-readers.js'
@@ -66,7 +67,7 @@ function reasonOf(e: unknown): string {
   if (e instanceof GmailReadError) {
     return e.message
   }
-  return `Seti could not reach Google's Gmail server: ${plainReason(e instanceof Error ? e.message : String(e))}`
+  return `Seti could not reach Google's Gmail server: ${plainReason(errorText(e))}`
 }
 
 /** The one line an agent gets when Seti cannot read its Gmail thread, held for its next turn. */

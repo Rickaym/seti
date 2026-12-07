@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { AWS_CREDENTIALS_PATH } from '@seti/shared'
 import type { ContainerCredentials } from './aws-credentials.js'
 import { ControlLate, unlessLate } from './egress-answers.js'
+import { errorText } from './error-text.js'
 
 /** A task's AWS, as its egress proxy serves it. */
 export interface EgressAws {
@@ -54,7 +55,7 @@ export async function serveAwsCredentials(
   try {
     credentials = await aws.credentials()
   } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = errorText(e)
     json(res, e instanceof ControlLate ? 503 : 502, { message: `Seti could not assume the AWS role: ${reason}` })
     return
   }

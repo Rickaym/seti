@@ -1,3 +1,5 @@
+import { errorText } from './error-text.js'
+
 type SessionListener = (taskId: string) => void | Promise<void>
 
 const openListeners: SessionListener[] = []
@@ -13,7 +15,7 @@ export async function sessionOpening(taskId: string): Promise<void> {
     try {
       await listener(taskId)
     } catch (e) {
-      process.stderr.write(`session open: task ${taskId}: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`session open: task ${taskId}: ${errorText(e)}\n`)
     }
   }
 }

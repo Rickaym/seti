@@ -1,4 +1,5 @@
 import { Worker, type ResourceLimits } from 'node:worker_threads'
+import { errorText } from '../error-text.js'
 
 /** What every run carries: its own timeout, which the pool names when it stops an overrun. */
 export interface PoolRequest {
@@ -45,7 +46,7 @@ function crashReason(name: string, error: unknown): string {
   if (error instanceof Error && 'code' in error && error.code === 'ERR_WORKER_OUT_OF_MEMORY') {
     return `The ${name} worker ran out of memory and was replaced`
   }
-  return `The ${name} worker failed and was replaced: ${error instanceof Error ? error.message : String(error)}`
+  return `The ${name} worker failed and was replaced: ${errorText(error)}`
 }
 
 /** One worker thread and the run it has, if any; stopped for good on a crash or overrun. */

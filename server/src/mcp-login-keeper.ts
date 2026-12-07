@@ -1,15 +1,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { isRecord } from '@seti/shared'
 import { audit } from './audit.js'
 import { CLAUDE_HOME, SETI_HOME } from './config.js'
+import { errorText } from './error-text.js'
 import { replaceFile, withStorageLock } from './mcp-oauth.js'
 import type { SecretBox } from './secret-box.js'
 import { storeBox } from './secrets.js'
 
 type Json = Record<string, unknown>
 
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-const objectOr = (value: unknown): Json => (isObject(value) ? value : {})
+const objectOr = (value: unknown): Json => (isRecord(value) ? value : {})
 
 const CHECK_MS = 5000
 const SEAL_CONTEXT = 'claude-mcp-logins'
@@ -38,7 +39,7 @@ function readCredentials(file: string): Credentials {
   }
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return isObject(parsed) ? { state: 'present', data: parsed, mode: stat.mode & 0o777 } : { state: 'unreadable' }
+    return isRecord(parsed) ? { state: 'present', data: parsed, mode: stat.mode & 0o777 } : { state: 'unreadable' }
   } catch {
     return { state: 'unreadable' }
   }
@@ -46,11 +47,11 @@ function readCredentials(file: string): Credentials {
 
 const signedIn = (data: Json) => {
   const oauth = data.claudeAiOauth
-  return isObject(oauth) && typeof oauth.accessToken === 'string' && oauth.accessToken !== ''
+  return isRecord(oauth) && typeof oauth.accessToken === 'string' && oauth.accessToken !== ''
 }
 
 const serverName = (key: string, entry: unknown) =>
-  isObject(entry) && typeof entry.serverName === 'string' ? entry.serverName : (key.split('|')[0] ?? key)
+  isRecord(entry) && typeof entry.serverName === 'string' ? entry.serverName : (key.split('|')[0] ?? key)
 
 const missingFrom = (kept: Json, current: Json): Json =>
   Object.fromEntries(Object.entries(kept).filter(([key]) => !(key in current)))
@@ -91,7 +92,7 @@ export function createMcpLoginKeeper(options: KeeperOptions): McpLoginKeeper {
     memo = EMPTY
     try {
       const parsed: unknown = JSON.parse(options.box.open(fs.readFileSync(options.store, 'utf8'), SEAL_CONTEXT))
-      if (isObject(parsed)) {
+      if (isRecord(parsed)) {
         memo = {
           logins: objectOr(parsed.logins),
           clientConfig: objectOr(parsed.clientConfig),
@@ -152,7 +153,7 @@ export function createMcpLoginKeeper(options: KeeperOptions): McpLoginKeeper {
     }
     const kept = load()
     const held = Object.keys(kept.logins).length > 0
-    const dropped = held && (current.state === 'missing' || !isObject(current.data.mcpOAuth))
+    const dropped = held && (current.state === 'missing' || !isRecord(current.data.mcpOAuth))
     if (kept.wiped || dropped) {
       if (current.state === 'present' && signedIn(current.data)) {
         return restore(kept)
@@ -163,7 +164,7 @@ export function createMcpLoginKeeper(options: KeeperOptions): McpLoginKeeper {
       save({ ...kept, wiped: true })
       return { action: 'wiped' }
     }
-    if (current.state === 'missing' || !isObject(current.data.mcpOAuth)) {
+    if (current.state === 'missing' || !isRecord(current.data.mcpOAuth)) {
       return { action: 'none' }
     }
     const next: Kept = {
@@ -203,7 +204,7 @@ export function startMcpLoginKeeper(): void {
         })
       }
     } catch (e) {
-      process.stderr.write(`mcp-keeper: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`mcp-keeper: ${errorText(e)}\n`)
     }
   }
   run()

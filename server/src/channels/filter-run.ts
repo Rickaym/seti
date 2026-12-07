@@ -1,4 +1,5 @@
 import {
+  clip,
   WEBHOOK_FILTER_FIELDS,
   WEBHOOK_FILTER_HEADER_REFUSED,
   WEBHOOK_FILTER_HEADERS,
@@ -6,10 +7,10 @@ import {
   type WebhookFilterChange,
   type WebhookFilterField,
 } from '@seti/shared'
+import { errorText } from '../error-text.js'
 import { createWorkerPool, type WorkerPool } from '../quickjs/pool.js'
 import { redactSecrets } from '../scrub.js'
 import type { FilterEventInput, FilterReply, FilterRequest, FilterReturn } from './filter-protocol.js'
-import { clip } from './publish.js'
 
 export type FilterPool = Pick<WorkerPool<FilterRequest, FilterReply>, 'run'>
 
@@ -149,6 +150,6 @@ export async function runFilter(
     )
     return reply.ok ? readVerdict(reply.value, reply.logs) : failure(reply.error, reply.logs)
   } catch (e) {
-    return failure(e instanceof Error ? e.message : String(e))
+    return failure(errorText(e))
   }
 }

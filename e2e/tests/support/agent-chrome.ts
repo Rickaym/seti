@@ -27,10 +27,10 @@ export async function boxOf(items: Locator, n: number): Promise<Box> {
 }
 
 /** An idle agent with no repo, so no turn ever starts. */
-export async function seedIdleAgent(title: string): Promise<string> {
+export async function seedIdleAgent(title: string, at = new Date().toISOString()): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
-  await db.idleTask(id, title, paths.checkout, new Date().toISOString())
+  await db.idleTask(id, title, paths.checkout, at)
   await db.close()
   return id
 }

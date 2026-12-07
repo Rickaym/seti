@@ -28,7 +28,7 @@ import { sessionOptions, setupKey } from './session-spec.js'
 import { auditEvents } from './store/audit.js'
 import { mcpDefaults, taskMcpChoices } from './store/mcp.js'
 import { sandboxPolicy } from './store/sandbox.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { renderTask } from './workspace/task-file.js'
 
 const sdk = await vi.hoisted(async () => {
@@ -103,16 +103,7 @@ const snapshot = (servers: McpServer[]): CapabilitiesSnapshot => ({
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-mcp-selection-'))
 const app = createApp()
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(method: string, url: string, body?: unknown): Promise<{ status: number; data: T }> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  return { status: res.status, data: (text === '' ? null : (JSON.parse(text) as { data: T }).data) as T }
-}
+const { send } = userApi(app)
 
 let count = 0
 async function newTask(sandbox: boolean): Promise<Task> {

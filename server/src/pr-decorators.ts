@@ -1,6 +1,7 @@
 import type { PrComment, PrDecoration, PrDecorator, PrSubject } from '@seti/mod-api'
 import { Registry, setiSubdomainOf, type Preview } from '@seti/shared'
 import { z } from 'zod'
+import { errorText } from './error-text.js'
 
 /** A decorator a bundled mod registered, keyed `<mod>.<decorator>`. */
 export interface PrDecoratorEntry {
@@ -46,9 +47,7 @@ export function decoratePr(pr: PrSubject, comments: readonly PrComment[]) {
       const next = checked(entry.decorate(pr, comments))
       fields = next.preview.state === 'none' ? fields : next
     } catch (e) {
-      process.stderr.write(
-        `mods: the PR decorator ${entry.key} failed: ${e instanceof Error ? e.message : String(e)}\n`,
-      )
+      process.stderr.write(`mods: the PR decorator ${entry.key} failed: ${errorText(e)}\n`)
     }
   }
   return fields

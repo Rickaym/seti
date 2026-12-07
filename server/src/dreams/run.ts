@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { DreamProposalInput, DreamReport, DreamRun, Task } from '@seti/shared'
 import { sharedMemory } from '../agent-memory.js'
 import { audit } from '../audit.js'
+import { errorText } from '../error-text.js'
 import { launchPlan } from '../launch-plan.js'
 import { maintenanceLauncher } from '../launcher.js'
 import type { DreamSession, DreamSupport } from '../runtimes/adapter.js'
@@ -275,7 +276,7 @@ async function configAfter(job: DreamJob, tally: Tally, snapshot: ConfigSnapshot
   } catch (e) {
     return {
       applied: [],
-      found: [`Seti: the configuration changes stopped: ${e instanceof Error ? e.message : String(e)}`],
+      found: [`Seti: the configuration changes stopped: ${errorText(e)}`],
     }
   }
 }
@@ -320,7 +321,7 @@ export async function runDream(job: DreamJob): Promise<DreamRun | undefined> {
   try {
     before = await dreamSession(job, tally, night, turns)
   } catch (e) {
-    tally.ended('failed', e instanceof Error ? e.message : String(e))
+    tally.ended('failed', errorText(e))
   } finally {
     turns.end()
   }

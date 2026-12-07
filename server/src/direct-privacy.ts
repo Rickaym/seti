@@ -43,7 +43,7 @@ type Other =
   | { kind: 'handle'; handle: string }
   | null
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+const isObjectLike = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
 const blocksOf = (row: MessageRow): Block[] => {
   if (!isClaudeRow(row)) {
@@ -53,14 +53,14 @@ const blocksOf = (row: MessageRow): Block[] => {
     return []
   }
   const content: unknown = row.payload.message.content
-  return Array.isArray(content) ? content.filter((block): block is Block => isRecord(block)) : []
+  return Array.isArray(content) ? content.filter((block): block is Block => isObjectLike(block)) : []
 }
 
 const textOf = (value: unknown): string => {
   if (typeof value === 'string') {
     return value
   }
-  return Array.isArray(value) ? value.map((part) => (isRecord(part) ? textOf(part.text) : '')).join('\n') : ''
+  return Array.isArray(value) ? value.map((part) => (isObjectLike(part) ? textOf(part.text) : '')).join('\n') : ''
 }
 
 /** Whoever else a tool result shows a direct message of: an unknown party for chat reads. */
@@ -70,7 +70,7 @@ function resultRecipient(text: string): Other {
   }
   try {
     const parsed: unknown = JSON.parse(text)
-    const message = isRecord(parsed) && isRecord(parsed.message) ? parsed.message : null
+    const message = isObjectLike(parsed) && isObjectLike(parsed.message) ? parsed.message : null
     if (message?.to_kind === 'ea') {
       return { kind: 'ea' }
     }
@@ -87,7 +87,7 @@ function blockOther(block: Block): Other {
   if (block.type === 'tool_result') {
     return resultRecipient(textOf(block.content))
   }
-  if (block.type !== 'tool_use' || !isRecord(block.input)) {
+  if (block.type !== 'tool_use' || !isObjectLike(block.input)) {
     return null
   }
   const to = typeof block.input.to === 'string' ? block.input.to.trim().replace(/^@/, '').toLowerCase() : ''
@@ -122,7 +122,7 @@ function hidden(row: MessageRow): MessageRow {
     if (block.type === 'tool_result') {
       return { ...block, content: DIRECT_HIDDEN }
     }
-    const input = isRecord(block.input) ? block.input : {}
+    const input = isObjectLike(block.input) ? block.input : {}
     return { ...block, input: Object.fromEntries(Object.keys(input).map((key) => [key, hideField(key, input[key])])) }
   })
   const message = { ...row.payload.message, content: blocks } as typeof row.payload.message

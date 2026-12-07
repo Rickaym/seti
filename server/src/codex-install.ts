@@ -4,6 +4,7 @@ import { audit } from './audit.js'
 import { fetchPinned, holdsBuild, platformOf, programIn, stagingDir, versionDir, type CodexPin } from './codex-fetch.js'
 import { CODEX_PIN } from './codex-pin.js'
 import { CODEX_ROOT } from './config.js'
+import { errorText } from './error-text.js'
 import { removeOwnedDir } from './owned-dirs.js'
 import { InstallError } from './pinned-download.js'
 import { codexSettings } from './store/codex-settings.js'
@@ -22,9 +23,7 @@ const failures = new Map<string, CodexInstallFailure>()
 const SWEEP_MS = 60 * 60_000
 
 const failureOf = (e: unknown): CodexInstallFailure =>
-  e instanceof InstallError
-    ? { reason: e.reason, message: e.message }
-    : { reason: 'disk', message: e instanceof Error ? e.message : String(e) }
+  e instanceof InstallError ? { reason: e.reason, message: e.message } : { reason: 'disk', message: errorText(e) }
 
 /** Whether Seti keeps its own copy for these settings: Codex on, with no program of the user's. */
 const wantsCopy = (settings: CodexSettings) => settings.enabled && settings.program === null
@@ -164,7 +163,7 @@ async function sweepOnce(pin: CodexPin): Promise<string[]> {
 /** A sweep in the background, which only logs a failure. */
 const sweepQuietly = (pin: CodexPin = CODEX_PIN) =>
   void sweepCodex(pin).catch((e: unknown) => {
-    process.stderr.write(`codex: the sweep failed: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`codex: the sweep failed: ${errorText(e)}\n`)
   })
 
 /** After the user changed the settings: install when they now want Seti's copy, else tidy up. */
@@ -188,7 +187,7 @@ export function startCodexKeeper(): void {
       }
     })
     .catch((e: unknown) => {
-      process.stderr.write(`codex: could not read the settings: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`codex: could not read the settings: ${errorText(e)}\n`)
     })
   setInterval(sweepQuietly, SWEEP_MS).unref()
 }

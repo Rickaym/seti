@@ -113,9 +113,9 @@ test('a call opens the chosen microphone and switches devices mid-call without r
     .toBe(speaker)
 
   const muted = async () => page.getByTestId('ea-audio').evaluate((el) => (el as HTMLAudioElement).muted)
-  const mute = card.getByRole('button', { name: 'Mute EA' })
+  const mute = card.getByRole('switch', { name: 'Mute EA' })
   await mute.click()
-  await expect(mute).toHaveAttribute('aria-pressed', 'true')
+  await expect(mute).toHaveAttribute('aria-checked', 'true')
   await expect.poll(muted).toBe(true)
   await mute.click()
   await expect.poll(muted).toBe(false)

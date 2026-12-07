@@ -4,6 +4,7 @@ import { generateRequestDetails, generateVAPIDKeys, type Urgency } from 'web-pus
 import { audit } from './audit.js'
 import { PUBLIC_ACCESS, PUSH_LOOPBACK } from './config.js'
 import { now } from './db.js'
+import { errorText } from './error-text.js'
 import { sealedSecrets, secret, SecretUnreadableError } from './secrets.js'
 import { pushDevices, type PushRecipient, type PushTarget } from './store/notifications.js'
 
@@ -21,8 +22,6 @@ interface VapidKeys {
 }
 
 let keys: VapidKeys | null = null
-
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 function readKeys(text: string): VapidKeys {
   const parsed: unknown = JSON.parse(text)

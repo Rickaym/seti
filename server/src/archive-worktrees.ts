@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { ArchivedWorktree, RestoredWorktree, Task } from '@seti/shared'
 import { ensureBundleDir, patchesDir } from './archive-files.js'
 import { repos, tasks } from './db.js'
+import { errorText } from './error-text.js'
 import { directoryBytes, recreateWorktree, saveUncommitted, worktreeState } from './git.js'
 import { HttpError } from './http.js'
 import { busyReason, removalRefusal, removeWorktree } from './owned-dirs.js'
@@ -10,8 +11,6 @@ import { taskArchives } from './store/archive.js'
 import { inLane } from './task-lane.js'
 
 type TaskRepo = Task['repos'][number]
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const keptWorktree = (entry: TaskRepo, why: string): ArchivedWorktree => ({
   repo_id: entry.id,

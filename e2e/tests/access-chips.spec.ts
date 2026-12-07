@@ -1,19 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings } from './support/agent-settings.js'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
 
 const ROLE = 'arn:aws:iam::123456789012:role/e2e-chips'
-
-async function seedTask(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  await db.idleTask(id, title, paths.checkout, new Date().toISOString())
-  await db.close()
-  return id
-}
 
 const colourOf = async (page: Page, className: string) =>
   page.evaluate((name) => {
@@ -28,7 +19,7 @@ const colourOf = async (page: Page, className: string) =>
 const colour = async (chip: Locator) => chip.evaluate((element) => getComputedStyle(element).color)
 
 test('access that is off reads muted, never red, and on reads normal', async ({ page, request }) => {
-  const id = await seedTask(`E2E chips ${randomUUID().slice(0, 6)}`)
+  const id = await seedIdleAgent(`E2E chips ${randomUUID().slice(0, 6)}`)
   const created = await request.post('/api/credentials/profiles', { data: { name: `E2E chips ${id.slice(0, 6)}` } })
   const set = ((await created.json()) as { data: { id: string } }).data
   const role = { role_arn: ROLE, external_id: null, region: 'us-east-1', session_minutes: 60 }

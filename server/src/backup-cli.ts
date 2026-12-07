@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { decryptFile, readBackupPrivateKey, writeBackupKeyPair } from './backup.js'
+import { errorText } from './error-text.js'
 
 const USAGE = `Usage:
   backup keygen <private-key-file>
@@ -120,6 +121,6 @@ async function main(argv: string[]): Promise<void> {
 try {
   await main(process.argv.slice(2))
 } catch (e) {
-  process.stderr.write(`backup: ${e instanceof Error ? e.message : String(e)}\n`)
+  process.stderr.write(`backup: ${errorText(e)}\n`)
   process.exitCode = 1
 }

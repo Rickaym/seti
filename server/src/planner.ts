@@ -1,6 +1,7 @@
 import { PLANNED_TITLE_MAX, plannerOutput, type PlannerOutput } from '@seti/shared'
 import { z } from 'zod'
 import { probeEnv, withTimeout } from './capabilities.js'
+import { errorText } from './error-text.js'
 import { mcpCatalog } from './mcp-selection.js'
 import { checkPlan, type PlannerAnswer, type PlannerCatalog, type PlanPins } from './planner-rules.js'
 import { titleFor } from './planner-title.js'
@@ -122,7 +123,7 @@ export async function loadPlannerModule(file: string): Promise<void> {
   plannerModel = loaded.plannerModel as PlannerModel
 }
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const messageOf = (e: unknown) => errorText(e)
 
 const EMPTY_PLAN: PlannerOutput = plannerOutput.parse({})
 

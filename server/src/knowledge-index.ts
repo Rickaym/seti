@@ -1,4 +1,4 @@
-import { KNOWLEDGE_INDEX_MAX, type KnowledgeNote } from '@seti/shared'
+import { clip, KNOWLEDGE_INDEX_MAX, type KnowledgeNote } from '@seti/shared'
 import { tasks } from './db.js'
 import { repoScope, sweepStaleKnowledge } from './knowledge.js'
 import { knowledge } from './store/knowledge.js'
@@ -25,7 +25,7 @@ function plainTitle(title: string): string {
     .replace(/[\p{Cc}<>]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  return flat.length > TITLE_CHARS ? `${flat.slice(0, TITLE_CHARS - 3)}...` : flat
+  return clip(flat, TITLE_CHARS)
 }
 
 function entry(note: KnowledgeNote): string {

@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { findBinary } from './binaries.js'
+import { errorText } from './error-text.js'
 import { addToAgent, clearAgent } from './ssh-keys.js'
 
 export const SSH_AGENT_SOCKET = 'agent.sock'
@@ -37,7 +38,7 @@ async function load(agent: RunningAgent): Promise<void> {
   await clearAgent(agent.socket)
   for (const key of await agent.keys()) {
     await addToAgent(agent.socket, key).catch((e: unknown) => {
-      process.stderr.write(`ssh-agent: a key could not be loaded: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`ssh-agent: a key could not be loaded: ${errorText(e)}\n`)
     })
   }
 }

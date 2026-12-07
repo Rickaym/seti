@@ -15,14 +15,14 @@ test.afterEach(async ({ request }) => {
 test('the inbox relays switch fits a phone and turns on with a tap', async ({ page, request }) => {
   await page.goto('/#settings/ea')
   const card = page.getByRole('main').getByRole('region', { name: 'Inbox' })
-  const toggle = card.getByRole('button', { name: 'Relays' })
+  const toggle = card.getByRole('switch', { name: 'Relays' })
   await toggle.scrollIntoViewIfNeeded()
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
   await expectFitsPhone(page, 'EA page with inbox relays off')
   await page.screenshot({ path: test.info().outputPath('phone-relays-off.png') })
   await toggle.tap()
   await expect.poll(async () => (await apiData<EaSettings>(request, '/ea/settings')).inbox_relays).toBe(true)
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
 })
 
 test('a relay line with Take back fits a phone and takes a tap', async ({ page, request }) => {

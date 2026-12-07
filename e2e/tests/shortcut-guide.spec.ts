@@ -1,20 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
 
 const guide = (page: Page) => page.getByRole('dialog', { name: 'Shortcuts' })
 
-async function seedTask(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date(Date.now() - 5 * 60_000).toISOString()
-  await db.idleTask(id, title, paths.checkout, ts)
-  await db.close()
-  return id
-}
+const seedTask = async (title: string) => seedIdleAgent(title, new Date(Date.now() - 5 * 60_000).toISOString())
 
 const rows = async (region: Locator) =>
   region

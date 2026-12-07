@@ -2,6 +2,7 @@ import { timedOutMessage, timeoutMinutesOf, type PermissionRequest } from '@seti
 import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
+import { errorText } from './error-text.js'
 import { grantOnce } from './permission-grants.js'
 import { expireGroup, expireCallBoundLeftovers } from './questions.js'
 import { BACKGROUND_NOTE } from './restart-resume.js'
@@ -46,7 +47,7 @@ async function sendLate(taskId: string, text: string, what: string): Promise<boo
   try {
     await runTurn(taskId, prompt, { from: 'Seti' })
   } catch (e) {
-    process.stderr.write(`resume: task ${taskId}: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`resume: task ${taskId}: ${errorText(e)}\n`)
     return false
   }
   const title = (await tasks.get(taskId))?.title ?? taskId

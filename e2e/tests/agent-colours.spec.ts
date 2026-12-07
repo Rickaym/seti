@@ -1,18 +1,8 @@
-import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import type { Task } from '@seti/shared'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { expandColors, openAgentSettings } from './support/agent-settings.js'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-
-async function seedAgent(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  await db.idleTask(id, title, paths.checkout, new Date().toISOString())
-  await db.close()
-  return id
-}
 
 /** The stripe and tint the page fitted for an element's agent colour, as computed rgb(). */
 async function inkOf(element: Locator): Promise<{ stripe: string; tint: string }> {
@@ -51,7 +41,7 @@ test('a preset or a typed hex marks the row, header, grid frame and reply box, p
   request,
 }) => {
   const title = unique('Painted agent')
-  const id = await seedAgent(title)
+  const id = await seedIdleAgent(title)
   await page.goto(`/#agents/${id}`)
   const main = page.getByRole('main')
   const row = page.locator(`[data-task-id="${id}"] button`)

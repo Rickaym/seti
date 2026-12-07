@@ -1,6 +1,7 @@
 import type { InputSubtask, PrInput, PrInputKind } from '@seti/shared'
 import { PR_POLL_MS } from './config.js'
 import { watchPrInputs } from './ea-watch.js'
+import { errorText } from './error-text.js'
 import { canPollGithub } from './github-cache.js'
 import { fetchWatchedPrs, viewerLogin, type WatchedPr } from './github.js'
 import { deliverInputs } from './inputs.js'
@@ -258,7 +259,7 @@ export const prInputs = createPrInputPoller({
   canPoll: async () => canPollGithub(),
   held: prHeld,
   onError: (error) => {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorText(error)
     if (message !== lastError) {
       lastError = message
       process.stderr.write(`pr updates: ${message}\n`)

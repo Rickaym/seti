@@ -14,6 +14,7 @@ import {
   VALUE_COMMANDS,
 } from '@seti/shared'
 import { WebSocket, type RawData } from 'ws'
+import { errorText } from './error-text.js'
 import { readFrame } from './node/wire.js'
 import { AskLedger, JournalInbox } from './node-inbox.js'
 import type { NodeCursor } from './store/node-cursors.js'
@@ -53,8 +54,6 @@ interface Pending {
 }
 
 type JournalMark = NonNullable<CommandReply['after']>
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** A node that is not on this machine needs the sealed path for an ask that carries values. */
 const refusedValues = (frame: AskFrame): AskReply => ({

@@ -17,6 +17,7 @@ import { anonymousRequest, currentRequestSource } from './access.js'
 import type { SendOutcome } from './agent-session.js'
 import { AUDIT_RETENTION_DAYS } from './config.js'
 import { now, tasks, transaction, type Db } from './db.js'
+import { errorText } from './error-text.js'
 import { outwardRecord } from './outward-detail.js'
 import { scrubDetail, scrubSummary } from './scrub.js'
 import { auditEvents, type NewAuditEvent } from './store/audit.js'
@@ -36,8 +37,6 @@ interface AuditInput {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
  * User actions through Access name their identity, passkey sessions their passkey; EA ones and

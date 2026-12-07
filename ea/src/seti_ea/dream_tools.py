@@ -15,7 +15,7 @@ SETTING_ARGS: dict[str, dict[str, Any]] = {
     "enabled": {"type": "boolean", "description": "true to turn nightly Dreaming on, false to turn it off."},
     "window_start": {"type": "string", "description": "When the window starts, 24-hour HH:MM local time."},
     "window_end": {"type": "string", "description": "When the window ends, HH:MM; no dream starts after it."},
-    "zone": {"type": "string", "description": "The IANA zone the window is in, such as Europe/Istanbul."},
+    "zone": {"type": "string", "description": "The IANA zone the window is in, such as Europe/Berlin."},
     "model": {
         "type": "string",
         "enum": ["claude-sonnet-5-5", "claude-haiku-5-5", "agent"],

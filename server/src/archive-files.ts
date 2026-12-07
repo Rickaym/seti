@@ -17,6 +17,7 @@ import { audit } from './audit.js'
 import { binaryPath } from './binaries.js'
 import { ARCHIVE_ROOT } from './config.js'
 import { now, tasks } from './db.js'
+import { errorText } from './error-text.js'
 import { directoryBytes } from './git.js'
 import {
   busyReason,
@@ -38,8 +39,6 @@ import { releaseWorkspace, SECRETS, workspaceDir } from './workspace/dir.js'
 const BUNDLE_EXCLUDES = [...REBUILDABLE_DIRS, ...REBUILDABLE_IF_IGNORED]
 
 const ZSTD_LEVEL = 6
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export const bundleDir = (taskId: string) => path.join(ARCHIVE_ROOT, taskId)
 export const patchesDir = (taskId: string) => path.join(bundleDir(taskId), 'patches')

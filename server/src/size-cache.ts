@@ -2,6 +2,7 @@ import path from 'node:path'
 import type { FolderSize } from '@seti/shared'
 import { memosBusy, memosSettled } from './background-memo.js'
 import { FULL_CAPS, SIZE_CAPS, type WalkCaps } from './dir-size.js'
+import { errorText } from './error-text.js'
 import { within } from './path-within.js'
 import type { WalkedWire } from './storage-worker-protocol.js'
 import { storageWorker, StorageJobCancelled } from './storage-worker.js'
@@ -78,7 +79,7 @@ function whenLoaded(then: () => void): void {
     return
   }
   loading ??= loadSizes().catch((e: unknown) => {
-    process.stderr.write(`storage: saved sizes could not be read: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`storage: saved sizes could not be read: ${errorText(e)}\n`)
   })
   track(loading.then(then))
 }

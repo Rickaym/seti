@@ -92,7 +92,7 @@ export async function reportsOncePerChange(page: Page, request: APIRequestContex
 }
 
 const workspaceOnly = (page: Page) =>
-  page.getByRole('main').getByRole('button', { name: 'Workspace only', exact: true })
+  page.getByRole('main').getByRole('switch', { name: 'Workspace only', exact: true })
 
 /**
  * Two workspaces: with this device on B, an agent in A that needs the user raises no notice and
@@ -110,11 +110,11 @@ export async function keepsToTheOpenWorkspace(
   const pushesFor = (id: string) => service.pushes.filter((push) => push.payload.tag === id)
 
   await page.goto('/#settings/notifications')
-  const push = page.getByRole('main').getByRole('button', { name: 'Push', exact: true })
+  const push = page.getByRole('main').getByRole('switch', { name: 'Push', exact: true })
   await push.scrollIntoViewIfNeeded()
   await push.click()
-  await expect(push).toHaveAttribute('aria-pressed', 'true')
-  await expect(workspaceOnly(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(push).toHaveAttribute('aria-checked', 'true')
+  await expect(workspaceOnly(page)).toHaveAttribute('aria-checked', 'true')
 
   await page.goto('/#agents')
   const onB = scopeSaved(page, (change) => change.workspace_id === b.id)
@@ -143,7 +143,7 @@ export async function keepsToTheOpenWorkspace(
   const off = scopeSaved(page, (change) => change.workspace_only === false)
   await workspaceOnly(page).click()
   await off
-  await expect(workspaceOnly(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(workspaceOnly(page)).toHaveAttribute('aria-checked', 'false')
   await expectNotice(page, quietTitle)
 
   const loudTitle = `Loud in A ${tag}`

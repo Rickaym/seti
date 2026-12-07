@@ -112,3 +112,17 @@ export async function expectFitsPhone(page: Page, where: string, ignore: readonl
   const probe: Probe = { minFont: MIN_FONT_PX, ignore: ['[aria-hidden="true"]', ...ignore].join(',') }
   expect(await page.evaluate(layoutProblems, probe), where).toEqual([])
 }
+
+/** A switch draws small but takes taps on a wider box around it; that box reaches the target. */
+export async function expectSwitchTarget(locator: Locator, name = 'switch'): Promise<void> {
+  await settled(locator.page())
+  const reach = await locator.evaluate((el) => {
+    const hit = getComputedStyle(el, '::after')
+    const inset = (value: string) => {
+      const px = Number.parseFloat(value)
+      return Number.isNaN(px) ? 0 : Math.min(0, px)
+    }
+    return el.getBoundingClientRect().height - inset(hit.top) - inset(hit.bottom)
+  })
+  expect(reach, name).toBeGreaterThanOrEqual(TARGET_PX)
+}

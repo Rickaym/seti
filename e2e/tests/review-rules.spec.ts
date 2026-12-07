@@ -17,7 +17,7 @@ test('a review rule holds an MCP call until the user edits and allows it', async
   const rule = server()
   const tool = `${rule}__send_message`
   await page.goto('/#settings/permissions')
-  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'review')
+  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'Review')
   await rules(page).getByRole('textbox', { name: 'New rule' }).fill('Bash')
   await rules(page).getByRole('button', { name: 'Add' }).click()
   await expect(page.getByText('use Ask for other tools such as Bash', { exact: false })).toBeVisible()

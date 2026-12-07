@@ -1,11 +1,9 @@
 import { createPrivateKey, type KeyObject } from 'node:crypto'
+import { isRecord } from '@seti/shared'
 
 /** A key or key file Seti cannot sign with; the message never holds the key. */
 export class KeyError extends Error {}
 
-type Json = Record<string, unknown>
-
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null)
 
 export function algorithmOf(key: KeyObject): 'RS256' | 'ES256' {
@@ -45,9 +43,9 @@ export function serviceAccount(json: string): ServiceAccount {
   } catch {
     throw new KeyError('The key file is not JSON')
   }
-  const clientEmail = isObject(parsed) ? text(parsed.client_email) : null
-  const key = isObject(parsed) ? text(parsed.private_key) : null
-  if (clientEmail === null || key === null || !isObject(parsed)) {
+  const clientEmail = isRecord(parsed) ? text(parsed.client_email) : null
+  const key = isRecord(parsed) ? text(parsed.private_key) : null
+  if (clientEmail === null || key === null || !isRecord(parsed)) {
     throw new KeyError('The service account key file has no client_email or private_key')
   }
   return { clientEmail, privateKey: key, keyId: text(parsed.private_key_id) }

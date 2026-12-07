@@ -12,6 +12,7 @@ import {
   type WebhookSender,
   type WebhookSourceInfo,
 } from '@seti/shared'
+import { errorText } from '../error-text.js'
 import { decodeJson, parseJsonText } from './payload.js'
 import { genericPreset } from './preset-generic.js'
 import { senderAdapter } from './sender-adapter.js'
@@ -105,8 +106,6 @@ function decodeForm(request: WebhookRequest): ReturnType<WebhookPresetAdapter['d
   const payload = new URLSearchParams(request.body.toString('utf8')).get('payload')
   return payload === null ? { ok: false, status: 400, reason: 'form body has no payload' } : parseJsonText(payload)
 }
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
  * How Seti verifies, identifies, decodes and signs samples for a mod's webhook source, from its

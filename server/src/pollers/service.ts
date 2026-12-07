@@ -1,27 +1,29 @@
 import {
   CHANNEL_ACTIVITY_SHOWN,
+  clip,
+  type EaNoticeSeverity,
   nextRuns,
   POLLER_LIMITS,
-  UPCOMING_RUNS,
-  type EaNoticeSeverity,
   type PollerChannelInfo,
+  type pollerCreateInput,
   type PollerRun,
   type PollerRunTrigger,
   type PollerStatus,
-  type PollerTestResult,
-  type pollerCreateInput,
   type pollerTestInput,
+  type PollerTestResult,
   type pollerUpdateInput,
+  UPCOMING_RUNS,
 } from '@seti/shared'
 import type { z } from 'zod'
 import { channelHealth } from '../channels/health.js'
-import { clip, eventDraft, publishEvent, routedReason } from '../channels/publish.js'
+import { eventDraft, publishEvent, routedReason } from '../channels/publish.js'
 import { routeEvent } from '../channels/router.js'
 import { signalTasks, subscribedTasks } from '../channels/service.js'
 import { newHookId } from '../channels/signature.js'
 import { POLLER_LOOPBACK, POLLER_WORKERS } from '../config.js'
 import { pollerSecretValues } from '../connection-values.js'
 import { now } from '../db.js'
+import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { redactSecrets } from '../scrub.js'
 import { channelSubscriptions } from '../store/channel-subscriptions.js'
@@ -146,7 +148,7 @@ function changeEvent(change: Change): Emitted {
 
 type RunBase = Pick<PollerRun, 'channel_id' | 'trigger' | 'due_at' | 'started_at' | 'duration_ms' | 'logs'>
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const message = (e: unknown) => errorText(e)
 
 /** Counts a failed run and records it; subscribers hear once it has failed often enough. */
 async function recordFailure(record: PollerRecord, base: RunBase, error: string): Promise<number> {

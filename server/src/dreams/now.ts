@@ -2,6 +2,7 @@ import type { DreamNowResult, DreamRun, DreamSettings, Task } from '@seti/shared
 import { audit } from '../audit.js'
 import { inBackground } from '../background.js'
 import { fromDelegate, refuseAgent } from '../ea-guard.js'
+import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { dreamSettings } from '../store/dream-nights.js'
 import { dreamRuns } from '../store/dreams.js'
@@ -67,9 +68,7 @@ export async function dreamNow(): Promise<DreamNowResult> {
     try {
       for (const task of chosen) {
         await dreamAgent(task, settings, night).catch((e: unknown) => {
-          process.stderr.write(
-            `dreams: Dream now failed for ${task.id}: ${e instanceof Error ? e.message : String(e)}\n`,
-          )
+          process.stderr.write(`dreams: Dream now failed for ${task.id}: ${errorText(e)}\n`)
         })
       }
     } finally {

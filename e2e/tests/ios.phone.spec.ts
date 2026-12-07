@@ -26,7 +26,7 @@ test.afterEach(async ({ request }) => {
 })
 
 const main = (page: Page) => page.getByRole('main')
-const pushToggle = (page: Page) => main(page).getByRole('button', { name: 'Push', exact: true })
+const pushToggle = (page: Page) => main(page).getByRole('switch', { name: 'Push', exact: true })
 const statusBar = (page: Page) => page.getByRole('contentinfo')
 
 /** Seeds an agent whose failed turn the user has not seen, so it waits in Needs you. */
@@ -74,7 +74,7 @@ test('the Home Screen app asks for push on the tap, and the pressed switch says 
   await expect(main(page).getByRole('region', { name: 'Add to Home Screen' })).toHaveCount(0)
   await pushToggle(page).scrollIntoViewIfNeeded()
   await pushToggle(page).tap()
-  await expect(pushToggle(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(pushToggle(page)).toHaveAttribute('aria-checked', 'true')
   await expect(page.locator('html')).toHaveAttribute('data-permission-asked', 'on-tap')
 
   await expect(toasts(page).filter({ hasText: 'Push on for this device' })).toHaveCount(0)

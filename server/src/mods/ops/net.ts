@@ -2,6 +2,7 @@ import dns from 'node:dns/promises'
 import { MOD_LIMITS } from '@seti/shared'
 import { z } from 'zod'
 import { MOD_TEST_UPSTREAM } from '../../config.js'
+import { errorText } from '../../error-text.js'
 import { HttpError } from '../../http.js'
 import { createPollFetch, type PollResponse } from '../../pollers/fetch.js'
 import { redactSecrets } from '../../scrub.js'
@@ -50,7 +51,7 @@ function fetchError(call: ModCall, e: unknown): HttpError {
   if (e instanceof HttpError) {
     return e
   }
-  const text = redactSecrets(e instanceof Error ? e.message : String(e))
+  const text = redactSecrets(errorText(e))
   const host = NOT_ALLOWED.exec(text)?.[1]
   if (host !== undefined) {
     return new HttpError(403, `${host} is not in the hosts the mod ${call.modId} was granted`)

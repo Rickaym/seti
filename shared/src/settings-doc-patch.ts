@@ -22,13 +22,13 @@ function child(schema: z.ZodType, key: string): z.ZodType | null {
   }
 }
 
-function isRecord(schema: z.ZodType): boolean {
+function isRecordSchema(schema: z.ZodType): boolean {
   const def = schema.def as unknown as Record<string, unknown> & { type: string }
   if (def.type === 'record') {
     return true
   }
   const inner = def.innerType ?? def.in
-  return inner !== undefined && isRecord(inner as z.ZodType)
+  return inner !== undefined && isRecordSchema(inner as z.ZodType)
 }
 
 /** Whether the value at a path lists items by name, so a null in a patch removes one. */
@@ -37,7 +37,7 @@ export function keyedAt(schema: z.ZodType, path: DocPath): boolean {
   for (const key of path) {
     at = at === null ? null : child(at, key)
   }
-  return at !== null && isRecord(at)
+  return at !== null && isRecordSchema(at)
 }
 
 /**

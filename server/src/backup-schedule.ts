@@ -3,10 +3,9 @@ import path from 'node:path'
 import { audit } from './audit.js'
 import { backupDatabase, listBackups, nextBackupDelay, readBackupPublicKey } from './backup.js'
 import type { BackupConfig } from './config.js'
+import { errorText } from './error-text.js'
 
 const HOUR_MS = 60 * 60 * 1000
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** Takes one encrypted backup and records the outcome in the audit log; never throws. */
 export async function runBackup(url: string, dir: string, config: BackupConfig): Promise<void> {

@@ -2,12 +2,13 @@ import { EA_CREDENTIALS_DIR, EA_SERVICE_UNIT, eaKeyFile } from '@seti/shared'
 import { RefreshCw, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { SECTION_LABEL } from '@/lib/section-label'
 import type { SetupNeed } from './useEaHealth'
 
 function Code({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
-      <div className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">{label}</div>
+      <div className={SECTION_LABEL}>{label}</div>
       <pre className="overflow-x-auto border border-border bg-code/40 px-2.5 py-1.5 leading-relaxed">{children}</pre>
     </div>
   )
