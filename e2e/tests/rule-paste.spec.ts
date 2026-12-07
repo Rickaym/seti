@@ -13,7 +13,7 @@ test('a pasted list of ten Gmail tools becomes ten allow rules', async ({ page, 
   expect(asked.ok(), 'POST /api/permissions/rules').toBe(true)
   await page.goto('/#settings/permissions')
   const rules = page.getByRole('region', { name: 'Global rules' })
-  await pickOption(rules.getByRole('combobox', { name: 'Rule action' }), 'allow')
+  await pickOption(rules.getByRole('combobox', { name: 'Rule action' }), 'Allow')
   const field = rules.getByRole('textbox', { name: 'New rule' })
   await field.fill(`${GMAIL_PASTE} Bash(git push`)
   await expect(rules.getByRole('alert')).toContainText('A "(" is never closed in Bash(git push')

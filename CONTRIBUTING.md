@@ -304,6 +304,12 @@ Report a vulnerability through GitHub's private vulnerability reporting on
 - An agent that fails while the user looks elsewhere raises a toast that stays until dismissed.
 - A least-privilege state is muted, never red and never styled as an error. Colour marks what an
   agent can reach.
+- Answering a request: the affirmative is the filled button with a check, Always (where offered)
+  an outline button with a double check beside it, and the negative an outline button with an X.
+  The affirmative sits at the reading end of its row: first in a card, whose buttons align left;
+  last in a notification, toast or dialog, whose buttons align right. The words are Allow and Deny
+  for what an agent asks to do (Approve for its plan), Approve and Reject for a knowledge note, and
+  a plain-words request's own (Yes, Send, No).
 - No single-key shortcuts. Esc closes and stops, Ctrl+K (Cmd+K on a Mac) opens the palette, and
   other navigation uses modifier combos. The Vim mode mod (`mods/vim/`), off until the user turns it
   on, is the one exception, and it binds nothing destructive.

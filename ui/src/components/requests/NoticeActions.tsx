@@ -59,7 +59,7 @@ function PermissionButtons({ request, agent, always, unread, draft, sendRef, gat
     <>
       <Button
         size="sm"
-        variant="ghost"
+        variant="outline"
         className={`${NOTICE_BUTTON} ${ARMING}`}
         disabled={busy}
         {...gated(gate)}

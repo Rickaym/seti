@@ -14,7 +14,7 @@ const reviewRules = async (page: Page) =>
     .map((rule) => rule.rule)
 
 async function typeReviewRule(page: Page, rule: string): Promise<void> {
-  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'review')
+  await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'Review')
   await rules(page).getByRole('textbox', { name: 'New rule' }).fill(rule)
   await rules(page).getByRole('button', { name: 'Add' }).click()
 }
@@ -89,7 +89,7 @@ test("an agent's own review rule offers the same checklist and adds rules for th
   await mockChatServer(page, server, `/tasks/${id}/permissions`)
   await page.goto(`/#agents/${id}`)
   const details = await openAgentSettings(page, 'Access')
-  await pickOption(details.getByRole('combobox', { name: 'Rule action' }), 'review')
+  await pickOption(details.getByRole('combobox', { name: 'Rule action' }), 'Review')
   await details.getByRole('textbox', { name: 'New rule' }).fill(server.tool('send_message'))
   await details.getByRole('button', { name: 'Add', exact: true }).click()
 

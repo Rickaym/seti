@@ -18,19 +18,13 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { toastUndo } from '@/lib/undo'
 import { cn } from '@/lib/utils'
+import { BEHAVIOR_TITLE } from '@/lib/words'
 import { ReviewChecklist } from './ReviewChecklist'
 import { ReviewGaps } from './ReviewGaps'
 import { RulePreview } from './RulePreview'
 import { hasSiblings, loadCoverage } from './review-coverage'
 import { readDraft } from './rule-draft'
 import { useRuleEffects } from './use-rule-effects'
-
-const BEHAVIOR_TITLE: Record<PermissionBehavior, string> = {
-  allow: 'Allow',
-  ask: 'Ask',
-  deny: 'Deny',
-  review: 'Review',
-}
 
 const BEHAVIOR_MARK: Record<PermissionBehavior, string> = {
   allow: 'bg-success',
@@ -269,7 +263,7 @@ export function RuleEditor({
           id={behaviorId}
           size="sm"
           value={behavior}
-          choices={PERMISSION_BEHAVIORS.map((value) => ({ value, label: value }))}
+          choices={PERMISSION_BEHAVIORS.map((value) => ({ value, label: BEHAVIOR_TITLE[value] }))}
           onChange={(value) => {
             setBehavior(PERMISSION_BEHAVIORS.find((each) => each === value) ?? 'allow')
           }}
