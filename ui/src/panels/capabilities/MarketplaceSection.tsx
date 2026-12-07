@@ -2,12 +2,13 @@ import type { Marketplace } from '@seti/shared'
 import { Loader2, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, apiPost } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { Input } from '@/components/ui/input'
 import { DeleteIconButton } from '@/components/ui/table-action-buttons'
-import { EmptyRow, Section } from './Section'
+import { Section } from './Section'
 import { usePluginAction } from './usePluginAction'
 
 function AddMarketplaceDialog({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
@@ -118,7 +119,7 @@ export function MarketplaceSection({
         }
       >
         {error !== '' && <p className="border-b border-border px-3 py-2 text-destructive">{error}</p>}
-        {marketplaces !== null && marketplaces.length === 0 && <EmptyRow>No marketplaces.</EmptyRow>}
+        {marketplaces !== null && marketplaces.length === 0 && <CardNote>No marketplaces.</CardNote>}
         <ul aria-label="Marketplaces">
           {marketplaces?.map((marketplace) => (
             <li

@@ -43,7 +43,3 @@ export function Section({
     </section>
   )
 }
-
-export function EmptyRow({ children }: { children: ReactNode }) {
-  return <p className="px-3 py-3 text-xs text-muted-foreground">{children}</p>
-}
