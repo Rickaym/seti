@@ -1,4 +1,3 @@
-import path from 'node:path'
 import type {
   ForkSessionOptions,
   ForkSessionResult,
@@ -19,6 +18,7 @@ import type {
 } from '@seti/shared'
 import type { OpenPr } from '../../github.js'
 import { HttpError } from '../../http.js'
+import { withinFolder } from '../../path-within.js'
 import type { ImportedTaskInput } from '../../tasks.js'
 import { sessionHistory, sessionPrs, sessionSpan } from './session-history.js'
 
@@ -51,9 +51,6 @@ interface RepoRoots {
 const WORKTREE_TTL_MS = 60_000
 const TITLE_MAX = 120
 
-const inside = (dir: string, root: string) =>
-  dir === root || dir.startsWith(root.endsWith(path.sep) ? root : root + path.sep)
-
 /** The registered repo whose checkout or worktree holds `cwd`, preferring the deepest root. */
 export function matchRepo(cwd: string | null, repos: readonly RepoRoots[]): Repo | null {
   if (cwd === null) {
@@ -62,7 +59,7 @@ export function matchRepo(cwd: string | null, repos: readonly RepoRoots[]): Repo
   let best: { repo: Repo; depth: number } | null = null
   for (const { repo, roots } of repos) {
     for (const root of roots) {
-      if (inside(cwd, root) && (best === null || root.length > best.depth)) {
+      if (withinFolder(cwd, root) && (best === null || root.length > best.depth)) {
         best = { repo, depth: root.length }
       }
     }

@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import { binaryPath } from './binaries.js'
 import { CLAUDE_HOME, SETI_HOME } from './config.js'
 import { repoTop, type Place } from './git-dirs.js'
+import { within } from './path-within.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
 import { systemMounts, type Mount } from './sandbox-mounts.js'
 
@@ -27,8 +28,6 @@ export interface JailedGit {
   /** Where the host keeps the repository's folders that `cwd` names as an agent's sandbox does. */
   place?: Place
 }
-
-const within = (child: string, parent: string) => child === parent || child.startsWith(parent + path.sep)
 
 const SYSTEM = ['/usr', '/bin', '/sbin', '/lib', '/lib64']
 
