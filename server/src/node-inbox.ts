@@ -8,6 +8,7 @@ import {
   type JournalReply,
   VALUE_ASKS,
 } from '@seti/shared'
+import { errorText } from './error-text.js'
 import type { JournalPosition } from './node-outbox.js'
 
 /** How long the control plane keeps an ask's answer, so a retried ask never runs twice. */
@@ -268,7 +269,7 @@ export class AskLedger {
         (e: unknown): AskReply => ({
           type: 'ask.error',
           id: frame.id,
-          error: e instanceof Error ? e.message : String(e),
+          error: errorText(e),
         }),
       )
     this.answers.set(frame.id, { reply, at: this.now(), abort })

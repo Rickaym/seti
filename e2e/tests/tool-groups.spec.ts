@@ -111,10 +111,10 @@ test('find opens the group and the call that hold a hit', async ({ page }) => {
 
 test('with grouping off every call keeps a compact row of its own', async ({ page }) => {
   await page.goto('/#settings/general')
-  const setting = page.getByRole('main').getByRole('button', { name: 'Group calls', exact: true })
-  await expect(setting).toHaveAttribute('aria-pressed', 'true')
+  const setting = page.getByRole('main').getByRole('switch', { name: 'Group calls', exact: true })
+  await expect(setting).toHaveAttribute('aria-checked', 'true')
   await setting.click()
-  await expect(setting).toHaveAttribute('aria-pressed', 'false')
+  await expect(setting).toHaveAttribute('aria-checked', 'false')
 
   const id = await seedToolBurst(unique('Burst ungrouped'))
   await page.goto(`/#agents/${id}`)

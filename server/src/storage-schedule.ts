@@ -2,6 +2,7 @@ import type { StorageSchedule, StorageScheduleChange, Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { now, tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
+import { errorText } from './error-text.js'
 import { cleanAgent, cleanRefusal } from './storage-clean.js'
 import { storageSettings } from './store/storage.js'
 
@@ -43,7 +44,7 @@ export async function sweepIdleClean(at = Date.now()): Promise<number> {
     try {
       freed += (await cleanAgent(task, { actor: 'system', reason: `automatic clean, ${reason}` })).freed_bytes
     } catch (e) {
-      process.stderr.write(`storage: could not clean ${task.id}: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`storage: could not clean ${task.id}: ${errorText(e)}\n`)
     }
   }
   await storageSettings.ran(now(), freed)
@@ -56,7 +57,7 @@ export function startStorageSchedule(): void {
   const run = () => {
     sweeping ??= sweepIdleClean()
       .catch((e: unknown) => {
-        process.stderr.write(`storage: automatic clean failed: ${e instanceof Error ? e.message : String(e)}\n`)
+        process.stderr.write(`storage: automatic clean failed: ${errorText(e)}\n`)
         return 0
       })
       .finally(() => {

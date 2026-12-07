@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { payloadEvents, storedRuntime } from '@seti/shared'
 import { decodeChunk } from '../archive-codec.js'
 import { sql } from '../db.js'
+import { errorText } from '../error-text.js'
 import { taskArchives } from '../store/archive.js'
 import { usageBackfill, type BackfillRow, type BackfillTask, type UsageBackfill } from '../store/usage-backfill.js'
 import { toolUsage } from '../store/usage.js'
@@ -117,11 +118,11 @@ export function startToolUsage(): void {
       }
     })
     .catch((e: unknown) => {
-      process.stderr.write(`usage: counting stored tool calls failed: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`usage: counting stored tool calls failed: ${errorText(e)}\n`)
     })
   const prune = () => {
     toolUsage.prune(sql).catch((e: unknown) => {
-      process.stderr.write(`usage: could not prune: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`usage: could not prune: ${errorText(e)}\n`)
     })
   }
   prune()

@@ -4,6 +4,7 @@ import { LiveSession, outcomeOf, type SendOutcome } from './agent-session.js'
 import { inBackground, onShutdown } from './background.js'
 import { CLAUDE_HOME, OPENER_WAIT_MS, SESSION_IDLE_MS } from './config.js'
 import { tasks } from './db.js'
+import { errorText } from './error-text.js'
 import type { LaunchPlan } from './launch-plan.js'
 import type { NextMessage } from './next-message.js'
 import { nodeLink } from './node-link.js'
@@ -55,7 +56,7 @@ function reportState(taskId: string): void {
     reported.set(taskId, key)
   }
   nodeLink.journal(taskId, entry).catch((e: unknown) => {
-    process.stderr.write(`session: task ${taskId}: state not reported: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`session: task ${taskId}: state not reported: ${errorText(e)}\n`)
   })
 }
 
@@ -371,7 +372,7 @@ async function consume(taskId: string, session: LiveSession): Promise<void> {
   } finally {
     const failedStart = !opened && lastError !== null
     await inLane(taskId, async () => finish(taskId, session, lastError, failedStart)).catch((e: unknown) => {
-      process.stderr.write(`session: task ${taskId}: could not finish: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`session: task ${taskId}: could not finish: ${errorText(e)}\n`)
     })
   }
 }

@@ -12,6 +12,7 @@ import { WebSocket } from 'ws'
 import { isSameOrigin } from '../access.js'
 import { forgetProcesses } from '../agent-processes.js'
 import { notEa } from '../ea-guard.js'
+import { errorText } from '../error-text.js'
 import { fail, ok, valid } from '../http.js'
 import { InputBudget } from '../terminal-io.js'
 import {
@@ -150,7 +151,7 @@ function terminalEvents({ request, size }: Opening): WSEvents {
           }
         })
         .catch((e: unknown) => {
-          opened.message(closedMessage('failed', null, e instanceof Error ? e.message : String(e)))
+          opened.message(closedMessage('failed', null, errorText(e)))
           opened.close(CLOSE_FAILED)
         })
     },

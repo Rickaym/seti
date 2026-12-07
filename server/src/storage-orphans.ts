@@ -3,6 +3,7 @@ import type { Orphan, RemovalResult, Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
+import { errorText } from './error-text.js'
 import { owned, owners, type Owners } from './folder-owners.js'
 import { folderUnsavedWork } from './git-state.js'
 import { forgetWorktree } from './git.js'
@@ -191,7 +192,7 @@ export async function removeOrphans(paths: readonly string[]): Promise<RemovalRe
       continue
     }
     const { refusal, bytes } = await removeOne(orphan, all).catch((e: unknown) => ({
-      refusal: e instanceof Error ? e.message : String(e),
+      refusal: errorText(e),
       bytes: null,
     }))
     if (refusal === null) {

@@ -1,5 +1,5 @@
 import os from 'node:os'
-import { withSetiCommands, type CommandCatalog, type CommandInfo, type ComposerCommand } from '@seti/shared'
+import { type CommandCatalog, type CommandInfo, type ComposerCommand, oneLine, withSetiCommands } from '@seti/shared'
 import type { CapabilityLookup } from './capabilities.js'
 import { mainCheckout } from './git.js'
 
@@ -24,7 +24,7 @@ const isInternal = (name: string) => name.startsWith('_') || name === 'workflow-
 export const MENU_DESCRIPTION_LIMIT = 120
 
 export function menuDescription(text: string): string {
-  const line = text.replace(/\s+/g, ' ').trim()
+  const line = oneLine(text)
   if (line.length <= MENU_DESCRIPTION_LIMIT) {
     return line
   }

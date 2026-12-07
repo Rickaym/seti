@@ -4,6 +4,7 @@ import { tasks } from './db.js'
 import { diskPause } from './disk-watch.js'
 import { prDocs, subagentNames, taskDocs } from './ea-index-docs.js'
 import { openAiEmbedder, queryEmbedder, readEmbeddingKey, type Embedder } from './embeddings.js'
+import { errorText } from './error-text.js'
 import type { OpenPr } from './github.js'
 import { onOpenPrsFetched } from './prs.js'
 import { onTurnEnd } from './runner.js'
@@ -161,7 +162,7 @@ async function nearest(query: string, filter: SearchFilter): Promise<RankedDoc[]
   try {
     return await eaIndex.vectorSearch(await embedQuery(query), filter, CANDIDATES)
   } catch (e) {
-    process.stderr.write(`ea search: ${e instanceof Error ? e.message : String(e)}; searching text only\n`)
+    process.stderr.write(`ea search: ${errorText(e)}; searching text only\n`)
     return null
   }
 }
@@ -223,7 +224,7 @@ let soon: NodeJS.Timeout | null = null
 let lastError = ''
 
 function logError(e: unknown): void {
-  const message = e instanceof Error ? e.message : String(e)
+  const message = errorText(e)
   if (message !== lastError) {
     lastError = message
     process.stderr.write(`ea index: ${message}\n`)

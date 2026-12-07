@@ -1,5 +1,5 @@
-import type { ToolCall } from '@seti/shared'
-import { at, isoTime, isRecord, parseJson, stringAt, type FoundItem, type ParseResult } from './item.js'
+import { isRecord, type ToolCall } from '@seti/shared'
+import { at, isoTime, parseJson, stringAt, type FoundItem, type ParseResult } from './item.js'
 import { isLinearId, linearCommentRef, linearRef } from './refs.js'
 
 const LINEAR = /linear/i

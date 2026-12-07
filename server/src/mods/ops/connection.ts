@@ -4,6 +4,7 @@ import { audit } from '../../audit.js'
 import { grantConnection } from '../../connection-egress.js'
 import { connectionToken } from '../../connection-values.js'
 import { connectionRule } from '../../egress-connections.js'
+import { errorText } from '../../error-text.js'
 import { HttpError } from '../../http.js'
 import { redactValues, type PollResponse } from '../../pollers/fetch.js'
 import { connectionRows, type ConnectionRow } from '../../store/connections.js'
@@ -99,7 +100,7 @@ async function connectionFetch(
     const renewed = first.status === 401 && rule.renew !== undefined ? await rule.renew(url, value) : null
     return redacted(renewed === null ? first : await send(renewed), valuesOf(row, sent))
   } catch (e) {
-    const message = redactValues(e instanceof Error ? e.message : String(e), valuesOf(row, sent))
+    const message = redactValues(errorText(e), valuesOf(row, sent))
     throw new HttpError(e instanceof HttpError ? e.status : 502, message)
   }
 }

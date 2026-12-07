@@ -1,11 +1,8 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { CLAUDE_BEHAVIORS, type InheritedRule } from '@seti/shared'
+import { CLAUDE_BEHAVIORS, type InheritedRule, isRecord } from '@seti/shared'
 import { CLAUDE_HOME } from './config.js'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The file as the settings page names it, with the home directory as ~. */
 function shown(file: string, home: string): string {

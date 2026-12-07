@@ -18,6 +18,7 @@ import {
   within,
   type Check,
 } from './doctor.js'
+import { errorText } from './error-text.js'
 import { detectScopeHost } from './memory-scope.js'
 import { connect, databaseOf, errorCode, withDatabase, type Pool } from './pg.js'
 import { doctorProbes } from './store/doctor.js'
@@ -81,7 +82,7 @@ const ROLE_FIX = 'sudo -u postgres createuser --createdb "$USER"'
 async function databaseProblem(e: unknown, url: string): Promise<Check> {
   const s = 'Database'
   const code = errorCode(e)
-  const message = e instanceof Error ? e.message : String(e)
+  const message = errorText(e)
   if (code === '3D000') {
     const admin = connect(withDatabase(url, 'postgres'), 1)
     try {
@@ -177,7 +178,7 @@ export async function redisChecks(): Promise<Check[]> {
     await within(3000, client.ping())
     return [check(s, 'ok', `Redis at ${redact(REDIS_URL)}`)]
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e)
+    const message = errorText(e)
     const fix = 'set SETI_REDIS_URL=off in seti.env, or start Redis (docs/setup.md, Redis)'
     return [check(s, 'warn', `Redis at ${redact(REDIS_URL)} does not answer: ${message}`, fix)]
   } finally {

@@ -19,21 +19,12 @@ import { withContextWindow } from './runtimes/claude/reports.js'
 import { sessionOptions, setupKey } from './session-spec.js'
 import { auditEvents } from './store/audit.js'
 import { compactSettings } from './store/compact.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-compact-'))
 const app = createApp()
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(method: string, url: string, body?: unknown): Promise<{ status: number; data: T }> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  return { status: res.status, data: (text === '' ? null : (JSON.parse(text) as { data: T }).data) as T }
-}
+const { send } = userApi(app)
 
 let count = 0
 async function newTask(): Promise<Task> {

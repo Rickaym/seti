@@ -7,7 +7,7 @@ import { createApp } from '../app.js'
 import { tasks } from '../db.js'
 import { claudeMemory } from '../runtimes/claude/dream.js'
 import { taskArchives } from '../store/archive.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 import { recordMemoryChanges } from './memory-revisions.js'
 import { snapshotMemory, type MemorySnapshot } from './memory-snapshot.js'
 
@@ -39,17 +39,7 @@ afterAll(() => {
   fs.rmSync(scratch, { recursive: true, force: true })
 })
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(method: string, url: string, body?: unknown): Promise<{ status: number; data: T }> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  const parsed = text === '' ? null : (JSON.parse(text) as { data?: T; error?: { detail: string } })
-  return { status: res.status, data: (parsed?.data ?? parsed?.error?.detail ?? null) as T }
-}
+const { send } = userApi(app)
 
 /** A new agent with its own working folder and memory folder files. */
 async function agent(files: Record<string, string>): Promise<{ id: string; dir: string }> {

@@ -45,6 +45,7 @@ test('leaving the EA page and coming back shows the chat at once and checks it o
   await page.evaluate(() => {
     window.location.hash = '#agents'
   })
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
   await expect(transcript).toHaveCount(0)
   await expect.poll(inFlight).toBe(0)
 

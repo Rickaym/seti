@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { findPrUrls } from '@seti/shared'
 import { tasks } from './db.js'
+import { errorText } from './error-text.js'
 import { cachedPrHeads } from './github-cache.js'
 import type { PrHead } from './github.js'
 import { pushedHead, transcriptEvidence, type PrEvidence } from './pr-evidence.js'
@@ -143,7 +144,7 @@ export const prDiscovery = createPrDiscovery({
   fetch: cachedPrHeads,
   link: linkDiscoveredPr,
   onError: (error) => {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorText(error)
     if (message !== lastError) {
       lastError = message
       process.stderr.write(`pr discovery: ${message}\n`)

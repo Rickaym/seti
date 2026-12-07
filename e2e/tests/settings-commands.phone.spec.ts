@@ -1,18 +1,10 @@
-import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import type { Task } from '@seti/shared'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
-async function seedAgent(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  await db.idleTask(id, unique(title), paths.checkout, new Date().toISOString())
-  await db.close()
-  return id
-}
+const seedAgent = async (title: string) => seedIdleAgent(unique(title))
 
 const reply = (page: Page) => page.getByRole('combobox', { name: 'Reply' })
 const card = (page: Page, name: string) => page.getByRole('group', { name: `Command /seti:${name}` })

@@ -1,4 +1,5 @@
 import { parentPort } from 'node:worker_threads'
+import { errorText } from '../error-text.js'
 import { runModule, type ModuleEntry } from '../quickjs/engine.js'
 import type { PoolMessage } from '../quickjs/pool.js'
 import type { FilterReply, FilterRequest } from './filter-protocol.js'
@@ -42,7 +43,7 @@ async function perform(request: FilterRequest): Promise<Message> {
       ? { type: 'result', runId, result, retire: true }
       : { type: 'result', runId, result }
   } catch (e) {
-    return { type: 'error', runId, error: e instanceof Error ? e.message : String(e) }
+    return { type: 'error', runId, error: errorText(e) }
   }
 }
 

@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { SideAnswer, SideChatEvent, SideChatInput, Task } from '@seti/shared'
+import { clip, type SideAnswer, type SideChatEvent, type SideChatInput, type Task } from '@seti/shared'
 import { refuseArchived } from '../archive-guard.js'
 import { CLAUDE_HOME } from '../config.js'
 import { now } from '../db.js'
 import { refuseHiddenDirect } from '../direct-privacy.js'
 import { refuseOtherAgent } from '../ea-guard.js'
+import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { sessionState } from '../runner.js'
 import { refuseOffClaude } from '../runtime-features.js'
@@ -56,7 +57,7 @@ async function* once(text: string): AsyncGenerator<SessionInput> {
 
 const clipped = (text: string) => {
   const clean = redactSecrets(text.trim())
-  return clean.length > ERROR_CHARS ? `${clean.slice(0, ERROR_CHARS - 3)}...` : clean
+  return clip(clean, ERROR_CHARS)
 }
 
 function failureOf(m: SDKResultMessage): string | null {
@@ -183,7 +184,7 @@ export async function prepareAsk(taskId: string, input: SideChatInput, reads: bo
     try {
       await answer(task, input.question.trim(), { chat, reads, abort, emit })
     } catch (e) {
-      await emit({ type: 'error', error: clipped(e instanceof Error ? e.message : String(e)) })
+      await emit({ type: 'error', error: clipped(errorText(e)) })
     } finally {
       clearTimeout(timer)
       signal?.removeEventListener('abort', stop)

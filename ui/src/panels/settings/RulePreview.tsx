@@ -2,9 +2,8 @@ import { withoutRule, type PermissionBehavior, type RuleEffect, type RuleOutcome
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { BEHAVIOR_TITLE } from '@/lib/words'
 import type { RuleDraft } from './rule-draft'
-
-const TITLE: Record<PermissionBehavior, string> = { allow: 'Allow', ask: 'Ask', deny: 'Deny', review: 'Review' }
 
 const EFFECT_TIP: Record<RuleEffect, string> = {
   sends: 'Seti knows this tool sends messages for you',
@@ -25,7 +24,7 @@ function outcomeText(outcome: RuleOutcome, behavior: PermissionBehavior): string
     case 'there':
       return 'already there'
     case 'moves':
-      return `changes from ${TITLE[outcome.from]} to ${TITLE[behavior]}`
+      return `changes from ${BEHAVIOR_TITLE[outcome.from]} to ${BEHAVIOR_TITLE[behavior]}`
     case 'new':
       return null
   }

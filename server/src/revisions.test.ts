@@ -6,7 +6,7 @@ import { createApp } from './app.js'
 import { requirePack, updatePack } from './context-changes.js'
 import { tasks } from './db.js'
 import { byAgent } from './revisions.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { addNote } from './workspace/notes.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -39,17 +39,7 @@ afterAll(() => {
   fs.rmSync(scratch, { recursive: true, force: true })
 })
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(method: string, url: string, body?: unknown): Promise<{ status: number; data: T }> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  const parsed = text === '' ? null : (JSON.parse(text) as { data?: T; error?: { detail: string } })
-  return { status: res.status, data: (parsed?.data ?? parsed?.error?.detail ?? null) as T }
-}
+const { send } = userApi(app)
 
 async function historyOf(objectType: string, objectId: string): Promise<Revision[]> {
   const res = await send<Revision[]>(

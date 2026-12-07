@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { mcpSignIn, type CapabilitiesSnapshot, type McpConfigScope } from '@seti/shared'
+import { type CapabilitiesSnapshot, isRecord, type McpConfigScope, mcpSignIn } from '@seti/shared'
 import { ownProjects, readHostConfig } from './mcp-borrowed.js'
 import { needsClientSecret } from './mcp-connector-list.js'
 import { holdsToken, type McpTokens } from './mcp-oauth.js'
@@ -8,15 +8,13 @@ import { mcpTokens } from './sandbox-mcp.js'
 
 type Json = Record<string, unknown>
 
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-
 export const hasClientId = (config: unknown): boolean =>
-  isObject(config) &&
-  isObject(config.oauth) &&
+  isRecord(config) &&
+  isRecord(config.oauth) &&
   typeof config.oauth.clientId === 'string' &&
   config.oauth.clientId !== ''
 
-const serversOf = (entry: unknown): Json => (isObject(entry) && isObject(entry.mcpServers) ? entry.mcpServers : {})
+const serversOf = (entry: unknown): Json => (isRecord(entry) && isRecord(entry.mcpServers) ? entry.mcpServers : {})
 
 function readMcpJson(dir: string): unknown {
   try {
@@ -29,11 +27,11 @@ function readMcpJson(dir: string): unknown {
 /** Entries a session in `cwd` gets whose user, local or project config names an OAuth client ID. */
 function clientIdConfigs(cwd: string, host: Json): [string, Json][] {
   const dirs = ownProjects(cwd)
-  const projects = isObject(host.projects) ? host.projects : {}
+  const projects = isRecord(host.projects) ? host.projects : {}
   const configs = [host, ...dirs.map((dir) => projects[dir]), ...dirs.map(readMcpJson)].map(serversOf)
   return configs.flatMap((servers) =>
     Object.entries(servers).flatMap(([name, config]) =>
-      hasClientId(config) && isObject(config) ? [[name, config]] : [],
+      hasClientId(config) && isRecord(config) ? [[name, config]] : [],
     ),
   ) as [string, Json][]
 }
@@ -45,7 +43,7 @@ function scopeSource(scope: McpConfigScope, cwd: string, host: Json): unknown {
   if (scope === 'project') {
     return readMcpJson(cwd)
   }
-  return isObject(host.projects) ? host.projects[cwd] : null
+  return isRecord(host.projects) ? host.projects[cwd] : null
 }
 
 /** A server's entry in one config scope as Claude Code stores it; null when that scope lacks it. */
@@ -56,7 +54,7 @@ export function configEntry(
   host: Json = readHostConfig(),
 ): Json | null {
   const entry = serversOf(scopeSource(scope, cwd, host))[name]
-  return isObject(entry) ? entry : null
+  return isRecord(entry) ? entry : null
 }
 
 export const clientIdServers = (cwd: string, host: Json = readHostConfig()): Set<string> =>

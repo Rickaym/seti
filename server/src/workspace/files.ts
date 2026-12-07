@@ -3,13 +3,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { z } from 'zod'
+import { errorText } from '../error-text.js'
 import { describeIssues } from '../http.js'
 
 export function explain(e: unknown): string {
   if (e instanceof z.ZodError) {
     return describeIssues(e)
   }
-  return e instanceof Error ? e.message : String(e)
+  return errorText(e)
 }
 
 const code = (e: unknown) => (e as NodeJS.ErrnoException).code

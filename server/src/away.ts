@@ -1,4 +1,11 @@
-import { DEFAULT_AWAY_MESSAGE, type AwayInput, type AwayMode, type AwayOutcome, type AwayState } from '@seti/shared'
+import {
+  type AwayInput,
+  type AwayMode,
+  type AwayOutcome,
+  type AwayState,
+  clip,
+  DEFAULT_AWAY_MESSAGE,
+} from '@seti/shared'
 import { audit } from './audit.js'
 import { awayNow, onAwayAnswer, type AwayAsk } from './away-answers.js'
 import { welcomeBack } from './away-return.js'
@@ -166,7 +173,7 @@ function noteAnswer(taskId: string, ask: AwayAsk): void {
     if (task?.archived_at !== null) {
       return
     }
-    const what = ask.what.length > NOTE_CHARS ? `${ask.what.slice(0, NOTE_CHARS - 3)}...` : ask.what
+    const what = clip(ask.what, NOTE_CHARS)
     const payload = { error: `${NOTES[ask.outcome]}: ${what}`, away: ask.outcome }
     await inLane(taskId, async () => appendMessage(taskId, { kind: 'seti', payload }))
   })

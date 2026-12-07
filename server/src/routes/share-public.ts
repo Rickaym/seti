@@ -3,6 +3,7 @@ import type { Context, Handler } from 'hono'
 import { currentPublicHost } from '../access.js'
 import { parseRange, type ByteRange } from '../byte-range.js'
 import { now } from '../db.js'
+import { errorText } from '../error-text.js'
 import { clientKey, rateLimiter } from '../rate-limit.js'
 import { renderedSharePage, sharePage, sizeLabel, type LinkPreview } from '../share-page.js'
 import { MEDIA_MARK, parseSharePath, shareOrigin, type ShareRequest } from '../share-path.js'
@@ -50,7 +51,7 @@ async function recordView(c: Context, id: string): Promise<void> {
       unfurler: unfurlerOf(userAgent),
     })
   } catch (e) {
-    process.stderr.write(`share: could not record a view: ${e instanceof Error ? e.message : String(e)}\n`)
+    process.stderr.write(`share: could not record a view: ${errorText(e)}\n`)
   }
 }
 

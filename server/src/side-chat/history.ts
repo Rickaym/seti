@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Aside, AsideAsker, Task } from '@seti/shared'
+import { clip, type Aside, type AsideAsker, type Task } from '@seti/shared'
 import { currentRequestSource } from '../access.js'
 import { audit } from '../audit.js'
 import { now } from '../db.js'
@@ -17,8 +17,6 @@ import { requireTask } from '../tasks.js'
 export const REPLAY_EXCHANGES = 6
 /** Longest earlier answer a follow-up replays, in characters; the rest is cut. */
 export const REPLAY_ANSWER_CHARS = 3000
-
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 3)}...` : text)
 
 /** The prompt the fork gets: the chat's newest earlier exchanges, then the new question. */
 export async function promptOf(taskId: string, chatId: string, question: string): Promise<string> {

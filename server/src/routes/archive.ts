@@ -17,9 +17,8 @@ import {
   updateAutoArchive,
 } from '../archive.js'
 import { tasks } from '../db.js'
+import { errorText } from '../error-text.js'
 import { fail, ok, valid, validJson } from '../http.js'
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** Mounted on /api/tasks before the task routes, so `archived` never reads as a task id. */
 export const taskArchiveRoutes = new Hono()

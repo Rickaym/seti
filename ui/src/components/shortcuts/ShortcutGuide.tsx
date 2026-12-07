@@ -12,6 +12,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useCoarsePointer } from '@/hooks/useMedia'
 import { useMods } from '@/hooks/useMods'
+import { SECTION_LABEL } from '@/lib/section-label'
+import { cn } from '@/lib/utils'
 
 const TITLE = 'Shortcuts'
 
@@ -25,7 +27,7 @@ function GuideList({ keys = true }: { keys?: boolean }) {
     <div className="flex flex-col gap-3 font-mono text-xs">
       {groups.map((group) => (
         <section key={group.heading} aria-label={group.heading}>
-          <h3 className="mb-1 text-2xs tracking-wider text-muted-foreground uppercase">{group.heading}</h3>
+          <h3 className={cn('mb-1', SECTION_LABEL)}>{group.heading}</h3>
           <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1">
             {group.rows.map((row) => (
               <Fragment key={row.keys}>

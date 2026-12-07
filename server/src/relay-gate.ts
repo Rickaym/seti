@@ -1,4 +1,5 @@
 import type { ToolCall } from '@seti/shared'
+import { errorText } from './error-text.js'
 import type { RelayedServer } from './tool-relay.js'
 
 /** Seti's verdict on one call: run it, with the user's edits and a note of them, or refuse it. */
@@ -47,7 +48,7 @@ export function gatedServers(
       const call = relayedCall(server.name, tool, args, `${prefix}-${String(calls)}`)
       const verdict = await decide(call, signal).catch((e: unknown) => ({
         allow: false as const,
-        message: `Seti could not decide this call: ${e instanceof Error ? e.message : String(e)}`,
+        message: `Seti could not decide this call: ${errorText(e)}`,
       }))
       if (signal.aborted) {
         return refusal('The call was cancelled before Seti decided it.')

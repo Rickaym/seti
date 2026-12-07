@@ -19,7 +19,7 @@ import { createApp } from './app.js'
 import type * as Capabilities from './capabilities.js'
 import { prDecorators } from './pr-decorators.js'
 import type * as Prs from './prs.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdirSync, mkdtempSync } = await import('node:fs')
@@ -106,16 +106,7 @@ afterAll(() => {
 const app = createApp()
 const checkout = path.join(scratch, 'checkout')
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(method: string, url: string, body?: unknown): Promise<{ status: number; data: T }> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  return { status: res.status, data: (text === '' ? null : (JSON.parse(text) as { data: T }).data) as T }
-}
+const { send } = userApi(app)
 
 async function latest(kind: AuditKind): Promise<AuditEvent | undefined> {
   const res = await send<AuditPage>('GET', `/audit?kind=${kind}&limit=1`)

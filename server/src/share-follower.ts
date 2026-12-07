@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { now } from './db.js'
+import { errorText } from './error-text.js'
 import { refreshShare, type RefreshOutcome } from './share-follow.js'
 import { shareSignal } from './share-signal.js'
 import { shareRows } from './store/shares.js'
@@ -48,7 +49,7 @@ function stampOf(real: string): string {
 }
 
 const log = (e: unknown) => {
-  process.stderr.write(`share: could not check a followed file: ${e instanceof Error ? e.message : String(e)}\n`)
+  process.stderr.write(`share: could not check a followed file: ${errorText(e)}\n`)
 }
 
 /**

@@ -1,4 +1,5 @@
 import type { McpConnectorList } from '@seti/shared'
+import { errorText } from './error-text.js'
 import { commonConnectors } from './mcp-connector-list.js'
 import { mcpRegistry } from './mcp-registry.js'
 
@@ -14,7 +15,7 @@ export async function listConnectors(query: string, cursor?: string): Promise<Mc
     const found = await mcpRegistry.search(query, cursor)
     return { common, registry: found.servers, next_cursor: found.next_cursor, registry_error: null }
   } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e)
+    const reason = errorText(e)
     return { common, registry: [], next_cursor: null, registry_error: `The MCP Registry is unreachable: ${reason}` }
   }
 }

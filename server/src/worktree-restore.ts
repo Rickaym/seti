@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { WORKTREE_ROOT } from './config.js'
+import { errorText } from './error-text.js'
 import { createWorktree, forgetWorktree } from './git.js'
 import { workingDirs } from './session-options.js'
 import { taskLocation } from './store/task-location.js'
@@ -26,7 +27,7 @@ export async function restoreMissingWorktrees(task: Task, note: (text: string) =
       await forgetWorktree(worktree.repo_path, worktree.dir)
       await createWorktree(worktree.repo_path, worktree.base_branch, path.basename(worktree.dir))
     } catch (e) {
-      const why = e instanceof Error ? e.message : String(e)
+      const why = errorText(e)
       throw new Error(`The worktree ${worktree.dir} is missing and Seti could not check it out again: ${why}`)
     }
     await audit.record({

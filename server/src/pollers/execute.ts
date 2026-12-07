@@ -1,4 +1,5 @@
 import { POLLER_LIMITS, type PollerSettings } from '@seti/shared'
+import { errorText } from '../error-text.js'
 import { PoolClosedError } from '../quickjs/pool.js'
 import { redactSecrets } from '../scrub.js'
 import { redactValues } from './fetch.js'
@@ -68,7 +69,7 @@ export async function execute(settings: Settings, context: ExecuteContext, deps:
     )
     return { ...result, duration_ms: elapsed() }
   } catch (e) {
-    const error = clean(e instanceof Error ? e.message : String(e))
+    const error = clean(errorText(e))
     const interrupted = e instanceof PoolClosedError ? { interrupted: true as const } : {}
     return { ok: false, error, logs: [], duration_ms: elapsed(), ...interrupted }
   }

@@ -1,9 +1,11 @@
 import { SENDER_ALGORITHMS, SENDER_SEPARATORS, SENDER_SIGNED } from '@seti/shared'
 import type { ReactNode } from 'react'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Field } from '@/components/crud/CrudForm'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { SECTION_LABEL } from '@/lib/section-label'
+import { cn } from '@/lib/utils'
 import type { SenderForm } from './sender-form'
 
 type Set = (change: Partial<SenderForm>) => void
@@ -66,23 +68,18 @@ function Pick<T extends string>({
 }) {
   return (
     <Field label={label}>
-      <Select
+      <OptionSelect
+        label={label}
+        className="w-full"
         value={value}
-        onValueChange={(next) => {
-          onChange(next as T)
+        choices={options.map((option) => ({ value: option, label: words(option) }))}
+        onChange={(next) => {
+          const picked = options.find((option) => option === next)
+          if (picked !== undefined) {
+            onChange(picked)
+          }
         }}
-      >
-        <SelectTrigger aria-label={label} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option} value={option}>
-              {words(option)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      />
     </Field>
   )
 }
@@ -112,9 +109,7 @@ function Toggle({
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="col-span-full grid grid-cols-1 gap-4 border-t border-border pt-3 sm:grid-cols-2">
-      <legend className="float-left col-span-full text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
-        {title}
-      </legend>
+      <legend className={cn('float-left col-span-full', SECTION_LABEL)}>{title}</legend>
       {children}
     </fieldset>
   )

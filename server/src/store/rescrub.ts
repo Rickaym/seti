@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises'
+import { clip } from '@seti/shared'
 import { sql } from '../db.js'
 import { INPUT_CHARS } from '../permission-edits.js'
 import type { Db } from '../pg.js'
@@ -33,8 +34,6 @@ export function scrubStoredPayload(payload: string): string {
   const scrubbed = scrubValue(read.value)
   return scrubbed === read.value ? payload : storedJson(scrubbed)
 }
-
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 3)}...` : text)
 
 /** A stored request input as `inputText` writes it today; a cut input is redacted as text. */
 function scrubRequestInput(input: string): string {

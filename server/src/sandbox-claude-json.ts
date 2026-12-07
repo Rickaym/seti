@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { isRecord } from '@seti/shared'
 import { replaceFile } from './mcp-oauth.js'
 
 /** Keys of ~/.claude.json a sandbox gets: onboarding state and the account profile, no keys. */
@@ -13,22 +14,20 @@ const KEPT_KEYS = [
 
 type Json = Record<string, unknown>
 
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-
 function readJson(file: string): Json {
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return isObject(parsed) ? parsed : {}
+    return isRecord(parsed) ? parsed : {}
   } catch {
     return {}
   }
 }
 
-const isEmpty = (value: unknown) => value === undefined || (isObject(value) && Object.keys(value).length === 0)
+const isEmpty = (value: unknown) => value === undefined || (isRecord(value) && Object.keys(value).length === 0)
 
 /** An MCP server that carries no secret of its own: no env, headers or URL query. */
 export function secretFree(server: unknown): boolean {
-  if (!isObject(server) || !isEmpty(server.env) || !isEmpty(server.headers)) {
+  if (!isRecord(server) || !isEmpty(server.env) || !isEmpty(server.headers)) {
     return false
   }
   return typeof server.url !== 'string' || !server.url.includes('?')
@@ -36,7 +35,7 @@ export function secretFree(server: unknown): boolean {
 
 /** A remote server's transport and URL, when it is one and its URL has no query to leak. */
 export function remoteServer(server: unknown): { type: 'http' | 'sse'; url: string } | null {
-  if (!isObject(server) || (server.type !== 'http' && server.type !== 'sse') || typeof server.url !== 'string') {
+  if (!isRecord(server) || (server.type !== 'http' && server.type !== 'sse') || typeof server.url !== 'string') {
     return null
   }
   return server.url.includes('?') ? null : { type: server.type, url: server.url }
@@ -53,7 +52,7 @@ export function sandboxServers(
   denied: ReadonlySet<string> = new Set(),
   covered: (host: string) => boolean = () => false,
 ): Json {
-  if (!isObject(servers)) {
+  if (!isRecord(servers)) {
     return {}
   }
   return Object.fromEntries(
@@ -85,19 +84,19 @@ export interface ClaudeJsonScope {
 }
 
 function projectServers(host: Json, sandbox: Json, scope: ClaudeJsonScope): Json | undefined {
-  const hostProjects = isObject(host.projects) ? host.projects : {}
-  const own = isObject(sandbox.projects) ? { ...sandbox.projects } : {}
+  const hostProjects = isRecord(host.projects) ? host.projects : {}
+  const own = isRecord(sandbox.projects) ? { ...sandbox.projects } : {}
   for (const key of scope.projects) {
     const hostEntry = hostProjects[key]
     const servers = sandboxServers(
-      isObject(hostEntry) ? hostEntry.mcpServers : undefined,
+      isRecord(hostEntry) ? hostEntry.mcpServers : undefined,
       scope.signedIn,
       scope.denied,
       scope.covered,
     )
     const current = own[key]
-    if (isObject(current) || Object.keys(servers).length > 0) {
-      own[key] = { ...(isObject(current) ? current : {}), mcpServers: servers }
+    if (isRecord(current) || Object.keys(servers).length > 0) {
+      own[key] = { ...(isRecord(current) ? current : {}), mcpServers: servers }
     }
   }
   return Object.keys(own).length > 0 ? own : undefined
@@ -121,7 +120,7 @@ export function sandboxClaudeJson(
       next[key] = host[key]
     }
   }
-  const user = { ...scope.borrowed, ...(isObject(host.mcpServers) ? host.mcpServers : {}) }
+  const user = { ...scope.borrowed, ...(isRecord(host.mcpServers) ? host.mcpServers : {}) }
   next.mcpServers = sandboxServers(user, scope.signedIn, scope.denied, scope.covered)
   const projects = projectServers(host, sandbox, scope)
   if (projects !== undefined) {

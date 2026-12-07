@@ -1,6 +1,7 @@
 import type { FollowedThread, ThreadInput, ThreadStopReason } from '@seti/shared'
 import { audit } from '../audit.js'
 import { now, tasks } from '../db.js'
+import { errorText } from '../error-text.js'
 import { deliverInputs } from '../inputs.js'
 import { threadReplies, type PendingReply } from '../store/thread-replies.js'
 import { LIFETIME_LIMITS, REPLY_KEEP_MS } from './expiry.js'
@@ -160,7 +161,7 @@ export async function expireThreads(at = now()): Promise<number> {
   return stopped.length
 }
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const message = (e: unknown) => errorText(e)
 
 /** Runs work now and every `ms`, never two runs at once. */
 function every(ms: number, work: () => Promise<unknown>, what: string): void {

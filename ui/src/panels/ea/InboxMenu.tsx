@@ -5,6 +5,7 @@ import { apiDelete, apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { toast } from '@/lib/toast'
 
 interface Scheduled {
@@ -23,7 +24,7 @@ async function load(): Promise<Scheduled> {
 }
 
 function Heading({ children }: { children: string }) {
-  return <div className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">{children}</div>
+  return <div className={SECTION_LABEL}>{children}</div>
 }
 
 function Line({

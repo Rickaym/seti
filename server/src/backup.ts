@@ -16,6 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { errorText } from './error-text.js'
 
 /** Layout v1: magic, sender X25519 SPKI, recipient key fingerprint, nonce, ciphertext, tag. */
 const MAGIC = Buffer.from('SETIBAK1')
@@ -49,7 +50,7 @@ export function readBackupPublicKey(value: string): KeyObject {
       'SETI_BACKUP_PUBLIC_KEY',
     )
   } catch (e) {
-    throw new Error(`SETI_BACKUP_PUBLIC_KEY is not a backup public key: ${e instanceof Error ? e.message : String(e)}`)
+    throw new Error(`SETI_BACKUP_PUBLIC_KEY is not a backup public key: ${errorText(e)}`)
   }
 }
 

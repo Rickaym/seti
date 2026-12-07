@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import type { CpuCap, MemoryCap, MemoryReport, MemoryScope, OomVictims } from '@seti/shared'
 import { binaryPath } from './binaries.js'
 import { PORT, SETI_HOME } from './config.js'
+import { errorText } from './error-text.js'
 import { kernelOomKills, ToolGuard, type OomKill } from './oom-guard.js'
 import { Proc } from './proc.js'
 import { cpuProperties } from './scope-cpu.js'
@@ -181,7 +182,7 @@ async function probe(host: ScopeHost, uid: number): Promise<string | null> {
   try {
     await run(host.systemdRun, args, userBus(host))
   } catch (e) {
-    return `systemd-run failed: ${e instanceof Error ? e.message : String(e)}`
+    return `systemd-run failed: ${errorText(e)}`
   }
   return null
 }

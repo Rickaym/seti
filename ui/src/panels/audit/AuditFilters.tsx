@@ -1,7 +1,7 @@
 import { AUDIT_ACTOR_FILTERS, AUDIT_AREAS, type AuditActorFilter, type AuditArea } from '@seti/shared'
 import { Search } from 'lucide-react'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { AREA_LABELS, isArea } from './format'
 
 const ALL = 'all'
@@ -25,42 +25,32 @@ export function AuditFilters({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Select
+      <OptionSelect
+        label="Area"
+        size="sm"
+        className="w-44"
         value={area ?? ALL}
-        onValueChange={(value) => {
+        choices={[
+          { value: ALL, label: 'All areas' },
+          ...AUDIT_AREAS.map((value) => ({ value, label: AREA_LABELS[value] })),
+        ]}
+        onChange={(value) => {
           onArea(isArea(value) ? value : null)
         }}
-      >
-        <SelectTrigger aria-label="Area" size="sm" className="w-44">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>All areas</SelectItem>
-          {AUDIT_AREAS.map((value) => (
-            <SelectItem key={value} value={value}>
-              {AREA_LABELS[value]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select
+      />
+      <OptionSelect
+        label="Actor"
+        size="sm"
+        className="w-36"
         value={actor ?? ALL}
-        onValueChange={(value) => {
+        choices={[
+          { value: ALL, label: 'All actors' },
+          ...AUDIT_ACTOR_FILTERS.map((value) => ({ value, label: value })),
+        ]}
+        onChange={(value) => {
           onActor(isActor(value) ? value : null)
         }}
-      >
-        <SelectTrigger aria-label="Actor" size="sm" className="w-36">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>All actors</SelectItem>
-          {AUDIT_ACTOR_FILTERS.map((value) => (
-            <SelectItem key={value} value={value}>
-              {value}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      />
       <div className="relative w-80">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input

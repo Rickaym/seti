@@ -25,6 +25,7 @@ import { inBackground } from './background.js'
 import { capabilityCache } from './capabilities.js'
 import { tasks, toMessage } from './db.js'
 import { refuseAgent, refuseOnSelf } from './ea-guard.js'
+import { errorText } from './error-text.js'
 import { storedColumns } from './events/columns.js'
 import { HttpError } from './http.js'
 import { endSession, isRunning, publish, sessionState } from './runner.js'
@@ -48,8 +49,6 @@ const PREVIEW_LISTED = 20
 const CHUNKS_CACHED = 16
 
 type ArchiveActor = Extract<AuditActor, 'user' | 'system'>
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024) {

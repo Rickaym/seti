@@ -1,16 +1,17 @@
 import {
   ASKED_IN_REPLY,
+  type CiState,
+  type LinkedPrState,
   listedStatus,
+  oneLine,
+  type TaskDisplayStatus,
+  type TaskListEntry,
   todoProgress,
   todoText,
   waitsOnYou,
   WIDGET_LIMITS,
   WIDGET_REASONS,
   WIDGET_RECENT_MS,
-  type CiState,
-  type LinkedPrState,
-  type TaskDisplayStatus,
-  type TaskListEntry,
   type WidgetAgent,
   type WidgetAgentRow,
   type WidgetPr,
@@ -40,7 +41,7 @@ export interface RowContext {
 
 /** One line, credentials redacted before the cut so no part of one is left behind. */
 function clip(text: string, max: number): string {
-  const flat = redactSecrets(text).replace(/\s+/g, ' ').trim()
+  const flat = oneLine(redactSecrets(text))
   return flat.length > max ? `${flat.slice(0, max - 3).trimEnd()}...` : flat
 }
 

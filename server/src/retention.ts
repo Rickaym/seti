@@ -4,6 +4,7 @@ import { retryArchivedWorktrees } from './archive-worktrees.js'
 import { expiredArchives } from './archive.js'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
+import { errorText } from './error-text.js'
 import { hasLocalChanges } from './git.js'
 import { sessionState } from './runner.js'
 import { archiveSettings, taskArchives } from './store/archive.js'
@@ -13,8 +14,6 @@ import { forgetSubtasks } from './subtask-cache.js'
 const DAY_MS = 24 * 60 * 60 * 1000
 const LIFECYCLE_MS = 60 * 60 * 1000
 const LIFECYCLE_DELAY_MS = 2 * 60 * 1000
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** Deleting a task removes every worktree Seti made for it, so any of them may hold unsaved work. */
 async function uncommittedWork(task: Task): Promise<boolean> {

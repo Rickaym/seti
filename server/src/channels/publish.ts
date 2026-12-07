@@ -1,11 +1,9 @@
-import { EA_NOTICE_SEVERITIES, normalizeEventKind, type ChannelEvent, type ChannelRoute } from '@seti/shared'
+import { type ChannelEvent, type ChannelRoute, clip, EA_NOTICE_SEVERITIES, normalizeEventKind } from '@seti/shared'
 import { redactCredentials } from '../scrub.js'
 import { channelStore, type Accepted } from '../store/channels.js'
 import type { ChannelEventDraft, EventFields } from './types.js'
 
 const TEXT_MAX = { title: 200, detail: 2000, source: 100 } as const
-
-export const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 3)}...`)
 
 /** Hands a stored event to the channel's subscribers and says where it went. */
 export type RouteEvent = (event: ChannelEvent) => Promise<ChannelRoute[]>

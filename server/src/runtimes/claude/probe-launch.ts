@@ -2,6 +2,7 @@ import type { SdkPluginConfig, SpawnedProcess, SpawnOptions } from '@anthropic-a
 import { extraDirs, type Task } from '@seti/shared'
 import type { ProbeLaunch } from '../../capabilities.js'
 import { tasks } from '../../db.js'
+import { errorText } from '../../error-text.js'
 import { sandboxFor } from '../../launch-plan.js'
 import { spawnInSandbox } from '../../launcher.js'
 import { within } from '../../path-within.js'
@@ -64,9 +65,7 @@ async function inSandbox(task: Task): Promise<ProbeLaunch> {
       spawnClaudeCodeProcess: tracked(task.id, spawnInSandbox(sandbox, task.id)),
     }
   } catch (e) {
-    process.stderr.write(
-      `capability probe: no sandbox for task ${task.id}: ${e instanceof Error ? e.message : String(e)}\n`,
-    )
+    process.stderr.write(`capability probe: no sandbox for task ${task.id}: ${errorText(e)}\n`)
     return USER_ONLY
   }
 }

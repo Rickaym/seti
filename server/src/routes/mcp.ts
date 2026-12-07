@@ -13,6 +13,7 @@ import {
 } from '@seti/shared'
 import { Hono } from 'hono'
 import { fromEa, notEa, refuseEa } from '../ea-guard.js'
+import { errorText } from '../error-text.js'
 import { ok, valid, validJson } from '../http.js'
 import {
   addMcpServer,
@@ -30,7 +31,7 @@ import { mcpCatalog, setMcpDefault } from '../mcp-selection.js'
 import { noteSignedIn } from '../mcp-session-status.js'
 import { setSlackClient, slackClientStates } from '../mcp-slack-client.js'
 
-const failureText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const failureText = (e: unknown) => errorText(e)
 
 export const mcpRoutes = new Hono()
   .get('/selection', async (c) => ok(c, await mcpCatalog()))

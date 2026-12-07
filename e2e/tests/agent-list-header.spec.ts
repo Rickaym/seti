@@ -1,17 +1,7 @@
-import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings, showSection } from './support/agent-settings.js'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
-
-async function seedAgent(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  await db.idleTask(id, title, paths.checkout, new Date().toISOString())
-  await db.close()
-  return id
-}
 
 const listHeader = (page: Page) => page.getByRole('heading', { name: 'Agents', level: 1 }).locator('..')
 
@@ -29,7 +19,7 @@ async function expectFits(header: Locator, where: string): Promise<void> {
 }
 
 test('the Agents header keeps to view, filter, new and one menu, and fits the narrowest list', async ({ page }) => {
-  const id = await seedAgent('List header fit')
+  const id = await seedIdleAgent('List header fit')
   await page.goto(`/#agents/${id}`)
   const header = listHeader(page)
   await expect(header.getByRole('button')).toHaveCount(4)
@@ -54,7 +44,7 @@ test('the Agents header keeps to view, filter, new and one menu, and fits the na
 })
 
 test('the list menu works from the keyboard and switches to the archived list and back', async ({ page }) => {
-  const id = await seedAgent('List menu keys')
+  const id = await seedIdleAgent('List menu keys')
   await page.goto(`/#agents/${id}`)
   const more = listHeader(page).getByRole('button', { name: 'More list actions' })
   await expect(more).toHaveAttribute('aria-haspopup', 'menu')
@@ -96,7 +86,7 @@ test('the list menu works from the keyboard and switches to the archived list an
 })
 
 test('the settings tabs move with arrow keys and each holds its rows', async ({ page }) => {
-  const id = await seedAgent('Settings tabs keys')
+  const id = await seedIdleAgent('Settings tabs keys')
   await page.goto(`/#agents/${id}`)
   const dialog = await openAgentSettings(page)
   const general = dialog.getByRole('tab', { name: 'General' })

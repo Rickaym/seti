@@ -5,6 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type { CallToolResult, ListToolsResult } from '@modelcontextprotocol/sdk/types.js'
 import { audit } from './audit.js'
+import { errorText } from './error-text.js'
 import type { HostEntry } from './mcp-host.js'
 import { SCOPE_INSTANCE, scopeArgs, scopeHost, userBus, type ScopeHost } from './memory-scope.js'
 import { answerServerQuestions, type RelayNotes } from './relay-elicit.js'
@@ -89,7 +90,7 @@ export interface HostProcess {
 
 const failed = (text: string): CallToolResult => ({ content: [{ type: 'text', text }], isError: true })
 
-const reasonOf = (e: unknown) => redactSecrets(e instanceof Error ? e.message : String(e)).slice(0, 300)
+const reasonOf = (e: unknown) => redactSecrets(errorText(e)).slice(0, 300)
 
 async function recordStop(taskId: string, name: string, reason: string): Promise<void> {
   await audit.record({
