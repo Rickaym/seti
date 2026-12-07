@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { within } from './path-within.js'
 import { cdTarget, commandWords, expandHome, shellCommands, type Redirect, type ShellCommand } from './shell-words.js'
 
 /** Directories no shell command of an agent writes under, and the home `~` stands for. */
@@ -54,7 +55,7 @@ function protectedDirOf(target: string, cwd: string | null, scope: ProtectedScop
     return undefined
   }
   const resolved = path.resolve(cwd ?? '/', expanded)
-  return scope.protectedDirs.find((dir) => resolved === dir || resolved.startsWith(`${dir}/`))
+  return scope.protectedDirs.find((dir) => within(resolved, dir))
 }
 
 /** The ways a command can name a directory under the home directory. */

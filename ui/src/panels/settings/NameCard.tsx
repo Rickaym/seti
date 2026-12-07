@@ -2,6 +2,7 @@ import { userSettingsInput, type UserSettings } from '@seti/shared'
 import { Save } from 'lucide-react'
 import { useState } from 'react'
 import { apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
@@ -72,7 +73,7 @@ export function NameCard() {
   if (saved === null) {
     return (
       <SettingsCard title={TITLE}>
-        <p className="p-3 text-muted-foreground">Loading...</p>
+        <CardNote>Loading...</CardNote>
       </SettingsCard>
     )
   }

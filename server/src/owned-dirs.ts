@@ -14,6 +14,7 @@ import {
   WORKTREE_ROOT,
 } from './config.js'
 import { forgetWorktree, mainCheckout } from './git.js'
+import { within } from './path-within.js'
 import { WORKSPACE_ROOT } from './workspace/dir.js'
 
 /** The roots Seti makes folders of its own in, each folder exactly one level below its root. */
@@ -41,8 +42,6 @@ const SCRATCH_NAME = /^[a-z0-9-]+$/
 export const sandboxDirOf = (taskId: string) => path.join(SANDBOX_ROOT, taskId)
 
 export const usedDirs = (task: DirUser): string[] => [task.cwd, ...task.dirs, ...task.repos.map((repo) => repo.dir)]
-
-export const within = (child: string, parent: string) => child === parent || child.startsWith(parent + path.sep)
 
 function realOrNull(target: string): string | null {
   try {

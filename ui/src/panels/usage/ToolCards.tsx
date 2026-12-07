@@ -1,4 +1,5 @@
 import type { UsageRow, UsageServer } from '@seti/shared'
+import { CardNote } from '@/components/CardNote'
 import { SettingsCard } from '@/panels/settings/layout'
 import { UsageTable, type UsageColumn } from './UsageTable'
 import { countLabel, share, shareLabel } from './format'
@@ -21,16 +22,12 @@ const callColumns: UsageColumn<UsageRow>[] = [
   { key: 'agents', label: 'Agents', value: (row) => row.agents, wide: true },
 ]
 
-function Empty({ text }: { text: string }) {
-  return <p className="px-3 py-2 text-muted-foreground">{text}</p>
-}
-
 /** A table of tools by calls and error rate: the runtime's own tools, or Seti's. */
 export function ToolsCard({ title, rows, empty }: { title: string; rows: readonly UsageRow[]; empty: string }) {
   return (
     <SettingsCard title={title}>
       {rows.length === 0 ? (
-        <Empty text={empty} />
+        <CardNote>{empty}</CardNote>
       ) : (
         <UsageTable
           label={title}
@@ -84,7 +81,7 @@ export function ServersCard({ servers }: { servers: readonly UsageServer[] }) {
   return (
     <SettingsCard title="MCP servers">
       {servers.length === 0 ? (
-        <Empty text="No MCP calls in this range." />
+        <CardNote>No MCP calls in this range.</CardNote>
       ) : (
         <UsageTable
           label="MCP servers"
@@ -117,7 +114,7 @@ export function AsksCard({ rows }: { rows: readonly UsageRow[] }) {
   return (
     <SettingsCard title="Permission load">
       {rows.length === 0 ? (
-        <Empty text="No permission asks answered in this range." />
+        <CardNote>No permission asks answered in this range.</CardNote>
       ) : (
         <>
           <p className="px-3 pt-2 text-muted-foreground">
