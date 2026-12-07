@@ -164,7 +164,13 @@ export function QuestionField({ question, draft, onDraft, onDismiss }: FieldProp
       ? 'Dismiss this question without answering; the agent decides itself'
       : `Decline: the ${server} server gets no answer`
   return (
-    <section ref={seen} aria-labelledby={heading} data-question-id={question.id} className="space-y-2 py-3">
+    <section
+      ref={seen}
+      aria-labelledby={heading}
+      data-question-id={question.id}
+      data-request-card
+      className="space-y-2 py-3"
+    >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 space-y-1">
           <h3 id={heading} className="text-xs font-semibold text-muted-foreground">
