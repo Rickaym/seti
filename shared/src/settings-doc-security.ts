@@ -68,7 +68,8 @@ const sandbox = settingsSection({
     },
     {
       enabled: 'Agents run sandboxed; off gives them your full access to this machine',
-      allowed_domains: 'Hosts every sandboxed agent may reach, exact or *.suffix',
+      allowed_domains:
+        'Hosts every sandboxed agent may reach: exact, *.suffix or a pattern such as name{n}.example.com',
       hidden_paths: 'Paths hidden from every sandboxed agent, besides the built-in ones',
     },
   ),

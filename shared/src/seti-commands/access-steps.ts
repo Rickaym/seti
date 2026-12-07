@@ -1,5 +1,6 @@
 import { accessBase, type AccessItem, type AccessKind } from '../access.js'
-import { HTTPS_PORT, refusedHost } from '../change-requests.js'
+import { HTTPS_PORT, requestHostPattern } from '../change-requests.js'
+import { describeHostPattern } from '../host-patterns.js'
 import { meetsNeeds } from '../runtimes/capabilities.js'
 import {
   ACCESS_OPS,
@@ -105,11 +106,13 @@ function itemOptions(target: AccessTarget, world: CommandWorld): CommandOption[]
 }
 
 function hostFree(word: string): FreeWord {
-  const parsed = refusedHost.safeParse(word)
+  const parsed = requestHostPattern.safeParse(word)
   if (!parsed.success) {
     return { refusal: parsed.error.issues[0]?.message ?? `${word} is not a host` }
   }
-  return { option: option({ token: parsed.data, label: parsed.data, detail: 'Not on its allowlist yet' }) }
+  const covers = describeHostPattern(parsed.data)
+  const detail = covers === null ? 'Not on its allowlist yet' : `${covers}; not on its allowlist yet`
+  return { option: option({ token: parsed.data, label: parsed.data, detail }) }
 }
 
 function hostOptions(world: CommandWorld): CommandOption[] {

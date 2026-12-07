@@ -900,7 +900,7 @@ interrupted only for that.
 
 - EGR-1: The proxy allows, in order: the model provider; the agent's connection hosts; cloud
   endpoints when on; SSH first hops of usable hosts; the shared and the agent's allowlist (exact
-  host or `*.suffix`, port 443 unless given). It refuses anything else, naming the host, and MUST
+  host, `*.suffix` or a host pattern (EGR-20), port 443 unless given). It refuses anything else, naming the host, and MUST
   refuse a name that resolves to a loopback or link-local address.
 - EGR-4: The proxy terminates TLS only for hosts where it adds a credential, with a local CA
   name-constrained to them whose key stays outside the sandbox. Other hosts are tunnelled unread.
@@ -1024,6 +1024,27 @@ interrupted only for that.
   Why: the push check reads only the agent's own calls, a script an allowed command starts reached
   GitHub with the agent's token for any method, and the owner wanted to allow GitHub work himself,
   by kind and repository, with merges and destructive changes asking.
+- EGR-20: An allowlist host MAY be a pattern: `*` stands for one or more letters, digits or hyphens
+  and `{n}` for one or more digits, inside the first label only, one per pattern, never across a
+  dot (`productionresultssa{n}.blob.core.windows.net`, `api*.example.com`). A leading `*.` keeps
+  its meaning of every subdomain at any depth. Matching is on the request's host name alone,
+  lower-cased with a trailing dot dropped, after the URL parser turns an international name into
+  punycode; an IP address never matches a pattern; the port is matched as written. Adding a
+  pattern MUST be refused when its fixed part leaves a registrable domain open (`foo*.com`,
+  `*.co.uk`) or when its whole first label varies over a suffix where anyone can create the label
+  (`*.blob.core.windows.net`, `{n}.github.io`: "reaches any Azure storage account, including ones
+  other people control"). A pattern that fixes part of the first label under such a suffix is
+  taken and always shown with the caution that anyone can create a name that fits it. A `*.suffix`
+  entry saved before patterns is kept as it is. Patterns widen only the allowlist: connection
+  hosts stay exact or `*.suffix`, and the proxy adds a connection's value only on the
+  connection's own hosts, never on a host that only a pattern opened.
+  Why: GitHub serves Actions logs from `productionresultssa<N>.blob.core.windows.net` with N
+  varying, and the owner had answered twenty requests that differed only in N.
+- EGR-21: Settings > Sandbox lists each pattern in the shared allowlist with what it covers and its
+  caution, and where two or more listed hosts on one port fit a known family's pattern (or one
+  listed host fits a listed pattern) offers one row, "N hosts match PATTERN: replace with one
+  pattern". Replace, by the user only, swaps those hosts for the pattern in their place, audited as
+  any sandbox change, with Undo.
 
 ### 7.4 Permission rules and requests
 
@@ -1478,8 +1499,9 @@ interrupted only for that.
 - CHG-1: Kinds: `allow_host {host, port}`, `api_key {env, hosts[1..5], body?}`,
   `mcp_server {server}`, `shared_tool` (section 9), `command {line}` (CHG-13), each with a `reason`
   (10 to 500). The answer is
-  `{decision: allow, scope: agent | all, value?}` (`value` for `api_key` only) or
-  `{decision: deny}`.
+  `{decision: allow, scope: agent | all, value?, host?}` (`value` for `api_key` only, `host` for
+  `allow_host` only, CHG-18) or `{decision: deny}`. An `allow_host` host MAY be a pattern
+  (EGR-20).
 - CHG-2: MUST be refused: hosts on the machine or its networks; wildcards over a public suffix;
   `allow_host` and `api_key` from an unsandboxed agent (409, telling it to reach the host directly
   and ask for a key with `ask_secret`). Sandbox, bypass, rules, secret
@@ -1547,6 +1569,20 @@ interrupted only for that.
   sandboxed agent, its prompt names them, at most eight hosts and the rest as a count, and tells it
   to say in its message which one it needs and why, for the user to turn on. The line is absent
   when nothing is off.
+- CHG-18: The card of an `allow_host` request offers Edit host, by which the user changes the host
+  in place before Allow, to another host or a pattern (EGR-20), with the scope the card offers. A
+  live preview under the field says whether the typed host matches the asked one, or why it cannot
+  be allowed (Allow is then off); the title, the added line and the flags follow the typed host.
+  The edited host passes the same refusals as an asked one (CHG-2, EGR-20); a `host` on another
+  kind's answer is refused (400). The audit of the answer records the asked change and the
+  `allowed` entry, and the agent hears what was allowed in place of what it asked. When the asked
+  host belongs to a known varying family (only GitHub's Actions log hosts,
+  `productionresultssa{n}.blob.core.windows.net`), the card offers "Allow all GitHub Actions log
+  hosts" with the pattern and its caution, which allows the pattern in one tap. An agent MAY ask
+  for a pattern; its card shows it exactly, with what it covers and the caution, and only the
+  user's Allow adds it. A request for a host an allowed pattern already covers is not filed: the
+  agent is told it is already allowed. `/seti:access host PATTERN add` adds a pattern for the user
+  and files a request when an agent proposes it.
 - CHG-15: A request MUST be named for what it wants from the user, in one place every surface
   reads: an `api_key` request whose variable no connection holds a value for wants a secret value
   ("a new secret"); one whose variable a connection already holds (a value, or tokens it mints)

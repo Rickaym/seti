@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { HOST_OR_PATTERN, hostPatternMatches, hostPatternRefusal, isSubdomainWildcard } from './host-patterns.js'
 
 /** Hosts sandboxed agents reach by default: GitHub and the package registries. */
 export const DEFAULT_ALLOWED_DOMAINS = [
@@ -18,17 +19,32 @@ export const DEFAULT_ALLOWED_DOMAINS = [
   'playwright.azureedge.net',
 ] as const
 
-const DOMAIN_ENTRY = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/
+const DOMAIN_ENTRY = new RegExp(`^${HOST_OR_PATTERN}(:\\d{1,5})?$`)
 const PATH_ENTRY = /^(~\/|\/)[^\0\n\r]*$/
 const MAX_DOMAINS = 200
 const MAX_PATHS = 100
+
+/** The host part of an allowlist entry, without its port. */
+export const entryHost = (entry: string): string => entry.replace(/:\d{1,5}$/, '')
+
+/** A `*.suffix` entry as lists held it before patterns, which a saved list may keep as it is. */
+const legacyEntry = (entry: string) => isSubdomainWildcard(entryHost(entry))
+
+/** Why the allowlist takes no such entry when it is added, or null. */
+export const allowlistRefusal = (entry: string): string | null => hostPatternRefusal(entryHost(entry))
 
 export const domainEntry = z
   .string()
   .trim()
   .toLowerCase()
   .max(253)
-  .regex(DOMAIN_ENTRY, 'Use a host such as github.com or *.example.com, with an optional :port')
+  .regex(DOMAIN_ENTRY, 'Use a host such as github.com, *.example.com or name{n}.example.com, with an optional :port')
+  .superRefine((entry, ctx) => {
+    const refusal = legacyEntry(entry) ? null : allowlistRefusal(entry)
+    if (refusal !== null) {
+      ctx.addIssue({ code: 'custom', message: refusal })
+    }
+  })
 
 const pathEntry = z
   .string()
@@ -106,10 +122,10 @@ function entryMatches(entry: string, host: string, port: string): boolean {
   if (entryPort !== undefined && entryPort !== port) {
     return false
   }
-  return pattern.startsWith('*.') ? host.endsWith(pattern.slice(1)) : host === pattern
+  return hostPatternMatches(pattern, host)
 }
 
-/** Whether a URL's host is on the allowlist, with the wildcard and port rules the sandbox uses. */
+/** Whether a URL's host is on the allowlist, with the pattern and port rules the proxy uses. */
 export function urlAllowed(url: string, allowed: readonly string[]): boolean {
   const target = hostAndPort(url)
   return target !== null && allowed.some((entry) => entryMatches(entry, target.host, target.port))

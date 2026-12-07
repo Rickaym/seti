@@ -301,6 +301,23 @@ The check covers GitHub only. Other connections' hosts get their values on every
 before, and hosts on the allowlist without a connection are tunnelled unread, carrying nothing of
 yours.
 
+## Host patterns in the allowlist
+
+A host pattern (`productionresultssa{n}.blob.core.windows.net`) opens every name that fits it,
+including names that do not exist yet. Under a shared service such as Azure Storage, S3, GitHub
+Pages or Vercel, anyone can create an account or a site, so anyone could create a name that fits
+your pattern and receive what an agent sends there. Seti shows that caution beside every such
+pattern and refuses the patterns where it would be the whole point: one that varies the entire
+name under a shared suffix (`*.blob.core.windows.net` reaches any Azure storage account, including
+ones other people control) and one that leaves the registrable domain open (`foo*.com`). Prefer
+`{n}`, which takes digits only, over `*` when the varying part is a number.
+
+Only you add a pattern: in Settings, Sandbox, on a request's card with Edit host, or with
+`/seti:access host PATTERN add`. An agent may ask for one with `request_change`, and its card shows
+the pattern exactly with the caution. Patterns widen the allowlist only. Connection hosts stay
+exact or `*.suffix`, and the egress proxy never adds a connection's value on a host that only a
+pattern opened. An IP address never matches a pattern.
+
 ## What Seti downloads
 
 Seti downloads two programs by itself, each only after you turn its runtime on in Settings,

@@ -45,16 +45,21 @@ function widenedText(env: string, hosts: readonly string[], live: boolean): { ti
   }
 }
 
-function allowedText(request: ChangeRequest, key: KeyState): { title: string; body: string } {
+function hostText(request: ChangeRequest, entry: string): { title: string; body: string } {
+  const who = request.scope === 'all' ? 'every sandboxed agent' : 'you'
+  const asked = request.change.kind === 'allow_host' ? hostEntry(request.change) : entry
+  const edited = asked === entry ? '' : ` The user allowed ${entry} in place of ${asked}.`
+  return {
+    title: `The user allowed ${who} to reach ${entry}`,
+    body: `The proxy lets the next request through; retry what failed.${edited}`,
+  }
+}
+
+function allowedText(request: ChangeRequest, key: KeyState, entry: string | null): { title: string; body: string } {
   const { change } = request
   switch (change.kind) {
-    case 'allow_host': {
-      const who = request.scope === 'all' ? 'every sandboxed agent' : 'you'
-      return {
-        title: `The user allowed ${who} to reach ${hostEntry(change)}`,
-        body: 'The proxy lets the next request through; retry what failed.',
-      }
-    }
+    case 'allow_host':
+      return hostText(request, entry ?? hostEntry(change))
     case 'api_key':
       if (change.widen === true) {
         return widenedText(change.env, change.hosts, key.live)
@@ -86,11 +91,16 @@ function allowedText(request: ChangeRequest, key: KeyState): { title: string; bo
   }
 }
 
-function textOf(request: ChangeRequest, outcome: Outcome, key: KeyState): { title: string; body: string } {
+function textOf(
+  request: ChangeRequest,
+  outcome: Outcome,
+  key: KeyState,
+  entry: string | null,
+): { title: string; body: string } {
   const what = describeChange(request.change, request.existing)
   switch (outcome) {
     case 'allowed':
-      return allowedText(request, key)
+      return allowedText(request, key, entry)
     case 'denied':
       return {
         title: `The user denied your request for ${what}`,
@@ -111,7 +121,7 @@ const AUDIT_KINDS = {
 } as const
 
 /** Records the answer; a tool's publishing records itself, and its denial goes by name and hash. */
-async function auditOutcome(request: ChangeRequest, outcome: Outcome, title: string): Promise<void> {
+async function auditOutcome(request: ChangeRequest, outcome: Outcome, title: string, entry: string | null) {
   const what = describeChange(request.change, request.existing)
   const verbs = { allowed: 'Allowed', denied: 'Denied', expired: 'Expired' } as const
   const summary = `${verbs[outcome]} the request of task "${title}" for ${what}`
@@ -135,6 +145,7 @@ async function auditOutcome(request: ChangeRequest, outcome: Outcome, title: str
       kind: request.change.kind,
       ...(request.change.kind === 'command' ? { command: request.change.line } : {}),
       ...(request.scope === null ? {} : { scope: request.scope }),
+      ...(entry === null ? {} : { allowed: entry }),
     },
   })
 }
@@ -144,16 +155,22 @@ async function auditOutcome(request: ChangeRequest, outcome: Outcome, title: str
  * line. An expiry is Seti's; an answer is the user's, so the agent gets it without the wait that
  * groups updates. keySet means the user pasted the key on Allow. An allowed connection reaches
  * the agent's running sandbox before the update does. An allowed MCP server's answer waits until
- * the server reached the agent's process, and then says how it connected.
+ * the server reached the agent's process, and then says how it connected. `entry` is the
+ * allowlist entry an allowed host request added, which the user may have edited from the ask.
  */
-export async function closeRequest(request: ChangeRequest, outcome: Outcome, keySet = false): Promise<void> {
+export async function closeRequest(
+  request: ChangeRequest,
+  outcome: Outcome,
+  keySet = false,
+  entry: string | null = null,
+): Promise<void> {
   const task = await tasks.get(request.task_id)
   const title = task?.title ?? request.task_id
   const what = describeChange(request.change, request.existing)
-  await auditOutcome(request, outcome, title)
+  await auditOutcome(request, outcome, title, entry)
   const live =
     outcome === 'allowed' && request.change.kind === 'api_key' && task !== undefined && (await connectionsNow(task))
-  const text = textOf(request, outcome, { keySet, live })
+  const text = textOf(request, outcome, { keySet, live }, entry)
   const input: SetiInput = {
     source: 'seti',
     kind: outcome,

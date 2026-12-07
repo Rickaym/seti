@@ -821,6 +821,24 @@ it on, or when its credential bundles the host, and every jump host needs a key 
 agent's credential. An install upgraded from free-text ssh config had its hosts made from that
 config; the audit log's `system.ssh_migrated` event lists every guess and every dropped line.
 
+### Allowed hosts and host patterns
+
+Settings, Sandbox lists the hosts every sandboxed agent reaches, one per line with an optional
+port: `github.com`, `*.example.com` for every subdomain, or a pattern for names that vary in their
+first part. In a pattern `*` stands for any letters, digits or hyphens and `{n}` for digits, both
+before the first dot only, so `productionresultssa{n}.blob.core.windows.net:443` covers every
+GitHub Actions log host and nothing under another name. The page says what each pattern covers,
+and when several listed hosts fit one pattern it offers to replace them with it, with Undo. A host
+request's card has Edit host, where you can turn the asked host into a pattern before you allow
+it; the preview under the box says whether it still matches what the agent asked for (EGR-20,
+EGR-21 and CHG-18 in [the protocol](protocol.md#73-egress)).
+
+Seti refuses a pattern anyone could register a domain for (`foo*.com`) and one that varies the
+whole name under a shared service where anyone can create an account or a site
+(`*.blob.core.windows.net`, `*.github.io`). A pattern that keeps part of such a name fixed, like
+the one above, is taken with a caution: someone else could create a storage account whose name
+fits it. Patterns open hosts only; a connection's key still goes to its own hosts alone.
+
 ### Permission requests
 
 Settings, Permissions holds the permission rules and the Request timeout, 1 h by default; a request

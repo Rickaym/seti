@@ -3,6 +3,7 @@ import {
   describeChange,
   fileChangeInput,
   hostEntry,
+  isHostPattern,
   REQUEST_RATE_WINDOW_MS,
   urlAllowed,
   widensKey,
@@ -78,8 +79,8 @@ async function alreadyHas(
     case 'allow_host': {
       const entries = await allowedFor(task.id)
       const exact = entries.includes(hostEntry(change)) || entries.includes(change.host)
-      const covered = !change.host.startsWith('*.') && urlAllowed(`https://${hostEntry(change)}/`, entries)
-      return exact || covered ? `You can already reach ${hostEntry(change)}.` : null
+      const covered = !isHostPattern(change.host) && urlAllowed(`https://${hostEntry(change)}/`, entries)
+      return exact || covered ? `You can already reach ${hostEntry(change)}; it is already allowed.` : null
     }
     case 'mcp_server':
       return (await mcpItem(task, change.server)).enabled ? `You already have the MCP server ${change.server}.` : null
@@ -186,14 +187,31 @@ async function auditFiled(task: Task, request: ChangeRequest): Promise<void> {
 /** The agent's requests that wait for the user, oldest first. */
 export const pendingChanges = async (taskId: string) => changeRequests.pending(taskId)
 
-async function apply(task: Task, request: ChangeRequest, answer: Extract<AnswerChangeInput, { decision: 'allow' }>) {
+/** The allowlist entry Allow adds: the asked host, or the host or pattern the user typed instead. */
+function allowedEntry(request: ChangeRequest, answer: AnswerChangeInput): string | null {
+  const edited = answer.decision === 'allow' ? answer.host : undefined
+  if (request.change.kind !== 'allow_host') {
+    if (edited !== undefined) {
+      throw new HttpError(400, 'Only a host request takes a host')
+    }
+    return null
+  }
+  return answer.decision === 'allow' ? hostEntry({ ...request.change, host: edited ?? request.change.host }) : null
+}
+
+async function apply(
+  task: Task,
+  request: ChangeRequest,
+  answer: Extract<AnswerChangeInput, { decision: 'allow' }>,
+  entry: string | null,
+) {
   const { change } = request
   switch (change.kind) {
     case 'allow_host':
       if (answer.scope === 'all') {
-        await allowForEveryAgent(hostEntry(change))
+        await allowForEveryAgent(entry ?? hostEntry(change))
       } else {
-        await allowTaskHost(task, hostEntry(change))
+        await allowTaskHost(task, entry ?? hostEntry(change))
       }
       return
     case 'mcp_server':
@@ -234,8 +252,9 @@ export async function answerChangeRequest(task: Task, id: string, answer: Answer
     throw new HttpError(409, 'This request was already answered or expired')
   }
   const value = pastedKey(request, answer)
+  const entry = allowedEntry(request, answer)
   if (answer.decision === 'allow') {
-    await apply(task, request, { decision: 'allow', scope: answer.scope ?? 'agent', value })
+    await apply(task, request, { decision: 'allow', scope: answer.scope ?? 'agent', value }, entry)
   }
   const scope = request.change.kind === 'allow_host' && answer.decision === 'allow' ? (answer.scope ?? 'agent') : null
   const settled = await changeRequests.settle(id, answer.decision === 'allow' ? 'allowed' : 'denied', scope)
@@ -243,7 +262,7 @@ export async function answerChangeRequest(task: Task, id: string, answer: Answer
     throw new HttpError(409, 'This request was already answered or expired')
   }
   const answered = { ...settled, existing: request.existing }
-  await closeRequest(answered, answer.decision === 'allow' ? 'allowed' : 'denied', value !== undefined)
+  await closeRequest(answered, answer.decision === 'allow' ? 'allowed' : 'denied', value !== undefined, entry)
   return settled
 }
 
