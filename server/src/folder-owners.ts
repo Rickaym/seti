@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
 import { tasks } from './db.js'
-import { usedDirs, within } from './owned-dirs.js'
+import { usedDirs } from './owned-dirs.js'
+import { within } from './path-within.js'
 import { taskLocation } from './store/task-location.js'
 
 /** A worktree name `<repo>-<id8>` or `<repo>-<id8>-<n>`, or a scratch name `<slug>-<id8>`. */

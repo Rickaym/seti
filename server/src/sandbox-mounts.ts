@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { canonicalRoot, gitDirs } from './git-dirs.js'
+import { withinFolder } from './path-within.js'
 import { codexLocks } from './sandbox-codex.js'
 import { folderSettingsGuards } from './sandbox-folder-settings.js'
 import { geminiLocks } from './sandbox-gemini.js'
@@ -105,9 +106,6 @@ const CLAUDE_CONFIG = [
 
 const exists = (file: string) => fs.existsSync(file)
 
-const within = (child: string, parent: string) =>
-  child === parent || child.startsWith(parent.endsWith('/') ? parent : `${parent}/`)
-
 /** The project folder name Claude Code files a directory's sessions under. */
 export function projectSlug(dir: string): string {
   const slug = dir.replace(/[^a-zA-Z0-9]/g, '-')
@@ -129,13 +127,13 @@ export function mountProblem(dir: string, layout: MountRules): string | null {
   if (!path.isAbsolute(dir)) {
     return `${dir} is not an absolute path`
   }
-  if (within(layout.home, dir)) {
+  if (withinFolder(layout.home, dir)) {
     return `${dir} holds your home directory`
   }
-  if (within(dir, layout.setiHome) && !(within(dir, layout.worktreeRoot) && dir !== layout.worktreeRoot)) {
+  if (withinFolder(dir, layout.setiHome) && !(withinFolder(dir, layout.worktreeRoot) && dir !== layout.worktreeRoot)) {
     return `${dir} is part of Seti's own data`
   }
-  if (within(dir, layout.claudeHome) || layout.hidden.some((secret) => within(dir, secret))) {
+  if (withinFolder(dir, layout.claudeHome) || layout.hidden.some((secret) => withinFolder(dir, secret))) {
     return `${dir} holds credentials`
   }
   return null
@@ -188,11 +186,11 @@ function gitMounts(dir: string): GitMounts {
  * at the home path wherever no host folder is bound over it.
  */
 function inPrivateHome(worktree: string, layout: SandboxLayout, bound: readonly string[]): boolean {
-  if (!within(worktree, layout.home) || worktree === layout.home || exists(worktree)) {
+  if (!withinFolder(worktree, layout.home) || worktree === layout.home || exists(worktree)) {
     return false
   }
   const inside = path.join(layout.taskDir, 'home', path.relative(layout.home, worktree))
-  return !bound.some((root) => within(worktree, root)) && exists(path.join(inside, '.git'))
+  return !bound.some((root) => withinFolder(worktree, root)) && exists(path.join(inside, '.git'))
 }
 
 /**
@@ -235,14 +233,14 @@ export function systemMounts(): Mount[] {
   ]
 }
 
-const isSystem = (dir: string) => [...SYSTEM_DIRS, ...ROOT_LINKS, '/snap'].some((root) => within(dir, root))
+const isSystem = (dir: string) => [...SYSTEM_DIRS, ...ROOT_LINKS, '/snap'].some((root) => withinFolder(dir, root))
 
 /** Directories on PATH outside the system ones, such as ~/.local/bin, mounted read-only. */
 function pathDirs(layout: SandboxLayout): string[] {
   return layout.pathEnv
     .split(':')
     .filter((dir) => path.isAbsolute(dir) && !isSystem(dir) && exists(dir))
-    .filter((dir) => !within(dir, layout.setiHome) && !within(dir, layout.claudeHome))
+    .filter((dir) => !withinFolder(dir, layout.setiHome) && !withinFolder(dir, layout.claudeHome))
 }
 
 /** The one top-level home folder every sandbox shares for new checkouts. */
@@ -262,8 +260,8 @@ function homeDirs(layout: SandboxLayout): string[] {
     .readdirSync(layout.home, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
     .map((entry) => path.join(layout.home, entry.name))
-    .filter((dir) => !layout.hidden.some((secret) => within(dir, secret)))
-    .filter((dir) => !within(layout.setiHome, dir) && !within(layout.claudeHome, dir))
+    .filter((dir) => !layout.hidden.some((secret) => withinFolder(dir, secret)))
+    .filter((dir) => !withinFolder(layout.setiHome, dir) && !withinFolder(layout.claudeHome, dir))
 }
 
 const NO_GIT: GitMounts = { writable: [], guards: [], common: null }
@@ -280,12 +278,12 @@ function privateGitMounts(dir: string, layout: SandboxLayout, workDirs: readonly
     return git
   }
   const common = git.common
-  const mine = workDirs.some((root) => within(common, root))
-  const own = layout.ownRoot !== undefined && dir !== layout.ownRoot && within(dir, layout.ownRoot)
+  const mine = workDirs.some((root) => withinFolder(common, root))
+  const own = layout.ownRoot !== undefined && dir !== layout.ownRoot && withinFolder(dir, layout.ownRoot)
   if (mine && own) {
     return { ...git, guards: [] }
   }
-  return mine || within(dir, layout.worktreeRoot) ? git : NO_GIT
+  return mine || withinFolder(dir, layout.worktreeRoot) ? git : NO_GIT
 }
 
 interface HostBinds {
@@ -296,7 +294,7 @@ interface HostBinds {
 
 /** Binds from the host at the same path, with writable ones listed separately. */
 function hostBinds(layout: SandboxLayout): HostBinds {
-  const shown = (dir: string) => exists(dir) && !layout.hidden.some((secret) => within(dir, secret))
+  const shown = (dir: string) => exists(dir) && !layout.hidden.some((secret) => withinFolder(dir, secret))
   const workDirs = [layout.cwd, ...layout.dirs]
   const code = homeDirs(layout)
   const git =
@@ -306,7 +304,7 @@ function hostBinds(layout: SandboxLayout): HostBinds {
   const commons = git.flatMap((entry) => entry.writable).filter((dir) => mountProblem(dir, layout) === null)
   const writable = [...workDirs, ...code, ...commons, ...CACHES.map((dir) => path.join(layout.home, dir)).filter(shown)]
   const secrets = layout.hidden.filter((entry) => !(layout.excluded ?? []).includes(entry))
-  const pinned = layout.readOnly.filter((file) => exists(file) && !secrets.some((secret) => within(file, secret)))
+  const pinned = layout.readOnly.filter((file) => exists(file) && !secrets.some((secret) => withinFolder(file, secret)))
   const readOnly = [
     ...[
       ...TOOLCHAINS.map((entry) => path.join(layout.home, entry)),
@@ -314,10 +312,10 @@ function hostBinds(layout: SandboxLayout): HostBinds {
       path.dirname(path.dirname(process.execPath)),
     ].filter(shown),
     ...pinned,
-  ].filter((dir) => !isSystem(dir) && !writable.some((root) => within(dir, root)))
+  ].filter((dir) => !isSystem(dir) && !writable.some((root) => withinFolder(dir, root)))
   const repos = [...new Set(git.flatMap((entry) => (entry.common === null ? [] : [entry.common])))]
   const seen = (worktree: string) =>
-    writable.some((root) => within(worktree, root)) || inPrivateHome(worktree, layout, [...writable, ...readOnly])
+    writable.some((root) => withinFolder(worktree, root)) || inPrivateHome(worktree, layout, [...writable, ...readOnly])
   const guards = [
     ...git.flatMap((entry) => entry.guards),
     ...unseenWorktrees(repos, seen),
@@ -335,10 +333,10 @@ type Trust = Pick<SandboxLayout, 'cwd' | 'dirs' | 'homeAccess' | 'worktreeRoot'>
  */
 export function checkoutOf(dir: string, layout: Trust): string | null {
   const root = canonicalRoot(dir)
-  if (root === null || layout.homeAccess === true || within(dir, layout.worktreeRoot)) {
+  if (root === null || layout.homeAccess === true || withinFolder(dir, layout.worktreeRoot)) {
     return root
   }
-  return [layout.cwd, ...layout.dirs].some((work) => within(root, work)) ? root : null
+  return [layout.cwd, ...layout.dirs].some((work) => withinFolder(root, work)) ? root : null
 }
 
 /**
@@ -392,7 +390,7 @@ const byDest = (a: Mount, b: Mount) => a.dest.localeCompare(b.dest, 'en')
 /** Hidden paths and Seti's and Claude Code's homes that a mounted directory would show, covered. */
 function masks(layout: SandboxLayout, mounted: readonly string[]): Mount[] {
   return [...layout.hidden, layout.setiHome, layout.claudeHome]
-    .filter((secret) => mounted.some((dir) => within(secret, dir) && secret !== dir))
+    .filter((secret) => mounted.some((dir) => withinFolder(secret, dir) && secret !== dir))
     .flatMap((secret): Mount[] => {
       const stat = fs.statSync(secret, { throwIfNoEntry: false })
       if (stat === undefined) {

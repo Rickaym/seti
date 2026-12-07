@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import type { Repo, WarmCacheSeed, WarmCacheSettings } from '@seti/shared'
 import { WORKTREE_ROOT } from './config.js'
 import { agentGitRaw, listWorktrees } from './git.js'
+import { within } from './path-within.js'
 
 const exec = promisify(execFile)
 
@@ -73,14 +74,13 @@ async function ignoredEntries(root: string): Promise<string[]> {
   return splitZ(out).map((entry) => entry.replace(/\/$/, ''))
 }
 
-const inside = (root: string, target: string) => target === root || target.startsWith(root + path.sep)
-
 /** True for a link with a relative target that resolves within the checkout. */
 async function safeLink(root: string, abs: string): Promise<boolean> {
   if (path.isAbsolute(await fs.readlink(abs))) {
     return false
   }
-  return inside(await fs.realpath(root), await fs.realpath(abs))
+  const realRoot = await fs.realpath(root)
+  return within(await fs.realpath(abs), realRoot)
 }
 
 async function newestChild(abs: string, own: number): Promise<number> {
@@ -145,10 +145,10 @@ async function confirmIgnored(root: string, found: CachePath[]): Promise<CachePa
   const listed = await agentGitRaw(root, ['check-ignore', '-z', '--stdin'], `${rels.join('\0')}\0`).catch(() => '')
   const ignored = new Set(splitZ(listed))
   const tracked = splitZ(await agentGitRaw(root, ['ls-files', '-z', '--', ...rels.map((rel) => `:(literal)${rel}`)]))
-  const hasTracked = (rel: string) => tracked.some((file) => file === rel || file.startsWith(`${rel}/`))
+  const hasTracked = (rel: string) => tracked.some((file) => within(file, rel))
   const sorted = found.filter((entry) => ignored.has(entry.rel) && !hasTracked(entry.rel))
   sorted.sort((a, b) => a.rel.localeCompare(b.rel))
-  const covered = (rel: string, other: string) => rel === other || rel.startsWith(`${other}/`)
+  const covered = (rel: string, other: string) => within(rel, other)
   return sorted.filter((entry, i) => !sorted.slice(0, i).some((other) => covered(entry.rel, other.rel)))
 }
 
@@ -200,7 +200,7 @@ async function chooseSource(query: SourceQuery): Promise<CacheSource> {
   const main: CacheSource = { dir: repoPath, kind: 'main', ...(await findCaches(repoPath, patterns, deadline)) }
   const skip = new Set([dest, repoPath, ...(await Promise.all([dest, repoPath].map(realpathOr)))])
   const root = query.worktreeRoot ?? WORKTREE_ROOT
-  const siblings = (await listWorktrees(repoPath)).filter((dir) => !skip.has(dir) && inside(root, dir))
+  const siblings = (await listWorktrees(repoPath)).filter((dir) => !skip.has(dir) && within(dir, root))
   const used = await Promise.all(siblings.map(async (dir) => ({ dir, at: await lastUsed(dir) })))
   used.sort((a, b) => b.at - a.at)
   let best = main
@@ -292,11 +292,11 @@ async function existingAncestor(dir: string): Promise<string> {
 /** Makes a copy's parent directories, refusing a path whose links lead out of the worktree. */
 async function prepareParent(destRoot: string, dst: string): Promise<boolean> {
   const parent = path.dirname(dst)
-  if (!inside(destRoot, await existingAncestor(parent))) {
+  if (!within(await existingAncestor(parent), destRoot)) {
     return false
   }
   await fs.mkdir(parent, { recursive: true })
-  return inside(destRoot, await fs.realpath(parent))
+  return within(await fs.realpath(parent), destRoot)
 }
 
 /** Copies the gitignored build caches of a warm checkout of the repo into a new worktree. */
