@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { CapabilitiesSnapshot, McpServer } from '@seti/shared'
+import { isRecord, type CapabilitiesSnapshot, type McpServer } from '@seti/shared'
 import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { capabilityCache } from './capabilities.js'
@@ -10,12 +10,8 @@ import { hostClaudeJson } from './sandbox-mcp.js'
 import { forgetMcpChoices, mcpConfigDirs, storedMcpNames } from './store/mcp.js'
 import { signalWorkspaces } from './workspace/dir.js'
 
-type Json = Record<string, unknown>
-
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-
 const serverNames = (entry: unknown): string[] =>
-  isObject(entry) && isObject(entry.mcpServers) ? Object.keys(entry.mcpServers) : []
+  isRecord(entry) && isRecord(entry.mcpServers) ? Object.keys(entry.mcpServers) : []
 
 /** The server names in Claude Code's MCP config files, and whether every one of them was read. */
 export interface McpConfigRead {
@@ -47,9 +43,9 @@ export function readMcpConfigs(sources: McpConfigSources): McpConfigRead {
   const names = new Set<string>()
   let complete = true
   const host = readJson(sources.hostFile, { ok: false })
-  if (host.ok && isObject(host.value)) {
+  if (host.ok && isRecord(host.value)) {
     serverNames(host.value).forEach((name) => names.add(name))
-    const projects = isObject(host.value.projects) ? Object.values(host.value.projects) : []
+    const projects = isRecord(host.value.projects) ? Object.values(host.value.projects) : []
     projects.flatMap(serverNames).forEach((name) => names.add(name))
   } else {
     complete = false
@@ -63,7 +59,7 @@ export function readMcpConfigs(sources: McpConfigSources): McpConfigRead {
     }
     for (const root of ownProjects(dir)) {
       const project = readJson(path.join(root, '.mcp.json'), { ok: true, value: {} })
-      if (project.ok && isObject(project.value)) {
+      if (project.ok && isRecord(project.value)) {
         serverNames(project.value).forEach((name) => names.add(name))
       } else {
         complete = false

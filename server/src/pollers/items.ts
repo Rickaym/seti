@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { normalizeEventKind, POLLER_LIMITS, type PollerItem } from '@seti/shared'
+import { isRecord, normalizeEventKind, POLLER_LIMITS, type PollerItem } from '@seti/shared'
 
 /** What a run returned, once Seti checked it: usable items, why others were left out, the state. */
 export interface ReadOutput {
@@ -16,9 +16,6 @@ const SHOWN_FIELDS = 30
 const INVALID_SHOWN = 20
 
 const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max - 3)}...`)
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** JSON with object keys sorted, so equal values always hash alike. */
 export function canonicalJson(value: unknown): string {

@@ -15,10 +15,10 @@ export function streamingText(text: string): string {
   return redactSecrets(text.slice(0, end))
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+const isObjectLike = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
 const stringField = (input: unknown, key: string): string | null =>
-  isRecord(input) && typeof input[key] === 'string' ? input[key] : null
+  isObjectLike(input) && typeof input[key] === 'string' ? input[key] : null
 
 /** "Read src/app.ts" for a read the answer makes, redacted and cut short. */
 function toolLine(name: string, input: unknown): string {
@@ -59,10 +59,10 @@ export class AnswerStream {
     const content: unknown[] = Array.isArray(m.message.content) ? m.message.content : []
     let tool: string | null = null
     for (const block of content) {
-      if (isRecord(block) && block.type === 'text' && typeof block.text === 'string') {
+      if (isObjectLike(block) && block.type === 'text' && typeof block.text === 'string') {
         this.blocks.push(block.text)
         this.partial = ''
-      } else if (isRecord(block) && block.type === 'tool_use' && typeof block.name === 'string') {
+      } else if (isObjectLike(block) && block.type === 'tool_use' && typeof block.name === 'string') {
         tool = toolLine(block.name, block.input)
       }
     }

@@ -2,28 +2,26 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { mcpEnabled, type Task } from '@seti/shared'
+import { isRecord, mcpEnabled, type Task } from '@seti/shared'
 import { canonicalRoot } from './git-dirs.js'
 import { hostClaudeJson } from './sandbox-mcp.js'
 import { mcpDefaults, taskMcpChoices } from './store/mcp.js'
 
 type Json = Record<string, unknown>
 
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /** The host's Claude Code config, with its user and per-directory local MCP servers. */
 export function readHostConfig(file: string = hostClaudeJson()): Json {
   try {
     const parsed: unknown = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return isObject(parsed) ? parsed : {}
+    return isRecord(parsed) ? parsed : {}
   } catch {
     return {}
   }
 }
 
-const serversOf = (entry: unknown): Json => (isObject(entry) && isObject(entry.mcpServers) ? entry.mcpServers : {})
+const serversOf = (entry: unknown): Json => (isRecord(entry) && isRecord(entry.mcpServers) ? entry.mcpServers : {})
 
-const projectsOf = (host: Json): Json => (isObject(host.projects) ? host.projects : {})
+const projectsOf = (host: Json): Json => (isRecord(host.projects) ? host.projects : {})
 
 /** The config keys Claude Code reads local MCP servers from for a directory: it and its repo. */
 export const ownProjects = (cwd: string): string[] => [...new Set([cwd, canonicalRoot(cwd) ?? cwd])]

@@ -1,7 +1,7 @@
-import type { ToolCall } from '@seti/shared'
+import { isRecord, type ToolCall } from '@seti/shared'
 import type { GhApi, GhRead, GhView } from './gh-command.js'
 import { ghLine } from './gh-line.js'
-import { at, isoTime, isRecord, parseJson, stringAt, type FoundItem, type ParseResult } from './item.js'
+import { at, isoTime, parseJson, stringAt, type FoundItem, type ParseResult } from './item.js'
 import { refOfUrl } from './refs.js'
 
 type Path = readonly (string | number)[]

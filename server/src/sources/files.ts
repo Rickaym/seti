@@ -1,11 +1,11 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { ToolCall } from '@seti/shared'
+import { isRecord, type ToolCall } from '@seti/shared'
 import { tasks } from '../db.js'
 import { agentGitReading } from '../git.js'
 import { agentGitView } from '../outward-folder.js'
 import { within } from '../owned-dirs.js'
-import { isRecord, NUMBERED, shownLines, type FoundItem } from './item.js'
+import { NUMBERED, shownLines, type FoundItem } from './item.js'
 import { blobPermalink, fileRef, githubRepo } from './refs.js'
 
 /** A file an agent read with its file reading tool, as the agent named it. */

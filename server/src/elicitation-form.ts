@@ -1,11 +1,12 @@
 import {
+  type ElicitValue,
+  isRecord,
+  type McpElicitationAsk,
+  type Question,
   QUESTION_HEADER_MAX,
   QUESTION_LABEL_MAX,
   QUESTION_OPTIONS_MAX,
   QUESTION_PROMPT_MAX,
-  type ElicitValue,
-  type McpElicitationAsk,
-  type Question,
 } from '@seti/shared'
 import type { ServerQuestion } from './questions.js'
 import { redactSecrets } from './scrub.js'
@@ -39,9 +40,6 @@ const SECRET_WORDS = [
   /\b(?:otp|pin|cvv|ssn)\b/i,
   /one[\s_-]?time|card[\s_-]?number/i,
 ]
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
