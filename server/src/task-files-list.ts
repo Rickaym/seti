@@ -11,6 +11,7 @@ import {
   type ResolvedPath,
 } from '@seti/shared'
 import { HttpError } from './http.js'
+import { withinFolder } from './path-within.js'
 import {
   inNestedRoot,
   isSetiFile,
@@ -18,7 +19,6 @@ import {
   openRoots,
   pathProblem,
   realOr,
-  within,
   type FileContext,
   type Located,
   type OpenRoot,
@@ -46,7 +46,7 @@ function entryOf(dirent: fs.Dirent, { dir, rel, root, files, hideSeti }: Listed)
     }
   }
   if (
-    !within(real, root.real) ||
+    !withinFolder(real, root.real) ||
     pathProblem(real, files.rules) !== null ||
     (hideSeti && isSetiFile(real, files.rules))
   ) {
@@ -238,7 +238,7 @@ interface Candidate {
 function absoluteCandidates(files: FileContext, absolute: string): Candidate[] {
   return files.roots.flatMap((root) =>
     [...new Set([root.path, root.real ?? root.path])]
-      .filter((base) => within(absolute, base))
+      .filter((base) => withinFolder(absolute, base))
       .map((base) => ({ root: root.id, rel: path.relative(base, absolute) })),
   )
 }
@@ -257,7 +257,7 @@ export function workspaceOwner(raw: string, home: string): string | null {
   const expanded = path.normalize(expandHome(raw.trim(), home))
   for (const base of new Set([WORKSPACE_ROOT, realOr(WORKSPACE_ROOT)])) {
     const [owner = ''] = path.relative(base, expanded).split(path.sep)
-    if (path.isAbsolute(expanded) && within(expanded, base) && owner !== '') {
+    if (path.isAbsolute(expanded) && withinFolder(expanded, base) && owner !== '') {
       return owner
     }
   }

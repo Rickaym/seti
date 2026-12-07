@@ -1,6 +1,7 @@
 import { CORE_WEBHOOK_SOURCE, type WebhookSourceInfo } from '@seti/shared'
 import { Search, SlidersHorizontal, Webhook } from 'lucide-react'
 import { useState } from 'react'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { ServiceIcon } from '@/components/service-icon/ServiceIcon'
 import { Button } from '@/components/ui/button'
@@ -77,7 +78,7 @@ export function SenderPicker({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto text-xs">
           {found.length === 0 ? (
-            <p className="px-3 py-4 text-muted-foreground">Nothing matches. Describe the app as a custom sender.</p>
+            <CardNote>Nothing matches. Describe the app as a custom sender.</CardNote>
           ) : (
             <ul aria-label="Senders">
               {found.map((sender) => (

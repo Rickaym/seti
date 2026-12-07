@@ -2,6 +2,7 @@ import { sshKeyName, sshKeyUpdateInput, type SshKey, type SshKeyUpdateInput, typ
 import { ArrowLeft, ChevronRight, FileKey, Plus, Replace, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, apiPatch, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
 import { ToggleButton } from '@/components/ToggleButton'
@@ -184,7 +185,7 @@ function KeyHosts({ sshKey, status }: { sshKey: SshKey; status: SshStatus }) {
       }
     >
       {hosts.length === 0 ? (
-        <p className="p-3 text-muted-foreground">No host logs in with this key yet.</p>
+        <CardNote>No host logs in with this key yet.</CardNote>
       ) : (
         <ul aria-label={`Hosts using ${sshKey.name}`}>
           {hosts.map((host) => (

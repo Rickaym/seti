@@ -1,13 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { withinFolder } from './path-within.js'
 
 /** Where the host finds a path as the agent's git names it; the same path outside a sandbox. */
 export type Place = (named: string) => string
 
 const same: Place = (named) => named
-
-const within = (child: string, parent: string) =>
-  child === parent || child.startsWith(parent.endsWith('/') ? parent : `${parent}/`)
 
 /** The git folders of a repository top: the shared one and the worktree's own. */
 export interface GitDirs {
@@ -37,7 +35,7 @@ function recorded(dir: string, own: string, common: string, place: Place): boole
     return at > 0 && dir.startsWith(own.slice(0, at) + path.sep)
   }
   const back = place(path.join(own, 'gitdir'))
-  if (!within(own, path.join(common, 'worktrees')) || !fs.existsSync(back)) {
+  if (!withinFolder(own, path.join(common, 'worktrees')) || !fs.existsSync(back)) {
     return false
   }
   const claimed = path.resolve(own, fs.readFileSync(back, 'utf8').trim())

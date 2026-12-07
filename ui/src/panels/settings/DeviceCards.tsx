@@ -3,6 +3,7 @@ import { Pencil, RefreshCw, Save, Smartphone, Tag, Trash2, X } from 'lucide-reac
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { renderSVG } from 'uqr'
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { CopyButton } from '@/components/CopyButton'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
@@ -281,7 +282,7 @@ function DevicesCard({ devices, onChange }: { devices: DeviceInfo[]; onChange: (
       }
     >
       {devices.length === 0 ? (
-        <p className="px-3 py-3 text-muted-foreground">No phone is paired. Pair one to see agents on its widget.</p>
+        <CardNote>No phone is paired. Pair one to see agents on its widget.</CardNote>
       ) : (
         devices.map((device) => <DeviceRow key={device.id} device={device} onChange={onChange} />)
       )}
