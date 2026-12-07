@@ -1,4 +1,4 @@
-import { clip } from '@seti/shared'
+import { clip, oneLine } from '@seti/shared'
 /** Characters that hide text or turn its direction: zero-width marks and bidirectional controls. */
 const HIDDEN = /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u061C\uFEFF\u00AD]/g
 /** Control characters other than tab and line breaks, and line separators a phone may not show. */
@@ -18,7 +18,7 @@ export function visible(text: string): { text: string; hid: boolean } {
 
 /** A name or label on one line: no hidden characters, no line breaks, at most `max` characters. */
 export function oneLineName(text: string, max = 80): string {
-  const line = visible(text).text.replace(/\s+/g, ' ').trim()
+  const line = oneLine(visible(text).text)
   return clip(line, max)
 }
 

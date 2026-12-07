@@ -1,4 +1,4 @@
-import { clip, type RuntimeEvent, type ToolCall } from '@seti/shared'
+import { clip, oneLine, type RuntimeEvent, type ToolCall } from '@seti/shared'
 
 export interface OpenToolCall {
   name: string
@@ -21,7 +21,7 @@ function commandOf(call: ToolCall): string | null {
   if (command === undefined) {
     return null
   }
-  const line = command.replace(/\s+/g, ' ').trim()
+  const line = oneLine(command)
   return clip(line, COMMAND_MAX)
 }
 

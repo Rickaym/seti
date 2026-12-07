@@ -5,16 +5,17 @@ import type {
   SDKSessionInfo,
   SessionMessage,
 } from '@anthropic-ai/claude-agent-sdk'
-import type {
-  ClaudeSession,
-  ClaudeSessionDetail,
-  ClaudeSessionPage,
-  ImportSessionRequest,
-  Repo,
-  SessionImportResult,
-  SessionListQuery,
-  SuggestedPr,
-  Task,
+import {
+  oneLine,
+  type ClaudeSession,
+  type ClaudeSessionDetail,
+  type ClaudeSessionPage,
+  type ImportSessionRequest,
+  type Repo,
+  type SessionImportResult,
+  type SessionListQuery,
+  type SuggestedPr,
+  type Task,
 } from '@seti/shared'
 import { errorText } from '../../error-text.js'
 import type { OpenPr } from '../../github.js'
@@ -94,7 +95,7 @@ export const defaultPrs = (created: readonly string[], suggested: SuggestedPr | 
 
 export function sessionTitle(info: SDKSessionInfo): string {
   const text = [info.customTitle, info.summary, info.firstPrompt, info.sessionId]
-    .map((candidate) => candidate?.replace(/\s+/g, ' ').trim() ?? '')
+    .map((candidate) => oneLine(candidate ?? ''))
     .find((candidate) => candidate !== '')
   const title = text ?? info.sessionId
   return title.length > TITLE_MAX ? `${title.slice(0, TITLE_MAX - 3).trimEnd()}...` : title

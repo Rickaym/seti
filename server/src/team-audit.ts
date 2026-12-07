@@ -1,11 +1,9 @@
-import { activeReach, clip, namedMentions, recipientLabel, type TeamMessage } from '@seti/shared'
+import { activeReach, clip, namedMentions, oneLine, recipientLabel, type TeamMessage } from '@seti/shared'
 import { audit } from './audit.js'
 import { authorLabel } from './team-author.js'
 import type { TeamAuthor } from './team-recipient.js'
 
 const SUMMARY_CHARS = 120
-
-const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 /** A direct message is audited with who sent it to whom and its length, never its text. */
 export async function auditDirect(message: TeamMessage, replyTo?: number): Promise<void> {
