@@ -1,6 +1,7 @@
 import type { TeamMember, TeamPosted, TeamPostInput } from '@seti/shared'
 import { Send } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { apiSend, errorText } from '@/api'
 import { MessageFindBar } from '@/components/find/FindBar'
 import { FindButton } from '@/components/find/FindButton'
@@ -63,12 +64,12 @@ export function TeamComposer({ members }: { members: readonly TeamMember[] }) {
       return
     }
     const next = insertMention(draft, typing.start, caret, option.handle)
-    setDraft(next.text)
-    setCaret(next.caret)
-    setActive(0)
-    requestAnimationFrame(() => {
-      box.current?.setSelectionRange(next.caret, next.caret)
+    flushSync(() => {
+      setDraft(next.text)
+      setCaret(next.caret)
+      setActive(0)
     })
+    box.current?.setSelectionRange(next.caret, next.caret)
   }
 
   const send = async () => {

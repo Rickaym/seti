@@ -7,6 +7,7 @@ import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { navigate } from '@/lib/route'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { toast } from '@/lib/toast'
 import { SettingsBody, SettingsHeader, SettingsList } from '../layout'
 import { AwsDefault } from './AwsDefault'
@@ -79,7 +80,7 @@ function NewProfileDialog({ open, onClose }: { open: boolean; onClose: () => voi
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">{label}</dt>
+      <dt className={SECTION_LABEL}>{label}</dt>
       <dd className="wrap-anywhere">{value}</dd>
     </div>
   )

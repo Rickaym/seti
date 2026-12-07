@@ -1,6 +1,7 @@
 import { shortModHash, type ModIcon, type ModInfo, type ModManifest } from '@seti/shared'
 import { ExternalLink } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { ModGlyph } from './ModGlyph'
 import { CATEGORY_LABELS, publisherOf } from './mod-list'
 
@@ -36,7 +37,7 @@ export function ModIdentity({
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">{label}</dt>
+      <dt className={SECTION_LABEL}>{label}</dt>
       <dd className="mt-0.5 wrap-anywhere">{children}</dd>
     </div>
   )
