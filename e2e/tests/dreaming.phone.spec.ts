@@ -1,6 +1,6 @@
 import { dreamNow, dreamRow, dreams, dreamt, idleAgent, lastMemoryActor, openDreams } from './support/dreams.js'
 import { expect, test } from './support/fixtures.js'
-import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
+import { expectFitsPhone, expectSwitchTarget, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -11,9 +11,9 @@ test('on a phone the agent settings start no dream, and the log undoes a dream b
   await dreamt(request, id)
   await page.goto(`/#agents/${id}`)
   await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).tap()
-  const nightly = dreams(page).getByRole('button', { name: 'Nightly' })
+  const nightly = dreams(page).getByRole('switch', { name: 'Nightly' })
   await nightly.scrollIntoViewIfNeeded()
-  await expectTouchTarget(nightly)
+  await expectSwitchTarget(nightly)
   await expect(page.getByRole('button', { name: /Dream now|Dreaming|Last dream/ })).toHaveCount(0)
 
   await openDreams(page)

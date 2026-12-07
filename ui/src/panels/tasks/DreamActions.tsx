@@ -1,5 +1,4 @@
-import { Moon } from 'lucide-react'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { useNightly } from './useDreams'
 
 function nightlyHint(nightly: { enabled: boolean; on: boolean } | null): string {
@@ -17,11 +16,11 @@ export function DreamActions({ taskId, open }: { taskId: string; open: boolean }
   return (
     <div role="group" aria-label="Dreams" className="grid gap-1 border-b border-border pb-2">
       <div className="flex gap-2">
-        <ToggleButton
-          pressed={nightly?.on === true}
+        <SettingSwitch
+          showLabel
+          checked={nightly?.on === true}
           disabled={nightly === null}
-          onPressedChange={switchTo}
-          icon={Moon}
+          onCheckedChange={switchTo}
           label="Nightly"
           hint={nightlyHint(nightly)}
         />

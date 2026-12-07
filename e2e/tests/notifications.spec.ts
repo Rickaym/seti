@@ -169,10 +169,10 @@ test('a muted agent raises no toast or push, and the cog unmutes it', async ({ p
   await turnOnPush(page)
   await page.goto(`/#agents/${quiet}`)
   const general = await openAgentSettings(page)
-  const notify = general.getByRole('button', { name: 'Notify', exact: true })
-  await expect(notify).toHaveAttribute('aria-pressed', 'true')
+  const notify = general.getByRole('switch', { name: 'Notify', exact: true })
+  await expect(notify).toHaveAttribute('aria-checked', 'true')
   await notify.click()
-  await expect(notify).toHaveAttribute('aria-pressed', 'false')
+  await expect(notify).toHaveAttribute('aria-checked', 'false')
   expect((await apiData<Task>(request, `/tasks/${quiet}`)).notifications_muted).toBe(true)
   await page.keyboard.press('Escape')
 
@@ -190,7 +190,7 @@ test('a muted agent raises no toast or push, and the cog unmutes it', async ({ p
   expect(pushesFor(quiet)).toEqual([])
 
   await page.goto(`/#agents/${quiet}`)
-  const again = (await openAgentSettings(page)).getByRole('button', { name: 'Notify', exact: true })
+  const again = (await openAgentSettings(page)).getByRole('switch', { name: 'Notify', exact: true })
   await again.click()
-  await expect(again).toHaveAttribute('aria-pressed', 'true')
+  await expect(again).toHaveAttribute('aria-checked', 'true')
 })
