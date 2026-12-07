@@ -2,6 +2,7 @@ import { findPrUrls, type ToolCall, payloadEvents } from '@seti/shared'
 import type { PrHead } from './github.js'
 import { shellCommand } from './outward.js'
 import { createsPrCall } from './pr-link.js'
+import { simpleCommands } from './shell-commands.js'
 import type { StoredRow } from './store/pr-discovery.js'
 
 /** A branch a task pushed; repo is owner/name when the push output names a GitHub remote. */
@@ -17,28 +18,9 @@ export interface PrEvidence {
   pushes: Push[]
 }
 
-const SEGMENT = /&&|\|\||[;|\n]/
 const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace'])
 const PUSH_VALUE_OPTIONS = new Set(['-o', '--push-option', '--repo', '--receive-pack', '--exec'])
 const PUSH_NOT_BRANCHES = new Set(['-d', '--delete', '--tags', '--mirror', '--prune'])
-const REDIRECT = /^\d*[<>]/
-const REDIRECT_ALONE = /^\d*[<>]+$/
-const PREFIX_ARG = /^(?:\w+=|\d+[smhd]?$)/
-const PREFIXES = new Set(['', 'env', 'command', 'exec', 'time', 'timeout', 'nice', 'sudo'])
-
-const WRAPPERS = new Set(['(', ')', "'", '"'])
-
-function unwrapToken(token: string): string {
-  let start = 0
-  let end = token.length
-  while (start < end && WRAPPERS.has(token.charAt(start))) {
-    start += 1
-  }
-  while (end > start && WRAPPERS.has(token.charAt(end - 1))) {
-    end -= 1
-  }
-  return token.slice(start, end)
-}
 
 /** Branch a refspec pushes to, or null when the output has to tell (HEAD, a variable). */
 function refspecBranch(refspec: string): string | null {
@@ -58,31 +40,29 @@ interface PushTargets {
   unnamed: boolean
 }
 
-/** The arguments after `git push` in one shell segment; null when the segment runs no push. */
-function pushArgs(segment: string): string[] | null {
-  const tokens = segment.trim().split(/\s+/).map(unwrapToken)
-  const git = tokens.indexOf('git')
-  if (git === -1 || !tokens.slice(0, git).every((token) => PREFIX_ARG.test(token) || PREFIXES.has(token))) {
+/** The arguments after `git push` in one command; null when the command runs no push. */
+function pushArgs(words: readonly string[]): string[] | null {
+  if (words[0] !== 'git') {
     return null
   }
-  let at = git + 1
-  while (tokens[at]?.startsWith('-') === true) {
-    at += GIT_VALUE_OPTIONS.has(tokens[at] ?? '') ? 2 : 1
+  let at = 1
+  while (words[at]?.startsWith('-') === true) {
+    at += GIT_VALUE_OPTIONS.has(words[at] ?? '') ? 2 : 1
   }
-  return tokens[at] === 'push' ? tokens.slice(at + 1) : null
+  return words[at] === 'push' ? words.slice(at + 1) : null
 }
 
-function segmentTargets(segment: string): PushTargets | null {
-  const args = pushArgs(segment)
+function commandTargets(words: readonly string[]): PushTargets | null {
+  const args = pushArgs(words)
   if (args === null || args.some((arg) => PUSH_NOT_BRANCHES.has(arg))) {
     return null
   }
   const positional: string[] = []
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] ?? ''
-    if (PUSH_VALUE_OPTIONS.has(arg) || REDIRECT_ALONE.test(arg)) {
+    if (PUSH_VALUE_OPTIONS.has(arg)) {
       index += 1
-    } else if (!REDIRECT.test(arg) && !arg.startsWith('-') && arg !== '') {
+    } else if (!arg.startsWith('-') && arg !== '') {
       positional.push(arg)
     }
   }
@@ -93,14 +73,14 @@ function segmentTargets(segment: string): PushTargets | null {
 
 /** Branches a shell command pushes by name; null when it runs no git push. */
 export function pushTargets(command: string): PushTargets | null {
-  const found = command
-    .split(SEGMENT)
-    .map(segmentTargets)
+  const found = simpleCommands(command)
+    .map(({ words }) => commandTargets(words))
     .filter((targets) => targets !== null)
   if (found.length === 0) {
     return null
   }
-  return { named: found.flatMap((targets) => targets.named), unnamed: found.some((targets) => targets.unnamed) }
+  const named = [...new Set(found.flatMap((targets) => targets.named))]
+  return { named, unnamed: found.some((targets) => targets.unnamed) }
 }
 
 const TO_LINE = /^To\s+(\S+)/
