@@ -2,6 +2,7 @@ import { cpuCapLabel, type CpuCapSettings } from '@seti/shared'
 import { RotateCcw, Save } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
@@ -99,7 +100,7 @@ export function CpuCapCard() {
   if (settings === null) {
     return (
       <SettingsCard title={TITLE}>
-        <p className="p-3 text-muted-foreground">Loading...</p>
+        <CardNote>Loading...</CardNote>
       </SettingsCard>
     )
   }

@@ -17,7 +17,7 @@ DEFAULT_THINK_EFFORT = "medium"
 DEFAULT_SETI_API = "http://127.0.0.1:3006"
 LLM_APIS = ("chat", "responses")
 OPENAI_HOST = "api.openai.com"
-# ElevenLabs voice the user chose for the EA.
+# The ElevenLabs voice the EA speaks with unless ELEVENLABS_VOICE_ID names another.
 DEFAULT_VOICE_ID = "Fahco4VZzobUeiPqni1S"
 DEFAULT_TTS_MODEL = "eleven_flash_v2_5"
 DEFAULT_HISTORY_MAX_TOKENS = 8000

@@ -10,6 +10,7 @@ import type {
 } from '@seti/shared'
 import { ChevronDown, ExternalLink, History } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { CardNote } from '@/components/CardNote'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SECTION_LABEL } from '@/lib/section-label'
 import { plural } from '@/lib/session-labels'
@@ -201,11 +202,7 @@ function Block<T>({
   return (
     <div className="border-t border-border">
       <div className={cn('px-3 pt-2', SECTION_LABEL)}>{title}</div>
-      {rows.length === 0 ? (
-        <p className="px-3 py-2 text-muted-foreground">Nothing yet.</p>
-      ) : (
-        <ul aria-label={label}>{rows.map(render)}</ul>
-      )}
+      {rows.length === 0 ? <CardNote>Nothing yet.</CardNote> : <ul aria-label={label}>{rows.map(render)}</ul>}
     </div>
   )
 }

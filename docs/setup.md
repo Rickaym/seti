@@ -420,10 +420,14 @@ The EA reads its key files first, then its environment, then `SETI_EA_ENV`
 | `EA_LLM_API`                                          | `chat`                    | `chat` for Chat Completions, `responses` for Responses     |
 | `EA_LLM_BASE_URL`                                     | unset (OpenAI)            | Another OpenAI-compatible endpoint for every model request |
 | `EA_LLM_API_KEY`                                      | unset                     | That endpoint's key; credential `ea-llm-api-key`           |
-| `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`             | a set voice, flash v2.5   | The voice; another model must speak the EA's language      |
+| `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`             | library voice, flash v2.5 | The voice; another model must speak the EA's language      |
 | `EA_HISTORY_MAX_TOKENS`                               | `8000`                    | Conversation kept per call, at least 200                   |
 | `EA_INBOX_POLL_SECS`                                  | `5`                       | How often the EA checks its inbox                          |
 | `SETI_EA_MODEL_DIR`                                   | `~/.cache/seti-ea/models` | Wake word model; `XDG_CACHE_HOME` moves the default        |
+
+The default voice comes from the ElevenLabs Voice Library. ElevenLabs serves library voices through
+the API on paid plans only, so on a free plan set `ELEVENLABS_VOICE_ID` to a voice in your own My
+Voices. Its id is on the voice's page.
 
 ### Scripts
 
@@ -1042,6 +1046,39 @@ While both switches are off, the Slack webhook works exactly as before. Once you
 event reaches them only when the webhook's filter keeps it, or, without a filter, when it mentions
 you. Other messages are recorded as ignored, so subscribing to message events does not flood the
 EA. A filter that returns `true` sends every message on, as before.
+
+### WhatsApp
+
+Seti works with WhatsApp through [whatsapp-mcp](https://github.com/verygoodplugins/whatsapp-mcp).
+That project has two parts: a Go bridge, which holds your WhatsApp session, and an MCP server,
+which gives agents tools to read chats and send messages. Seti treats an MCP server as WhatsApp
+when both of these hold:
+
+- It is a stdio server in the user scope of your Claude Code config.
+- Its command or arguments contain `whatsapp`, and Host is on for it (see
+  [An MCP server that needs your machine](#an-mcp-server-that-needs-your-machine)).
+
+A send through such a server then asks you in plain words and names the chat (PERM-20). Seti
+learns chat names from the chat lists the server's tools return (PERM-29).
+
+Replies reach agents through the bridge's webhook:
+
+1. In Seti, open Settings, Channels, New, Webhook, pick Seti signature and create it. Copy the URL
+   and the secret.
+2. Set the bridge's `WEBHOOK_URL` to that URL. The bridge must send the secret as
+   `Authorization: Bearer <secret>`.
+3. On the webhook's card, turn on Chats, Groups or both in the Replies row. Both start off.
+
+Each message arrives as one JSON POST. Seti reads these fields:
+
+| Field                                      | Required | Holds                                                                    |
+| ------------------------------------------ | -------- | ------------------------------------------------------------------------ |
+| `chatJID`                                  | yes      | The chat: `<number>@s.whatsapp.net`, `<digits>@lid` or a group's `@g.us` |
+| `sender`, `content`, `messageId`           | yes      | Who wrote, the text, and the message id                                  |
+| `isFromMe`                                 | yes      | `true` for your own account's messages, which Seti skips                 |
+| `senderName`, `chatName`, `quotedIsFromMe` | no       | Names to show, and whether a group reply quotes one of your messages     |
+
+Seti also skips any payload that has an `eventType`, such as a reaction.
 
 ### Webhook filters
 

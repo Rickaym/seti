@@ -1,5 +1,6 @@
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
+import { within } from './path-within.js'
 import type { Resolved } from './policy/types.js'
 
 /** Errors that mean a path does not exist yet, so its parent says where it would lead. */
@@ -38,7 +39,7 @@ interface Root {
 
 /** A real path written under the root as the agent names it, so a link above the root counts not. */
 function asNamed(real: string, roots: readonly Root[]): string {
-  const root = roots.find((one) => real === one.real || real.startsWith(`${one.real}/`))
+  const root = roots.find((one) => within(real, one.real))
   return root === undefined ? real : root.given + real.slice(root.real.length)
 }
 

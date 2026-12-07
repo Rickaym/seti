@@ -6,7 +6,7 @@ import { SCRATCH_ROOT } from './config.js'
 import { now } from './db.js'
 import { owned, owners } from './folder-owners.js'
 import { bornMs } from './folder-scans.js'
-import { within } from './owned-dirs.js'
+import { within } from './path-within.js'
 import { folderClaims } from './store/folder-claims.js'
 
 /** A folder is claimed only while this new, so a later visit never takes another's folder. */

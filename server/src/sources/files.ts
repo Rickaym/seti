@@ -4,7 +4,7 @@ import type { ToolCall } from '@seti/shared'
 import { tasks } from '../db.js'
 import { agentGitReading } from '../git.js'
 import { agentGitView } from '../outward-folder.js'
-import { within } from '../owned-dirs.js'
+import { within } from '../path-within.js'
 import { isRecord, NUMBERED, shownLines, type FoundItem } from './item.js'
 import { blobPermalink, fileRef, githubRepo } from './refs.js'
 

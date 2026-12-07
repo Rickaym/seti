@@ -2,6 +2,7 @@ import type { ContextFile, ContextPack, RevisionObjectType } from '@seti/shared'
 import { Lightbulb, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AgentChangedMark } from '@/components/AgentChangedMark'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useKnowledgeWaiting } from '@/hooks/useKnowledgeWaiting'
@@ -203,9 +204,7 @@ export function ContextList({
             />
           }
         />
-        {references.length === 0 && (
-          <p className="px-3 py-3 text-xs text-muted-foreground">No packs yet. Create one to attach it to agents.</p>
-        )}
+        {references.length === 0 && <CardNote>No packs yet. Create one to attach it to agents.</CardNote>}
         <PackItems packs={references} selected={selected} onSelect={onSelect} agentChanged={agentChanged} />
       </section>
       <section aria-label="Roles">

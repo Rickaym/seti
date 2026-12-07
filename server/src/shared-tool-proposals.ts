@@ -10,9 +10,10 @@ import {
 } from '@seti/shared'
 import { lexicalPath, reachOf } from './file-handoff.js'
 import { HttpError } from './http.js'
+import { withinFolder } from './path-within.js'
 import { runPrefix, toolHash } from './shared-tool-files.js'
 import { sharedTools } from './store/shared-tools.js'
-import { isHidden, openChecked, pathProblem, within } from './task-files.js'
+import { isHidden, openChecked, pathProblem } from './task-files.js'
 
 const FILE_NAME = /^[A-Za-z0-9][\w.+-]{0,79}$/
 const MANIFEST_FILE = 'tool.json'
@@ -37,7 +38,7 @@ async function scriptPath(task: Task, raw: string): Promise<string> {
     throw refuse(400, raw, 'is not a regular file; a shared tool is one script')
   }
   const real = fs.realpathSync(lexical)
-  if (!files.roots.some((root) => root.real !== null && within(real, root.real))) {
+  if (!files.roots.some((root) => root.real !== null && withinFolder(real, root.real))) {
     throw refuse(403, raw, 'is outside your working folders and workspace')
   }
   const problem = pathProblem(real, files.rules)
