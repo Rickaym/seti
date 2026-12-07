@@ -11,7 +11,7 @@ import { waitIdle } from './wait-idle.js'
 /** Each turn's text is a JSON tool call the agent asks for; its reply is what the SDK got back. */
 const sdk = await vi.hoisted(async () => {
   const { FakeSdk, fakeAssistant, fakeResult } = await import('./fake-sdk.js')
-  const ask = async (canUseTool: CanUseTool, text: string, signal: AbortSignal): Promise<PermissionResult> => {
+  const ask = async (canUseTool: CanUseTool, text: string, signal: AbortSignal): Promise<PermissionResult | null> => {
     const { tool, input } = JSON.parse(text) as { tool: string; input: Record<string, unknown> }
     return canUseTool(tool, input, { signal, toolUseID: 'toolu_send', requestId: 'req_send' })
   }
