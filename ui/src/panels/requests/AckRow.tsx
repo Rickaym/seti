@@ -35,7 +35,7 @@ async function attempt(action: () => Promise<unknown>, done: string): Promise<vo
     await action()
     toast.success(done)
   } catch (e) {
-    toast.error(errorText(e), { duration: Infinity })
+    toast.error(errorText(e))
   }
 }
 
@@ -52,7 +52,7 @@ function Action({
 }) {
   return (
     <Hint text={hint}>
-      <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={onClick}>
+      <Button variant="outline" size="sm" onClick={onClick}>
         <Icon />
         {label}
       </Button>
@@ -130,7 +130,7 @@ export function AckRow({ ack }: { ack: RequestAck }) {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="shrink-0 pointer-coarse:size-11"
+            className="shrink-0"
             aria-label={`Acknowledge ${ack.what}`}
             onClick={() => void attempt(async () => acknowledge({ ids: [ack.id] }), 'Acknowledged')}
           >

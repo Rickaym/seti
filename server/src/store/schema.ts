@@ -58,7 +58,15 @@ import { KNOWLEDGE } from './schema-knowledge.js'
 import { MEMORY_CAPS } from './schema-memory.js'
 import { MODEL_ENDPOINTS } from './schema-model-endpoints.js'
 import { MODS_RUNTIME } from './schema-mods-runtime.js'
-import { BLOBS_ONE_STYLE, MOD_DOCUMENTS, MODS, PREVIEWS_MOD, REQUIRED_MODS, USER_THEME } from './schema-mods.js'
+import {
+  BLOBS_ONE_STYLE,
+  MOD_DOCUMENTS,
+  MODS,
+  PREVIEWS_MOD,
+  REQUIRED_MODS,
+  USER_THEME,
+  WEATHER_LOOKUPS_OFF,
+} from './schema-mods.js'
 import { NODE_CURSORS, NODE_PROMPTS } from './schema-node.js'
 import { NOTIFY_SCOPE, NOTIFICATIONS, PUSH_DELIVERY } from './schema-notifications.js'
 import { POLICY_SHADOW } from './schema-policy.js'
@@ -346,4 +354,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 182, name: 'follow_open_until', sql: FOLLOW_OPEN_UNTIL },
   { version: 183, name: 'request_acks', sql: REQUEST_ACKS },
   { version: 184, name: 'away_modes', sql: AWAY_MODES },
+  { version: 185, name: 'weather_lookups_off', sql: WEATHER_LOOKUPS_OFF },
 ]

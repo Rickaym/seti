@@ -42,7 +42,7 @@ export function AddFollow({ taskId, onAdded }: { taskId: string; onAdded: (threa
         <Button
           size="xs"
           variant="outline"
-          className="w-fit pointer-coarse:min-h-11"
+          className="w-fit"
           onClick={() => {
             setOpen(true)
           }}

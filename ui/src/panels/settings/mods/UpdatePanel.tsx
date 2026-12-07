@@ -23,7 +23,7 @@ function useRun() {
         toast.success(message)
       }
     } catch (e) {
-      toast.error(`Seti did not ${what}`, { description: errorText(e), duration: Infinity })
+      toast.error(`Seti did not ${what}`, { description: errorText(e) })
     } finally {
       setBusy(false)
       refreshMods()

@@ -103,7 +103,7 @@ function EntryRow({ entry, runsHere, onRemove }: EntryProps) {
           <Button
             variant="ghost"
             size="icon-xs"
-            className="pointer-coarse:size-11"
+
             aria-label={`Remove ${shown.name}`}
             onClick={onRemove}
           >

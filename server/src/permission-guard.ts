@@ -1,9 +1,11 @@
 import os from 'node:os'
 import path from 'node:path'
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk'
+import { beneath } from './path-within.js'
+import { shellCommands as lineCommands } from './policy/shell-split.js'
 import { protectedWrite } from './protected-writes.js'
 import { ownBySandbox, type SandboxDirs } from './sandbox-own-dirs.js'
-import { cdTarget, commandWords, expandHome, type SimpleCommand } from './shell-words.js'
+import { cdTarget, commandWords, expandHome, shellCommands, type SimpleCommand } from './shell-words.js'
 
 /** Where an agent may remove or write trees: its own directories and the temporary one. */
 export interface GuardScope {
@@ -18,19 +20,25 @@ export interface GuardScope {
   sandboxDirs?: SandboxDirs | null
 }
 
-const SEPARATORS = /&&|\|\||[;&|\n()]/
 const KILL_BY_NAME = /(^|[\s;&|(`$'"])(pkill|killall)(\s|$)/
 const COMPUTED = /[$`]/
+const KILL_REFUSED =
+  'Agents do not kill processes by name, which can stop other agents and Seti; kill a PID you started.'
 const GLOB = /[*?[]/
-const unquote = (word: string) => word.replace(/^['"]|['"]$/g, '')
+const KILLERS = new Set(['pkill', 'killall'])
 
-const simpleCommand = (segment: string): SimpleCommand =>
-  commandWords(segment.trim().split(/\s+/).filter(Boolean).map(unquote))
+/** A program as the guard names it: `/bin/rm` and `./rm` are rm. */
+const named = (simple: SimpleCommand): SimpleCommand => {
+  const [program, ...args] = simple.words
+  return program === undefined ? simple : { ...simple, words: [path.basename(program), ...args] }
+}
+
+/** Every simple command a line runs, nested ones included, its words as the program gets them. */
+const simpleCommands = (command: string): SimpleCommand[] =>
+  lineCommands(command).flatMap((text) => shellCommands(text).map((one) => named(commandWords(one.words))))
 
 const isRecursive = (flag: string) =>
   flag === '--recursive' || (/^-[A-Za-z]+$/.test(flag) && (flag.includes('r') || flag.includes('R')))
-
-const inside = (target: string, root: string) => target.startsWith(`${root}/`)
 
 const tmpRoots = () => [...new Set(['/tmp', os.tmpdir()])]
 
@@ -50,7 +58,7 @@ function pathProblem(target: string, cwd: string | null, scope: GuardScope): str
   const resolved = path.resolve(cwd ?? '/', expanded)
   const dirs = scope.sandboxed ? (scope.sandboxDirs ?? null) : null
   const own = dirs !== null && ownBySandbox(resolved, GLOB.test(target), dirs)
-  const allowed = own || [...scope.roots, ...tmpRoots()].some((root) => inside(resolved, root))
+  const allowed = own || [...scope.roots, ...tmpRoots()].some((root) => beneath(resolved, root))
   return allowed ? null : `${target} is outside the agent's directories`
 }
 
@@ -108,6 +116,9 @@ function runsOthers(words: readonly string[], scope: GuardScope): string | null 
 }
 
 function segmentProblem(command: SimpleCommand, cwd: string | null, scope: GuardScope): string | null {
+  if (KILLERS.has(command.words[0] ?? '')) {
+    return KILL_REFUSED
+  }
   if (command.words[0] === 'rm') {
     return removals(command, cwd, scope)
   }
@@ -116,8 +127,7 @@ function segmentProblem(command: SimpleCommand, cwd: string | null, scope: Guard
 
 function segmentsCheck(command: string, scope: GuardScope): string | null {
   let cwd: string | null = null
-  for (const segment of command.split(SEPARATORS)) {
-    const simple = simpleCommand(segment)
+  for (const simple of simpleCommands(command)) {
     if (simple.words[0] === 'cd') {
       cwd = cdTarget(simple.words, cwd, scope.home)
     } else {
@@ -137,19 +147,30 @@ const QUOTED = /'[^']*'|"[^"]*"/g
 /** The command as it runs: quoted text dropped unless a shell or eval may run it. */
 const runnable = (command: string) => (RUNS_QUOTED.test(command) ? command : command.replace(QUOTED, "''"))
 
-/** Scripts a shell -c or eval runs, which the guard checks as commands of their own. */
-const SHELL_SCRIPT = /\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c\s+('[^']*'|"[^"]*")/g
-const EVAL_SCRIPT = /\beval\s+('[^']*'|"[^"]*")/g
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash'])
 const NESTING = 3
 
-const innerScripts = (command: string) =>
-  [...command.matchAll(SHELL_SCRIPT), ...command.matchAll(EVAL_SCRIPT)]
-    .map((match) => (match[1] ?? '').slice(1, -1))
-    .filter((script) => script !== '')
+/** The script a `sh -c` or `eval` runs, as the shell hands it over, or null for other commands. */
+function scriptOf([program, ...args]: readonly string[]): string | null {
+  if (program === 'eval') {
+    return args.join(' ')
+  }
+  const flag = SHELLS.has(program ?? '') ? args.findIndex((arg) => /^-\w+$/.test(arg) && arg.includes('c')) : -1
+  return flag === -1 ? null : (args[flag + 1] ?? null)
+}
+
+/** Scripts a shell -c or eval runs, which the guard checks as commands of their own. */
+const innerScripts = (command: string) => [
+  ...new Set(
+    shellCommands(command)
+      .flatMap((one) => scriptOf(named(commandWords(one.words)).words) ?? [])
+      .filter((script) => script !== ''),
+  ),
+]
 
 function guardAt(command: string, scope: GuardScope, depth: number): string | null {
   if (KILL_BY_NAME.test(runnable(command))) {
-    return 'Agents do not kill processes by name, which can stop other agents and Seti; kill a PID you started.'
+    return KILL_REFUSED
   }
   if (/(^|[\s;&|(])(GH_)?BROWSER=/.test(command) && !scope.sandboxed) {
     return 'Setting BROWSER or GH_BROWSER refused outside the sandbox: it names a program to run.'

@@ -53,7 +53,7 @@ export function FailingChecks({ pr, agent, onSent }: FailingChecksProps) {
         </ul>
       )}
       <Hint text="Ask the agent to fix CI on this PR">
-        <Button size="xs" className="justify-self-start pointer-coarse:min-h-11" onClick={fix}>
+        <Button size="xs" className="justify-self-start" onClick={fix}>
           <Wrench />
           Fix CI
         </Button>

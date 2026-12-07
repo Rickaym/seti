@@ -47,7 +47,7 @@ export function QuickReplies({ taskId, messages }: { taskId: string; messages: r
           <Button
             size="sm"
             variant="outline"
-            className="max-w-full min-w-0 pointer-coarse:min-h-11 pointer-coarse:px-3"
+            className="max-w-full min-w-0 pointer-coarse:px-3"
             onClick={() => {
               setSent(true)
               void sendAsUser(taskId, text)

@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { KnowledgeFields, KnowledgeSource } from '@seti/shared'
 import { HttpError } from './http.js'
+import { within } from './path-within.js'
 import { credentialFindings } from './scrub.js'
 
 /** Absolute or home paths inside a command, after a space, quote or equals sign. */
@@ -31,8 +32,7 @@ export const noteTexts = (fields: KnowledgeFields): Record<string, string> => ({
   ...Object.fromEntries(fields.sources.map((source, index) => [`source ${String(index + 1)}`, source.ref])),
 })
 
-const inside = (target: string, roots: readonly string[]) =>
-  roots.some((root) => target === root || target.startsWith(`${root}${path.sep}`))
+const inside = (target: string, roots: readonly string[]) => roots.some((root) => within(target, root))
 
 function checkPath(ref: string, roots: readonly string[]): void {
   if (ref.startsWith('~')) {

@@ -3,7 +3,7 @@ import type { GitBadge } from '@seti/shared'
 import { gitDirs, isRepoRoot } from './git-dirs.js'
 import { agentGitWithin } from './git.js'
 import { githubMergedPr, githubSlug, type MergedPrCheck } from './merged-prs.js'
-import { within } from './owned-dirs.js'
+import { within } from './path-within.js'
 import { storageWorker } from './storage-worker.js'
 
 const BADGE_TIMEOUT_MS = 3000

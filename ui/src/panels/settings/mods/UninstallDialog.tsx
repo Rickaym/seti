@@ -37,7 +37,7 @@ export function UninstallDialog({
         onDone()
       },
       (e: unknown) => {
-        toast.error('Seti did not uninstall the mod', { description: errorText(e), duration: Infinity })
+        toast.error('Seti did not uninstall the mod', { description: errorText(e) })
       },
     )
     setBusy(false)

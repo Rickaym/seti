@@ -236,6 +236,8 @@ export const answerPermissionInput = z.object({
   text: z.string().max(FIELD_MAX).optional(),
   /** An email's subject as the user edited it where the request shows it; empty for none. */
   subject: z.string().max(SUBJECT_MAX).optional(),
+  /** Send the message with the arguments that keep its line breaks, which its request offers. */
+  keep_breaks: z.boolean().default(false),
   /** The user saw the edited send's careful state, as its card shows it; a notification never does. */
   careful: z.boolean().default(false),
 })

@@ -306,7 +306,7 @@ export const Composer = memo(function ComposerView({
               size="sm"
               variant="outline"
               aria-label="Interrupt and send"
-              className="@max-[37.5rem]/composer:w-7 @max-[37.5rem]/composer:px-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              className="@max-[37.5rem]/composer:w-7 @max-[37.5rem]/composer:px-0 pointer-coarse:min-w-11"
               onMouseDown={keepFocus}
               onClick={() => void send(true)}
               disabled={blocked || mode === 'action'}

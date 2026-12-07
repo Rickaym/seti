@@ -2,13 +2,11 @@ import path from 'node:path'
 import { ghWrites } from './outward-gh.js'
 import { inMade, madeFolder, type MadeFolders } from './outward-made.js'
 import { current, ghRepo, optionValue, positional, type Outward } from './outward-where.js'
-import { denyWords, rawWords } from './shell-forms.js'
+import { denyWords, rawWords, unquote } from './shell-forms.js'
 import { walkLine } from './shell-scope.js'
 import { shellCommands } from './shell-split.js'
 
 export type { Outward, OutwardAction } from './outward-where.js'
-
-const unquote = (word: string) => word.replace(/\\(.)/g, '$1').replace(/["']/g, '')
 
 /** A folder a command names, from the folder it runs in; null for one the shell computes. */
 function folder(dir: string | null, given: string | undefined): string | null {
