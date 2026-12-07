@@ -53,7 +53,7 @@ export async function runModCommand(
       await run(args, context)
     }
   } catch (e) {
-    toast.error(`${command.title} did not run`, { description: errorText(e), duration: Infinity })
+    toast.error(`${command.title} did not run`, { description: errorText(e) })
   }
 }
 
@@ -63,7 +63,7 @@ export async function turnModOn(mod: Pick<ModInfo, 'id' | 'name'>): Promise<void
     await apiPatch(`/mods/${mod.id}`, { enabled: true })
     toast.success(`${mod.name} is on`)
   } catch (e) {
-    toast.error(`${mod.name} did not turn on`, { description: errorText(e), duration: Infinity })
+    toast.error(`${mod.name} did not turn on`, { description: errorText(e) })
   } finally {
     refreshMods()
   }

@@ -18,7 +18,7 @@ import { ModMarkdown } from './ModMarkdown'
 import { allBound, kb, type Bindings } from './install-state'
 
 const failed = (title: string) => (e: unknown) => {
-  toast.error(title, { description: errorText(e), duration: Infinity })
+  toast.error(title, { description: errorText(e) })
 }
 
 interface Source {

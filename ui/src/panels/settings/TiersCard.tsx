@@ -73,7 +73,7 @@ function SurfaceSelect({ row, value }: { row: TierRow; value: TierSurface }) {
     try {
       await apiPut<NotificationStatus>('/notifications/settings', { [row.tier]: surface })
     } catch (e) {
-      toast.error(errorText(e), { duration: Infinity })
+      toast.error(errorText(e))
     } finally {
       refreshNotifications()
     }

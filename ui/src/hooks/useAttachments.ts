@@ -75,7 +75,7 @@ export function pendingOf(items: readonly DraftAttachment[], uploads: ReadonlyMa
 const failureToast = (key: string) => `upload-${key}`
 
 const reportFailure = (key: string, name: string, failure: UploadFailure) => {
-  toast.error(`${name} did not upload`, { id: failureToast(key), description: failure.reason, duration: Infinity })
+  toast.error(`${name} did not upload`, { id: failureToast(key), description: failure.reason })
 }
 
 const placed = (items: readonly DraftAttachment[], key: string, staged: StagedUpload): DraftAttachment[] => {
