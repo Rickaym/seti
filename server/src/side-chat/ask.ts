@@ -6,6 +6,7 @@ import { CLAUDE_HOME } from '../config.js'
 import { now } from '../db.js'
 import { refuseHiddenDirect } from '../direct-privacy.js'
 import { refuseOtherAgent } from '../ea-guard.js'
+import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { sessionState } from '../runner.js'
 import { refuseOffClaude } from '../runtime-features.js'
@@ -183,7 +184,7 @@ export async function prepareAsk(taskId: string, input: SideChatInput, reads: bo
     try {
       await answer(task, input.question.trim(), { chat, reads, abort, emit })
     } catch (e) {
-      await emit({ type: 'error', error: clipped(e instanceof Error ? e.message : String(e)) })
+      await emit({ type: 'error', error: clipped(errorText(e)) })
     } finally {
       clearTimeout(timer)
       signal?.removeEventListener('abort', stop)

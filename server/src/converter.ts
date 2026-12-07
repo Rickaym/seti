@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { binaryPath } from './binaries.js'
+import { errorText } from './error-text.js'
 
 const MB = 1024 * 1024
 
@@ -315,7 +316,7 @@ export async function runConverter(job: ConverterJob): Promise<ConverterResult> 
     work = workDir()
     return await runIn(work, job, host, program)
   } catch (e) {
-    return { ok: false, error: `${job.program} could not run: ${e instanceof Error ? e.message : String(e)}` }
+    return { ok: false, error: `${job.program} could not run: ${errorText(e)}` }
   } finally {
     if (work !== null) {
       await fs.promises.rm(work, { recursive: true, force: true }).catch(() => undefined)

@@ -7,6 +7,7 @@ import {
 } from '@seti/shared'
 import { audit } from '../audit.js'
 import { runtimeProgram } from '../codex-status.js'
+import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { oneShotPlan } from '../launch-plan.js'
 import { maintenanceLauncher } from '../launcher.js'
@@ -156,7 +157,7 @@ export async function askSecondOpinion(caller: Task, input: SecondOpinionInput, 
     outcome.result = await runOneShot(oneShotFor(answerer.runtime), request, launcher, limits)
     return answerText(answerer, outcome.result)
   } catch (e) {
-    outcome.error = e instanceof Error ? e.message : String(e)
+    outcome.error = errorText(e)
     throw refuse(`${answerer.model} gave no second opinion: ${outcome.error}`)
   } finally {
     asking.delete(caller.id)

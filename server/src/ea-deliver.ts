@@ -3,6 +3,7 @@ import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { routeAttention, tierOfItem, type AttentionEvent } from './ea-attention.js'
 import { noticeText } from './ea-inbox.js'
+import { errorText } from './error-text.js'
 import { pushEaItem } from './notifications.js'
 import { eaInbox } from './store/inbox.js'
 
@@ -118,7 +119,7 @@ export async function sweepInbox(at = new Date()): Promise<number> {
 export function startInboxSweeper(): void {
   setInterval(() => {
     sweepInbox().catch((e: unknown) => {
-      process.stderr.write(`ea inbox: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`ea inbox: ${errorText(e)}\n`)
     })
   }, SWEEP_MS).unref()
 }

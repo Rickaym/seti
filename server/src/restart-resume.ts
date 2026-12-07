@@ -1,5 +1,6 @@
 import { audit } from './audit.js'
 import { tasks } from './db.js'
+import { errorText } from './error-text.js'
 import { notifyTurnEnd } from './notifications.js'
 import { appendMessage, runTurn } from './runner.js'
 import { archiveSettings } from './store/archive.js'
@@ -121,7 +122,7 @@ async function resumeOne({ taskId, kind, background }: Resume, at: number): Prom
     )
     await runTurn(taskId, prompt, { from: 'Seti' })
   } catch (e) {
-    const why = `Could not resume after the restart: ${e instanceof Error ? e.message : String(e)}`
+    const why = `Could not resume after the restart: ${errorText(e)}`
     await tasks.endTurn(taskId, {
       status: 'interrupted',
       last_error: why,
@@ -155,7 +156,7 @@ export async function resumeInterrupted(resumes: readonly Resume[], pace: Resume
     try {
       await resumeOne(each, Date.now())
     } catch (e) {
-      process.stderr.write(`resume: task ${each.taskId}: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`resume: task ${each.taskId}: ${errorText(e)}\n`)
     }
   }
 }

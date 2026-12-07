@@ -12,6 +12,7 @@ import { audit } from './audit.js'
 import { capabilityCache } from './capabilities.js'
 import { repos, tasks } from './db.js'
 import { refuseAgent, refuseDelegates } from './ea-guard.js'
+import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { taskMcpSession } from './mcp-access.js'
 import { mcpAuth } from './mcp-auth.js'
@@ -84,7 +85,7 @@ export async function auditMcp(kind: AuditKind, server: string | null, summary: 
   })
 }
 
-const failureText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const failureText = (e: unknown) => errorText(e)
 
 /** Adds a server to agents' configuration; agents never do, since its host joins the sandbox. */
 export async function addMcpServer(input: McpServerRequest): Promise<McpServerChange> {

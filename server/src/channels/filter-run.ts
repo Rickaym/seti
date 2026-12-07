@@ -6,6 +6,7 @@ import {
   type WebhookFilterChange,
   type WebhookFilterField,
 } from '@seti/shared'
+import { errorText } from '../error-text.js'
 import { createWorkerPool, type WorkerPool } from '../quickjs/pool.js'
 import { redactSecrets } from '../scrub.js'
 import type { FilterEventInput, FilterReply, FilterRequest, FilterReturn } from './filter-protocol.js'
@@ -149,6 +150,6 @@ export async function runFilter(
     )
     return reply.ok ? readVerdict(reply.value, reply.logs) : failure(reply.error, reply.logs)
   } catch (e) {
-    return failure(e instanceof Error ? e.message : String(e))
+    return failure(errorText(e))
   }
 }

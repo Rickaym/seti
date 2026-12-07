@@ -11,6 +11,7 @@ import {
 import { tasks } from './db.js'
 import { dreamBriefLines } from './dreams/brief.js'
 import { eaTaskIds } from './ea-attention.js'
+import { errorText } from './error-text.js'
 import { needsYouTasks } from './needs-you-count.js'
 import { notifyBody } from './notifications.js'
 import { onReturn } from './presence.js'
@@ -125,8 +126,6 @@ export async function buildBrief(since: string, at: string): Promise<AttentionBr
 
 let pending: Promise<AttentionBrief | null> | null = null
 let listening = false
-
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** Builds the brief when the user comes back; one still waiting extends back to when it began. */
 export function briefOnReturn(): void {

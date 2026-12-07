@@ -2,6 +2,7 @@ import type { HelloFrame } from '@seti/shared'
 import { inBackground } from './background.js'
 import { NODE_SOCKET } from './config.js'
 import { watchInterrupted } from './ea-turn-watch.js'
+import { errorText } from './error-text.js'
 import { wakeWaiting } from './inputs.js'
 import { checkNodeSocket } from './node/socket.js'
 import { NodeClient } from './node-client.js'
@@ -96,7 +97,7 @@ export async function connectNode(): Promise<void> {
     },
     close: async (agent) => {
       await controlLink.command('proxy.close', { agent }).catch((e: unknown) => {
-        const why = e instanceof Error ? e.message : String(e)
+        const why = errorText(e)
         process.stderr.write(`node link: the node keeps the proxy of ${agent} until it restarts: ${why}\n`)
       })
     },

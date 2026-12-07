@@ -17,6 +17,7 @@ import {
 import { CLAUDE_HOME } from './config.js'
 import { now } from './db.js'
 import { fromDelegate } from './ea-guard.js'
+import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { sealedSecrets, secret } from './secrets.js'
 import { loginRows, type LoginRow } from './store/claude-logins.js'
@@ -410,7 +411,7 @@ export function startLoginKeeper(): void {
   const keeper = createLoginKeeper()
   const run = () => {
     keeper.check().catch((e: unknown) => {
-      process.stderr.write(`login-keeper: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`login-keeper: ${errorText(e)}\n`)
     })
   }
   run()

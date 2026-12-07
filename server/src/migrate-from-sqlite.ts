@@ -4,6 +4,7 @@ import path from 'node:path'
 import { backup, DatabaseSync } from 'node:sqlite'
 import { parseArgs } from 'node:util'
 import type { AuditChainStatus } from '@seti/shared'
+import { errorText } from './error-text.js'
 
 const USAGE = `Usage:
   migrate-from-sqlite <seti.db> [--env-file <seti.env>] [--verify-only] [--report <file.json>]
@@ -145,6 +146,6 @@ try {
     process.exitCode = 1
   }
 } catch (e) {
-  process.stderr.write(`migrate-from-sqlite: ${e instanceof Error ? e.message : String(e)}\n`)
+  process.stderr.write(`migrate-from-sqlite: ${errorText(e)}\n`)
   process.exitCode = 1
 }

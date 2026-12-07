@@ -4,6 +4,7 @@ import https from 'node:https'
 import net from 'node:net'
 import { urlAllowed } from '@seti/shared'
 import { z } from 'zod'
+import { errorText } from '../error-text.js'
 
 /** What a poll script's fetch gets back, with every secret value replaced. */
 export interface PollResponse {
@@ -325,7 +326,7 @@ export function createPollFetch(config: PollFetchConfig) {
       checkUrl(hop.url, config)
       const current = hop
       const raw = await send(current, await addressFor(current.url, config), config, signal).catch((e: unknown) => {
-        throw new PollFetchError(redacted(`${current.url.host}: ${e instanceof Error ? e.message : String(e)}`))
+        throw new PollFetchError(redacted(`${current.url.host}: ${errorText(e)}`))
       })
       received += raw.body.length
       if (received > config.runResponseMaxBytes) {

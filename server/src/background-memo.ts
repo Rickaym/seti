@@ -1,3 +1,4 @@
+import { errorText } from './error-text.js'
 import { runJob } from './heap-watch.js'
 
 const JOBS_MAX = 2000
@@ -17,7 +18,7 @@ async function drain(): Promise<void> {
     try {
       await runJob(`storage ${job.key}`, job.run)
     } catch (e) {
-      process.stderr.write(`storage: ${job.key} failed: ${e instanceof Error ? e.message : String(e)}\n`)
+      process.stderr.write(`storage: ${job.key} failed: ${errorText(e)}\n`)
     } finally {
       queued.delete(job.key)
     }

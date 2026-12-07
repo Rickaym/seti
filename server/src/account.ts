@@ -15,6 +15,7 @@ import { mergeWindows, parseRateLimitEvent, parseUsage, type UsageReading } from
 import { audit } from './audit.js'
 import { idlePrompt, probeEnv, withTimeout } from './capabilities.js'
 import { hostLoginKey, loginsView } from './claude-logins.js'
+import { errorText } from './error-text.js'
 import { cache } from './redis.js'
 import { openAccountProbe } from './runtimes/claude/probes.js'
 import { accountSignals, type StoredTaskMessage } from './store/account.js'
@@ -43,7 +44,7 @@ export interface AccountProbe {
   error: string | null
 }
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const messageOf = (e: unknown) => errorText(e)
 
 const toIdentity = (account: AccountInfo): AccountIdentity => ({
   email: account.email ?? null,
