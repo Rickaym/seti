@@ -6,7 +6,6 @@ import {
   type QuickJSRuntime,
   type QuickJSSyncVariant,
 } from 'quickjs-emscripten-core'
-import { errorText } from '../error-text.js'
 
 /** What an async host function resolves to: a string, or a flat object of strings and numbers. */
 type HostValue = string | Readonly<Record<string, string | number>>
@@ -263,7 +262,7 @@ export async function runModule({ script, entry, input, host, limits }: ModuleRu
         },
         (e: unknown) => {
           guarded(() => {
-            const error = ctx.newError(errorText(e))
+            const error = ctx.newError(e instanceof Error ? e.message : String(e))
             deferred.reject(error)
             error.dispose()
           })
@@ -283,7 +282,7 @@ export async function runModule({ script, entry, input, host, limits }: ModuleRu
         const value = call(ctx.getString(argHandle))
         return value === undefined ? undefined : ctx.newString(value)
       } catch (e) {
-        return { error: ctx.newError(errorText(e)) }
+        return { error: ctx.newError(e instanceof Error ? e.message : String(e)) }
       }
     })
   const log: HostFunction = {
