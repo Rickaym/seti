@@ -59,7 +59,7 @@ function EndpointRow({ endpoint }: { endpoint: ModelEndpoint }) {
         <Button
           size="sm"
           variant="ghost"
-          className="pointer-coarse:h-11"
+
           disabled={busy}
           aria-label={`Edit ${endpoint.name}`}
           onClick={() => {
@@ -74,7 +74,7 @@ function EndpointRow({ endpoint }: { endpoint: ModelEndpoint }) {
         <Button
           size="sm"
           variant="ghost"
-          className="pointer-coarse:h-11"
+
           disabled={busy}
           aria-label={`Remove ${endpoint.name}`}
           onClick={() => void remove()}
@@ -112,7 +112,7 @@ export function EndpointsCard() {
           <Button
             size="sm"
             variant="outline"
-            className="pointer-coarse:h-11"
+
             onClick={() => {
               setAdding(true)
             }}

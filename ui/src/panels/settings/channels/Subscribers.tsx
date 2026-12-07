@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { useTasks } from '@/hooks/useTasks'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { relativeTime } from '@/lib/time'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -148,7 +149,7 @@ export function Subscribers({ info, onChange }: { info: ChannelInfo; onChange: (
   return (
     <div className="border-b border-border">
       <div className="flex items-center justify-between gap-3 px-3 pt-2">
-        <div className="text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Delivered to</div>
+        <div className={SECTION_LABEL}>Delivered to</div>
         <AddAgent
           subs={subs}
           onAdd={(taskId) => {

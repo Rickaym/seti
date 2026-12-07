@@ -31,7 +31,7 @@ export function useAwayToggle(): { busy: boolean; toggle: (on: boolean, hours?: 
     try {
       await changeAway(on ? { on, hours } : { on })
     } catch (e) {
-      toast.error(errorText(e), { duration: Infinity })
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }
@@ -44,6 +44,6 @@ export async function pickAwayMode(mode: AwayMode): Promise<void> {
   try {
     await changeAway({ mode })
   } catch (e) {
-    toast.error(errorText(e), { duration: Infinity })
+    toast.error(errorText(e))
   }
 }

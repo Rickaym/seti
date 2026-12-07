@@ -15,7 +15,12 @@ key off the host.
   short list below, which the EA carries out on the user's own word.
 - The sandbox, not the permission rules, is the boundary for an agent
   ([7.2 Sandbox](protocol.md#72-sandbox), [7.3 Egress](protocol.md#73-egress)). An unsandboxed
-  agent, or one in Bypass, is a per-agent choice of the user's.
+  agent, or one in Bypass, is a per-agent choice of the user's. The shell guard
+  (`server/src/permission-guard.ts`) that refuses `rm -r` outside an agent's folders, killing by
+  name and writes to credential folders is a backstop against accidents and the obvious shapes of
+  those commands, not a boundary: it cannot read a program run from a variable it cannot resolve
+  or a `python -c` or `node -e` one-liner, so for a sandboxed agent bubblewrap and the egress proxy
+  are what contain it, and an unsandboxed agent relies on the permission rules and your answers.
 - An agent's folder, PR text and every webhook payload are hostile input
   ([7.7 Hostile repositories](protocol.md#77-hostile-repositories)). Git that Seti runs in an
   agent's folder, for its badges, safety checks and archives, and in your own checkout of a

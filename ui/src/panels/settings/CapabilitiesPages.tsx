@@ -2,9 +2,9 @@ import type { CapabilitiesSnapshot, Repo } from '@seti/shared'
 import { Loader2, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { apiGet } from '@/api'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { CommandList, SkillGroups } from '@/panels/capabilities/CommandSections'
@@ -56,19 +56,14 @@ function ScopeSelect({ value, onChange }: { value: string; onChange: (scope: str
       })
   }, [])
   return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label="Config scope" size="sm" className="w-56 max-md:w-auto max-md:max-w-full">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={USER_SCOPE}>User</SelectItem>
-        {repos.map((repo) => (
-          <SelectItem key={repo.id} value={repo.id}>
-            {repo.slug}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <OptionSelect
+      label="Config scope"
+      size="sm"
+      className="w-56 max-md:w-auto max-md:max-w-full"
+      value={value}
+      choices={[{ value: USER_SCOPE, label: 'User' }, ...repos.map((repo) => ({ value: repo.id, label: repo.slug }))]}
+      onChange={onChange}
+    />
   )
 }
 

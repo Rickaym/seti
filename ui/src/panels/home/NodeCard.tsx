@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { usd } from '@/lib/money'
+import { SECTION_LABEL } from '@/lib/section-label'
 import { durationLabel } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { ArchivedLight, StatusLight } from '@/panels/tasks/StatusPill'
@@ -28,7 +29,7 @@ export interface CardContext {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col">
-      <dt className="text-2xs text-muted-foreground uppercase">{label}</dt>
+      <dt className={SECTION_LABEL}>{label}</dt>
       <dd className="font-medium tabular-nums">{value}</dd>
     </div>
   )
