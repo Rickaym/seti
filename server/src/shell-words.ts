@@ -148,8 +148,45 @@ export function shellCommands(line: string): ShellCommand[] {
 }
 
 /** Wrappers that run the command after them; xargs hands it arguments no one can see. */
-const PREFIXES = new Set(['sudo', 'command', 'exec', 'nice', 'nohup', 'time', 'env', 'xargs'])
+const PREFIXES = new Set([
+  'sudo',
+  'doas',
+  'command',
+  'exec',
+  'nice',
+  'ionice',
+  'nohup',
+  'setsid',
+  'stdbuf',
+  'time',
+  'timeout',
+  'env',
+  'xargs',
+  'busybox',
+])
 const KEYWORDS = new Set(['{', '}', '!', 'if', 'then', 'else', 'elif', 'do', 'while', 'until'])
+
+/** Options of a wrapper that take the next word as their value. */
+const VALUED: Readonly<Record<string, readonly string[]>> = {
+  sudo: ['-u', '-g', '-h', '-p', '-C', '-D', '-r', '-t', '-U'],
+  doas: ['-u', '-C'],
+  nice: ['-n'],
+  ionice: ['-c', '-n', '-p'],
+  env: ['-u', '-C'],
+  timeout: ['-s', '-k'],
+  xargs: ['-n', '-I', '-L', '-P', '-s', '-d', '-E', '-a'],
+}
+const DURATION = /^\d+(?:\.\d+)?[smhd]?$/
+
+/** The index past a wrapper at `at`: its options, their values and, for timeout, the duration. */
+function pastWrapper(words: readonly string[], at: number): number {
+  const wrapper = words[at] ?? ''
+  let next = at + 1
+  while ((words[next] ?? '').startsWith('-')) {
+    next += (VALUED[wrapper] ?? []).includes(words[next] ?? '') ? 2 : 1
+  }
+  return wrapper === 'timeout' && DURATION.test(words[next] ?? '') ? next + 1 : next
+}
 
 /** A simple command: its words past env assignments and wrappers, and whether xargs feeds it. */
 export interface SimpleCommand {
@@ -158,9 +195,20 @@ export interface SimpleCommand {
 }
 
 export function commandWords(words: readonly string[]): SimpleCommand {
-  const start = words.findIndex((word) => !/^\w+=/.test(word) && !PREFIXES.has(word) && !KEYWORDS.has(word))
-  const lead = start === -1 ? words : words.slice(0, start)
-  return { words: start === -1 ? [] : words.slice(start), xargs: lead.includes('xargs') }
+  let start = 0
+  let xargs = false
+  while (start < words.length) {
+    const word = words[start] ?? ''
+    if (PREFIXES.has(word)) {
+      xargs ||= word === 'xargs'
+      start = pastWrapper(words, start)
+    } else if (/^\w+=/.test(word) || KEYWORDS.has(word)) {
+      start += 1
+    } else {
+      break
+    }
+  }
+  return { words: words.slice(start), xargs }
 }
 
 export const expandHome = (target: string, home: string) => {
