@@ -169,7 +169,7 @@ def test_the_spoken_note_says_who_asked_what_in_one_sentence_and_opens_politely(
     plain = voice_urgent_note(woke=False)
     assert plain == VOICE_URGENT_NOTE
     assert "one short spoken sentence" in plain
-    assert "The voicemail agent is asking whether it can merge its PR" in plain
+    assert "The billing agent is asking whether it can merge its PR" in plain
     assert "wait for the user's answer" in plain
     assert "Pardon" not in plain
     assert "Pardon the interruption" in voice_urgent_note(woke=True)

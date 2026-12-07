@@ -24,7 +24,7 @@ class ToolResult:
     text: str
     summary: str
     ok: bool = True
-    # What a gated tool asks the user to allow, such as "delete agent Voicemail retry".
+    # What a gated tool asks the user to allow, such as "delete agent Billing retry".
     asked: str | None = None
     # Arguments the tool resolved, such as a full id, that the recorded question keeps for its call.
     bound: Mapping[str, Any] | None = None
