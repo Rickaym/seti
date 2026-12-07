@@ -18,7 +18,7 @@ import { answerAsk, focusEaMessage, markRepliesSeen, useEaChatShown, useEaReplie
 
 function seen(input: EaRepliesSeenInput) {
   markRepliesSeen(input).catch((e: unknown) => {
-    toast.error('Could not mark the EA message seen', { description: errorText(e), duration: Infinity })
+    toast.error('Could not mark the EA message seen', { description: errorText(e) })
   })
 }
 
@@ -29,7 +29,7 @@ function AskRow({ ask, several }: { ask: EaAsk; several: boolean }) {
     try {
       await answerAsk(ask.id, decision)
     } catch (e) {
-      toast.error('The answer did not reach the EA', { description: errorText(e), duration: Infinity })
+      toast.error('The answer did not reach the EA', { description: errorText(e) })
     } finally {
       setBusy(false)
     }
@@ -184,7 +184,7 @@ function ReplyBody({ id, text }: { id: number; text: string }) {
 
 function closeBrief(id: string) {
   dismissBrief(id).catch((e: unknown) => {
-    toast.error('Could not dismiss the brief', { description: errorText(e), duration: Infinity })
+    toast.error('Could not dismiss the brief', { description: errorText(e) })
   })
 }
 

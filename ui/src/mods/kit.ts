@@ -45,7 +45,7 @@ export const MOD_KIT: ModKit = {
   Line,
   NewsDot,
   fail: (title, description) => {
-    toast.error(title, { description, duration: Infinity })
+    toast.error(title, { description })
   },
   succeed: (title) => {
     toast.success(title)

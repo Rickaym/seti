@@ -2,6 +2,7 @@ import { DREAM_MODELS, type DreamModel, type DreamNight, type DreamSettings } fr
 import { Moon, Save, Trash2 } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { apiGet, apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { ModelSelect } from '@/components/ModelSelect'
 import { OptionSelect } from '@/components/OptionSelect'
 import { ToggleButton } from '@/components/ToggleButton'
@@ -241,7 +242,7 @@ export function DreamingCard() {
   if (state === null) {
     return (
       <SettingsCard title={TITLE}>
-        <p className="p-3 text-muted-foreground">Loading...</p>
+        <CardNote>Loading...</CardNote>
       </SettingsCard>
     )
   }

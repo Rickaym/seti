@@ -55,7 +55,7 @@ function YesNo({ question, draft, onDraft }: FieldProps) {
             role="radio"
             aria-checked={picked}
             variant={picked ? 'default' : 'outline'}
-            className="min-w-20 flex-1 pointer-coarse:min-h-11 sm:flex-none"
+            className="min-w-20 flex-1 sm:flex-none"
             title={option.description ?? undefined}
             onClick={() => {
               onDraft(toggleOption(question, draft, option.label))

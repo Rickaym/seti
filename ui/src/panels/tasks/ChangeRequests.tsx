@@ -184,7 +184,7 @@ function KeyField({
           aria-label={label}
           title={label}
           aria-pressed={shown}
-          className="pointer-coarse:size-11"
+
           onClick={() => {
             setShown((prev) => !prev)
           }}

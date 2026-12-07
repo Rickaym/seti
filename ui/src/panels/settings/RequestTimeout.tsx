@@ -39,7 +39,7 @@ export function RequestTimeout({ onChange }: { onChange: () => void }) {
       onChange()
     } catch (e) {
       setMinutes(before)
-      toast.error(errorText(e), { duration: Infinity })
+      toast.error(errorText(e))
     }
   }
 

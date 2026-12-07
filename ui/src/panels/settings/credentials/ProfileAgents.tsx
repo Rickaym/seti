@@ -1,5 +1,6 @@
 import type { CredentialProfile } from '@seti/shared'
 import { ChevronRight } from 'lucide-react'
+import { CardNote } from '@/components/CardNote'
 import { navigate } from '@/lib/route'
 import { SettingsCard } from '../layout'
 
@@ -11,7 +12,7 @@ export function ProfileAgents({ profile }: { profile: CredentialProfile }) {
         Choose an agent's credential in its details; new agents start on Default.
       </p>
       {profile.agents.length === 0 ? (
-        <p className="p-3 text-muted-foreground">No agent uses this set.</p>
+        <CardNote>No agent uses this set.</CardNote>
       ) : (
         <ul aria-label="Agents using this set">
           {profile.agents.map((agent) => (

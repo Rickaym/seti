@@ -152,7 +152,7 @@ export function ShareForm({ share }: { share: Share }) {
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2 max-md:px-2">
         <h1 className="text-base font-semibold">Share</h1>
-        <Button variant="ghost" size="sm" className="pointer-coarse:min-h-11" onClick={cancel}>
+        <Button variant="ghost" size="sm" onClick={cancel}>
           <X />
           Cancel
         </Button>
@@ -205,7 +205,7 @@ export function ShareForm({ share }: { share: Share }) {
             shellCwd={null}
             idle={sendNote(picked, tasks.find((task) => task.id === picked)?.title, attachments.pending)}
           />
-          <Button className="ml-auto shrink-0 pointer-coarse:min-h-11" disabled={!ready} onClick={() => void send()}>
+          <Button className="ml-auto shrink-0" disabled={!ready} onClick={() => void send()}>
             <Send />
             Send
           </Button>

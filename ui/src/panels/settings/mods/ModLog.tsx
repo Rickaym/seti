@@ -15,7 +15,7 @@ export function ModLog({ id }: { id: string }) {
         variant="outline"
         onClick={() => {
           apiGet<ModLogLine[]>(`/mod-admin/mods/${id}/log`).then(setLines, (e: unknown) => {
-            toast.error('Seti did not read the log', { description: errorText(e), duration: Infinity })
+            toast.error('Seti did not read the log', { description: errorText(e) })
           })
         }}
       >

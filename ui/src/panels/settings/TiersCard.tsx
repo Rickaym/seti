@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { refreshNotifications } from '@/hooks/useNotifications'
 import { toast } from '@/lib/toast'
@@ -73,7 +74,7 @@ function SurfaceSelect({ row, value }: { row: TierRow; value: TierSurface }) {
     try {
       await apiPut<NotificationStatus>('/notifications/settings', { [row.tier]: surface })
     } catch (e) {
-      toast.error(errorText(e), { duration: Infinity })
+      toast.error(errorText(e))
     } finally {
       refreshNotifications()
     }
@@ -117,9 +118,9 @@ export function TiersCard({ settings }: { settings: NotificationSettings }) {
           <SurfaceSelect row={row} value={settings[row.tier]} />
         </SettingRow>
       ))}
-      <p className="px-3 py-2.5 text-muted-foreground">
+      <CardNote>
         {`For every device; needs-you is always urgent. After ${String(AWAY_MINUTES)} minutes with no Seti page in focus and no call, a brief waits for your return. Mute one agent in its settings, under General.`}
-      </p>
+      </CardNote>
     </SettingsCard>
   )
 }

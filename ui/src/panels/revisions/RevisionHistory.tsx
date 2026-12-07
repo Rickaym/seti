@@ -2,6 +2,7 @@ import { changedKeys, type Revision, type RevisionObjectType } from '@seti/share
 import { Bot, StickyNote, Undo2, User } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { relativeTime } from '@/lib/time'
@@ -153,10 +154,10 @@ export function RevisionHistory({
     return <p className="px-3 py-2 text-xs text-destructive">{error}</p>
   }
   if (revisions === null) {
-    return <p className="px-3 py-2 text-xs text-muted-foreground">Loading...</p>
+    return <CardNote>Loading...</CardNote>
   }
   if (revisions.length === 0) {
-    return <p className="px-3 py-2 text-xs text-muted-foreground">No changes recorded yet.</p>
+    return <CardNote>No changes recorded yet.</CardNote>
   }
   return (
     <ol aria-label="Revisions">

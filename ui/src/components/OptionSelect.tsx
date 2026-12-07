@@ -58,7 +58,7 @@ export function OptionSelect({
         aria-label={label}
         aria-invalid={invalid || undefined}
         size={size}
-        className={cn('max-w-full min-w-0 pointer-coarse:h-11', className)}
+        className={cn('max-w-full min-w-0', className)}
       >
         {icon}
         <SelectValue />

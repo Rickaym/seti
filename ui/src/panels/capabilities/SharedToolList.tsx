@@ -2,6 +2,7 @@ import type { SharedTool, SharedToolCode } from '@seti/shared'
 import { Code } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPatch, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
@@ -11,7 +12,6 @@ import { DeleteIconButton } from '@/components/ui/table-action-buttons'
 import { relativeTime } from '@/lib/time'
 import { toast } from '@/lib/toast'
 import { ScriptCode, ToolArguments, ToolEffect, ToolNeeds } from '@/panels/tasks/SharedToolProposal'
-import { EmptyRow } from './Section'
 
 const HASH_CHARS = 12
 
@@ -178,7 +178,7 @@ export function SharedToolList({ refreshToken }: { refreshToken: number }) {
       </p>
       {error !== '' && <p className="border-b border-border px-3 py-2 text-destructive">{error}</p>}
       {tools !== null && rows.length === 0 && (
-        <EmptyRow>No shared tools. Agents propose them with request_change.</EmptyRow>
+        <CardNote>No shared tools. Agents propose them with request_change.</CardNote>
       )}
       <ul className="divide-y divide-border">
         {rows.map((tool) => (

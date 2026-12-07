@@ -55,7 +55,7 @@ export async function saveTheme(next: ThemeChoice): Promise<void> {
     refreshUserName()
   } catch (e) {
     update({ pending: state.pending === next ? null : state.pending })
-    toast.error('Seti did not keep the theme', { description: errorText(e), duration: Infinity })
+    toast.error('Seti did not keep the theme', { description: errorText(e) })
   }
 }
 

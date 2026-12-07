@@ -130,13 +130,7 @@ function ThreadRow({
         </a>
       )}
       <Hint text="Stop following: messages there no longer reach the agent">
-        <Button
-          size="xs"
-          variant="outline"
-          className="ml-auto pointer-coarse:min-h-11"
-          aria-label={`Stop following ${place}`}
-          onClick={onStop}
-        >
+        <Button size="xs" variant="outline" className="ml-auto" aria-label={`Stop following ${place}`} onClick={onStop}>
           <X />
           Stop
         </Button>

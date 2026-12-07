@@ -82,7 +82,7 @@ function DefaultsRow({ status, busy, put }: CodexRowProps) {
           disabled={busy}
           onValueChange={(value) => void put({ default_effort: pick(CODEX_EFFORTS, value) })}
         >
-          <SelectTrigger aria-label="Default effort" className="pointer-coarse:h-11">
+          <SelectTrigger aria-label="Default effort">
             <Gauge aria-hidden className="size-3.5 text-muted-foreground" />
             <SelectValue />
           </SelectTrigger>

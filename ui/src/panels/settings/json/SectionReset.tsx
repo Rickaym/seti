@@ -21,7 +21,7 @@ export function SectionReset({
 }) {
   const [open, setOpen] = useState(false)
   const write = useWrite(onSaved, (refusal) => {
-    toast.error(refusal.detail, { duration: Infinity })
+    toast.error(refusal.detail)
   })
   const rows = resettable(section)
   if (rows.length === 0) {

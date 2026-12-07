@@ -2,6 +2,7 @@ import { eaPromptAnswer, type EaPromptPart } from '@seti/shared'
 import { ChevronRight, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGetValid, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { CopyIconButton } from '@/components/CopyButton'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -143,10 +144,8 @@ export function PromptCard() {
       <p className="border-b border-border px-3 py-2 text-muted-foreground">
         What the EA&apos;s model is told. Read only: the prompt changes through code, measured in simulation.
       </p>
-      {loaded.status === 'loading' && <p className="px-3 py-2 text-muted-foreground">Loading...</p>}
-      {loaded.status === 'down' && (
-        <p className="px-3 py-2 text-muted-foreground">The EA is not running, so it cannot show its prompt.</p>
-      )}
+      {loaded.status === 'loading' && <CardNote>Loading...</CardNote>}
+      {loaded.status === 'down' && <CardNote>The EA is not running, so it cannot show its prompt.</CardNote>}
       {loaded.status === 'error' && <p className="px-3 py-2 text-destructive">{loaded.message}</p>}
       {loaded.status === 'ok' && (
         <>
