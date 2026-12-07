@@ -2,6 +2,7 @@ import { PASSKEY_NAME_MAX, type AuthSessionInfo, type AuthSettings, type Passkey
 import { Check, LogOut, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, errorText, SIGN_IN_REQUIRED } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
@@ -202,9 +203,7 @@ function PasskeysCard({ passkeys, onChange }: { passkeys: PasskeyInfo[]; onChang
       }
     >
       {passkeys.length === 0 ? (
-        <p className="px-3 py-3 text-muted-foreground">
-          No passkeys yet. Add one here, on each host name you open Seti at.
-        </p>
+        <CardNote>No passkeys yet. Add one here, on each host name you open Seti at.</CardNote>
       ) : (
         passkeys.map((passkey) => <PasskeyRow key={passkey.id} passkey={passkey} onChange={onChange} />)
       )}
@@ -256,7 +255,7 @@ function SessionsCard({ sessions, onChange }: { sessions: AuthSessionInfo[]; onC
   return (
     <SettingsCard title="Browsers">
       {sessions.length === 0 ? (
-        <p className="px-3 py-3 text-muted-foreground">No browser is signed in with a passkey.</p>
+        <CardNote>No browser is signed in with a passkey.</CardNote>
       ) : (
         sessions.map((session) => <SessionRow key={session.id} session={session} onChange={onChange} />)
       )}

@@ -1,6 +1,7 @@
 import { localServerNote, type McpConnector, type McpServer } from '@seti/shared'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
@@ -12,7 +13,7 @@ import { ConnectorCatalogDialog } from './ConnectorCatalogDialog'
 import { HostSwitch } from './HostSwitch'
 import { McpAuthDialog } from './McpAuthDialog'
 import { McpServerDialog } from './McpServerDialog'
-import { EmptyRow, Section } from './Section'
+import { Section } from './Section'
 import { ServerActions } from './ServerActions'
 import { ServerList } from './ServerList'
 import { SlackClientSwitch } from './SlackClientSwitch'
@@ -69,7 +70,7 @@ export function McpSection({
         }
       >
         {views.length === 0 ? (
-          <EmptyRow>{searching ? 'No matching servers or tools.' : 'No MCP servers configured.'}</EmptyRow>
+          <CardNote>{searching ? 'No matching servers or tools.' : 'No MCP servers configured.'}</CardNote>
         ) : (
           <ServerList
             views={views}

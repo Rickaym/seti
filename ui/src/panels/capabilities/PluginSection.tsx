@@ -2,6 +2,7 @@ import type { SetiPlugin, SetiPluginView } from '@seti/shared'
 import { FolderPlus, Loader2, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { apiDelete, apiPatch, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
@@ -14,7 +15,7 @@ import { MarketplaceSection } from './MarketplaceSection'
 import { PluginCatalogDialog } from './PluginCatalogDialog'
 import { PluginList } from './PluginList'
 import { PluginTag } from './RuntimeTag'
-import { EmptyRow, Section } from './Section'
+import { Section } from './Section'
 import { matches } from './filter'
 import { filterPlugins, pluginRows } from './plugin-rows'
 import { useMarketplaces } from './useMarketplaces'
@@ -156,9 +157,9 @@ export function PluginSection({
             Could not list Claude Code plugins: {installedError}
           </p>
         )}
-        {listing === null && loading && <EmptyRow>Reading plugins...</EmptyRow>}
+        {listing === null && loading && <CardNote>Reading plugins...</CardNote>}
         {listing !== null && rows.length === 0 && (
-          <EmptyRow>{query === '' ? 'No plugins.' : 'No matching plugins.'}</EmptyRow>
+          <CardNote>{query === '' ? 'No plugins.' : 'No matching plugins.'}</CardNote>
         )}
         <PluginList
           rows={rows}

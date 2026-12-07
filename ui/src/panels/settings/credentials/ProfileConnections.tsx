@@ -2,6 +2,7 @@ import type { Connection, CredentialProfile } from '@seti/shared'
 import { Plug } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -93,8 +94,8 @@ export function ProfileConnections({ profile, onChanged }: { profile: Credential
         Agents using {profile.name} get each connection switched on here: its variable holds a placeholder, and
         Seti&apos;s proxy puts the value on its hosts only.
       </p>
-      {list === null && <p className="p-3 text-muted-foreground">Loading...</p>}
-      {list?.length === 0 && <p className="p-3 text-muted-foreground">No connections yet.</p>}
+      {list === null && <CardNote>Loading...</CardNote>}
+      {list?.length === 0 && <CardNote>No connections yet.</CardNote>}
       {list !== null && list.length > 0 && (
         <ul aria-label="Connections">
           {list.map((connection) => (

@@ -2,6 +2,7 @@ import type { EaLatency, EaUsageStats } from '@seti/shared'
 import { Activity, ArrowDownToLine, DatabaseZap, type LucideIcon, Mic, RefreshCw, Timer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { browserTimezone } from '@/components/schedule/cron'
 import { Button } from '@/components/ui/button'
@@ -135,10 +136,10 @@ export function UsageCard() {
   )
   return (
     <SettingsCard title="Cost and speed" actions={refresh}>
-      {loaded.status === 'loading' && <p className="px-3 py-2 text-muted-foreground">Loading...</p>}
+      {loaded.status === 'loading' && <CardNote>Loading...</CardNote>}
       {loaded.status === 'error' && <p className="px-3 py-2 text-destructive">{loaded.message}</p>}
       {loaded.status === 'ok' && loaded.stats.calls_window === 0 && (
-        <p className="px-3 py-2 text-muted-foreground">No EA model calls in the last week yet.</p>
+        <CardNote>No EA model calls in the last week yet.</CardNote>
       )}
       {loaded.status === 'ok' && loaded.stats.calls_window > 0 && <Stats stats={loaded.stats} />}
     </SettingsCard>
