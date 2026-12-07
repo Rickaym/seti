@@ -1,8 +1,8 @@
 import { SENDER_ALGORITHMS, SENDER_SEPARATORS, SENDER_SIGNED } from '@seti/shared'
 import type { ReactNode } from 'react'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Field } from '@/components/crud/CrudForm'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import type { SenderForm } from './sender-form'
 
@@ -66,23 +66,18 @@ function Pick<T extends string>({
 }) {
   return (
     <Field label={label}>
-      <Select
+      <OptionSelect
+        label={label}
+        className="w-full"
         value={value}
-        onValueChange={(next) => {
-          onChange(next as T)
+        choices={options.map((option) => ({ value: option, label: words(option) }))}
+        onChange={(next) => {
+          const picked = options.find((option) => option === next)
+          if (picked !== undefined) {
+            onChange(picked)
+          }
         }}
-      >
-        <SelectTrigger aria-label={label} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option} value={option}>
-              {words(option)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      />
     </Field>
   )
 }

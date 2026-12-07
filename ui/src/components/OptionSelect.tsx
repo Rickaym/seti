@@ -18,6 +18,8 @@ export interface OptionSelectProps {
   label?: string
   id?: string
   icon?: ReactNode
+  /** Shown while the value is empty and no choice is empty. */
+  placeholder?: string
   disabled?: boolean
   invalid?: boolean
   size?: 'sm' | 'default'
@@ -38,6 +40,7 @@ export function OptionSelect({
   label,
   id,
   icon,
+  placeholder,
   disabled = false,
   invalid = false,
   size = 'default',
@@ -46,7 +49,7 @@ export function OptionSelect({
 }: OptionSelectProps) {
   return (
     <Select
-      value={encode(value)}
+      value={value === '' && placeholder !== undefined && !choices.some((c) => c.value === '') ? '' : encode(value)}
       disabled={disabled}
       onValueChange={(next) => {
         onChange(decode(next))
@@ -61,7 +64,7 @@ export function OptionSelect({
         className={cn('max-w-full min-w-0 pointer-coarse:h-11', className)}
       >
         {icon}
-        <SelectValue />
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent
         position="popper"

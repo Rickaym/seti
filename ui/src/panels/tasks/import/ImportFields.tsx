@@ -1,8 +1,8 @@
 import type { ClaudeSession, ClaudeSessionDetail, Repo } from '@seti/shared'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Field } from '@/components/crud/CrudForm'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { draftPrs, prOptions, type ImportDraft } from '@/panels/tasks/import/drafts'
 
 const SESSION_DIR = '__session__'
@@ -18,32 +18,30 @@ interface FieldsProps {
 function LocationSelect({ row, draft, repos, onChange }: Omit<FieldsProps, 'detail'>) {
   const value = draft?.repoId ?? (row.cwd_exists ? SESSION_DIR : '')
   return (
-    <Select
+    <OptionSelect
+      label="Continue in"
+      placeholder="Pick a repo"
+      className="w-full overflow-hidden"
       value={value}
-      onValueChange={(next) => {
+      choices={[
+        ...(row.cwd_exists
+          ? [
+              {
+                value: SESSION_DIR,
+                label: row.repo_slug === null ? 'Session folder' : `${row.repo_slug} (session folder)`,
+              },
+            ]
+          : []),
+        ...repos
+          .filter((repo) => !row.cwd_exists || repo.id !== row.repo_id)
+          .map((repo) => ({ value: repo.id, label: repo.slug })),
+      ]}
+      onChange={(next) => {
         const rest = { ...draft }
         delete rest.repoId
         onChange(next === SESSION_DIR ? rest : { ...rest, repoId: next })
       }}
-    >
-      <SelectTrigger aria-label="Continue in" className="w-full min-w-0 overflow-hidden">
-        <SelectValue placeholder="Pick a repo" />
-      </SelectTrigger>
-      <SelectContent>
-        {row.cwd_exists && (
-          <SelectItem value={SESSION_DIR}>
-            {row.repo_slug === null ? 'Session folder' : `${row.repo_slug} (session folder)`}
-          </SelectItem>
-        )}
-        {repos
-          .filter((repo) => !row.cwd_exists || repo.id !== row.repo_id)
-          .map((repo) => (
-            <SelectItem key={repo.id} value={repo.id}>
-              {repo.slug}
-            </SelectItem>
-          ))}
-      </SelectContent>
-    </Select>
+    />
   )
 }
 
