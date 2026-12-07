@@ -2,6 +2,7 @@ import type { AccountHealthState, AccountIdentity, AccountStatus, PlanUsage, Usa
 import { CircleAlert, CircleCheck, CircleDashed, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { authSource, clockTime, level, percent, resetText, type Level } from '@/components/account/format'
 import { Button } from '@/components/ui/button'
@@ -259,11 +260,7 @@ export function ClaudeCard() {
   useMovedCard(data !== undefined)
   return (
     <SettingsCard id="claude" title="Claude Code" actions={<StateWord status={data} />}>
-      {data ? (
-        <ClaudeDetails status={data} />
-      ) : (
-        <p className="px-3 py-3 text-muted-foreground">{error ?? 'Checking the Claude login...'}</p>
-      )}
+      {data ? <ClaudeDetails status={data} /> : <CardNote>{error ?? 'Checking the Claude login...'}</CardNote>}
     </SettingsCard>
   )
 }

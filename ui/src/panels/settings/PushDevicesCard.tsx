@@ -2,6 +2,7 @@ import type { NotificationStatus, PushDevice } from '@seti/shared'
 import { Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { refreshNotifications } from '@/hooks/useNotifications'
@@ -98,7 +99,7 @@ export function PushDevicesCard({ status }: { status: NotificationStatus }) {
   const own = deviceId()
   return (
     <SettingsCard title="Push devices">
-      {status.devices.length === 0 && <p className="p-3 text-muted-foreground">No device gets push yet.</p>}
+      {status.devices.length === 0 && <CardNote>No device gets push yet.</CardNote>}
       {status.devices.map((device) => (
         <DeviceRow key={device.device_id} device={device} own={device.device_id === own} />
       ))}

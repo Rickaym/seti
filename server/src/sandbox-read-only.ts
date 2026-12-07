@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { within } from './path-within.js'
 import type { Mount } from './sandbox-mounts.js'
 
 /** The folders a maintenance session may write, besides its own home and /tmp. */
@@ -9,8 +10,6 @@ export interface ReadOnlyWork {
   writable: readonly string[]
 }
 
-const inside = (child: string, parent: string) => child === parent || child.startsWith(`${parent}/`)
-
 /**
  * A maintenance session's own mounts: every work folder, cache, workspace and Claude Code folder
  * read-only, then the memory folder and the folders named writable over them. A writable folder
@@ -20,7 +19,7 @@ export function readOnlyWork(mounts: readonly Mount[], work: ReadOnlyWork, hidde
   const memory = work.memory === null ? [] : [work.memory]
   const open = [...memory, ...work.writable.map((dir) => ({ src: dir, dest: dir }))]
   for (const { src } of open) {
-    if (!path.isAbsolute(src) || hidden.some((secret) => inside(src, secret))) {
+    if (!path.isAbsolute(src) || hidden.some((secret) => within(src, secret))) {
       throw new Error(`A maintenance session cannot write ${src}`)
     }
   }

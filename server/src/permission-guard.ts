@@ -1,6 +1,7 @@
 import os from 'node:os'
 import path from 'node:path'
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk'
+import { beneath } from './path-within.js'
 import { protectedWrite } from './protected-writes.js'
 import { ownBySandbox, type SandboxDirs } from './sandbox-own-dirs.js'
 import { named, simpleCommands } from './shell-commands.js'
@@ -30,8 +31,6 @@ const LOOKUPS = new Set(['pgrep', 'pidof'])
 const isRecursive = (flag: string) =>
   flag === '--recursive' || (/^-[A-Za-z]+$/.test(flag) && (flag.includes('r') || flag.includes('R')))
 
-const inside = (target: string, root: string) => target.startsWith(`${root}/`)
-
 const tmpRoots = () => [...new Set(['/tmp', os.tmpdir()])]
 
 /** Why touching `target` from `cwd` is refused, or null when it lies in the agent's directories. */
@@ -50,7 +49,7 @@ function pathProblem(target: string, cwd: string | null, scope: GuardScope): str
   const resolved = path.resolve(cwd ?? '/', expanded)
   const dirs = scope.sandboxed ? (scope.sandboxDirs ?? null) : null
   const own = dirs !== null && ownBySandbox(resolved, GLOB.test(target), dirs)
-  const allowed = own || [...scope.roots, ...tmpRoots()].some((root) => inside(resolved, root))
+  const allowed = own || [...scope.roots, ...tmpRoots()].some((root) => beneath(resolved, root))
   return allowed ? null : `${target} is outside the agent's directories`
 }
 

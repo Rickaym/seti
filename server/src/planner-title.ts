@@ -3,7 +3,7 @@ import { PLANNED_TITLE_MAX } from '@seti/shared'
 const QUOTE_MARKS = new Set(['"', "'", '`'])
 
 /** Drops quotes and spaces around a title, and a final period. */
-function unquote(text: string): string {
+function trimTitle(text: string): string {
   let start = 0
   let end = text.length
   while (start < end && (QUOTE_MARKS.has(text.charAt(start)) || text.charAt(start) === ' ')) {
@@ -34,7 +34,7 @@ export function fallbackTitle(message: string): string {
       .split('\n')
       .map((part) => part.replace(/^[/!#>*\-\s]+/, '').trim())
       .find((part) => part !== '') ?? ''
-  const title = clip(unquote(line.replace(/\s+/g, ' ')), PLANNED_TITLE_MAX)
+  const title = clip(trimTitle(line.replace(/\s+/g, ' ')), PLANNED_TITLE_MAX)
   return title === '' ? 'New agent' : upperFirst(title)
 }
 
@@ -67,7 +67,7 @@ export function titleProblem(title: string, message: string): string | null {
 
 /** The model's title cleaned, or the message's opening words with the reason it was not used. */
 export function titleFor(raw: string, message: string): { title: string; problem: string | null } {
-  const title = clip(unquote(raw.replace(/\s+/g, ' ')), PLANNED_TITLE_MAX)
+  const title = clip(trimTitle(raw.replace(/\s+/g, ' ')), PLANNED_TITLE_MAX)
   const problem = titleProblem(title, message)
   return problem === null ? { title: upperFirst(title), problem } : { title: fallbackTitle(message), problem }
 }

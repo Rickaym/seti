@@ -2,6 +2,7 @@ import type { CredentialProfile, SshHost, SshStatus } from '@seti/shared'
 import { TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { SettingsLink } from '@/components/SettingsLink'
 import { Switch } from '@/components/ui/switch'
 import { navigate } from '@/lib/route'
@@ -78,11 +79,11 @@ export function ProfileSshHosts({ profile, onChanged }: { profile: CredentialPro
       <p className="border-b border-border p-3 text-muted-foreground">
         Hosts switched on here reach every agent using {profile.name}, unless an agent turns one off itself.
       </p>
-      {status === null && <p className="p-3 text-muted-foreground">Loading...</p>}
+      {status === null && <CardNote>Loading...</CardNote>}
       {status?.hosts.length === 0 && (
-        <p className="p-3 text-muted-foreground">
+        <CardNote>
           No SSH hosts yet; add them in <SettingsLink page="ssh">Settings, SSH</SettingsLink>.
-        </p>
+        </CardNote>
       )}
       {status !== null && status.hosts.length > 0 && (
         <ul aria-label="SSH hosts">

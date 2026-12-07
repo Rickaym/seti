@@ -7,6 +7,7 @@ import { capabilityCache } from './capabilities.js'
 import { SCRATCH_ROOT } from './config.js'
 import { tasks } from './db.js'
 import { HttpError } from './http.js'
+import { within } from './path-within.js'
 import { taskLocation } from './store/task-location.js'
 
 const SLUG_CHARS = 40
@@ -28,11 +29,9 @@ export function createScratchDir(taskId: string, title: string): string {
   return dir
 }
 
-const inside = (dir: string, root: string) => dir === root || dir.startsWith(root + path.sep)
-
 /** The folder Seti made for the agent under the scratch root, wherever inside it the agent works. */
 function ownFolder(task: Pick<Task, 'cwd' | 'dirs'>): string | null {
-  const made = [task.cwd, ...task.dirs].find((dir) => inside(dir, SCRATCH_ROOT) && dir !== SCRATCH_ROOT)
+  const made = [task.cwd, ...task.dirs].find((dir) => within(dir, SCRATCH_ROOT) && dir !== SCRATCH_ROOT)
   if (made === undefined) {
     return null
   }
@@ -52,7 +51,7 @@ function ownDirectory(task: Task, raw: string): string {
   }
   const held = roots.some((root) => {
     const realRoot = realDir(root)
-    return realRoot !== null && inside(real, realRoot)
+    return realRoot !== null && within(real, realRoot)
   })
   if (!held) {
     throw new HttpError(403, `Your working directory stays inside your own folders: ${roots.join(', ')}`)
@@ -75,7 +74,7 @@ export async function setTaskCwd(task: Task, raw: string): Promise<string> {
   await taskLocation.moveCwd(task.id, {
     from: { repo_id: task.repo_id, cwd: task.cwd },
     to: { repo_id: repo?.id ?? null, cwd },
-    keep: ![cwd, ...others].some((root) => inside(task.cwd, root)),
+    keep: ![cwd, ...others].some((root) => within(task.cwd, root)),
   })
   capabilityCache.prewarm(cwd)
   await audit.record({
