@@ -93,7 +93,7 @@ export function mergeComponents(a: PluginComponents | null, b: PluginComponents 
   return byKind((kind) => [...new Set([...a[kind], ...b[kind]])])
 }
 
-const inside = (root: string, target: string) => {
+const strictlyInside = (root: string, target: string) => {
   const relative = path.relative(root, target)
   return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
 }
@@ -107,5 +107,5 @@ export function localPluginFolder(manifest: MarketplaceManifest, entry: Manifest
     return null
   }
   const candidates = [path.resolve(manifest.root, source), path.resolve(manifest.root, manifest.pluginRoot, source)]
-  return candidates.find((dir) => inside(manifest.root, dir) && isFolder(dir)) ?? null
+  return candidates.find((dir) => strictlyInside(manifest.root, dir) && isFolder(dir)) ?? null
 }

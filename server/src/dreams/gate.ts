@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { ToolCall, ToolKind } from '@seti/shared'
+import { within } from '../path-within.js'
 import { readOnly } from '../policy/read-only.js'
 import { credentialFindings } from '../scrub.js'
 import { asText, MEMORY_CAP } from './memory-files.js'
@@ -26,8 +27,6 @@ export interface DreamPlaces {
 /** A refusal the model can act on, or null to let the call run. */
 export type GateAnswer = string | null
 
-const inside = (child: string, parent: string) => child === parent || child.startsWith(`${parent}/`)
-
 /** Git subcommands that only read, which the workspace review uses; any flag but an output one. */
 const GIT_READS = /^(status|log|diff|show|rev-parse|branch|for-each-ref|worktree list|stash list|remote)\b/
 const PLAIN_WORD = /^[\w./@:=+,%-]+$/
@@ -41,7 +40,7 @@ function gitRead(command: string, places: DreamPlaces): boolean {
   let rest = words.slice(1)
   if (rest[0] === '-C') {
     const dir = path.resolve(places.cwd, rest[1] ?? '')
-    if (!places.readable.some((root) => inside(dir, root))) {
+    if (!places.readable.some((root) => within(dir, root))) {
       return false
     }
     rest = rest.slice(2)
@@ -109,8 +108,8 @@ interface Change {
 
 /** Why one file change is refused, or null; the memory folder is checked on the host. */
 async function changeAnswer({ file, change }: Change, places: DreamPlaces, hostMemory: string): Promise<GateAnswer> {
-  const inMemory = inside(file, places.memory)
-  if (!inMemory && !inside(file, places.night)) {
+  const inMemory = within(file, places.memory)
+  if (!inMemory && !within(file, places.night)) {
     return `A dream writes only its memory folder, ${places.memory}. Everything else is read-only; put what matters in the report.`
   }
   if (

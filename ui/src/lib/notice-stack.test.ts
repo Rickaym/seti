@@ -30,9 +30,9 @@ describe('a phone', () => {
     toast.error('Push failed')
     toast('A new version of Seti is ready', { duration: Number.POSITIVE_INFINITY })
     toast.success('Pinned', { phoneQuiet: true })
-    const split = phoneSplit([asks('Humbaba', 'Ship now?'), ...toasts()])
+    const split = phoneSplit([asks('Atlas', 'Ship now?'), ...toasts()])
     expect(split.waiting.map((item) => item.key)).toEqual([
-      'question:Humbaba',
+      'question:Atlas',
       expect.stringContaining('Push failed'),
       expect.stringContaining('A new version'),
     ])
@@ -40,9 +40,9 @@ describe('a phone', () => {
   })
 
   it('names who asks and what in one line', () => {
-    toast.error('Rate limit reached', { source: 'Enkidu' })
+    toast.error('Rate limit reached', { source: 'Orion' })
     const [failure] = toasts()
-    expect(entryLine(asks('Humbaba', 'Ship now?'))).toBe('Humbaba asks: Ship now?')
-    expect(failure === undefined ? '' : entryLine(failure)).toBe('Enkidu: Rate limit reached')
+    expect(entryLine(asks('Atlas', 'Ship now?'))).toBe('Atlas asks: Ship now?')
+    expect(failure === undefined ? '' : entryLine(failure)).toBe('Orion: Rate limit reached')
   })
 })

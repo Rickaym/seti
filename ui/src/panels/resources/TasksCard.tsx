@@ -1,5 +1,6 @@
 import type { AnomalyRule, HistoryPoint, Resources, TaskProcess } from '@seti/shared'
 import { OctagonAlert, ShieldOff, TriangleAlert } from 'lucide-react'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Sparkline } from '@/components/Sparkline'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -207,7 +208,7 @@ export function TasksCard({ resources }: { resources: Resources }) {
   return (
     <SettingsCard title="Agents">
       <Totals totals={resources.totals} history={resources.history} />
-      {rows.length === 0 && <p className="px-3 py-4 text-muted-foreground">No runtime process is open.</p>}
+      {rows.length === 0 && <CardNote>No runtime process is open.</CardNote>}
       {rows.length > 0 && (narrow ? <TaskList rows={rows} /> : <TaskTable rows={rows} />)}
     </SettingsCard>
   )

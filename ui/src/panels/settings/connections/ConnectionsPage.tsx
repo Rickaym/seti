@@ -2,6 +2,7 @@ import type { Connection } from '@seti/shared'
 import { ArrowLeft, ChevronRight, CircleDashed, Plus, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { PageHeader } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -115,7 +116,7 @@ function ConnectionList() {
             {error === '' ? 'Loading...' : error}
           </p>
         )}
-        {list?.length === 0 && <p className="p-3 text-muted-foreground">No connections yet.</p>}
+        {list?.length === 0 && <CardNote>No connections yet.</CardNote>}
         {list !== null && list.length > 0 && (
           <ul aria-label="Connections">
             {list.map((connection) => (

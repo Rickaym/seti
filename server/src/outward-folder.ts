@@ -3,7 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
 import { sandboxed } from './aws-access.js'
-import { sandboxDirOf, usedDirs, within } from './owned-dirs.js'
+import { sandboxDirOf, usedDirs } from './owned-dirs.js'
+import { within } from './path-within.js'
 
 /** Where an agent's git finds a folder it names, and the global config it reads, on the host. */
 export interface AgentGitView {

@@ -420,10 +420,14 @@ The EA reads its key files first, then its environment, then `SETI_EA_ENV`
 | `EA_LLM_API`                                          | `chat`                    | `chat` for Chat Completions, `responses` for Responses     |
 | `EA_LLM_BASE_URL`                                     | unset (OpenAI)            | Another OpenAI-compatible endpoint for every model request |
 | `EA_LLM_API_KEY`                                      | unset                     | That endpoint's key; credential `ea-llm-api-key`           |
-| `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`             | a set voice, flash v2.5   | The voice; another model must speak the EA's language      |
+| `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`             | library voice, flash v2.5 | The voice; another model must speak the EA's language      |
 | `EA_HISTORY_MAX_TOKENS`                               | `8000`                    | Conversation kept per call, at least 200                   |
 | `EA_INBOX_POLL_SECS`                                  | `5`                       | How often the EA checks its inbox                          |
 | `SETI_EA_MODEL_DIR`                                   | `~/.cache/seti-ea/models` | Wake word model; `XDG_CACHE_HOME` moves the default        |
+
+The default voice comes from the ElevenLabs Voice Library. ElevenLabs serves library voices through
+the API on paid plans only, so on a free plan set `ELEVENLABS_VOICE_ID` to a voice in your own My
+Voices. Its id is on the voice's page.
 
 ### Scripts
 
