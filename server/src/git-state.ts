@@ -1,10 +1,10 @@
 import fs from 'node:fs'
 import type { GitBadge } from '@seti/shared'
-import { reposWithin } from './folder-scans.js'
 import { gitDirs, isRepoRoot } from './git-dirs.js'
 import { agentGitWithin } from './git.js'
 import { githubMergedPr, githubSlug, type MergedPrCheck } from './merged-prs.js'
 import { within } from './owned-dirs.js'
+import { storageWorker } from './storage-worker.js'
 
 const BADGE_TIMEOUT_MS = 3000
 const BADGE_TTL_MS = 30_000
@@ -136,15 +136,24 @@ export async function unsavedWork(repo: string, merged: MergedPrCheck = githubMe
   }
 }
 
+/** How long the repository search in one folder may run in the storage worker. */
+const REPOS_TIMEOUT_MS = 5 * 60_000
+
+/** The repositories a few levels down in a folder, searched in the storage worker. */
+export async function reposIn(dir: string, name = `repos ${dir}`): Promise<string[] | null> {
+  return storageWorker.run(name, { kind: 'repos', dir }, { timeoutMs: REPOS_TIMEOUT_MS })
+}
+
 /**
  * Why a folder holds work removal would lose, in any repository a few levels down; else null.
- * `repos` is that search when the storage worker made it already.
+ * `repos` is that search when the caller made it already.
  */
 export async function folderUnsavedWork(
   dir: string,
   merged: MergedPrCheck = githubMergedPr,
-  repos: readonly string[] | null = reposWithin(dir),
+  found?: readonly string[] | null,
 ): Promise<string | null> {
+  const repos = found === undefined ? await reposIn(dir) : found
   if (repos === null) {
     return 'it holds too many folders to check for unpushed work'
   }

@@ -1,14 +1,14 @@
-import fs from 'node:fs'
+import fs from 'node:fs/promises'
 import type { DreamCleanup, DreamRun, Task } from '@seti/shared'
 import { audit } from '../audit.js'
 import { tasks } from '../db.js'
-import { folderUnsavedWork } from '../git-state.js'
+import { folderUnsavedWork, reposIn } from '../git-state.js'
 import { busyReason, removeOwnedDir } from '../owned-dirs.js'
 import { forgetSizes, freshSize } from '../size-cache.js'
 import { cleanAgent, cleanRefusal, planClean } from '../storage-clean.js'
 import { dreamCleanups } from '../store/dream-proposals.js'
 import { clonesOf } from '../work-clones.js'
-import { CLONE_IDLE_DAYS, cloneUse, DAY_MS, REBUILDABLE_IDLE_DAYS, rebuildableUse, type Unused } from './idle.js'
+import { CLONE_IDLE_DAYS, DAY_MS, dreamJob, lastUses, REBUILDABLE_IDLE_DAYS, type Unused } from './idle.js'
 import { checkProposal } from './proposal-checks.js'
 import { applyIntoTrash } from './trash.js'
 
@@ -26,7 +26,13 @@ const CLONE_REASON = `Its work is all on a remote, unused ${String(CLONE_IDLE_DA
 /** Removes the agent's rebuildable folders nobody used for `REBUILDABLE_IDLE_DAYS`. */
 async function rebuildable(task: Task, run: Run, at: number): Promise<number> {
   const cutoff = at - REBUILDABLE_IDLE_DAYS * DAY_MS
-  const idle = (await planClean(task)).plan.targets.filter((target) => rebuildableUse(target.dir) < cutoff)
+  const targets = (await planClean(task)).plan.targets
+  const used = await lastUses(
+    targets.map((target) => target.dir),
+    'rebuildable',
+    dreamJob(task.id, 'rebuildable use'),
+  )
+  const idle = targets.filter((_target, i) => (used[i] ?? at) < cutoff)
   if (idle.length === 0) {
     return 0
   }
@@ -50,7 +56,7 @@ async function rebuildable(task: Task, run: Run, at: number): Promise<number> {
 }
 
 async function removeClone(task: Task, run: Run, dir: string, users: readonly Task[]): Promise<number> {
-  const unsaved = await folderUnsavedWork(dir)
+  const unsaved = await folderUnsavedWork(dir, undefined, await reposIn(dir, dreamJob(task.id, `repos ${dir}`)))
   const bytes = unsaved === null ? (await freshSize(dir)).bytes : 0
   const refusal = unsaved ?? (await removeOwnedDir(dir, 'scratch', users))
   const row = { kind: 'clone', target: dir, reason: CLONE_REASON, bytes } as const
@@ -76,7 +82,9 @@ async function clones(task: Task, run: Run, at: number): Promise<number> {
   const cutoff = at - CLONE_IDLE_DAYS * DAY_MS
   const users = await tasks.listAll()
   let freed = 0
-  for (const dir of (await clonesOf(task.id)).filter((clone) => cloneUse(clone) < cutoff)) {
+  const all = await clonesOf(task.id)
+  const used = await lastUses(all, 'clone', dreamJob(task.id, 'clone use'))
+  for (const dir of all.filter((_clone, i) => (used[i] ?? at) < cutoff)) {
     freed += await removeClone(task, run, dir, users)
   }
   return freed
@@ -85,8 +93,8 @@ async function clones(task: Task, run: Run, at: number): Promise<number> {
 async function trashOne(task: Task, cleanup: DreamCleanup, listed: ReadonlyMap<string, Unused>): Promise<number> {
   const others = (await tasks.listAll()).filter((other) => other.archived_at === null)
   const checked = await checkProposal(cleanup.target, task, others, listed)
-  const busy =
-    typeof checked === 'string' || !fs.statSync(checked.path).isDirectory() ? null : await busyReason(checked.path)
+  const isDir = typeof checked !== 'string' && (await fs.stat(checked.path)).isDirectory()
+  const busy = isDir ? await busyReason(checked.path) : null
   const refusal = typeof checked === 'string' ? checked : busy
   if (refusal !== null || typeof checked === 'string') {
     await dreamCleanups.settle(cleanup.id, 'refused', refusal)

@@ -26,14 +26,14 @@ const decision = (permissionDecision: 'allow' | 'deny', reason?: string): HookJS
 const gateHook =
   (host: DreamHost): HookCallback =>
   async (input) =>
-    Promise.resolve(gateAnswer(host, input))
+    gateAnswer(host, input)
 
-function gateAnswer(host: DreamHost, input: HookInput): HookJSONOutput {
+async function gateAnswer(host: DreamHost, input: HookInput): Promise<HookJSONOutput> {
   if (input.hook_event_name !== 'PreToolUse') {
     return {}
   }
   try {
-    const refusal = host.gate(claudeToolCall(input.tool_use_id, input.tool_name, input.tool_input))
+    const refusal = await host.gate(claudeToolCall(input.tool_use_id, input.tool_name, input.tool_input))
     return refusal === null ? decision('allow') : decision('deny', refusal)
   } catch (e) {
     process.stderr.write(`dream gate: ${String(e)}\n`)

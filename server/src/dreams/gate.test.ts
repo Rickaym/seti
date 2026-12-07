@@ -28,50 +28,58 @@ afterAll(() => {
   fs.rmSync(root, { recursive: true, force: true })
 })
 
-const gate = (name: string, input: Record<string, unknown>) =>
+const gate = async (name: string, input: Record<string, unknown>) =>
   dreamGate(claudeToolCall('call', name, input), places, memory)
 
 const TOKEN = `ghp_${'Z9y8'.repeat(9)}`
 
 describe('dreamGate', () => {
-  it('allows reading and searching anywhere the sandbox shows', () => {
-    expect(gate('Read', { file_path: '/etc/hostname' })).toBeNull()
-    expect(gate('Grep', { pattern: 'x', path: cwd })).toBeNull()
-    expect(gate('Glob', { pattern: '**/*.md' })).toBeNull()
+  it('allows reading and searching anywhere the sandbox shows', async () => {
+    expect(await gate('Read', { file_path: '/etc/hostname' })).toBeNull()
+    expect(await gate('Grep', { pattern: 'x', path: cwd })).toBeNull()
+    expect(await gate('Glob', { pattern: '**/*.md' })).toBeNull()
   })
 
-  it('allows writes to the memory and night folders only', () => {
-    expect(gate('Write', { file_path: path.join(memory, 'topics', 'git.md'), content: '- rebase first\n' })).toBeNull()
-    expect(gate('Edit', { file_path: path.join(memory, 'MEMORY.md'), old_string: 'one', new_string: 'two' })).toBeNull()
-    expect(gate('Write', { file_path: path.join(night, 'notes.md'), content: 'x' })).toBeNull()
-    expect(gate('Write', { file_path: path.join(cwd, 'README.md'), content: 'x' })).toMatch(/only its memory folder/)
-    expect(gate('Write', { file_path: path.join(memory, '..', 'x.jsonl'), content: 'x' })).toMatch(/only its memory/)
-    expect(gate('Write', { file_path: path.join(memory, '.consolidate-lock'), content: '1' })).toMatch(/hidden/)
-    expect(gate('Write', { file_path: path.join(memory, 'blob.bin'), content: 'x' })).toMatch(/not text/)
+  it('allows writes to the memory and night folders only', async () => {
+    expect(
+      await gate('Write', { file_path: path.join(memory, 'topics', 'git.md'), content: '- rebase first\n' }),
+    ).toBeNull()
+    expect(
+      await gate('Edit', { file_path: path.join(memory, 'MEMORY.md'), old_string: 'one', new_string: 'two' }),
+    ).toBeNull()
+    expect(await gate('Write', { file_path: path.join(night, 'notes.md'), content: 'x' })).toBeNull()
+    expect(await gate('Write', { file_path: path.join(cwd, 'README.md'), content: 'x' })).toMatch(
+      /only its memory folder/,
+    )
+    expect(await gate('Write', { file_path: path.join(memory, '..', 'x.jsonl'), content: 'x' })).toMatch(
+      /only its memory/,
+    )
+    expect(await gate('Write', { file_path: path.join(memory, '.consolidate-lock'), content: '1' })).toMatch(/hidden/)
+    expect(await gate('Write', { file_path: path.join(memory, 'blob.bin'), content: 'x' })).toMatch(/not text/)
   })
 
-  it('refuses a write that carries a credential, in Write, Edit and MultiEdit', () => {
+  it('refuses a write that carries a credential, in Write, Edit and MultiEdit', async () => {
     const file = path.join(memory, 'MEMORY.md')
-    expect(gate('Write', { file_path: file, content: `- token ${TOKEN}` })).toMatch(/credential/)
-    expect(gate('Edit', { file_path: file, old_string: 'one', new_string: TOKEN })).toMatch(/credential/)
+    expect(await gate('Write', { file_path: file, content: `- token ${TOKEN}` })).toMatch(/credential/)
+    expect(await gate('Edit', { file_path: file, old_string: 'one', new_string: TOKEN })).toMatch(/credential/)
     const edits = [
       { old_string: 'one', new_string: 'two' },
       { old_string: 'two', new_string: TOKEN },
     ]
-    expect(gate('MultiEdit', { file_path: file, edits })).toMatch(/credential/)
+    expect(await gate('MultiEdit', { file_path: file, edits })).toMatch(/credential/)
   })
 
-  it('refuses a write that takes the memory folder past its limit', () => {
+  it('refuses a write that takes the memory folder past its limit', async () => {
     const big = 'x'.repeat(600 * 1024)
-    expect(gate('Write', { file_path: path.join(memory, 'big.md'), content: big })).toMatch(/limit/)
+    expect(await gate('Write', { file_path: path.join(memory, 'big.md'), content: big })).toMatch(/limit/)
   })
 
-  it('runs only shell lines that read', () => {
-    expect(gate('Bash', { command: `ls -la ${cwd}` })).toBeNull()
-    expect(gate('Bash', { command: 'git status' })).toBeNull()
-    expect(gate('Bash', { command: `git -C ${cwd} log --oneline -5` })).toBeNull()
-    expect(gate('Bash', { command: 'git worktree list --porcelain' })).toBeNull()
-    expect(gate('Bash', { command: 'git branch --list -vv' })).toBeNull()
+  it('runs only shell lines that read', async () => {
+    expect(await gate('Bash', { command: `ls -la ${cwd}` })).toBeNull()
+    expect(await gate('Bash', { command: 'git status' })).toBeNull()
+    expect(await gate('Bash', { command: `git -C ${cwd} log --oneline -5` })).toBeNull()
+    expect(await gate('Bash', { command: 'git worktree list --porcelain' })).toBeNull()
+    expect(await gate('Bash', { command: 'git branch --list -vv' })).toBeNull()
     for (const command of [
       `rm -rf ${cwd}`,
       'git clean -fdx',
@@ -83,33 +91,36 @@ describe('dreamGate', () => {
       'find . -delete',
       'python3 -c "print(1)"',
     ]) {
-      expect(gate('Bash', { command }), command).toMatch(/only commands that read/)
+      expect(await gate('Bash', { command }), command).toMatch(/only commands that read/)
     }
   })
 
-  it('refuses every other tool by name, its own report aside', () => {
-    expect(gate('mcp__dream__dream_report', { summary: 'x' })).toBeNull()
-    expect(gate('mcp__seti__post_team_chat', {})).toMatch(/no tool servers/)
+  it('refuses every other tool by name, its own report aside', async () => {
+    expect(await gate('mcp__dream__dream_report', { summary: 'x' })).toBeNull()
+    expect(await gate('mcp__seti__post_team_chat', {})).toMatch(/no tool servers/)
     for (const name of ['WebFetch', 'WebSearch', 'Agent', 'Task', 'AskUserQuestion', 'TodoWrite', 'NotebookEdit']) {
-      expect(gate(name, { url: 'https://example.com', notebook_path: path.join(cwd, 'a.ipynb') }), name).not.toBeNull()
+      expect(
+        await gate(name, { url: 'https://example.com', notebook_path: path.join(cwd, 'a.ipynb') }),
+        name,
+      ).not.toBeNull()
     }
-    expect(gate('ToolSearch', { query: 'slack' })).toMatch(/no tools to search/)
+    expect(await gate('ToolSearch', { query: 'slack' })).toMatch(/no tools to search/)
   })
 })
 
 describe('denialKind', () => {
-  it('names the kind of each refusal without its call', () => {
+  it('names the kind of each refusal without its call', async () => {
     const big = 'x'.repeat(600 * 1024)
     const refusals: [string | null, string][] = [
-      [gate('Bash', { command: `wc -l ${memory}/*.md` }), 'shell'],
-      [gate('Bash', { command: `git -C ${cwd} status 2>/dev/null` }), 'shell'],
-      [gate('Write', { file_path: path.join(cwd, 'README.md'), content: 'x' }), 'write_outside'],
-      [gate('Write', { file_path: path.join(memory, '.consolidate-lock'), content: '1' }), 'hidden'],
-      [gate('Write', { file_path: path.join(memory, 'MEMORY.md'), content: TOKEN }), 'credential'],
-      [gate('Write', { file_path: path.join(memory, 'blob.bin'), content: 'x' }), 'not_text'],
-      [gate('Write', { file_path: path.join(memory, 'big.md'), content: big }), 'memory_limit'],
-      [gate('Agent', { prompt: 'x' }), 'tool'],
-      [gate('mcp__seti__post_team_chat', {}), 'tool'],
+      [await gate('Bash', { command: `wc -l ${memory}/*.md` }), 'shell'],
+      [await gate('Bash', { command: `git -C ${cwd} status 2>/dev/null` }), 'shell'],
+      [await gate('Write', { file_path: path.join(cwd, 'README.md'), content: 'x' }), 'write_outside'],
+      [await gate('Write', { file_path: path.join(memory, '.consolidate-lock'), content: '1' }), 'hidden'],
+      [await gate('Write', { file_path: path.join(memory, 'MEMORY.md'), content: TOKEN }), 'credential'],
+      [await gate('Write', { file_path: path.join(memory, 'blob.bin'), content: 'x' }), 'not_text'],
+      [await gate('Write', { file_path: path.join(memory, 'big.md'), content: big }), 'memory_limit'],
+      [await gate('Agent', { prompt: 'x' }), 'tool'],
+      [await gate('mcp__seti__post_team_chat', {}), 'tool'],
     ]
     for (const [refusal, kind] of refusals) {
       expect(denialKind(refusal ?? ''), kind).toBe(kind)

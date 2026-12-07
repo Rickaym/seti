@@ -16,6 +16,7 @@ import { commentStyle } from './eslint/comment-style.js'
 import { modFences } from './eslint/mod-fence.js'
 import { noRawColour } from './eslint/no-raw-colour.js'
 import { sdkFence } from './eslint/sdk-fence.js'
+import { syncFsFence } from './eslint/sync-fs-fence.js'
 
 const RESTRICTED_SYNTAX = [
   { selector: 'TSEnumDeclaration', message: 'Use a union of string literals instead of an enum.' },
@@ -169,6 +170,7 @@ export default defineConfig(
     },
   },
   sdkFence(),
+  ...syncFsFence(),
   {
     files: ['mods/*/ui.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },

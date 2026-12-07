@@ -1,12 +1,13 @@
-import fs from 'node:fs'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
 import { rebuildableKind } from '../folder-scans.js'
-import { folderUnsavedWork } from '../git-state.js'
+import { folderUnsavedWork, reposIn } from '../git-state.js'
 import { agentGitWithin } from '../git.js'
+import type { Look } from '../idle-walk.js'
 import { scratchDirOf, usedDirs, within } from '../owned-dirs.js'
 import { SETI_FILES, workspaceDir } from '../workspace/dir.js'
-import { look, type Unused, type UnusedRoot } from './idle.js'
+import { dreamJob, lookAt, type Unused, type UnusedRoot } from './idle.js'
 
 /** `trash_item_max`: the largest thing one clean-up may move into the trash. */
 const TRASH_ITEM_MAX = 5 * 1024 ** 3
@@ -35,11 +36,11 @@ export function tidyRoots(agent: Agent): UnusedRoot[] {
 }
 
 /** Why a path is not a plain, real path inside a folder Seti made for the agent; null when it is. */
-function placeRefusal(target: string, agent: Agent, others: readonly Agent[]): string | null {
+async function placeRefusal(target: string, agent: Agent, others: readonly Agent[]): Promise<string | null> {
   if (!path.isAbsolute(target) || path.normalize(target) !== target || target.endsWith(path.sep)) {
     return `${target} is not a plain absolute path`
   }
-  const real = fs.existsSync(target) ? fs.realpathSync(target) : null
+  const real = await fs.realpath(target).catch(() => null)
   if (real === null) {
     return `${target} does not exist`
   }
@@ -61,11 +62,14 @@ function placeRefusal(target: string, agent: Agent, others: readonly Agent[]): s
 }
 
 /** Why trashing a path would lose work git knows of; null for plain or rebuildable files. */
-async function gitRefusal(target: string): Promise<string | null> {
-  const dir = fs.statSync(target).isDirectory() ? target : path.dirname(target)
+async function gitRefusal(target: string, agent: Agent): Promise<string | null> {
+  const dir = (await fs.stat(target)).isDirectory() ? target : path.dirname(target)
   const top = await gitOrNull(dir, 'rev-parse', '--show-toplevel')
-  if (top === null || top === target) {
-    return top === target ? `${target} is a whole checkout` : folderUnsavedWork(target)
+  if (top === target) {
+    return `${target} is a whole checkout`
+  }
+  if (top === null) {
+    return folderUnsavedWork(target, undefined, await reposIn(target, dreamJob(agent.id, `repos ${target}`)))
   }
   if ((await gitIn(top, 'ls-files', '--', target)) !== '') {
     return `${target} holds files git tracks`
@@ -78,11 +82,7 @@ async function gitRefusal(target: string): Promise<string | null> {
 }
 
 /** Why a listed path no longer counts as unused: anything in it changed since Seti listed it. */
-function changedRefusal(target: string, listed: Unused | undefined): string | null {
-  if (listed === undefined) {
-    return `${target} is not on Seti's list of long-unused files`
-  }
-  const now = look(target)
+function changedRefusal(target: string, listed: Unused, now: Look): string | null {
   if (now.capped) {
     return `${target} holds too much to tell that nothing in it changed`
   }
@@ -100,14 +100,20 @@ export async function checkProposal(
   others: readonly Agent[],
   listed: ReadonlyMap<string, Unused>,
 ): Promise<Checked | string> {
-  const refusal = placeRefusal(target, agent, others) ?? changedRefusal(target, listed.get(target))
+  const place = await placeRefusal(target, agent, others)
+  if (place !== null) {
+    return place
+  }
+  const known = listed.get(target)
+  if (known === undefined) {
+    return `${target} is not on Seti's list of long-unused files`
+  }
+  const now = await lookAt(target, dreamJob(agent.id, `look ${target}`))
+  const refusal = changedRefusal(target, known, now) ?? (await gitRefusal(target, agent))
   if (refusal !== null) {
     return refusal
   }
-  const git = await gitRefusal(target)
-  if (git !== null) {
-    return git
-  }
-  const { bytes } = look(target)
-  return bytes > TRASH_ITEM_MAX ? `${target} is over 5 GB, too large for the trash` : { path: target, bytes }
+  return now.bytes > TRASH_ITEM_MAX
+    ? `${target} is over 5 GB, too large for the trash`
+    : { path: target, bytes: now.bytes }
 }

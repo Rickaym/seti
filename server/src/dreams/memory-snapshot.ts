@@ -22,24 +22,39 @@ const byPath = (a: string, b: string) => a.localeCompare(b, 'en')
 /** Claude Code's own consolidation lock, which holds a process id, not memory. */
 const CLAUDE_LOCK = '.consolidate-lock'
 
-/** Every regular file under dir, by its path inside it; links are neither listed nor followed. */
-async function regularFiles(dir: string, prefix = ''): Promise<string[]> {
-  const entries = await fs.readdir(path.join(dir, prefix), { withFileTypes: true }).catch((e: unknown) => {
-    if (e instanceof Error && 'code' in e && e.code === 'ENOENT' && prefix === '') {
-      return []
+/** Entries a snapshot reads per file it allows; a folder past them is refused unread. */
+const ENTRIES_PER_FILE = 4
+
+/**
+ * Every regular file under dir, by its path inside it; links are neither listed nor followed.
+ * Null once it read more than `room` entries, folders included.
+ */
+async function regularFiles(dir: string, room: number): Promise<string[] | null> {
+  const files: string[] = []
+  const queue = ['']
+  let seen = 0
+  for (let prefix = queue.pop(); prefix !== undefined; prefix = queue.pop()) {
+    const top = prefix === ''
+    const entries = await fs.readdir(path.join(dir, prefix), { withFileTypes: true }).catch((e: unknown) => {
+      if (e instanceof Error && 'code' in e && e.code === 'ENOENT' && top) {
+        return []
+      }
+      throw e
+    })
+    seen += entries.length
+    if (seen > room) {
+      return null
     }
-    throw e
-  })
-  const nested = await Promise.all(
-    entries.map(async (entry) => {
+    for (const entry of entries) {
       const file = path.posix.join(prefix, entry.name)
       if (entry.isDirectory()) {
-        return regularFiles(dir, file)
+        queue.push(file)
+      } else if (entry.isFile() && file !== CLAUDE_LOCK) {
+        files.push(file)
       }
-      return entry.isFile() && file !== CLAUDE_LOCK ? [file] : []
-    }),
-  )
-  return nested.flat()
+    }
+  }
+  return files
 }
 
 /**
@@ -50,7 +65,12 @@ export async function snapshotMemory(dir: string, limit: Limit = MEMORY_CAP): Pr
   if ((await fs.lstat(dir).catch(() => null))?.isSymbolicLink() === true) {
     return { ok: false, reason: 'The memory folder is a link.' }
   }
-  const names = (await regularFiles(dir)).sort(byPath)
+  const room = limit.files * ENTRIES_PER_FILE
+  const found = await regularFiles(dir, room)
+  if (found === null) {
+    return { ok: false, reason: `The memory folder holds more than ${String(room)} files and folders.` }
+  }
+  const names = found.toSorted(byPath)
   if (names.length > limit.files) {
     return { ok: false, reason: `The memory folder holds more than ${String(limit.files)} files.` }
   }

@@ -107,8 +107,10 @@ describe.skipIf(!bwrap)('a dream of an agent in a worktree', () => {
     expect(opened.spec.prompt).toMatch(/then the MEMORY\.md of each read-only memory\s+folder/)
     const file = path.join(checkoutMemory, 'MEMORY.md')
     const { gate } = opened.host
-    expect(gate(claudeToolCall('r', 'Read', { file_path: file }))).toBeNull()
-    expect(gate(claudeToolCall('c', 'Bash', { command: `cat ${file}` }))).toBeNull()
-    expect(gate(claudeToolCall('w', 'Write', { file_path: file, content: '- x\n' }))).toMatch(/only its memory folder/)
+    expect(await gate(claudeToolCall('r', 'Read', { file_path: file }))).toBeNull()
+    expect(await gate(claudeToolCall('c', 'Bash', { command: `cat ${file}` }))).toBeNull()
+    expect(await gate(claudeToolCall('w', 'Write', { file_path: file, content: '- x\n' }))).toMatch(
+      /only its memory folder/,
+    )
   })
 })

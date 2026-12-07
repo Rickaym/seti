@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { DreamRun } from '@seti/shared'
 import { maintenanceDirOf } from '../task-proxy.js'
@@ -13,19 +13,19 @@ const AFTER_LIMIT = { bytes: 4 * 1024 * 1024, files: 400 }
 const keptFile = (taskId: string, runId: number) => path.join(maintenanceDirOf(taskId), `before-${String(runId)}.json`)
 
 /** Keeps the snapshot a dream started from on disk, so a dream a restart cut is still recorded. */
-export function keepBefore(taskId: string, runId: number, before: MemorySnapshot): void {
-  fs.mkdirSync(maintenanceDirOf(taskId), { recursive: true, mode: 0o700 })
-  fs.writeFileSync(keptFile(taskId, runId), JSON.stringify([...before]), { mode: 0o600 })
+export async function keepBefore(taskId: string, runId: number, before: MemorySnapshot): Promise<void> {
+  await fs.mkdir(maintenanceDirOf(taskId), { recursive: true, mode: 0o700 })
+  await fs.writeFile(keptFile(taskId, runId), JSON.stringify([...before]), { mode: 0o600 })
 }
 
-export function forgetBefore(taskId: string, runId: number): void {
-  fs.rmSync(keptFile(taskId, runId), { force: true })
+export async function forgetBefore(taskId: string, runId: number): Promise<void> {
+  await fs.rm(keptFile(taskId, runId), { force: true })
 }
 
 /** The snapshot a cut dream started from, or null when none was kept. */
-export function keptBefore(taskId: string, runId: number): MemorySnapshot | null {
+export async function keptBefore(taskId: string, runId: number): Promise<MemorySnapshot | null> {
   try {
-    const entries = JSON.parse(fs.readFileSync(keptFile(taskId, runId), 'utf8')) as [
+    const entries = JSON.parse(await fs.readFile(keptFile(taskId, runId), 'utf8')) as [
       string,
       { text: string; sha256: string },
     ][]
@@ -42,13 +42,13 @@ const INDEX = 'MEMORY.md'
  * Removes the topic files a dream left empty, since its tools cannot delete; each removal is then
  * recorded like any change, with the text it had, so the user can put it back.
  */
-function removeEmptied(memory: string, before: MemorySnapshot): void {
+async function removeEmptied(memory: string, before: MemorySnapshot): Promise<void> {
   for (const [name, was] of before) {
     const file = path.join(memory, name)
-    const stat = fs.lstatSync(file, { throwIfNoEntry: false })
+    const stat = await fs.lstat(file).catch(() => undefined)
     if (name !== INDEX && was.text.trim() !== '' && stat?.isFile() === true && stat.size < 64) {
-      if (fs.readFileSync(file, 'utf8').trim() === '') {
-        fs.rmSync(file)
+      if ((await fs.readFile(file, 'utf8')).trim() === '') {
+        await fs.rm(file)
       }
     }
   }
@@ -65,7 +65,7 @@ export async function recordAfter(
   memory: string,
   before: MemorySnapshot,
 ): Promise<{ changes: number; found: string[] }> {
-  removeEmptied(memory, before)
+  await removeEmptied(memory, before)
   const after = await snapshotMemory(memory, AFTER_LIMIT)
   if (!after.ok) {
     return { changes: 0, found: [`Seti: ${after.reason} Its changes were not recorded; check the folder by hand.`] }

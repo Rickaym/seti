@@ -1,5 +1,6 @@
 import type { FolderSize } from '@seti/shared'
 import type { Candidate } from './folder-scans.js'
+import type { Look, UnusedAsk, UnusedList, UseKind } from './idle-walk.js'
 import type { NestedIn } from './owned-dirs.js'
 
 /** What the storage worker can be asked to look into; every job only reads the disk. */
@@ -15,6 +16,9 @@ export type StorageJob =
   | { kind: 'born'; dirs: readonly string[] }
   | { kind: 'repos'; dir: string }
   | { kind: 'candidates'; inside: NestedIn }
+  | { kind: 'unused'; ask: UnusedAsk }
+  | { kind: 'look'; target: string }
+  | { kind: 'used'; dirs: readonly string[]; use: UseKind }
 
 export type StorageJobKind = StorageJob['kind']
 
@@ -39,6 +43,9 @@ export interface StorageJobResults {
   born: (number | null)[]
   repos: string[] | null
   candidates: { candidates: Candidate[]; capped: boolean }
+  unused: UnusedList
+  look: Look
+  used: number[]
 }
 
 export type ToWorker = { type: 'run'; id: number; job: StorageJob } | { type: 'cancel'; id: number }

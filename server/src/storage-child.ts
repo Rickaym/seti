@@ -3,6 +3,7 @@ import path from 'node:path'
 import { walkSize, type Walked } from './dir-size.js'
 import { bornMs, findCandidates, lastChange, reposWithin } from './folder-scans.js'
 import { heapPressed } from './heap-watch.js'
+import { lastUses, lookAt, unusedIn } from './idle-walk.js'
 import type { FromWorker, ScanEntry, StorageJob, ToWorker, WalkedWire } from './storage-worker-protocol.js'
 
 interface Queued {
@@ -85,6 +86,7 @@ async function walk(id: number, job: Extract<StorageJob, { kind: 'size' }>): Pro
 }
 
 async function perform({ id, job }: Queued): Promise<unknown> {
+  const stop = () => cancelled.has(id) || heapPressed()
   switch (job.kind) {
     case 'size':
       return walk(id, job)
@@ -96,6 +98,12 @@ async function perform({ id, job }: Queued): Promise<unknown> {
       return reposWithin(job.dir)
     case 'candidates':
       return findCandidates(job.inside)
+    case 'unused':
+      return unusedIn(job.ask, stop)
+    case 'look':
+      return lookAt(job.target, stop)
+    case 'used':
+      return lastUses(job.dirs, job.use, stop)
   }
 }
 

@@ -81,10 +81,10 @@ function fakeDream(): { dream: DreamSupport; seen: { spec?: DreamSpec; refused?:
       const inside = /Memory folder: (\S+)\./.exec(spec.prompt)?.[1] ?? ''
       const file = path.join(claudeMemory(spec.cwd), 'MEMORY.md')
       const outside = claudeToolCall('w0', 'Write', { file_path: path.join(spec.cwd, 'x.md'), content: 'x' })
-      seen.refused = host.gate(outside)
+      seen.refused = await host.gate(outside)
       const line = '- deploy through the proxy [user 2026-11-23]\n'
       const write = claudeToolCall('w1', 'Write', { file_path: path.join(inside, 'MEMORY.md'), content: line })
-      if (host.gate(write) === null) {
+      if ((await host.gate(write)) === null) {
         fs.writeFileSync(file, line)
       }
       await host.tools[0]?.call({ summary: 'Merged the deploy notes', tidied: ['MEMORY.md: one deploy rule'] })
@@ -159,7 +159,7 @@ describe('the end of a dream', () => {
     if (!before.ok) {
       throw new Error(before.reason)
     }
-    keepBefore(id, run.id, before.files)
+    await keepBefore(id, run.id, before.files)
     fs.writeFileSync(path.join(memory, 'MEMORY.md'), '- deploy through the proxy\n')
     await cutDreamsAtStart()
     await cutDreamsAtStart()
@@ -167,7 +167,7 @@ describe('the end of a dream', () => {
     const events = await dreamEvents(id)
     expect(events.map((event) => event.kind)).toEqual(['dream.memory_changed', 'dream.ended'])
     expect(events[1]?.detail).toMatchObject({ run: run.id, state: 'cut', memory_changes: 1 })
-    expect(keptBefore(id, run.id)).toBeNull()
+    expect(await keptBefore(id, run.id)).toBeNull()
     expect((await dreamPreface(id))?.text).toMatch(/changed 1 of your memory files/)
   })
 

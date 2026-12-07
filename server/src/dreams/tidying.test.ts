@@ -85,7 +85,7 @@ function tidyingTransport(spec: DreamSpec, host: DreamHost): Query {
     const inside = /Memory folder: (\S+)\./.exec(spec.prompt)?.[1] ?? ''
     for (const [name, content] of TIDY) {
       const call = claudeToolCall(`w-${name}`, 'Write', { file_path: path.join(inside, name), content })
-      if (host.gate(call) === null) {
+      if ((await host.gate(call)) === null) {
         fs.writeFileSync(path.join(claudeMemory(spec.cwd), name), content)
       }
     }

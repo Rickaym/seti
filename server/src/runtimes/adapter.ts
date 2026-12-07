@@ -103,7 +103,7 @@ export interface DreamTool {
 
 /** What Seti answers for a dream: a refusal or null for each tool call, and its own tools. */
 export interface DreamHost {
-  gate: (call: ToolCall) => string | null
+  gate: (call: ToolCall) => Promise<string | null>
   tools: readonly DreamTool[]
 }
 

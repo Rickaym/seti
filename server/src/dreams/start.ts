@@ -1,4 +1,4 @@
-import fs from 'node:fs'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { DreamRun, DreamSettings, Task } from '@seti/shared'
 import { audit } from '../audit.js'
@@ -33,8 +33,8 @@ async function waitsOnUser(taskId: string): Promise<boolean> {
   )
 }
 
-function lockIsFresh(memory: string): boolean {
-  const stat = fs.statSync(path.join(memory, CLAUDE_LOCK), { throwIfNoEntry: false })
+async function lockIsFresh(memory: string): Promise<boolean> {
+  const stat = await fs.stat(path.join(memory, CLAUDE_LOCK)).catch(() => undefined)
   return stat !== undefined && Date.now() - stat.mtimeMs < LOCK_FRESH_MS
 }
 
@@ -59,7 +59,7 @@ export async function dreamRefusal(task: Task): Promise<DreamRefusal | null> {
     [async () => (await atWork(task.id)) ?? false, 'The agent is at work.', true],
     [async () => waitsOnUser(task.id), 'The agent waits on the user.', true],
     [
-      dream !== null && lockIsFresh(dream.memory(task.cwd)),
+      async () => dream !== null && lockIsFresh(dream.memory(task.cwd)),
       "Claude Code tidied this agent's memory within the hour.",
       true,
     ],
@@ -170,7 +170,7 @@ export async function startNightly(
 
 /** Records what a cut dream changed in memory, from the snapshot kept at its start, if any. */
 async function changesOfCut(run: DreamRun): Promise<number> {
-  const before = keptBefore(run.task_id, run.id)
+  const before = await keptBefore(run.task_id, run.id)
   const task = await tasks.get(run.task_id)
   const memory = task === undefined ? null : (dreamsOf(task.runtime)?.memory(task.cwd) ?? null)
   if (before === null || memory === null) {
@@ -201,6 +201,6 @@ export async function cutDreamsAtStart(): Promise<void> {
               detail: { run: run.id, state: cut.state, memory_changes: changes },
             },
     )
-    forgetBefore(run.task_id, run.id)
+    await forgetBefore(run.task_id, run.id)
   }
 }
