@@ -999,7 +999,10 @@ interrupted only for that.
   destructive ones, which a rule must name. When no rule decides, the write goes through on an open
   shell call of the agent's own that names it as PERM-15 reads it, or as `gh api graphql`
   mutations, `gh run rerun`, `gh run cancel` and `gh workflow run`, until that call or its turn ends
-  (a merge or destructive change only when the user's own allow rule or answer let that call run);
+  (a merge or destructive change only when the user's own allow rule or answer let that call run;
+  a merge's grant covers only the pull request the command names, by number or URL, and the delete
+  of that PR's own branch, and a merge through `gh api` counts as one); an Ask rule yields only to
+  the user's answer to that command, so one merge asks once;
   on a `PushTo(<owner>)` rule outside the user's organisations; or in Bypass inside them, except a
   destructive change. Anything else asks, as it does by default. A Deny rule answers 403 at once.
   An ask is held open at the proxy, with a `102 Processing` line every 20 seconds so the client

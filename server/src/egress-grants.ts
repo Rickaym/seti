@@ -5,19 +5,34 @@ import type { NamedWrite } from './outward-push.js'
 const CALL_CAP_MS = 60 * 60 * 1000
 
 /**
- * The writes an open call of the agent names. `ruled` marks a call the user's own rule or answer
- * let run, which alone lets a merge or a destructive change through.
+ * Who let an open call run: the user's answer to it, the user's own allow rule, or neither, as
+ * the classifier or a built-in. Only the first two let a merge or destructive change through.
  */
+export type Ruled = 'answer' | 'rule' | null
+
+/** The writes an open call of the agent names, and who let it run. */
 interface CallGrant {
   writes: readonly NamedWrite[]
-  ruled: boolean
+  ruled: Ruled
   until: number
 }
 
-/** A write the proxy holds, as a grant reads it: its kinds and repository, null where unknown. */
+/** A write the proxy holds, as a grant reads it: its kinds, repository and pull request. */
 export interface HeldWrite {
   kinds: readonly GitHubKind[]
   repo: string | null
+  pr?: number | null
+}
+
+/** What a grant must carry: any call that names the write, a ruled one, or the user's answer. */
+export type GrantNeed = 'any' | 'ruled' | 'answered'
+
+const RANK: Readonly<Record<Exclude<Ruled, null>, number>> = { rule: 1, answer: 2 }
+
+/** The stronger of two decisions about one call: an answer over a rule over neither. */
+const stronger = (a: Ruled, b: Ruled | undefined): Ruled => {
+  const rank = (one: Ruled | undefined) => (one === null || one === undefined ? 0 : RANK[one])
+  return rank(a) >= rank(b) ? a : (b ?? null)
 }
 
 const ORDINARY = new Set<string>(GITHUB_KINDS)
@@ -30,39 +45,54 @@ const calls = new Map<string, Map<string, CallGrant>>()
 
 const same = (a: string | null, b: string | null) => a !== null && b !== null && a.toLowerCase() === b.toLowerCase()
 
-/** Grants the writes a call the agent may run names, until the call ends; a ruled call stays so. */
+/**
+ * Grants the writes a call the agent may run names, until the call ends. A call read again keeps
+ * the stronger decision, and the writes it was first granted when it names none now.
+ */
 export function grantCall(
   taskId: string,
   callId: string,
-  { writes, ruled }: { writes: readonly NamedWrite[]; ruled: boolean },
+  { writes, ruled }: { writes: readonly NamedWrite[]; ruled: Ruled },
   now = Date.now(),
 ): void {
-  if (writes.length === 0) {
-    return
-  }
   const open = calls.get(taskId) ?? new Map<string, CallGrant>()
   const before = open.get(callId)
-  open.set(callId, { writes, ruled: ruled || before?.ruled === true, until: now + CALL_CAP_MS })
+  const named = writes.length === 0 ? (before?.writes ?? []) : writes
+  if (named.length === 0) {
+    return
+  }
+  open.set(callId, { writes: named, ruled: stronger(ruled, before?.ruled), until: before?.until ?? now + CALL_CAP_MS })
   calls.set(taskId, open)
 }
 
-const covers = (named: NamedWrite, kind: GitHubKind, repo: string | null) =>
-  (named.kind === kind || (named.kind === '*' && ORDINARY.has(kind))) && (named.repo === null || same(named.repo, repo))
+const covers = (named: NamedWrite, kind: GitHubKind, held: HeldWrite) =>
+  (named.kind === kind || (named.kind === '*' && ORDINARY.has(kind))) &&
+  (named.repo === null || same(named.repo, held.repo)) &&
+  (named.pr === undefined || held.pr === undefined || held.pr === null || named.pr === held.pr)
 
-/** Whether a call's grant covers every kind of the write, ruled where a kind needs it. */
-const grantCovers = (grant: CallGrant, held: HeldWrite, anyCall: boolean) =>
+const meets = (ruled: Ruled, need: GrantNeed) =>
+  need === 'any' || (need === 'ruled' ? ruled !== null : ruled === 'answer')
+
+/** Whether a call's grant covers every kind of the write, decided as a kind needs it. */
+const grantCovers = (grant: CallGrant, held: HeldWrite, need: GrantNeed) =>
   held.kinds.every(
     (kind) =>
-      (anyCall || grant.ruled || !needsRuled(kind)) && grant.writes.some((named) => covers(named, kind, held.repo)),
+      (!needsRuled(kind) || meets(grant.ruled, need)) && grant.writes.some((named) => covers(named, kind, held)),
   )
 
 /**
- * The open call of the agent whose grant covers the write, or with `anyCall` the one that names
- * it whoever let it run; null for none.
+ * The open call of the agent whose grant covers the write: by default one the user's rule or
+ * answer let run where a merge or destructive change needs it, `answered` for the user's answer
+ * only, `any` for the call that names it whoever let it run; null for none.
  */
-export function coveringCall(taskId: string, held: HeldWrite, anyCall = false, now = Date.now()): string | null {
+export function coveringCall(
+  taskId: string,
+  held: HeldWrite,
+  need: GrantNeed = 'ruled',
+  now = Date.now(),
+): string | null {
   for (const [callId, grant] of calls.get(taskId) ?? []) {
-    if (grant.until > now && grantCovers(grant, held, anyCall)) {
+    if (grant.until > now && grantCovers(grant, held, need)) {
       return callId
     }
   }

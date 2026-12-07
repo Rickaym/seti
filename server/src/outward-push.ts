@@ -308,6 +308,28 @@ export async function outsidePushes(task: Task, command: string, cwd: string | n
 export interface NamedWrite {
   kind: GitHubKind | '*'
   repo: string | null
+  /** The pull request a merge names, where the line names exactly one. */
+  pr?: number
+}
+
+/** The one pull request a line's `gh pr merge` names, by number or URL; undefined otherwise. */
+function mergedPr(command: string): number | undefined {
+  const found = [...command.matchAll(/\bgh\s+pr\s+merge\s+(?:-{1,2}[\w-]+\s+)*(?:#?(\d+)|\S*\/pull\/(\d+))\b/g)]
+  const numbers = new Set(found.map((match) => Number(match[1] ?? match[2])))
+  const [only] = numbers
+  return numbers.size === 1 ? only : undefined
+}
+
+/** The grants a write names: a merge also covers deleting the PR's own branch, a push. */
+function grantsOf(action: OutwardAction, repo: string | null, pr: number | undefined): NamedWrite[] {
+  const kind = grantKind(action)
+  if (kind !== 'merge') {
+    return [{ kind, repo }]
+  }
+  return [
+    { kind, repo, ...(pr === undefined ? {} : { pr }) },
+    { kind: 'push', repo },
+  ]
 }
 
 /** The GitHub kinds of the push check's writes; an API write through `gh api` covers every one. */
@@ -361,7 +383,7 @@ export async function namedWrites(task: Task, command: string, cwd: string | nul
     calls.map(async (call) =>
       (await reached(call, view)).flatMap((given) => {
         const repo = githubRepo(given)
-        return repo === undefined ? [] : [{ kind: grantKind(call.action), repo }]
+        return repo === undefined ? [] : grantsOf(call.action, repo, mergedPr(command))
       }),
     ),
   )

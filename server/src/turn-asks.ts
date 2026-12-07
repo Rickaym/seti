@@ -5,7 +5,7 @@ import { noteAllowedCall } from './call-allowed.js'
 import { decideCodexCall } from './codex-decide.js'
 import { effectiveCompact } from './compact.js'
 import { tasks } from './db.js'
-import { grantCall } from './egress-grants.js'
+import { grantCall, type Ruled } from './egress-grants.js'
 import { decideEgressWrite } from './egress-write-check.js'
 import { elicitVerdict } from './elicitation.js'
 import { namedWrites } from './outward-push.js'
@@ -20,14 +20,19 @@ import { allowedFor } from './store/change-requests.js'
 
 type AskOptions = Parameters<CanUseTool>[2]
 
-/** Grants the GitHub writes a shell call the user's rules or answer allowed names, until it ends. */
-async function grantShellWrites(taskId: string, callId: string, command: string | undefined, cwd: unknown) {
-  if (command !== undefined && callId !== '') {
+/**
+ * Marks a shell call the user's answer or rules allowed in the agent's proxy grants, until it
+ * ends: the writes the push hook read stay, since the runtime may give no folder here.
+ */
+async function grantShellWrites(
+  taskId: string,
+  call: { id: string; command: string | undefined; cwd: unknown },
+  ruled: Ruled,
+) {
+  if (call.command !== undefined && call.id !== '') {
     const task = await taskOf(taskId)
-    grantCall(taskId, callId, {
-      writes: await namedWrites(task, command, typeof cwd === 'string' ? cwd : task.cwd),
-      ruled: true,
-    })
+    const cwd = typeof call.cwd === 'string' ? call.cwd : null
+    grantCall(taskId, call.id, { writes: cwd === null ? [] : await namedWrites(task, call.command, cwd), ruled })
   }
 }
 
@@ -111,7 +116,7 @@ export const turnAnswers = {
     if (result.behavior === 'allow') {
       noteSessionApproval(taskId, tool, result.updatedInput ?? input)
       const command = tool === 'Bash' && typeof input.command === 'string' ? input.command : undefined
-      await grantShellWrites(taskId, asked.toolUseID, command, cwd)
+      await grantShellWrites(taskId, { id: asked.toolUseID, command, cwd }, 'answer')
     }
     return note === undefined ? { result } : { result, context: note }
   },
@@ -138,7 +143,12 @@ export const turnAnswers = {
     }
     if (verdict.allow) {
       const command = asked.shell?.action === 'run' ? asked.shell.command : undefined
-      await grantShellWrites(taskId, asked.callId, command, (asked.input as { cwd?: unknown } | null)?.cwd)
+      const cwd = (asked.input as { cwd?: unknown } | null)?.cwd
+      await grantShellWrites(
+        taskId,
+        { id: asked.callId, command, cwd: typeof cwd === 'string' ? cwd : (await taskOf(taskId)).cwd },
+        'rule',
+      )
     }
     return verdict
   },

@@ -63,7 +63,7 @@ const quoted = (command: string) => {
 
 /** Which process sent the write: the agent's own command that names it, or what it started. */
 function senderOf(task: Task, held: HeldWrite): string {
-  const own = coveringCall(task.id, held, true)
+  const own = coveringCall(task.id, held, 'any')
   const command = own === null ? null : openCommand(task.id, own)
   if (command !== null) {
     return `From ${task.title}'s own ${quoted(command)}`
@@ -183,7 +183,8 @@ export async function decideEgressWrite(taskId: string, write: EgressWrite): Pro
     return deniedAnswer(write, `Your Deny rule ${verdict.rule} refuses it.`)
   }
   if (verdict?.behavior === 'ask') {
-    return holdOpen(task, write, read, verdict.rule)
+    const answered = coveringCall(task.id, read.held, 'answered') !== null
+    return answered ? ALLOW : holdOpen(task, write, read, verdict.rule)
   }
   if (verdict?.behavior === 'allow' || (await letThrough(task, read))) {
     return ALLOW

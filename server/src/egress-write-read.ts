@@ -79,7 +79,8 @@ export async function readWrite(task: Task, write: EgressWrite): Promise<Read> {
   const outside = owner !== undefined && !(await ownOwners(task)).has(owner)
   const danger = await dangerOf(write, repo)
   const kinds = writeKinds({ ...write, danger }, await toDefault(write, repo))
-  return { why: whyOf(danger !== null, kinds.includes('merge'), outside), held: { kinds, repo }, pull, danger }
+  const held = { kinds, repo, pr: pull?.number ?? null }
+  return { why: whyOf(danger !== null, kinds.includes('merge'), outside), held, pull, danger }
 }
 
 function whyOf(destroys: boolean, merges: boolean, outside: boolean): Why {
