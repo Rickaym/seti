@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { canonicalRoot, gitDirs } from './git-dirs.js'
-import { withinFolder } from './path-within.js'
+import { folderIndex, type FolderIndex, withinFolder } from './path-within.js'
 import { codexLocks } from './sandbox-codex.js'
 import { folderSettingsGuards } from './sandbox-folder-settings.js'
 import { geminiLocks } from './sandbox-gemini.js'
@@ -185,12 +185,11 @@ function gitMounts(dir: string): GitMounts {
  * Whether a path the host lacks is a worktree in the task's private home, which the sandbox shows
  * at the home path wherever no host folder is bound over it.
  */
-function inPrivateHome(worktree: string, layout: SandboxLayout, bound: readonly string[]): boolean {
-  if (!withinFolder(worktree, layout.home) || worktree === layout.home || exists(worktree)) {
+function inPrivateHome(worktree: string, layout: SandboxLayout, bound: FolderIndex): boolean {
+  if (!withinFolder(worktree, layout.home) || worktree === layout.home || bound.within(worktree) || exists(worktree)) {
     return false
   }
-  const inside = path.join(layout.taskDir, 'home', path.relative(layout.home, worktree))
-  return !bound.some((root) => withinFolder(worktree, root)) && exists(path.join(inside, '.git'))
+  return exists(path.join(layout.taskDir, 'home', path.relative(layout.home, worktree), '.git'))
 }
 
 /**
@@ -251,7 +250,7 @@ export const WORK_DIR = 'work'
  * the user keeps code checkouts, and the shared work folder. Files and dot folders at the top
  * level are never among them. Every other agent sees none of them.
  */
-function homeDirs(layout: SandboxLayout): string[] {
+function homeDirs(layout: SandboxLayout, hidden: FolderIndex): string[] {
   if (layout.homeAccess !== true) {
     return []
   }
@@ -260,7 +259,7 @@ function homeDirs(layout: SandboxLayout): string[] {
     .readdirSync(layout.home, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
     .map((entry) => path.join(layout.home, entry.name))
-    .filter((dir) => !layout.hidden.some((secret) => withinFolder(dir, secret)))
+    .filter((dir) => !hidden.within(dir))
     .filter((dir) => !withinFolder(layout.setiHome, dir) && !withinFolder(layout.claudeHome, dir))
 }
 
@@ -286,6 +285,10 @@ function privateGitMounts(dir: string, layout: SandboxLayout, workDirs: readonly
   return mine || withinFolder(dir, layout.worktreeRoot) ? git : NO_GIT
 }
 
+/** Hidden paths no pinned read-only file may lie in; merely excluded home folders may hold one. */
+const secretIndex = (layout: SandboxLayout) =>
+  folderIndex(layout.hidden.filter((entry) => !(layout.excluded ?? []).includes(entry)))
+
 interface HostBinds {
   writable: string[]
   readOnly: string[]
@@ -294,17 +297,21 @@ interface HostBinds {
 
 /** Binds from the host at the same path, with writable ones listed separately. */
 function hostBinds(layout: SandboxLayout): HostBinds {
-  const shown = (dir: string) => exists(dir) && !layout.hidden.some((secret) => withinFolder(dir, secret))
+  const hidden = folderIndex(layout.hidden)
+  const shown = (dir: string) => !hidden.within(dir) && exists(dir)
   const workDirs = [layout.cwd, ...layout.dirs]
-  const code = homeDirs(layout)
+  const code = homeDirs(layout, hidden)
   const git =
     layout.homeAccess === true
       ? [...workDirs, ...code].map(gitMounts)
       : workDirs.map((dir) => privateGitMounts(dir, layout, workDirs))
-  const commons = git.flatMap((entry) => entry.writable).filter((dir) => mountProblem(dir, layout) === null)
+  const commons = [...new Set(git.flatMap((entry) => entry.writable))].filter(
+    (dir) => mountProblem(dir, layout) === null,
+  )
   const writable = [...workDirs, ...code, ...commons, ...CACHES.map((dir) => path.join(layout.home, dir)).filter(shown)]
-  const secrets = layout.hidden.filter((entry) => !(layout.excluded ?? []).includes(entry))
-  const pinned = layout.readOnly.filter((file) => exists(file) && !secrets.some((secret) => withinFolder(file, secret)))
+  const inWritable = folderIndex(writable)
+  const secrets = secretIndex(layout)
+  const pinned = layout.readOnly.filter((file) => !secrets.within(file) && exists(file))
   const readOnly = [
     ...[
       ...TOOLCHAINS.map((entry) => path.join(layout.home, entry)),
@@ -312,10 +319,10 @@ function hostBinds(layout: SandboxLayout): HostBinds {
       path.dirname(path.dirname(process.execPath)),
     ].filter(shown),
     ...pinned,
-  ].filter((dir) => !isSystem(dir) && !writable.some((root) => withinFolder(dir, root)))
+  ].filter((dir) => !isSystem(dir) && !inWritable.within(dir))
   const repos = [...new Set(git.flatMap((entry) => (entry.common === null ? [] : [entry.common])))]
-  const seen = (worktree: string) =>
-    writable.some((root) => withinFolder(worktree, root)) || inPrivateHome(worktree, layout, [...writable, ...readOnly])
+  const bound = folderIndex([...writable, ...readOnly])
+  const seen = (worktree: string) => inWritable.within(worktree) || inPrivateHome(worktree, layout, bound)
   const guards = [
     ...git.flatMap((entry) => entry.guards),
     ...unseenWorktrees(repos, seen),
@@ -389,8 +396,9 @@ const byDest = (a: Mount, b: Mount) => a.dest.localeCompare(b.dest, 'en')
 
 /** Hidden paths and Seti's and Claude Code's homes that a mounted directory would show, covered. */
 function masks(layout: SandboxLayout, mounted: readonly string[]): Mount[] {
+  const shown = folderIndex(mounted)
   return [...layout.hidden, layout.setiHome, layout.claudeHome]
-    .filter((secret) => mounted.some((dir) => withinFolder(secret, dir) && secret !== dir))
+    .filter((secret) => shown.beneath(secret))
     .flatMap((secret): Mount[] => {
       const stat = fs.statSync(secret, { throwIfNoEntry: false })
       if (stat === undefined) {
@@ -411,6 +419,8 @@ function runtimeMounts(layout: SandboxLayout): Mount[] {
   return layout.maintenance?.bare === true ? [] : claudeMounts(layout)
 }
 
+const maintenanceMemory = (layout: SandboxLayout) => path.join('projects', projectSlug(layout.cwd), 'memory')
+
 /** The user's mounts as a maintenance session gets them, or as they are for any other. */
 function maintained(user: Mount[], layout: SandboxLayout): Mount[] {
   if (layout.maintenance === undefined) {
@@ -419,10 +429,33 @@ function maintained(user: Mount[], layout: SandboxLayout): Mount[] {
   if (layout.maintenance.bare === true) {
     return readOnlyWork(user, { memory: null, writable: layout.maintenance.writable }, layout.hidden)
   }
-  const memory = path.join('projects', projectSlug(layout.cwd), 'memory')
-  fs.mkdirSync(path.join(layout.claudeHome, memory), { recursive: true, mode: 0o700 })
+  const memory = maintenanceMemory(layout)
   const own = { src: path.join(layout.claudeHome, memory), dest: path.join(layout.home, '.claude', memory) }
   return readOnlyWork(user, { memory: own, writable: layout.maintenance.writable }, layout.hidden)
+}
+
+/** What a sandbox's mounts take from the host's disk; reading it is the slow part of a start. */
+export interface HostView extends HostBinds {
+  system: Mount[]
+  runtime: Mount[]
+  masks: Mount[]
+}
+
+/**
+ * Reads what a sandbox's mounts need from the host and makes the covers and folders they mount
+ * on. It touches the disk throughout, so the server runs it in a worker (`sandbox-view.ts`).
+ */
+export function hostView(layout: SandboxLayout): HostView {
+  const binds = hostBinds(layout)
+  if (layout.maintenance !== undefined && layout.maintenance.bare !== true) {
+    fs.mkdirSync(path.join(layout.claudeHome, maintenanceMemory(layout)), { recursive: true, mode: 0o700 })
+  }
+  return {
+    ...binds,
+    system: systemMounts(),
+    runtime: runtimeMounts(layout),
+    masks: masks(layout, [...binds.writable, ...binds.readOnly]),
+  }
 }
 
 /** The sandbox's own /tmp and home, which hold nothing of the host's. */
@@ -432,19 +465,30 @@ export const privateMounts = (layout: Pick<SandboxLayout, 'home' | 'taskDir'>) =
     { kind: 'bind', src: path.join(layout.taskDir, 'home'), dest: layout.home },
   ] satisfies Mount[]
 
+/** Programs to run that the sandbox would not show otherwise, mounted read-only on their own. */
+function programFiles(layout: SandboxLayout, view: HostView, programs: readonly string[]): string[] {
+  const secrets = secretIndex(layout)
+  const writable = folderIndex(view.writable)
+  return programs.filter((file) => !isSystem(file) && !secrets.within(file) && !writable.within(file))
+}
+
 /**
  * Every mount of a task's sandbox, in the order bwrap applies them: the system read-only, a
  * private home and /tmp, the task's directories and caches, then covers for what must not
- * change or show, and last the proxy socket and CA.
+ * change or show, and last the proxy socket and CA. It reads no disk: `view` holds what the host
+ * has, and each of `programs` is an absolute path that exists.
  */
-export function sandboxMounts(layout: SandboxLayout): Mount[] {
-  const binds = hostBinds(layout)
+export function sandboxMounts(layout: SandboxLayout, view: HostView, programs: readonly string[] = []): Mount[] {
   const workspace = layout.workspace ?? null
   const user: Mount[] = [
-    ...binds.writable.map((dir): Mount => ({ kind: 'bind', src: dir, dest: dir })),
+    ...view.writable.map((dir): Mount => ({ kind: 'bind', src: dir, dest: dir })),
     ...(workspace === null ? [] : [{ kind: 'bind', src: workspace, dest: workspace } satisfies Mount]),
-    ...binds.readOnly.map((dir): Mount => ({ kind: 'ro-bind', src: dir, dest: dir })),
-    ...runtimeMounts(layout),
+    ...[...view.readOnly, ...programFiles(layout, view, programs)].map((dir): Mount => ({
+      kind: 'ro-bind',
+      src: dir,
+      dest: dir,
+    })),
+    ...view.runtime,
   ]
   const unique = [...new Map(maintained(user, layout).map((mount) => [mount.dest, mount])).values()].sort(byDest)
   const ca: Mount[] = [
@@ -464,11 +508,11 @@ export function sandboxMounts(layout: SandboxLayout): Mount[] {
     )
   }
   return [
-    ...systemMounts(),
+    ...view.system,
     ...privateMounts(layout),
     ...unique,
-    ...binds.guards.map((file): Mount => ({ kind: 'ro-bind', src: file, dest: file })),
-    ...masks(layout, [...binds.writable, ...binds.readOnly]),
+    ...view.guards.map((file): Mount => ({ kind: 'ro-bind', src: file, dest: file })),
+    ...view.masks,
     ...ca,
   ]
 }

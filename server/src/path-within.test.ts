@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { beneath, within, withinFolder } from './path-within.js'
+import { beneath, folderIndex, within, withinFolder } from './path-within.js'
 
 /** Every form the private copies took, each with the shared function that replaced it. */
 const FORMS: [string, (child: string, parent: string) => boolean, (child: string, parent: string) => boolean][] = [
@@ -72,5 +72,21 @@ describe('path containment', () => {
   it('keeps the folder itself out of beneath', () => {
     expect(beneath('/a', '/a')).toBe(false)
     expect(beneath('/a/b', '/a')).toBe(true)
+  })
+
+  it('answers in a folder index as withinFolder does against every folder at once', () => {
+    const groups = new Map<string, string[]>()
+    for (const [child, parent] of pairs()) {
+      groups.set(child, [...(groups.get(child) ?? []), parent])
+    }
+    const folders = [...new Set([...groups.values()].flat())]
+    for (const size of [1, 3, 64]) {
+      const chosen = folders.filter((_, i) => i % size === 0)
+      const index = folderIndex(chosen)
+      for (const child of groups.keys()) {
+        expect(index.within(child), child).toBe(chosen.some((parent) => withinFolder(child, parent)))
+        expect(index.beneath(child), child).toBe(chosen.some((dir) => dir !== child && withinFolder(child, dir)))
+      }
+    }
   })
 })

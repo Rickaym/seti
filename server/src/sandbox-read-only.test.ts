@@ -2,7 +2,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { projectSlug, sandboxMounts, type Mount, type SandboxLayout } from './sandbox-mounts.js'
+import { projectSlug, hostView, sandboxMounts, type Mount, type SandboxLayout } from './sandbox-mounts.js'
+
+const mountsOf = (layout: SandboxLayout) => sandboxMounts(layout, hostView(layout))
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seti-read-only-')))
 const home = path.join(root, 'home')
@@ -52,8 +54,8 @@ const slug = path.join('projects', projectSlug(cwd))
 const project = path.join('.claude', slug)
 
 describe('a maintenance sandbox', () => {
-  const mounts = sandboxMounts(layout())
-  const agent = sandboxMounts(layout({}, false))
+  const mounts = mountsOf(layout())
+  const agent = mountsOf(layout({}, false))
 
   it('binds every work folder, cache and the workspace read-only', () => {
     for (const dir of [cwd, extra, workspace, path.join(home, '.npm'), path.join(home, project)]) {
@@ -80,7 +82,7 @@ describe('a maintenance sandbox', () => {
   })
 
   it('refuses a writable folder under a hidden path or given relative', () => {
-    expect(() => sandboxMounts(layout({ maintenance: { writable: [path.join(secret, 'x')] } }))).toThrow(/cannot write/)
-    expect(() => sandboxMounts(layout({ maintenance: { writable: ['dreams'] } }))).toThrow(/cannot write/)
+    expect(() => mountsOf(layout({ maintenance: { writable: [path.join(secret, 'x')] } }))).toThrow(/cannot write/)
+    expect(() => mountsOf(layout({ maintenance: { writable: ['dreams'] } }))).toThrow(/cannot write/)
   })
 })
