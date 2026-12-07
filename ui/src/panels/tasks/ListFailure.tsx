@@ -12,7 +12,7 @@ export function ListFailure({ error, loaded }: { error: string | null; loaded: b
     if (error === null || !loaded) {
       toast.dismiss(LIST_FAILED)
     } else {
-      toast.error('The agent list is not updating', { id: LIST_FAILED, description: error, duration: Infinity })
+      toast.error('The agent list is not updating', { id: LIST_FAILED, description: error })
     }
   }, [error, loaded])
 

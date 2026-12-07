@@ -28,7 +28,7 @@ export function ModOffNotice({ mod }: { mod: ModInfo }) {
         <Button
           size="xs"
           variant="outline"
-          className="pointer-coarse:min-h-11"
+
           disabled={busy}
           onClick={() => void turnOn()}
         >

@@ -124,7 +124,7 @@ export function ModelSelect({
         <SelectTrigger
           aria-label={label}
           size={size}
-          className={cn('max-w-full min-w-0 pointer-coarse:h-11', size === 'sm' && 'data-[size=sm]:h-7')}
+          className={cn('max-w-full min-w-0', size === 'sm' && 'data-[size=sm]:h-7')}
         >
           <SelectValue placeholder={<ChoiceText icon={icon} label={placeholder ?? label} />} />
         </SelectTrigger>

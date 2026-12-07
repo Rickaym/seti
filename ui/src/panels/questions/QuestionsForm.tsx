@@ -58,7 +58,7 @@ export function AgentQuestions({ title, questions, answers }: AgentQuestionsProp
             variant="ghost"
             size="xs"
             aria-label={`Skip ${title}`}
-            className="pointer-coarse:min-h-11"
+
             onClick={() => {
               answers.dispatch(questions.map((question) => ({ action: 'dismiss', id: question.id })))
             }}
@@ -87,7 +87,7 @@ export function SubmitBar({ answers, label }: { answers: Answers; label: string 
       <Hint text="Send every answered question; agents with all their answers go on">
         <Button
           disabled={answers.ready === 0 || answers.sending}
-          className="pointer-coarse:min-h-11"
+
           onClick={answers.submit}
         >
           <Send />

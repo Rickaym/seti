@@ -88,7 +88,7 @@ export function RulePreview({
                     type="button"
                     size="icon-xs"
                     variant="ghost"
-                    className="pointer-coarse:size-11"
+
                     aria-label={`Drop ${listed.rule}`}
                     title="Drop"
                     onClick={() => {

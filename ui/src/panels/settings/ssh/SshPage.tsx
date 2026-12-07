@@ -2,6 +2,7 @@ import type { SshHost, SshKey, SshKnownHost, SshStatus } from '@seti/shared'
 import { ChevronRight, KeyRound, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, apiGet, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
 import { SettingsLink } from '@/components/SettingsLink'
@@ -209,7 +210,7 @@ function KeysCard({ status, reload }: { status: SshStatus; reload: () => void })
       }
     >
       {status.keys.length === 0 ? (
-        <p className="p-3 text-muted-foreground">No keys yet. Add one, or make one with a new host.</p>
+        <CardNote>No keys yet. Add one, or make one with a new host.</CardNote>
       ) : (
         <ul aria-label="SSH keys">
           {status.keys.map((sshKey) => (
@@ -246,7 +247,7 @@ function HostsCard({ status, setStatus }: { status: SshStatus; setStatus: (next:
       }
     >
       {status.hosts.length === 0 ? (
-        <p className="p-3 text-muted-foreground">No hosts yet.</p>
+        <CardNote>No hosts yet.</CardNote>
       ) : (
         <ul aria-label="SSH hosts">
           {status.hosts.map((host) => (

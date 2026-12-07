@@ -88,7 +88,7 @@ function RuleRow({ entry }: { entry: RuleEntry }) {
         <Button
           size="icon-xs"
           variant="ghost"
-          className="pointer-coarse:size-11"
+
           aria-label={`Remove ${behavior} rule ${rule}`}
           title="Remove"
           onClick={onRemove}

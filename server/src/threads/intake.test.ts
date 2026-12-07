@@ -37,7 +37,7 @@ describe('Slack message events at the webhook', () => {
     expect(await channelStore.samples(channel.id)).toEqual([])
     const app = { ...OWNER, event: { type: 'app_mention', text: '<@U0OWNER001> hi', ts: '1700000002.000100' } }
     expect((await deliver(channel, app)).status).toBe('accepted')
-    const asMessage = await deliver(channel, owned({ ts: '1700000003.000100', text: 'hey <@U0OWNER001|ricky>' }))
+    const asMessage = await deliver(channel, owned({ ts: '1700000003.000100', text: 'hey <@U0OWNER001|sam>' }))
     expect(asMessage.status).toBe('accepted')
     const other = await deliver(channel, owned({ ts: '1700000004.000100', text: 'hey <@U0SOMEONE1>' }))
     expect(other.status).toBe('ignored')
@@ -67,11 +67,11 @@ describe('Slack message events at the webhook', () => {
 
   it('show names Seti knows in place of ids, and a label only where it stands', async () => {
     const channel = await slackWebhook('Mentions with names')
-    await slackNames.learn([{ id: 'U0RICKY001', kind: 'user', name: 'Ricky' }], 'test', new Date().toISOString())
-    const text = '<@U0RICKY001> can you look at <#C0DEPLOY77|deploys> and C0DEPLOY77?'
+    await slackNames.learn([{ id: 'U0SAM00001', kind: 'user', name: 'Sam' }], 'test', new Date().toISOString())
+    const text = '<@U0SAM00001> can you look at <#C0DEPLOY77|deploys> and C0DEPLOY77?'
     await deliver(channel, { event: { type: 'app_mention', text, ts: '1700000004.000100' } })
     const [event] = await channelStore.recent(channel.id, 1)
-    expect(event?.title).toBe('@Ricky can you look at #deploys and C0DEPLOY77?')
+    expect(event?.title).toBe('@Sam can you look at #deploys and C0DEPLOY77?')
   })
 
   it('queue nothing for agents while both switches are off', async () => {

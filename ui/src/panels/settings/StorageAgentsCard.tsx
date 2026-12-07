@@ -1,6 +1,7 @@
 import { FILES_TREE_ROOT, filesLinkHash, type AgentStorage } from '@seti/shared'
 import { BrushCleaning, FolderTree } from 'lucide-react'
 import { useState } from 'react'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { relativeTime } from '@/lib/time'
@@ -75,7 +76,7 @@ export function StorageAgentsCard({ agents }: { agents: readonly AgentStorage[] 
   return (
     <SettingsCard title="Agents">
       {agents.length === 0 ? (
-        <p className="px-3 py-3 text-muted-foreground">No agents yet.</p>
+        <CardNote>No agents yet.</CardNote>
       ) : (
         <ul aria-label="Agents by size" className="divide-y divide-border">
           {agents.map((agent) => (

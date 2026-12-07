@@ -18,6 +18,7 @@ import { contentType } from './content-type.js'
 import { fromEa } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { sandboxDirOf } from './owned-dirs.js'
+import { withinFolder } from './path-within.js'
 import { filesHiddenPaths, sandboxHomeHidden, setiHomePaths, type SandboxContext } from './sandbox.js'
 import { CHAT, SECRETS, SETI_FILES, workspaceDir } from './workspace/dir.js'
 
@@ -48,9 +49,6 @@ export interface FileContext {
   roots: TaskRoot[]
 }
 
-export const within = (child: string, parent: string) =>
-  child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : `${parent}${path.sep}`)
-
 const isGlob = (entry: string) => /[*?[]/.test(entry)
 
 export const realOr = (file: string) => {
@@ -79,7 +77,7 @@ export function fileRules(taskId: string, policy: SandboxPolicy, ctx: SandboxCon
 }
 
 const matchesHidden = (real: string, entry: string) =>
-  isGlob(entry) ? path.matchesGlob(real, entry) || path.matchesGlob(real, `${entry}/**`) : within(real, entry)
+  isGlob(entry) ? path.matchesGlob(real, entry) || path.matchesGlob(real, `${entry}/**`) : withinFolder(real, entry)
 
 /** Whether a path, real or as named, matches a hidden path or glob. */
 export const isHidden = (file: string, rules: FileRules) => rules.hidden.some((entry) => matchesHidden(file, entry))
@@ -89,19 +87,19 @@ export function pathProblem(real: string, rules: FileRules): string | null {
   if (isHidden(real, rules)) {
     return 'is a hidden path'
   }
-  if (within(real, rules.claudeHome)) {
+  if (withinFolder(real, rules.claudeHome)) {
     return "is part of Claude Code's own data"
   }
-  if (within(real, path.join(rules.workspace, SECRETS))) {
+  if (withinFolder(real, path.join(rules.workspace, SECRETS))) {
     return 'holds secrets the user gave the agent, which Seti never serves'
   }
   if (fromEa() && real === path.join(rules.workspace, CHAT)) {
     return "is the agent's chat.md, which holds its direct messages; read the group chat instead"
   }
-  const setiData = rules.setiHomes.some((home) => within(real, home))
+  const setiData = rules.setiHomes.some((home) => withinFolder(real, home))
   const ownPart =
-    [rules.workspace, rules.sandboxHome, rules.sandboxTmp].some((own) => within(real, own)) ||
-    (within(real, rules.worktreeRoot) && real !== rules.worktreeRoot)
+    [rules.workspace, rules.sandboxHome, rules.sandboxTmp].some((own) => withinFolder(real, own)) ||
+    (withinFolder(real, rules.worktreeRoot) && real !== rules.worktreeRoot)
   if (setiData && !ownPart) {
     return "is part of Seti's own data"
   }
@@ -110,7 +108,7 @@ export function pathProblem(real: string, rules: FileRules): string | null {
 
 /** Whether a real path is a file or folder Seti writes into the task's workspace and rewrites. */
 export function isSetiFile(real: string, rules: FileRules): boolean {
-  if (real === rules.workspace || !within(real, rules.workspace)) {
+  if (real === rules.workspace || !withinFolder(real, rules.workspace)) {
     return false
   }
   const [top = ''] = path.relative(rules.workspace, real).split(path.sep)
@@ -182,7 +180,10 @@ export function openRoots(files: FileContext): OpenRoot[] {
 export function inNestedRoot(real: string, root: OpenRoot, roots: readonly OpenRoot[]): boolean {
   return roots.some(
     (other) =>
-      other.real !== root.real && within(other.real, root.real) && real !== other.real && within(real, other.real),
+      other.real !== root.real &&
+      withinFolder(other.real, root.real) &&
+      real !== other.real &&
+      withinFolder(real, other.real),
   )
 }
 
@@ -232,7 +233,7 @@ interface Check {
 }
 
 function refuseReal(real: string, { root, rel, rules, dotfiles }: Check): void {
-  if (!within(real, root.real)) {
+  if (!withinFolder(real, root.real)) {
     throw new HttpError(403, `${rel} leads outside its root`)
   }
   const problem = pathProblem(real, rules)

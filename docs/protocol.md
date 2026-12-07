@@ -711,7 +711,7 @@ interrupted only for that.
   user (requests, failures, EA messages, the new build and every other notice that stays) is one
   bar of one line, 44 px high, overlaid on the bottom of the content a card gap above the reply
   box, live call controls, a sheet rising from the bottom, or the status bar: the newest item's
-  icon and one line ("Enkidu: Send to #deploys", "Humbaba asks: Ship now?"), a "+N" for the
+  icon and one line ("Atlas: Send to #deploys", "Orion asks: Ship now?"), a "+N" for the
   rest, and at most one button: the answer of a light call in plain words (PERM-19) with no
   message to read and a word of six letters or fewer (Yes or Send), armed as ATT-33 says, or Dismiss on a
   failure. Tapping the bar opens a sheet from the bottom with every waiting item as its full

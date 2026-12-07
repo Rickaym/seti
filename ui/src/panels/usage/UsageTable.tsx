@@ -127,7 +127,7 @@ export function UsageTable<T>({
           <Button
             variant="ghost"
             size="sm"
-            className="pointer-coarse:min-h-11"
+
             onClick={() => {
               setAll((value) => !value)
             }}

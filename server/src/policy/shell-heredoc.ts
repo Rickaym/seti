@@ -1,4 +1,4 @@
-import { denyWords } from './shell-forms.js'
+import { denyWords, unquote } from './shell-forms.js'
 
 /** A heredoc a command opened: the line that ends it, and how its body reads. */
 export interface Heredoc {
@@ -11,8 +11,6 @@ export interface Heredoc {
 
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'source', '.', 'eval'])
 const DELIMITER = /^(-?)[ \t]*((?:'[^'\n]*'|"[^"\n]*"|\\.|[^\s;&|<>()'"\\])+)/
-
-const unquote = (word: string) => word.replace(/\\(.)/g, '$1').replace(/["']/g, '')
 
 /** Whether a command of the line that opens a heredoc is a shell, past wrappers and pipes. */
 export function runsInput(line: string): boolean {

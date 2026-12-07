@@ -34,14 +34,14 @@ function MessageRow({ message }: { message: string }) {
       setDraft(state.message)
       toast.success('Saved the away message')
     } catch (e) {
-      toast.error(errorText(e), { duration: Infinity })
+      toast.error(errorText(e))
     } finally {
       setBusy(false)
     }
   }
   return (
     <SettingRow label="Message" stack description="What agents read in place of your answer while you are away.">
-      <div className="grid w-full gap-2">
+      <div className="grid w-96 gap-2 max-md:w-full">
         <FindableTextarea
           aria-label="Away message"
           value={draft}

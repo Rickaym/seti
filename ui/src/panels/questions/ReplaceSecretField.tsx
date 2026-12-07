@@ -38,7 +38,7 @@ function ReasonLine({ reason }: { reason: string }) {
           variant="link"
           size="xs"
           aria-expanded={open}
-          className="h-auto shrink-0 p-0 pointer-coarse:min-h-11"
+          className="h-auto shrink-0 p-0"
           onClick={() => {
             setOpen((prev) => !prev)
           }}
@@ -74,13 +74,13 @@ export function ReplaceSecretField({ question, value, onValue, onDeny, onSave }:
       <SecretInput name={name} value={value} onValue={onValue} />
       <div className="flex items-center justify-end gap-2">
         <Hint text="Keep the stored value; the agent goes on without a new one">
-          <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={onDeny}>
+          <Button variant="outline" size="sm" onClick={onDeny}>
             <X />
             Deny
           </Button>
         </Hint>
         <Hint text={`Replace the stored value of ${name}; the agent goes on in this turn`}>
-          <Button size="sm" className="pointer-coarse:min-h-11" disabled={value === ''} onClick={onSave}>
+          <Button size="sm" disabled={value === ''} onClick={onSave}>
             <Save />
             Save
           </Button>
