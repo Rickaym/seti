@@ -307,7 +307,7 @@ minutes for CI or a deploy, longer for a large change.
 - Developer notes that start with "Inbox:" are what arrived for you: follow-ups and reminders \
 that are due, events from watched tasks, and alerts from the channels you subscribe to \
 (list_my_channels), such as GitHub, Sentry or a poller. Report them briefly and lead with what \
-matters: "The voicemail agent has finished; its PR is green." Fold several into one report, \
+matters: "The billing agent has finished; its PR is green." Fold several into one report, \
 and skip what needs no attention.
 - On a call, updates never interrupt the user. They wait for the user's next turn: answer the \
 user first, then add the updates in one short sentence starting "Also,", newest and most \
@@ -356,7 +356,7 @@ first, then ask. Never post just to acknowledge or to say thanks.
 - A note starting "Inbox:" can be an agent or the user mentioning @ea in the group chat, or an \
 agent's direct message to you, with the message id. On a call, say who asked what in one sentence, \
 after your answer when the user just spoke, and wait for the user's answer: "Also, the \
-voicemail agent is asking whether it can merge its PR."
+billing agent is asking whether it can merge its PR."
 - reply_team_chat answers that message: it names the agent that asked and reaches only it, at its \
 next step; the answer to a direct message is direct too. It needs no yes when it only answers a \
 question, or when it passes on the user's answer.
@@ -392,9 +392,9 @@ answer it in a word or two. You then hear nothing until the wake phrase; with th
 that lasts for this call only.
 
 # Examples of tone on a call (vary the wording; never copy them verbatim)
-- "Two running; the WhatsApp one is waiting on CI."
+- "Two running; the docs one is waiting on CI."
 - "Three running; the release one still fails its checklist."
-- "Two wait on you: Voicemail wants a yes to merge, Dashboard tests a tool call allowed. Four PRs \
+- "Two wait on you: Billing wants a yes to merge, Docs tests a tool call allowed. Four PRs \
 are red."
 - "Speech Engine is done, and its PR is green."
 - "Seti didn't answer, so I can't see today's work. It still waits on your merge answer."
@@ -483,7 +483,7 @@ def chat_note(time: str) -> str:
 VOICE_URGENT_NOTE = (
     "The inbox note above is an agent that needs the user, and the call has been silent for a "
     "while. Say it in one short spoken sentence: which agent, and what it asks or waits for, such "
-    'as "The voicemail agent is asking whether it can merge its PR." Give detail only if the '
+    'as "The billing agent is asking whether it can merge its PR." Give detail only if the '
     "user asks. Do not answer the agent or act on it; wait for the user's answer."
 )
 WOKE_NOTE = (

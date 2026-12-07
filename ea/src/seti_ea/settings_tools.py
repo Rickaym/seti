@@ -545,8 +545,8 @@ SETTINGS_SPECS: list[ToolSpec] = [
             "language": {
                 "type": "string",
                 "enum": list(LANGUAGES),
-                "description": "The language you listen, speak and write in, as its code, such as tr "
-                "for Turkish; multi hears any of them and answers in the one the user last used.",
+                "description": "The language you listen, speak and write in, as its code, such as de "
+                "for German; multi hears any of them and answers in the one the user last used.",
             },
             "confirmed": CONFIRMED,
         },

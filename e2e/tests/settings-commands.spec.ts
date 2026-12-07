@@ -1,18 +1,10 @@
-import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import type { Task } from '@seti/shared'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { seedCodexAgent } from './support/codex.js'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 
-async function seedAgent(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  await db.idleTask(id, unique(title), paths.checkout, new Date().toISOString())
-  await db.close()
-  return id
-}
+const seedAgent = async (title: string) => seedIdleAgent(unique(title))
 
 /** Leaves a draft in the agent's reply box as a handed-over or restored draft arrives: not typed. */
 async function leaveDraft(page: Page, taskId: string, text: string): Promise<void> {
