@@ -64,6 +64,9 @@ test('Away answers every request kind, never grants, and leaves each answer in R
 test('the Away message and the time it lasts are set in Settings, Notifications', async ({ page, request }) => {
   await page.goto('/#settings/notifications')
   const card = page.getByRole('main')
+  const label = card.getByText('Message', { exact: true })
+  await expect(label).toBeVisible()
+  expect((await label.boundingBox())?.height, 'the Message label stays on one line').toBeLessThan(30)
   await card.getByRole('textbox', { name: 'Away message' }).fill('Back after lunch; keep to reversible work.')
   await card.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(card.getByRole('button', { name: 'Default' })).toBeEnabled()
