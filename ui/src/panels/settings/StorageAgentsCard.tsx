@@ -74,7 +74,7 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
 export function StorageAgentsCard({ agents }: { agents: readonly AgentStorage[] }) {
   const [cleaning, setCleaning] = useState<AgentStorage | null>(null)
   return (
-    <SettingsCard title="Agents">
+    <SettingsCard fold title="Agents">
       {agents.length === 0 ? (
         <CardNote>No agents yet.</CardNote>
       ) : (
