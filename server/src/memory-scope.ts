@@ -11,6 +11,7 @@ import { errorText } from './error-text.js'
 import { kernelOomKills, ToolGuard, type OomKill } from './oom-guard.js'
 import { Proc } from './proc.js'
 import { cpuProperties } from './scope-cpu.js'
+import { scopeExtras, type ScopeExtras } from './scope-slices.js'
 
 const run = promisify(execFile)
 
@@ -66,7 +67,7 @@ export function capProperties(cap: MemoryCap): string[] {
  * on as try-restart, which a scope cannot do, so the scope would outlive the old Seti.
  */
 export function scopeArgs(
-  scope: { unit: string; cap: MemoryCap; cpu: CpuCap | null; bindTo: string | null; extra?: readonly string[] },
+  scope: { unit: string; cap: MemoryCap; cpu: CpuCap | null; bindTo: string | null } & ScopeExtras,
   command: string,
   args: readonly string[],
 ): string[] {
@@ -86,6 +87,7 @@ export function scopeArgs(
     '--quiet',
     '--collect',
     `--unit=${scope.unit}`,
+    ...(scope.slice === undefined ? [] : [`--slice=${scope.slice}`]),
     ...properties.flatMap((property) => ['-p', property]),
     '--',
     command,
@@ -469,7 +471,7 @@ export function launch<T extends Launched>(
   const cpu = plan.host.cpu ? plan.cpu : null
   const child = start(
     plan.host.systemdRun,
-    scopeArgs({ unit, cap: plan.cap, cpu, bindTo: plan.host.bindTo, extra: plan.extra ?? [] }, command, args),
+    scopeArgs({ unit, cap: plan.cap, cpu, bindTo: plan.host.bindTo, ...scopeExtras(plan) }, command, args),
   )
   if (child.pid === undefined) {
     return child

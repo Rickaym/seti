@@ -904,20 +904,28 @@ interrupted only for that.
   does, so the switch is not a control there and the access dialog says so. Where the host lacks
   `newuidmap` and `newgidmap`, a subordinate id range of 65536 for the user, the engine's
   programs or systemd user scopes, the switch is disabled and names what is missing.
-- SBX-19: The engine MUST run as the user, in a user namespace that maps the user to root and the
-  user's subordinate range after it, mapped by the host's setuid helpers, behind the agent's own
-  sandbox mounts; dockerd runs one user namespace deeper, so those mounts are locked against it
-  and its containers. Seti MUST NOT filter the Engine API. The engine's network holds only
-  loopback, its bridges and a bridge to the agent's egress proxy, so image pulls, builds and
-  containers reach only the agent's allowlist. Every sandbox of the agent joins that network, so
-  published ports and `network_mode: host` are the agent's own localhost. The engine runs in a
-  delegated scope of its own held to the agent's memory and CPU caps, whose own limits it cannot
-  see.
-- SBX-20: The engine starts with the agent's first sandbox while the switch is on and stops when
-  the switch goes off, the agent is archived or Seti stops, taking its containers with it. Its
-  storage lives in the agent's sandbox home and `/tmp`; turning the switch off or archiving the
-  agent removes it, from inside the user's subordinate range, since its files belong to ids the
-  user does not own.
+- SBX-19: The engine MUST run as the user, in a user namespace that maps the user to root and a
+  slice of 65536 of the user's subordinate ids after it, mapped by the host's setuid helpers,
+  behind the agent's own sandbox mounts; dockerd runs one user namespace deeper, so those mounts
+  are locked against it and its containers. No two running engines on a host map the same slice;
+  with every slice held, the agent's sandbox starts without Docker and its engine log says why.
+  The agent's sandboxes start from the engine's first user namespace, beside dockerd's rather
+  than inside it, so container root holds no capability over the agent's user, mount or pid
+  namespace. Seti MUST NOT filter the Engine API. The engine's network holds only loopback, its
+  bridges and a bridge to the agent's egress proxy, so image pulls, builds and containers reach
+  only the agent's allowlist; the docker CLI passes that proxy into containers and builds. Every
+  sandbox of the agent joins that network, so published ports and `network_mode: host` are the
+  agent's own localhost. The engine's scope and every scope of the agent share one systemd slice
+  held to the agent's memory, CPU and task caps, whose limits the engine cannot see.
+- SBX-20: The engine starts with the agent's first sandbox while the switch is on, MUST restart
+  when a sandbox of the agent starts with a different view (the user narrowed its access), and
+  stops when the switch goes off, the agent is archived or Seti stops, taking its containers with
+  it. It MUST NOT start on a disk under Seti's warning level of free space, and stops when the
+  disk falls under it or its storage stays over 20 GB after Seti prunes unused images and build
+  cache. Its storage lives in the agent's sandbox home and `/tmp`. Turning the switch off,
+  archiving the agent and Clean MUST first give the user back every entry in the agent's writable
+  folders that a container handed to an id of the agent's slice; then switch-off and archive
+  remove the storage from inside the slice.
   Why: a filter in front of the host's root daemon is a parser against the daemon's, with root
   on the host as the prize; a rootless engine behind the sandbox has no such parser.
 

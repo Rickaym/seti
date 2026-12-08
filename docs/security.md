@@ -548,28 +548,47 @@ The boundary is the kernel and Seti's own sandbox: the engine runs as the Seti u
 namespace whose root maps to that user, behind the same mounts as the agent, with the agent's
 egress proxy as its only network. A malicious container can do what the agent itself can: read
 and write the agent's folders, call the hosts on its allowlist with its placeholders, and use its
-memory and CPU. It cannot see other agents, Seti's data or credentials, or the parts of your home
-the agent cannot see, reach host loopback services, instance metadata or your local network, or
-touch the host's Docker daemon and images. It can leave files owned by an unprivileged
-subordinate id in the agent's folders, which Seti removes from inside the namespace when Docker
-goes off or the agent is archived. What remains is the kernel: the engine holds capabilities
-inside its user namespace, so a kernel flaw in namespaced networking, mounts or overlayfs is a
-way out, which is why the switch is off by default, yours alone, and per agent.
+share of the agent's memory and CPU. It cannot see other agents, Seti's data or credentials, or
+the parts of your home the agent cannot see, reach host loopback services, instance metadata or
+your local network, or touch the host's Docker daemon and images. It can hand files in the
+agent's folders to an id of the agent's slice; Seti gives every such entry back to you on Clean,
+when Docker goes off and when the agent is archived. What remains is the kernel: the engine holds
+capabilities inside its own user namespace, so a kernel flaw in namespaced networking, mounts or
+overlayfs is a way out, which is why the switch is off by default, yours alone, and per agent.
 
-How it holds: Seti starts the engine with bwrap in a user namespace that `newuidmap` and
-`newgidmap` map to your user as root and your subordinate range after it, with the agent's
-sandbox mounts, then starts dockerd one user namespace deeper with a network of its own. The
-agent's mounts were made in the outer namespace, so the kernel locks them for dockerd and every
-container: a hidden path's cover cannot be unmounted, a read-only guard (git config and hooks,
-runtime settings, Seti's run folder) cannot be remounted writable, and a non-recursive bind cannot
-lift a folder out from under its covers. Privileged containers do not start. Root in a container
-is your user inside the agent's view; other ids in a container are your subordinate ids, which
-own nothing else on the machine. The engine's network has loopback, its bridges and a bridge to
-the agent's egress proxy, so pulls and builds go through the allowlist and are logged as the
-agent's. The agent's sandboxes join that network, so a published port or a `network_mode: host`
-service is on the agent's own localhost, which no other agent and nothing on the host shares.
-The engine runs in a systemd scope of its own held to the agent's caps; the engine sees only a
-child cgroup of it, so it cannot raise them. Images are not shared between agents.
+How it holds. Seti starts the engine with bwrap in a user namespace (R) that `newuidmap` and
+`newgidmap` map to your user as root and a slice of 65536 subordinate ids after it, with the
+agent's sandbox mounts, then starts dockerd one user namespace deeper (R2), with a network of its
+own. The agent's mounts were made in R, so the kernel locks them for dockerd and every container:
+a hidden path's cover cannot be unmounted, a read-only guard (git config and hooks, runtime
+settings, Seti's run folder) cannot be remounted writable, and a non-recursive bind cannot lift a
+folder out from under its covers. Privileged containers do not start.
+
+The agent's own sandboxes start from R and join R2's network only: their user namespace is a
+sibling of R2's, not a child, so no process in R2 owns it. Container root therefore holds no
+capability over the agent's user, mount or pid namespace, whatever `--cap-add` grants: `--cap-add`
+gives capabilities over the container's own namespaces and the engine's, never the agent's, and
+`setns` into a namespace of the agent fails even with a descriptor the agent passes over a shared
+socket. `ptrace` across the two fails the same way. A container with `NET_RAW` and
+`network_mode: host` can read the agent's loopback traffic, as on any Docker host; the agent's
+own traffic to the proxy carries placeholders, never values.
+
+Each engine maps its own slice of your subordinate ids; no two running engines share one, so files
+one agent's containers own are foreign to every other agent's. A host grants as many concurrent
+Docker agents as it has slices: the default grant of 65536 ids gives one. Root in a container is
+your user inside the agent's view.
+
+The engine's network has loopback, its bridges and a bridge to the agent's egress proxy, so
+pulls, builds and containers go through the allowlist and are logged as the agent's. The agent's
+sandboxes join that network, so a published port or a `network_mode: host` service is on the
+agent's own localhost, which no other agent and nothing on the host shares. The engine and every
+scope of the agent run in one systemd slice held to the agent's caps and 4096 tasks; the engine
+sees only a child cgroup of it, so it cannot raise them. When the agent's view narrows, its engine
+restarts with the new view before the agent's next sandbox starts. The engine refuses to start
+under Seti's disk warning level, stops when the disk falls under it, and holds at most 20 GB.
+Containers run without an AppArmor profile: an engine in a user namespace cannot load
+docker-default, so their confinement is the user namespace, seccomp, Docker's default
+capabilities and the sandbox, and they can create nested user namespaces as the agent can.
 
 ## Agents can message each other
 
@@ -742,8 +761,9 @@ inside its own sandbox and permissions, and never posts to everyone.
   command that is not read-only, and before an edit of those files, is the only guard there.
 - Claude Code applies a mid-session change of a folder's settings unless a hook blocks it; Seti's
   sandboxed sessions block it, and Seti cannot test that against every Claude Code release.
-- With Docker on, an agent's containers share the host's kernel, and its engine holds
-  capabilities inside its own user namespace (Docker for one agent).
+- With Docker on, an agent's containers share the host's kernel, run without an AppArmor
+  profile, and its engine holds capabilities inside its own user namespace (Docker for one
+  agent).
 
 The public demo runs with a separate entry point and threat model; see [Public demo](demo.md).
 

@@ -847,10 +847,16 @@ Open the agent's Access, turn on Docker and read the confirmation; it applies fr
 turn. Inside its sandbox, `docker`, `docker compose` and BuildKit work as on a workstation:
 published ports and `network_mode: host` services answer on the agent's `127.0.0.1`, folders it
 binds are writable, and image pulls go through its allowlist, so add the registries it needs
-(`registry-1.docker.io`, `auth.docker.io` and `production.cloudfront.docker.com` for Docker Hub).
-A container or build step reaches the internet only through the proxy at `http://10.0.2.2:3128`.
-Images take room in the agent's sandbox home, so watch free disk space. Turning Docker off, or
-archiving the agent, stops its engine and removes its containers, images and volumes.
+(`registry-1.docker.io`, `auth.docker.io` and `production.cloudfront.docker.com` for Docker Hub;
+`ghcr.io` with `pkg-containers.githubusercontent.com`). Containers and build steps get the proxy at
+`http://10.0.2.2:3128` in their environment, so `apt`, `pip` and `npm` inside reach the allowlist
+too. Each Docker agent's engine maps its own slice of 65536 subordinate ids, so the user's grant
+sets how many agents can run Docker at once: 65536 ids give one; add more with
+`usermod --add-subuids` and `--add-subgids` for more. An engine does not start on a disk under
+Seti's warning level of free space and keeps at most 20 GB of images, containers and volumes.
+Turning Docker off, or archiving the agent, stops its engine, gives the user back anything its
+containers handed to other ids in its folders, and removes its containers, images and volumes;
+Clean gives ownership back first too.
 [Security](security.md#docker-for-one-agent) describes the boundary.
 
 ### Allowed hosts and host patterns

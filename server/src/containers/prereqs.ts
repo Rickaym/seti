@@ -19,25 +19,26 @@ const ENGINE_BINARIES = [
   'ip',
 ]
 
-/** A subordinate id range of the user: the first host id and how many follow. */
-export interface SubidRange {
-  start: number
-  count: number
-}
-
-/** The first range in an /etc/subuid or /etc/subgid text that names the user and is big enough. */
-export function subidRange(text: string, user: { name: string; id: number }): SubidRange | null {
+/**
+ * The first host ids of the user's slices: every range in an /etc/subuid or /etc/subgid text that
+ * names the user, cut into slices of 65536, one per agent's engine.
+ */
+export function subidSlices(text: string, user: { name: string; id: number }): number[] {
+  const slices: number[] = []
   for (const line of text.split('\n')) {
-    const [owner, start, count] = line.trim().split(':')
-    if ((owner !== user.name && owner !== String(user.id)) || start === undefined || count === undefined) {
+    const [owner, start, count] = line
+      .trim()
+      .split(':')
+      .map((part) => part.trim())
+    const first = Number(start)
+    if ((owner !== user.name && owner !== String(user.id)) || !Number.isSafeInteger(first) || first <= 0) {
       continue
     }
-    const range = { start: Number(start), count: Number(count) }
-    if (Number.isSafeInteger(range.start) && range.start > 0 && range.count >= SUBID_COUNT) {
-      return range
+    for (let at = 0; at + SUBID_COUNT <= Number(count); at += SUBID_COUNT) {
+      slices.push(first + at)
     }
   }
-  return null
+  return slices
 }
 
 const readText = (file: string) => {
@@ -60,8 +61,9 @@ const setuidRoot = (file: string | null) => {
 export interface EngineHost {
   newuidmap: string
   newgidmap: string
-  uids: SubidRange
-  gids: SubidRange
+  /** One uid slice and one gid slice per agent engine that may run at once. */
+  uids: number[]
+  gids: number[]
 }
 
 /** The host's parts for a container engine and the first one missing, if any. */
@@ -78,9 +80,9 @@ export function engineHost(): EngineCheck {
   }
   const { username, uid } = os.userInfo()
   const user = { name: username, id: uid }
-  const uids = subidRange(readText('/etc/subuid'), user)
-  const gids = subidRange(readText('/etc/subgid'), user)
-  if (uids === null || gids === null) {
+  const uids = subidSlices(readText('/etc/subuid'), user)
+  const gids = subidSlices(readText('/etc/subgid'), user)
+  if (uids.length === 0 || gids.length === 0) {
     return lacking('no_subids')
   }
   if (ENGINE_BINARIES.some((name) => binaryPath(name) === null)) {

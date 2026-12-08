@@ -20,7 +20,8 @@ export const DOCKER_HINT =
   'Runs a Docker engine of its own beside the agent, behind its sandbox: docker and docker compose ' +
   'work, containers see only its folders, share its private localhost and reach the internet only ' +
   "through its allowlist, and image pulls go through it too. Containers count against the agent's " +
-  "memory and CPU caps. They still share this machine's kernel."
+  "memory and CPU caps. They still share this machine's kernel. Registries it pulls from must be " +
+  "on the agent's allowlist."
 
 /** What turning it off or archiving the agent does to what it made. */
 export const DOCKER_OFF_CONSEQUENCE = 'Stops its engine and removes its containers, images and volumes'

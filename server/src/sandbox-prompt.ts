@@ -32,9 +32,10 @@ const DOCKER_LINES = [
   'Dotfiles, ~/.seti, ~/.ssh and cloud credentials are not available.',
   'Docker: docker, docker compose and BuildKit work with an engine of your own (DOCKER_HOST is set). It sees ' +
     'only what you see, and its storage is yours alone. Containers share your localhost: published ports and ' +
-    '`network_mode: host` services answer on 127.0.0.1 here. Image pulls go through your allowlist; a ' +
-    `container or build reaches the internet only through it, at ${CONTAINER_PROXY_URL} (pass it as ` +
-    'HTTPS_PROXY, for example as a build arg). --privileged and host devices do not work.',
+    '`network_mode: host` services answer on 127.0.0.1 here. Pulls, builds and containers reach the internet ' +
+    `only through your allowlist; containers and builds get the proxy (${CONTAINER_PROXY_URL}) in their ` +
+    'environment, so add any registry you pull from to your allowlist. --privileged does not work. If docker ' +
+    'cannot connect, /tmp/seti-containers/engine.log says why.',
 ]
 
 const baseLines = (task: Task) => (task.docker ? [...DOCKER_LINES, ...SANDBOX_LINES.slice(1)] : SANDBOX_LINES)
