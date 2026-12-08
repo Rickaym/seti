@@ -98,7 +98,7 @@ function DeviceRow({ device, own }: { device: PushDevice; own: boolean }) {
 export function PushDevicesCard({ status }: { status: NotificationStatus }) {
   const own = deviceId()
   return (
-    <SettingsCard title="Push devices">
+    <SettingsCard fold title="Push devices">
       {status.devices.length === 0 && <CardNote>No device gets push yet.</CardNote>}
       {status.devices.map((device) => (
         <DeviceRow key={device.device_id} device={device} own={device.device_id === own} />
