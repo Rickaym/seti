@@ -1,5 +1,6 @@
 import { withoutRule, type PermissionBehavior, type RuleEffect, type RuleOutcome } from '@seti/shared'
 import { X } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { BEHAVIOR_TITLE } from '@/lib/words'
@@ -84,19 +85,20 @@ export function RulePreview({
                       {note}
                     </span>
                   )}
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    variant="ghost"
+                  <Hint text="Drop">
+                    <Button
+                      type="button"
+                      size="icon-xs"
+                      variant="ghost"
 
-                    aria-label={`Drop ${listed.rule}`}
-                    title="Drop"
-                    onClick={() => {
-                      onText(withoutRule(text, listed))
-                    }}
-                  >
-                    <X />
-                  </Button>
+                      aria-label={`Drop ${listed.rule}`}
+                      onClick={() => {
+                        onText(withoutRule(text, listed))
+                      }}
+                    >
+                      <X />
+                    </Button>
+                  </Hint>
                 </li>
               )
             })}

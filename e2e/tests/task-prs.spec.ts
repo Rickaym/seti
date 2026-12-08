@@ -4,6 +4,7 @@ import type { AuditPage, LinkedPrState, Task } from '@seti/shared'
 import { openSeedDb, type SeedValue } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 
 const API_PR = 'https://github.com/e2e/api/pull/5'
 const WEB_PR = 'https://github.com/e2e/web/pull/9'
@@ -45,7 +46,7 @@ test('links two pull requests from different repos to one task and unlinks one',
   await linkByUrl(page, WEB_PR)
   const api = main.getByRole('group', { name: 'Pull request api#5' })
   const web = main.getByRole('group', { name: 'Pull request web#9' })
-  await expect(api.getByRole('link', { name: 'api#5' })).toHaveAttribute('title', 'No status from GitHub')
+  await expectHint(page, api.getByRole('link', { name: 'api#5' }), 'No status from GitHub')
   await expect(web).toBeVisible()
   await expect(web.getByRole('link', { name: 'web#9' })).toHaveAttribute('href', WEB_PR)
   const listItem = page.locator(`[data-task-id="${id}"]`)

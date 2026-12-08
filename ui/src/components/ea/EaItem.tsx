@@ -1,5 +1,6 @@
 import { Headset, Mic, MicOff, Phone, PhoneOff } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
+import { Hint } from '@/components/Hint'
 import { useCommands } from '@/components/palette/useCommands'
 import { Button } from '@/components/ui/button'
 import { useCoarsePointer, useNarrow } from '@/hooks/useMedia'
@@ -124,20 +125,21 @@ function UnreadBadge() {
   ]
   const label = parts.filter((part) => part !== '').join(', ')
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      data-testid="ea-unread"
-      onClick={() => {
-        navigate('ea')
-      }}
-      className={cn(ITEM, HOVER, 'px-1')}
-    >
-      <span className="min-w-4 bg-primary px-1 text-center text-2xs font-semibold text-primary-foreground tabular-nums">
-        {unread + waiting}
-      </span>
-    </button>
+    <Hint text={label}>
+      <button
+        type="button"
+        aria-label={label}
+        data-testid="ea-unread"
+        onClick={() => {
+          navigate('ea')
+        }}
+        className={cn(ITEM, HOVER, 'px-1')}
+      >
+        <span className="min-w-4 bg-primary px-1 text-center text-2xs font-semibold text-primary-foreground tabular-nums">
+          {unread + waiting}
+        </span>
+      </button>
+    </Hint>
   )
 }
 
@@ -194,31 +196,33 @@ function LiveBar({ call, open, details, onToggle, onMic, onHangUp }: LiveProps) 
           </span>
         )}
       </button>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        className="h-full"
-        disabled={!connected}
-        aria-pressed={!micOn}
-        aria-label={micLabel}
-        title={micLabel}
-        onClick={() => {
-          onMic(!micOn)
-        }}
-      >
-        {micOn ? <Mic /> : <MicOff />}
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        className="h-full text-destructive hover:bg-destructive/15 hover:text-destructive"
-        aria-label="Hang up the EA call"
-        aria-keyshortcuts={CALL_SHORTCUT.aria}
-        title={`Hang up (${CALL_SHORTCUT.label})`}
-        onClick={onHangUp}
-      >
-        <PhoneOff />
-      </Button>
+      <Hint text={micLabel}>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="h-full"
+          disabled={!connected}
+          aria-pressed={!micOn}
+          aria-label={micLabel}
+          onClick={() => {
+            onMic(!micOn)
+          }}
+        >
+          {micOn ? <Mic /> : <MicOff />}
+        </Button>
+      </Hint>
+      <Hint text={`Hang up (${CALL_SHORTCUT.label})`}>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="h-full text-destructive hover:bg-destructive/15 hover:text-destructive"
+          aria-label="Hang up the EA call"
+          aria-keyshortcuts={CALL_SHORTCUT.aria}
+          onClick={onHangUp}
+        >
+          <PhoneOff />
+        </Button>
+      </Hint>
     </div>
   )
 }
