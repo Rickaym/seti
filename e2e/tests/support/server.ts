@@ -241,6 +241,14 @@ async function launch(args: string[], given: NodeJS.ProcessEnv, drop: 'worker' |
   }
 }
 
+/** Seti finds a newuidmap that is not setuid root first, so no agent starts a real Docker engine. */
+function withoutEngine(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const dir = path.join(paths.root, 'no-engine')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'newuidmap'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  return { ...env, PATH: `${dir}${path.delimiter}${env.PATH ?? ''}` }
+}
+
 /** Seeds this worker's scratch files and starts its own Seti on a port the OS picks. */
 export async function startWorkerServer(extraEnv: NodeJS.ProcessEnv = {}): Promise<WorkerServer> {
   fs.mkdirSync(paths.home, { recursive: true })
@@ -250,7 +258,7 @@ export async function startWorkerServer(extraEnv: NodeJS.ProcessEnv = {}): Promi
   seedSessions()
   seedPlugin()
   seedCredentials()
-  return launch(['--import', 'tsx', 'src/index.ts'], { ...serverEnv(), ...extraEnv }, 'worker')
+  return launch(['--import', 'tsx', 'src/index.ts'], withoutEngine({ ...serverEnv(), ...extraEnv }), 'worker')
 }
 
 /** Builds the demo's bundle and starts it with nothing but what its container gives it. */
