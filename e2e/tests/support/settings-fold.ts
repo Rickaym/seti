@@ -20,8 +20,12 @@ const FOLDED = [
 
 /** Opens every folded card before the page loads, so specs about a card's content find it. */
 export function openFoldedCards(keys: readonly string[]): void {
-  for (const key of keys) {
-    localStorage.setItem(`seti.settings.open:${key}`, '1')
+  try {
+    for (const key of keys) {
+      localStorage.setItem(`seti.settings.open:${key}`, '1')
+    }
+  } catch {
+    // A sandboxed frame, such as a mod view or a shared page, has no storage and no settings.
   }
 }
 
