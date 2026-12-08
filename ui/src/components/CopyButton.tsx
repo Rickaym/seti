@@ -2,10 +2,8 @@ import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
-import { toast } from '@/lib/toast'
+import { copyText } from '@/lib/copy'
 import { cn } from '@/lib/utils'
-
-const copyFailed = () => toast.error('Copy failed; select the text instead')
 
 /** How long the check mark stays after a copy. */
 const COPIED_MS = 1500
@@ -27,30 +25,15 @@ function useCopied() {
   return [copied, setCopied] as const
 }
 
-/** A copy icon that turns into a check, with a notice a phone skips since the check says it. */
-export function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useCopied()
-  const copy = () => {
-    navigator.clipboard.writeText(text).then(() => {
-      setCopied(true)
-      toast.success(`${label} copied`, { phoneQuiet: true })
-    }, copyFailed)
-  }
-  return (
-    <Button size="icon-xs" variant="ghost" aria-label={`Copy ${label.toLowerCase()}`} onClick={copy}>
-      {copied ? <Check /> : <Copy />}
-    </Button>
-  )
-}
-
-/** A quiet copy icon that turns into a check for a moment once the text is on the clipboard. */
-export function CopyIconButton({
+/** A copy icon that turns into a check for a moment once the text is on the clipboard. */
+export function CopyButton({
   text,
   label,
   className,
   variant = 'ghost',
 }: {
   text: string
+  /** The button's name, such as "Copy link". */
   label: string
   className?: string
   /** outline matches the bordered icon buttons of a header. */
@@ -70,9 +53,7 @@ export function CopyIconButton({
           className,
         )}
         onClick={() => {
-          navigator.clipboard.writeText(text).then(() => {
-            setCopied(true)
-          }, copyFailed)
+          void copyText(text, label, true).then(setCopied)
         }}
       >
         {copied ? <Check /> : <Copy />}

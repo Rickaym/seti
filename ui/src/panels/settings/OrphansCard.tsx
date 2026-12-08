@@ -8,18 +8,12 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { refreshStorage } from '@/hooks/useStorage'
+import { copyText } from '@/lib/copy'
 import { toast } from '@/lib/toast'
 import { bytesLabel, sizeLabel } from '@/panels/resources/format'
 import { SettingRow, SettingsCard } from './layout'
 
 const items = (count: number) => `${String(count)} ${count === 1 ? 'orphan' : 'orphans'}`
-
-const copyPath = (dir: string) => {
-  navigator.clipboard.writeText(dir).then(
-    () => toast.success('Path copied'),
-    () => toast.error('Copy failed'),
-  )
-}
 
 function OrphanRow({ orphan, picked, onToggle }: { orphan: Orphan; picked: boolean; onToggle: (on: boolean) => void }) {
   const what = orphan.kind === 'worktree_record' ? `a worktree record of ${orphan.where}` : `in ${orphan.where}`
@@ -51,7 +45,7 @@ function OrphanRow({ orphan, picked, onToggle }: { orphan: Orphan; picked: boole
             size="icon-sm"
             aria-label={`Copy path of ${orphan.path}`}
             onClick={() => {
-              copyPath(orphan.path)
+              void copyText(orphan.path, 'Path')
             }}
           >
             <Copy />
