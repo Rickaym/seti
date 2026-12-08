@@ -56,6 +56,14 @@ export interface McpSessionState {
   sign_in: McpSignIn
   /** When the session reported it. */
   at: string
+  /** The plugin, off for this agent, that brings the server; turning it on loads the server. */
+  plugin_off?: PluginRef
+}
+
+/** A Seti plugin by its access id and its name. */
+export interface PluginRef {
+  id: string
+  name: string
 }
 
 export interface AccessProfile {

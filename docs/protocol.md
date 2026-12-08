@@ -111,6 +111,11 @@ between two steps; an interrupt; a hook at subagent start.
   A failure is not a Needs you item. An agent without an open process gets the plain line and the
   next start loads it. Only the user's own switch or Allow starts this; it reaches nothing a
   start would not.
+- ENT-25: An agent's access MUST NOT offer a switch for a plugin's MCP server or a claude.ai
+  connector that no probe lists, since nothing installed brings it. A server missing from the
+  agent's latest session because the agent has its plugin off MUST say so by the plugin's name
+  ("The acme plugin is off for this agent"), styled as an off state rather than a failure, with a
+  Turn on button that sets the plugin's own switch for the agent as that switch does.
 - ENT-17: Workspace: `id`, `name` (at most 60, unique ignoring case), `position`, `created_at`. An
   agent started without one joins the first by position. The last workspace, and one holding any
   agent (archived included), MUST NOT be deleted.
