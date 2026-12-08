@@ -26,7 +26,11 @@ type Handler<E> = ((event: E) => void) | undefined
 
 interface ChildProps {
   ref?: Ref<HTMLElement>
+  children?: ReactNode
+  'aria-label'?: string | undefined
   'aria-describedby'?: string | undefined
+  'aria-description'?: string | undefined
+  'data-hint'?: string | undefined
   onPointerEnter?: Handler<PointerEvent>
   onPointerLeave?: Handler<PointerEvent>
   onPointerDown?: Handler<PointerEvent>
@@ -157,11 +161,14 @@ export function Hint({
   const empty = text === undefined || text === null || text === ''
   const { props } = child
   const mouse = (event: PointerEvent) => event.pointerType !== 'touch' && !empty
+  const said = typeof text === 'string' && text !== props['aria-label'] && text !== props.children
   return (
     <>
       {cloneElement(child, {
         ref,
         'aria-describedby': open ? id : props['aria-describedby'],
+        'aria-description': said ? text : props['aria-description'],
+        'data-hint': empty ? props['data-hint'] : '',
         onPointerEnter: both(props.onPointerEnter, (event) => {
           if (mouse(event)) {
             later()

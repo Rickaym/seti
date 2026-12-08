@@ -440,7 +440,8 @@ html[data-titlebar='overlay']
   }
 
   /* A long press opens the control's hint, not the system's callout or a text selection. */
-  [data-slot='tooltip-trigger'] {
+  [data-slot='tooltip-trigger'],
+  [data-hint] {
     -webkit-touch-callout: none;
     user-select: none;
   }
