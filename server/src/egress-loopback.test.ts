@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { sql, tasks } from './db.js'
 import { openLoopback, proxyAuthorized } from './egress-loopback.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const TOKEN = 'a'.repeat(32)
@@ -74,18 +75,14 @@ describe('the loopback listener', () => {
 })
 
 describe('the switch', () => {
-  const app = createApp()
+  const { sendRaw } = userApi(createApp())
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-proxy-switch-'))
   afterAll(() => {
     fs.rmSync(root, { recursive: true, force: true })
   })
 
   const patch = async (id: string, auth: Record<string, string>, on: boolean) =>
-    app.request(`/api/tasks/${id}`, {
-      method: 'PATCH',
-      headers: { host: 'localhost', 'content-type': 'application/json', ...auth },
-      body: JSON.stringify({ unsandboxed_proxy: on }),
-    })
+    sendRaw('PATCH', `/tasks/${id}`, { unsandboxed_proxy: on }, auth)
 
   it("is the user's alone, audited, and refused to the EA", async () => {
     const id = `proxy-switch-${randomUUID()}`

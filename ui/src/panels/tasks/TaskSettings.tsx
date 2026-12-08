@@ -9,10 +9,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useNarrow } from '@/hooks/useMedia'
 import { useSandboxed } from '@/hooks/useSandboxed'
+import { useScrollEdges } from '@/hooks/useScrollEdges'
 import { WIDE_BUTTON, WIDE_LABEL } from '@/lib/wide-label'
 import { TaskAccessDialog } from '@/panels/access/TaskAccess'
 import { ContinueOn } from '@/panels/tasks/ContinueOn'
-import { DreamActions } from '@/panels/tasks/DreamActions'
 import { LifecycleActions } from '@/panels/tasks/LifecycleActions'
 import { NewRoleDialog, type RoleOwner } from '@/panels/tasks/RolePicker'
 import { SessionFields } from '@/panels/tasks/SessionFields'
@@ -66,6 +66,22 @@ const roleOwner = (task: Task): RoleOwner => ({
 })
 
 /** What is not needed at a glance, behind a cog: a popover, or a bottom sheet on phones. */
+/** One tab's rows; an edge with more rows past it fades, so a phone sees the tab scrolls. */
+function SectionPanel({ id, children }: { id: SectionId; children: ReactNode }) {
+  const { ref, edges } = useScrollEdges('y')
+  return (
+    <TabsContent
+      ref={ref}
+      value={id}
+      data-fade-top={edges.start ? '' : undefined}
+      data-fade-bottom={edges.end ? '' : undefined}
+      className="min-h-56 overflow-y-auto overscroll-contain px-3 py-3 max-md:min-h-72 max-md:px-4"
+    >
+      {children}
+    </TabsContent>
+  )
+}
+
 export const TaskSettings = memo(function TaskSettingsView({
   task,
   onChanged,
@@ -118,7 +134,7 @@ export const TaskSettings = memo(function TaskSettingsView({
     general: (
       <Fields>
         <SettingRows tab="general" context={context} />
-        <Row label="Folders">
+        <Row label="Folders" stack>
           <TaskLocation task={task} onChanged={onChanged} />
         </Row>
       </Fields>
@@ -127,7 +143,7 @@ export const TaskSettings = memo(function TaskSettingsView({
       <Fields>
         <SettingRows tab="access" context={context} />
         {task.setup !== null && task.setup.withheld.length > 0 && (
-          <Row label="Held back">
+          <Row label="Held back" stack>
             <HeldBack setup={task.setup} />
           </Row>
         )}
@@ -172,19 +188,14 @@ export const TaskSettings = memo(function TaskSettingsView({
         ))}
       </TabsList>
       {SECTIONS.map(({ id }) => (
-        <TabsContent
-          key={id}
-          value={id}
-          className="min-h-56 overflow-y-auto overscroll-contain px-3 py-3 max-md:min-h-72 max-md:px-4"
-        >
+        <SectionPanel key={id} id={id}>
           {panels[id]}
-        </TabsContent>
+        </SectionPanel>
       ))}
     </Tabs>
   )
   const actions = (
     <div className="grid gap-2">
-      {caps?.dreams !== false && <DreamActions taskId={task.id} open={open} />}
       <ContinueOn
         task={task}
         running={running}

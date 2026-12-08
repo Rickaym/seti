@@ -1,28 +1,11 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import type { APIRequestContext } from '@playwright/test'
 import type { ChannelSecret, ChannelSubscription } from '@seti/shared'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings } from './support/agent-settings.js'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
 
-/** An idle task that wakes on updates; nothing in its transcript and no agent running. */
-async function seedTask(title: string, pinned = false): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, input_mode, pinned, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 'idle', 'wake', ${pinned ? 'true' : 'false'}, ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
+const seedTask = async (title: string, pinned = false) => seedIdleAgent(title, { pinned })
 
 async function newChannel(request: APIRequestContext, name: string): Promise<ChannelSecret> {
   const response = await request.post('/api/channels', { data: { name, preset: 'generic', subscribe_ea: false } })
@@ -79,21 +62,21 @@ test("the EA row toggles between reporting and acting on a channel's alerts", as
   try {
     await page.goto('/#settings/channels')
     const card = page.getByRole('main').getByRole('region', { name: `E2E asks ${tag}` })
-    const act = card.getByRole('button', { name: 'Auto act', exact: true })
+    const act = card.getByRole('switch', { name: 'Auto act', exact: true })
     await expect(act).toHaveCount(0)
 
     await card.getByRole('switch', { name: `E2E asks ${tag} EA delivery` }).click()
-    await expect(act).toHaveAttribute('aria-pressed', 'false')
+    await expect(act).toHaveAttribute('aria-checked', 'false')
     expect(await eaMode()).toBe('report')
 
     await act.click()
-    await expect(act).toHaveAttribute('aria-pressed', 'true')
+    await expect(act).toHaveAttribute('aria-checked', 'true')
     await expect.poll(eaMode).toBe('act')
 
     await page.reload()
-    await expect(act).toHaveAttribute('aria-pressed', 'true')
+    await expect(act).toHaveAttribute('aria-checked', 'true')
     await act.click()
-    await expect(act).toHaveAttribute('aria-pressed', 'false')
+    await expect(act).toHaveAttribute('aria-checked', 'false')
     await expect.poll(eaMode).toBe('report')
   } finally {
     await request.delete(`/api/channels/${channel.id}`)

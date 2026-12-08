@@ -7,7 +7,7 @@ import { editedDenial, editedRunNote } from './edit-notes.js'
 import { namesTool } from './review-hooks.js'
 import { endSession, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 /** An MCP call the fake plays: the tool and its input. */
@@ -74,7 +74,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendRaw } = userApi(app)
 const created: string[] = []
 const SEND = 'mcp__chat__send_message'
 
@@ -89,16 +89,8 @@ async function newTask(): Promise<Task> {
   return task
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
-  return app.request(`/api${path}`, {
-    method,
-    headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
-
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await send(method, path, body)
+  const res = await sendRaw(method, path, body)
   const json = (await res.json()) as { data: T; error?: { detail: string } }
   if (res.status !== 200) {
     throw new Error(`${String(res.status)} ${json.error?.detail ?? ''}`)
@@ -169,7 +161,7 @@ describe('review rules', () => {
 
   it('take only an MCP tool or server', async () => {
     const task = await newTask()
-    const res = await send('POST', `/tasks/${task.id}/permissions/rules`, { behavior: 'review', rule: 'Bash' })
+    const res = await sendRaw('POST', `/tasks/${task.id}/permissions/rules`, { behavior: 'review', rule: 'Bash' })
     expect(res.status).toBe(400)
   })
 
@@ -301,7 +293,7 @@ describe('review rules', () => {
     await runTurn(task.id, JSON.stringify([message('Hi')]))
     const request = await waitingRequest(task.id)
     const path = `/tasks/${task.id}/permission-requests/${request.id}`
-    expect((await send('POST', path, { decision: 'allow', fields: { thread: 'T1' } })).status).toBe(400)
+    expect((await sendRaw('POST', path, { decision: 'allow', fields: { thread: 'T1' } })).status).toBe(400)
     await call('POST', path, { decision: 'allow' })
     expect(await outcomes(task)).toEqual([`ran ${JSON.stringify({ channel: 'C1', text: 'Hi' })}`])
   })
@@ -314,7 +306,7 @@ describe('review rules', () => {
     const request = await waitingRequest(task.id)
     expect(request.editable).toBe(false)
     const path = `/tasks/${task.id}/permission-requests/${request.id}`
-    expect((await send('POST', path, { decision: 'allow', fields: { text: 'Use it' } })).status).toBe(409)
+    expect((await sendRaw('POST', path, { decision: 'allow', fields: { text: 'Use it' } })).status).toBe(409)
     await call('POST', path, { decision: 'deny' })
     await outcomes(task)
   })

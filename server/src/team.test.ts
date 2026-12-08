@@ -9,6 +9,7 @@ import { auditEvents } from './store/audit.js'
 import { eaInbox } from './store/inbox.js'
 import { teamMessages } from './store/team.js'
 import { ensureMember, postTeamMessage, TEAM_BURST, TEAM_LOOP } from './team.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH, EA_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -52,6 +53,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const LOCAL = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
 let taskNumber = 0
 const created: string[] = []
@@ -128,25 +130,13 @@ describe('handles', () => {
     const id = await newTask('Billing export')
     await tasks.setTitle(id, 'Something else entirely')
     expect(await handleOf(id)).toBe('billing')
-    const renamed = await app.request(`/api/team/members/${id}`, {
-      method: 'PATCH',
-      headers: LOCAL,
-      body: JSON.stringify({ handle: '@Invoices' }),
-    })
+    const renamed = await sendRaw('PATCH', `/team/members/${id}`, { handle: '@Invoices' })
     expect(renamed.status).toBe(200)
     expect(await handleOf(id)).toBe('invoices')
     const other = await newTask('Payments')
-    const taken = await app.request(`/api/team/members/${other}`, {
-      method: 'PATCH',
-      headers: LOCAL,
-      body: JSON.stringify({ handle: 'invoices' }),
-    })
+    const taken = await sendRaw('PATCH', `/team/members/${other}`, { handle: 'invoices' })
     expect(taken.status).toBe(409)
-    const reserved = await app.request(`/api/team/members/${other}`, {
-      method: 'PATCH',
-      headers: LOCAL,
-      body: JSON.stringify({ handle: 'all' }),
-    })
+    const reserved = await sendRaw('PATCH', `/team/members/${other}`, { handle: 'all' })
     expect(reserved.status).toBe(400)
     await auditEvents.settled()
     expect(await auditEvents.latest('team.member_changed')).toMatchObject({
@@ -159,8 +149,7 @@ describe('handles', () => {
   it('gives a renamed agent the handle its new title suggests', async () => {
     const id = await newTask('Billing export')
     expect(await handleOf(id)).toBe('billing')
-    const rename = async (title: string) =>
-      app.request(`/api/tasks/${id}`, { method: 'PATCH', headers: LOCAL, body: JSON.stringify({ title }) })
+    const rename = async (title: string) => sendRaw('PATCH', `/tasks/${id}`, { title })
     expect((await rename('Ledger sync')).status).toBe(200)
     expect(await handleOf(id)).toBe(handleCandidates('Ledger sync')[0])
     await auditEvents.settled()
@@ -267,11 +256,12 @@ describe('delivery', () => {
     const stale = await newTask('Ea stale')
     await sql`UPDATE task SET updated_at = '2000-01-01T00:00:00.000Z' WHERE id = ${stale}`
     await busy(running)
-    const response = await app.request('/api/team/messages', {
-      method: 'POST',
-      headers: { ...LOCAL, ...EA_AUTH },
-      body: JSON.stringify({ text: 'The user asks everyone to pause deploys.' }),
-    })
+    const response = await sendRaw(
+      'POST',
+      '/team/messages',
+      { text: 'The user asks everyone to pause deploys.' },
+      EA_AUTH,
+    )
     const posted = ((await response.json()) as { data: TeamPosted }).data
     expect(posted.message.author_kind).toBe('ea')
     expect(modes(posted)).toEqual({ [running]: 'next', [idle]: 'held' })
@@ -283,11 +273,7 @@ describe('delivery', () => {
     const author = await newTask('Self author')
     const muted = await newTask('Muted listener')
     await sql`UPDATE task SET updated_at = ${new Date().toISOString()} WHERE id IN (${author}, ${muted})`
-    await app.request(`/api/team/members/${muted}`, {
-      method: 'PATCH',
-      headers: LOCAL,
-      body: JSON.stringify({ muted: true }),
-    })
+    await sendRaw('PATCH', `/team/members/${muted}`, { muted: true })
     const posted = await postTeamMessage({ kind: 'task', taskId: author }, '@self @muted @all ping')
     expect(posted.deliveries.find((d) => d.task_id === author)).toBeUndefined()
     expect(posted.deliveries.find((d) => d.task_id === muted)).toMatchObject({ mode: 'skipped', reason: 'muted' })
@@ -381,11 +367,7 @@ describe('delivery', () => {
       urgent: true,
       message_id: posted.message.id,
     })
-    await app.request('/api/team/messages', {
-      method: 'POST',
-      headers: { ...LOCAL, ...EA_AUTH },
-      body: JSON.stringify({ text: '@ea noted' }),
-    })
+    await sendRaw('POST', '/team/messages', { text: '@ea noted' }, EA_AUTH)
     const after = await eaInbox.due(new Date(Date.now() + 1000).toISOString(), 50, ['team_mention'])
     expect(after).toHaveLength(due.length)
   })
@@ -398,11 +380,7 @@ describe('delivery', () => {
     await waitIdle(asker)
     await busy(asker)
     const reply = async (body: unknown, via = true) =>
-      app.request('/api/team/messages', {
-        method: 'POST',
-        headers: via ? { ...LOCAL, ...EA_AUTH } : LOCAL,
-        body: JSON.stringify(body),
-      })
+      sendRaw('POST', '/team/messages', body, via ? { ...LOCAL, ...EA_AUTH } : LOCAL)
     const response = await reply({ text: 'The user decides merges; I have asked them.', reply_to: asked.message.id })
     const posted = ((await response.json()) as { data: TeamPosted }).data
     expect(posted.message).toMatchObject({
@@ -454,7 +432,7 @@ describe('team routes', () => {
       posted.push(await postTeamMessage({ kind: 'user' }, `page ${text}`))
     }
     const before = posted[3]?.message.id ?? 0
-    const listed = await app.request(`/api/team/messages?before=${String(before)}&limit=2`, { headers: LOCAL })
+    const listed = await sendRaw('GET', `/team/messages?before=${String(before)}&limit=2`)
     const body = (await listed.json()) as { data: { text: string }[] }
     expect(body.data.map((m) => m.text)).toEqual(['page two', 'page three'])
   })
@@ -463,10 +441,10 @@ describe('team routes', () => {
     const id = await newTask('Roster member')
     const first = await postTeamMessage({ kind: 'user' }, 'first')
     await postTeamMessage({ kind: 'user' }, 'second')
-    const listed = await app.request(`/api/team/messages?after=${String(first.message.id)}`, { headers: LOCAL })
+    const listed = await sendRaw('GET', `/team/messages?after=${String(first.message.id)}`)
     const body = (await listed.json()) as { data: { text: string }[] }
     expect(body.data.map((m) => m.text)).toEqual(['second'])
-    const roster = (await (await app.request('/api/team/members', { headers: LOCAL })).json()) as {
+    const roster = (await (await sendRaw('GET', '/team/members')).json()) as {
       data: { task_id: string; handle: string }[]
     }
     expect(roster.data.find((member) => member.task_id === id)?.handle).toBe('roster')
@@ -474,7 +452,7 @@ describe('team routes', () => {
 
   it('resumes the stream with missed messages, and resets after a gap too long to fill', async () => {
     const opening = async (after: number) => {
-      const res = await app.request(`/api/team/stream?after=${String(after)}`, { headers: LOCAL })
+      const res = await sendRaw('GET', `/team/stream?after=${String(after)}`)
       const body: ReadableStream<Uint8Array> | null = res.body
       const reader = body?.getReader()
       const chunk = await reader?.read()

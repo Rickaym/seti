@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { canonicalRoot } from './git-dirs.js'
+import { readHostConfig } from './mcp-borrowed.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
 import { sandboxClaudeJson, sandboxServers } from './sandbox-claude-json.js'
 import { codexLocks } from './sandbox-codex.js'
@@ -509,6 +510,11 @@ describe('bwrapArgs', () => {
     expect(args).not.toContain('--new-session')
     expect(args).toEqual(expect.arrayContaining(['--unshare-pid', '--unshare-net', '--die-with-parent']))
   })
+  it("shares the network it starts in, its container engine's, when it has none of its own", () => {
+    const args = bwrapArgs([], '/work', false, false)
+    expect(args).not.toContain('--unshare-net')
+    expect(args).toEqual(expect.arrayContaining(['--unshare-user', '--unshare-pid', '--unshare-ipc']))
+  })
 })
 
 describe('projectSlug', () => {
@@ -552,7 +558,7 @@ describe('sandboxClaudeJson', () => {
   it('copies onboarding state, the profile and secret-free MCP servers, nothing else', () => {
     const copy = path.join(root, 'copy.json')
     touch(copy, JSON.stringify({ numStartups: 3, primaryApiKey: 'left-over' }))
-    sandboxClaudeJson(host, copy)
+    sandboxClaudeJson(readHostConfig(host), copy)
     const written = JSON.parse(fs.readFileSync(copy, 'utf8')) as Record<string, unknown>
     expect(written).toEqual({
       numStartups: 3,
@@ -569,7 +575,10 @@ describe('sandboxClaudeJson', () => {
 
   it('adds servers the host signed in to as transport and URL, and the local servers of the task', () => {
     const copy = path.join(root, 'signed-in.json')
-    sandboxClaudeJson(host, copy, { signedIn: new Set(['tracker', 'headed', 'local-keyed']), projects: ['/work/app'] })
+    sandboxClaudeJson(readHostConfig(host), copy, {
+      signedIn: new Set(['tracker', 'headed', 'local-keyed']),
+      projects: ['/work/app'],
+    })
     const written = JSON.parse(fs.readFileSync(copy, 'utf8')) as Record<string, unknown>
     expect(written.mcpServers).toEqual({
       plain: { type: 'stdio', command: 'my-mcp' },
@@ -590,7 +599,7 @@ describe('sandboxClaudeJson', () => {
 
   it("adds a keyed server without its keys when the task's profile has a header rule for its host", () => {
     const copy = path.join(root, 'covered.json')
-    sandboxClaudeJson(host, copy, {
+    sandboxClaudeJson(readHostConfig(host), copy, {
       signedIn: new Set(),
       projects: ['/work/app'],
       covered: (name) => name === 'tracker.example.com' || name === 'local.example.com',
@@ -603,7 +612,7 @@ describe('sandboxClaudeJson', () => {
 
   it('leaves out the servers the task turned off, user and project ones alike', () => {
     const copy = path.join(root, 'denied.json')
-    sandboxClaudeJson(host, copy, {
+    sandboxClaudeJson(readHostConfig(host), copy, {
       signedIn: new Set(['tracker']),
       projects: ['/work/app'],
       denied: new Set(['tracker', 'plain', 'local']),
@@ -618,7 +627,7 @@ describe('sandboxClaudeJson', () => {
 
   it('adds borrowed servers as user servers, under the same rules for keys and choices', () => {
     const copy = path.join(root, 'borrowed.json')
-    sandboxClaudeJson(host, copy, {
+    sandboxClaudeJson(readHostConfig(host), copy, {
       signedIn: new Set(['oauth']),
       projects: ['/work/app'],
       denied: new Set(['off']),
@@ -645,7 +654,7 @@ describe('sandboxClaudeJson', () => {
 
   it('starts from nothing when the host has no config', () => {
     const copy = path.join(root, 'fresh.json')
-    sandboxClaudeJson(path.join(root, 'missing.json'), copy)
+    sandboxClaudeJson(readHostConfig(path.join(root, 'missing.json')), copy)
     expect(JSON.parse(fs.readFileSync(copy, 'utf8'))).toEqual({ hasCompletedOnboarding: true, mcpServers: {} })
     expect(sandboxServers('nope', new Set())).toEqual({})
   })

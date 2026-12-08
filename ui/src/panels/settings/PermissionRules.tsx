@@ -11,6 +11,7 @@ import {
 import { Plus, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { apiDelete, apiPost, errorText } from '@/api'
+import { Hint } from '@/components/Hint'
 import { InfoTip } from '@/components/InfoTip'
 import { OptionSelect } from '@/components/OptionSelect'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
@@ -66,35 +67,37 @@ function RuleRow({ entry }: { entry: RuleEntry }) {
   const { behavior, rule, note, onRemove } = entry
   return (
     <li className="flex min-h-7 items-center gap-2 border-b border-border px-3 last:border-b-0 pointer-coarse:min-h-11">
-      <button
-        type="button"
-        aria-expanded={open}
-        title={open ? undefined : rule}
-        className="min-w-0 flex-1 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => {
-          setOpen(!open)
-        }}
-      >
-        <code className={cn('block font-mono text-2xs', open ? 'break-all whitespace-pre-wrap' : 'truncate')}>
-          {rule}
-        </code>
-      </button>
+      <Hint text={open ? undefined : rule}>
+        <button
+          type="button"
+          aria-expanded={open}
+          className="min-w-0 flex-1 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => {
+            setOpen(!open)
+          }}
+        >
+          <code className={cn('block font-mono text-2xs', open ? 'break-all whitespace-pre-wrap' : 'truncate')}>
+            {rule}
+          </code>
+        </button>
+      </Hint>
       {note !== undefined && (
-        <span title={note} className="max-w-[40%] shrink-0 truncate text-2xs text-muted-foreground">
-          {note}
-        </span>
+        <Hint text={note}>
+          <span className="max-w-[40%] shrink-0 truncate text-2xs text-muted-foreground">{note}</span>
+        </Hint>
       )}
       {onRemove !== undefined && (
-        <Button
-          size="icon-xs"
-          variant="ghost"
+        <Hint text="Remove">
+          <Button
+            size="icon-xs"
+            variant="ghost"
 
-          aria-label={`Remove ${behavior} rule ${rule}`}
-          title="Remove"
-          onClick={onRemove}
-        >
-          <Trash2 />
-        </Button>
+            aria-label={`Remove ${behavior} rule ${rule}`}
+            onClick={onRemove}
+          >
+            <Trash2 />
+          </Button>
+        </Hint>
       )}
     </li>
   )

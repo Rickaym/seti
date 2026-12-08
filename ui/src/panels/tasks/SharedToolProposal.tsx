@@ -5,6 +5,7 @@ import {
   type SharedToolDefinition,
   type ToolInputProperty,
 } from '@seti/shared'
+import { Hint } from '@/components/Hint'
 import { LineDiff } from '@/panels/revisions/FieldChange'
 
 const HASH_CHARS = 12
@@ -86,9 +87,11 @@ export function SharedToolProposal({ change }: { change: SharedToolChange }) {
       <ToolArguments input={change.input} />
       <ToolEffect tool={change} />
       <ToolNeeds needs={change.needs} />
-      <p className="text-2xs break-all text-muted-foreground" title={snapshot.sha256}>
-        {snapshot.file}, sha256 <code className="font-mono">{snapshot.sha256.slice(0, HASH_CHARS)}</code>
-      </p>
+      <Hint slow text={snapshot.sha256}>
+        <p className="text-2xs break-all text-muted-foreground">
+          {snapshot.file}, sha256 <code className="font-mono">{snapshot.sha256.slice(0, HASH_CHARS)}</code>
+        </p>
+      </Hint>
       {snapshot.replaces !== null && (
         <div role="region" aria-label={`Changes to ${change.name}`} className="flex flex-col gap-0.5">
           {snapshot.replaces.definition !== definition && (

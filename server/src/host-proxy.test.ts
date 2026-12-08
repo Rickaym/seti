@@ -17,6 +17,7 @@ import { loadSandboxCa } from './sandbox-ca.js'
 import { sandboxStamp } from './sandbox-stamp.js'
 import { githubTokens } from './secrets.js'
 import { permissionRules } from './store/permissions.js'
+import { setUnsandboxedProxy } from './store/task-proxy.js'
 import { readLoopback } from './task-loopback.js'
 import { closeTaskProxy, routeEgressForTests } from './task-proxy.js'
 import { clearConnections, keyConnection } from './test-connections.js'
@@ -118,7 +119,7 @@ describe("Seti's proxy for an agent outside the sandbox", () => {
     let env: Record<string, string>
 
     beforeAll(async () => {
-      await tasks.setUnsandboxedProxy(task.id, true)
+      await setUnsandboxedProxy(task.id, true)
       const on = await tasks.get(task.id)
       if (on === undefined) {
         throw new Error('Task was not stored')

@@ -431,6 +431,8 @@ const commandSchemas = {
   'proxy.model': { body: z.object({ agent, ...modelReach.shape }), answer: done },
   /** The token the agent's processes show the node's egress proxy to fetch AWS credentials. */
   'aws.token': { body: z.object({ agent }), answer: z.object({ token: z.string() }) },
+  /** Stops the agent's container engine on the node and removes its storage. */
+  'containers.end': { body: z.object({ agent }), answer: done },
   /** Stops a removed agent's egress proxy and ssh agent on the node. */
   'proxy.close': { body: z.object({ agent }), answer: done },
   /** Starts the agent's ssh agent on the node unless it runs, for a sandbox the control plane makes. */

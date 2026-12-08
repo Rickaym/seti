@@ -1,6 +1,7 @@
 import type { WireRow, TaskRewind } from '@seti/shared'
 import { ChevronDown, ChevronRight, History } from 'lucide-react'
 import { useContext, useState, type ReactNode } from 'react'
+import { Hint } from '@/components/Hint'
 import { FindFocusContext } from '@/hooks/useFindMarks'
 import { cn } from '@/lib/utils'
 
@@ -69,13 +70,14 @@ export function RewindNote({ rewind }: { rewind: TaskRewind }) {
     ? `Rewind to before "${preview(rewind.prompt_text)}" was refused by Claude Code, so the agent kept the full conversation: ${rewind.reason ?? 'no reason given'}`
     : `Restored ${fileCount(rewind.files_changed)} to before "${preview(rewind.prompt_text)}"`
   return (
-    <div
-      className={cn('flex items-center gap-2 text-xs text-muted-foreground', refused && 'text-warning-text')}
-      data-rewind-note={rewind.id}
-      title={rewind.files_changed.join('\n')}
-    >
-      <History className="size-3.5 shrink-0" />
-      <span className="min-w-0">{text}</span>
-    </div>
+    <Hint slow text={rewind.files_changed.join('\n')}>
+      <div
+        className={cn('flex items-center gap-2 text-xs text-muted-foreground', refused && 'text-warning-text')}
+        data-rewind-note={rewind.id}
+      >
+        <History className="size-3.5 shrink-0" />
+        <span className="min-w-0">{text}</span>
+      </div>
+    </Hint>
   )
 }

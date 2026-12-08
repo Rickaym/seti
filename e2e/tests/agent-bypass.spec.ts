@@ -4,6 +4,7 @@ import { openAgentSettings } from './support/agent-settings.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import { pickOption } from './support/select.js'
 
 const HOUR_MS = 3_600_000
@@ -42,7 +43,7 @@ test('Bypass is off by default, turns on for the chosen hours with a header badg
   expect(left).toBeGreaterThan(1.9 * HOUR_MS)
   expect(left).toBeLessThanOrEqual(2 * HOUR_MS)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('main').getByTitle(/^Bypass until /)).toBeVisible()
+  await expectHint(page, page.getByRole('main').getByText('Bypass', { exact: true }), /^Bypass until /)
 
   await openAgentSettings(page, 'Access')
   await toggle.click()
@@ -50,5 +51,5 @@ test('Bypass is off by default, turns on for the chosen hours with a header badg
   await expect(duration).toBeVisible()
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).bypass_until).toBeNull()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('main').getByTitle(/^Bypass until /)).toBeHidden()
+  await expect(page.getByRole('main').getByText('Bypass', { exact: true })).toBeHidden()
 })

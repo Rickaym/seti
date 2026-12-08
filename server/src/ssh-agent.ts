@@ -1,11 +1,14 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { onShutdown } from './background.js'
 import { findBinary } from './binaries.js'
 import { errorText } from './error-text.js'
 import { addToAgent, clearAgent } from './ssh-keys.js'
 
 export const SSH_AGENT_SOCKET = 'agent.sock'
+/** The pid of the ssh-agent Seti started in a folder, so a later start can stop one left behind. */
+const PID_FILE = 'agent.pid'
 
 const START_TIMEOUT_MS = 5000
 
@@ -23,6 +26,27 @@ const loads = new WeakMap<RunningAgent, Promise<void>>()
 
 /** One ssh-agent per sandboxed task, and short-lived ones for scans, each with only its own keys. */
 const agents = new Map<string, Promise<RunningAgent>>()
+
+/** Every ssh-agent this process started and that still runs. */
+const spawned = new Set<ChildProcess>()
+
+/** Set once the process stops its ssh-agents, after which none starts. */
+let stopping = false
+
+/** Stops every ssh-agent this process started, by its own pid, as the process ends. */
+export function killSshAgents(): void {
+  stopping = true
+  agents.clear()
+  for (const child of spawned) {
+    child.kill('SIGTERM')
+  }
+}
+
+process.on('exit', killSshAgents)
+onShutdown(async () => {
+  killSshAgents()
+  return Promise.resolve()
+})
 
 async function waitForSocket(socket: string, child: ChildProcess): Promise<void> {
   const started = Date.now()
@@ -43,15 +67,49 @@ async function load(agent: RunningAgent): Promise<void> {
   }
 }
 
-/** Starts an ssh-agent in `dir`, tied to the server so it never outlives it. */
+/** Whether `pid` is the ssh-agent serving `socket`, read from its command line, not its name. */
+function servesSocket(pid: number, socket: string): boolean {
+  let args: string[]
+  try {
+    args = fs.readFileSync(`/proc/${String(pid)}/cmdline`, 'utf8').split('\0')
+  } catch {
+    return false
+  }
+  return path.basename(args[0] ?? '') === 'ssh-agent' && args.slice(1, 4).join(' ') === `-D -a ${socket}`
+}
+
+/** Stops the ssh-agent an earlier server left on `socket`, by the exact pid it recorded. */
+function stopLeftBehind(dir: string, socket: string): void {
+  let pid: number
+  try {
+    pid = Number(fs.readFileSync(path.join(dir, PID_FILE), 'utf8').trim())
+  } catch {
+    return
+  }
+  if (Number.isInteger(pid) && pid > 0 && servesSocket(pid, socket)) {
+    process.kill(pid, 'SIGTERM')
+  }
+}
+
+/**
+ * Starts an ssh-agent in `dir` once any left there is stopped. ssh-agent is set-group-id on most
+ * systems, which clears setpriv's parent-death signal, so the server stops each one itself.
+ */
 async function start(id: string, dir: string, keys: KeyLoader): Promise<RunningAgent> {
+  if (stopping) {
+    throw new Error('Seti is stopping, so no ssh-agent starts')
+  }
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   fs.chmodSync(dir, 0o700)
   const socket = path.join(dir, SSH_AGENT_SOCKET)
+  stopLeftBehind(dir, socket)
   fs.rmSync(socket, { force: true })
   const child = spawn(findBinary('setpriv'), ['--pdeathsig', 'TERM', findBinary('ssh-agent'), '-D', '-a', socket], {
     stdio: 'ignore',
   })
+  fs.writeFileSync(path.join(dir, PID_FILE), String(child.pid ?? ''), { mode: 0o600 })
+  spawned.add(child)
+  child.on('exit', () => spawned.delete(child))
   const agent: RunningAgent = { child, socket, keys }
   const ready = waitForSocket(socket, child).then(() => agent)
   agents.set(id, ready)

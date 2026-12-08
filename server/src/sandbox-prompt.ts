@@ -1,4 +1,4 @@
-import type { Task } from '@seti/shared'
+import { CONTAINER_PROXY_URL, type Task } from '@seti/shared'
 import { taskSsh } from './agent-access.js'
 import { sharedMemoryLines } from './agent-memory.js'
 import { taskAws } from './aws-access.js'
@@ -26,6 +26,20 @@ const SANDBOX_LINES = [
   "Where Seti's proxy set or swapped in a credential, the answer's x-seti-proxy header says which; read it " +
     '(curl -i) before guessing about a 401 or 403.',
 ]
+
+/** What a sandbox with Docker on says in place of the line that the Docker socket is missing. */
+const DOCKER_LINES = [
+  'Dotfiles, ~/.seti, ~/.ssh and cloud credentials are not available.',
+  'Docker: docker, docker compose and BuildKit work with an engine of your own (DOCKER_HOST is set). It sees ' +
+    'only what you see, and its storage is yours alone. Containers share your localhost: published ports and ' +
+    '`network_mode: host` services answer on 127.0.0.1 here. Pulls, builds and containers reach the internet ' +
+    `only through your allowlist; containers and builds get the proxy (${CONTAINER_PROXY_URL}) in their ` +
+    'environment, so add any registry you pull from to your allowlist. --privileged does not work, and ' +
+    'containers on your localhost (host network) get no NET_ADMIN, NET_RAW or SYS_ADMIN. If docker ' +
+    'cannot connect, /tmp/seti-containers/engine.log says why.',
+]
+
+const baseLines = (task: Task) => (task.docker ? [...DOCKER_LINES, ...SANDBOX_LINES.slice(1)] : SANDBOX_LINES)
 
 async function awsLine(task: Task): Promise<string> {
   const profile = await profiles.get(task.profile_id)
@@ -110,5 +124,5 @@ export async function sandboxPrompt(taskId: string): Promise<string | null> {
     ...(ssh.usable.length === 0 ? [] : [sshLine(ssh.usable)]),
     ...(await offLines(task, ssh, aws)),
   ]
-  return [...homeLines(task), ...SANDBOX_LINES, ...extra, ...sharedMemoryLines(task)].join('\n')
+  return [...homeLines(task), ...baseLines(task), ...extra, ...sharedMemoryLines(task)].join('\n')
 }

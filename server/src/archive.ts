@@ -24,6 +24,7 @@ import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { capabilityCache } from './capabilities.js'
 import { tasks, toMessage } from './db.js'
+import { endAgentDocker } from './docker-switch.js'
 import { refuseAgent, refuseOnSelf } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { storedColumns } from './events/columns.js'
@@ -39,6 +40,7 @@ import { prWatch } from './store/pr-watch.js'
 import { teamMessages } from './store/team.js'
 import { forgetSubtasks } from './subtask-cache.js'
 import { inLane } from './task-lane.js'
+import { stopTaskSandbox } from './task-sandbox.js'
 import { requireTask } from './tasks.js'
 import { endAgentTerminals } from './terminal.js'
 
@@ -190,6 +192,7 @@ export async function archiveTask(taskId: string, options: ArchiveOptions): Prom
     throw new HttpError(409, busy)
   }
   await endSession(task.id)
+  await stopTaskSandbox(task.id)
   endAgentTerminals(task.id, 'archived')
   closeAgentChats(task.id)
   const { record, worktrees } = await inLane(task.id, async () => {
@@ -225,6 +228,9 @@ export async function archiveTask(taskId: string, options: ArchiveOptions): Prom
     duration_ms: Math.round(performance.now() - started),
   }
   await auditArchived(report, options)
+  if (task.docker) {
+    inBackground('archive docker', async () => endAgentDocker(task, 'archived'))
+  }
   inBackground('archive files', async () => {
     await bundleTaskFiles(task.id)
     return options.removeWorktree && options.ruleDays === undefined ? freeArchivedClones(task.id) : []

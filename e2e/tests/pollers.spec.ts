@@ -2,27 +2,8 @@ import { randomUUID } from 'node:crypto'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { ChannelInfo, ChannelSources, PollerChannelInfo } from '@seti/shared'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { apiData, expect, test } from './support/fixtures.js'
-
-/** An idle task that wakes on updates; nothing in its transcript and no agent running. */
-async function seedTask(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, input_mode, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 'idle', 'wake', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
 
 /** A JSON API on this machine whose releases the test changes between polls. */
 async function releaseApi(releases: { tag: string; name: string }[]): Promise<{ host: string; close: () => void }> {
@@ -45,7 +26,7 @@ test('creates a poller from a preset, test runs it, and its events reach a subsc
   const tag = randomUUID().slice(0, 8)
   const releases = [{ tag: 'v1.0.0', name: 'First release' }]
   const api = await releaseApi(releases)
-  const agent = await seedTask(`E2E release watcher ${tag}`)
+  const agent = await seedIdleAgent(`E2E release watcher ${tag}`)
   const name = `E2E releases ${tag}`
   let pollerId = ''
   try {

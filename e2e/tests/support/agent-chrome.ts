@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { AccessItem, TaskAccessInput, TaskAccessView } from '@seti/shared'
-import { openSeedDb } from './db.js'
+import { openSeedDb, type TaskSeed } from './db.js'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
 import { settled } from './phone-layout.js'
@@ -26,11 +26,11 @@ export async function boxOf(items: Locator, n: number): Promise<Box> {
   return box
 }
 
-/** An idle agent with no repo, so no turn ever starts. */
-export async function seedIdleAgent(title: string, at = new Date().toISOString()): Promise<string> {
+/** An idle agent with no repo, so no turn ever starts; `seed` names how it differs, `at` its time. */
+export async function seedIdleAgent(title: string, seed: TaskSeed & { at?: string } = {}): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
-  await db.idleTask(id, title, paths.checkout, at)
+  await db.idleTask(id, title, paths.checkout, { at: new Date().toISOString(), ...seed })
   await db.close()
   return id
 }
@@ -76,6 +76,7 @@ export async function serveManyMcpServers(page: Page, id: string): Promise<{ put
     hosts: [],
     seti_control: 'self',
     workers: false,
+    docker: { on: false, unavailable: null, holders: [], stopped: null },
     aws: { state: 'no_role', profile: 'Default' },
     github: { state: 'none' },
   }

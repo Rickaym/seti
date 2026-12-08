@@ -5,6 +5,7 @@ import { renderSVG } from 'uqr'
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
 import { CopyButton } from '@/components/CopyButton'
+import { Hint } from '@/components/Hint'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
@@ -160,14 +161,13 @@ function RenameForm({
 function NamesToggle({ device, busy, onSet }: { device: DeviceInfo; busy: boolean; onSet: (show: boolean) => void }) {
   const id = `device-names-${device.id}`
   return (
-    <div
-      className="flex items-center gap-1.5 px-2 text-xs"
-      title="Show agent names and reasons on this phone's widgets. Off shows generic labels on the home screen."
-    >
-      <Tag className="size-3.5 text-muted-foreground" />
-      <label htmlFor={id}>Names</label>
-      <Switch id={id} checked={device.show_names} disabled={busy} onCheckedChange={onSet} />
-    </div>
+    <Hint text="Show agent names and reasons on this phone's widgets. Off shows generic labels on the home screen.">
+      <div className="flex items-center gap-1.5 px-2 text-xs">
+        <Tag className="size-3.5 text-muted-foreground" />
+        <label htmlFor={id}>Names</label>
+        <Switch id={id} checked={device.show_names} disabled={busy} onCheckedChange={onSet} />
+      </div>
+    </Hint>
   )
 }
 

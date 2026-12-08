@@ -1,8 +1,7 @@
 import { COMPACT_INSTRUCTIONS_MAX } from '@seti/shared'
-import { FoldVertical } from 'lucide-react'
 import { useId } from 'react'
 import { Hint } from '@/components/Hint'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Input } from '@/components/ui/input'
 import type { CompactForm } from './compact-form'
@@ -73,13 +72,13 @@ export function CompactFields({
   return (
     <div className="w-full space-y-2 break-normal">
       <div role="group" aria-describedby={explained} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <ToggleButton
-          pressed={form.auto}
+        <SettingSwitch
+          showLabel
+          checked={form.auto}
           disabled={disabled}
-          onPressedChange={(auto) => {
+          onCheckedChange={(auto) => {
             onChange({ ...form, auto })
           }}
-          icon={FoldVertical}
           label="Auto compact"
           hint={form.auto ? 'Compact only when /compact is sent' : 'Compact as the context fills'}
         />

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Hint } from '@/components/Hint'
 import { ResizablePane } from '@/components/resize/ResizablePane'
 import { PANES } from '@/lib/pane-size'
 import { cn } from '@/lib/utils'
@@ -28,9 +29,9 @@ export function FilesDockHost({ titleOf, children }: FilesDockHostProps) {
           )}
           data-files-dock
         >
-          <p className="truncate border-b border-border px-3 py-1 text-2xs text-muted-foreground" title={title}>
-            {title}
-          </p>
+          <Hint slow text={title}>
+            <p className="truncate border-b border-border px-3 py-1 text-2xs text-muted-foreground">{title}</p>
+          </Hint>
           <div ref={setElement} className="min-h-0 flex-1" />
         </ResizablePane>
       </div>

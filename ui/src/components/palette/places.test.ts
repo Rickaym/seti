@@ -30,6 +30,7 @@ function task(id: string, extra: Partial<TaskListEntry> = {}): TaskListEntry {
     requested_effort: null,
     seti_control: 'self',
     workers: false,
+    docker: false,
     bypass_until: null,
     pr_urls: [],
     input_mode: 'off',

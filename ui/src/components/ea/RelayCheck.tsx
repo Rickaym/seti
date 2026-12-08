@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { testRelay, type RelayResult } from './relay-test'
@@ -25,17 +26,18 @@ export function RelayCheck() {
   const { text, tone } = describe(result)
   return (
     <span className="inline-flex min-w-0 items-center gap-2">
-      <span
-        className={cn(
-          'truncate',
-          tone === 'ok' && 'text-success',
-          tone === 'bad' && 'text-destructive',
-          tone === 'muted' && 'text-muted-foreground',
-        )}
-        title={text}
-      >
-        {text}
-      </span>
+      <Hint text={text}>
+        <span
+          className={cn(
+            'truncate',
+            tone === 'ok' && 'text-success',
+            tone === 'bad' && 'text-destructive',
+            tone === 'muted' && 'text-muted-foreground',
+          )}
+        >
+          {text}
+        </span>
+      </Hint>
       <Button
         variant="link"
         size="xs"

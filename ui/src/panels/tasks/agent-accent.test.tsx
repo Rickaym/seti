@@ -29,21 +29,21 @@ describe('agent row accents', () => {
     expect(renderToStaticMarkup(<ModAgentAccent status="running" subagents={0} agent={agent} place="list" />)).toBe('')
   })
 
-  it('hands the view the agent and gives it the marker tooltip, out of the accessibility tree', () => {
+  it('hands the view the agent and gives it the marker hint, out of the accessibility tree', () => {
     disposers.push(agentAccents.register({ key: 'blobs.blobs', name: 'Blobs', view: Face }))
     const html = renderToStaticMarkup(<ModAgentAccent status="running" subagents={2} agent={agent} place="needsYou" />)
     expect(html).toContain('data-agent-accent=""')
     expect(html).toContain('aria-hidden="true"')
-    expect(html).toContain('title="running: 2 subagents running"')
+    expect(html, 'the marker explains itself with a hint, not a native title').not.toContain('title=')
     expect(html).toContain(`data-agent-color="${color}"`)
     expect(html).toContain(`data-face="running a1 ${color} needsYou"`)
   })
 
-  it('keeps the status marker it hides with the same role, name and tooltip', () => {
+  it('keeps the status marker it hides with the same role, name and hint', () => {
     const html = renderToStaticMarkup(<StatusLight status="blocked" place="list" subagents={1} agent={agent} />)
     expect(html).toContain('role="img"')
     expect(html).toContain('aria-label="waits on you"')
-    expect(html).toContain('title="waits on you: 1 subagent running"')
+    expect(html, 'the marker explains itself with a hint, not a native title').not.toContain('title=')
     expect(html).toContain('data-status-light=""')
   })
 

@@ -14,7 +14,7 @@ import {
   taskStarted,
   toolResult,
 } from '../subtask-fixtures.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 
 /** A turn that starts one background subagent, then waits for an interrupt or finish(). */
 const sdk = await vi.hoisted(async () => {
@@ -52,18 +52,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 const TASK = 'subtask-task'
 const LIVE = 'subtask-live'
 const app = createApp()
-
-const request = async (path: string, method = 'GET') =>
-  app.request(`/api/tasks${path}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-  })
-
-async function data<T>(path: string): Promise<T> {
-  const res = await request(path)
-  expect(res.status).toBe(200)
-  return ((await res.json()) as { data: T }).data
-}
+const { sendOk, sendRaw } = userApi(app, { prefix: '/api/tasks' })
 
 async function insert(taskId: string, ...bodies: MessageBody[]): Promise<void> {
   for (const body of bodies) {
@@ -104,7 +93,7 @@ beforeAll(async () => {
 
 describe('subtask routes', () => {
   it('counts subtasks in the task list and leaves the ended ones to the task', async () => {
-    const list = await data<TaskListEntry[]>('')
+    const list = await sendOk<TaskListEntry[]>('GET', '')
     const entry = list.find((task) => task.id === TASK)
     expect(entry?.subtask_counts).toEqual({ running: 0, completed: 2, failed: 0, stopped: 0, unknown: 0 })
     expect(entry?.running_subtasks).toEqual([])
@@ -112,22 +101,22 @@ describe('subtask routes', () => {
   })
 
   it('lists a task subtasks and serves one with its prompt and report', async () => {
-    const briefs = await data<SubtaskBrief[]>(`/${TASK}/subtasks`)
+    const briefs = await sendOk<SubtaskBrief[]>('GET', `/${TASK}/subtasks`)
     expect(briefs).toHaveLength(2)
     expect(briefs[0]).not.toHaveProperty('prompt')
-    const one = await data<Subtask>(`/${TASK}/subtasks/toolu_a`)
+    const one = await sendOk<Subtask>('GET', `/${TASK}/subtasks/toolu_a`)
     expect(one).toMatchObject({
       prompt: 'Do this: Review dashboard',
       result: 'Dashboard review\n\nTwo issues found.',
       summary: 'Dashboard review',
       usage: { tool_uses: 9 },
     })
-    expect((await request(`/${TASK}/subtasks/toolu_missing`)).status).toBe(404)
-    expect((await request(`/missing/subtasks`)).status).toBe(404)
+    expect((await sendRaw('GET', `/${TASK}/subtasks/toolu_missing`)).status).toBe(404)
+    expect((await sendRaw('GET', `/missing/subtasks`)).status).toBe(404)
   })
 
   it('pages a subtask transcript with only its own rows, trimmed for the wire', async () => {
-    const tail = await data<MessagePage>(`/${TASK}/subtasks/toolu_a/messages?limit=4`)
+    const tail = await sendOk<MessagePage>('GET', `/${TASK}/subtasks/toolu_a/messages?limit=4`)
     expect(tail.has_older).toBe(true)
     expect(tail.messages).toHaveLength(4)
     const parents = tail.messages.map((row) => (row.kind === 'sdk' ? row.payload : null))
@@ -139,14 +128,17 @@ describe('subtask routes', () => {
     expect(JSON.stringify(last).length).toBeLessThan(20_000)
 
     const oldest = tail.messages[0]?.id ?? 0
-    const rest = await data<MessagePage>(`/${TASK}/subtasks/toolu_a/messages?before=${String(oldest)}&limit=100`)
+    const rest = await sendOk<MessagePage>(
+      'GET',
+      `/${TASK}/subtasks/toolu_a/messages?before=${String(oldest)}&limit=100`,
+    )
     expect(rest.messages).toHaveLength(20)
     expect(rest.has_older).toBe(false)
-    expect((await request(`/${TASK}/subtasks/toolu_a/messages?limit=0`)).status).toBe(400)
+    expect((await sendRaw('GET', `/${TASK}/subtasks/toolu_a/messages?limit=0`)).status).toBe(400)
   })
 
   it('summarises each subagent as one digest line', async () => {
-    const { lines } = await data<TaskDigest>(`/${TASK}/digest?limit=10`)
+    const { lines } = await sendOk<TaskDigest>('GET', `/${TASK}/digest?limit=10`)
     expect(lines.filter((line) => line.kind === 'subtask').map((line) => line.text)).toEqual([
       expect.stringMatching(
         /^Subtask "Review dashboard" \(general-purpose, background\): completed( in \d+s)?: Dashboard review\.$/,
@@ -159,7 +151,7 @@ describe('subtask routes', () => {
   })
 
   it('refuses to stop a subagent that is not running', async () => {
-    expect((await request(`/${TASK}/subtasks/toolu_a/stop`, 'POST')).status).toBe(409)
+    expect((await sendRaw('POST', `/${TASK}/subtasks/toolu_a/stop`)).status).toBe(409)
   })
 })
 
@@ -181,11 +173,11 @@ describe('live subtasks', () => {
     await vi.waitFor(() => {
       expect(seen.at(-1)?.[0]).toMatchObject({ sdk_task_id: 'a9', status: 'running', background: true })
     })
-    const listed = (await data<TaskListEntry[]>('')).find((task) => task.id === LIVE)
+    const listed = (await sendOk<TaskListEntry[]>('GET', '')).find((task) => task.id === LIVE)
     expect(listed?.subtask_counts.running).toBe(1)
     expect(listed?.running_subtasks.map((s) => [s.tool_use_id, s.description])).toEqual([['toolu_live', 'Watch CI']])
 
-    const stopped = await request(`/${LIVE}/subtasks/toolu_live/stop`, 'POST')
+    const stopped = await sendRaw('POST', `/${LIVE}/subtasks/toolu_live/stop`)
     expect(stopped.status).toBe(200)
     expect(sdk.fake.last?.stoppedTasks).toEqual(['a9'])
     sdk.state.finish()
@@ -193,12 +185,12 @@ describe('live subtasks', () => {
       expect(seen.at(-1)?.[0]?.status).toBe('stopped')
     })
     unsubscribe()
-    const ended = (await data<TaskListEntry[]>('')).find((task) => task.id === LIVE)
+    const ended = (await sendOk<TaskListEntry[]>('GET', '')).find((task) => task.id === LIVE)
     expect([ended?.running_subtasks, ended?.subtask_counts.stopped]).toEqual([[], 1])
     await vi.waitFor(async () => {
       expect((await tasks.get(LIVE))?.status).toBe('idle')
     })
-    expect((await request(`/${LIVE}/subtasks/toolu_live/stop`, 'POST')).status).toBe(409)
+    expect((await sendRaw('POST', `/${LIVE}/subtasks/toolu_live/stop`)).status).toBe(409)
   })
 
   it('stops a background subagent after the turn that started it ended', async () => {
@@ -224,12 +216,12 @@ describe('live subtasks', () => {
     await vi.waitFor(async () => {
       expect((await tasks.get('subtask-later'))?.status).toBe('idle')
     })
-    expect(await data<Subtask>('/subtask-later/subtasks/toolu_later')).toMatchObject({ status: 'running' })
+    expect(await sendOk<Subtask>('GET', '/subtask-later/subtasks/toolu_later')).toMatchObject({ status: 'running' })
 
-    expect((await request('/subtask-later/subtasks/toolu_later/stop', 'POST')).status).toBe(200)
+    expect((await sendRaw('POST', '/subtask-later/subtasks/toolu_later/stop')).status).toBe(200)
     expect(sdk.fake.last?.stoppedTasks).toEqual(['b7'])
     await vi.waitFor(async () => {
-      expect(await data<Subtask>('/subtask-later/subtasks/toolu_later')).toMatchObject({ status: 'stopped' })
+      expect(await sendOk<Subtask>('GET', '/subtask-later/subtasks/toolu_later')).toMatchObject({ status: 'stopped' })
     })
     expect((await tasks.get('subtask-later'))?.status).toBe('idle')
   })

@@ -50,20 +50,20 @@ function YesNo({ question, draft, onDraft }: FieldProps) {
       {question.options.map((option) => {
         const picked = draft.selected.includes(option.label)
         return (
-          <Button
-            key={option.label}
-            role="radio"
-            aria-checked={picked}
-            variant={picked ? 'default' : 'outline'}
-            className="min-w-20 flex-1 sm:flex-none"
-            title={option.description ?? undefined}
-            onClick={() => {
-              onDraft(toggleOption(question, draft, option.label))
-            }}
-          >
-            {picked && <Check />}
-            {option.label}
-          </Button>
+          <Hint key={option.label} text={option.description}>
+            <Button
+              role="radio"
+              aria-checked={picked}
+              variant={picked ? 'default' : 'outline'}
+              className="min-w-20 flex-1 sm:flex-none"
+              onClick={() => {
+                onDraft(toggleOption(question, draft, option.label))
+              }}
+            >
+              {picked && <Check />}
+              {option.label}
+            </Button>
+          </Hint>
         )
       })}
     </div>

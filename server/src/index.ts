@@ -35,6 +35,7 @@ import {
 import { openDatabase, sql, tasks } from './db.js'
 import { settleDefaultModels } from './default-models.js'
 import { startDiskWatch } from './disk-watch.js'
+import { collectDockerSlices } from './docker-switch.js'
 import { cutDreamsAtStart } from './dreams/start.js'
 import { startDreamTicker } from './dreams/ticker.js'
 import { startTrashSweep } from './dreams/trash.js'
@@ -78,6 +79,7 @@ import { storeBox } from './secrets.js'
 import { signInHint } from './seti-auth.js'
 import { shareFollower } from './share-follower.js'
 import { syncSharedTools } from './shared-tools.js'
+import { killSshAgents } from './ssh-agent.js'
 import { stopLeftoverScopes } from './stale-scopes.js'
 import { watchSilentSessions } from './stall-watch.js'
 import { startStorageSchedule } from './storage-schedule.js'
@@ -212,7 +214,10 @@ function stopOn(signal: 'SIGTERM' | 'SIGINT'): void {
   process.once(signal, () => {
     stopTerminals()
     const turns = NODE_SPLIT ? Promise.resolve() : cutTurns()
-    void Promise.all([stopChannelRuns(), turns]).finally(() => process.kill(process.pid, signal))
+    void Promise.all([stopChannelRuns(), turns]).finally(() => {
+      killSshAgents()
+      process.kill(process.pid, signal)
+    })
   })
 }
 
@@ -229,6 +234,7 @@ relayTaskEvents()
 relayTeamEvents()
 await auditEvents.sealPending()
 await stopLeftoverScopes()
+inBackground('docker slices', collectDockerSlices)
 if (!NODE_SPLIT) {
   await keepLeftoverRequests()
 }

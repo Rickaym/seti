@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import {
   CAUGHT_CRASH,
   contextHeading,
@@ -34,7 +35,7 @@ test('a panel that still fails after the reload offers Reload instead of the raw
 
   build.serve()
   const reload = alert.getByRole('button', { name: 'Reload', exact: true })
-  await expect(reload).toHaveAttribute('title', /current version of Seti/)
+  await expectHint(page, reload, /current version of Seti/)
   await reload.click()
   await expect(contextHeading(page)).toBeVisible()
   expect(build.loads()).toBe(3)

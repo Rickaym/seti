@@ -1,5 +1,6 @@
 import { Copy, RotateCw, TriangleAlert } from 'lucide-react'
 import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react'
+import { Hint } from '@/components/Hint'
 import { recoverFromStaleBuild, reloadPage } from '@/components/stale-build-recovery'
 import { Button } from '@/components/ui/button'
 import { isStaleBuildError, type StaleRecovery } from '@/lib/stale-build'
@@ -67,15 +68,16 @@ function ErrorText({ error }: { error: Error }) {
 
 function ItemFallback({ name, onReload }: Pick<FallbackProps, 'name' | 'onReload'>) {
   return (
-    <button
-      type="button"
-      aria-label={`${name} could not be shown. Reload it`}
-      title={`${name} could not be shown. Click to reload it.`}
-      className="flex h-full items-center px-2 text-destructive outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10"
-      onClick={onReload}
-    >
-      <TriangleAlert className="size-3" aria-hidden />
-    </button>
+    <Hint text={`${name} could not be shown. Click to reload it.`}>
+      <button
+        type="button"
+        aria-label={`${name} could not be shown. Reload it`}
+        className="flex h-full items-center px-2 text-destructive outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10"
+        onClick={onReload}
+      >
+        <TriangleAlert className="size-3" aria-hidden />
+      </button>
+    </Hint>
   )
 }
 
@@ -138,10 +140,12 @@ function PanelFallback({ name, kind, error, componentStack, className, stale, on
           <ErrorText error={error} />
         </details>
         <div className="flex flex-wrap gap-1.5">
-          <Button size="sm" variant="outline" title={stale ? STALE_RELOAD_DETAIL : undefined} onClick={onReload}>
-            <RotateCw />
-            {stale ? 'Reload' : 'Reload this panel'}
-          </Button>
+          <Hint text={stale ? STALE_RELOAD_DETAIL : undefined}>
+            <Button size="sm" variant="outline" onClick={onReload}>
+              <RotateCw />
+              {stale ? 'Reload' : 'Reload this panel'}
+            </Button>
+          </Hint>
           <Button
             size="sm"
             variant="ghost"

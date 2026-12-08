@@ -33,14 +33,7 @@ async function seedTask(): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
   const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, created_at, updated_at)
-     VALUES (?, 'Composer commands', NULL, ?, 0, 'idle', ?, ?)`,
-    id,
-    paths.checkout,
-    ts,
-    ts,
-  )
+  await db.idleTask(id, 'Composer commands', paths.checkout, ts)
   await db.message(id, 'prompt', JSON.stringify({ text: 'Seeded prompt for the composer.' }), ts)
   await db.close()
   return id

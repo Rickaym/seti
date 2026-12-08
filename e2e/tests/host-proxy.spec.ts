@@ -1,36 +1,46 @@
+import type { Page } from '@playwright/test'
 import type { Task } from '@seti/shared'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings } from './support/agent-settings.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 
-test("Seti's proxy shows only outside the sandbox, says it is not enforced and turns on for the agent", async ({
+async function openAccess(page: Page, id: string) {
+  await page.goto(`/#agents/${id}`)
+  await openAgentSettings(page, 'Access')
+  await page.getByRole('button', { name: 'Edit access' }).click()
+  return page.getByRole('dialog', { name: /^Access of / })
+}
+
+test('Proxy sits beside Docker, applies only outside the sandbox, says it is not enforced and turns on', async ({
   page,
   request,
 }) => {
   const id = await seedIdleAgent(unique('E2E host proxy'))
-  await page.goto(`/#agents/${id}`)
-  let details = await openAgentSettings(page, 'Access')
-  let access = details.getByRole('tabpanel', { name: 'Access' })
-  await expect(access.getByRole('switch', { name: 'Sandbox' })).toBeChecked()
-  await expect(access.locator('dt').filter({ hasText: /^Proxy$/ })).toHaveCount(0)
-
-  await access.getByRole('switch', { name: 'Sandbox' }).click()
-  await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).sandbox).toBe(false)
+  let access = await openAccess(page, id)
+  let proxy = access.getByRole('region', { name: 'Proxy' })
+  await expect(proxy).toContainText('In the sandbox: always on')
+  await expect(proxy.getByRole('switch')).toHaveCount(0)
+  await expect(access.getByRole('region', { name: 'Docker' })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('host-proxy-sandboxed-desktop.png') })
   await page.keyboard.press('Escape')
-  details = await openAgentSettings(page, 'Access')
-  access = details.getByRole('tabpanel', { name: 'Access' })
-  await expect(access.locator('dt')).toHaveText(['Credentials', 'Services', 'Isolation', 'Proxy', 'Bypass', 'Rules'])
-  const proxy = access.getByRole('switch', { name: "Seti's proxy" })
-  await expect(proxy).not.toBeChecked()
-  await expect(access.getByTestId('host-proxy-note')).toHaveText(
-    'Not enforced outside the sandbox: the agent can still go around it.',
-  )
+  await page.keyboard.press('Escape')
 
-  await proxy.click()
-  await expect(proxy).toBeChecked()
+  expect((await request.patch(`/api/tasks/${id}`, { data: { sandbox: false } })).ok()).toBe(true)
+  access = await openAccess(page, id)
+  proxy = access.getByRole('region', { name: 'Proxy' })
+  await expect(access.getByRole('region', { name: 'Docker' })).toContainText('Outside the sandbox: as you')
+  await expect(access.getByRole('region', { name: 'Docker' }).getByRole('switch')).toHaveCount(0)
+  const toggle = proxy.getByRole('switch', { name: 'Proxy' })
+  await expect(toggle).not.toBeChecked()
+  await expect(proxy).toContainText('Direct network and your logins')
+
+  await toggle.click()
+  await expect(toggle).toBeChecked()
+  await expect(proxy).toContainText('Not enforced: it can go around it')
+  await expect(access).toContainText('SSH and AWS need the sandbox.')
   await page.screenshot({ path: test.info().outputPath('host-proxy-desktop.png') })
-  await expect(proxy).toBeChecked()
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).unsandboxed_proxy).toBe(true)
+  await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('main').getByText(/Seti's proxy on from the next turn/)).toBeVisible()
 })

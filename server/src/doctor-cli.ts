@@ -112,6 +112,7 @@ async function main(): Promise<void> {
     ...database.checks,
     ...(await checks.redisChecks()),
     ...(await checks.sandboxChecks()),
+    ...(await (await import('./doctor-containers.js')).containerChecks()),
     ...(await checks.claudeChecks(database.claudeToken)),
     ...(await checks.githubChecks()),
     ...(await exposureChecks()),

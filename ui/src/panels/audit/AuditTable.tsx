@@ -1,6 +1,7 @@
 import type { AuditEvent } from '@seti/shared'
 import { AlertTriangle, AudioLines, ChevronRight, Globe } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { Hint } from '@/components/Hint'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useNarrow } from '@/hooks/useMedia'
 import { SECTION_LABEL } from '@/lib/section-label'
@@ -22,9 +23,11 @@ const VIA_ICON = { public: Globe, ea: AudioLines } as const
 function ViaIcon({ note }: { note: ViaNote }) {
   const Icon = VIA_ICON[note.via]
   return (
-    <span title={note.text} data-via={note.via}>
-      <Icon className="size-3 shrink-0 text-muted-foreground" role="img" aria-label={note.text} />
-    </span>
+    <Hint slow text={note.text}>
+      <span data-via={note.via}>
+        <Icon className="size-3 shrink-0 text-muted-foreground" role="img" aria-label={note.text} />
+      </span>
+    </Hint>
   )
 }
 
@@ -161,15 +164,15 @@ function EventLinks({ event }: { event: AuditEvent }) {
   return (
     <span className="inline-flex max-w-full gap-2">
       {eventLinks(event).map((link) => (
-        <a
-          key={link.href}
-          href={link.href}
-          title={link.label}
-          className="truncate text-primary hover:underline"
-          {...(link.href.startsWith('#') ? {} : { target: '_blank', rel: 'noreferrer' })}
-        >
-          {link.label}
-        </a>
+        <Hint slow key={link.href} text={link.label}>
+          <a
+            href={link.href}
+            className="truncate text-primary hover:underline"
+            {...(link.href.startsWith('#') ? {} : { target: '_blank', rel: 'noreferrer' })}
+          >
+            {link.label}
+          </a>
+        </Hint>
       ))}
     </span>
   )
@@ -204,9 +207,9 @@ function EventItem({ event, now }: { event: AuditEvent; now: number }) {
       <div className="flex items-center gap-2">
         <ActorBadge actor={event.actor} note={viaNote(event)} />
         <EventKind event={event} outward={outward} />
-        <span className="ml-auto shrink-0 text-muted-foreground tabular-nums" title={exactTime(event.at)}>
-          {relativeTime(event.at, now)}
-        </span>
+        <Hint slow text={exactTime(event.at)}>
+          <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{relativeTime(event.at, now)}</span>
+        </Hint>
       </div>
       {sent === null ? (
         <p className="wrap-anywhere">{event.summary}</p>

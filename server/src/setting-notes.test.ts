@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { messages, tasks } from './db.js'
 import { profiles } from './store/credentials.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 
 await vi.hoisted(async () => {
@@ -17,6 +18,7 @@ await vi.hoisted(async () => {
 
 const app = createApp({ access: null, verify: null })
 const HEADERS = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendRaw } = userApi(app, { headers: {}, auth: HEADERS })
 
 async function seedTask(): Promise<Task> {
   const id = `notes-${randomUUID().slice(0, 8)}`
@@ -28,9 +30,6 @@ async function seedTask(): Promise<Task> {
   return task
 }
 
-const send = async (method: string, path: string, body: unknown) =>
-  app.request(`/api${path}`, { method, headers: HEADERS, body: JSON.stringify(body) })
-
 async function notes(taskId: string) {
   const rows = (await messages.page(taskId, 20)).messages
   return rows.flatMap((row: MessageRow) => (row.kind === 'seti' ? [row.payload] : []))
@@ -39,11 +38,11 @@ async function notes(taskId: string) {
 describe('a note in the transcript for each change to what an agent may reach', () => {
   it('says when the sandbox, the credentials and an access item change, from any surface', async () => {
     const task = await seedTask()
-    expect((await send('PATCH', `/tasks/${task.id}`, { sandbox: false })).status).toBe(200)
+    expect((await sendRaw('PATCH', `/tasks/${task.id}`, { sandbox: false })).status).toBe(200)
     const ops = await profiles.create(`Ops ${randomUUID().slice(0, 6)}`)
-    expect((await send('PATCH', `/tasks/${task.id}`, { profile_id: ops.id })).status).toBe(200)
+    expect((await sendRaw('PATCH', `/tasks/${task.id}`, { profile_id: ops.id })).status).toBe(200)
     expect(
-      (await send('PUT', `/tasks/${task.id}/access`, { kind: 'aws', id: AWS_ACCESS_ID, enabled: true })).status,
+      (await sendRaw('PUT', `/tasks/${task.id}/access`, { kind: 'aws', id: AWS_ACCESS_ID, enabled: true })).status,
     ).toBe(200)
     const written = await notes(task.id)
     expect(written.map((note) => note.setting)).toEqual(['sandbox', 'credential', 'access'])
@@ -54,7 +53,7 @@ describe('a note in the transcript for each change to what an agent may reach', 
 
   it('writes nothing when a change changes nothing', async () => {
     const task = await seedTask()
-    expect((await send('PATCH', `/tasks/${task.id}`, { sandbox: task.sandbox })).status).toBe(200)
+    expect((await sendRaw('PATCH', `/tasks/${task.id}`, { sandbox: task.sandbox })).status).toBe(200)
     expect(await notes(task.id)).toEqual([])
   })
 })

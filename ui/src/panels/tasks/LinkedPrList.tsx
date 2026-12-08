@@ -65,25 +65,26 @@ function LinkedPrRow({ item, path, owner, agent, onChanged, onSent }: RowProps) 
   return (
     <li className="border-b border-border last:border-b-0" aria-label={`Pull request ${item.label}`}>
       <div className="flex items-center gap-1 pr-2 pointer-coarse:min-h-11">
-        <a
-          className="min-w-0 flex-1 px-3 py-1.5 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-          href={item.url}
-          target="_blank"
-          rel="noreferrer"
-          title="Open on GitHub"
-        >
-          <span className="flex items-center gap-1.5">
-            <Icon
-              className={cn('size-3.5 shrink-0', draft ? 'text-muted-foreground' : className)}
-              aria-label={draft ? 'Draft' : title}
-            />
-            <ScrollOnHover
-              className={cn((pr === null || draft) && 'text-muted-foreground')}
-              text={pr?.title ?? noStatus(item, title)}
-            />
-          </span>
-          <RowMeta item={item} />
-        </a>
+        <Hint slow text="Open on GitHub">
+          <a
+            className="min-w-0 flex-1 px-3 py-1.5 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+            href={item.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <span className="flex items-center gap-1.5">
+              <Icon
+                className={cn('size-3.5 shrink-0', draft ? 'text-muted-foreground' : className)}
+                aria-label={draft ? 'Draft' : title}
+              />
+              <ScrollOnHover
+                className={cn((pr === null || draft) && 'text-muted-foreground')}
+                text={pr?.title ?? noStatus(item, title)}
+              />
+            </span>
+            <RowMeta item={item} />
+          </a>
+        </Hint>
         {pr !== null && <PrChips pr={pr} />}
         <Hint text={`Unlink ${item.label} from ${owner}`}>
           <button

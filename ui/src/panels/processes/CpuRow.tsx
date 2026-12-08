@@ -8,6 +8,7 @@ const SCOPE_LABEL: Record<CpuScope['kind'], string> = {
   dream: 'Dream',
   shell: 'Shell command',
   terminal: 'Terminal',
+  containers: 'Containers',
 }
 
 /** What a scope of the agent uses of the CPU against its cap, and a calm note when held at it. */

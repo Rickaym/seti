@@ -1,5 +1,6 @@
 import { SLACK_CHANNEL } from './support/fake-permission.js'
 import { expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import { addHostServer } from './support/host-mcp.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
@@ -31,7 +32,7 @@ test('a Slack send says where it goes and quotes its message; Send waits until a
   await expect(message).toContainText('Deploy 482 is live on staging.')
   const send = card.getByRole('button', { name: `Send: ${task.title}` })
   await expect(send).toHaveAttribute('aria-disabled', 'true')
-  await expect(send).toHaveAttribute('title', 'Read the whole message first')
+  await expectHint(page, send, 'Read the whole message first')
   await expect(card.getByRole('button', { name: `More answers: ${task.title}` })).toHaveCount(0)
   await card.getByRole('button', { name: 'More', exact: true }).click()
   await expect(message).toContainText('release notes (https://notes.example/482)')

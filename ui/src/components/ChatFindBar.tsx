@@ -70,17 +70,18 @@ function FindBar({ find, onClose, className }: FindBarProps) {
           }
         }}
       />
-      <span
-        aria-live="polite"
-        data-testid="chat-find-count"
-        className={cn(
-          'shrink-0 text-2xs text-muted-foreground tabular-nums',
-          find.error !== null && 'text-destructive',
-        )}
-        title={find.error ?? undefined}
-      >
-        {find.error === null ? count : 'Search failed'}
-      </span>
+      <Hint text={find.error ?? undefined}>
+        <span
+          aria-live="polite"
+          data-testid="chat-find-count"
+          className={cn(
+            'shrink-0 text-2xs text-muted-foreground tabular-nums',
+            find.error !== null && 'text-destructive',
+          )}
+        >
+          {find.error === null ? count : 'Search failed'}
+        </span>
+      </Hint>
       <ToggleButton
         pressed={find.mode === 'words'}
         onPressedChange={(words) => {

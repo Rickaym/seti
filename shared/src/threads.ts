@@ -31,7 +31,7 @@ export interface FollowedThread {
   /** When the follow started, or when its lifetime last changed, which starts it anew. */
   created_at: string
   lifetime: FollowLifetime
-  /** Every message in the chat reaches the agent, not only replies to it; the user added it. */
+  /** Every message in the chat reaches the agent, not only replies: the user added or kept the chat. */
   every: boolean
 }
 
@@ -45,6 +45,12 @@ export interface ListedThread extends FollowedThread {
   waiting: string | null
   /** Why Seti's last read of the thread failed, for threads Seti reads itself; null when it worked. */
   read_error: string | null
+}
+
+/** A WhatsApp chat agents follow: `all` when a follow watches every message, else `replies`. */
+export interface WatchedChat {
+  jid: string
+  mode: 'all' | 'replies'
 }
 
 /** Changes how long one follow lasts. */

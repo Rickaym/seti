@@ -48,6 +48,7 @@ describe('the owner of an agent egress proxy', () => {
       awsToken: vi.fn(async () => Promise.resolve('node')),
       sshOpen: vi.fn(async () => Promise.resolve()),
       sshReload: vi.fn(async () => Promise.resolve()),
+      containers: vi.fn(async () => Promise.resolve()),
     }
     proxiesRunBy(owner)
     await proxyHere(task.id, grant, start)

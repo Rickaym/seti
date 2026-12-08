@@ -11,6 +11,7 @@ import { auditEvents } from '../store/audit.js'
 import { eaInbox, type NewInboxItem } from '../store/inbox.js'
 import { teamMembers } from '../store/team.js'
 import { ensureMember, postTeamMessage } from '../team.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { waitIdle } from '../wait-idle.js'
 
@@ -42,14 +43,6 @@ const USER = { ...BASE, ...USER_AUTH }
 const EA = { ...BASE, ...EA_AUTH }
 const PR = 'https://github.com/acme/api/pull/301'
 
-async function send(headers: Record<string, string>, method: string, path: string, body?: unknown) {
-  return app.request(`/api/ea${path}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
-
 async function data<T>(res: Response): Promise<T> {
   expect(res.status, await res.clone().text()).toBe(200)
   return ((await res.json()) as { data: T }).data
@@ -70,6 +63,7 @@ async function make(id: string, title: string): Promise<Task> {
 }
 
 const api = await make('relay-api', 'API client')
+const { sendRaw } = userApi(app, { prefix: '/api/ea', headers: {} })
 const billing = await make('relay-billing', 'Billing export')
 const release = await make('relay-release', 'Dashboard release')
 await tasks.linkPr(api.id, PR, 'user')
@@ -104,7 +98,7 @@ async function item(fields: Partial<NewInboxItem> = {}): Promise<number> {
   ).id
 }
 
-const relay = async (item_id: number, to: string, text: string) => send(EA, 'POST', '/relays', { item_id, to, text })
+const relay = async (item_id: number, to: string, text: string) => sendRaw('POST', '/relays', { item_id, to, text }, EA)
 const OWN_WORDS = 'A reviewer wants fetchAll renamed on your PR; worth doing before it merges.'
 
 beforeEach(async () => {
@@ -133,18 +127,18 @@ const SWITCHES = [
 describe.each(SWITCHES)('the $label switch', ({ name, path, on, what }) => {
   it('starts off, and only the user turns it on or off', async () => {
     await sql`UPDATE ea_settings SET ${sql(name)} = false WHERE id = 1`
-    expect((await data<EaSettings>(await send(USER, 'GET', '/settings')))[name]).toBe(false)
-    const ea = await send(EA, 'PUT', `/settings/${path}`, { on: true })
+    expect((await data<EaSettings>(await sendRaw('GET', '/settings', undefined, USER)))[name]).toBe(false)
+    const ea = await sendRaw('PUT', `/settings/${path}`, { on: true }, EA)
     expect(ea.status).toBe(403)
     expect(await refusal(ea)).toBe(`The EA cannot ${what}; the user does that in Seti`)
     await expect(asAgent(api, async () => setEaSwitch(name, true))).rejects.toThrow(`Agents cannot ${what}`)
-    const settings = await data<EaSettings>(await send(EA, 'GET', '/settings'))
-    expect((await send(EA, 'PUT', '/settings', { ...settings, [name]: true, wake_phrase: 'Hey Seti' })).status).toBe(
+    const settings = await data<EaSettings>(await sendRaw('GET', '/settings', undefined, EA))
+    expect((await sendRaw('PUT', '/settings', { ...settings, [name]: true, wake_phrase: 'Hey Seti' }, EA)).status).toBe(
       200,
     )
-    expect((await data<EaSettings>(await send(USER, 'GET', '/settings')))[name]).toBe(false)
+    expect((await data<EaSettings>(await sendRaw('GET', '/settings', undefined, USER)))[name]).toBe(false)
 
-    expect((await data<EaSettings>(await send(USER, 'PUT', `/settings/${path}`, { on: true })))[name]).toBe(true)
+    expect((await data<EaSettings>(await sendRaw('PUT', `/settings/${path}`, { on: true }, USER)))[name]).toBe(true)
     const event = await lastAudit(`ea.${name}`)
     expect(event?.summary).toBe(on)
   })
@@ -159,9 +153,9 @@ describe('inbox relays', () => {
   })
 
   it('takes relays from the EA bot alone', async () => {
-    expect((await send(USER, 'POST', '/relays', { item_id: await item(), to: api.id, text: OWN_WORDS })).status).toBe(
-      403,
-    )
+    expect(
+      (await sendRaw('POST', '/relays', { item_id: await item(), to: api.id, text: OWN_WORDS }, USER)).status,
+    ).toBe(403)
   })
 })
 
@@ -249,9 +243,9 @@ describe('a relay', () => {
     await expect(asAgent(api, async () => takeBackRelay(sent.id))).rejects.toThrow(
       'Agents cannot take back an EA relay',
     )
-    const back = await data<EaRelay>(await send(EA, 'POST', `/relays/${String(sent.id)}/take-back`, {}))
+    const back = await data<EaRelay>(await sendRaw('POST', `/relays/${String(sent.id)}/take-back`, {}, EA))
     expect(back).toMatchObject({ pending: false, taken_back: true })
-    expect((await send(USER, 'POST', `/relays/${String(sent.id)}/take-back`, {})).status).toBe(409)
+    expect((await sendRaw('POST', `/relays/${String(sent.id)}/take-back`, {}, USER)).status).toBe(409)
     const event = await lastAudit('ea.relay_taken_back')
     expect(event?.subject_id).toBe(api.id)
   })
@@ -262,7 +256,7 @@ describe('a relay', () => {
       VALUES ('inbox', ${JSON.stringify({ role: 'user', content: 'Inbox: alert' })}, ${now()}) RETURNING id`
     await sql`UPDATE ea_inbox SET entry_id = ${entry?.id ?? 0} WHERE id = ${id}`
     await data<EaRelay>(await relay(id, api.id, OWN_WORDS))
-    const page = await data<EaHistoryPage>(await send(USER, 'GET', '/history'))
+    const page = await data<EaHistoryPage>(await sendRaw('GET', '/history', undefined, USER))
     const shown = page.entries.find((e) => e.id === entry?.id)
     expect(shown?.notice?.relays?.map((r) => r.title)).toEqual(['API client'])
   })

@@ -21,6 +21,7 @@ import { removeTaskFiles } from './archive-files.js'
 import { auditMessage, auditTask } from './audit.js'
 import { sendKey, sendOnce } from './client-sends.js'
 import { messages, tasks } from './db.js'
+import { setTaskDocker } from './docker-switch.js'
 import { retryLastPrompt } from './dropped-prompt.js'
 import { refuseOnSelf, refuseOtherAgent, refusePromptAsUser } from './ea-guard.js'
 import { HttpError } from './http.js'
@@ -101,6 +102,7 @@ export async function updateTask(id: string, input: z.output<typeof updateTaskIn
     ],
     [input.seti_control, async (task) => changeSetiControl(task, input.seti_control ?? task.seti_control)],
     [input.workers, async (task) => setTaskWorkers(task, input.workers ?? task.workers)],
+    [input.docker, async (task) => setTaskDocker(task, input.docker ?? task.docker)],
     [input.color, async (task) => setTaskColor(task, input.color === undefined ? task.color : input.color)],
     [input.workspace_id, async (task) => setTaskWorkspace(task, input.workspace_id ?? task.workspace_id)],
     [

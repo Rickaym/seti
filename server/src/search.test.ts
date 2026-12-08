@@ -5,17 +5,16 @@ import { messages, now, sql, tasks } from './db.js'
 import { backfillMessageSearch, messageSearch, teamSearch } from './store/search.js'
 import { teamMessages, USER_READER } from './store/team.js'
 import { assistant, toolResult, toolUse } from './subtask-fixtures.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { migrateWith } from './test-migration.js'
 
 const TASK = 'search-task'
 const OTHER = 'search-other'
 const app = createApp()
-
-const get = async (path: string) => app.request(`/api${path}`, { headers: { host: 'localhost', ...USER_AUTH } })
+const { sendRaw } = userApi(app)
 
 async function data<T>(path: string): Promise<T> {
-  const res = await get(path)
+  const res = await sendRaw('GET', path)
   expect(res.status).toBe(200)
   return ((await res.json()) as { data: T }).data
 }
@@ -299,15 +298,15 @@ describe('messages or everything', () => {
     expect(hitIds(await data<SearchResult>(`/tasks/${TASK}/search?q=gravelpit`))).toEqual([ids.reply, ids.prompt])
     const all = await data<SearchResult>(`/tasks/${TASK}/search?q=gravelpit&tools=true`)
     expect(hitIds(all)).toHaveLength(4)
-    expect((await get(`/tasks/${TASK}/search?q=gravelpit&tools=maybe`)).status).toBe(400)
+    expect((await sendRaw('GET', `/tasks/${TASK}/search?q=gravelpit&tools=maybe`)).status).toBe(400)
   })
 })
 
 describe('search routes', () => {
   it('validates and normalises the query', async () => {
-    expect((await get(`/tasks/${TASK}/search?q=a`)).status).toBe(400)
-    expect((await get(`/tasks/${TASK}/search?q=${'x'.repeat(201)}`)).status).toBe(400)
-    expect((await get(`/tasks/${TASK}/search?q=deploy&mode=fuzzy`)).status).toBe(400)
+    expect((await sendRaw('GET', `/tasks/${TASK}/search?q=a`)).status).toBe(400)
+    expect((await sendRaw('GET', `/tasks/${TASK}/search?q=${'x'.repeat(201)}`)).status).toBe(400)
+    expect((await sendRaw('GET', `/tasks/${TASK}/search?q=deploy&mode=fuzzy`)).status).toBe(400)
     const result = await data<SearchResult>(`/tasks/${TASK}/search?q=${encodeURIComponent('  the   deploy ')}`)
     expect(result.hits.map((hit) => hit.snippet)).toEqual(['The deploy finished cleanly'])
   })
@@ -315,9 +314,9 @@ describe('search routes', () => {
   it('refuses archived agents and unknown ones', async () => {
     await newTask('search-archived')
     await sql`UPDATE task SET archived_at = ${now()} WHERE id = 'search-archived'`
-    expect((await get('/tasks/search-archived/search?q=deploy')).status).toBe(409)
-    expect((await get('/tasks/search-archived/messages?around=5')).status).toBe(409)
-    expect((await get('/tasks/missing-task/search?q=deploy')).status).toBe(404)
+    expect((await sendRaw('GET', '/tasks/search-archived/search?q=deploy')).status).toBe(409)
+    expect((await sendRaw('GET', '/tasks/search-archived/messages?around=5')).status).toBe(409)
+    expect((await sendRaw('GET', '/tasks/missing-task/search?q=deploy')).status).toBe(404)
   })
 })
 
@@ -360,7 +359,7 @@ describe('transcript windows', () => {
   })
 
   it('takes one cursor at a time', async () => {
-    expect((await get(`/tasks/${WINDOW}/messages?around=5&before=9`)).status).toBe(400)
+    expect((await sendRaw('GET', `/tasks/${WINDOW}/messages?around=5&before=9`)).status).toBe(400)
   })
 })
 
@@ -397,7 +396,7 @@ describe('group chat search', () => {
     const window = await data<TeamWindow>(`/team/messages?around=${String(ids[15])}&limit=4`)
     expect(window.messages.map((message) => message.id)).toEqual(ids.slice(13, 17))
     expect(window).toMatchObject({ has_older: true, has_newer: true })
-    expect((await get(`/team/messages?around=3&after=1`)).status).toBe(400)
+    expect((await sendRaw('GET', `/team/messages?around=3&after=1`)).status).toBe(400)
   })
 })
 

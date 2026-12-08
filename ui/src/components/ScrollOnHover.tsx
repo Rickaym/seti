@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { Hint } from '@/components/Hint'
 import { usePrefersReducedMotion } from '@/hooks/useMedia'
 import { cn } from '@/lib/utils'
 
@@ -108,20 +109,21 @@ export function ScrollOnHover({ text, className, title = text }: Props) {
   }
 
   return (
-    <span
-      ref={outer}
-      data-slot="scroll-on-hover"
-      data-overflow={hidden > 0 ? '' : undefined}
-      className={cn('block min-w-0 overflow-hidden', className)}
-      title={hidden > 0 && title !== null ? title : undefined}
-    >
+    <Hint slow text={hidden > 0 && title !== null ? title : undefined}>
       <span
-        ref={inner}
-        className={cn('block whitespace-nowrap', shown === 'rest' ? 'truncate' : 'overflow-visible')}
-        style={styles[shown]}
+        ref={outer}
+        data-slot="scroll-on-hover"
+        data-overflow={hidden > 0 ? '' : undefined}
+        className={cn('block min-w-0 overflow-hidden', className)}
       >
-        {text}
+        <span
+          ref={inner}
+          className={cn('block whitespace-nowrap', shown === 'rest' ? 'truncate' : 'overflow-visible')}
+          style={styles[shown]}
+        >
+          {text}
+        </span>
       </span>
-    </span>
+    </Hint>
   )
 }

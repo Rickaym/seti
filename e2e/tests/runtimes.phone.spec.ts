@@ -13,7 +13,7 @@ test('a phone turns Codex on, which installs it, and reaches Ready', async ({ pa
     await expectFitsPhone(page, 'Runtimes with Codex off')
 
     registry.mode = 'down'
-    await card.getByRole('button', { name: 'Codex', exact: true }).tap()
+    await card.getByRole('switch', { name: 'Codex', exact: true }).tap()
     await expect(card.getByRole('status')).toHaveText('Failed')
     await expect(card).toContainText('Download failed')
     const retry = card.getByRole('button', { name: 'Retry' })

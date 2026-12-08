@@ -1,4 +1,5 @@
 import type { ClaudeSession, ClaudeSessionDetail, Repo } from '@seti/shared'
+import { Hint } from '@/components/Hint'
 import { OptionSelect } from '@/components/OptionSelect'
 import { Field } from '@/components/crud/CrudForm'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -68,9 +69,11 @@ function PrChecklist({ row, detail, draft, onChange }: Omit<FieldsProps, 'repos'
               toggle(option.url, next === true)
             }}
           />
-          <label htmlFor={`pr-${row.id}-${option.url}`} className="min-w-0 truncate" title={option.url}>
-            {option.label}
-          </label>
+          <Hint text={option.url}>
+            <label htmlFor={`pr-${row.id}-${option.url}`} className="min-w-0 truncate">
+              {option.label}
+            </label>
+          </Hint>
         </li>
       ))}
     </ul>

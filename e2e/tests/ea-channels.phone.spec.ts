@@ -42,9 +42,9 @@ test('the EA act toggle on a channel card fits a phone', async ({ page, request 
   try {
     await page.goto('/#settings/channels')
     const card = page.getByRole('main').getByRole('region', { name })
-    const act = card.getByRole('button', { name: 'Auto act', exact: true })
+    const act = card.getByRole('switch', { name: 'Auto act', exact: true })
     await act.tap()
-    await expect(act).toHaveAttribute('aria-pressed', 'true')
+    await expect(act).toHaveAttribute('aria-checked', 'true')
     await expectFitsPhone(page, 'channel card with the EA acting')
     await card.getByRole('button', { name: `${name} activity` }).tap()
     await expect(card.getByRole('list', { name: `${name} events` })).toHaveCount(0)

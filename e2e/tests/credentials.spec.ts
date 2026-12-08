@@ -8,9 +8,8 @@ import type {
   Task,
   TaskAccessView,
 } from '@seti/shared'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings } from './support/agent-settings.js'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
 import { pickOption } from './support/select.js'
 
@@ -19,25 +18,8 @@ const GITHUB = `github_pat_${'E2e0'.repeat(14)}`
 const OWNER_TOKEN = `github_pat_${'Own1'.repeat(14)}`
 const API_KEY = `vendor-${'K3y9'.repeat(8)}`
 
-/** A task, sandboxed or not, with nothing in its transcript; a running one never has a turn start. */
-async function seedTask(title: string, sandbox: boolean, status: 'idle' | 'running' = 'idle'): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, sandbox, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, ?, ?, ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    sandbox ? 1 : 0,
-    status,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
+const seedTask = async (title: string, sandbox: boolean, status: 'idle' | 'running' = 'idle') =>
+  seedIdleAgent(title, { status, sandbox })
 
 test.describe('credentials', () => {
   test.use({ allowedHttpStatuses: [400, 409] })

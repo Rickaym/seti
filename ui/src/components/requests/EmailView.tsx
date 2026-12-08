@@ -1,6 +1,7 @@
 import type { PlainEmail, RequestPlain } from '@seti/shared'
 import { ChevronDown, Paperclip, Pencil, PenLine } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { MessageDraft } from '@/hooks/useMessageEdit'
@@ -85,18 +86,19 @@ function SubjectEditor({ draft, onSubmit }: { draft: MessageDraft; onSubmit: () 
     )
   }
   return (
-    <button
-      type="button"
-      title="Edit the subject before it goes"
-      className="group flex min-w-0 cursor-text items-start gap-1 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:min-h-11"
-      onClick={() => {
-        setOpen(true)
-      }}
-    >
-      <span className="sr-only">Edit subject: </span>
-      <SubjectText subject={value} />
-      <Pencil aria-hidden className="mt-0.5 size-3 shrink-0 text-muted-foreground group-hover:text-foreground" />
-    </button>
+    <Hint text="Edit the subject before it goes">
+      <button
+        type="button"
+        className="group flex min-w-0 cursor-text items-start gap-1 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:min-h-11"
+        onClick={() => {
+          setOpen(true)
+        }}
+      >
+        <span className="sr-only">Edit subject: </span>
+        <SubjectText subject={value} />
+        <Pencil aria-hidden className="mt-0.5 size-3 shrink-0 text-muted-foreground group-hover:text-foreground" />
+      </button>
+    </Hint>
   )
 }
 

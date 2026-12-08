@@ -9,7 +9,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 const needsYou = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Needs you' })
 const card = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })
 const guard = (page: Page) =>
-  page.getByRole('main').getByRole('region', { name: 'Repeats' }).getByRole('button', { name: 'Ask first' })
+  page.getByRole('main').getByRole('region', { name: 'Repeats' }).getByRole('switch', { name: 'Ask first' })
 
 async function startLooping(request: APIRequestContext, title: string): Promise<string> {
   const response = await request.post('/api/tasks', {
@@ -45,9 +45,9 @@ test('an agent that repeats a call with the same result waits in Needs you until
 
 test('turning Ask first off in Lifecycle lets the agent repeat without asking', async ({ page, request }) => {
   await page.goto('/#settings/agents')
-  await expect(guard(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(guard(page)).toBeChecked()
   await guard(page).click()
-  await expect(guard(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(guard(page)).not.toBeChecked()
   try {
     expect((await apiData<AutoArchiveStatus>(request, '/archive/settings')).settings.repeat_guard).toBe(false)
     const id = await startLooping(request, unique('Unguarded agent'))
@@ -58,6 +58,6 @@ test('turning Ask first off in Lifecycle lets the agent repeat without asking', 
   } finally {
     await page.goto('/#settings/agents')
     await guard(page).click()
-    await expect(guard(page)).toHaveAttribute('aria-pressed', 'true')
+    await expect(guard(page)).toBeChecked()
   }
 })

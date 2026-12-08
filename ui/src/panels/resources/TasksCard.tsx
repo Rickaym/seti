@@ -89,19 +89,18 @@ function Running({ row }: { row: TaskProcess }) {
   return (
     <div className="min-w-0">
       {tool !== null && (
-        <div className="truncate" title={tool.command ?? tool.name}>
-          <span className="text-muted-foreground">
-            {tool.name} {ageLabel(tool.age_s)}
-          </span>
-          {tool.command !== null && <span className="ml-1.5 font-mono">{tool.command}</span>}
-        </div>
+        <Hint slow text={tool.command ?? tool.name}>
+          <div className="truncate">
+            <span className="text-muted-foreground">
+              {tool.name} {ageLabel(tool.age_s)}
+            </span>
+            {tool.command !== null && <span className="ml-1.5 font-mono">{tool.command}</span>}
+          </div>
+        </Hint>
       )}
-      <div
-        className="truncate text-muted-foreground"
-        title={children.map((c) => `${c.name} (${String(c.pid)})`).join(', ')}
-      >
-        {names === '' ? 'no child process' : names}
-      </div>
+      <Hint slow text={children.map((c) => `${c.name} (${String(c.pid)})`).join(', ')}>
+        <div className="truncate text-muted-foreground">{names === '' ? 'no child process' : names}</div>
+      </Hint>
     </div>
   )
 }
@@ -206,7 +205,7 @@ export function TasksCard({ resources }: { resources: Resources }) {
   const narrow = useNarrow()
   const rows = resources.tasks
   return (
-    <SettingsCard title="Agents">
+    <SettingsCard fold title="Agents">
       <Totals totals={resources.totals} history={resources.history} />
       {rows.length === 0 && <CardNote>No runtime process is open.</CardNote>}
       {rows.length > 0 && (narrow ? <TaskList rows={rows} /> : <TaskTable rows={rows} />)}

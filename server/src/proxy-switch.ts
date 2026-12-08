@@ -1,8 +1,8 @@
 import type { Task } from '@seti/shared'
 import { audit } from './audit.js'
-import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
 import { noteSetting } from './setting-notes.js'
+import { setUnsandboxedProxy } from './store/task-proxy.js'
 
 /**
  * Turns Seti's proxy on or off for an agent that runs outside the sandbox; only the user. On, its
@@ -14,7 +14,7 @@ export async function setTaskUnsandboxedProxy(task: Task, on: boolean): Promise<
   if (task.unsandboxed_proxy === on) {
     return
   }
-  await tasks.setUnsandboxedProxy(task.id, on)
+  await setUnsandboxedProxy(task.id, on)
   await audit.record({
     actor: 'user',
     kind: 'task.access_changed',

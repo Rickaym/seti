@@ -19,19 +19,13 @@ import { eaAsks } from '../store/ea-replies.js'
 import { eaHistory } from '../store/ea.js'
 import { eaInbox } from '../store/inbox.js'
 import { notifyScopes } from '../store/notifications.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 
 const app = createApp()
+const { sendRaw } = userApi(app, { headers: {} })
 const USER = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', ...USER_AUTH }
 const BOT = { ...USER, ...EA_AUTH }
-
-async function send(method: string, path: string, headers: Record<string, string>, body?: unknown) {
-  return app.request(`/api${path}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
 
 async function data<T>(res: Response): Promise<T> {
   expect(res.status).toBe(200)
@@ -51,20 +45,20 @@ const toolCall = {
 }
 
 async function append(body: object) {
-  return (await data<{ ids: number[] }>(await send('POST', '/ea/history/messages', BOT, body))).ids
+  return (await data<{ ids: number[] }>(await sendRaw('POST', '/ea/history/messages', body, BOT))).ids
 }
 
-const unseen = async () => data<EaUnseenReplies>(await send('GET', '/ea/replies', USER))
+const unseen = async () => data<EaUnseenReplies>(await sendRaw('GET', '/ea/replies', undefined, USER))
 
 async function asked(summary = 'delete agent Voicemail retry', key = 'delete_agent:["t1"]', turn = 1) {
   const body = { tool: 'delete_agent', args: { task: 'Voicemail retry' }, summary, key, epoch: 'e1', turn }
-  return data<EaAsk>(await send('POST', '/ea/asks', BOT, body))
+  return data<EaAsk>(await sendRaw('POST', '/ea/asks', body, BOT))
 }
 
 const decide = async (id: number, decision: 'allow' | 'deny', headers = USER) =>
-  send('POST', `/ea/asks/${String(id)}/decision`, headers, { decision })
+  sendRaw('POST', `/ea/asks/${String(id)}/decision`, { decision }, headers)
 
-const claim = async () => data<EaAnsweredAsk[]>(await send('POST', '/ea/asks/claim', BOT, {}))
+const claim = async () => data<EaAnsweredAsk[]>(await sendRaw('POST', '/ea/asks/claim', {}, BOT))
 
 beforeEach(async () => {
   await eaHistory.clear()
@@ -90,13 +84,13 @@ describe('unseen EA replies', () => {
     const [first] = await append({ entries: [chat('assistant', 'One.')], notify: true })
     const [second] = await append({ entries: [chat('assistant', 'Two.')], notify: true })
     const [third] = await append({ entries: [chat('assistant', 'Three.')], notify: true })
-    expect(await data<{ seen: number }>(await send('POST', '/ea/replies/seen', USER, { ids: [second] }))).toEqual({
+    expect(await data<{ seen: number }>(await sendRaw('POST', '/ea/replies/seen', { ids: [second] }, USER))).toEqual({
       seen: 1,
     })
     expect((await unseen()).replies.map((r) => r.id)).toEqual([first, third])
-    await data(await send('POST', '/ea/replies/seen', USER, { through: third }))
+    await data(await sendRaw('POST', '/ea/replies/seen', { through: third }, USER))
     expect((await unseen()).total).toBe(0)
-    expect((await send('POST', '/ea/replies/seen', USER, {})).status).toBe(400)
+    expect((await sendRaw('POST', '/ea/replies/seen', {}, USER)).status).toBe(400)
   })
 
   it('shows an inbox notice the EA posted without a report, and seeing it acknowledges the item', async () => {
@@ -121,12 +115,12 @@ describe('unseen EA replies', () => {
       source: 'Routine',
     })
     const body = { ids: [alert.id, routine.id], via: 'chat', notify: [alert.id, routine.id] }
-    const delivered = await data<EaInboxDelivered>(await send('POST', '/ea/inbox/deliver', BOT, body))
+    const delivered = await data<EaInboxDelivered>(await sendRaw('POST', '/ea/inbox/deliver', body, BOT))
     expect(delivered.items.map((item) => item.route)).toEqual(['toast', 'digest'])
     const page = await unseen()
     expect(page.replies.map((r) => r.text)).toEqual(['Fix the login redirect: Finished its turn'])
     expect((await eaInbox.unread(new Date().toISOString())).unread).toBe(2)
-    await data(await send('POST', '/ea/replies/seen', USER, { ids: [page.replies[0]?.id] }))
+    await data(await sendRaw('POST', '/ea/replies/seen', { ids: [page.replies[0]?.id] }, USER))
     expect((await eaInbox.unread(new Date().toISOString())).unread).toBe(1)
     resetPresence()
   })
@@ -159,7 +153,7 @@ describe('unseen EA replies', () => {
       created_at: at,
     })
     const body = { ids: [item.id], via: 'chat', notify: [item.id] }
-    const delivered = await data<EaInboxDelivered>(await send('POST', '/ea/inbox/deliver', BOT, body))
+    const delivered = await data<EaInboxDelivered>(await sendRaw('POST', '/ea/inbox/deliver', body, BOT))
     expect(delivered.items.map((each) => each.route)).toEqual([route])
     const page = await unseen()
     expect(page.replies.map((reply) => reply.workspace_id)).toEqual(shown)
@@ -194,7 +188,7 @@ describe('questions the EA asks', () => {
     ])
     expect(await claim()).toEqual([])
     const done = await data<EaAsk>(
-      await send('POST', `/ea/asks/${String(ask.id)}/outcome`, BOT, { outcome: 'done', detail: 'Deleted' }),
+      await sendRaw('POST', `/ea/asks/${String(ask.id)}/outcome`, { outcome: 'done', detail: 'Deleted' }, BOT),
     )
     expect(done.state).toBe('done')
     expect(await auditEvents.latest('ea.ask_allowed')).toMatchObject({
@@ -207,7 +201,7 @@ describe('questions the EA asks', () => {
     const ask = await asked()
     expect((await data<EaAsk>(await decide(ask.id, 'deny'))).state).toBe('denied')
     expect((await claim()).map((a) => a.decision)).toEqual(['deny'])
-    const outcome = await send('POST', `/ea/asks/${String(ask.id)}/outcome`, BOT, { outcome: 'done' })
+    const outcome = await sendRaw('POST', `/ea/asks/${String(ask.id)}/outcome`, { outcome: 'done' }, BOT)
     expect(outcome.status).toBe(409)
   })
 
@@ -238,15 +232,15 @@ describe('questions the EA asks', () => {
       "Agents cannot answer the EA's questions",
     )
     const body = { tool: 'delete_agent', args: {}, summary: 'x', key: 'k', epoch: 'e1', turn: 1 }
-    expect((await send('POST', '/ea/asks', USER, body)).status).toBe(403)
-    expect((await send('POST', '/ea/asks/claim', USER, {})).status).toBe(403)
+    expect((await sendRaw('POST', '/ea/asks', body, USER)).status).toBe(403)
+    expect((await sendRaw('POST', '/ea/asks/claim', {}, USER)).status).toBe(403)
     expect((await eaAsks.get(ask.id, new Date().toISOString()))?.state).toBe('pending')
   })
 })
 
 describe("the user's yes in the chat or on a call", () => {
   const confirm = async (body: object) =>
-    data<EaAnsweredAsk[]>(await send('POST', '/ea/asks/confirm', BOT, { epoch: 'e1', ...body }))
+    data<EaAnsweredAsk[]>(await sendRaw('POST', '/ea/asks/confirm', { epoch: 'e1', ...body }, BOT))
 
   it('asking the same change again while open reuses the first question and its turn', async () => {
     const first = await asked('delete agent Voicemail retry', 'k1', 1)
@@ -271,25 +265,27 @@ describe("the user's yes in the chat or on a call", () => {
 
   it('is the EA bot alone that reports a yes it heard', async () => {
     const ask = await asked()
-    const res = await send('POST', '/ea/asks/confirm', USER, { ids: [ask.id], epoch: 'e2', turn: 1 })
+    const res = await sendRaw('POST', '/ea/asks/confirm', { ids: [ask.id], epoch: 'e2', turn: 1 }, USER)
     expect(res.status).toBe(403)
   })
 })
 
 describe('the attention tiers', () => {
   it('default to push for urgent and active, the brief for digest, and change audited', async () => {
-    const before = await data<NotificationStatus>(await send('GET', '/notifications', USER))
+    const before = await data<NotificationStatus>(await sendRaw('GET', '/notifications', undefined, USER))
     expect(before.settings).toEqual(DEFAULT_TIERS)
-    const after = await data<NotificationStatus>(await send('PUT', '/notifications/settings', BOT, { active: 'brief' }))
+    const after = await data<NotificationStatus>(
+      await sendRaw('PUT', '/notifications/settings', { active: 'brief' }, BOT),
+    )
     expect(after.settings).toEqual({ ...DEFAULT_TIERS, active: 'brief' })
     const event = await auditEvents.latest('system.notifications_changed')
     expect(event?.summary).toContain('active brief')
     expect(event?.detail).toMatchObject({ via: 'ea', active: 'brief' })
-    await send('PUT', '/notifications/settings', USER, DEFAULT_TIERS)
+    await sendRaw('PUT', '/notifications/settings', DEFAULT_TIERS, USER)
   })
 
   it('never let needs-you go quiet', async () => {
-    expect((await send('PUT', '/notifications/settings', USER, { urgent: 'off' })).status).toBe(400)
-    expect((await send('PUT', '/notifications/settings', USER, { urgent: 'brief' })).status).toBe(400)
+    expect((await sendRaw('PUT', '/notifications/settings', { urgent: 'off' }, USER)).status).toBe(400)
+    expect((await sendRaw('PUT', '/notifications/settings', { urgent: 'brief' }, USER)).status).toBe(400)
   })
 })

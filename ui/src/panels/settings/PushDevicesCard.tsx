@@ -3,6 +3,7 @@ import { Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
+import { Hint } from '@/components/Hint'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { refreshNotifications } from '@/hooks/useNotifications'
@@ -70,17 +71,18 @@ function DeviceRow({ device, own }: { device: PushDevice; own: boolean }) {
       stack
       description={<DeviceLines device={device} />}
     >
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={busy}
-        aria-label={`Test ${device.label}`}
-        title="Send a test push and show what the push service answers"
-        onClick={() => void run(async () => sendTestPush(device.device_id))}
-      >
-        <Send />
-        Test
-      </Button>
+      <Hint text="Send a test push and show what the push service answers">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          aria-label={`Test ${device.label}`}
+          onClick={() => void run(async () => sendTestPush(device.device_id))}
+        >
+          <Send />
+          Test
+        </Button>
+      </Hint>
       <Button
         variant="outline"
         size="sm"
@@ -98,7 +100,7 @@ function DeviceRow({ device, own }: { device: PushDevice; own: boolean }) {
 export function PushDevicesCard({ status }: { status: NotificationStatus }) {
   const own = deviceId()
   return (
-    <SettingsCard title="Push devices">
+    <SettingsCard fold title="Push devices">
       {status.devices.length === 0 && <CardNote>No device gets push yet.</CardNote>}
       {status.devices.map((device) => (
         <DeviceRow key={device.device_id} device={device} own={device.device_id === own} />

@@ -1,6 +1,7 @@
 import type { AuditPage, MessagePage, PermissionRequest } from '@seti/shared'
 import { SLACK_CHANNEL } from './support/fake-permission.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { archiveSenders, askedFor, sendCard, SLACK_SEND } from './support/request-sends.js'
 
@@ -102,7 +103,7 @@ test('a notification takes the edit in place and Send; a broadcast the edit adds
   const box = card.getByRole('textbox', { name: 'Message' })
   await box.fill(`${FIXED} @here`)
   await expect(send).toHaveAttribute('aria-disabled', 'true')
-  await expect(send).toHaveAttribute('title', 'Your edit notifies everyone in the channel; open the request to send it')
+  await expectHint(page, send, 'Your edit notifies everyone in the channel; open the request to send it')
   await box.fill(FIXED)
   await expect(send).toHaveAttribute('aria-disabled', 'false')
   for (const scheme of ['light', 'dark'] as const) {

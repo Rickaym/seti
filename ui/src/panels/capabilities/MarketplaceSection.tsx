@@ -3,6 +3,7 @@ import { Loader2, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, apiPost } from '@/api'
 import { CardNote } from '@/components/CardNote'
+import { Hint } from '@/components/Hint'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
@@ -62,17 +63,18 @@ function MarketplaceActions({ marketplace, onChanged }: { marketplace: Marketpla
 
   return (
     <span className="flex shrink-0 items-center gap-1.5">
-      <Button
-        type="button"
-        variant="outline"
-        size="icon-xs"
-        aria-label={`Update ${marketplace.name}`}
-        title={`Update ${marketplace.name}`}
-        disabled={busy}
-        onClick={() => void run(async () => apiPost(`${path}/update`), `Updated ${marketplace.name}`)}
-      >
-        {busy ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
-      </Button>
+      <Hint text={`Update ${marketplace.name}`}>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-xs"
+          aria-label={`Update ${marketplace.name}`}
+          disabled={busy}
+          onClick={() => void run(async () => apiPost(`${path}/update`), `Updated ${marketplace.name}`)}
+        >
+          {busy ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
+        </Button>
+      </Hint>
       {!marketplace.built_in && (
         <DeleteIconButton aria-label={`Remove ${marketplace.name}`} disabled={busy} onClick={() => void remove()} />
       )}
@@ -129,9 +131,9 @@ export function MarketplaceSection({
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{marketplace.name}</span>
-                <span className="block truncate text-muted-foreground" title={marketplace.source}>
-                  {marketplace.source}
-                </span>
+                <Hint slow text={marketplace.source}>
+                  <span className="block truncate text-muted-foreground">{marketplace.source}</span>
+                </Hint>
               </span>
               <span className="shrink-0 text-muted-foreground">
                 {marketplace.plugin_count} plugin{marketplace.plugin_count === 1 ? '' : 's'}

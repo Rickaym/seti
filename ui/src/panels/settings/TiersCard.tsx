@@ -79,17 +79,16 @@ function SurfaceSelect({ row, value }: { row: TierRow; value: TierSurface }) {
       refreshNotifications()
     }
   }
-  const current = SURFACES[value]
   return (
     <Select value={value} onValueChange={(surface) => void change(surface)}>
-      <SelectTrigger aria-label={`${row.label} tier`} title={current.hint} size="sm" className="w-28">
+      <SelectTrigger aria-label={`${row.label} tier`} size="sm" className="w-28">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
         {row.surfaces.map((surface) => {
-          const { label, icon: Icon, hint } = SURFACES[surface]
+          const { label, icon: Icon } = SURFACES[surface]
           return (
-            <SelectItem key={surface} value={surface} title={hint}>
+            <SelectItem key={surface} value={surface}>
               <Icon />
               {label}
             </SelectItem>
@@ -109,10 +108,13 @@ export function TiersCard({ settings }: { settings: NotificationSettings }) {
           key={row.tier}
           label={row.label}
           description={
-            <span className="inline-flex items-center gap-1.5">
-              <row.icon className="size-3.5 shrink-0" aria-hidden />
-              {row.holds}
-            </span>
+            <>
+              <span className="inline-flex items-center gap-1.5">
+                <row.icon className="size-3.5 shrink-0" aria-hidden />
+                {row.holds}
+              </span>
+              <span className="block">{SURFACES[settings[row.tier]].hint}</span>
+            </>
           }
         >
           <SurfaceSelect row={row} value={settings[row.tier]} />

@@ -6,6 +6,7 @@ import { asAgent, asMod } from '../access.js'
 import { createApp } from '../app.js'
 import { messages, sql, tasks } from '../db.js'
 import { ensureMember } from '../team.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { waitIdle } from '../wait-idle.js'
 import { decideModAsk } from './asks.js'
@@ -33,6 +34,7 @@ vi.mock('../access.js', async (importOriginal) => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const HOST = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', 'content-type': 'application/json' }
 
 async function agent(id: string, title: string): Promise<Task> {
@@ -109,11 +111,7 @@ describe('mod asks', () => {
 
   it('refuses answers from the EA, agents, mods and devices', async () => {
     const asked = await askOf({ title: 'Never', prompt: 'Never started' })
-    const ea = await app.request(`/api/mod-asks/${asked}`, {
-      method: 'POST',
-      headers: { ...HOST, ...EA_AUTH },
-      body: JSON.stringify({ decision: 'allow' }),
-    })
+    const ea = await sendRaw('POST', `/mod-asks/${asked}`, { decision: 'allow' }, { ...HOST, ...EA_AUTH })
     expect(ea.status).toBe(403)
     await expect(asAgent(target, async () => decideModAsk(asked, 'allow'))).rejects.toThrow('Only the user answers')
     await expect(asMod({ id: 'probe', grants: [] }, async () => decideModAsk(asked, 'allow'))).rejects.toThrow(
@@ -122,11 +120,7 @@ describe('mod asks', () => {
     device.on = true
     await expect(decideModAsk(asked, 'allow')).rejects.toThrow('Only the user answers')
     device.on = false
-    const denied = await app.request(`/api/mod-asks/${asked}`, {
-      method: 'POST',
-      headers: { ...HOST, ...USER_AUTH },
-      body: JSON.stringify({ decision: 'deny' }),
-    })
+    const denied = await sendRaw('POST', `/mod-asks/${asked}`, { decision: 'deny' }, { ...HOST, ...USER_AUTH })
     expect(denied.status).toBe(200)
     expect((await tasks.list()).some((task) => task.title === 'Never')).toBe(false)
   })

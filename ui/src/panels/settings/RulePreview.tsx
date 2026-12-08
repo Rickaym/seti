@@ -1,5 +1,6 @@
 import { withoutRule, type PermissionBehavior, type RuleEffect, type RuleOutcome } from '@seti/shared'
 import { X } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { BEHAVIOR_TITLE } from '@/lib/words'
@@ -71,32 +72,33 @@ export function RulePreview({
                     outcome.kind === 'there' && 'opacity-60',
                   )}
                 >
-                  <code className="min-w-0 truncate font-mono text-2xs" title={listed.rule}>
-                    {listed.rule}
-                  </code>
+                  <Hint text={listed.rule}>
+                    <code className="min-w-0 truncate font-mono text-2xs">{listed.rule}</code>
+                  </Hint>
                   {effect !== undefined && (
-                    <span title={EFFECT_TIP[effect]} className="shrink-0 text-2xs text-muted-foreground">
-                      {effect}
-                    </span>
+                    <Hint text={EFFECT_TIP[effect]}>
+                      <span className="shrink-0 text-2xs text-muted-foreground">{effect}</span>
+                    </Hint>
                   )}
                   {note !== null && (
-                    <span title={note} className={cn('max-w-48 shrink-0 truncate text-2xs', NOTE_TONE[outcome.kind])}>
-                      {note}
-                    </span>
+                    <Hint text={note}>
+                      <span className={cn('max-w-48 shrink-0 truncate text-2xs', NOTE_TONE[outcome.kind])}>{note}</span>
+                    </Hint>
                   )}
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    variant="ghost"
+                  <Hint text="Drop">
+                    <Button
+                      type="button"
+                      size="icon-xs"
+                      variant="ghost"
 
-                    aria-label={`Drop ${listed.rule}`}
-                    title="Drop"
-                    onClick={() => {
-                      onText(withoutRule(text, listed))
-                    }}
-                  >
-                    <X />
-                  </Button>
+                      aria-label={`Drop ${listed.rule}`}
+                      onClick={() => {
+                        onText(withoutRule(text, listed))
+                      }}
+                    >
+                      <X />
+                    </Button>
+                  </Hint>
                 </li>
               )
             })}

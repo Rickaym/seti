@@ -1,7 +1,7 @@
 import type { DreamSettings } from '@seti/shared'
 import { dreams, idleAgent } from './support/dreams.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { expectFitsPhone, expectSwitchTarget, expectTouchTarget } from './support/phone-layout.js'
+import { expectFitsPhone, expectSwitchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { tapOption } from './support/select.js'
 
@@ -16,11 +16,11 @@ test('Dreaming is configured in full on a phone, on a night the clocks change', 
   await page.goto('/#settings/agents')
   const card = page.getByRole('region', { name: 'Dreaming' })
   await expect(card.getByRole('combobox', { name: 'Zone' })).toHaveValue('Europe/Berlin')
-  const toggle = card.getByRole('button', { name: 'Dreaming' })
+  const toggle = card.getByRole('switch', { name: 'Dreaming' })
   await toggle.scrollIntoViewIfNeeded()
-  await expectTouchTarget(toggle)
+  await expectSwitchTarget(toggle)
   await toggle.tap()
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await card.getByLabel('Window start').fill('02:30')
   await card.getByLabel('Window end').fill('04:30')
   await tapOption(card.getByRole('combobox', { name: 'Model' }), 'Haiku 5.5')
@@ -45,6 +45,7 @@ test('Dreaming is configured in full on a phone, on a night the clocks change', 
   const id = await idleAgent(request)
   await page.goto(`/#agents/${id}`)
   await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).tap()
+  await page.getByRole('tab', { name: 'Session' }).tap()
   const nightly = dreams(page).getByRole('switch', { name: 'Nightly' })
   await nightly.scrollIntoViewIfNeeded()
   await expectSwitchTarget(nightly)

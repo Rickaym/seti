@@ -24,6 +24,7 @@ import {
   terminalStatus,
   type TerminalClient,
 } from './terminal.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -83,6 +84,8 @@ vi.mock('./launch-plan.js', async (importOriginal) => {
 })
 
 const app = createApp()
+const { sendRaw, sendText } = userApi(app)
+const hooks = userApi(app, { prefix: '', headers: {} })
 const sockets = new WebSocketServer({ noServer: true }) as unknown as WebSocketServerLike
 const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0, websocket: { server: sockets } })
 let origin = ''
@@ -403,7 +406,8 @@ describe('the terminal socket', () => {
     const session = await open({ task: id })
     const headers = { host: '127.0.0.1', origin, ...USER_AUTH }
     const view = async () =>
-      ((await (await app.request(`/api/tasks/${id}/processes`, { headers })).json()) as { data: AgentProcesses }).data
+      ((await (await sendRaw('GET', `/tasks/${id}/processes`, undefined, headers)).json()) as { data: AgentProcesses })
+        .data
     const { pid } = status(session.id)
     expect(await view()).toMatchObject({
       terminals: [{ id: session.id, task_id: id, pid, shell: '/bin/bash', sandboxed: false }],
@@ -411,11 +415,7 @@ describe('the terminal socket', () => {
     })
 
     const stop = async () =>
-      app.request(`/api/terminals/${session.id}/stop`, {
-        method: 'POST',
-        headers: { ...headers, 'content-type': 'application/json' },
-        body: '{}',
-      })
+      sendText('POST', `/terminals/${session.id}/stop`, '{}', { ...headers, 'content-type': 'application/json' })
     expect((await stop()).status).toBe(200)
     expect(await closed(session)).toMatchObject({ reason: 'stopped' })
     await gone(pid)
@@ -516,7 +516,7 @@ describe('the terminal socket', () => {
 
 describe('terminal refusals', () => {
   const request = async (opening: Opening, headers: Record<string, string>, size?: string) =>
-    app.request(terminalUrl(opening, size), { headers: { host: '127.0.0.1', ...UPGRADE, ...headers } })
+    hooks.sendRaw('GET', terminalUrl(opening, size), undefined, { host: '127.0.0.1', ...UPGRADE, ...headers })
   const detail = async (res: Response) => ((await res.json()) as { error: { detail: string } }).error.detail
 
   it('needs the local token, Seti as the origin and a WebSocket', async () => {
@@ -526,13 +526,18 @@ describe('terminal refusals', () => {
     const foreign = await request({ task, id }, { origin: 'https://evil.example', ...USER_AUTH })
     expect(foreign.status).toBe(403)
     expect((await request({ task, id }, USER_AUTH)).status).toBe(403)
-    const plain = await app.request(terminalUrl({ task, id }), {
-      headers: { host: '127.0.0.1', origin, ...USER_AUTH },
+    const plain = await hooks.sendRaw('GET', terminalUrl({ task, id }), undefined, {
+      host: '127.0.0.1',
+      origin,
+      ...USER_AUTH,
     })
     expect(plain.status).toBe(426)
     expect((await request({ task, id }, { origin, ...USER_AUTH }, 'cols=0&rows=24')).status).toBe(400)
-    const notUuid = await app.request('/api/terminals/not-a-uuid?cols=80&rows=24', {
-      headers: { host: '127.0.0.1', ...UPGRADE, origin, ...USER_AUTH },
+    const notUuid = await sendRaw('GET', '/terminals/not-a-uuid?cols=80&rows=24', undefined, {
+      host: '127.0.0.1',
+      ...UPGRADE,
+      origin,
+      ...USER_AUTH,
     })
     expect(notUuid.status).toBe(400)
     expect((await request({ task: 'missing', id }, { origin, ...USER_AUTH })).status).toBe(404)
@@ -556,10 +561,11 @@ describe('terminal refusals', () => {
     expect(await detail(opened)).toBe('The EA cannot open a terminal; the user does that in Seti')
     expect((await request({}, { origin, ...EA_AUTH })).status).toBe(403)
     const session = await open({ task })
-    const stopped = await app.request(`/api/terminals/${session.id}/stop`, {
-      method: 'POST',
-      headers: { host: '127.0.0.1', origin, ...EA_AUTH, 'content-type': 'application/json' },
-      body: '{}',
+    const stopped = await sendText('POST', `/terminals/${session.id}/stop`, '{}', {
+      host: '127.0.0.1',
+      origin,
+      ...EA_AUTH,
+      'content-type': 'application/json',
     })
     expect(stopped.status).toBe(403)
     expect(terminalStatus(session.id)).not.toBeNull()

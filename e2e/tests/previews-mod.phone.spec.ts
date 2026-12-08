@@ -58,11 +58,11 @@ test('on a phone a format switched off falls back alone, and its line opens the 
 
   await note.getByRole('button', { name: 'Settings' }).tap()
   await expect(page).toHaveURL(/#settings\/previews\.settings\/sheets$/)
-  const sheetsSwitch = page.getByRole('main').getByRole('button', { name: 'Spreadsheets and CSV', exact: true })
+  const sheetsSwitch = page.getByRole('main').getByRole('switch', { name: 'Spreadsheets and CSV', exact: true })
   await expect(sheetsSwitch).toBeInViewport()
   await expectFitsPhone(page, 'the Previews settings')
   await sheetsSwitch.tap()
-  await expect(sheetsSwitch).toHaveAttribute('aria-pressed', 'true')
+  await expect(sheetsSwitch).toHaveAttribute('aria-checked', 'true')
 
   await page.goto(`/#agents/${id}`)
   await openFiles(page)

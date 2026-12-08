@@ -17,6 +17,7 @@ export interface CommandWorld {
     | 'title'
     | 'sandbox'
     | 'home_access'
+    | 'docker'
     | 'unsandboxed_proxy'
     | 'profile_id'
     | 'seti_control'

@@ -1,3 +1,4 @@
+import { Hint } from '@/components/Hint'
 import { CommandItem, CommandShortcut } from '@/components/ui/command'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { ArchivedPill, StatusPill } from '@/panels/tasks/StatusPill'
@@ -45,9 +46,11 @@ export function PaletteRow({ item, onPick }: { item: RankedEntry; onPick: () => 
           <Highlighted text={entry.title} positions={item.title} />
         </span>
         {entry.detail !== undefined && entry.detail !== '' && (
-          <span className="truncate text-2xs text-muted-foreground" title={entry.detailTitle}>
-            <Highlighted text={entry.detail} positions={item.detail} />
-          </span>
+          <Hint slow text={entry.detailTitle}>
+            <span className="truncate text-2xs text-muted-foreground">
+              <Highlighted text={entry.detail} positions={item.detail} />
+            </span>
+          </Hint>
         )}
       </span>
       {entry.status === 'archived' && <ArchivedPill />}
