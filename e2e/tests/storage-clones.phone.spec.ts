@@ -22,8 +22,7 @@ test("a phone shows the agent's clone on its row and cleans it by touch", async 
   await expect(
     dialog
       .getByRole('list', { name: 'Folders to remove' })
-      .getByRole('listitem')
-      .filter({ hasText: path.join(clone, 'node_modules') }),
+      .locator(`[aria-description="${path.join(clone, 'node_modules')}"]`),
   ).toBeVisible()
   await expectFitsPhone(page, 'the Clean preview with a clone')
   await dialog.getByRole('button', { name: 'Clean', exact: true }).tap()

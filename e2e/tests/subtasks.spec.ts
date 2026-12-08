@@ -2,8 +2,7 @@ import type { Page } from '@playwright/test'
 import { listedSubtasks, type Envelope, type SubtaskBrief, type TaskListEntry } from '@seti/shared'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { expectHint } from './support/hint.js'
-import { FANOUT, SEEDS, seedTask } from './support/subtasks.js'
+import { FANOUT, SEEDS, fetchFresh, seedTask } from './support/subtasks.js'
 
 const transcript = (page: Page) => page.getByRole('region', { name: 'Transcript' })
 const rowOf = (page: Page, id: string) => page.locator(`[data-task-id="${id}"] button`)
@@ -27,7 +26,7 @@ test.describe('subtasks', () => {
     const plain = await seedTask(titles.plain, paths.checkout, [])
     const briefs = await apiData<SubtaskBrief[]>(request, `/tasks/${ids.fanOut}/subtasks`)
     await page.route('**/api/tasks', async (route) => {
-      const response = await route.fetch()
+      const response = await fetchFresh(route)
       const body = (await response.json()) as Envelope<TaskListEntry[]>
       const running = briefs.map((brief) =>
         brief.tool_use_id === FANOUT.dashboard.id ? { ...brief, status: 'running' as const, ended_at: null } : brief,
@@ -49,7 +48,9 @@ test.describe('subtasks', () => {
     for (const row of [fanOut, many, imported, none]) {
       await expect(row.locator('svg.lucide-network')).toHaveCount(0)
     }
-    await expectHint(page, fanOut.getByRole('img', { name: 'running', exact: true }), /: 1 subagent running$/)
+    await expect(fanOut.getByRole('img', { name: 'running', exact: true })).toHaveAccessibleDescription(
+      /: 1 subagent running$/,
+    )
   })
 
   test('the header button lists the subagents, and a subagent view keeps the strip', async ({ page }) => {

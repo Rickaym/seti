@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { APIResponse, Route } from '@playwright/test'
 import { openSeedDb } from './db.js'
 
 const SESSION = 'seeded-fanout-session'
@@ -236,4 +237,10 @@ export async function seedTask(title: string, cwd: string, rows: readonly Row[])
   await db.run('COMMIT')
   await db.close()
   return id
+}
+
+/** The route's real response, never a 304 the browser's cached copy would answer. */
+export async function fetchFresh(route: Route): Promise<APIResponse> {
+  const headers = Object.entries(route.request().headers()).filter(([name]) => name !== 'if-none-match')
+  return route.fetch({ headers: Object.fromEntries(headers) })
 }

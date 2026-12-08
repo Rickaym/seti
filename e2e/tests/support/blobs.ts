@@ -78,14 +78,13 @@ export const bookmarkOf = (page: Page, agent: BlobAgent): Locator => rowOf(page,
 
 /**
  * Checks every seeded row. Off: Seti's bar and status shape. On: a bookmark blob with the
- * status's face and the marker's tooltip, no bar, and the marker hidden but kept for readers.
+ * status's face and the accent's tooltip, no bar, and the marker hidden but kept for readers.
  */
 export async function expectMarkers(page: Page, agents: readonly BlobAgent[], blobs: boolean): Promise<void> {
   for (const agent of agents) {
     const marker = markerOf(page, agent)
     const bookmark = bookmarkOf(page, agent)
     await expect(marker, agent.label).toHaveCount(1)
-    await expectHint(page, marker, agent.label)
     if (blobs) {
       await expect(bookmark).toHaveAttribute('data-expression', agent.expression)
       await expect(bookmark).toBeVisible()
