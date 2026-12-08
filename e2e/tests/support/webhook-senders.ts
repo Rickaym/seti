@@ -79,7 +79,7 @@ async function createLinear(flow: SenderFlow, name: string): Promise<WebhookChan
 
   const made = page.getByRole('dialog', { name })
   await expect(made.getByTestId('webhook-url')).toContainText('/hooks/')
-  await expect(made.getByRole('button', { name: 'Copy url', exact: true })).toBeVisible()
+  await expect(made.getByRole('button', { name: 'Copy URL', exact: true })).toBeVisible()
   await expect(made.getByRole('list', { name: 'Setup steps' }).getByRole('listitem')).toHaveCount(3)
   await expect(made).toContainText('In Linear, open Settings, API and choose New webhook.')
   if (phone) {
