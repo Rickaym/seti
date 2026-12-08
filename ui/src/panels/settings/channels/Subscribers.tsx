@@ -10,6 +10,7 @@ import type {
 import { Bot, Pin, Plus, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { apiDelete, apiPost, apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { SettingSwitch } from '@/components/SettingSwitch'
 import { Button } from '@/components/ui/button'
@@ -68,7 +69,7 @@ function AddAgent({ subs, onAdd }: { subs: readonly ChannelSubscription[]; onAdd
       </Hint>
       <PopoverContent align="end" className="max-h-80 w-72 overflow-y-auto p-1 text-xs">
         {offered.length === 0 ? (
-          <p className="p-2 text-muted-foreground">No other agent to add.</p>
+          <CardNote>No other agent to add.</CardNote>
         ) : (
           <ul aria-label="Agents to subscribe">
             {offered.map((task) => (
