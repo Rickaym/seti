@@ -7,6 +7,7 @@ import { publish } from '../runner.js'
 import { auditEvents } from '../store/audit.js'
 import { prWatch } from '../store/pr-watch.js'
 import { assistant, taskProgress } from '../subtask-fixtures.js'
+import { userApi } from '../test-api.js'
 import { USER_AUTH, EA_AUTH } from '../test-auth.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -22,17 +23,10 @@ const scratch = await vi.hoisted(async () => {
 const TASK = 'transcript-task'
 const OTHER = 'other-task'
 const app = createApp()
+const { sendOk, sendRaw } = userApi(app, { prefix: '/api/tasks' })
+const api = userApi(app)
 const ids: number[] = []
 let bigId = 0
-
-const get = async (path: string, headers: Record<string, string> = {}) =>
-  app.request(`/api/tasks${path}`, { headers: { host: 'localhost', ...USER_AUTH, ...headers } })
-
-async function data<T>(path: string): Promise<T> {
-  const res = await get(path)
-  expect(res.status).toBe(200)
-  return ((await res.json()) as { data: T }).data
-}
 
 interface SseEvent {
   event: string
@@ -79,7 +73,7 @@ const promptIds = (rows: MessageRow[]) => rows.map((row) => row.id)
 
 /** The cursor a fresh stream of the task hands out with its opening backlog. */
 async function openingCursor(task: string): Promise<string> {
-  const [backlog] = await readStream(await get(`/${task}/stream`), (e) => e.length > 0)
+  const [backlog] = await readStream(await sendRaw('GET', `/${task}/stream`), (e) => e.length > 0)
   expect(backlog?.event).toBe('backlog')
   return backlog?.id ?? ''
 }
@@ -147,7 +141,7 @@ describe('GET /api/tasks', () => {
     const pr_urls = [merged, unpolled]
     await tasks.insert({ id: 'pr-task', title: 'PRs', repo_id: null, cwd: scratch, worktree: false, pr_urls })
     await prWatch.save(merged, { state: 'merged', conflicting: false, ci: null, review_ids: [], comment_ids: [] })
-    const list = await data<TaskListEntry[]>('')
+    const list = await sendOk<TaskListEntry[]>('GET', '')
     expect(list.find((task) => task.id === 'pr-task')?.pr_states).toEqual({
       by_url: { [merged]: 'merged' },
       any_merged: true,
@@ -158,13 +152,13 @@ describe('GET /api/tasks', () => {
 
 describe('GET /api/tasks/:id/messages', () => {
   it('pages backwards with has_older and trims long tool output', async () => {
-    const tail = await data<MessagePage>(`/${TASK}/messages?limit=3`)
+    const tail = await sendOk<MessagePage>('GET', `/${TASK}/messages?limit=3`)
     expect(promptIds(tail.messages)).toEqual(ids.slice(-3))
     expect(tail.has_older).toBe(true)
     expect(tail.messages.at(-1)?.trimmed).toEqual(['toolu_big'])
     expect(JSON.stringify(tail.messages.at(-1)).length).toBeLessThan(20_000)
 
-    const earlier = await data<MessagePage>(`/${TASK}/messages?before=${String(ids[3])}&limit=100`)
+    const earlier = await sendOk<MessagePage>('GET', `/${TASK}/messages?before=${String(ids[3])}&limit=100`)
     expect(promptIds(earlier.messages)).toEqual(ids.slice(0, 3))
     expect(earlier.has_older).toBe(false)
   })
@@ -188,35 +182,35 @@ describe('GET /api/tasks/:id/messages', () => {
       await messages.insert('subagent-heavy', taskProgress('sub', 'toolu_sub', 'Read', step), [])
     }
     await messages.insert('subagent-heavy', assistant([{ type: 'text', text: 'all done' }]), [])
-    const page = await data<MessagePage>('/subagent-heavy/messages?limit=100')
+    const page = await sendOk<MessagePage>('GET', '/subagent-heavy/messages?limit=100')
     expect(page.messages.map((row) => row.kind)).toEqual(['prompt', 'sdk'])
     expect(page.has_older).toBe(false)
   })
 
   it('rejects invalid paging input', async () => {
-    expect((await get(`/${TASK}/messages?before=abc`)).status).toBe(400)
-    expect((await get(`/${TASK}/messages?limit=0`)).status).toBe(400)
-    expect((await get(`/${TASK}/messages?limit=501`)).status).toBe(400)
+    expect((await sendRaw('GET', `/${TASK}/messages?before=abc`)).status).toBe(400)
+    expect((await sendRaw('GET', `/${TASK}/messages?limit=0`)).status).toBe(400)
+    expect((await sendRaw('GET', `/${TASK}/messages?limit=501`)).status).toBe(400)
   })
 })
 
 describe('GET /api/tasks/:id/messages/:message_id', () => {
   it('returns the stored message in full', async () => {
-    const row = await data<MessageRow>(`/${TASK}/messages/${String(bigId)}`)
+    const row = await sendOk<MessageRow>('GET', `/${TASK}/messages/${String(bigId)}`)
     expect(row.trimmed).toBeUndefined()
     expect(JSON.stringify(row)).toContain('y'.repeat(200_000))
   })
 
   it('only serves messages of the task in the path', async () => {
-    expect((await get(`/${OTHER}/messages/${String(bigId)}`)).status).toBe(404)
-    expect((await get(`/missing/messages/${String(bigId)}`)).status).toBe(404)
-    expect((await get(`/${TASK}/messages/0`)).status).toBe(400)
+    expect((await sendRaw('GET', `/${OTHER}/messages/${String(bigId)}`)).status).toBe(404)
+    expect((await sendRaw('GET', `/missing/messages/${String(bigId)}`)).status).toBe(404)
+    expect((await sendRaw('GET', `/${TASK}/messages/0`)).status).toBe(400)
   })
 })
 
 describe('GET /api/tasks/:id/stream', () => {
   it('opens with one backlog event holding the newest messages', async () => {
-    const events = await readStream(await get(`/${TASK}/stream?tail=20`), (e) => e.length > 0)
+    const events = await readStream(await sendRaw('GET', `/${TASK}/stream?tail=20`), (e) => e.length > 0)
     const [backlog] = events
     expect(backlog?.event).toBe('backlog')
     const page = JSON.parse(backlog?.data ?? '{}') as MessagePage
@@ -227,12 +221,15 @@ describe('GET /api/tasks/:id/stream', () => {
   })
 
   it('defaults to a tail of 150 messages', async () => {
-    const [backlog] = await readStream(await get(`/${TASK}/stream`), (e) => e.length > 0)
+    const [backlog] = await readStream(await sendRaw('GET', `/${TASK}/stream`), (e) => e.length > 0)
     expect((JSON.parse(backlog?.data ?? '{}') as MessagePage).messages).toHaveLength(150)
   })
 
   it('starts afresh from a bare message id, which carries no record of edits', async () => {
-    const res = await get(`/${TASK}/stream`, { 'Last-Event-ID': String(ids.at(-4) ?? 0) })
+    const res = await sendRaw('GET', `/${TASK}/stream`, undefined, {
+      ...USER_AUTH,
+      'Last-Event-ID': String(ids.at(-4) ?? 0),
+    })
     const [backlog] = await readStream(res, (e) => e.length > 0)
     expect(backlog?.event).toBe('backlog')
   })
@@ -246,7 +243,7 @@ describe('GET /api/tasks/:id/stream', () => {
       await messages.insert(task, { kind: 'prompt', payload: { text: 'new 1' } }, []),
       await messages.insert(task, { kind: 'prompt', payload: { text: 'new 2' } }, []),
     ]
-    const res = await get(`/${task}/stream?after=${encodeURIComponent(cursor)}`)
+    const res = await sendRaw('GET', `/${task}/stream?after=${encodeURIComponent(cursor)}`)
     const events = await readStream(res, (e) => e.some((event) => event.event === 'resumed'))
     expect(events.map((e) => e.event)).toEqual(['message', 'message', 'resumed'])
     expect(events.slice(0, 2).map((e) => (JSON.parse(e.data) as MessageRow).id)).toEqual(added.map((row) => row.id))
@@ -260,7 +257,7 @@ describe('GET /api/tasks/:id/stream', () => {
     await messages.insert(task, { kind: 'prompt', payload: { text: 'plain' } }, [])
     const cursor = await openingCursor(task)
     await settle(task, waiting.id)
-    const res = await get(`/${task}/stream`, { 'Last-Event-ID': cursor })
+    const res = await sendRaw('GET', `/${task}/stream`, undefined, { ...USER_AUTH, 'Last-Event-ID': cursor })
     const events = await readStream(res, (e) => e.some((event) => event.event === 'resumed'))
     expect(events.map((e) => e.event)).toEqual(['updated', 'resumed'])
     const row = JSON.parse(events[0]?.data ?? '{}') as MessageRow
@@ -274,7 +271,7 @@ describe('GET /api/tasks/:id/stream', () => {
     const cursor = await openingCursor(task)
     await tasks.setStatus(task, 'error', 'boom')
     publish(task, { type: 'status', status: 'error' })
-    const res = await get(`/${task}/stream?after=${encodeURIComponent(cursor)}`)
+    const res = await sendRaw('GET', `/${task}/stream?after=${encodeURIComponent(cursor)}`)
     const events = await readStream(res, (e) => e.some((event) => event.event === 'resumed'))
     expect(events.map((e) => e.event)).toEqual(['resumed'])
     expect(JSON.parse(events[0]?.data ?? '{}')).toEqual({ status: 'error' })
@@ -289,7 +286,7 @@ describe('GET /api/tasks/:id/stream', () => {
       publish(task, { type: 'updated', row })
     }
     const [first] = await readStream(
-      await get(`/${task}/stream?after=${encodeURIComponent(cursor)}`),
+      await sendRaw('GET', `/${task}/stream?after=${encodeURIComponent(cursor)}`),
       (e) => e.length > 0,
     )
     expect(first?.event).toBe('backlog')
@@ -301,13 +298,16 @@ describe('GET /api/tasks/:id/stream', () => {
     const seen = await messages.insert(task, { kind: 'prompt', payload: { text: 'seen' } }, [])
     const cursor = await openingCursor(task)
     const restarted = cursor.replace(/\.[0-9a-f]+\./, '.0123abcd.')
-    const [afterRestart] = await readStream(await get(`/${task}/stream?after=${restarted}`), (e) => e.length > 0)
+    const [afterRestart] = await readStream(
+      await sendRaw('GET', `/${task}/stream?after=${restarted}`),
+      (e) => e.length > 0,
+    )
     expect(afterRestart?.event).toBe('backlog')
     for (let i = 0; i < 501; i++) {
       await messages.insert(task, { kind: 'prompt', payload: { text: `missed ${String(i)}` } }, [])
     }
     const [afterGap] = await readStream(
-      await get(`/${task}/stream?after=${encodeURIComponent(cursor)}`),
+      await sendRaw('GET', `/${task}/stream?after=${encodeURIComponent(cursor)}`),
       (e) => e.length > 0,
     )
     expect(afterGap?.event).toBe('backlog')
@@ -320,7 +320,7 @@ describe('GET /api/tasks/:id/stream', () => {
     await tasks.insert({ id: task, title: 'Queued', repo_id: null, cwd: scratch, worktree: false, pr_urls: [] })
     const waiting = await messages.insert(task, { kind: 'prompt', payload: { text: 'later', queued: 'waiting' } }, [])
     let settled = false
-    const events = await readStream(await get(`/${task}/stream`), (e) => {
+    const events = await readStream(await sendRaw('GET', `/${task}/stream`), (e) => {
       if (e.some((event) => event.event === 'session') && !settled) {
         settled = true
         void settle(task, waiting.id)
@@ -332,7 +332,7 @@ describe('GET /api/tasks/:id/stream', () => {
   })
 
   it('reports no older messages for a short task', async () => {
-    const [backlog] = await readStream(await get(`/${OTHER}/stream?tail=500`), (e) => e.length > 0)
+    const [backlog] = await readStream(await sendRaw('GET', `/${OTHER}/stream?tail=500`), (e) => e.length > 0)
     const page = JSON.parse(backlog?.data ?? '{}') as MessagePage
     expect(page.messages).toHaveLength(250)
     expect(page.has_older).toBe(false)
@@ -340,12 +340,7 @@ describe('GET /api/tasks/:id/stream', () => {
 })
 
 describe('PATCH /api/tasks/:id', () => {
-  const patch = async (id: string, body: unknown) =>
-    app.request(`/api/tasks/${id}`, {
-      method: 'PATCH',
-      headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json', ...EA_AUTH },
-      body: JSON.stringify(body),
-    })
+  const patch = async (id: string, body: unknown) => api.sendRaw('PATCH', `/tasks/${id}`, body, EA_AUTH)
 
   it('pins a task to the top of the list and audits it', async () => {
     await tasks.insert({
@@ -358,7 +353,7 @@ describe('PATCH /api/tasks/:id', () => {
     })
     await sql`UPDATE task SET updated_at = '2020-01-01T00:00:00.000Z' WHERE id = 'pin-old'`
     expect((await patch('pin-old', { pinned: true })).status).toBe(200)
-    const list = await data<TaskListEntry[]>('')
+    const list = await sendOk<TaskListEntry[]>('GET', '')
     expect(list[0]).toMatchObject({ id: 'pin-old', pinned: true })
     expect(await auditEvents.latest('task.pinned_changed')).toMatchObject({
       subject_id: 'pin-old',
@@ -375,7 +370,8 @@ describe('PATCH /api/tasks/:id', () => {
       worktree: false,
       pr_urls: [],
     })
-    const colorOf = async () => (await data<TaskListEntry[]>('')).find((task) => task.id === 'colour-task')?.color
+    const colorOf = async () =>
+      (await sendOk<TaskListEntry[]>('GET', '')).find((task) => task.id === 'colour-task')?.color
     const stored = async (res: Response) => ((await res.json()) as { data: { color: string } }).data.color
     expect(AGENT_COLOR_PRESETS.map((preset) => preset.hex)).toContain(await colorOf())
     expect((await patch('colour-task', { color: null })).status).toBe(200)
