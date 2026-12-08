@@ -135,7 +135,7 @@ export function UsageCard() {
     </Hint>
   )
   return (
-    <SettingsCard title="Cost and speed" actions={refresh}>
+    <SettingsCard fold title="Cost and speed" actions={refresh}>
       {loaded.status === 'loading' && <CardNote>Loading...</CardNote>}
       {loaded.status === 'error' && <p className="px-3 py-2 text-destructive">{loaded.message}</p>}
       {loaded.status === 'ok' && loaded.stats.calls_window === 0 && (

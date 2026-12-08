@@ -56,18 +56,18 @@ async function mcpItem(task: Task, server: string) {
   const loose = items.filter((entry) => entry.name.toLowerCase() === server.toLowerCase())
   const item =
     items.find((entry) => entry.id === server || entry.name === server) ?? (loose.length === 1 ? loose[0] : undefined)
-  if (item === undefined) {
-    const names = items.map((entry) => entry.name).join(', ')
-    throw new HttpError(404, `No MCP server is named ${server}; Seti has ${names === '' ? 'none' : names}.`)
+  if (item !== undefined) {
+    return item
   }
-  if (unloadable(item.name)) {
+  if (unloadable(server)) {
     throw new HttpError(
       409,
-      `No installed plugin or connector provides ${item.name} now, so turning it on gives no tools. ` +
+      `No installed plugin or connector provides ${server} now, so turning it on gives no tools. ` +
         'Ask the user in chat if you need it.',
     )
   }
-  return item
+  const names = items.map((entry) => entry.name).join(', ')
+  throw new HttpError(404, `No MCP server is named ${server}; Seti has ${names === '' ? 'none' : names}.`)
 }
 
 /** Why the agent need not ask, or null when the change is new to it; refuses what cannot apply. */
@@ -113,7 +113,11 @@ async function storedChange(task: Task, asked: FileChangeRequest['change']): Pro
 
 /** The change to file, or why the agent need not ask; refuses what cannot apply. */
 async function toAsk(task: Task, change: RequestedChange): Promise<{ already: string } | { change: RequestedChange }> {
-  if ((change.kind === 'allow_host' || change.kind === 'api_key') && !(await sandboxed(task))) {
+  if (
+    (change.kind === 'allow_host' || change.kind === 'api_key') &&
+    !task.unsandboxed_proxy &&
+    !(await sandboxed(task))
+  ) {
     throw new HttpError(409, SANDBOX_ONLY)
   }
   if (change.kind === 'api_key') {

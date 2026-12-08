@@ -77,9 +77,9 @@ export async function taskAwsOutcome(task: Task): Promise<AwsOutcome> {
   return { state: (await taskAws(task.id)) ? 'on' : 'off', role, region }
 }
 
-/** The GitHub tokens the agent's proxy adds; unsandboxed, the host's own login. */
+/** The GitHub tokens the agent's proxy adds; unsandboxed without it, the host's own login. */
 export async function taskGitHubOutcome(task: Task): Promise<GitHubOutcome> {
-  if (!(await sandboxed(task))) {
+  if (!task.unsandboxed_proxy && !(await sandboxed(task))) {
     return { state: 'host' }
   }
   const status = await githubTokens(task.profile_id).status()

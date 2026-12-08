@@ -211,8 +211,8 @@ export async function pickBlobSetting(page: Page, name: 'Size', value: string): 
 /** Flips a blob toggle on the mod's settings page, then returns to the list without a reload. */
 export async function flipBlobSetting(page: Page, name: string, on: boolean): Promise<void> {
   await page.goto('/#settings/mods/blobs/settings')
-  const toggle = page.getByRole('main').getByRole('button', { name, exact: true })
+  const toggle = page.getByRole('main').getByRole('switch', { name, exact: true })
   await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-pressed', String(on))
+  await expect(toggle).toHaveAttribute('aria-checked', String(on))
   await page.goto('/#agents')
 }

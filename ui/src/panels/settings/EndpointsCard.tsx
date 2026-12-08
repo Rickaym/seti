@@ -106,6 +106,7 @@ export function EndpointsCard() {
   const codexOn = runtimes?.codex.settings.enabled === true
   return (
     <SettingsCard
+      fold
       title="Custom endpoints"
       actions={
         <Hint text="Add an OpenAI-compatible server of your own">

@@ -53,7 +53,7 @@ export function LiveContextCard() {
     </Button>
   )
   return (
-    <SettingsCard title="EA context" actions={refresh}>
+    <SettingsCard fold title="EA context" actions={refresh}>
       <p className="border-b border-border px-3 py-2 text-muted-foreground">
         Before each message the EA reads this snapshot, so status questions need no tool call. Asked what an agent
         decided or found, it also searches the index of what agents and PRs said.

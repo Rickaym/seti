@@ -1,11 +1,10 @@
 import { GEMINI_MODELS, type GeminiSettingsInput, type GeminiStatus } from '@seti/shared'
-import { Gem, Scale } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, apiPut, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
 import { ModelSelect } from '@/components/ModelSelect'
 import { RuntimeIcon } from '@/components/RuntimeIcon'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { useInstallPoll } from '@/hooks/useInstallPoll'
 import { useOfferedModels } from '@/hooks/useModelProof'
 import { refreshRuntimes, useRuntimes } from '@/hooks/useRuntimes'
@@ -67,14 +66,12 @@ function GeminiForm({ status }: { status: GeminiStatus }) {
     <SettingsCard title="Gemini" actions={<StateWord status={status} words={WORDS} />}>
       <SettingRow
         label="Gemini agents"
-        stack
         description="Lets new agents run on Google's Gemini models through Gemini CLI, always sandboxed."
       >
-        <ToggleButton
-          pressed={enabled}
+        <SettingSwitch
+          checked={enabled}
           disabled={busy}
-          onPressedChange={(on) => void put({ enabled: on })}
-          icon={Gem}
+          onCheckedChange={(on) => void put({ enabled: on })}
           label="Gemini"
           hint={
             enabled
@@ -88,14 +85,12 @@ function GeminiForm({ status }: { status: GeminiStatus }) {
       {enabled && <KeyRow status={status} words={WORDS} />}
       <SettingRow
         label="Rules decide"
-        stack
         description="On by default: your allow rules and Seti's read-only list answer a Gemini agent's calls, and the rest ask you. Off: every call asks."
       >
-        <ToggleButton
-          pressed={rulesDecide}
+        <SettingSwitch
+          checked={rulesDecide}
           disabled={busy}
-          onPressedChange={(on) => void put({ evaluator_decides: on })}
-          icon={Scale}
+          onCheckedChange={(on) => void put({ evaluator_decides: on })}
           label="Rules"
           hint={rulesDecide ? 'Ask me about every Gemini call again' : 'Let allow rules answer Gemini calls'}
         />

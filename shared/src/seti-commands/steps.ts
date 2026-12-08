@@ -30,6 +30,8 @@ function currentValue(name: string, world: CommandWorld): string | null {
   switch (name) {
     case 'sandbox':
       return onOff(task.sandbox)
+    case 'proxy':
+      return onOff(task.unsandboxed_proxy)
     case 'bypass':
       return bypassOn(task.bypass_until) ? null : 'off'
     case 'control':
@@ -48,6 +50,9 @@ function currentValue(name: string, world: CommandWorld): string | null {
 }
 
 function valueRefusal(name: string, world: CommandWorld): string | null {
+  if (name === 'proxy' && world.sandboxOn && world.task.sandbox) {
+    return "This agent runs in the sandbox, which always uses Seti's proxy"
+  }
   return name === 'sandbox' && !world.sandboxOn ? 'The sandbox is off in Settings, so this agent runs outside it' : null
 }
 

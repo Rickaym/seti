@@ -14,7 +14,7 @@ import { inBackground, onShutdown } from './background.js'
 import { TERMINAL_SHELL } from './config.js'
 import { now, tasks } from './db.js'
 import { HttpError } from './http.js'
-import { sandboxFor } from './launch-plan.js'
+import { hostEnvFor, sandboxFor } from './launch-plan.js'
 import { planScope } from './memory-cap.js'
 import { launch } from './memory-scope.js'
 import { sandboxStamp } from './sandbox-stamp.js'
@@ -263,7 +263,7 @@ async function terminalKey({ task, cwd }: Place): Promise<string> {
   }
   const policy = await sandboxPolicy.get()
   const sandbox = policy.enabled && task.sandbox ? { ...(await sandboxStamp(task)), dirs: extraDirs(task) } : null
-  return JSON.stringify({ cwd, sandbox })
+  return JSON.stringify({ cwd, sandbox, ...(sandbox === null && task.unsandboxed_proxy ? { proxy: true } : {}) })
 }
 
 /**
@@ -289,7 +289,9 @@ async function startTerminal(id: string, place: Place, key: string, size: Termin
     const { username, homedir } = os.userInfo()
     shell = TERMINAL_SHELL === '' ? loginShell() : loginShell(TERMINAL_SHELL)
     const runtime = scope === null ? {} : { XDG_RUNTIME_DIR: scope.host.runtimeDir }
-    const env = { ...loginEnv(process.env, { username, homedir, shell }), ...hostLimitsEnv(scope?.cap ?? null) }
+    const login = loginEnv(process.env, { username, homedir, shell })
+    const hostEnv = task === null ? {} : await hostEnvFor(task)
+    const env = { ...login, ...hostLimitsEnv(scope?.cap ?? null), ...hostEnv }
     pty = launch(scope, shell, [...LOGIN_ARGS], start({ ...env, ...runtime }))
   } else {
     const env = { ...sandbox.env, ...TERMINAL_ENV }

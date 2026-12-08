@@ -79,6 +79,17 @@ window.addEventListener('hashchange', () => {
 /** The id of the card an old link to a merged page meant, such as the SSH hosts card. */
 export const movedCard = () => card
 
+/** Asks a folded settings card holding an element to open, before a link scrolls to it. */
+export const REVEAL_EVENT = 'seti:reveal'
+
+/** Opens the folded card that holds `id`, then scrolls it to the top once it is laid out. */
+export function revealElement(id: string): void {
+  window.dispatchEvent(new CustomEvent(REVEAL_EVENT, { detail: id }))
+  requestAnimationFrame(() => {
+    document.getElementById(id)?.scrollIntoView({ block: 'start' })
+  })
+}
+
 /** Sections that became settings pages, and the page each one opens. */
 const MOVED: Partial<Record<string, string>> = { capabilities: 'mcp', repos: 'repos', audit: 'audit' }
 
@@ -234,7 +245,7 @@ export function openSettingsCard(page: string, to: string): void {
       return
     }
     if (window.location.hash === `#settings/${page}`) {
-      document.getElementById(to)?.scrollIntoView({ block: 'start' })
+      revealElement(to)
       return
     }
     nextCard = to
