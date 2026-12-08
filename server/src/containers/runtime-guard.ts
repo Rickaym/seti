@@ -1,5 +1,5 @@
 /** Capabilities a container never holds while it shares the network the agent's sandboxes use. */
-export const SHARED_NET_DROPPED = ['CAP_NET_ADMIN', 'CAP_NET_RAW', 'CAP_SYS_ADMIN'] as const
+const SHARED_NET_DROPPED = ['CAP_NET_ADMIN', 'CAP_NET_RAW', 'CAP_SYS_ADMIN'] as const
 
 /**
  * The runc front the engine runs every container through, as CommonJS for the node binary Seti

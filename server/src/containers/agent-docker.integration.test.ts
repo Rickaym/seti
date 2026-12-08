@@ -125,6 +125,12 @@ describe.skipIf(scopes === null || busybox === null || cc === null)("an agent's 
     expect(bounding & 1n).toBe(1n)
   }, 240_000)
 
+  it("sends pulls through the engine's disk gate to the agent's own proxy and its allowlist", async () => {
+    const out = await asAgent('docker pull registry-1.docker.io/library/busybox:1.36 2>&1 | tail -2')
+    expect(out).toMatch(/403|Forbidden|allowlist/)
+    expect(out).not.toMatch(/507|connection refused|EOF/)
+  }, 240_000)
+
   it('lets a terminal join the running engine, and restarts it only at the session after an access change', async () => {
     fs.writeFileSync(path.join(work, 'notes.txt'), 'PRIVATE-NOTE\n')
     await asAgent('docker run -d --name keep seti-test/bb /bin/busybox sleep 600 >/dev/null')

@@ -4,7 +4,7 @@ import path from 'node:path'
 import { SETI_HOME, SLICE_LOCKS } from '../config.js'
 
 /** A running Seti's mark on a slice, seen by every Seti of this user on this host. */
-export interface SliceLock {
+interface SliceLock {
   pid: number
   /** The process's start time, so a reused pid does not keep a dead Seti's mark. */
   start: string

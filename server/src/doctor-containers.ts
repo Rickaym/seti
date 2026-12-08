@@ -28,7 +28,7 @@ const readText = (file: string) => {
 }
 
 /** The first id past every range in a subordinate id file, where a new grant overlaps no one's. */
-export function nextFreeId(text: string): number {
+function nextFreeId(text: string): number {
   let next = 100_000
   for (const line of text.split('\n')) {
     const [, start, count] = line.split(':').map(Number)
