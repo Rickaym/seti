@@ -631,9 +631,16 @@ credential carries:
   none.
 
 Each agent picks a credential in the New agent dialog or its details; a change applies from its
-next turn. Credentials apply to sandboxed agents only (SEC-1 in
+next turn. Credentials apply to sandboxed agents (SEC-1 in
 [the protocol](protocol.md#8-secrets-and-connections)); an unsandboxed agent uses the host's own
-access.
+access, unless you turn on Proxy in its Access tab.
+
+Proxy shows in an agent's Access tab while it runs outside the sandbox, and is off until you turn
+it on. On, from the next turn its processes, terminals and `!` commands send their HTTP through the
+agent's egress proxy, so its credential's connections and GitHub token, your GitHub rules and asks,
+the allowlist and the audit apply as in the sandbox (SBX-18). Nothing holds the agent to it: it can
+unset the variables or use your own logins, ssh and Docker. Use it for an agent that must stay
+outside the sandbox; for Docker, prefer the sandbox with Docker on, which the proxy then enforces.
 
 An agent follows its credential's set from its next turn, except where it has its own choice. Each
 row of the agent's Access says where its state comes from: Custom (its own choice), Credential (its

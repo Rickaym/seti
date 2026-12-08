@@ -164,6 +164,7 @@ Report it privately through GitHub's private vulnerability reporting, never in a
 | `seti.service`                   | the Seti user (systemd user unit) | `127.0.0.1:3006`; refuses a `Host` not its own  |
 | `seti-ea.service`                | the Seti user                     | `127.0.0.1:3007`; its token only, but `/health` |
 | Agents, terminals, `!` commands  | the Seti user, in bubblewrap      | nothing; loopback to their own egress proxy     |
+| Proxy of an unsandboxed agent    | the Seti user, with Proxy on      | `127.0.0.1:<random>`; the agent's token only    |
 | Converters, reminders, mod logic | the Seti user, in bubblewrap      | nothing                                         |
 | Dreams                           | the Seti user, in bubblewrap      | nothing; loopback to a model-only proxy         |
 | `seti-redis@<user>` (optional)   | a system unit, `--with-redis`     | a unix socket only the Seti user opens; no TCP  |
@@ -238,8 +239,43 @@ certificates and no key. `SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BU
 appended copy. Chromium and Chrome read `~/.pki/nssdb` instead, which NSS opens read-write, so each
 sandbox gets a fresh copy of the database there at every start, trusting the CAs for TLS servers
 only. An agent can change its copy, which changes only its own browsers until its next start.
-Unsandboxed agents and the host's own browsers never trust these CAs. Firefox keeps its own store
-and does not read the copy.
+An unsandboxed agent trusts them only with Proxy on, through the same variables naming the public
+files in `~/.seti/sandbox-ca/public`; the host's own browsers never trust them. Firefox keeps its
+own store and does not read the copy.
+
+## Seti's proxy outside the sandbox
+
+Proxy, in an agent's Access tab while it runs outside the sandbox, sends its HTTP through its egress
+proxy ([SBX-18](protocol.md#72-sandbox)). It is off for every agent until you turn it on, only you
+change it, and each change is audited and noted in the agent's transcript. It is cooperation, not
+containment, and the switch says so: "Not enforced outside the sandbox: the agent can still go
+around it."
+
+What applies while the agent's processes keep the variables Seti sets: its credential's
+connections, swapped in on their hosts only and refused elsewhere; its credential's GitHub token,
+with your `GitHub(kind)` rules, merge and destructive asks and their audit (Writes from processes an
+agent starts); MCP sign-ins and the claude.ai connectors you turned off; the allowlist, with a
+refused host's line in the transcript; `request_change` for a host or a key and `ask_secret`
+sealing a connection, as for a sandboxed agent; the `x-seti-proxy` header. On GitHub's hosts the
+proxy drops the client's own token, so a `gh` or git login of yours never leaves through it.
+
+What does not hold:
+
+- The agent can unset the variables, pass `--noproxy`, open sockets directly, and use the logins
+  in your home: `gh auth token`, git credential helpers, `~/.ssh` keys, `~/.aws`, cloud token
+  caches and browser profiles. It can still read Seti's key files.
+- Traffic that ignores proxy variables goes direct: ssh and git over SSH to any host but a
+  `git@github.com:` remote (rewritten to https when the credential has a GitHub token), raw
+  sockets, database clients, DNS, tools with their own HTTP stack, and Docker, whose daemon pulls
+  with its own network while the agent reaches its socket as you.
+- Programs that read no CA variable fail TLS on the hosts where the proxy adds a credential.
+- Seti's ssh-agent, pinned host keys and AWS role stay sandbox-only; AWS runs as the host's
+  identity.
+
+The listener is on loopback, where any local user can connect, so it serves only requests that
+carry the agent's token as proxy credentials and refuses requests addressed to it as a server. The
+port and token sit in `run/loopback.json` (0600) in the agent's sandbox state folder. To contain an
+agent, keep it in the sandbox; for Docker, turn Docker on for the sandboxed agent instead.
 
 ## Connection values in request bodies
 
@@ -689,6 +725,8 @@ inside its own sandbox and permissions, and never posts to everyone.
 - A share link's preview card that a chat app already fetched stays in that app's cache after the
   share is revoked or expires. Share views are counted with Cloudflare's country header and a
   clipped user agent.
+- Proxy for an unsandboxed agent routes the traffic its processes send through the proxy
+  variables; anything that ignores or unsets them goes direct (Seti's proxy outside the sandbox).
 - A shell opened outside an agent, or for an unsandboxed agent, is the Seti user's own login shell
   with its profile and rc files. A program in any terminal may write the clipboard with OSC 52;
   Seti never answers a clipboard read.

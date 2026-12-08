@@ -215,14 +215,9 @@ export async function oneShotPlan(task: Task, runtime: RuntimeId): Promise<Launc
 /** The task's sandbox, from a plan read now; null when it runs unsandboxed. */
 export const sandboxFor = async (task: Task) => sandboxFrom(task, await launchPlan(task))
 
-/**
- * Where a command of the task runs, from a plan read now: its sandbox, or outside it the
- * variables of its proxy when Seti's proxy is on for it.
- */
-export async function placeFor(task: Task) {
-  const plan = await launchPlan(task)
-  const sandbox = await sandboxFrom(task, plan)
-  return { sandbox, hostEnv: sandbox === null ? await hostProxyEnv(task.id, plan) : {} }
+/** Outside the sandbox with Seti's proxy on, the variables of its proxy, from a plan read now. */
+export async function hostEnvFor(task: Task): Promise<Record<string, string>> {
+  return task.unsandboxed_proxy ? hostProxyEnv(task.id, await launchPlan(task)) : {}
 }
 
 /** Where a task's process starts, from a plan read now. */

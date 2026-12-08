@@ -1,5 +1,5 @@
 import type { Task } from '@seti/shared'
-import { proxied, sandboxed } from './aws-access.js'
+import { sandboxed } from './aws-access.js'
 import { errorText } from './error-text.js'
 import { endpointHostOf, grantedConnections } from './proxy-grant.js'
 import { proxyConnections } from './proxy-owner.js'
@@ -12,7 +12,7 @@ import { regrantConnections } from './task-proxy.js'
  * the hand-over failed; then its next turn takes it.
  */
 export async function connectionsNow(task: Task): Promise<boolean> {
-  if (!(await proxied(task))) {
+  if (!task.unsandboxed_proxy && !(await sandboxed(task))) {
     return false
   }
   try {

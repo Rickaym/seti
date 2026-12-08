@@ -3,7 +3,7 @@ import type { AskSecretInput, Question, QuestionSecret, SupplySecretResult, Task
 import { refuseArchived } from './archive-guard.js'
 import { audit } from './audit.js'
 import { answerIfAway, askKey } from './away-answers.js'
-import { proxied } from './aws-access.js'
+import { sandboxed } from './aws-access.js'
 import { tasks } from './db.js'
 import { fromEa, refuseAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
@@ -79,7 +79,7 @@ async function auditAsked(task: Task, question: Question, secret: QuestionSecret
 
 /** Where the secret goes for this agent, or the refusal the agent gets instead. */
 async function secretFor(task: Task, input: AskSecretInput): Promise<QuestionSecret> {
-  if (!(await proxied(task))) {
+  if (!task.unsandboxed_proxy && !(await sandboxed(task))) {
     return { name: input.name, hosts: [], delivery: 'file' }
   }
   const held = await heldConnection(task, input.name)

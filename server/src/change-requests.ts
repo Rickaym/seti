@@ -18,7 +18,7 @@ import { effectiveAccess, setTaskAccess } from './agent-access.js'
 import { refuseArchived } from './archive-guard.js'
 import { audit } from './audit.js'
 import { answerIfAway } from './away-answers.js'
-import { proxied } from './aws-access.js'
+import { sandboxed } from './aws-access.js'
 import { inBackground } from './background.js'
 import { closeRequest } from './change-request-notes.js'
 import { refuseAgent } from './ea-guard.js'
@@ -113,7 +113,11 @@ async function storedChange(task: Task, asked: FileChangeRequest['change']): Pro
 
 /** The change to file, or why the agent need not ask; refuses what cannot apply. */
 async function toAsk(task: Task, change: RequestedChange): Promise<{ already: string } | { change: RequestedChange }> {
-  if ((change.kind === 'allow_host' || change.kind === 'api_key') && !(await proxied(task))) {
+  if (
+    (change.kind === 'allow_host' || change.kind === 'api_key') &&
+    !task.unsandboxed_proxy &&
+    !(await sandboxed(task))
+  ) {
     throw new HttpError(409, SANDBOX_ONLY)
   }
   if (change.kind === 'api_key') {

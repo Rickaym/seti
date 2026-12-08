@@ -14,7 +14,7 @@ import { inBackground, onShutdown } from './background.js'
 import { TERMINAL_SHELL } from './config.js'
 import { now, tasks } from './db.js'
 import { HttpError } from './http.js'
-import { placeFor } from './launch-plan.js'
+import { hostEnvFor, sandboxFor } from './launch-plan.js'
 import { planScope } from './memory-cap.js'
 import { launch } from './memory-scope.js'
 import { sandboxStamp } from './sandbox-stamp.js'
@@ -279,7 +279,7 @@ async function startTerminal(id: string, place: Place, key: string, size: Termin
   if (!fs.existsSync(cwd)) {
     throw new HttpError(400, `Working directory ${cwd} no longer exists`)
   }
-  const { sandbox, hostEnv } = task === null ? { sandbox: null, hostEnv: {} } : await placeFor(task)
+  const sandbox = task === null ? null : await sandboxFor(task)
   const scope = await planScope(task?.id ?? HOME_SCOPE, 'terminal')
   const start = (env: PtyOptions['env']) => (program: string, args: string[]) =>
     spawnPty(program, args, { cwd, env, size })
@@ -290,6 +290,7 @@ async function startTerminal(id: string, place: Place, key: string, size: Termin
     shell = TERMINAL_SHELL === '' ? loginShell() : loginShell(TERMINAL_SHELL)
     const runtime = scope === null ? {} : { XDG_RUNTIME_DIR: scope.host.runtimeDir }
     const login = loginEnv(process.env, { username, homedir, shell })
+    const hostEnv = task === null ? {} : await hostEnvFor(task)
     const env = { ...login, ...hostLimitsEnv(scope?.cap ?? null), ...hostEnv }
     pty = launch(scope, shell, [...LOGIN_ARGS], start({ ...env, ...runtime }))
   } else {

@@ -23,9 +23,6 @@ export const AWS_NAME = 'AWS'
 /** Whether the task runs in the sandbox, where its credential applies. */
 export const sandboxed = async (task: Task) => task.sandbox && (await sandboxPolicy.get()).enabled
 
-/** Whether its traffic goes through its proxy: in the sandbox, or outside it with Seti's proxy on. */
-export const proxied = async (task: Task) => task.unsandboxed_proxy || (await sandboxed(task))
-
 const awsDetail = ({ name, aws }: { name: string; aws: { role_arn: string | null; region: string } }) =>
   aws.role_arn === null ? `no role in ${name}` : `${awsRoleName(aws.role_arn)} (${aws.region})`
 
@@ -82,7 +79,7 @@ export async function taskAwsOutcome(task: Task): Promise<AwsOutcome> {
 
 /** The GitHub tokens the agent's proxy adds; unsandboxed without it, the host's own login. */
 export async function taskGitHubOutcome(task: Task): Promise<GitHubOutcome> {
-  if (!(await proxied(task))) {
+  if (!task.unsandboxed_proxy && !(await sandboxed(task))) {
     return { state: 'host' }
   }
   const status = await githubTokens(task.profile_id).status()
