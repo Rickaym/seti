@@ -5,12 +5,11 @@ import { messages, now, sql, tasks } from './db.js'
 import { ownMessages } from './store/own-messages.js'
 import { rewinds } from './store/rewinds.js'
 import { assistant } from './subtask-fixtures.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 
 const TASK = 'own-steps'
 const app = createApp()
-
-const get = async (path: string) => app.request(`/api${path}`, { headers: { host: 'localhost', ...USER_AUTH } })
+const { sendRaw } = userApi(app)
 
 const newTask = async (id: string) => {
   await tasks.insert({ id, title: id, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
@@ -96,7 +95,7 @@ describe('own message steps', () => {
 
 describe('own message route', () => {
   async function step(query: string): Promise<OwnMessageStep> {
-    const res = await get(`/tasks/${TASK}/own-message?${query}`)
+    const res = await sendRaw('GET', `/tasks/${TASK}/own-message?${query}`)
     expect(res.status).toBe(200)
     return ((await res.json()) as { data: OwnMessageStep }).data
   }
@@ -107,15 +106,15 @@ describe('own message route', () => {
   })
 
   it('takes exactly one cursor', async () => {
-    expect((await get(`/tasks/${TASK}/own-message`)).status).toBe(400)
-    expect((await get(`/tasks/${TASK}/own-message?before=9&after=3`)).status).toBe(400)
-    expect((await get(`/tasks/${TASK}/own-message?before=0`)).status).toBe(400)
+    expect((await sendRaw('GET', `/tasks/${TASK}/own-message`)).status).toBe(400)
+    expect((await sendRaw('GET', `/tasks/${TASK}/own-message?before=9&after=3`)).status).toBe(400)
+    expect((await sendRaw('GET', `/tasks/${TASK}/own-message?before=0`)).status).toBe(400)
   })
 
   it('refuses archived and missing agents', async () => {
     await newTask('own-archived')
     await sql`UPDATE task SET archived_at = ${now()} WHERE id = 'own-archived'`
-    expect((await get('/tasks/own-archived/own-message?before=5')).status).toBe(409)
-    expect((await get('/tasks/own-missing/own-message?before=5')).status).toBe(404)
+    expect((await sendRaw('GET', '/tasks/own-archived/own-message?before=5')).status).toBe(409)
+    expect((await sendRaw('GET', '/tasks/own-missing/own-message?before=5')).status).toBe(404)
   })
 })

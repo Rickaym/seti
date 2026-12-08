@@ -20,6 +20,7 @@ import { TaskCpu } from '@/panels/tasks/TaskCpu'
 import { TaskHomeAccess } from '@/panels/tasks/TaskHomeAccess'
 import { InputModeSelect } from '@/panels/tasks/TaskInputs'
 import { TaskMemory } from '@/panels/tasks/TaskMemory'
+import { TaskNightly } from '@/panels/tasks/TaskNightly'
 import { TaskNotify } from '@/panels/tasks/TaskNotify'
 import { TaskCredentials } from '@/panels/tasks/TaskProfile'
 import { TaskTeam } from '@/panels/tasks/TaskTeam'
@@ -39,8 +40,8 @@ export interface RowContext {
   channels: { count: number; onCount: (count: number) => void }
 }
 
-/** A row's control, with `warn` when its state is not least privilege; null leaves the row out. */
-type RowBody = { body: ReactNode; warn?: boolean } | null
+/** A row's control: `warn` off least privilege, `stack` for a list or several parts; null skips. */
+type RowBody = { body: ReactNode; warn?: boolean; stack?: boolean } | null
 
 type Rows<T extends AgentSettingTab> = Readonly<Record<TabSettingId<T>, (context: RowContext) => RowBody>>
 
@@ -65,15 +66,18 @@ const GENERAL: Rows<'general'> = {
 
 const ACCESS: Rows<'access'> = {
   credential: ({ task, onChanged }) => ({ body: <TaskCredentials task={task} onChanged={onChanged} /> }),
-  access: ({ task, openAccess }) => ({ body: <AccessSummary task={task} onOpen={openAccess} /> }),
+  access: ({ task, openAccess }) => ({ body: <AccessSummary task={task} onOpen={openAccess} />, stack: true }),
   sandbox: ({ task, running, onChanged, caps, sandboxed }) => ({
     body: <TaskIsolation task={task} running={running} onChanged={onChanged} caps={caps} />,
     warn: !sandboxed,
   }),
   home: ({ task, sandboxed, onChanged }) =>
     task.home_access && sandboxed ? { body: <TaskHomeAccess task={task} onChanged={onChanged} /> } : null,
-  bypass: ({ task, caps, onChanged }) => ({ body: <TaskBypass task={task} caps={caps} onChanged={onChanged} /> }),
-  rules: ({ task }) => ({ body: <AgentPermissions task={task} /> }),
+  bypass: ({ task, caps, onChanged }) => ({
+    body: <TaskBypass task={task} caps={caps} onChanged={onChanged} />,
+    stack: true,
+  }),
+  rules: ({ task }) => ({ body: <AgentPermissions task={task} />, stack: true }),
 }
 
 const TEAM: Rows<'team'> = {
@@ -87,9 +91,10 @@ const TEAM: Rows<'team'> = {
 }
 
 const SESSION: Rows<'session'> = {
+  nightly: ({ task, caps }) => (caps?.dreams === false ? null : { body: <TaskNightly taskId={task.id} /> }),
   memory: ({ task }) => ({ body: <TaskMemory taskId={task.id} /> }),
   cpu: ({ task }) => ({ body: <TaskCpu taskId={task.id} /> }),
-  compaction: ({ task, caps }) => ({ body: <CompactionRow taskId={task.id} caps={caps} /> }),
+  compaction: ({ task, caps }) => ({ body: <CompactionRow taskId={task.id} caps={caps} />, stack: true }),
 }
 
 /** Each row by setting id; the per-tab types hold every tab to the registry's settings in it. */
@@ -107,7 +112,7 @@ export function SettingRows({ tab, context }: { tab: AgentSettingTab; context: R
   return AGENT_SETTING_ENTRIES.filter((entry): entry is TabEntry => entry.place === tab).map((entry) => {
     const row = ROWS[entry.id](context)
     return row === null ? null : (
-      <Row key={entry.id} label={entry.label} warn={row.warn ?? false}>
+      <Row key={entry.id} label={entry.label} warn={row.warn ?? false} stack={row.stack ?? false}>
         {row.body}
       </Row>
     )

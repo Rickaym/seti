@@ -1,29 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import type { ContextPackSummary } from '@seti/shared'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { tapOption } from './support/select.js'
 
 const WATCHER = 'Watcher: you monitor channels and route what needs action.\n- One line per issue.'
 
-async function seedPinned(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, sandbox, status, created_at, updated_at, pinned)
-     VALUES (?, ?, NULL, ?, 0, 1, 'idle', ?, ?, true)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
+const seedPinned = async (title: string) => seedIdleAgent(title, { pinned: true })
 
 test('the role picker and the new role editor fit a phone', async ({ page }) => {
   const title = `Phone watcher ${randomUUID().slice(0, 6)}`

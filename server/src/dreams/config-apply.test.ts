@@ -7,7 +7,8 @@ import { asAgent } from '../access.js'
 import { createApp } from '../app.js'
 import { sql, tasks } from '../db.js'
 import { dreamRuns } from '../store/dreams.js'
-import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
+import { EA_AUTH } from '../test-auth.js'
 import { applyConfig, configSnapshot, TIDIES_PER_DREAM, type ConfigSnapshot } from './config-apply.js'
 import { undoTidy } from './config-undo.js'
 
@@ -25,20 +26,10 @@ afterAll(() => {
 })
 
 const app = createApp()
+const { send } = userApi(app)
 const DAY_MS = 24 * 60 * 60_000
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString()
 const SECRET = 'webhook-secret-fixture'
-
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(method: string, url: string, auth: Record<string, string> = USER_AUTH) {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(method === 'GET' ? {} : { body: '{}' }),
-  })
-  const parsed = (await res.json()) as { data?: T; error?: { detail: string } }
-  return { status: res.status, data: parsed.data, error: parsed.error?.detail ?? '' }
-}
 
 async function agent(title: string): Promise<Task> {
   const id = randomUUID()
@@ -159,13 +150,13 @@ describe("applying a dream's configuration decisions", () => {
     expect(JSON.parse(audited?.detail ?? '{}')).toMatchObject({ via: 'dream', run: run.id, channel: 'release-watch' })
 
     const tidies = await send<DreamTidy[]>('GET', `/dreams/tidies?task=${task.id}`)
-    expect(tidies.data?.map((t) => t.reason)).toEqual(['its release shipped on 2026-10-01'])
+    expect(tidies.data.map((t) => t.reason)).toEqual(['its release shipped on 2026-10-01'])
     const id = out.applied[0]?.id ?? 0
     await expect(asAgent(task, async () => undoTidy(id))).rejects.toThrow(/Agents cannot/)
-    const undone = await send<DreamTidy>('POST', `/dreams/tidies/${String(id)}/undo`, EA_AUTH)
-    expect(undone.data?.state).toBe('undone')
+    const undone = await send<DreamTidy>('POST', `/dreams/tidies/${String(id)}/undo`, {}, EA_AUTH)
+    expect(undone.data.state).toBe('undone')
     expect({ row: await subscriptionRow(sub), deliveries: await deliveries(sub) }).toEqual(before)
-    expect((await send('POST', `/dreams/tidies/${String(id)}/undo`)).status).toBe(409)
+    expect((await send('POST', `/dreams/tidies/${String(id)}/undo`, {})).status).toBe(409)
     const [undoAudit] =
       await sql`SELECT 1 FROM audit_event WHERE kind = 'dream.tidy_undone' AND subject_id = ${task.id}`
     expect(undoAudit).toBeDefined()

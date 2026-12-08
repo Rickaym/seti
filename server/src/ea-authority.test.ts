@@ -8,6 +8,7 @@ import { sql, tasks } from './db.js'
 import { answerPermission } from './permission-rules.js'
 import { endSession, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 /** `permit <command>` asks to run the command; `plan` asks to leave plan mode. */
@@ -36,15 +37,8 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 
 const app = createApp()
 const JSON_TYPE = { host: 'localhost', 'content-type': 'application/json' }
+const { sendRaw } = userApi(app, { headers: JSON_TYPE })
 const created: string[] = []
-
-async function send(method: string, path: string, auth: object, body?: unknown): Promise<Response> {
-  return app.request(`/api${path}`, {
-    method,
-    headers: { ...JSON_TYPE, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
 
 async function data<T>(res: Response): Promise<T> {
   expect(res.status, await res.clone().text()).toBe(200)
@@ -63,7 +57,7 @@ async function waiting(prompt: string): Promise<{ task: Task; request: Permissio
   await runTurn(id, prompt)
   const request = await vi.waitFor(
     async () => {
-      const pending = await data<PendingRequests>(await send('GET', `/requests?task_id=${id}`, EA_AUTH))
+      const pending = await data<PendingRequests>(await sendRaw('GET', `/requests?task_id=${id}`, undefined, EA_AUTH))
       const [held] = pending.permissions
       if (held === undefined) {
         throw new Error('No request waits yet')
@@ -94,17 +88,22 @@ async function yes(request: PermissionRequest & { digest: string }, said: Said =
     message: said.message ?? '',
   }
   const asked = await data<EaAsk>(
-    await send('POST', '/ea/asks', EA_AUTH, {
-      tool: said.tool ?? 'answer_question',
-      args,
-      summary: `${args.decision} request ${request.id.slice(0, 8)}`,
-      key: `answer_question:${JSON.stringify(args)}:${randomUUID()}`,
-      epoch: said.epoch ?? 'e1',
-      turn: 4,
-    }),
+    await sendRaw(
+      'POST',
+      '/ea/asks',
+      {
+        tool: said.tool ?? 'answer_question',
+        args,
+        summary: `${args.decision} request ${request.id.slice(0, 8)}`,
+        key: `answer_question:${JSON.stringify(args)}:${randomUUID()}`,
+        epoch: said.epoch ?? 'e1',
+        turn: 4,
+      },
+      EA_AUTH,
+    ),
   )
   const body = { ids: [asked.id], epoch: said.yesEpoch ?? said.epoch ?? 'e1', turn: said.yesTurn ?? 5 }
-  await data(await send('POST', '/ea/asks/confirm', EA_AUTH, body))
+  await data(await sendRaw('POST', '/ea/asks/confirm', body, EA_AUTH))
   return asked.id
 }
 
@@ -114,15 +113,10 @@ const answer = async (
   ask: number | null,
   body: object = { decision: 'allow' },
 ) =>
-  send(
-    'POST',
-    `/tasks/${task.id}/permission-requests/${request.id}`,
-    {
-      ...EA_AUTH,
-      ...(ask === null ? {} : { [EA_ASK_HEADER]: String(ask) }),
-    },
-    body,
-  )
+  sendRaw('POST', `/tasks/${task.id}/permission-requests/${request.id}`, body, {
+    ...EA_AUTH,
+    ...(ask === null ? {} : { [EA_ASK_HEADER]: String(ask) }),
+  })
 
 async function refused(res: Response, words: string): Promise<void> {
   expect(res.status).toBe(403)
@@ -204,16 +198,21 @@ describe('the EA answers a held call only on the user word', () => {
     const heard = async (decision: 'allow' | 'deny') => {
       const args = { request: request.id, digest: request.digest, decision, message: '', heard: 'no' }
       const asked = await data<EaAsk>(
-        await send('POST', '/ea/asks', EA_AUTH, {
-          tool: 'answer_question',
-          args,
-          summary: 'deny on the no',
-          key: `heard:${randomUUID()}`,
-          epoch: 'e1',
-          turn: 4,
-        }),
+        await sendRaw(
+          'POST',
+          '/ea/asks',
+          {
+            tool: 'answer_question',
+            args,
+            summary: 'deny on the no',
+            key: `heard:${randomUUID()}`,
+            epoch: 'e1',
+            turn: 4,
+          },
+          EA_AUTH,
+        ),
       )
-      await data(await send('POST', '/ea/asks/confirm', EA_AUTH, { ids: [asked.id], epoch: 'e1', turn: 5 }))
+      await data(await sendRaw('POST', '/ea/asks/confirm', { ids: [asked.id], epoch: 'e1', turn: 5 }, EA_AUTH))
       return asked.id
     }
     await refused(await answer(task, request, await heard('deny'), { decision: 'allow' }), '(decision)')
@@ -247,22 +246,32 @@ describe('the EA answers a held call only on the user word', () => {
   it('takes no notification Allow for it; the user still answers in Seti as before', async () => {
     const { task, request } = await waiting('permit make test')
     const asked = await data<EaAsk>(
-      await send('POST', '/ea/asks', EA_AUTH, {
-        tool: 'answer_question',
-        args: { request: request.id },
-        summary: 'allow it',
-        key: `tap:${request.id}`,
-        epoch: 'e1',
-        turn: 1,
-      }),
+      await sendRaw(
+        'POST',
+        '/ea/asks',
+        {
+          tool: 'answer_question',
+          args: { request: request.id },
+          summary: 'allow it',
+          key: `tap:${request.id}`,
+          epoch: 'e1',
+          turn: 1,
+        },
+        EA_AUTH,
+      ),
     )
     await refused(
-      await send('POST', `/ea/asks/${String(asked.id)}/decision`, USER_AUTH, { decision: 'allow' }),
+      await sendRaw('POST', `/ea/asks/${String(asked.id)}/decision`, { decision: 'allow' }, USER_AUTH),
       'own yes',
     )
-    const mine = await send('POST', `/tasks/${task.id}/permission-requests/${request.id}`, USER_AUTH, {
-      decision: 'allow',
-    })
+    const mine = await sendRaw(
+      'POST',
+      `/tasks/${task.id}/permission-requests/${request.id}`,
+      {
+        decision: 'allow',
+      },
+      USER_AUTH,
+    )
     expect((await data<PermissionRequest>(mine)).state).toBe('allowed')
   })
 

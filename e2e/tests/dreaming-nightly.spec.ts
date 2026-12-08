@@ -34,6 +34,7 @@ test('Dreaming turns on in the browser zone, keeps its window, and an agent can 
   const id = await idleAgent(request)
   await page.goto(`/#agents/${id}`)
   await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).click()
+  await page.getByRole('tab', { name: 'Session' }).click()
   const nightly = dreams(page).getByRole('switch', { name: 'Nightly' })
   await expect(nightly).toHaveAttribute('aria-checked', 'true')
   await nightly.click()

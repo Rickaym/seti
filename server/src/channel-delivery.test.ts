@@ -18,7 +18,7 @@ import { isRunning } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { taskInputs } from './store/inputs.js'
 import { refreshBlocked } from './task-blocked.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -64,7 +64,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendRaw } = userApi(app, { prefix: '/api/tasks' })
 let taskNumber = 0
 let eventNumber = 0
 
@@ -110,9 +110,6 @@ async function newTask(mode: InputMode = 'wake'): Promise<string> {
   return id
 }
 
-const request = async (method: string, url: string, body?: unknown) =>
-  app.request(`/api/tasks${url}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
-
 const prompts = async (taskId: string): Promise<PromptPayload[]> =>
   (await messages.page(taskId, 100)).messages.flatMap((row) => (row.kind === 'prompt' ? [row.payload] : []))
 
@@ -127,7 +124,7 @@ async function turnStarted(count: number): Promise<void> {
 /** Starts a turn that hangs until the test steps or finishes it. */
 async function working(taskId: string): Promise<void> {
   sdk.state.hang = true
-  expect((await request('POST', `/${taskId}/messages`, { prompt: 'work' })).status).toBe(200)
+  expect((await sendRaw('POST', `/${taskId}/messages`, { prompt: 'work' })).status).toBe(200)
   await turnStarted(1)
 }
 
@@ -306,7 +303,7 @@ describe('With my message', () => {
     expect(sdk.state.prompts[0]).not.toContain('Weekly digest')
     expect(await waitingTitles(id)).toEqual(['Weekly digest'])
 
-    expect((await request('POST', `/${id}/messages`, { prompt: 'morning' })).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/messages`, { prompt: 'morning' })).status).toBe(200)
     await waitIdle(id)
     expect(sdk.state.prompts[1]).toContain('Weekly digest')
     expect(sdk.state.prompts[1]?.endsWith('The message from the user follows.\n\nmorning')).toBe(true)
@@ -323,7 +320,7 @@ describe('With my message', () => {
     expect(sdk.state.prompts).toEqual(['work'])
     expect(await waitingTitles(id)).toEqual(['Weekly digest'])
 
-    expect((await request('POST', `/${id}/inputs/deliver`)).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/inputs/deliver`)).status).toBe(200)
     await waitIdle(id)
     expect(await prompts(id)).toEqual([{ text: 'work' }, { text: '', auto: true, held: true, inputs: 1 }])
     expect(sdk.state.prompts[1]).toContain('Weekly digest')
@@ -355,7 +352,7 @@ describe('With my message', () => {
     await quiet()
     await waitIdle(id)
     const held = (await messages.page(id, 100)).messages.find((row) => row.kind === 'input')
-    expect((await request('POST', `/${id}/inputs/dismiss`, { up_to: held?.id })).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/inputs/dismiss`, { up_to: held?.id })).status).toBe(200)
     expect(await waitingTitles(id)).toEqual([])
   })
 })

@@ -12,7 +12,8 @@ import { createApp } from '../app.js'
 import { tasks } from '../db.js'
 import { auditEvents } from '../store/audit.js'
 import { channelStore } from '../store/channels.js'
-import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
+import { EA_AUTH } from '../test-auth.js'
 import { withBundledMods } from '../test-mods.js'
 import { checkSenderSample, createChannel, updateChannel } from './actions.js'
 import { createReceiver } from './receiver.js'
@@ -27,20 +28,11 @@ const HOST = { host: '127.0.0.1:3006', 'content-type': 'application/json' }
 const hex = (secret: string, text: string) => createHmac('sha256', secret).update(text).digest('hex')
 
 const app = createApp()
-
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function api<T>(method: string, path: string, body?: unknown, auth: Record<string, string> = USER_AUTH) {
-  const res = await app.request(`/api/channels${path}`, {
-    method,
-    headers: { ...HOST, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const json = (await res.json()) as { data: T; error?: { detail: string } }
-  return { status: res.status, data: json.data, error: json.error?.detail ?? '' }
-}
+const { send } = userApi(app, { prefix: '/api/channels', headers: HOST })
+const hooks = userApi(app, { prefix: '', headers: {} })
 
 const hook = async (path: string, body: string, headers: Record<string, string>) =>
-  app.request(path, { method: 'POST', headers: { ...HOST, ...headers }, body })
+  hooks.sendText('POST', path, body, { ...HOST, ...headers })
 
 const linearBody = (at: number, title = 'Login fails') =>
   JSON.stringify({
@@ -58,7 +50,7 @@ const linearHeaders = (body: string, delivery: string, secret = LINEAR_SECRET) =
 })
 
 async function linear(name: string): Promise<WebhookChannelInfo> {
-  const created = await api<ChannelSecret>('POST', '', { name, preset: 'linear', secret: LINEAR_SECRET })
+  const created = await send<ChannelSecret>('POST', '', { name, preset: 'linear', secret: LINEAR_SECRET })
   expect(created.status, created.error).toBe(200)
   expect(created.data.secret).toBeNull()
   return created.data.channel
@@ -68,7 +60,7 @@ const card = async (id: string) => webhooks.info(id)
 
 describe('a catalog sender', () => {
   it('takes the URL first and the secret after, and refuses deliveries until it is pasted', async () => {
-    const created = await api<ChannelSecret>('POST', '', { name: 'Tracker', preset: 'linear', subscribe_ea: true })
+    const created = await send<ChannelSecret>('POST', '', { name: 'Tracker', preset: 'linear', subscribe_ea: true })
     expect(created.data).toMatchObject({
       secret: null,
       channel: {
@@ -81,7 +73,7 @@ describe('a catalog sender', () => {
     const body = linearBody(Date.now())
     const early = await hook(channel.path, body, linearHeaders(body, 'd-0'))
     expect(early.status).toBe(401)
-    const pasted = await api<ChannelSecret>('POST', `/${channel.id}/rotate`, { secret: LINEAR_SECRET })
+    const pasted = await send<ChannelSecret>('POST', `/${channel.id}/rotate`, { secret: LINEAR_SECRET })
     expect(pasted.data).toMatchObject({ secret: null, channel: { secret_pending: null } })
     expect(JSON.stringify(pasted.data)).not.toContain(LINEAR_SECRET)
     const res = await hook(channel.path, body, linearHeaders(body, 'd-1'))
@@ -132,7 +124,7 @@ describe('a catalog sender', () => {
   })
 
   it('answers Slack URL check only when it is signed, as plain text', async () => {
-    const created = await api<ChannelSecret>('POST', '', { name: 'Chat', preset: 'slack', secret: SLACK_SECRET })
+    const created = await send<ChannelSecret>('POST', '', { name: 'Chat', preset: 'slack', secret: SLACK_SECRET })
     const { channel } = created.data
     const body = JSON.stringify({ token: 'x', challenge: 'challenge-text-1', type: 'url_verification' })
     const at = String(Math.floor(Date.now() / 1000))
@@ -158,7 +150,7 @@ describe('a catalog sender', () => {
     const clock = { at: Date.parse('2026-09-28T12:00:00.000Z') }
     const receiver = createReceiver({ route: async () => Promise.resolve([]), now: () => new Date(clock.at) })
     const body = linearBody(clock.at)
-    const send = async (delivery: string) =>
+    const deliver = async (delivery: string) =>
       receiver.receive(
         record?.id ?? '',
         new Request('http://127.0.0.1/hooks/x', {
@@ -167,9 +159,9 @@ describe('a catalog sender', () => {
           body,
         }),
       )
-    expect((await send('c-1')).status).toBe('accepted')
+    expect((await deliver('c-1')).status).toBe('accepted')
     clock.at += 61_000
-    expect(await send('c-2')).toMatchObject({ http: 401, status: 'rejected' })
+    expect(await deliver('c-2')).toMatchObject({ http: 401, status: 'rejected' })
   })
 })
 
@@ -185,9 +177,9 @@ const CUSTOM = {
 
 describe('a custom sender', () => {
   it('is created with its definition, verifies with it and can be changed, each audited', async () => {
-    expect((await api('POST', '', { name: 'No rules', preset: 'custom' })).status).toBe(400)
-    expect((await api('POST', '', { name: 'Two', preset: 'linear', sender: CUSTOM })).status).toBe(400)
-    const created = await api<ChannelSecret>('POST', '', { name: 'Acme', preset: 'custom', sender: CUSTOM })
+    expect((await send('POST', '', { name: 'No rules', preset: 'custom' })).status).toBe(400)
+    expect((await send('POST', '', { name: 'Two', preset: 'linear', sender: CUSTOM })).status).toBe(400)
+    const created = await send<ChannelSecret>('POST', '', { name: 'Acme', preset: 'custom', sender: CUSTOM })
     expect(created.status, created.error).toBe(200)
     const { channel, secret } = created.data
     expect(secret).toMatch(/^whsec_/)
@@ -206,17 +198,17 @@ describe('a custom sender', () => {
       source: 'Acme',
       url: 'https://acme.example/t/7',
     })
-    const test = await api<WebhookChannelInfo>('POST', `/${channel.id}/test`, {})
+    const test = await send<WebhookChannelInfo>('POST', `/${channel.id}/test`, {})
     expect(test.status, test.error).toBe(200)
 
-    const changed = await api<WebhookChannelInfo>('PUT', `/${channel.id}`, {
+    const changed = await send<WebhookChannelInfo>('PUT', `/${channel.id}`, {
       sender: { ...CUSTOM, signature: { ...CUSTOM.signature, header: 'X-Acme-Sig' } },
     })
     expect(changed.data.sender.signature).toBe('X-Acme-Sig')
     expect((await hook(channel.path, body, { ...signed, 'x-acme-delivery': 'a-2' })).status).toBe(401)
     expect((await auditEvents.latest('system.channel_changed'))?.summary).toBe('Changed the webhook Acme: sender')
-    const generic = await api<ChannelSecret>('POST', '', { name: 'Plain', preset: 'generic' })
-    expect((await api('PUT', `/${generic.data.channel.id}`, { sender: CUSTOM })).status).toBe(400)
+    const generic = await send<ChannelSecret>('POST', '', { name: 'Plain', preset: 'generic' })
+    expect((await send('PUT', `/${generic.data.channel.id}`, { sender: CUSTOM })).status).toBe(400)
   })
 })
 
@@ -225,7 +217,7 @@ describe('the sample check', () => {
     const channel = await linear('Sampled')
     const body = linearBody(Date.now(), 'From a log')
     const headers = `Content-Type: application/json\nLinear-Signature: ${hex(LINEAR_SECRET, body)}\nnot a header`
-    const good = await api<SenderSampleResult>('POST', '/sample', {
+    const good = await send<SenderSampleResult>('POST', '/sample', {
       channel_id: channel.id,
       headers,
       body: `${body}\n`,
@@ -235,12 +227,12 @@ describe('the sample check', () => {
       reason: '',
       event: { kind: 'issue.create', title: 'From a log', url: 'https://linear.app/acme/issue/ENG-1' },
     })
-    const bad = await api<SenderSampleResult>('POST', '/sample', { channel_id: channel.id, headers, body: `${body}x` })
+    const bad = await send<SenderSampleResult>('POST', '/sample', { channel_id: channel.id, headers, body: `${body}x` })
     expect(bad.data).toEqual({ verified: false, reason: 'signature mismatch', event: null })
-    const none = await api<SenderSampleResult>('POST', '/sample', { channel_id: channel.id, headers: '', body })
+    const none = await send<SenderSampleResult>('POST', '/sample', { channel_id: channel.id, headers: '', body })
     expect(none.data).toEqual({ verified: false, reason: 'missing signature', event: null })
     const old = linearBody(Date.now() - 3_600_000)
-    const captured = await api<SenderSampleResult>('POST', '/sample', {
+    const captured = await send<SenderSampleResult>('POST', '/sample', {
       channel_id: channel.id,
       headers: `linear-signature: ${hex(LINEAR_SECRET, old)}`,
       body: old,
@@ -254,33 +246,33 @@ describe('the sample check', () => {
   it('checks a definition before any webhook exists, with the secret typed beside it', async () => {
     const body = '{"subject":"Ticket 9"}'
     const input = { definition: CUSTOM, headers: `X-Acme-Signature: sha256=${hex('typed-secret', body)}`, body }
-    const good = await api<SenderSampleResult>('POST', '/sample', { ...input, secret: 'typed-secret' })
+    const good = await send<SenderSampleResult>('POST', '/sample', { ...input, secret: 'typed-secret' })
     expect(good.data).toEqual({ verified: true, reason: '', event: { kind: '', title: 'Ticket 9', url: null } })
-    expect((await api<SenderSampleResult>('POST', '/sample', { ...input, secret: 'wrong' })).data.verified).toBe(false)
-    expect((await api('POST', '/sample', input)).status).toBe(400)
-    expect((await api('POST', '/sample', { headers: '', body })).status).toBe(400)
-    const generic = await api<ChannelSecret>('POST', '', { name: 'Seti signed', preset: 'generic' })
-    const refused = await api('POST', '/sample', { channel_id: generic.data.channel.id, headers: '', body })
+    expect((await send<SenderSampleResult>('POST', '/sample', { ...input, secret: 'wrong' })).data.verified).toBe(false)
+    expect((await send('POST', '/sample', input)).status).toBe(400)
+    expect((await send('POST', '/sample', { headers: '', body })).status).toBe(400)
+    const generic = await send<ChannelSecret>('POST', '', { name: 'Seti signed', preset: 'generic' })
+    const refused = await send('POST', '/sample', { channel_id: generic.data.channel.id, headers: '', body })
     expect(refused.status).toBe(400)
   })
 })
 
 describe("what stays the user's", () => {
   it('lets the EA create a catalog webhook but never set its secret, its rules or check a sample', async () => {
-    const made = await api<ChannelSecret>('POST', '', { name: 'EA tracker', preset: 'linear' }, EA_AUTH)
+    const made = await send<ChannelSecret>('POST', '', { name: 'EA tracker', preset: 'linear' }, EA_AUTH)
     expect(made.status, made.error).toBe(200)
     expect(made.data).toMatchObject({ secret: null, channel: { secret_pending: 'paste' } })
     const { id } = made.data.channel
     const refusals = [
-      await api('POST', '', { name: 'X', preset: 'linear', secret: LINEAR_SECRET }, EA_AUTH),
-      await api('POST', '', { name: 'X', preset: 'custom', sender: CUSTOM }, EA_AUTH),
-      await api('POST', `/${id}/rotate`, { secret: LINEAR_SECRET }, EA_AUTH),
-      await api('PUT', `/${id}`, { sender: CUSTOM }, EA_AUTH),
-      await api('POST', '/sample', { channel_id: id, headers: '', body: '{}' }, EA_AUTH),
-      await api('POST', '/sample', { definition: CUSTOM, secret: 'typed-secret', headers: '', body: '{}' }, EA_AUTH),
+      await send('POST', '', { name: 'X', preset: 'linear', secret: LINEAR_SECRET }, EA_AUTH),
+      await send('POST', '', { name: 'X', preset: 'custom', sender: CUSTOM }, EA_AUTH),
+      await send('POST', `/${id}/rotate`, { secret: LINEAR_SECRET }, EA_AUTH),
+      await send('PUT', `/${id}`, { sender: CUSTOM }, EA_AUTH),
+      await send('POST', '/sample', { channel_id: id, headers: '', body: '{}' }, EA_AUTH),
+      await send('POST', '/sample', { definition: CUSTOM, secret: 'typed-secret', headers: '', body: '{}' }, EA_AUTH),
     ]
     expect(refusals.map((res) => res.status)).toEqual([403, 403, 403, 403, 403, 403])
-    const listed = (await api<ChannelInfo[]>('GET', '', undefined, EA_AUTH)).data
+    const listed = (await send<ChannelInfo[]>('GET', '', undefined, EA_AUTH)).data
     expect(JSON.stringify(listed)).not.toContain(LINEAR_SECRET)
   })
 

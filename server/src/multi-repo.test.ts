@@ -11,7 +11,7 @@ import { repos, tasks } from './db.js'
 import { createWorktree } from './git.js'
 import { tokenOwner } from './github-token.js'
 import { taskFolderContext } from './task-location.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { workspaceDir } from './workspace/dir.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -74,6 +74,7 @@ async function scratchRepo(name: string, withDev = false): Promise<Repo> {
 }
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const api = await scratchRepo('api', true)
 const web = await scratchRepo('web')
 
@@ -83,11 +84,7 @@ interface Reply<T> {
 }
 
 async function send<T>(method: 'POST' | 'PUT' | 'DELETE' | 'GET', url: string, body?: unknown): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+  const res = await sendRaw(method, url, body)
   const text = await res.text()
   return { status: res.status, body: (text === '' ? {} : JSON.parse(text)) as Reply<T>['body'] }
 }

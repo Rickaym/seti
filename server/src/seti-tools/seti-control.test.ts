@@ -18,7 +18,8 @@ import { sshHostStore } from '../store/ssh.js'
 import { retryTask, sendTaskMessage } from '../task-actions.js'
 import { setTaskProfile, setTaskSandbox, setTaskSetiControl } from '../tasks.js'
 import { ensureMember } from '../team.js'
-import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
+import { EA_AUTH } from '../test-auth.js'
 import { waitIdle } from '../wait-idle.js'
 import { SETI_TOOLS } from './catalog.js'
 import { KNOWLEDGE_TOOLS } from './knowledge.js'
@@ -46,6 +47,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 let count = 0
 
 async function newTask(extra: Partial<Pick<Task, 'seti_control' | 'workers'>> = {}): Promise<Task> {
@@ -65,13 +67,6 @@ async function newTask(extra: Partial<Pick<Task, 'seti_control' | 'workers'>> = 
   }
   return task
 }
-
-const request = async (method: string, url: string, body: unknown, auth = USER_AUTH) =>
-  app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
 
 function toolNamed(name: string) {
   const found = SETI_TOOLS.find((entry) => entry.name === name)
@@ -95,11 +90,11 @@ describe('the Seti control level', () => {
     const task = await newTask()
     expect(task.seti_control).toBe('self')
     for (const level of ['full', 'off'] as const) {
-      const ea = await request('PATCH', `/tasks/${task.id}`, { seti_control: level }, EA_AUTH)
+      const ea = await sendRaw('PATCH', `/tasks/${task.id}`, { seti_control: level }, EA_AUTH)
       expect(ea.status).toBe(403)
       expect(((await ea.json()) as { error: { detail: string } }).error.detail).toContain('Seti control')
     }
-    expect((await request('PATCH', `/tasks/${task.id}`, { seti_control: 'full' })).status).toBe(200)
+    expect((await sendRaw('PATCH', `/tasks/${task.id}`, { seti_control: 'full' })).status).toBe(200)
     expect((await tasks.get(task.id))?.seti_control).toBe('full')
     const [event] = (await auditEvents.page(auditQuery.parse({ kind: 'task.access_changed', limit: 1 }))).events
     expect(event).toMatchObject({
@@ -108,11 +103,11 @@ describe('the Seti control level', () => {
       summary: `Set Seti control of task "${task.title}" to Full`,
       detail: { seti_control: 'full', previous: 'self' },
     })
-    expect((await request('PATCH', `/tasks/${task.id}`, { seti_control: true })).status).toBe(400)
+    expect((await sendRaw('PATCH', `/tasks/${task.id}`, { seti_control: true })).status).toBe(400)
   })
 
   it('cannot be asked for at Full by the EA when it creates an agent', async () => {
-    const res = await request('POST', '/tasks', { prompt: 'hi', seti_control: 'full' }, EA_AUTH)
+    const res = await sendRaw('POST', '/tasks', { prompt: 'hi', seti_control: 'full' }, EA_AUTH)
     expect(res.status).toBe(403)
   })
 
@@ -146,7 +141,7 @@ describe('the Seti control level', () => {
     const task = await newTask({ seti_control: 'off' })
     await runTurn(task.id, 'first')
     await waitIdle(task.id)
-    expect((await request('PATCH', `/tasks/${task.id}`, { seti_control: 'full' })).status).toBe(200)
+    expect((await sendRaw('PATCH', `/tasks/${task.id}`, { seti_control: 'full' })).status).toBe(200)
     const notes = (await messages.page(task.id, 5)).messages.filter((row) => row.kind === 'seti')
     expect(notes.map((row) => row.payload)).toEqual([
       { error: 'Seti control set to Full', seti_control: 'full', seti_control_was: 'off' },
@@ -158,12 +153,12 @@ describe('the Seti control level', () => {
     await runTurn(task.id, 'third')
     await waitIdle(task.id)
     expect(sdk.fake.prompts.at(-1)).toBe('third')
-    expect((await request('PATCH', `/tasks/${task.id}`, { seti_control: 'self' })).status).toBe(200)
+    expect((await sendRaw('PATCH', `/tasks/${task.id}`, { seti_control: 'self' })).status).toBe(200)
     expect((await setiControlPreface(task.id))?.text).toContain('tools that reach past you refuse calls')
     await runTurn(task.id, 'fourth')
     await waitIdle(task.id)
     expect(sdk.fake.prompts.at(-1)).toContain('Seti control is now Self: your mcp__seti__* tools')
-    expect((await request('PATCH', `/tasks/${task.id}`, { seti_control: 'off' })).status).toBe(200)
+    expect((await sendRaw('PATCH', `/tasks/${task.id}`, { seti_control: 'off' })).status).toBe(200)
     expect((await setiControlPreface(task.id))?.text).toContain(
       'beyond set_status, set_working_directory, send_file, ask_question and ask_secret refuse calls',
     )
@@ -174,10 +169,10 @@ describe('the Seti control level', () => {
 
   it('says nothing when Seti control was set back before the next turn', async () => {
     const task = await newTask()
-    await request('PATCH', `/tasks/${task.id}`, { seti_control: 'full' })
-    await request('PATCH', `/tasks/${task.id}`, { seti_control: 'off' })
+    await sendRaw('PATCH', `/tasks/${task.id}`, { seti_control: 'full' })
+    await sendRaw('PATCH', `/tasks/${task.id}`, { seti_control: 'off' })
     expect((await setiControlPreface(task.id))?.text).toContain('Seti control is now off')
-    await request('PATCH', `/tasks/${task.id}`, { seti_control: 'self' })
+    await sendRaw('PATCH', `/tasks/${task.id}`, { seti_control: 'self' })
     expect(await setiControlPreface(task.id)).toBeNull()
   })
 

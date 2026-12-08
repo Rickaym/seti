@@ -11,6 +11,7 @@ import { endSession, runTurn } from './runner.js'
 import { sessionOptions, setupKey } from './session-spec.js'
 import { auditEvents } from './store/audit.js'
 import { bypass } from './store/permissions.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -29,6 +30,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const created: string[] = []
 
 async function newTask(): Promise<Task> {
@@ -46,12 +48,8 @@ async function current(id: string): Promise<Task> {
   return task
 }
 
-async function put(taskId: string, hours: number | null, auth: object = USER_AUTH) {
-  const res = await app.request(`/api/tasks/${taskId}/permissions/bypass`, {
-    method: 'PUT',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ hours }),
-  })
+async function put(taskId: string, hours: number | null, auth: Record<string, string> = USER_AUTH) {
+  const res = await sendRaw('PUT', `/tasks/${taskId}/permissions/bypass`, { hours }, auth)
   const json = (await res.json()) as { data: BypassState }
   return { status: res.status, data: json.data }
 }
@@ -146,7 +144,7 @@ describe('Bypass', () => {
     expect((await current(task.id)).bypass_until).toBeNull()
     await auditEvents.settled()
     expect(await auditEvents.latest('task.bypass_expired')).toMatchObject({ subject_id: task.id, actor: 'system' })
-    const res = await app.request(`/api/tasks/${task.id}/messages`, { headers: { host: 'localhost', ...USER_AUTH } })
+    const res = await sendRaw('GET', `/tasks/${task.id}/messages`)
     const page = ((await res.json()) as { data: MessagePage }).data
     expect(page.messages.at(-1)).toMatchObject({ kind: 'seti', payload: { bypass: false } })
   })

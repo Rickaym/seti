@@ -6,6 +6,7 @@ import { expect } from './fixtures.js'
 const TABS: [SettingsSection, string[]][] = [
   ['General', ['Notify']],
   ['Access', ['Sandbox']],
+  ['Session', ['Nightly']],
 ]
 
 /** Opens the agent settings on each tab and hands each on/off setting, as a switch, to `check`. */
@@ -18,7 +19,6 @@ export async function eachAgentSwitch(page: Page, check: (control: Locator) => P
       await expect(control).toBeVisible()
       await check(control)
     }
-    await expect(dialog.getByRole('switch', { name: 'Nightly', exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   }

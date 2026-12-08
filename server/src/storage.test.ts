@@ -15,19 +15,14 @@ import { removeOrphans } from './storage-orphans.js'
 import { dueForClean, sweepIdleClean } from './storage-schedule.js'
 import { auditEvents } from './store/audit.js'
 import { createScratchDir } from './task-location.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const seti = createApp()
+const { sendRaw } = userApi(seti)
 const DAY = 24 * 60 * 60 * 1000
 
-const send = async (auth: Record<string, string>, method: string, route: string, body?: unknown) =>
-  seti.request(`/api${route}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-
-const request = async (method: string, route: string, body?: unknown) => send(USER_AUTH, method, route, body)
+const request = async (method: string, route: string, body?: unknown) => sendRaw(method, route, body, USER_AUTH)
 
 async function data<T>(response: Response): Promise<T> {
   expect(response.status, await response.clone().text()).toBe(200)
@@ -151,10 +146,15 @@ describe('Clean', () => {
   it('lets the EA clean one agent and refuses agents', async () => {
     const { task, scratch } = await seededAgent('EA cleans')
     const byEa = await data<RemovalResult>(
-      await send(EA_AUTH, 'POST', `/storage/agents/${task.id}/clean`, {
-        dirs: [path.join(scratch, 'node_modules')],
-        confirm: true,
-      }),
+      await sendRaw(
+        'POST',
+        `/storage/agents/${task.id}/clean`,
+        {
+          dirs: [path.join(scratch, 'node_modules')],
+          confirm: true,
+        },
+        EA_AUTH,
+      ),
     )
     expect(byEa.removed).toHaveLength(1)
     expect((await auditEvents.latest('task.storage_cleaned'))?.detail).toMatchObject({ via: 'ea' })
@@ -217,7 +217,9 @@ describe('orphans', () => {
     expect(byPath.get(unpushed)?.kept).toContain('1 commit(s) that are not pushed')
     expect(byPath.has(owned)).toBe(false)
 
-    expect((await send(EA_AUTH, 'POST', '/storage/orphans/remove', { paths: [gone], confirm: true })).status).toBe(403)
+    expect((await sendRaw('POST', '/storage/orphans/remove', { paths: [gone], confirm: true }, EA_AUTH)).status).toBe(
+      403,
+    )
     const result = await data<RemovalResult>(
       await request('POST', '/storage/orphans/remove', { paths: [gone, unpushed, fresh, owned], confirm: true }),
     )
@@ -264,7 +266,7 @@ describe('automatic clean', () => {
       enabled: false,
       idle_days: 14,
     })
-    expect((await send(EA_AUTH, 'PUT', '/storage/schedule', { enabled: true })).status).toBe(403)
+    expect((await sendRaw('PUT', '/storage/schedule', { enabled: true }, EA_AUTH)).status).toBe(403)
     expect((await request('PUT', '/storage/schedule', { idle_days: 9 })).status).toBe(400)
     expect(await sweepIdleClean()).toBe(0)
 
