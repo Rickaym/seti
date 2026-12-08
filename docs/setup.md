@@ -825,6 +825,25 @@ it on, or when its credential bundles the host, and every jump host needs a key 
 agent's credential. An install upgraded from free-text ssh config had its hosts made from that
 config; the audit log's `system.ssh_migrated` event lists every guess and every dropped line.
 
+### Docker for an agent
+
+An agent that runs a repository's containers, such as an end-to-end suite started with
+`docker compose`, needs Docker on in its access. Seti needs Docker Engine 26 or newer on this
+machine, and the user that runs Seti must be able to open the daemon's socket: usually by being
+in the `docker` group, with the socket at `/var/run/docker.sock` or a `unix://` path in
+`DOCKER_HOST` in Seti's environment. Without a daemon that answers, the switch is disabled and
+says so.
+
+Open the agent's Access, turn on Docker and read the confirmation; it applies from the next
+turn. Inside its sandbox, `docker` and `docker compose` talk to Seti's guarded socket, builds use
+the classic builder, and a port its containers publish answers on `127.0.0.1` there. Folders a
+container binds are read-only, so a suite that writes reports should write them to a named
+volume and copy them out with `docker cp`. Base images must be pulled before a build
+(`docker pull`), and private registries are not reachable, since the agent holds no registry
+login. [Security](security.md#docker-for-one-agent) lists what the socket allows and refuses, and
+what containers can still reach. Turning Docker off, or archiving the agent, removes its
+containers, networks, volumes and built images.
+
 ### Allowed hosts and host patterns
 
 Settings, Sandbox lists the hosts every sandboxed agent reaches, one per line with an optional

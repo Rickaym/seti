@@ -28,6 +28,8 @@ function describeTarget(first: AccessTarget, key: string, op: string, world: Com
       return `Turn AWS ${key} for this agent`
     case 'home':
       return "Take your home folders out of this agent's sandbox for good"
+    case 'docker':
+      return `Turn Docker ${key} for this agent: containers through Seti's guarded socket`
     case 'credential':
       return `Switch this agent to the credential ${itemName(first, key, world)}`
     case 'host':

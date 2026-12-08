@@ -1,11 +1,20 @@
 import path from 'node:path'
-import { providerOf, type CpuCap, type MemoryCap, type ProxyGrant, type SandboxPolicy, type Task } from '@seti/shared'
+import {
+  providerOf,
+  type CpuCap,
+  type DockerPlan,
+  type MemoryCap,
+  type ProxyGrant,
+  type SandboxPolicy,
+  type Task,
+} from '@seti/shared'
 import { taskSsh } from './agent-access.js'
 import { profileAws, taskAws } from './aws-access.js'
 import { connectorCredential } from './claude-credential.js'
 import { codexProgram } from './codex-status.js'
 import { GEMINI_ROOT } from './config.js'
 import { effectiveCpuCap } from './cpu-cap.js'
+import { daemonReachable } from './docker/daemon.js'
 import { versionDir } from './gemini-fetch.js'
 import { GEMINI_PIN } from './gemini-pin.js'
 import { geminiEntry } from './gemini-status.js'
@@ -50,6 +59,8 @@ export interface SandboxPlan {
   github: boolean
   connectors: boolean
   aws: { region: string } | null
+  /** The caps of the agent's containers while its Docker switch is on and a daemon answers. */
+  docker?: DockerPlan | null
   /**
    * Present for a Codex agent, whose sandbox holds no Claude configuration: the variable of the
    * connection that carries its OpenAI key, or null when it has none.
@@ -80,6 +91,17 @@ async function sshPlan(taskId: string): Promise<SshPlan | null> {
     hosts: reach.hosts,
     knownHosts: await knownHostsText(reach.knownHosts),
     publicKeys: await publicKeys(reach.hosts),
+  }
+}
+
+/** The agent's container caps when its Docker switch is on and the host's daemon answers. */
+async function dockerPlan(task: Task): Promise<DockerPlan | null> {
+  if (!task.docker || !(await daemonReachable())) {
+    return null
+  }
+  return {
+    memory_mb: (await effectiveCap(task.id)).max_mb,
+    cpu_percent: (await effectiveCpuCap(task.id)).quota_percent,
   }
 }
 
@@ -166,6 +188,7 @@ export async function sandboxPlanFor(
     github: (await agentTokenStamp(task.profile_id)) !== null,
     connectors: connectorCredential() !== null,
     aws: (await taskAws(task.id)) ? { region: (await profileAws(task.profile_id)).region } : null,
+    docker: await dockerPlan(task),
     ...(await runtimePart(task, runtime)),
   }
 }

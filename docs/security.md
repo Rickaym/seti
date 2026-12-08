@@ -166,6 +166,7 @@ Report it privately through GitHub's private vulnerability reporting, never in a
 | Agents, terminals, `!` commands  | the Seti user, in bubblewrap      | nothing; loopback to their own egress proxy     |
 | Converters, reminders, mod logic | the Seti user, in bubblewrap      | nothing                                         |
 | Dreams                           | the Seti user, in bubblewrap      | nothing; loopback to a model-only proxy         |
+| Agents' Docker sockets           | the Seti user, beside the proxy   | a unix socket in the agent's sandbox only       |
 | `seti-redis@<user>` (optional)   | a system unit, `--with-redis`     | a unix socket only the Seti user opens; no TCP  |
 | PostgreSQL                       | the system service                | its unix socket, peer authentication            |
 | `cloudflared.service` (optional) | the Seti user                     | nothing; outbound to Cloudflare                 |
@@ -535,6 +536,55 @@ in a day stop at the delegate budget; workers count toward the host's memory and
 agent. The worst a lead can cause is that spend and that load, on work it chose. An agent at Off
 starts no workers, whatever its switch says.
 
+## Docker for one agent
+
+Docker is a switch in each agent's access, off for every agent until you turn it on
+([SBX-18](protocol.md#72-sandbox)). Only you change it: the EA, agents and mods are refused, and
+an agent that needs Docker proposes `/seti:access docker on` with `request_change`, which only
+your Allow applies. The raw Docker socket is full control of the machine, so a sandboxed agent
+never sees it. With the switch on, its sandbox gets a socket of its own at Docker's usual path,
+served by Seti on the host, that passes only what this section describes to the daemon.
+
+What it allows: containers, networks, named volumes and builds the agent makes, each labelled
+with the agent's id; lists, logs, exec, stop, removal, prune and events only for objects with
+that label, so the agent never sees or touches your containers or another agent's. Pulls by name
+from public registries. `docker compose` works through it, with builds on the classic builder,
+which Seti selects in the sandbox. Binds come only from the agent's working and added folders,
+read-only: Seti mounts the folder as a volume and the rest of the path as a subpath, which the
+daemon resolves inside the folder, so a link the agent plants cannot lead a bind out of it. The
+paths the sandbox hides stay covered inside a bind. A container that names no network joins a
+network of the agent's own. Published ports bind 127.0.0.1, and the agent reaches a port its own
+running containers publish at the same port inside its sandbox, and no other port of the host.
+Each container takes the agent's memory and CPU caps as its default and ceiling, at most 20
+containers per agent, and the daemon never restarts one on its own.
+
+What it refuses, with a reason the agent reads: privileged containers and execs, capabilities
+beyond Docker's defaults, devices, the host's PID, IPC, network, UTS, user or cgroup namespace,
+seccomp or AppArmor turned off, other runtimes, other containers' volumes or namespaces, log
+drivers that send logs off the machine, volume and network driver options (a local volume with
+options can bind any host path), drivers other than bridge, BuildKit's API (its host network
+entitlement cannot be checked from outside), builds on the host network, pulls during a build,
+`ADD` of a URL and base images whose `ONBUILD` does it, base images that are not pulled yet,
+pulls from a registry on the machine or its local network, imports from a URL, pushes, image
+loads, commits, replacing or removing an image the agent did not make, and every endpoint it
+does not know: swarm, plugins, secrets, configs, system-wide prune and disk usage among them.
+
+Turning Docker off closes the socket at once and removes every container, network, volume and
+image with the agent's label; archiving the agent does the same. Nothing without the label is
+removed, and removing a folder volume leaves the folder as it is. The audit log records each
+change of the switch and what it removed.
+
+What it is not: a container is still code running on this machine's kernel, as root unless its
+image says otherwise, and a kernel flaw reaches the host. Containers use the host's network, not
+the agent's allowlist or egress proxy: they reach the internet and your local network, and the
+Docker daemon pulls images and runs build steps with that network too. Unsandboxed agents reach
+Docker as your user does if your user may use the socket; the switch is not a control for them,
+and their access says so.
+
+Rootless Docker, or a daemon of the agent's own in a user namespace, would make root in a
+container an unprivileged user on the host and let containers sit behind the agent's egress
+proxy. Seti does not set either up.
+
 ## Agents can message each other
 
 Every agent is in the one group chat at every Seti control level (CHAT-1). It posts by appending
@@ -706,6 +756,9 @@ inside its own sandbox and permissions, and never posts to everyone.
   command that is not read-only, and before an edit of those files, is the only guard there.
 - Claude Code applies a mid-session change of a folder's settings unless a hook blocks it; Seti's
   sandboxed sessions block it, and Seti cannot test that against every Claude Code release.
+- With Docker on, an agent's containers run on the host's kernel with the host's network,
+  outside its allowlist, and the daemon pulls and builds with that network (Docker for one
+  agent).
 
 The public demo runs with a separate entry point and threat model; see [Public demo](demo.md).
 

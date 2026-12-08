@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { DOCKER_SOCKET_FILE, SANDBOX_DOCKER_SOCKET } from '@seti/shared'
 import { canonicalRoot, gitDirs } from './git-dirs.js'
 import { folderIndex, type FolderIndex, withinFolder } from './path-within.js'
 import { codexLocks } from './sandbox-codex.js'
@@ -57,6 +58,8 @@ export interface SandboxLayout {
   codex?: boolean
   /** A Gemini CLI agent: no Claude Code configuration, and Gemini CLI's settings files covered. */
   gemini?: boolean
+  /** Docker's socket path leads to the agent's guarded socket in its run folder. */
+  docker?: boolean
 }
 
 /**
@@ -497,6 +500,9 @@ export function sandboxMounts(layout: SandboxLayout, view: HostView, programs: r
   ]
   if (layout.systemBundle !== null) {
     ca.push({ kind: 'ro-bind', src: path.join(layout.caDir, 'bundle.pem'), dest: layout.systemBundle })
+  }
+  if (layout.docker === true) {
+    ca.push({ kind: 'symlink', target: `${SANDBOX_RUN}/${DOCKER_SOCKET_FILE}`, dest: SANDBOX_DOCKER_SOCKET })
   }
   if (layout.browserDb !== null) {
     ca.push({ kind: 'bind', src: layout.browserDb, dest: path.join(layout.home, '.pki', 'nssdb') })

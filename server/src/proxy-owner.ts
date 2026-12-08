@@ -1,4 +1,4 @@
-import type { LiveGrant, ModelReach, ProxyGrant } from '@seti/shared'
+import type { DockerGrant, LiveGrant, ModelReach, ProxyGrant } from '@seti/shared'
 import { reloadSshAgents } from './ssh-agent.js'
 
 /** The process that runs agents' egress proxies, when it is not this one. */
@@ -15,6 +15,8 @@ interface ProxyOwner {
   sshOpen: (taskId: string) => Promise<void>
   /** Reloads the keys of the ssh agents it runs. */
   sshReload: () => Promise<void>
+  /** Opens, updates or with null closes the agent's guarded Docker socket. */
+  docker: (taskId: string, grant: DockerGrant | null) => Promise<void>
 }
 
 let owner: ProxyOwner | null = null
@@ -69,4 +71,9 @@ export async function sshKeysChanged(): Promise<void> {
 /** The sandbox CA: loaded here when proxies run here, else only located, so one process writes it. */
 export async function proxyCa<T>(load: () => Promise<T>, locate: () => T): Promise<T> {
   return owner === null ? load() : locate()
+}
+
+/** Applies the agent's Docker grant here, or where proxies run, so one process owns its socket. */
+export async function dockerHere(taskId: string, grant: DockerGrant | null, here: () => Promise<void>): Promise<void> {
+  await (owner === null ? here() : owner.docker(taskId, grant))
 }

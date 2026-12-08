@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { dockerGrant } from './docker.js'
 import { egressWrite, egressWriteAnswer } from './egress-write.js'
 import { MEMORY_EVENTS } from './memory.js'
 import { policyShadowCount } from './policy-shadow.js'
@@ -429,6 +430,8 @@ const commandSchemas = {
   'proxy.model': { body: z.object({ agent, ...modelReach.shape }), answer: done },
   /** The token the agent's processes show the node's egress proxy to fetch AWS credentials. */
   'aws.token': { body: z.object({ agent }), answer: z.object({ token: z.string() }) },
+  /** Opens, updates or with null closes the agent's guarded Docker socket on the node. */
+  'docker.set': { body: z.object({ agent, grant: dockerGrant.nullable() }), answer: done },
   /** Stops a removed agent's egress proxy and ssh agent on the node. */
   'proxy.close': { body: z.object({ agent }), answer: done },
   /** Starts the agent's ssh agent on the node unless it runs, for a sandbox the control plane makes. */

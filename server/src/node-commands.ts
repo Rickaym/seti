@@ -1,9 +1,11 @@
 import type { NodeCommand, NodeReply } from '@seti/shared'
 import type { LiveSession } from './agent-session.js'
+import { applyDockerGrant } from './docker/agents.js'
 import { liveScopes } from './memory-scope.js'
 import { serveControl } from './node-link.js'
 import type { DefaultShapes } from './runtimes/registry.js'
 import { awsToken } from './sandbox-aws-token.js'
+import { SANDBOX_RUN } from './sandbox-mounts.js'
 import { applyCaps, applyCpuCaps, scopeCpu, scopeMemory } from './scope-limits.js'
 import {
   closeIdleSession,
@@ -110,6 +112,10 @@ serveControl({
     return {}
   },
   'aws.token': ({ agent }) => ({ token: awsToken(agent) }),
+  'docker.set': async ({ agent, grant }) => {
+    await applyDockerGrant(agent, grant, SANDBOX_RUN)
+    return {}
+  },
   'proxy.close': async ({ agent }) => {
     await closeTaskProxy(agent)
     return {}

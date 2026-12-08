@@ -18,6 +18,7 @@ import { awsToken } from './sandbox-aws-token.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
 import { sandboxClaudeJson } from './sandbox-claude-json.js'
 import { CODEX_DIR, codexMountPoints, EMPTY_DIR, EMPTY_FILE, MODEL_KEY_ENV, SKILLS_HOME } from './sandbox-codex.js'
+import { sandboxDocker, portsHelperLine } from './sandbox-docker.js'
 import { SANDBOX_ENV_FILE, writeSandboxEnv } from './sandbox-env-file.js'
 import { prepareGemini } from './sandbox-gemini.js'
 import { gitEnv } from './sandbox-git.js'
@@ -83,10 +84,11 @@ const portHex = PROXY_PORT.toString(16).toUpperCase().padStart(4, '0')
  * Bridges the in-sandbox proxy port to the task's socket, waits until it listens, then runs the
  * command. socat dies with the command, else bwrap's init would wait for it and keep the sandbox.
  */
-const initScript = (setpriv: string, socat: string) =>
+const initScript = (setpriv: string, socat: string, docker: boolean) =>
   [
     `${setpriv} --pdeathsig KILL ${socat} TCP-LISTEN:${String(PROXY_PORT)},bind=127.0.0.1,fork,reuseaddr ` +
       `UNIX-CONNECT:${SANDBOX_RUN}/proxy.sock 2>/dev/null &`,
+    ...(docker ? [portsHelperLine(setpriv)] : []),
     'i=0',
     `while [ $i -lt 500 ] && ! grep -q ' 0100007F:${portHex} 00000000:0000 0A' /proc/net/tcp; do`,
     '  sleep 0.01; i=$((i+1))',
@@ -432,11 +434,13 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const browserDb = sandboxBrowserDb(authority.browserDb, dir)
   const ready = { ...layout, caDir, systemBundle, browserDb, ssh: reach.ssh }
   writeSandboxEnv(path.join(dir, 'run'), reach.options.connections ?? {})
-  const env = sandboxEnv(process.env, ctx.home, reach.options)
   const view = await sandboxView(ready)
+  const docker = await sandboxDocker(task.id, plan.docker ?? null, ready, view)
+  const env = { ...sandboxEnv(process.env, ctx.home, reach.options), ...docker.env }
+  const built = { ...ready, docker: docker.on }
   const command = (program: string, args: readonly string[], options: SandboxCommandOptions = {}) => {
-    const mounts = sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : [])
-    const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat), 'seti', program]
+    const mounts = sandboxMounts(built, view, path.isAbsolute(program) ? [program] : [])
+    const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat, docker.on), 'seti', program]
     const argv = [...bwrapArgs(mounts, layout.cwd, options.interactive === true), ...init, ...args]
     const scope = options.scope ?? null
     const base = options.env ?? env
@@ -453,7 +457,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   return {
     env,
     command,
-    dirs: sandboxDirs(sandboxMounts(ready, view), layout),
+    dirs: sandboxDirs(sandboxMounts(built, view), layout),
     spawn: (program, args, options = {}) => {
       const run = command(program, args, options)
       return launch(options.scope ?? null, run.program, run.args, (file, fileArgs) =>

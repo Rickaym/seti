@@ -26,6 +26,7 @@ import { McpAuthDialog } from '@/panels/capabilities/McpAuthDialog'
 import { TaskCredentials } from '@/panels/tasks/TaskProfile'
 import { AccessFooter } from './AccessFooter'
 import { AccessList, KIND_ICONS } from './AccessList'
+import { DockerRow } from './DockerSwitch'
 import { SETI_CONTROL_ICONS, SetiControlRow } from './SetiControl'
 import { TaskHostsRow } from './TaskHosts'
 import { WorkersRow } from './WorkersSwitch'
@@ -279,6 +280,16 @@ export function TaskAccessDialog({
             on={view.workers}
             onSaved={(workers) => {
               setView({ ...view, workers })
+              onChanged()
+            }}
+          />
+        )}
+        {view !== null && (
+          <DockerRow
+            task={task}
+            docker={view.docker}
+            onSaved={(on) => {
+              setView({ ...view, docker: { ...view.docker, on } })
               onChanged()
             }}
           />

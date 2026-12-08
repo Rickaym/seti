@@ -27,6 +27,18 @@ const SANDBOX_LINES = [
     '(curl -i) before guessing about a 401 or 403.',
 ]
 
+/** What a sandbox with Docker on says in place of the line that the Docker socket is missing. */
+const DOCKER_LINES = [
+  'Dotfiles, ~/.seti, ~/.ssh and cloud credentials are not available.',
+  "Docker: docker and docker compose work through Seti's guarded socket (DOCKER_HOST is set; builds use the " +
+    'classic builder). You see and change only your own containers, networks, volumes and built images. Binds ' +
+    'come only from your folders and are read-only in containers: copy results out with docker cp. Ports your ' +
+    "containers publish answer on 127.0.0.1 here. Containers use this machine's network, not your allowlist. " +
+    "A refusal names what Seti's Docker access does not allow.",
+]
+
+const baseLines = (task: Task) => (task.docker ? [...DOCKER_LINES, ...SANDBOX_LINES.slice(1)] : SANDBOX_LINES)
+
 async function awsLine(task: Task): Promise<string> {
   const profile = await profiles.get(task.profile_id)
   const role = profile?.aws.role_arn ?? null
@@ -94,5 +106,5 @@ export async function sandboxPrompt(taskId: string): Promise<string | null> {
     ...(ssh.usable.length === 0 ? [] : [sshLine(ssh.usable)]),
     ...(await offLines(task, ssh, aws)),
   ]
-  return [...homeLines(task), ...SANDBOX_LINES, ...extra, ...sharedMemoryLines(task)].join('\n')
+  return [...homeLines(task), ...baseLines(task), ...extra, ...sharedMemoryLines(task)].join('\n')
 }

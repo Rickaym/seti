@@ -159,6 +159,8 @@ export const updateTaskInput = z.object({
   seti_control: setiControlLevel.optional(),
   /** Lets the agent start its own Seti agents; only the user, or the EA on the user's word. */
   workers: z.boolean().optional(),
+  /** Gives the agent's sandbox Seti's guarded Docker socket; only the user. */
+  docker: z.boolean().optional(),
   /** A preset name or a hex; null clears it. */
   color: agentColorInput.nullable().optional(),
   /** Moves the agent to this workspace; archived agents can move too. */
@@ -301,6 +303,8 @@ export interface Task {
   seti_control: SetiControlLevel
   /** It may start its own Seti agents (workers) at Seti control Self or Full; off by default. */
   workers: boolean
+  /** Its sandbox gets Seti's guarded Docker socket; off unless the user turns it on. */
+  docker: boolean
   /** Until when the agent runs every tool without asking; null while Bypass is off. */
   bypass_until: string | null
   /** Linked pull requests, oldest link first. */
@@ -481,7 +485,7 @@ export const RESENT_NOTE =
 export type SessionRestart = 'restarted' | 'fresh' | 'continued'
 
 /** The setting a note in the transcript is about. */
-export const SETTING_NOTES = ['sandbox', 'credential', 'access', 'home', 'workers'] as const
+export const SETTING_NOTES = ['sandbox', 'credential', 'access', 'home', 'workers', 'docker'] as const
 export type SettingNote = (typeof SETTING_NOTES)[number]
 
 export type TaskEvent =
@@ -537,6 +541,7 @@ export const taskFields = {
   profile_id: text('profile_id', DEFAULT_PROFILE_ID),
   seti_control: orDefault<SetiControlLevel>('seti_control', setiControlLevel, 'off'),
   workers: flag('workers'),
+  docker: flag('docker'),
   bypass_until: maybeText('bypass_until'),
   pr_urls: texts('pr_urls'),
   input_mode: orDefault<InputMode>('input_mode', z.enum(INPUT_MODES), 'wake'),

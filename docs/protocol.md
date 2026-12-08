@@ -895,6 +895,36 @@ interrupted only for that.
   Why: a runtime that keys memory by repository would give an agent in a worktree the memory
   every session of the repository shares, the user's own included, and not the folder its dreams
   tidy.
+- SBX-18: Docker is a per-agent switch, off by default. Only the user turns it on or off; the
+  server MUST refuse the EA, agents and mods, and an agent may only propose it with
+  `request_change` (`/seti:access docker on`), which the user's own Allow applies. Each change is
+  audited. With it on and a daemon answering, a sandboxed agent's sandbox gets a guarded socket at
+  Docker's default path with `DOCKER_HOST` set and the classic builder chosen, never the host's
+  socket. It MUST NOT apply to a maintenance session. An unsandboxed agent reaches Docker as the
+  user does, so the switch is not a control there and the access dialog says so.
+- SBX-19: The guarded socket MUST allow only the Docker Engine API endpoints and fields it knows
+  and refuse every other with a reason the agent can read. It MUST label every container,
+  network, volume and built image the agent makes with the agent's id and scope every list,
+  inspect, log, exec, stop, removal, prune and event stream to that label. It MUST refuse
+  privileged containers and execs, capabilities beyond Docker's defaults, devices, host
+  namespaces, seccomp or AppArmor turned off, other runtimes, other containers' volumes or
+  namespaces, log drivers that send logs elsewhere, volume and network driver options, networks
+  other than bridge, BuildKit's API and session, builds on the host network, pulling during a
+  build, `ADD` of a URL, a base image that is not on the machine yet or whose `ONBUILD` adds a
+  URL, pulls from a registry on the machine or its local network, imports from a URL, and
+  replacing or removing an image the agent did not make. Binds MUST come only from the agent's
+  working and added folders that no other folder it can write holds, read-only, through a volume
+  of the folder with the rest as a subpath the daemon resolves inside it, with the paths the
+  sandbox hides covered. Published ports MUST bind 127.0.0.1, the daemon MUST NOT restart a
+  container on its own, a container that names no network joins the agent's own, and each
+  container takes the agent's memory and CPU caps as default and ceiling, with at most 20
+  containers per agent.
+- SBX-20: The agent's sandbox MUST reach a port its own running containers publish at the same
+  port on its loopback, and no other port of the host. Turning Docker off closes the socket at
+  once; turning it off or archiving the agent removes every container, network, volume and image
+  with its label, and nothing without it.
+  Why: containers run on the host's kernel with the host's network, so the socket narrows what
+  they reach without making them a sandbox.
 
 ### 7.3 Egress
 
