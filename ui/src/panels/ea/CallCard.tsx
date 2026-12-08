@@ -1,5 +1,6 @@
 import { Check, EarOff, LoaderCircle, Wrench, X } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
+import { Hint } from '@/components/Hint'
 import { CallControls } from '@/components/ea/CallControls'
 import { DeafLine } from '@/components/ea/DeafLine'
 import { MeterBars } from '@/components/ea/MeterBars'
@@ -61,12 +62,11 @@ function Action({ item }: { item: ActionItem }) {
       >
         <Wrench className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="shrink-0 font-semibold">{item.tool}</span>
-        <span
-          className="min-w-0 flex-1 truncate text-muted-foreground"
-          title={item.summary ?? item.progress ?? undefined}
-        >
-          {item.summary ?? item.progress ?? (item.running ? 'Working...' : '')}
-        </span>
+        <Hint text={item.summary ?? item.progress ?? undefined}>
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">
+            {item.summary ?? item.progress ?? (item.running ? 'Working...' : '')}
+          </span>
+        </Hint>
         <ActionState item={item} />
       </div>
     </li>
@@ -134,12 +134,11 @@ export function CallCard({ call, touch }: { call: CallState; touch: boolean }) {
           className="h-4 gap-[2px]"
         />
         {asleep(call) && call.wake !== null && (
-          <span
-            className="min-w-0 truncate text-muted-foreground"
-            title={listeningLocally(call) ? LOCAL_HINT : undefined}
-          >
-            Say &quot;{call.wake.phrase}&quot;{listeningLocally(call) && ', listening locally'}
-          </span>
+          <Hint text={listeningLocally(call) ? LOCAL_HINT : undefined}>
+            <span className="min-w-0 truncate text-muted-foreground">
+              Say &quot;{call.wake.phrase}&quot;{listeningLocally(call) && ', listening locally'}
+            </span>
+          </Hint>
         )}
         {!narrow && <CallControls call={call} canStart touch={touch} className="ml-auto p-0" />}
       </div>

@@ -38,26 +38,25 @@ function gitDetail(git: GitBadge): string {
 
 function GitChip({ git }: { git: GitBadge }) {
   return (
-    <span
-      title={gitDetail(git)}
-      className="flex max-w-28 min-w-0 shrink items-center gap-0.5 border border-border px-1 text-2xs text-muted-foreground"
-    >
-      <GitBranch className="size-3 shrink-0" />
-      <span className="truncate">{git.branch ?? 'detached'}</span>
-      {git.dirty > 0 && <span className="shrink-0">+{git.dirty}</span>}
-      {(git.ahead ?? 0) > 0 && (
-        <span className="flex shrink-0 items-center">
-          <ArrowUp className="size-3" />
-          {git.ahead}
-        </span>
-      )}
-      {(git.behind ?? 0) > 0 && (
-        <span className="flex shrink-0 items-center">
-          <ArrowDown className="size-3" />
-          {git.behind}
-        </span>
-      )}
-    </span>
+    <Hint slow text={gitDetail(git)}>
+      <span className="flex max-w-28 min-w-0 shrink items-center gap-0.5 border border-border px-1 text-2xs text-muted-foreground">
+        <GitBranch className="size-3 shrink-0" />
+        <span className="truncate">{git.branch ?? 'detached'}</span>
+        {git.dirty > 0 && <span className="shrink-0">+{git.dirty}</span>}
+        {(git.ahead ?? 0) > 0 && (
+          <span className="flex shrink-0 items-center">
+            <ArrowUp className="size-3" />
+            {git.ahead}
+          </span>
+        )}
+        {(git.behind ?? 0) > 0 && (
+          <span className="flex shrink-0 items-center">
+            <ArrowDown className="size-3" />
+            {git.behind}
+          </span>
+        )}
+      </span>
+    </Hint>
   )
 }
 
@@ -116,12 +115,11 @@ export function TreeRow({
             {relativeTime(mtime)}
           </span>
         )}
-        <span
-          title={sizeDetail(size, expanded !== null)}
-          className="w-20 shrink-0 text-right text-2xs text-muted-foreground tabular-nums"
-        >
-          {size === null ? '...' : sizeText(size)}
-        </span>
+        <Hint slow text={sizeDetail(size, expanded !== null)}>
+          <span className="w-20 shrink-0 text-right text-2xs text-muted-foreground tabular-nums">
+            {size === null ? '...' : sizeText(size)}
+          </span>
+        </Hint>
       </button>
     </Hint>
   )

@@ -152,9 +152,9 @@ export function SubscribedChannels({ listPath, subscriber, addHint, testId, onCo
       {subs.map((sub) => (
         <span key={sub.id} className="flex items-center gap-1 border border-border py-0.5 pl-1.5">
           <SourceIcon preset={sub.preset} />
-          <span className="max-w-40 truncate" title={filterLabel(sub.events)}>
-            {sub.channel_name}
-          </span>
+          <Hint slow text={filterLabel(sub.events)}>
+            <span className="max-w-40 truncate">{sub.channel_name}</span>
+          </Hint>
           {sub.target === 'task' && (
             <DeliveryPicker
               compact

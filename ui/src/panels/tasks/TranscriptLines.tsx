@@ -2,6 +2,7 @@ import { compactedWithin, eventsOf, modelLabel, rowEvents, type EventOf, type Wi
 import { FoldVertical, Play, Terminal } from 'lucide-react'
 import { useContext, type ComponentType, type ReactNode } from 'react'
 import { CopyIconButton } from '@/components/CopyButton'
+import { Hint } from '@/components/Hint'
 import { compactFailure } from '@/lib/compacting'
 import type { RefusalChange } from '@/lib/model-fallback'
 import { usd } from '@/lib/money'
@@ -73,10 +74,12 @@ function SessionFacts({ start, servers }: { start: EventOf<'session.started'>; s
           {plugins.length === 0
             ? NONE
             : plugins.map((plugin) => (
-                <span key={`${plugin.name}:${plugin.path}`} className="block" title={plugin.path}>
-                  {plugin.name}
-                  {plugin.version !== undefined && <span className="text-muted-foreground"> {plugin.version}</span>}
-                </span>
+                <Hint key={`${plugin.name}:${plugin.path}`} slow text={plugin.path}>
+                  <span className="block">
+                    {plugin.name}
+                    {plugin.version !== undefined && <span className="text-muted-foreground"> {plugin.version}</span>}
+                  </span>
+                </Hint>
               ))}
         </Fact>
       )}
@@ -114,12 +117,9 @@ function InitLine({ start, rowId }: { start: EventOf<'session.started'>; rowId: 
         <Terminal className="size-3.5 shrink-0" aria-hidden />
         <span className="shrink-0">Session started</span>
         {failed > 0 && <span className="shrink-0 text-destructive">{plural(failed, 'plugin')} failed</span>}
-        <span
-          className="min-w-0 truncate text-muted-foreground/80"
-          title={[start.model, start.mode, start.cwd].join('\n')}
-        >
-          {facts}
-        </span>
+        <Hint slow text={[start.model, start.mode, start.cwd].join('\n')}>
+          <span className="min-w-0 truncate text-muted-foreground/80">{facts}</span>
+        </Hint>
       </summary>
       <SessionFacts start={start} servers={servers} />
     </details>

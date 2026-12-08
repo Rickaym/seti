@@ -66,13 +66,14 @@ function StateBadge({ input, queued }: { input: TaskInput; queued: boolean }) {
   const quiet = quietReason(input)
   if (quiet !== undefined) {
     return (
-      <span
-        className="shrink-0 bg-muted px-1.5 py-0.5 text-2xs font-semibold text-muted-foreground uppercase"
-        title={QUIET_TIPS[quiet]}
-        data-quiet={quiet}
-      >
-        {QUIET_LABELS[quiet]}
-      </span>
+      <Hint text={QUIET_TIPS[quiet]}>
+        <span
+          className="shrink-0 bg-muted px-1.5 py-0.5 text-2xs font-semibold text-muted-foreground uppercase"
+          data-quiet={quiet}
+        >
+          {QUIET_LABELS[quiet]}
+        </span>
+      </Hint>
     )
   }
   if (input.dismissed_at !== undefined) {
@@ -218,9 +219,9 @@ function ThreadEntry({ input, queued }: { input: ThreadInput; queued: boolean })
         <span className="min-w-0 flex-1 text-foreground">
           <span className="font-medium">{input.title}</span>
           {input.body !== '' && (
-            <span className="line-clamp-2 break-words text-muted-foreground" title={input.body}>
-              {input.body}
-            </span>
+            <Hint slow text={input.body}>
+              <span className="line-clamp-2 break-words text-muted-foreground">{input.body}</span>
+            </Hint>
           )}
         </span>
         <StateBadge input={input} queued={queued} />

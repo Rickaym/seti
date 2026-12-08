@@ -154,7 +154,6 @@ test('each status has its own named shape', async ({ page }) => {
     ['pinned idle', 'idle'],
   ] as const) {
     await expect(glyph(seed, status)).toBeVisible()
-    await expect(glyph(seed, status)).toHaveAttribute('title', status)
   }
   const shape = async (seed: string, status: string) => glyph(seed, status).locator('svg').innerHTML()
   const shapes = new Set([

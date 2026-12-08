@@ -1,6 +1,7 @@
 import type { WireRow } from '@seti/shared'
 import { ChevronRight, ShieldAlert, X } from 'lucide-react'
 import { memo, useContext, useMemo, useState, type ReactNode } from 'react'
+import { Hint } from '@/components/Hint'
 import { FindFocusContext } from '@/hooks/useFindMarks'
 import { durationOf, groupLabel, kindTallies, refusals, tallyTitle, toolSummary } from '@/lib/tool-summary'
 import { resultText, rowCalls, type BackgroundStatus, type ToolResultRef, type ToolUseBlock } from '@/lib/transcript'
@@ -31,15 +32,15 @@ function KindIcons({
   return (
     <span aria-hidden className="flex shrink-0 items-center gap-1 text-muted-foreground max-sm:hidden">
       {tallies.map((tally) => (
-        <span
-          key={tally.kind}
-          title={tallyTitle(tally)}
-          data-testid="tool-group-kind"
-          data-kind={tally.kind}
-          className={cn('flex', tally.failed > 0 && 'text-destructive')}
-        >
-          <ToolKindIcon kind={tally.kind} className="size-3" />
-        </span>
+        <Hint key={tally.kind} text={tallyTitle(tally)}>
+          <span
+            data-testid="tool-group-kind"
+            data-kind={tally.kind}
+            className={cn('flex', tally.failed > 0 && 'text-destructive')}
+          >
+            <ToolKindIcon kind={tally.kind} className="size-3" />
+          </span>
+        </Hint>
       ))}
     </span>
   )
@@ -62,15 +63,13 @@ function GroupMarks({ outward, refused, failed }: { outward: number; refused: re
     <>
       {outward > 0 && <OutwardMark count={outward} />}
       {refused.length > 0 && (
-        <span
-          className="flex shrink-0 items-center gap-1 text-destructive"
-          title={refused.join('\n')}
-          data-testid="tool-group-blocked"
-        >
-          <ShieldAlert aria-hidden className="size-3" />
-          {refused.length}
-          <span className="max-sm:hidden">blocked</span>
-        </span>
+        <Hint text={refused.join('\n')}>
+          <span className="flex shrink-0 items-center gap-1 text-destructive" data-testid="tool-group-blocked">
+            <ShieldAlert aria-hidden className="size-3" />
+            {refused.length}
+            <span className="max-sm:hidden">blocked</span>
+          </span>
+        </Hint>
       )}
       {failed > 0 && (
         <span className="flex shrink-0 items-center gap-1 text-destructive" data-testid="tool-group-failed">
@@ -131,9 +130,11 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
           className={cn('size-3 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-90')}
         />
         <KindIcons calls={calls} results={results} />
-        <span className="min-w-0 truncate font-semibold" title={label} data-testid="tool-group-label">
-          {label}
-        </span>
+        <Hint slow text={label}>
+          <span className="min-w-0 truncate font-semibold" data-testid="tool-group-label">
+            {label}
+          </span>
+        </Hint>
         {last !== undefined && (
           <span className="min-w-0 flex-1 truncate text-muted-foreground" data-testid="tool-group-last">
             {toolSummary(last.block)}

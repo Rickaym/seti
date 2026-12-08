@@ -104,25 +104,26 @@ function Trend({ nights }: { nights: DreamLogNight[] }) {
 }
 
 function UndoButton({ api, item, onDone }: { api: UiModApi; item: DreamUndoItem; onDone: () => void }) {
-  const { Button } = api.kit
+  const { Button, Hint } = api.kit
   if (item.state !== 'open') {
     return <span className="text-2xs text-muted-foreground">{`${item.label}: ${undoDone(item)}`}</span>
   }
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      aria-label={undoLabel(item)}
-      title={undoLabel(item)}
-      onClick={() => {
-        api.dreams.undo(item).then(onDone, (e: unknown) => {
-          api.kit.fail('Undo did not apply', api.kit.errorText(e))
-        })
-      }}
-    >
-      <Undo2 />
-      <span className="max-w-40 truncate">{item.label.split('/').pop() ?? item.label}</span>
-    </Button>
+    <Hint text={undoLabel(item)}>
+      <Button
+        size="sm"
+        variant="outline"
+        aria-label={undoLabel(item)}
+        onClick={() => {
+          api.dreams.undo(item).then(onDone, (e: unknown) => {
+            api.kit.fail('Undo did not apply', api.kit.errorText(e))
+          })
+        }}
+      >
+        <Undo2 />
+        <span className="max-w-40 truncate">{item.label.split('/').pop() ?? item.label}</span>
+      </Button>
+    </Hint>
   )
 }
 
@@ -207,7 +208,7 @@ function Log({ api, log, onChange }: { api: UiModApi; log: DreamLog; onChange: (
 
 const dreamsView = (api: UiModApi) =>
   function DreamsView() {
-    const { Button } = api.kit
+    const { Button, Hint } = api.kit
     const [log, setLog] = useState<DreamLog | null>(null)
     const [started, setStarted] = useState<DreamNowResult | null>(null)
     const load = useCallback(() => {
@@ -228,15 +229,12 @@ const dreamsView = (api: UiModApi) =>
             <Moon className="size-4" />
             Dreams
           </h1>
-          <Button
-            size="sm"
-            variant="outline"
-            title="One dream of each agent that may dream, one after another"
-            onClick={dreamNow}
-          >
-            <Sparkles />
-            Dream now
-          </Button>
+          <Hint text="One dream of each agent that may dream, one after another">
+            <Button size="sm" variant="outline" onClick={dreamNow}>
+              <Sparkles />
+              Dream now
+            </Button>
+          </Hint>
         </header>
         {started !== null && (
           <p className="text-xs text-muted-foreground">Dreaming {String(started.queued)} agents, one after another.</p>

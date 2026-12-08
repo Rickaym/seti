@@ -9,7 +9,7 @@ const PREVIEW: Record<Exclude<PreviewStatus, 'none'>, { tone: 'success' | 'warni
 }
 
 /** The PR's preview state, a link that opens the preview while it is up; nothing without one. */
-export function previewBadge({ Tag }: ModKit) {
+export function previewBadge({ Tag, Hint }: ModKit) {
   return function PreviewBadge({ pr }: ModPrChipProps): ReactNode {
     const status = previewStatus(pr.preview)
     if (status === 'none') {
@@ -20,9 +20,11 @@ export function previewBadge({ Tag }: ModKit) {
     return href === null ? (
       tag
     ) : (
-      <a className="shrink-0 hover:underline" href={href} target="_blank" rel="noreferrer" title="Open the preview">
-        {tag}
-      </a>
+      <Hint text="Open the preview">
+        <a className="shrink-0 hover:underline" href={href} target="_blank" rel="noreferrer">
+          {tag}
+        </a>
+      </Hint>
     )
   }
 }

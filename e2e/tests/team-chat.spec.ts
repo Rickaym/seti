@@ -5,6 +5,7 @@ import { openAgentSettings } from './support/agent-settings.js'
 import { openSeedDb } from './support/db.js'
 import { EA_HEADERS, paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 
 /** A handle no other task of the suite holds, since each run keeps earlier tasks. */
 const HANDLE = `vm${Date.now().toString(36)}`
@@ -78,7 +79,7 @@ test('renders messages as markdown and marks mentions outside code', async ({ pa
   await expect(message.getByRole('listitem')).toHaveText(['first step', 'second step'])
   await expect(message.locator('br')).toHaveCount(1)
   await expect(message.locator('time')).toHaveText(/^\d+[smhd] ago$/)
-  await expect(message.locator('time')).toHaveAttribute('title', /\d/)
+  await expectHint(page, message.locator('time'), /\d/)
 })
 
 test('Copy reply shows on hover and copies the message source', async ({ page, context }) => {

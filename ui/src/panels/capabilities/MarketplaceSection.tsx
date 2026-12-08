@@ -131,9 +131,9 @@ export function MarketplaceSection({
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{marketplace.name}</span>
-                <span className="block truncate text-muted-foreground" title={marketplace.source}>
-                  {marketplace.source}
-                </span>
+                <Hint slow text={marketplace.source}>
+                  <span className="block truncate text-muted-foreground">{marketplace.source}</span>
+                </Hint>
               </span>
               <span className="shrink-0 text-muted-foreground">
                 {marketplace.plugin_count} plugin{marketplace.plugin_count === 1 ? '' : 's'}
