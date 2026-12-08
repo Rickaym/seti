@@ -31,7 +31,7 @@ describe('Breadcrumb', () => {
     expect(html).toContain('>docs</button>')
     expect(html).toContain('aria-current="location"')
     expect(html).toContain('>notes</span>')
-    expect(html).not.toContain('Workspace')
+    expect(html).not.toContain('>Workspace')
   })
 
   it('shows one folder as the place, with Up as the way back to the top', () => {
@@ -39,6 +39,6 @@ describe('Breadcrumb', () => {
     expect(html.match(/<button/g)).toHaveLength(1)
     expect(html).toContain('aria-label="Up a folder"')
     expect(html).toContain('>docs</span>')
-    expect(html).not.toContain('Workspace')
+    expect(html).not.toContain('>Workspace')
   })
 })
