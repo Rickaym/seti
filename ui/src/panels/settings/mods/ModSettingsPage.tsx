@@ -1,9 +1,8 @@
 import type { ModDetail, ModSettingField } from '@seti/shared'
-import { Bell, ToggleRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { OptionSelect } from '@/components/OptionSelect'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { Input } from '@/components/ui/input'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from '../layout'
 import type { SettingsViewProps } from '../pages'
@@ -27,12 +26,11 @@ function FieldControl({
   if (field.type === 'boolean') {
     const on = value === true
     return (
-      <ToggleButton
-        pressed={on}
-        onPressedChange={(next) => {
+      <SettingSwitch
+        checked={on}
+        onCheckedChange={(next) => {
           save({ settings: { [name]: next } })
         }}
-        icon={ToggleRight}
         label={field.title}
         hint={on ? `Turn ${field.title} off` : `Turn ${field.title} on`}
       />
@@ -101,12 +99,11 @@ export function ModSettingsCards({
         <SettingsCard title="Notifications">
           {detail.notifications.map((kind) => (
             <SettingRow key={kind.id} label={kind.title} description={kind.description ?? undefined}>
-              <ToggleButton
-                pressed={kind.enabled}
-                onPressedChange={(on) => {
+              <SettingSwitch
+                checked={kind.enabled}
+                onCheckedChange={(on) => {
                   save({ notifications: { [kind.id]: on } })
                 }}
-                icon={Bell}
                 label={kind.title}
                 hint={`${kind.enabled ? 'Stop notifying' : 'Notify'} on every device`}
               />

@@ -1,8 +1,7 @@
 import type { AutoArchiveStatus } from '@seti/shared'
-import { Repeat, RotateCcw, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPut, errorText } from '@/api'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from './layout'
 
@@ -13,7 +12,6 @@ interface FlagCopy {
   title: string
   row: string
   label: string
-  icon: LucideIcon
   on: string
   off: string
 }
@@ -46,14 +44,13 @@ function FlagCard({ flag, copy }: { flag: Flag; copy: FlagCopy }) {
 
   return (
     <SettingsCard title={copy.title}>
-      <SettingRow label={copy.row}>
-        <ToggleButton
-          pressed={on === true}
+      <SettingRow label={copy.row} description={on === false ? copy.off : copy.on}>
+        <SettingSwitch
+          checked={on === true}
           disabled={on === null || busy}
-          onPressedChange={(next) => void change(next)}
-          icon={copy.icon}
+          onCheckedChange={(next) => void change(next)}
           label={copy.label}
-          hint={on === false ? copy.off : copy.on}
+          hint={on === true ? `Turn off ${copy.label.toLowerCase()}` : `Turn on ${copy.label.toLowerCase()}`}
         />
       </SettingRow>
     </SettingsCard>
@@ -64,7 +61,6 @@ const RESTART: FlagCopy = {
   title: 'Restarts',
   row: 'Resume after restart',
   label: 'Resume',
-  icon: RotateCcw,
   on: 'Agents a restart cut off get one message to check their work and go on, unless they were waiting on you',
   off: 'Agents a restart cut off wait for you to retry or reply',
 }
@@ -73,7 +69,6 @@ const REPEATS: FlagCopy = {
   title: 'Repeats',
   row: 'Repeated calls',
   label: 'Ask first',
-  icon: Repeat,
   on: 'An agent that runs the same call again after 2 identical results waits for you to allow it, in Bypass too',
   off: 'Agents may repeat a call that keeps giving the same result without asking',
 }
