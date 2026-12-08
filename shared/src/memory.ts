@@ -88,7 +88,7 @@ export interface OomVictims {
 export interface MemoryReport {
   event: MemoryEvent
   cap: MemoryCap
-  kind: 'agent' | 'side_chat' | 'dream' | 'shell' | 'terminal'
+  kind: 'agent' | 'side_chat' | 'dream' | 'shell' | 'terminal' | 'containers'
   /** Null when Seti could not tell which processes an OOM kill stopped. */
   victims: OomVictims | null
 }
@@ -107,6 +107,7 @@ const SCOPE_OWNERS: Record<MemoryReport['kind'], string> = {
   dream: "the dream's",
   shell: "the shell command's",
   terminal: "the terminal's",
+  containers: "the container engine's",
 }
 
 const SCOPE_ROOTS: Record<MemoryReport['kind'], string> = {
@@ -115,6 +116,7 @@ const SCOPE_ROOTS: Record<MemoryReport['kind'], string> = {
   dream: 'The dream',
   shell: 'The shell command',
   terminal: 'The terminal shell',
+  containers: 'The container engine',
 }
 
 /** The transcript note for a memory event, naming what was stopped and whether the turn ended. */

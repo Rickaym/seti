@@ -64,7 +64,7 @@ describe("an agent's ssh-agent", () => {
     await stopSshAgent('reused')
   })
 
-  it('stops every running one as the server stops', async () => {
+  it('stops every running one as the server stops, and starts none after', async () => {
     const dir = path.join(scratch, 'shutdown')
     await sshAgentSocket('shutdown', dir, noKeys)
     const pid = pidIn(dir)
@@ -72,5 +72,6 @@ describe("an agent's ssh-agent", () => {
     await vi.waitFor(() => {
       expect(alive(pid)).toBe(false)
     })
+    await expect(sshAgentSocket('late', path.join(scratch, 'late'), noKeys)).rejects.toThrow(/stopping/)
   })
 })

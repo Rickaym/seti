@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { awsRoleName } from './aws.js'
 import type { McpSignIn, McpStatus } from './capabilities.js'
+import type { DockerAccess } from './docker.js'
 import type { SetiControlLevel } from './seti-control.js'
 
 /**
@@ -124,6 +125,8 @@ export interface TaskAccessView {
   workers: boolean
   /** Allowlist entries the user added for this agent alone, beside the shared list. */
   hosts: string[]
+  /** Its Docker switch, which only the user turns on, and why it cannot apply here. */
+  docker: DockerAccess
   aws: AwsOutcome
   github: GitHubOutcome
 }
