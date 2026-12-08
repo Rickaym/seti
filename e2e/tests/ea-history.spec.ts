@@ -42,10 +42,17 @@ test('leaving the EA page and coming back shows the chat at once and checks it o
   const inFlight = historyInFlight(page)
   const transcript = await openEaPage(page)
   await expect(transcript.getByText(turnText(119), { exact: true })).toBeVisible()
+  let loadAgents: () => void = () => undefined
+  const agentsHeld = new Promise<void>((resolve) => {
+    loadAgents = resolve
+  })
+  await page.route('**/assets/TasksPanel-*.js', async (route) => {
+    await agentsHeld
+    await route.continue()
+  })
   await page.evaluate(() => {
     window.location.hash = '#agents'
   })
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
   await expect(transcript).toHaveCount(0)
   await expect.poll(inFlight).toBe(0)
 
@@ -66,5 +73,6 @@ test('leaving the EA page and coming back shows the chat at once and checks it o
   await expect(transcript.getByText(turnText(119), { exact: true })).toBeVisible()
   await expect.poll(() => sent).toEqual(['?limit=50'])
   release()
+  loadAgents()
   await expect(transcript.getByText(turnText(119), { exact: true })).toBeVisible()
 })
