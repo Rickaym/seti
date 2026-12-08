@@ -18,10 +18,10 @@ function memoryLocal(values = new Map<string, string>()): LocalValues & { values
   }
 }
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : 'failed')
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'failed')
 
 const device = (pad: ReturnType<typeof startPad>, local = memoryLocal()) =>
-  new PadTabs({ request: deviceRequest(pad), errorText, local })
+  new PadTabs({ request: deviceRequest(pad), errorText: messageOf, local })
 
 const names = (tabs: PadTabs) => tabs.get().pads.map((pad) => pad.name)
 
@@ -103,7 +103,7 @@ describe('the pads as tabs on a device', () => {
     await expect(tabs.close('pad')).rejects.toThrow('There is always one pad')
     const broken = new PadTabs({
       request: async () => Promise.reject(new Error('offline')),
-      errorText,
+      errorText: messageOf,
       local: memoryLocal(),
     })
     await broken.refresh()
