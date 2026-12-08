@@ -37,6 +37,7 @@ export const AGENT_SETTINGS = settingsSection({
       access: keyedBy(keyedBy(z.boolean())),
       sandbox: z.boolean(),
       home_access: z.boolean(),
+      unsandboxed_proxy: z.boolean(),
       credential: z.string(),
       seti_control: setiControlLevel,
       workers: z.boolean(),
@@ -62,6 +63,7 @@ export const AGENT_SETTINGS = settingsSection({
       access: 'Whether each MCP server, plugin and pack is on for it, by kind and name',
       sandbox: 'It runs sandboxed',
       home_access: 'Its sandbox has your home folders',
+      unsandboxed_proxy: "Outside the sandbox it still uses Seti's proxy, not enforced",
       credential: 'The credential it carries, by name',
       seti_control: 'How far its seti tools reach: off, self or full',
       workers: 'It may start its own Seti agents at Seti control Self or Full',
@@ -74,6 +76,7 @@ export const AGENT_SETTINGS = settingsSection({
   security: [
     'sandbox',
     'home_access',
+    'unsandboxed_proxy',
     'credential',
     'seti_control',
     'bypass_until',

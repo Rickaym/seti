@@ -265,6 +265,10 @@ export class ResourceSampler {
     const key = keyOf(stat)
     if (!this.taskOfProcess.has(key)) {
       const environ = this.proc.read(String(stat.pid), 'environ')
+      if (environ === '') {
+        // Mid-exec, before the kernel sets up the new environment: ask again on the next scan.
+        return null
+      }
       this.taskOfProcess.set(key, environ === null ? null : environValue(environ, TASK_ID_ENV))
     }
     return this.taskOfProcess.get(key) ?? null

@@ -1,7 +1,9 @@
 import type http from 'node:http'
 import net from 'node:net'
 import type { Duplex } from 'node:stream'
+import tls from 'node:tls'
 import { refuseSocket, type Target } from './egress-answers.js'
+import type { SandboxCa } from './sandbox-ca.js'
 
 function headLines(raw: readonly string[]): string {
   let text = ''
@@ -82,4 +84,32 @@ export function tunnel(host: string, address: Target | Error, socket: Duplex, he
     }
   })
   socket.on('close', () => upstream.destroy())
+}
+
+/**
+ * Accepts the CONNECT and ends TLS here with a certificate the CA signs for the host, so the
+ * proxy can read and sign the requests; null, with a 502 sent, when it has none.
+ */
+export async function terminateTls(
+  target: Target,
+  socket: Duplex,
+  head: Buffer,
+  ca: SandboxCa,
+): Promise<tls.TLSSocket | null> {
+  let secureContext: tls.SecureContext
+  try {
+    secureContext = await ca.contextFor(target.host)
+  } catch {
+    refuseSocket(socket, 502, 'Bad Gateway', `Seti sandbox proxy has no certificate for ${target.host}`)
+    return null
+  }
+  socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+  if (head.length > 0) {
+    socket.unshift(head)
+  }
+  const secure = new tls.TLSSocket(socket, { isServer: true, secureContext, ALPNProtocols: ['http/1.1'] })
+  secure.on('error', () => {
+    secure.destroy()
+  })
+  return secure
 }

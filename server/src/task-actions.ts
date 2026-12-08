@@ -28,6 +28,7 @@ import { HttpError } from './http.js'
 import { setInputMode } from './inputs.js'
 import { slashRefusal } from './mods/commands.js'
 import { setTaskNotificationsMuted } from './notifications.js'
+import { setTaskUnsandboxedProxy } from './proxy-switch.js'
 import { removeQueued } from './queued-removal.js'
 import { endSession, openQuerySince, runTurn, sessionState, stopSessionTask } from './runner.js'
 import { changeSetiControl } from './seti-control-note.js'
@@ -88,6 +89,10 @@ export async function updateTask(id: string, input: z.output<typeof updateTaskIn
     [input.input_mode, async (task) => setInputMode(task, input.input_mode ?? task.input_mode)],
     [input.sandbox, async (task) => setTaskSandbox(task, input.sandbox ?? task.sandbox)],
     [input.home_access, dropTaskHomeAccess],
+    [
+      input.unsandboxed_proxy,
+      async (task) => setTaskUnsandboxedProxy(task, input.unsandboxed_proxy ?? task.unsandboxed_proxy),
+    ],
     [input.profile_id, async (task) => setTaskProfile(task, input.profile_id ?? task.profile_id)],
     [
       input.reset_access,

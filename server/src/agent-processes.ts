@@ -63,6 +63,10 @@ function taskIdOf(proc: Proc, stat: ProcStat): string | null {
       environs.clear()
     }
     const environ = proc.read(String(stat.pid), 'environ')
+    if (environ === '') {
+      // Mid-exec, before the kernel sets up the new environment: ask again on the next read.
+      return null
+    }
     environs.set(key, environ === null ? null : environValue(environ, TASK_ID_ENV))
   }
   return environs.get(key) ?? null
