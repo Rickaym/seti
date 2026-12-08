@@ -29,12 +29,12 @@ test('the settings list gives every concern its own page, and each fits a phone'
 
   await openFromList(page, 'Lifecycle')
   await expect(main(page).getByRole('region', { name: 'Compaction' })).toBeVisible()
-  const resume = main(page).getByRole('region', { name: 'Restarts' }).getByRole('button', { name: 'Resume' })
-  await expect(resume).toHaveAttribute('aria-pressed', 'true')
+  const resume = main(page).getByRole('region', { name: 'Restarts' }).getByRole('switch', { name: 'Resume' })
+  await expect(resume).toBeChecked()
   await resume.tap()
-  await expect(resume).toHaveAttribute('aria-pressed', 'false')
+  await expect(resume).not.toBeChecked()
   await resume.tap()
-  await expect(resume).toHaveAttribute('aria-pressed', 'true')
+  await expect(resume).toBeChecked()
   await expectFitsPhone(page, 'Lifecycle')
 
   await openFromList(page, 'General')

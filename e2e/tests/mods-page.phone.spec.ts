@@ -1,6 +1,6 @@
 import { expect, test } from './support/fixtures.js'
 import { modToggle, setModEnabled } from './support/mods.js'
-import { expectFitsPhone } from './support/phone-layout.js'
+import { expectFitsPhone, expectSwitchTarget } from './support/phone-layout.js'
 
 test.afterEach(async ({ request }) => {
   await setModEnabled(request, 'vim', false)
@@ -51,9 +51,10 @@ test('the phone shows a required mod as Core with no switch, and switches one of
   await expect(main.getByRole('button', { name: /^(On|Off)$/ })).toHaveCount(0)
   await expectFitsPhone(page, "a required mod's page")
   await main.getByRole('tab', { name: 'Settings' }).tap()
-  const sheets = main.getByRole('button', { name: 'Spreadsheets and CSV', exact: true })
+  const sheets = main.getByRole('switch', { name: 'Spreadsheets and CSV', exact: true })
+  await expectSwitchTarget(sheets)
   await sheets.tap()
-  await expect(sheets).toHaveAttribute('aria-pressed', 'false')
+  await expect(sheets).toHaveAttribute('aria-checked', 'false')
   await sheets.tap()
-  await expect(sheets).toHaveAttribute('aria-pressed', 'true')
+  await expect(sheets).toHaveAttribute('aria-checked', 'true')
 })

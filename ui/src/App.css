@@ -208,6 +208,18 @@ html[data-titlebar='overlay']
   mask-image: linear-gradient(to right, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
 }
 
+[data-fade-bottom] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+}
+
+[data-fade-top] {
+  mask-image: linear-gradient(to top, #000 calc(100% - 1.5rem), transparent);
+}
+
+[data-fade-top][data-fade-bottom] {
+  mask-image: linear-gradient(to bottom, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+}
+
 /* The header logo spells out SETI on hover; these rules are the reduced-motion version. */
 .wordmark-logo {
   transition: opacity 180ms;

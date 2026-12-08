@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { CleanPlan, CleanTarget, RemovalResult, Task } from '@seti/shared'
 import { audit } from './audit.js'
+import { repairAgentFolders } from './containers/engine.js'
 import { tasks } from './db.js'
 import { refuseAgent } from './ea-guard.js'
 import { errorText } from './error-text.js'
@@ -133,6 +134,7 @@ export async function cleanAgent(task: Task, options: CleanOptions): Promise<Rem
   if (refusal !== null) {
     throw new HttpError(409, refusal)
   }
+  await repairAgentFolders(task.id)
   const planned = await planClean(task)
   const result = await removeTargets(task, planned, options.dirs === undefined ? null : new Set(options.dirs))
   if (result.removed.length > 0) {

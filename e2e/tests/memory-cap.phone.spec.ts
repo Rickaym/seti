@@ -17,7 +17,7 @@ for (const host of HOSTS) {
     await expectWholeValue(card.getByRole('spinbutton', { name: 'RAM cap' }), gb)
     await expectFitsPhone(page, 'resources page with the memory cap')
 
-    await card.getByRole('button', { name: 'Soft cap' }).tap()
+    await card.getByRole('switch', { name: 'Soft cap' }).tap()
     await expectWholeValue(card.getByRole('spinbutton', { name: 'Soft cap' }), host.softGb)
     await expectExplanationWraps(card)
     await expectFitsPhone(page, 'memory cap with a soft cap')
@@ -37,7 +37,7 @@ test('an agent memory cap editor fits a phone', async ({ page, request }) => {
   await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).first().tap()
   const session = await showSection(settingsDialog(page), 'Session')
   await session.getByRole('button', { name: 'Change memory cap' }).tap()
-  await session.getByRole('button', { name: 'Soft cap' }).tap()
+  await session.getByRole('switch', { name: 'Soft cap' }).tap()
   await expect(session.getByRole('spinbutton', { name: 'Soft cap' })).toBeVisible()
   await expectExplanationWraps(session)
   await expectFitsPhone(page, 'agent memory cap editor with a soft cap')
