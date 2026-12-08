@@ -1,26 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { Task } from '@seti/shared'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
 
-/** An idle task last touched `ageMinutes` ago, with nothing in its transcript. */
-async function seedTask(title: string, ageMinutes: number): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date(Date.now() - ageMinutes * 60_000).toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, sandbox, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 1, 'idle', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
+const seedTask = async (title: string, ageMinutes: number) =>
+  seedIdleAgent(title, { at: new Date(Date.now() - ageMinutes * 60_000).toISOString() })
 
 test('pinning an agent from its header lists it first and survives a reload', async ({ page, request }) => {
   const tag = randomUUID().slice(0, 8)

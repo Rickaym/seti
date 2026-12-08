@@ -5,7 +5,7 @@ import { sql } from '../db.js'
 import { auditEvents } from '../store/audit.js'
 import { channelStore } from '../store/channels.js'
 import { eaInbox } from '../store/inbox.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 import { withBundledMods } from '../test-mods.js'
 import { createReceiver, HOOK_BODY_MAX } from './receiver.js'
 import { routeEvent } from './router.js'
@@ -105,14 +105,14 @@ describe('webhook receiver', () => {
   it('drops replays by delivery id or body hash for a day, then takes them again', async () => {
     const h = harness()
     const { id, secret } = await generic()
-    const send = async (payload: unknown, headers: Record<string, string> = {}) =>
+    const deliver = async (payload: unknown, headers: Record<string, string> = {}) =>
       (await h.receiver.receive(id, signed(secret, payload, headers))).status
-    expect(await send({ title: 'a' }, { 'x-seti-delivery': 'same' })).toBe('accepted')
-    expect(await send({ title: 'b' }, { 'x-seti-delivery': 'same' })).toBe('duplicate')
-    expect(await send({ title: 'c' })).toBe('accepted')
-    expect(await send({ title: 'c' })).toBe('duplicate')
+    expect(await deliver({ title: 'a' }, { 'x-seti-delivery': 'same' })).toBe('accepted')
+    expect(await deliver({ title: 'b' }, { 'x-seti-delivery': 'same' })).toBe('duplicate')
+    expect(await deliver({ title: 'c' })).toBe('accepted')
+    expect(await deliver({ title: 'c' })).toBe('duplicate')
     h.clock.at += 25 * HOUR_MS
-    expect(await send({ title: 'c' })).toBe('accepted')
+    expect(await deliver({ title: 'c' })).toBe('accepted')
     expect(h.routed.map((event) => event.title)).toEqual(['a', 'c', 'c'])
     const [latest, duplicate] = await deliveries(id)
     expect(latest?.delivery_id).toMatch(/^sha256:[0-9a-f]{64}$/)
@@ -144,20 +144,20 @@ describe('webhook receiver', () => {
     const h = harness({ perChannel: 2, global: 5, windowMs: 60_000 })
     const first = await generic('First')
     const second = await generic('Second')
-    const send = async (hook: { id: string; secret: string }, n: number) =>
+    const deliver = async (hook: { id: string; secret: string }, n: number) =>
       h.receiver.receive(hook.id, signed(hook.secret, { title: `n${String(n)}` }))
     const results = []
     for (let n = 0; n < 4; n++) {
-      results.push(await send(first, n))
+      results.push(await deliver(first, n))
     }
     expect(results.map((result) => result.http)).toEqual([200, 200, 429, 429])
     expect(results[2]?.retryAfterS).toBe(60)
     const limited = (await deliveries(first.id)).filter((row) => row.status === 'rate_limited')
     expect(limited).toHaveLength(1)
-    expect((await send(second, 0)).http).toBe(200)
-    expect((await send(second, 1)).http).toBe(429)
+    expect((await deliver(second, 0)).http).toBe(200)
+    expect((await deliver(second, 1)).http).toBe(429)
     h.clock.at += 60_000
-    expect((await send(second, 2)).http).toBe(200)
+    expect((await deliver(second, 2)).http).toBe(200)
   })
 
   it('answers unknown and malformed ids with 404 and writes nothing', async () => {
@@ -185,14 +185,14 @@ describe('webhook receiver', () => {
     const h = harness()
     const { id, secret } = await generic()
     let n = 0
-    const send = async (state: string) => {
+    const deliver = async (state: string) => {
       n += 1
       return h.receiver.receive(id, signed(secret, { title: `api ${state}`, service: 'api', state, n }))
     }
-    expect(await send('up')).toMatchObject({ status: 'ignored', reason: 'first report is up; kept as the baseline' })
-    expect((await send('down')).status).toBe('accepted')
-    expect(await send('down')).toMatchObject({ status: 'duplicate', reason: 'state unchanged: still down' })
-    expect((await send('up')).status).toBe('accepted')
+    expect(await deliver('up')).toMatchObject({ status: 'ignored', reason: 'first report is up; kept as the baseline' })
+    expect((await deliver('down')).status).toBe('accepted')
+    expect(await deliver('down')).toMatchObject({ status: 'duplicate', reason: 'state unchanged: still down' })
+    expect((await deliver('up')).status).toBe('accepted')
     expect(h.routed.map((event) => `${event.subject ?? ''} ${event.state ?? ''}`)).toEqual(['api down', 'api up'])
   })
 
@@ -224,27 +224,15 @@ describe('webhook receiver', () => {
 
 describe('webhook routes', () => {
   const app = createApp()
-  const headers = { host: '127.0.0.1:3006', ...USER_AUTH, 'content-type': 'application/json' }
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-  const api = async <T>(method: string, path: string, body?: unknown) => {
-    const res = await app.request(`/api/channels${path}`, {
-      method,
-      headers,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    })
-    return { status: res.status, data: ((await res.json()) as { data: T }).data }
-  }
+  const { send } = userApi(app, { prefix: '/api/channels', headers: { host: '127.0.0.1:3006' } })
+  const hooks = userApi(app, { prefix: '', headers: {} })
   const hook = async (path: string, secret: string, payload: unknown, extra: Record<string, string> = {}) => {
     const body = JSON.stringify(payload)
-    return app.request(path, {
-      method: 'POST',
-      headers: {
-        host: '127.0.0.1:3006',
-        'content-type': 'application/json',
-        'x-seti-signature': `sha256=${hmacHex(secret, body)}`,
-        ...extra,
-      },
-      body,
+    return hooks.sendText('POST', path, body, {
+      host: '127.0.0.1:3006',
+      'content-type': 'application/json',
+      'x-seti-signature': `sha256=${hmacHex(secret, body)}`,
+      ...extra,
     })
   }
 
@@ -253,7 +241,7 @@ describe('webhook routes', () => {
   })
 
   it('shows a generated secret once, never in the list, and audits the creation', async () => {
-    const created = await api<ChannelSecret>('POST', '', { name: 'Uptime', preset: 'generic' })
+    const created = await send<ChannelSecret>('POST', '', { name: 'Uptime', preset: 'generic' })
     expect(created.status).toBe(200)
     const { channel, secret } = created.data
     expect(secret).toMatch(/^whsec_/)
@@ -263,7 +251,7 @@ describe('webhook routes', () => {
       subscriptions: [],
       path: `/hooks/${channel.id}`,
     })
-    const list = await api<ChannelInfo[]>('GET', '')
+    const list = await send<ChannelInfo[]>('GET', '')
     expect(list.data.map((info) => info.id)).toContain(channel.id)
     expect(JSON.stringify(list.data)).not.toContain(secret ?? '-')
     const event = await auditEvents.latest('system.channel_created')
@@ -272,10 +260,10 @@ describe('webhook routes', () => {
   })
 
   it('takes a sender-issued secret for Sentry and refuses secrets where Seti generates them', async () => {
-    const waiting = await api<ChannelSecret>('POST', '', { name: 'S', preset: 'sentry' })
+    const waiting = await send<ChannelSecret>('POST', '', { name: 'S', preset: 'sentry' })
     expect(waiting.data).toMatchObject({ secret: null, channel: { secret_pending: 'paste' } })
-    expect((await api('POST', '', { name: 'G', preset: 'generic', secret: SENTRY_SECRET })).status).toBe(400)
-    const sentry = await api<ChannelSecret>('POST', '', {
+    expect((await send('POST', '', { name: 'G', preset: 'generic', secret: SENTRY_SECRET })).status).toBe(400)
+    const sentry = await send<ChannelSecret>('POST', '', {
       name: 'Sentry',
       preset: 'sentry',
       secret: SENTRY_SECRET,
@@ -283,22 +271,22 @@ describe('webhook routes', () => {
     })
     expect(sentry.data.secret).toBeNull()
     const body = JSON.stringify({ action: 'triggered', data: { event: { title: 'Boom', level: 'error' } } })
-    const res = await app.request(sentry.data.channel.path, {
-      method: 'POST',
-      headers: {
-        host: '127.0.0.1:3006',
-        'content-type': 'application/json',
-        'sentry-hook-resource': 'event_alert',
-        'sentry-hook-signature': hmacHex(SENTRY_SECRET, body),
-      },
-      body,
+    const res = await hooks.sendText('POST', sentry.data.channel.path, body, {
+      host: '127.0.0.1:3006',
+      'content-type': 'application/json',
+      'sentry-hook-resource': 'event_alert',
+      'sentry-hook-signature': hmacHex(SENTRY_SECRET, body),
     })
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ data: { status: 'accepted', reason: 'sent to the EA inbox' }, meta: {} })
   })
 
   it('routes a delivery into the EA inbox like any channel event', async () => {
-    const created = await api<ChannelSecret>('POST', '', { name: 'Status page', preset: 'generic', subscribe_ea: true })
+    const created = await send<ChannelSecret>('POST', '', {
+      name: 'Status page',
+      preset: 'generic',
+      subscribe_ea: true,
+    })
     const { channel, secret } = created.data
     const res = await hook(channel.path, secret ?? '', {
       title: 'checkout is down',
@@ -316,7 +304,7 @@ describe('webhook routes', () => {
       source: 'Status page',
       urgent: true,
     })
-    const info = await api<ChannelInfo[]>('GET', '')
+    const info = await send<ChannelInfo[]>('GET', '')
     const shown = info.data.find((entry) => entry.id === channel.id)
     expect(shown?.recent.map((event) => event.title)).toEqual(['checkout is down'])
     expect(shown?.deliveries.map((delivery) => delivery.status)).toEqual(['accepted'])
@@ -324,12 +312,12 @@ describe('webhook routes', () => {
 
   it('queues webhook events as urgent by the inbox rule: critical, or a subject going down', async () => {
     const { channel, secret } = (
-      await api<ChannelSecret>('POST', '', { name: 'Grafana', preset: 'generic', subscribe_ea: true })
+      await send<ChannelSecret>('POST', '', { name: 'Grafana', preset: 'generic', subscribe_ea: true })
     ).data
-    const send = async (payload: Record<string, string>) => hook(channel.path, secret ?? '', payload)
-    await send({ title: 'db slow', severity: 'warning' })
-    await send({ title: 'db down', severity: 'warning', service: 'db', status: 'down' })
-    await send({ title: 'disk full', severity: 'critical' })
+    const deliver = async (payload: Record<string, string>) => hook(channel.path, secret ?? '', payload)
+    await deliver({ title: 'db slow', severity: 'warning' })
+    await deliver({ title: 'db down', severity: 'warning', service: 'db', status: 'down' })
+    await deliver({ title: 'disk full', severity: 'critical' })
     const items = await eaInbox.due(new Date(Date.now() + 1000).toISOString(), 10)
     expect(Object.fromEntries(items.map((item) => [item.title, item.urgent]))).toEqual({
       'db slow': false,
@@ -339,9 +327,9 @@ describe('webhook routes', () => {
   })
 
   it('rotates the secret with an audit entry; the old one stops working', async () => {
-    const created = await api<ChannelSecret>('POST', '', { name: 'Rotating', preset: 'generic' })
+    const created = await send<ChannelSecret>('POST', '', { name: 'Rotating', preset: 'generic' })
     const { channel, secret: old } = created.data
-    const rotated = await api<ChannelSecret>('POST', `/${channel.id}/rotate`, {})
+    const rotated = await send<ChannelSecret>('POST', `/${channel.id}/rotate`, {})
     const fresh = rotated.data.secret ?? ''
     expect(fresh).toMatch(/^whsec_/)
     expect(fresh).not.toBe(old)
@@ -354,30 +342,30 @@ describe('webhook routes', () => {
   })
 
   it('changes settings and the generic field mapping with an audit entry', async () => {
-    const created = await api<ChannelSecret>('POST', '', { name: 'Mapped', preset: 'generic', subscribe_ea: true })
+    const created = await send<ChannelSecret>('POST', '', { name: 'Mapped', preset: 'generic', subscribe_ea: true })
     const { channel, secret } = created.data
     const mapping = { title: '/alert/name' }
     const [ea] = channel.subscriptions
-    expect((await api('DELETE', `/${channel.id}/subscriptions/${String(ea?.id)}`)).status).toBe(200)
-    const put = await api<ChannelInfo>('PUT', `/${channel.id}`, { mapping })
+    expect((await send('DELETE', `/${channel.id}/subscriptions/${String(ea?.id)}`)).status).toBe(200)
+    const put = await send<ChannelInfo>('PUT', `/${channel.id}`, { mapping })
     expect(put.data).toMatchObject({ subscriptions: [], mapping })
     expect(await auditEvents.latest('system.channel_changed')).toMatchObject({
       detail: { channel: 'Mapped', changed: ['mapping'] },
     })
-    expect((await api('PUT', `/${channel.id}`, { mapping: { title: 'alert.name' } })).status).toBe(400)
-    expect((await api('PUT', `/${channel.id}`, {})).status).toBe(400)
+    expect((await send('PUT', `/${channel.id}`, { mapping: { title: 'alert.name' } })).status).toBe(400)
+    expect((await send('PUT', `/${channel.id}`, {})).status).toBe(400)
     await hook(channel.path, secret ?? '', { title: 'plain', alert: { name: 'mapped title' } })
-    const info = (await api<ChannelInfo[]>('GET', '')).data.find((entry) => entry.id === channel.id)
+    const info = (await send<ChannelInfo[]>('GET', '')).data.find((entry) => entry.id === channel.id)
     expect(info?.recent[0]?.title).toBe('mapped title')
     expect(await eaInbox.due(new Date(Date.now() + 1000).toISOString(), 10)).toEqual([])
 
-    const github = await api<ChannelSecret>('POST', '', { name: 'Repo', preset: 'github' })
-    expect((await api('PUT', `/${github.data.channel.id}`, { mapping })).status).toBe(400)
+    const github = await send<ChannelSecret>('POST', '', { name: 'Repo', preset: 'github' })
+    expect((await send('PUT', `/${github.data.channel.id}`, { mapping })).status).toBe(400)
   })
 
   it('sends a signed test event through the same checks', async () => {
-    const created = await api<ChannelSecret>('POST', '', { name: 'Testable', preset: 'github', subscribe_ea: true })
-    const tested = await api<ChannelInfo>('POST', `/${created.data.channel.id}/test`, {})
+    const created = await send<ChannelSecret>('POST', '', { name: 'Testable', preset: 'github', subscribe_ea: true })
+    const tested = await send<ChannelInfo>('POST', `/${created.data.channel.id}/test`, {})
     expect(tested.data.deliveries[0]).toMatchObject({ status: 'accepted' })
     expect(tested.data.recent[0]?.title).toBe('Issue #1 opened: Test event from Seti')
     const [item] = await eaInbox.due(new Date(Date.now() + 1000).toISOString(), 10)
@@ -385,23 +373,23 @@ describe('webhook routes', () => {
   })
 
   it('deletes a webhook with an audit entry; its URL and events go with it', async () => {
-    const created = await api<ChannelSecret>('POST', '', { name: 'Doomed', preset: 'generic' })
+    const created = await send<ChannelSecret>('POST', '', { name: 'Doomed', preset: 'generic' })
     const { channel, secret } = created.data
     await hook(channel.path, secret ?? '', { title: 'last words' })
-    expect((await api('DELETE', `/${channel.id}`)).status).toBe(200)
+    expect((await send('DELETE', `/${channel.id}`)).status).toBe(200)
     expect(await auditEvents.latest('system.channel_deleted')).toMatchObject({
       subject_id: channel.id,
       detail: { channel: 'Doomed', preset: 'generic' },
     })
     expect((await hook(channel.path, secret ?? '', { title: 'again' })).status).toBe(404)
     expect(await channelStore.recent(channel.id, 5)).toEqual([])
-    expect((await api('DELETE', `/${channel.id}`)).status).toBe(404)
-    expect((await api('PUT', '/not-an-id', { name: 'x' })).status).toBe(400)
+    expect((await send('DELETE', `/${channel.id}`)).status).toBe(404)
+    expect((await send('PUT', '/not-an-id', { name: 'x' })).status).toBe(400)
   })
 
   it('answers only POST under /hooks, with JSON and the security headers', async () => {
-    const created = await api<ChannelSecret>('POST', '', { name: 'Methods', preset: 'generic' })
-    const res = await app.request(created.data.channel.path, { headers: { host: '127.0.0.1:3006' } })
+    const created = await send<ChannelSecret>('POST', '', { name: 'Methods', preset: 'generic' })
+    const res = await hooks.sendRaw('GET', created.data.channel.path, undefined, { host: '127.0.0.1:3006' })
     expect(res.status).toBe(404)
     expect(res.headers.get('content-type')).toMatch(/^application\/json/)
     expect(res.headers.get('x-frame-options')).toBe('DENY')

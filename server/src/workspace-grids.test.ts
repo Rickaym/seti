@@ -4,9 +4,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { serverApi } from './mods/api.js'
 import { modHost } from './mods/bundled.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 
 const app = createApp()
+const { send } = userApi(app)
 
 beforeAll(async () => {
   await modHost.start()
@@ -15,23 +17,6 @@ beforeAll(async () => {
 afterAll(() => {
   modHost.stopAll()
 })
-
-interface Reply<T> {
-  status: number
-  data: T
-}
-
-async function send<T>(method: string, url: string, body?: unknown, auth = USER_AUTH): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  if (res.status === 204) {
-    return { status: 204, data: undefined as T }
-  }
-  return { status: res.status, data: ((await res.json()) as { data: T }).data }
-}
 
 async function create(name: string): Promise<Workspace> {
   const reply = await send<Workspace>('POST', '/workspaces', { name })

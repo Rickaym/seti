@@ -1,26 +1,6 @@
-import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { expect, test } from './support/fixtures.js'
-
-/** An idle agent written straight into the database, so no turn ever starts. */
-async function seedTask(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 'idle', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
 
 const splitter = (page: Page, name: string) => page.getByRole('separator', { name })
 
@@ -48,7 +28,7 @@ async function drag(page: Page, handle: Locator, dx: number): Promise<void> {
 }
 
 test('the agent list resizes by drag, keeps its width across a reload and resets on double-click', async ({ page }) => {
-  await seedTask('Pane resize agent')
+  await seedIdleAgent('Pane resize agent')
   await page.goto('/#agents')
   const handle = splitter(page, 'Resize agent list')
   const list = paneOf(handle)
@@ -101,7 +81,7 @@ test('splitters take arrow keys, Home and End, and the keyed width persists', as
 
 test('the group chat, Files and Processes panels resize from their left edge', async ({ page }) => {
   test.setTimeout(60_000)
-  const id = await seedTask('Pane resize panels')
+  const id = await seedIdleAgent('Pane resize panels')
   await page.goto(`/#agents/${id}`)
   await page.getByRole('button', { name: 'Group chat', exact: true }).first().click()
   const chat = splitter(page, 'Resize group chat')

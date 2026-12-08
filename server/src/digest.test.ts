@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { messages, tasks } from './db.js'
 import { buildDigest, toolLabel } from './digest.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 
 const SESSION = '5f0c3a52-9d7e-4d3a-8f5e-2b8f3c1e7a10'
 let nextId = 1
@@ -208,8 +208,7 @@ describe('buildDigest', () => {
 
 describe('GET /api/tasks/:id/digest', () => {
   const app = createApp({ access: null, verify: null })
-  const get = async (path: string) => app.request(`/api/tasks${path}`, { headers: { host: 'localhost', ...USER_AUTH } })
-
+  const { sendRaw } = userApi(app, { prefix: '/api/tasks' })
   beforeAll(async () => {
     await tasks.insert({ id: 'digest-task', title: 'Digest', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
     for (let i = 0; i < 40; i++) {
@@ -218,7 +217,7 @@ describe('GET /api/tasks/:id/digest', () => {
   })
 
   it('returns the newest lines, 30 by default', async () => {
-    const res = await get('/digest-task/digest')
+    const res = await sendRaw('GET', '/digest-task/digest')
     expect(res.status).toBe(200)
     const { lines } = ((await res.json()) as { data: TaskDigest }).data
     expect(lines).toHaveLength(30)
@@ -227,12 +226,12 @@ describe('GET /api/tasks/:id/digest', () => {
   })
 
   it('honours the limit and rejects values outside 1 to 200', async () => {
-    const res = await get('/digest-task/digest?limit=3')
+    const res = await sendRaw('GET', '/digest-task/digest?limit=3')
     const { lines } = ((await res.json()) as { data: TaskDigest }).data
     expect(lines.map((line) => line.text)).toEqual(['step 37', 'step 38', 'step 39'])
-    expect((await get('/digest-task/digest?limit=201')).status).toBe(400)
-    expect((await get('/digest-task/digest?limit=0')).status).toBe(400)
-    expect((await get('/missing/digest')).status).toBe(404)
+    expect((await sendRaw('GET', '/digest-task/digest?limit=201')).status).toBe(400)
+    expect((await sendRaw('GET', '/digest-task/digest?limit=0')).status).toBe(400)
+    expect((await sendRaw('GET', '/missing/digest')).status).toBe(404)
   })
 })
 

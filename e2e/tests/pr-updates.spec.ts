@@ -22,15 +22,7 @@ async function seedAgent(title: string): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
   const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, input_mode, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 'idle', 'queue', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
+  await db.idleTask(id, title, paths.checkout, { at: ts, inputMode: 'queue' })
   const baseline = JSON.stringify({ state: 'open', conflicting: false, ci: null, review_ids: [], comment_ids: [] })
   for (const url of [MERGING, STAYING]) {
     await db.run(

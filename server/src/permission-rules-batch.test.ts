@@ -6,6 +6,7 @@ import { tasks } from './db.js'
 import { addPermissionRules, undoPermissionRules } from './permission-rules.js'
 import { auditEvents } from './store/audit.js'
 import { permissionRules } from './store/permissions.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const TASK = 'batch-rules-task'
@@ -24,11 +25,11 @@ const GMAIL = [
 
 describe('adding a batch of rules', () => {
   const app = createApp()
-  const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+  const { sendRaw } = userApi(app)
   const path = `/tasks/${TASK}/permissions/rules/batch`
 
-  const send = async (url: string, body: unknown, auth: object = {}) =>
-    app.request(`/api${url}`, { method: 'POST', headers: { ...headers, ...auth }, body: JSON.stringify(body) })
+  const send = async (url: string, body: unknown, auth: Record<string, string> = USER_AUTH) =>
+    sendRaw('POST', url, body, auth)
 
   const own = async () => (await permissionRules.list(TASK)).map((rule) => `${rule.behavior} ${rule.rule}`)
 

@@ -8,21 +8,12 @@ import { sessionOptions } from '../session-spec.js'
 import { dreamSettings } from '../store/dream-nights.js'
 import { dreamRuns } from '../store/dreams.js'
 import { workspaceRows } from '../store/workspaces.js'
-import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
+import { EA_AUTH } from '../test-auth.js'
 import { dreamsOn, setTaskDreaming, updateDreamSettings } from './settings.js'
 
 const app = createApp()
-
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(method: string, url: string, body?: unknown, auth: Record<string, string> = USER_AUTH) {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const parsed = (await res.json()) as { data?: T; error?: { detail: string } }
-  return { status: res.status, data: parsed.data, error: parsed.error?.detail ?? '' }
-}
+const { send } = userApi(app)
 
 async function agent(seti_control: 'self' | 'full' = 'full') {
   const id = randomUUID()
@@ -58,7 +49,7 @@ describe('Dreaming settings', () => {
     const on = await send<DreamSettings>('PUT', '/dreams/settings', { enabled: true, zone: 'Europe/Istanbul' }, EA_AUTH)
     expect(on.data).toMatchObject({ enabled: true, zone: 'Europe/Istanbul' })
     const audit = await send<AuditPage>('GET', '/audit?area=dream&limit=10')
-    const changed = audit.data?.events.find((event) => event.kind === 'dream.settings_changed')
+    const changed = audit.data.events.find((event) => event.kind === 'dream.settings_changed')
     expect(changed).toMatchObject({ summary: 'Turned Dreaming on' })
     expect(changed?.detail).toMatchObject({ enabled: true, enabled_was: false, via: 'ea' })
   })
@@ -80,7 +71,7 @@ describe('Dreaming settings', () => {
     expect(await refusal(async () => asAgent(lead, async () => setTaskDreaming(lead, false)))).toMatch(/yourself/)
     await asAgent(lead, async () => setTaskDreaming(other, false))
     expect(await dreamsOn(other)).toBe(false)
-    expect((await send<{ tasks: string[] }>('GET', '/dreams/off')).data?.tasks).toContain(other.id)
+    expect((await send<{ tasks: string[] }>('GET', '/dreams/off')).data.tasks).toContain(other.id)
     expect((await send('PUT', `/tasks/${other.id}/dreaming`, { on: true })).status).toBe(200)
     expect(await dreamsOn(other)).toBe(true)
     const [workspace] = await workspaceRows.list()

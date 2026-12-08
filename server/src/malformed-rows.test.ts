@@ -24,6 +24,7 @@ import { prDiscoveryStore } from './store/pr-discovery.js'
 import { sessionRestarts, stoppedNotes } from './store/processes.js'
 import { shellRuns } from './store/shell.js'
 import { agentCall, assistant, completedResult } from './subtask-fixtures.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -44,8 +45,9 @@ const MARKER = 'MALFORMED-CONTENT-MARKER'
 const HUGE = 3_000_000
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const get = async (path: string, headers: Record<string, string> = {}) =>
-  app.request(`/api${path}`, { headers: { host: 'localhost', ...USER_AUTH, ...headers } })
+  sendRaw('GET', path, undefined, { host: 'localhost', ...USER_AUTH, ...headers })
 
 async function data<T>(path: string): Promise<T> {
   const res = await get(path)

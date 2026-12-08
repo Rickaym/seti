@@ -17,21 +17,10 @@ import { resetAttention } from './ea-attention.js'
 import { notifyAgent, pushEaItem, pushToEveryDevice } from './notifications.js'
 import { recordFocus, resetPresence } from './presence.js'
 import { auditEvents } from './store/audit.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 
 const app = createApp()
-
-async function send(method: string, url: string, body?: unknown): Promise<{ status: number; data: unknown }> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  if (res.status === 204) {
-    return { status: 204, data: undefined }
-  }
-  return { status: res.status, data: ((await res.json()) as { data: unknown }).data }
-}
+const { send } = userApi(app)
 
 let made = 0
 
