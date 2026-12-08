@@ -14,6 +14,7 @@ import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
 import { connectionRows } from './store/connections.js'
 import { profiles } from './store/credentials.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 vi.mock('./aws-access.js', async (importOriginal) => ({
@@ -23,6 +24,7 @@ vi.mock('./aws-access.js', async (importOriginal) => ({
 vi.mock('./live-connections.js', () => ({ connectionsNow: async () => Promise.resolve(true) }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const askSecretTool = ASK_TOOLS.find((each) => each.name === 'ask_secret')
 const fixtureValue = () => ['fixture', 'value', randomUUID()].join('-')
 const HOSTS = ['api.again.example.com']
@@ -63,12 +65,8 @@ const call = async (task: Task, input: object) => {
 }
 const text = (result: Awaited<ReturnType<typeof call>>) => result.content.map((block) => block.text).join('')
 
-async function request(path: string, init: { body?: unknown; auth?: object } = {}) {
-  const res = await app.request(`/api${path}`, {
-    method: init.body === undefined ? 'GET' : 'POST',
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json', ...init.auth },
-    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-  })
+async function request(path: string, init: { body?: unknown; auth?: Record<string, string> } = {}) {
+  const res = await sendRaw(init.body === undefined ? 'GET' : 'POST', path, init.body, { ...USER_AUTH, ...init.auth })
   return { status: res.status, data: ((await res.json()) as { data: unknown }).data }
 }
 

@@ -10,7 +10,7 @@ import type * as McpSelection from './mcp-selection.js'
 import { onTurnEnd, registerContextProvider, runTurn, sessionState, stopTurn } from './runner.js'
 import { contextPacks, taskContextPacks } from './store/context.js'
 import { rewinds } from './store/rewinds.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 /** Turns answer at once; `hold` turns run until interrupted, `fan out` leaves a subagent running. */
@@ -82,6 +82,7 @@ vi.mock('./mcp-selection.js', async (importOriginal) => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app, { prefix: '/api/tasks' })
 const turnEnds: [string, TaskStatus][] = []
 let taskCount = 0
 
@@ -138,12 +139,6 @@ async function turn(taskId: string, prompt: string): Promise<FakeSession> {
   await settled(taskId)
   return lastSession()
 }
-
-const request = async (method: string, url: string) =>
-  app.request(`/api/tasks${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-  })
 
 describe('one streaming session per task', () => {
   it('keeps thinking token estimates out of the transcript', async () => {
@@ -338,7 +333,7 @@ describe('one streaming session per task', () => {
   it('ends the session with its background work when the task is deleted', async () => {
     const id = await newTask()
     const session = await turn(id, 'fan out')
-    expect((await request('DELETE', `/${id}`)).status).toBe(204)
+    expect((await sendRaw('DELETE', `/${id}`)).status).toBe(204)
     expect(session.closed).toBe(true)
     expect(sessionState(id)).toEqual({ open: false, background: 0 })
   })
@@ -365,7 +360,7 @@ describe('one streaming session per task', () => {
     await vi.advanceTimersByTimeAsync(1000)
     await settled(id)
     expect(endsOf(id)).toEqual(['idle'])
-    expect((await request('POST', `/${id}/session/end`)).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/session/end`)).status).toBe(200)
   })
 
   it('stops all background work on request and marks a running turn stopped', async () => {
@@ -375,12 +370,12 @@ describe('one streaming session per task', () => {
     await vi.waitFor(() => {
       expect(session.current).toBe('hold everything')
     })
-    expect((await request('POST', `/${id}/session/end`)).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/session/end`)).status).toBe(200)
     expect(session.closed).toBe(true)
     expect(sdk.fake.aborted).toContain('hold everything')
     expect((await tasks.get(id))?.status).toBe('stopped')
     expect(endsOf(id)).toEqual(['idle', 'stopped'])
     expect(sessionState(id)).toEqual({ open: false, background: 0 })
-    expect((await request('POST', `/${id}/session/end`)).status).toBe(409)
+    expect((await sendRaw('POST', `/${id}/session/end`)).status).toBe(409)
   })
 })

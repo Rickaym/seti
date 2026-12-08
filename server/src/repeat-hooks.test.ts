@@ -7,7 +7,7 @@ import { updateAutoArchive } from './archive.js'
 import { tasks } from './db.js'
 import { endSession, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 /** A tool call the fake plays: its command, what it prints, and the subagent that makes it. */
@@ -65,7 +65,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendOk } = userApi(app)
 const created: string[] = []
 const REASON = 'Runs the same Bash command again after 2 identical results'
 
@@ -80,19 +80,6 @@ async function newTask(): Promise<Task> {
   return task
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const json = (await res.json()) as { data: T; error?: { detail: string } }
-  if (res.status !== 200) {
-    throw new Error(`${String(res.status)} ${json.error?.detail ?? ''}`)
-  }
-  return json.data
-}
-
 const same = (count: number, agent?: string): Play[] =>
   Array.from({ length: count }, () => ({
     command: 'pnpm build',
@@ -105,10 +92,10 @@ async function play(task: Task, calls: Play[], answers: object[] = [], force = f
   await runTurn(task.id, JSON.stringify({ calls, force }))
   for (const answer of answers) {
     const request = await waitingRequest(task.id)
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, answer)
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, answer)
   }
   await waitIdle(task.id)
-  const page = await call<{
+  const page = await sendOk<{
     messages: { kind: string; payload: { type?: string; message?: { content: { text?: string }[] } } }[]
   }>('GET', `/tasks/${task.id}/messages`)
   const replies = page.messages.filter((row) => row.kind === 'sdk' && row.payload.type === 'assistant')
@@ -118,7 +105,7 @@ async function play(task: Task, calls: Play[], answers: object[] = [], force = f
 async function waitingRequest(taskId: string): Promise<PermissionRequest> {
   return vi.waitFor(
     async () => {
-      const requests = await call<PermissionRequest[]>('GET', `/tasks/${taskId}/permission-requests`)
+      const requests = await sendOk<PermissionRequest[]>('GET', `/tasks/${taskId}/permission-requests`)
       const request = requests.find((r) => r.state === 'pending')
       if (request === undefined) {
         throw new Error('No request waits yet')
@@ -151,14 +138,14 @@ describe('the repeat guard', () => {
     expect(request).toMatchObject({ kind: 'repeat', tool_name: 'Bash', summary: 'pnpm build', reason: REASON })
     expect(request.suggestions).toEqual([])
     await vi.waitFor(async () => {
-      expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBe(REASON)
+      expect((await sendOk<Task>('GET', `/tasks/${task.id}`)).blocked).toBe(REASON)
     })
     await auditEvents.settled()
     expect(await auditEvents.latest('task.repeat_stopped')).toMatchObject({ subject_id: task.id, actor: 'system' })
 
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow' })
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow' })
     await waitIdle(task.id)
-    expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
+    expect((await sendOk<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
     await auditEvents.settled()
     expect((await auditEvents.latest('task.permission_allowed'))?.detail).toMatchObject({ repeat: true })
   })
@@ -199,14 +186,14 @@ describe('the repeat guard', () => {
     await expect(asAgent(task, async () => updateAutoArchive({ repeat_guard: false }))).rejects.toThrow(
       'Agents cannot turn the repeat guard on or off',
     )
-    const off = await call<AutoArchiveStatus>('PUT', '/archive/settings', { repeat_guard: false })
+    const off = await sendOk<AutoArchiveStatus>('PUT', '/archive/settings', { repeat_guard: false })
     expect(off.settings.repeat_guard).toBe(false)
     try {
       await auditEvents.settled()
       expect((await auditEvents.latest('system.repeat_guard_changed'))?.summary).toBe('Turned the repeat guard off')
       expect(await play(task, same(4))).toEqual(['ran', 'ran', 'ran', 'ran'])
     } finally {
-      await call('PUT', '/archive/settings', { repeat_guard: true })
+      await sendOk('PUT', '/archive/settings', { repeat_guard: true })
     }
   })
 })

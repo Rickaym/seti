@@ -20,7 +20,7 @@ import { secret } from './secrets.js'
 import { auditEvents } from './store/audit.js'
 import { eaInbox, eaWatches } from './store/inbox.js'
 import { secretRows } from './store/secrets.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 const FAIL = 'please fail'
@@ -63,6 +63,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 
 interface Reply<T> {
   status: number
@@ -70,11 +71,7 @@ interface Reply<T> {
 }
 
 async function send<T>(method: string, url: string, body?: unknown): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+  const res = await sendRaw(method, url, body)
   if (res.status === 204) {
     return { status: 204, data: undefined as T }
   }

@@ -7,6 +7,7 @@ import { createApp } from './app.js'
 import { SCRATCH_ROOT } from './config.js'
 import { setPlannerModel, type PlannerRequest } from './planner.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -31,6 +32,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 
 interface Reply<T> {
   status: number
@@ -44,11 +46,7 @@ async function send<T>(
   body?: unknown,
   auth = USER_AUTH,
 ): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+  const res = await sendRaw(method, url, body, auth)
   const json = (await res.json()) as { data: T; error?: { detail?: string } }
   const created = json.data as { id?: unknown; status?: unknown } | undefined
   if (method === 'POST' && res.status === 200 && typeof created?.id === 'string') {

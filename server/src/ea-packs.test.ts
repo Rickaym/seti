@@ -10,6 +10,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { sql, tasks } from './db.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -23,26 +24,12 @@ const scratch = await vi.hoisted(async () => {
 })
 
 const app = createApp()
+const { send, sendRaw } = userApi(app)
 const GUIDE_ID = '5e710000-0000-4000-8000-000000000001'
 
 afterAll(() => {
   fs.rmSync(scratch, { recursive: true, force: true })
 })
-
-interface Reply<T> {
-  status: number
-  data: T
-}
-
-async function send<T = unknown>(method: string, url: string, body?: unknown, auth = USER_AUTH): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  return { status: res.status, data: (text === '' ? null : (JSON.parse(text) as { data: T }).data) as T }
-}
 
 let count = 0
 
@@ -134,11 +121,7 @@ describe('EA context packs', () => {
   })
 
   it('refuses the Seti guide, which is written for agents', async () => {
-    const res = await app.request('/api/ea/context-packs', {
-      method: 'PUT',
-      headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-      body: JSON.stringify({ pack_ids: [GUIDE_ID] }),
-    })
+    const res = await sendRaw('PUT', '/ea/context-packs', { pack_ids: [GUIDE_ID] })
     expect(res.status).toBe(400)
     expect(await res.text()).toContain('Seti guide is written for agents; the EA has a prompt of its own')
     expect(await linked()).toEqual([])

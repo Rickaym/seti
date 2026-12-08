@@ -10,7 +10,7 @@ import { addPermissionRule } from './permission-rules.js'
 import type { DetailAnswer } from './pr-details.js'
 import { READING } from './request-plain.js'
 import { endSession, runTurn } from './runner.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 
 /**
  * Asks to run the command its prompt names, as Claude Code does for a call no rule allows:
@@ -111,7 +111,7 @@ vi.mock('./github-pr-states.js', () => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendRaw } = userApi(app)
 const created: string[] = []
 
 async function newTask(cwd = '/tmp', prUrls: string[] = []): Promise<Task> {
@@ -126,7 +126,7 @@ async function newTask(cwd = '/tmp', prUrls: string[] = []): Promise<Task> {
 }
 
 async function requests(taskId: string): Promise<PermissionRequest[]> {
-  const res = await app.request(`/api/tasks/${taskId}/permission-requests`, { headers })
+  const res = await sendRaw('GET', `/tasks/${taskId}/permission-requests`)
   return ((await res.json()) as { data: PermissionRequest[] }).data.filter((r) => r.state === 'pending')
 }
 

@@ -13,6 +13,7 @@ import { prepareAsk } from './side-chat/ask.js'
 import { messageSearch } from './store/search.js'
 import { taskDigest, transcriptPage } from './task-actions.js'
 import { ensureMember, postTeamMessage } from './team.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 import { openWorkspace } from './workspace/engine.js'
@@ -41,6 +42,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 
 const app = createApp()
 const HEADERS = { host: 'localhost', 'content-type': 'application/json' }
+const { sendRaw } = userApi(app, { headers: HEADERS, auth: EA_AUTH })
 const SECRET = 'the staging key is in vault slot nine'
 const ids = { sender: 'privacy-sender', recipient: 'privacy-recipient', third: 'privacy-third' }
 
@@ -92,9 +94,6 @@ afterAll(async () => {
 const asThird = async <T>(work: () => Promise<T>) => asAgent(third, work)
 const asSender = async <T>(work: () => Promise<T>) => asAgent(sender, work)
 const shows = (rows: readonly MessageRow[]) => JSON.stringify(rows).includes(SECRET)
-const get = async (path: string, auth: Record<string, string> = EA_AUTH) =>
-  app.request(`/api${path}`, { headers: { ...HEADERS, ...auth } })
-
 describe('a direct message in a transcript', () => {
   it('shows to the user and its parties, and to anyone else as a placeholder', async () => {
     const page = async () => (await transcriptPage(recipient.id, 100)).messages
@@ -115,23 +114,23 @@ describe('a direct message in a transcript', () => {
       `/tasks/${recipient.id}/messages?after=0`,
       `/tasks/${sender.id}/messages`,
     ]) {
-      const text = await (await get(path)).text()
+      const text = await (await sendRaw('GET', path)).text()
       expect(text, path).not.toContain(SECRET)
-      expect(await (await get(path, USER_AUTH)).text(), path).toContain(SECRET)
+      expect(await (await sendRaw('GET', path, undefined, USER_AUTH)).text(), path).toContain(SECRET)
     }
     const digest = `/tasks/${recipient.id}/digest`
-    expect(await (await get(digest)).text()).toContain(DIRECT_HIDDEN)
-    expect(await (await get(digest, USER_AUTH)).text()).toContain('sent you a direct message')
+    expect(await (await sendRaw('GET', digest)).text()).toContain(DIRECT_HIDDEN)
+    expect(await (await sendRaw('GET', digest, undefined, USER_AUTH)).text()).toContain('sent you a direct message')
     const input = (await messages.page(recipient.id, 100)).messages.find((row) => row.kind === 'input')
-    const one = await (await get(`/tasks/${recipient.id}/messages/${String(input?.id)}`)).text()
+    const one = await (await sendRaw('GET', `/tasks/${recipient.id}/messages/${String(input?.id)}`)).text()
     expect(one).toContain(DIRECT_HIDDEN)
-    expect((await get(`/tasks/${recipient.id}/stream`)).status).toBe(403)
+    expect((await sendRaw('GET', `/tasks/${recipient.id}/stream`)).status).toBe(403)
   })
 
   it('shows the EA the direct messages it is party to', async () => {
     await postTeamMessage({ kind: 'ea' }, 'Only for you and me', { to })
     await waitIdle(recipient.id)
-    const text = await (await get(`/tasks/${recipient.id}/messages`)).text()
+    const text = await (await sendRaw('GET', `/tasks/${recipient.id}/messages`)).text()
     expect(text).toContain('Only for you and me')
     expect(text).not.toContain(SECRET)
   })
@@ -156,7 +155,7 @@ describe('a direct message in a transcript', () => {
     expect((await asThird(async () => messageSearch.search(sender.id, search))).hits).toEqual([])
     expect((await asSender(async () => messageSearch.search(recipient.id, search))).hits).toHaveLength(1)
     expect((await messageSearch.search(sender.id, search)).hits.length).toBeGreaterThan(0)
-    const res = await get(`/tasks/${recipient.id}/search?q=vault%20slot%20nine`)
+    const res = await sendRaw('GET', `/tasks/${recipient.id}/search?q=vault%20slot%20nine`)
     expect(((await res.json()) as { data: { hits: unknown[] } }).data.hits).toEqual([])
   })
 
@@ -172,10 +171,13 @@ describe('a direct message in a transcript', () => {
       asThird(async () => prepareAsk(recipient.id, { question: 'What is the key?' }, false)),
     ).rejects.toThrow('direct messages you are not part of')
     await openWorkspace(recipient.id)
-    const file = await get(`/tasks/${recipient.id}/files/text?root=workspace&path=chat.md`)
+    const file = await sendRaw('GET', `/tasks/${recipient.id}/files/text?root=workspace&path=chat.md`)
     expect(file.status).toBe(403)
     expect(await file.text()).toContain('holds its direct messages')
-    expect((await get(`/tasks/${recipient.id}/files/text?root=workspace&path=chat.md`, USER_AUTH)).status).toBe(200)
+    expect(
+      (await sendRaw('GET', `/tasks/${recipient.id}/files/text?root=workspace&path=chat.md`, undefined, USER_AUTH))
+        .status,
+    ).toBe(200)
   })
 
   it('hides chat reads and chat.md appends that carry one in a third party copy', async () => {

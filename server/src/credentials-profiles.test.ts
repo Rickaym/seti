@@ -4,19 +4,20 @@ import { createApp } from './app.js'
 import { sql, tasks } from './db.js'
 import { githubTokens } from './secrets.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 import { migrateWith } from './test-migration.js'
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const LOCAL = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', ...USER_AUTH }
 const ROLE = 'arn:aws:iam::123456789012:role/seti-agent-readonly'
 const GITHUB = `github_pat_${'Pr0f'.repeat(15)}`
 
 async function send(method: string, url: string, body?: unknown) {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { ...LOCAL, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  const res = await sendRaw(method, url, body, {
+    ...LOCAL,
+    ...(body === undefined ? {} : { 'content-type': 'application/json' }),
   })
   return { status: res.status, text: await res.text() }
 }
