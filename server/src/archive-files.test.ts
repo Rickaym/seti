@@ -17,11 +17,13 @@ import { taskArchives } from './store/archive.js'
 import { auditEvents } from './store/audit.js'
 import { deleteTask } from './task-actions.js'
 import { createScratchDir } from './task-location.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 import { secretsDir, workspaceDir } from './workspace/dir.js'
 
 const app = createApp()
 const HEADERS = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendRaw } = userApi(app, { headers: {}, auth: HEADERS })
 const DAY = 24 * 60 * 60 * 1000
 const OUTSIDE = fs.mkdtempSync(path.join(path.dirname(SCRATCH_ROOT), 'outside-'))
 
@@ -33,13 +35,6 @@ async function data<T>(response: Response): Promise<T> {
   expect(response.status, await response.clone().text()).toBe(200)
   return ((await response.json()) as { data: T }).data
 }
-
-const request = async (method: string, route: string, body?: unknown) =>
-  app.request(`/api${route}`, {
-    method,
-    headers: HEADERS,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
 
 function git(cwd: string, ...args: string[]): string {
   // eslint-disable-next-line sonarjs/no-os-command-from-path -- tests use the git on PATH like the server
@@ -175,7 +170,7 @@ describe('archive bundle', () => {
     expect(fs.existsSync(workspaceDir(task.id))).toBe(false)
     expect(fs.readdirSync(bundleDir(task.id)).filter((name) => name.endsWith('.tar.zst'))).toHaveLength(1)
     const listed = await data<{ id: string; archive: { files: { bytes: number } } }[]>(
-      await request('GET', '/tasks/archived'),
+      await sendRaw('GET', '/tasks/archived'),
     )
     expect(listed.find((entry) => entry.id === task.id)?.archive.files.bytes).toBe(files?.bytes)
 
@@ -357,15 +352,15 @@ describe('delete rule', () => {
   })
 
   it('is off by default, and a save that leaves it out keeps it', async () => {
-    const before = await data<AutoArchiveStatus>(await request('GET', '/archive/settings'))
+    const before = await data<AutoArchiveStatus>(await sendRaw('GET', '/archive/settings'))
     expect(before.settings.delete_after_days).toBeNull()
-    await data(await request('PUT', '/archive/settings', { enabled: true, days: 3, delete_after_days: 90 }))
-    const kept = await data<AutoArchiveStatus>(await request('PUT', '/archive/settings', { enabled: true, days: 4 }))
+    await data(await sendRaw('PUT', '/archive/settings', { enabled: true, days: 3, delete_after_days: 90 }))
+    const kept = await data<AutoArchiveStatus>(await sendRaw('PUT', '/archive/settings', { enabled: true, days: 4 }))
     expect(kept.settings).toMatchObject({ days: 4, delete_after_days: 90 })
     expect((await auditEvents.latest('system.auto_archive_changed'))?.summary).toBe(
       'Set auto archive on, for COMPLETE agents idle 4 days or more; delete archived agents after 90 days',
     )
-    const off = await request('PUT', '/archive/settings', { enabled: true, days: 3, delete_after_days: null })
+    const off = await sendRaw('PUT', '/archive/settings', { enabled: true, days: 3, delete_after_days: null })
     expect((await data<AutoArchiveStatus>(off)).settings.delete_after_days).toBeNull()
     const [applied] = await sql`SELECT name FROM schema_migration WHERE version = 59`
     expect(applied).toEqual({ name: 'archive_files' })

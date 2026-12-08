@@ -8,9 +8,11 @@ import { FLOW_AGENT_HOUR, FLOW_ALL_HOUR, flowAllow, resetFlowCaps } from './away
 import { setAway } from './away.js'
 import { tasks } from './db.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 
 async function newTask(): Promise<Task> {
   const id = `flow-${randomUUID().slice(0, 8)}`
@@ -22,19 +24,16 @@ async function newTask(): Promise<Task> {
   return task
 }
 
-async function put(body: object, auth: object = USER_AUTH): Promise<{ status: number; data: AwayState }> {
-  const res = await app.request('/api/notifications/away', {
-    method: 'PUT',
-    headers: { host: 'localhost', 'content-type': 'application/json', ...auth },
-    body: JSON.stringify(body),
-  })
+async function put(
+  body: object,
+  auth: Record<string, string> = USER_AUTH,
+): Promise<{ status: number; data: AwayState }> {
+  const res = await sendRaw('PUT', '/notifications/away', body, auth)
   return { status: res.status, data: ((await res.json()) as { data: AwayState }).data }
 }
 
 const acksOf = async (taskId: string) => {
-  const res = await app.request(`/api/requests/acks?task_id=${taskId}`, {
-    headers: { host: 'localhost', ...USER_AUTH },
-  })
+  const res = await sendRaw('GET', `/requests/acks?task_id=${taskId}`)
   return ((await res.json()) as { data: RequestAcks }).data.acks
 }
 

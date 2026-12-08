@@ -7,6 +7,7 @@ import {
 } from '@seti/shared'
 import { Check, CheckCheck, ChevronDown, ListChecks, SendHorizontal, SquareArrowOutUpRight, X } from 'lucide-react'
 import { useState, type Ref } from 'react'
+import { Hint } from '@/components/Hint'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -72,23 +73,24 @@ function PermissionButtons({ request, agent, always, unread, draft, sendRef, gat
         {words.deny}
       </Button>
       <span className="flex">
-        <Button
-          size="sm"
-          className={`${NOTICE_BUTTON} ${ARMING}`}
-          disabled={busy}
-          ref={sendRef}
-          {...gated({ ...gate, armed: gate.armed && hold === null })}
-          aria-label={`${words.allow}: ${agent}`}
-          title={hold ?? 'Allow this call once'}
-          onClick={() => {
-            if (hold === null) {
-              answer('allow')
-            }
-          }}
-        >
-          <Check />
-          {words.allow}
-        </Button>
+        <Hint text={hold ?? 'Allow this call once'}>
+          <Button
+            size="sm"
+            className={`${NOTICE_BUTTON} ${ARMING}`}
+            disabled={busy}
+            ref={sendRef}
+            {...gated({ ...gate, armed: gate.armed && hold === null })}
+            aria-label={`${words.allow}: ${agent}`}
+            onClick={() => {
+              if (hold === null) {
+                answer('allow')
+              }
+            }}
+          >
+            <Check />
+            {words.allow}
+          </Button>
+        </Hint>
         {always && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -139,21 +141,21 @@ const pick = (question: Question, label: string) => ({
 function OptionButtons({ question, agent, options, gate, onSettled }: QuestionProps) {
   const { busy, run } = useAnswer(onSettled, gate)
   return options.map((label, index) => (
-    <Button
-      key={label}
-      size="sm"
-      variant={index === 0 ? 'default' : 'outline'}
-      className={`max-w-40 ${NOTICE_BUTTON} ${ARMING}`}
-      disabled={busy}
-      {...gated(gate)}
-      title={question.options.find((option) => option.label === label)?.description ?? undefined}
-      aria-label={`${shownLabel(label)}: ${agent}`}
-      onClick={() => {
-        run(async () => answerQuestions([pick(question, label)]), `Answered ${shownLabel(label)}`)
-      }}
-    >
-      <span className="truncate">{shownLabel(label)}</span>
-    </Button>
+    <Hint key={label} text={question.options.find((option) => option.label === label)?.description}>
+      <Button
+        size="sm"
+        variant={index === 0 ? 'default' : 'outline'}
+        className={`max-w-40 ${NOTICE_BUTTON} ${ARMING}`}
+        disabled={busy}
+        {...gated(gate)}
+        aria-label={`${shownLabel(label)}: ${agent}`}
+        onClick={() => {
+          run(async () => answerQuestions([pick(question, label)]), `Answered ${shownLabel(label)}`)
+        }}
+      >
+        <span className="truncate">{shownLabel(label)}</span>
+      </Button>
+    </Hint>
   ))
 }
 

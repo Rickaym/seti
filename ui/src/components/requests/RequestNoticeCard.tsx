@@ -149,19 +149,20 @@ function PlainText({ id, agent, full, onOpen, plain, raw, ...message }: TextProp
         <PlainWords plain={plain} bare />
       </button>
       <Message plain={plain} {...message} />
-      <Button
-        size="xs"
-        variant="ghost"
-        className="-ml-2 w-fit text-muted-foreground"
-        aria-expanded={shown}
-        title={raw.hint}
-        onClick={() => {
-          setShown((was) => !was)
-        }}
-      >
-        {shown ? <ChevronUp /> : <ChevronDown />}
-        {raw.label}
-      </Button>
+      <Hint text={raw.hint}>
+        <Button
+          size="xs"
+          variant="ghost"
+          className="-ml-2 w-fit text-muted-foreground"
+          aria-expanded={shown}
+          onClick={() => {
+            setShown((was) => !was)
+          }}
+        >
+          {shown ? <ChevronUp /> : <ChevronDown />}
+          {raw.label}
+        </Button>
+      </Hint>
       {shown && (
         <code className="max-h-48 overflow-auto bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap">
           {raw.text ?? full}

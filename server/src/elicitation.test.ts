@@ -10,6 +10,7 @@ import { listAcks } from './request-acks.js'
 import { endSession, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { timeoutSettings } from './store/permissions.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 /**
@@ -90,7 +91,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendOk, sendRaw } = userApi(app)
 const created: string[] = []
 
 async function newTask(): Promise<Task> {
@@ -104,21 +105,9 @@ async function newTask(): Promise<Task> {
   return task
 }
 
-async function request(method: string, path: string, body?: unknown, auth: object = USER_AUTH) {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers: { ...headers, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+async function request(method: string, path: string, body?: unknown, auth: Record<string, string> = USER_AUTH) {
+  const res = await sendRaw(method, path, body, auth)
   return { status: res.status, json: (await res.json()) as { data: unknown; error?: { detail: string } } }
-}
-
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const { status, json } = await request(method, path, body)
-  if (status !== 200) {
-    throw new Error(`${String(status)} ${json.error?.detail ?? ''}`)
-  }
-  return json.data as T
 }
 
 const waitFor = async <T>(read: () => Promise<T | undefined>): Promise<T> =>
@@ -133,7 +122,7 @@ const waitFor = async <T>(read: () => Promise<T | undefined>): Promise<T> =>
 
 const openQuestions = async (taskId: string, count = 1) =>
   waitFor(async () => {
-    const open = await call<Question[]>('GET', `/questions?task_id=${taskId}`)
+    const open = await sendOk<Question[]>('GET', `/questions?task_id=${taskId}`)
     return open.length === count ? open : undefined
   })
 
@@ -144,7 +133,7 @@ interface Reply {
 
 async function reply(taskId: string): Promise<Reply> {
   return waitFor(async () => {
-    const page = await call<{
+    const page = await sendOk<{
       messages: { kind: string; payload: { type?: string; message?: { content: { text?: string }[] } } }[]
     }>('GET', `/tasks/${taskId}/messages`)
     const last = page.messages.filter((row) => row.kind === 'sdk' && row.payload.type === 'assistant').at(-1)
@@ -167,14 +156,14 @@ describe("an MCP server's question during a call", () => {
     const task = await newTask()
     await runTurn(task.id, 'confirm ask')
     const pending = await waitFor(async () => {
-      const [first] = await call<PermissionRequest[]>('GET', `/tasks/${task.id}/permission-requests`)
+      const [first] = await sendOk<PermissionRequest[]>('GET', `/tasks/${task.id}/permission-requests`)
       return first
     })
-    await call('POST', `/tasks/${task.id}/permission-requests/${pending.id}`, { decision: 'allow' })
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${pending.id}`, { decision: 'allow' })
     const { elicit, post } = await reply(task.id)
     expect(elicit).toEqual({ action: 'accept', content: {} })
     expect(post).toBeNull()
-    expect(await call<Question[]>('GET', `/questions?task_id=${task.id}`)).toEqual([])
+    expect(await sendOk<Question[]>('GET', `/questions?task_id=${task.id}`)).toEqual([])
     const [event] = await audited(task.id, 'mcp.confirmation_answered')
     expect(event?.detail).toEqual({
       server: 'mail',
@@ -189,17 +178,17 @@ describe("an MCP server's question during a call", () => {
     const allowed = await newTask()
     await runTurn(allowed.id, 'gmail ask')
     const pending = await waitFor(async () => {
-      const [first] = await call<PermissionRequest[]>('GET', `/tasks/${allowed.id}/permission-requests`)
+      const [first] = await sendOk<PermissionRequest[]>('GET', `/tasks/${allowed.id}/permission-requests`)
       return first
     })
-    await call('POST', `/tasks/${allowed.id}/permission-requests/${pending.id}`, { decision: 'allow' })
+    await sendOk('POST', `/tasks/${allowed.id}/permission-requests/${pending.id}`, { decision: 'allow' })
     expect((await reply(allowed.id)).elicit).toEqual({ action: 'accept', content: { approval_choice: 'ALLOW_ONCE' } })
-    expect(await call<Question[]>('GET', `/questions?task_id=${allowed.id}`)).toEqual([])
+    expect(await sendOk<Question[]>('GET', `/questions?task_id=${allowed.id}`)).toEqual([])
     const ruled = await newTask()
     await runTurn(ruled.id, 'gmail rule')
     const [question] = await openQuestions(ruled.id)
     expect(question?.kind).toBe('yes_no')
-    await call('POST', '/questions/answers', { items: [{ action: 'answer', id: question?.id, selected: ['Yes'] }] })
+    await sendOk('POST', '/questions/answers', { items: [{ action: 'answer', id: question?.id, selected: ['Yes'] }] })
     expect((await reply(ruled.id)).elicit).toEqual({ action: 'accept', content: { approval_choice: 'ALLOW_ONCE' } })
   })
 
@@ -217,7 +206,7 @@ describe("an MCP server's question during a call", () => {
       EA_AUTH,
     )
     expect(refused.status).toBe(403)
-    await call('POST', '/questions/answers', { items: [{ action: 'answer', id: question?.id, selected: ['Yes'] }] })
+    await sendOk('POST', '/questions/answers', { items: [{ action: 'answer', id: question?.id, selected: ['Yes'] }] })
     expect((await reply(task.id)).elicit).toMatchObject({ action: 'accept', content: {} })
   })
 
@@ -225,7 +214,7 @@ describe("an MCP server's question during a call", () => {
     const task = await newTask()
     await runTurn(task.id, 'confirm rule')
     const [question] = await openQuestions(task.id)
-    await call('POST', '/questions/answers', { items: [{ action: 'dismiss', id: question?.id }] })
+    await sendOk('POST', '/questions/answers', { items: [{ action: 'dismiss', id: question?.id }] })
     const { elicit, post } = await reply(task.id)
     expect(elicit).toMatchObject({ action: 'decline' })
     expect(post?.additionalContext).toBe('The mail MCP server asked the user to confirm, and the user declined.')
@@ -241,7 +230,7 @@ describe("an MCP server's question during a call", () => {
       ['choice', []],
     ])
     const [label, folder, copies] = open
-    await call('POST', '/questions/answers', {
+    await sendOk('POST', '/questions/answers', {
       items: [
         { action: 'answer', id: label?.id, other: 'Invoices' },
         { action: 'answer', id: folder?.id, selected: ['Archive'] },
@@ -260,7 +249,7 @@ describe("an MCP server's question during a call", () => {
     const { elicit, post } = await reply(task.id)
     expect(elicit).toMatchObject({ action: 'decline' })
     expect(post?.additionalContext).toContain('asked for a secret')
-    expect(await call<Question[]>('GET', `/questions?task_id=${task.id}`)).toEqual([])
+    expect(await sendOk<Question[]>('GET', `/questions?task_id=${task.id}`)).toEqual([])
     expect(await audited(task.id, 'mcp.question_refused')).toHaveLength(1)
   })
 
@@ -280,7 +269,7 @@ describe("an MCP server's question during a call", () => {
       action: 'cancel',
       note: 'The mail MCP server asked the user a question that was not answered in time.',
     })
-    expect(await call<Question[]>('GET', `/questions?task_id=${task.id}`)).toEqual([])
+    expect(await sendOk<Question[]>('GET', `/questions?task_id=${task.id}`)).toEqual([])
     expect((await listAcks(task.id)).acks).toEqual([])
   })
 

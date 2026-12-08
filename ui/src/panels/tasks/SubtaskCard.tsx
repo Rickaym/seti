@@ -2,6 +2,7 @@ import type { Subtask, SubtaskBrief, SubtaskStatus } from '@seti/shared'
 import { ArrowUpRight, Bot, ChevronRight, FileText, GitPullRequest } from 'lucide-react'
 import { useState } from 'react'
 import { apiGet, errorText } from '@/api'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useNow } from '@/hooks/useNow'
@@ -91,17 +92,18 @@ function CardReport({
 
 function CardPrLink({ url, className }: { url: string; className?: string }) {
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      data-testid="subtask-pr"
-      title={`Linked to this subagent: ${url}`}
-      className={cn('flex min-w-0 items-center gap-0.5 text-primary hover:underline', className)}
-    >
-      <GitPullRequest className="size-3 shrink-0" />
-      <span className="truncate">{prShortLabel(url, null)}</span>
-    </a>
+    <Hint slow text={`Linked to this subagent: ${url}`}>
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        data-testid="subtask-pr"
+        className={cn('flex min-w-0 items-center gap-0.5 text-primary hover:underline', className)}
+      >
+        <GitPullRequest className="size-3 shrink-0" />
+        <span className="truncate">{prShortLabel(url, null)}</span>
+      </a>
+    </Hint>
   )
 }
 

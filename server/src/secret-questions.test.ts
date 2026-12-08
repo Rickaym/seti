@@ -14,6 +14,7 @@ import { ASK_TOOLS } from './seti-tools/requests.js'
 import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
 import { connectionRows } from './store/connections.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -50,7 +51,7 @@ vi.mock('./aws-access.js', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendRaw } = userApi(app)
 const created: string[] = []
 const askSecretTool = ASK_TOOLS.find((each) => each.name === 'ask_secret')
 const fixtureValue = () => ['fixture', 'value', randomUUID()].join('-')
@@ -66,12 +67,8 @@ async function newTask(prefix = 'secret'): Promise<Task> {
   return task
 }
 
-async function request(path: string, body: unknown, auth: object = {}) {
-  const res = await app.request(`/api${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: { ...headers, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+async function request(path: string, body: unknown, auth: Record<string, string> = USER_AUTH) {
+  const res = await sendRaw(body === undefined ? 'GET' : 'POST', path, body, auth)
   return { status: res.status, json: (await res.json()) as { data: unknown; error?: { detail: string } } }
 }
 
@@ -90,7 +87,7 @@ async function openSecret(taskId: string): Promise<Question> {
   )
 }
 
-const supply = async (id: string, value: string, auth: object = {}) =>
+const supply = async (id: string, value: string, auth: Record<string, string> = USER_AUTH) =>
   request(`/questions/${id}/secret`, { value }, auth)
 
 /** Everything Seti stored for the task: transcript rows, question rows and audit events. */

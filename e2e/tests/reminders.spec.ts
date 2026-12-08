@@ -1,27 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { ChannelInfo, ReminderChannelInfo } from '@seti/shared'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { pickOption } from './support/select.js'
-
-/** An idle task that wakes on updates; nothing in its transcript and no agent running. */
-async function seedTask(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, input_mode, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 'idle', 'wake', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
 
 const SCRIPT = `export default ({ state }) => {
   const count = (state ?? 0) + 1
@@ -31,7 +12,7 @@ const SCRIPT = `export default ({ state }) => {
 test('creates a reminder, test runs it, and its message reaches a subscribed agent', async ({ page, request }) => {
   test.setTimeout(60_000)
   const tag = randomUUID().slice(0, 8)
-  const agent = await seedTask(`E2E reviewer ${tag}`)
+  const agent = await seedIdleAgent(`E2E reviewer ${tag}`)
   const name = `E2E nudge ${tag}`
   let reminderId = ''
   try {

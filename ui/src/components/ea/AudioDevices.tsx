@@ -1,5 +1,6 @@
 import { AudioWaveform, Gauge, Mic, Volume2, Wind, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Hint } from '@/components/Hint'
 import { OptionSelect } from '@/components/OptionSelect'
 import { ToggleButton } from '@/components/ToggleButton'
 import { Button } from '@/components/ui/button'
@@ -57,17 +58,18 @@ function DeviceSelect({
 function AllowMic() {
   const store = useEaAudioStore()
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      title="Allow microphone to list devices"
-      onClick={() => {
-        void store.allow()
-      }}
-    >
-      <Mic />
-      Allow mic
-    </Button>
+    <Hint text="Allow microphone to list devices">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          void store.allow()
+        }}
+      >
+        <Mic />
+        Allow mic
+      </Button>
+    </Hint>
   )
 }
 
@@ -158,19 +160,20 @@ export function DeviceNotes({ kind }: { kind: 'mic' | 'speaker' }) {
 export function TestSpeaker() {
   const { speaker, sinkSupported } = useEaAudio()
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      title="Play a short chime on the chosen output"
-      onClick={() => {
-        playTestTone(speaker.id, sinkSupported).catch(() => {
-          toast.error('Could not play the test tone')
-        })
-      }}
-    >
-      <Volume2 />
-      Test speaker
-    </Button>
+    <Hint text="Play a short chime on the chosen output">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          playTestTone(speaker.id, sinkSupported).catch(() => {
+            toast.error('Could not play the test tone')
+          })
+        }}
+      >
+        <Volume2 />
+        Test speaker
+      </Button>
+    </Hint>
   )
 }
 

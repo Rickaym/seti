@@ -1,6 +1,7 @@
 import { boxOf, LONG_RULE, seedIdleAgent, seedOwnRules, serveManyMcpServers } from './support/agent-chrome.js'
 import { openAgentSettings } from './support/agent-settings.js'
 import { expect, test, toasts, unique } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 
 test('agent rules sit one line each, grouped as allow, ask and deny, and a long one unfolds', async ({
   page,
@@ -19,7 +20,7 @@ test('agent rules sit one line each, grouped as allow, ask and deny, and a long 
   const short = allow.getByRole('listitem').filter({ hasText: /^Read$/ })
   const toggle = long.getByRole('button', { name: LONG_RULE, exact: true })
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  await expect(toggle).toHaveAttribute('title', LONG_RULE)
+  await expectHint(page, toggle, LONG_RULE)
   const folded = (await long.locator('code').boundingBox())?.height ?? 0
   expect(folded).toBe((await short.locator('code').boundingBox())?.height ?? -1)
   await expect(long.getByRole('button', { name: `Remove allow rule ${LONG_RULE}` })).toBeVisible()

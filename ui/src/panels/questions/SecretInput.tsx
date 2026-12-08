@@ -1,5 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -27,19 +28,20 @@ export function SecretInput({ name, value, onValue }: SecretInputProps) {
           onValue(event.target.value)
         }}
       />
-      <Button
-        size="icon"
-        variant="outline"
-        aria-label={toggle}
-        title={toggle}
-        aria-pressed={shown}
+      <Hint text={toggle}>
+        <Button
+          size="icon"
+          variant="outline"
+          aria-label={toggle}
+          aria-pressed={shown}
 
-        onClick={() => {
-          setShown((prev) => !prev)
-        }}
-      >
-        {shown ? <EyeOff /> : <Eye />}
-      </Button>
+          onClick={() => {
+            setShown((prev) => !prev)
+          }}
+        >
+          {shown ? <EyeOff /> : <Eye />}
+        </Button>
+      </Hint>
     </div>
   )
 }

@@ -3,6 +3,7 @@ import type { MessagePage } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import { transcript } from './support/restart.js'
 import { sse } from './support/transcript-loading.js'
 
@@ -63,7 +64,7 @@ test('a linked PR with a null preview leaves the agent header and the rest of th
   const main = page.getByRole('main')
 
   await expect(main.getByRole('group', { name: 'Pull request resilience#1' })).toBeVisible()
-  await expect(main.getByRole('link', { name: 'resilience#2' })).toHaveAttribute('title', 'resilience change 2')
+  await expectHint(page, main.getByRole('link', { name: 'resilience#2' }), 'resilience change 2')
   await expect(main.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('contentinfo')).toBeVisible()
   expect(warnings.join('\n')).toMatch(/Seti repaired a malformed response from \/prs\/lookup: .*preview/)

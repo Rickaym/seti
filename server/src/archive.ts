@@ -39,6 +39,7 @@ import { prWatch } from './store/pr-watch.js'
 import { teamMessages } from './store/team.js'
 import { forgetSubtasks } from './subtask-cache.js'
 import { inLane } from './task-lane.js'
+import { stopTaskSandbox } from './task-sandbox.js'
 import { requireTask } from './tasks.js'
 import { endAgentTerminals } from './terminal.js'
 
@@ -190,6 +191,7 @@ export async function archiveTask(taskId: string, options: ArchiveOptions): Prom
     throw new HttpError(409, busy)
   }
   await endSession(task.id)
+  await stopTaskSandbox(task.id)
   endAgentTerminals(task.id, 'archived')
   closeAgentChats(task.id)
   const { record, worktrees } = await inLane(task.id, async () => {

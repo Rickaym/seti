@@ -295,9 +295,21 @@ Report a vulnerability through GitHub's private vulnerability reporting on
 
 - Labels are one or two words with a lucide icon ("Import", not "Import sessions"); detail goes
   in a tooltip. People remember actions by their icons.
+- A tooltip is a `Hint`, never a native `title` (an iframe's `title` names it and stays). `Hint`
+  opens on hover, keyboard focus and a long press on a touch screen, so the detail reaches a
+  phone; screen readers get its text as the control's description, and the shortcut guide's
+  Touch section tells phone users about the long press. A control under a `Hint` acts on the
+  tap's release, never on touch-down (menus included), so a long press only explains. Give `Hint` `slow` on a whole row or a cut-off text, where a quick tooltip would follow
+  the pointer. A setting row's detail is its visible description line, a reason someone needs to
+  decide goes in `InfoTip` (one tap), and an action's consequence is visible text beside it, never
+  only a tooltip.
 - An on/off setting in a settings row is a switch at the row's right. A pressed toggle button is
   for a mode in a toolbar or a header, or one of several modes in a row of buttons. Neither is
   ever a select.
+- A row whose value is a list, a control of several parts, a long path or anything that wraps or
+  is cut off at phone width stacks: its label on top, its value below at full width (`stack` on
+  `SettingRow` and on the agent settings' `Row`). A row with one short value or one switch keeps
+  them side by side. A stacked value is never cut off.
 - Every flow works on a phone, configuration included. Touch targets stay large enough for a
   finger, and nothing scrolls sideways.
 - A settings page longer than about two phone screens keeps the settings people change at the

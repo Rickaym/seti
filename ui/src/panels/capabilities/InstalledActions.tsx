@@ -50,17 +50,18 @@ export function InstalledActions({ plugin, onChanged }: { plugin: InstalledPlugi
           />
         </span>
       </Hint>
-      <Button
-        type="button"
-        variant="outline"
-        size="icon-xs"
-        aria-label={`Update ${plugin.name}`}
-        title={`Update ${plugin.name}`}
-        disabled={busy}
-        onClick={update}
-      >
-        {busy ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
-      </Button>
+      <Hint text={`Update ${plugin.name}`}>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-xs"
+          aria-label={`Update ${plugin.name}`}
+          disabled={busy}
+          onClick={update}
+        >
+          {busy ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
+        </Button>
+      </Hint>
       <DeleteIconButton aria-label={`Uninstall ${plugin.name}`} disabled={busy} onClick={() => void uninstall()} />
     </span>
   )

@@ -133,48 +133,49 @@ export function AgentListRow({ row, selected, draggable, place, archiving, onOpe
   return (
     <div className="group/row relative">
       <div data-task-id={task.id}>
-        <button
-          ref={rowRef}
-          type="button"
-          onPointerEnter={measure}
-          onFocus={measure}
-          {...agentColorAttr(task.color)}
-          title={[rowHint(task, task.updated_at), status, reason].filter((line) => line !== null).join('\n')}
-          draggable={draggable}
-          onDragStart={(event) => {
-            event.dataTransfer.setData(AGENT_DRAG_TYPE, task.id)
-            event.dataTransfer.setData('text/plain', task.title)
-          }}
-          onClick={() => {
-            onOpen(task.id)
-          }}
-          className={cn(
-            ROW,
-            'agent-stripe group-hover/row:bg-accent',
-            selected && (task.color === null ? 'bg-accent' : 'agent-tint'),
-          )}
-        >
-          <ModAgentAccent status={status} subagents={running} agent={task} place={place} className={ACCENT} />
-          {task.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
-          <span className={cn('min-w-0 truncate text-sm font-medium', reason === null ? 'flex-1' : 'shrink-[100]')}>
-            {task.title}
-          </span>
-          <StatusLine text={reason} hint={false} className="flex-[1_1_10ch]" />
-          <span data-row-mark="sandbox" className={cn(MARK, swapped('sandbox'))}>
-            <UnsandboxedBadge task={task} />
-          </span>
-          <span data-row-mark="runtime" className={cn(MARK, swapped('runtime'))}>
-            <RuntimeBadge task={task} />
-          </span>
-          <span data-row-mark="todo" className={cn(MARK, swapped('todo'))}>
-            <TodoCount todos={task.todos} />
-          </span>
-          <span data-row-mark="unseen" className={cn(MARK, swapped('unseen'))}>
-            {task.unseen && <UnseenDot />}
-          </span>
-          <StatusLight status={status} place={place} subagents={running} agent={task} className={swapped('light')} />
-          <span aria-hidden className={cn('w-6 shrink-0 pointer-coarse:w-11', slotClass(archiving, swap))} />
-        </button>
+        <Hint slow text={[rowHint(task, task.updated_at), status, reason].filter((line) => line !== null).join('\n')}>
+          <button
+            ref={rowRef}
+            type="button"
+            onPointerEnter={measure}
+            onFocus={measure}
+            {...agentColorAttr(task.color)}
+            draggable={draggable}
+            onDragStart={(event) => {
+              event.dataTransfer.setData(AGENT_DRAG_TYPE, task.id)
+              event.dataTransfer.setData('text/plain', task.title)
+            }}
+            onClick={() => {
+              onOpen(task.id)
+            }}
+            className={cn(
+              ROW,
+              'agent-stripe group-hover/row:bg-accent',
+              selected && (task.color === null ? 'bg-accent' : 'agent-tint'),
+            )}
+          >
+            <ModAgentAccent status={status} subagents={running} agent={task} place={place} className={ACCENT} />
+            {task.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
+            <span className={cn('min-w-0 truncate text-sm font-medium', reason === null ? 'flex-1' : 'shrink-[100]')}>
+              {task.title}
+            </span>
+            <StatusLine text={reason} hint={false} className="flex-[1_1_10ch]" />
+            <span data-row-mark="sandbox" className={cn(MARK, swapped('sandbox'))}>
+              <UnsandboxedBadge task={task} />
+            </span>
+            <span data-row-mark="runtime" className={cn(MARK, swapped('runtime'))}>
+              <RuntimeBadge task={task} />
+            </span>
+            <span data-row-mark="todo" className={cn(MARK, swapped('todo'))}>
+              <TodoCount todos={task.todos} />
+            </span>
+            <span data-row-mark="unseen" className={cn(MARK, swapped('unseen'))}>
+              {task.unseen && <UnseenDot />}
+            </span>
+            <StatusLight status={status} place={place} subagents={running} agent={task} className={swapped('light')} />
+            <span aria-hidden className={cn('w-6 shrink-0 pointer-coarse:w-11', slotClass(archiving, swap))} />
+          </button>
+        </Hint>
       </div>
       <ArchiveButton row={row} pinned={archiving} swap={swap} />
     </div>

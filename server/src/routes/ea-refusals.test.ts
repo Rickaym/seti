@@ -12,6 +12,7 @@ import { setupKey } from '../session-spec.js'
 import { auditEvents } from '../store/audit.js'
 import { updateTask } from '../task-actions.js'
 import { requireTask } from '../tasks.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { withBundledMods } from '../test-mods.js'
 
@@ -43,17 +44,10 @@ afterAll(() => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app, { headers: {} })
 const BASE = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006' }
 const USER = { ...BASE, ...USER_AUTH }
 const EA = { ...BASE, ...EA_AUTH }
-
-async function send(headers: Record<string, string>, method: string, url: string, body?: unknown) {
-  return app.request(`/api${url}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
 
 async function data<T>(res: Response): Promise<T> {
   expect(res.status).toBe(200)
@@ -71,44 +65,46 @@ const idleTask = async (id: string) => {
 
 describe('security settings stay with the user', () => {
   it('lets the EA read the sandbox settings but not change them', async () => {
-    const sandbox = await data<{ policy: { enabled: boolean } }>(await send(EA, 'GET', '/sandbox'))
+    const sandbox = await data<{ policy: { enabled: boolean } }>(await sendRaw('GET', '/sandbox', undefined, EA))
     expect(sandbox.policy.enabled).toBe(true)
     const off = { ...sandbox.policy, enabled: false }
-    expect(await refused(await send(EA, 'PUT', '/sandbox', off))).toBe(
+    expect(await refused(await sendRaw('PUT', '/sandbox', off, EA))).toBe(
       'The EA cannot change the sandbox; the user does that in Seti',
     )
     expect(
-      (await data<{ policy: { enabled: boolean } }>(await send(USER, 'PUT', '/sandbox', off))).policy.enabled,
+      (await data<{ policy: { enabled: boolean } }>(await sendRaw('PUT', '/sandbox', off, USER))).policy.enabled,
     ).toBe(false)
-    await data(await send(USER, 'PUT', '/sandbox', sandbox.policy))
+    await data(await sendRaw('PUT', '/sandbox', sandbox.policy, USER))
   })
 
   it('refuses the EA every credential and connection route, and lets it assign a credential', async () => {
     const role = { role_arn: 'arn:aws:iam::123456789012:role/seti-read', external_id: null, region: 'us-east-1' }
     const aws = { ...role, session_minutes: 60 }
     const connection = { name: 'vendor', kind: 'key', env: 'VENDOR_KEY', hosts: ['api.example.com'] }
-    expect(await refused(await send(EA, 'GET', '/credentials'))).toBe(
+    expect(await refused(await sendRaw('GET', '/credentials', undefined, EA))).toBe(
       'The EA cannot see or change credentials or their tokens; the user does that in Seti',
     )
-    await refused(await send(EA, 'POST', '/credentials/profiles', { name: 'EA made' }))
-    await refused(await send(EA, 'PUT', '/credentials/profiles/default/aws', aws))
-    await refused(await send(EA, 'PUT', '/credentials/profiles/default/github', { value: 'github_pat_eaeaeaeaea' }))
-    await refused(await send(EA, 'DELETE', '/credentials/profiles/default'))
-    expect(await refused(await send(EA, 'GET', '/connections'))).toBe(
+    await refused(await sendRaw('POST', '/credentials/profiles', { name: 'EA made' }, EA))
+    await refused(await sendRaw('PUT', '/credentials/profiles/default/aws', aws, EA))
+    await refused(await sendRaw('PUT', '/credentials/profiles/default/github', { value: 'github_pat_eaeaeaeaea' }, EA))
+    await refused(await sendRaw('DELETE', '/credentials/profiles/default', undefined, EA))
+    expect(await refused(await sendRaw('GET', '/connections', undefined, EA))).toBe(
       'The EA cannot see or change connections or their values; the user does that in Seti',
     )
-    await refused(await send(EA, 'POST', '/connections', { ...connection, values: { value: 'secret-value' } }))
-    await refused(await send(EA, 'PUT', '/connections/any', connection))
-    await refused(await send(EA, 'PUT', '/connections/any/values/value', { value: 'secret-value' }))
-    await refused(await send(EA, 'PUT', '/connections/any/credentials', { profile_ids: ['default'] }))
-    await refused(await send(EA, 'DELETE', '/connections/any'))
+    await refused(await sendRaw('POST', '/connections', { ...connection, values: { value: 'secret-value' } }, EA))
+    await refused(await sendRaw('PUT', '/connections/any', connection, EA))
+    await refused(await sendRaw('PUT', '/connections/any/values/value', { value: 'secret-value' }, EA))
+    await refused(await sendRaw('PUT', '/connections/any/credentials', { profile_ids: ['default'] }, EA))
+    await refused(await sendRaw('DELETE', '/connections/any', undefined, EA))
 
-    const created = await data<{ id: string }>(await send(USER, 'POST', '/credentials/profiles', { name: 'Work' }))
-    const summaries = await data<{ id: string; name: string }[]>(await send(EA, 'GET', '/credential-profiles'))
+    const created = await data<{ id: string }>(await sendRaw('POST', '/credentials/profiles', { name: 'Work' }, USER))
+    const summaries = await data<{ id: string; name: string }[]>(
+      await sendRaw('GET', '/credential-profiles', undefined, EA),
+    )
     expect(summaries.map((profile) => profile.name)).toEqual(['Default', 'Work'])
     expect(JSON.stringify(summaries)).not.toMatch(/rules|aws|github/)
     await idleTask('ea-profile')
-    const task = await data<Task>(await send(EA, 'PATCH', '/tasks/ea-profile', { profile_id: created.id }))
+    const task = await data<Task>(await sendRaw('PATCH', '/tasks/ea-profile', { profile_id: created.id }, EA))
     expect(task.profile_id).toBe(created.id)
     expect(await auditEvents.latest('task.profile_changed')).toMatchObject({
       subject_id: 'ea-profile',
@@ -117,26 +113,26 @@ describe('security settings stay with the user', () => {
   })
 
   it('refuses the EA sign-in, passkeys, ssh changes and the secrets routes, reads included', async () => {
-    await refused(await send(EA, 'GET', '/auth'))
-    await refused(await send(EA, 'GET', '/auth/passkeys'))
-    await refused(await send(EA, 'PUT', '/auth/enforcement', { enforced: false }))
-    await refused(await send(EA, 'POST', '/local-session', { token: 'x'.repeat(40) }))
-    expect((await send(USER, 'GET', '/auth/passkeys')).status).toBe(200)
-    expect((await send(EA, 'GET', '/ssh')).status).toBe(200)
-    expect(await refused(await send(EA, 'POST', '/ssh/hosts', { alias: 'ea', hostname: '203.0.113.5' }))).toBe(
+    await refused(await sendRaw('GET', '/auth', undefined, EA))
+    await refused(await sendRaw('GET', '/auth/passkeys', undefined, EA))
+    await refused(await sendRaw('PUT', '/auth/enforcement', { enforced: false }, EA))
+    await refused(await sendRaw('POST', '/local-session', { token: 'x'.repeat(40) }, EA))
+    expect((await sendRaw('GET', '/auth/passkeys', undefined, USER)).status).toBe(200)
+    expect((await sendRaw('GET', '/ssh', undefined, EA)).status).toBe(200)
+    expect(await refused(await sendRaw('POST', '/ssh/hosts', { alias: 'ea', hostname: '203.0.113.5' }, EA))).toBe(
       'The EA cannot change ssh hosts, keys or trusted host keys; the user does that in Seti',
     )
-    await refused(await send(EA, 'PUT', '/credentials/profiles/default/ssh-hosts/ea', {}))
-    await refused(await send(EA, 'PATCH', '/ssh/keys/k', { name: 'ea' }))
-    await refused(await send(EA, 'GET', '/secrets'))
-    expect((await send(USER, 'GET', '/secrets')).status).toBe(200)
+    await refused(await sendRaw('PUT', '/credentials/profiles/default/ssh-hosts/ea', {}, EA))
+    await refused(await sendRaw('PATCH', '/ssh/keys/k', { name: 'ea' }, EA))
+    await refused(await sendRaw('GET', '/secrets', undefined, EA))
+    expect((await sendRaw('GET', '/secrets', undefined, USER)).status).toBe(200)
   })
 
   it("lets only the user take an older agent's home folders away, once and for good", async () => {
     const id = 'home-access-agent'
     await tasks.insert({ id, title: id, repo_id: null, cwd: scratch, worktree: false, pr_urls: [], home_access: true })
     const before = await setupKey(await requireTask(id))
-    expect(await refused(await send(EA, 'PATCH', `/tasks/${id}`, { home_access: false }))).toBe(
+    expect(await refused(await sendRaw('PATCH', `/tasks/${id}`, { home_access: false }, EA))).toBe(
       "The EA cannot change an agent's home folders; the user does that in Seti",
     )
     const caller = await requireTask(id)
@@ -144,9 +140,9 @@ describe('security settings stay with the user', () => {
       "Agents cannot change an agent's home folders",
     )
     expect((await requireTask(id)).home_access).toBe(true)
-    expect((await send(USER, 'PATCH', `/tasks/${id}`, { home_access: true })).status).toBe(400)
+    expect((await sendRaw('PATCH', `/tasks/${id}`, { home_access: true }, USER)).status).toBe(400)
 
-    expect((await data<Task>(await send(USER, 'PATCH', `/tasks/${id}`, { home_access: false }))).home_access).toBe(
+    expect((await data<Task>(await sendRaw('PATCH', `/tasks/${id}`, { home_access: false }, USER))).home_access).toBe(
       false,
     )
     expect(await setupKey(await requireTask(id))).not.toBe(before)
@@ -162,7 +158,7 @@ describe('security settings stay with the user', () => {
 
   it('starts EA agents sandboxed and only with the ssh and AWS defaults', async () => {
     const base = { title: 'EA agent', prompt: 'Say hi' }
-    expect(await refused(await send(EA, 'POST', '/tasks', { ...base, sandbox: false }))).toContain(
+    expect(await refused(await sendRaw('POST', '/tasks', { ...base, sandbox: false }, EA))).toContain(
       'outside the sandbox',
     )
     for (const choice of [
@@ -170,101 +166,105 @@ describe('security settings stay with the user', () => {
       { kind: 'ssh', id: 'box', enabled: true },
       { kind: 'ssh', id: 'box', enabled: false },
     ]) {
-      expect(await refused(await send(EA, 'POST', '/tasks', { ...base, access: [choice] }))).toBe(
+      expect(await refused(await sendRaw('POST', '/tasks', { ...base, access: [choice] }, EA))).toBe(
         'The EA cannot choose ssh hosts or AWS for agents; the user does that in Seti',
       )
     }
-    const byEa = await data<Task>(await send(EA, 'POST', '/tasks', base))
+    const byEa = await data<Task>(await sendRaw('POST', '/tasks', base, EA))
     expect(byEa.sandbox).toBe(true)
-    const view = await data<TaskAccessView>(await send(EA, 'GET', `/tasks/${byEa.id}/access`))
+    const view = await data<TaskAccessView>(await sendRaw('GET', `/tasks/${byEa.id}/access`, undefined, EA))
     expect(view.items.filter((item) => item.kind === 'aws' || item.kind === 'ssh').every((item) => !item.enabled)).toBe(
       true,
     )
-    const byUser = await data<Task>(await send(USER, 'POST', '/tasks', { ...base, sandbox: false }))
+    const byUser = await data<Task>(await sendRaw('POST', '/tasks', { ...base, sandbox: false }, USER))
     expect(byUser.sandbox).toBe(false)
   })
 
   it("never lets the EA change an agent's sandbox, ssh hosts or AWS, while it may view them", async () => {
     await idleTask('access-task')
-    const key = await data<{ id: string }>(await send(USER, 'POST', '/ssh/keys', { name: 'refusals' }))
+    const key = await data<{ id: string }>(await sendRaw('POST', '/ssh/keys', { name: 'refusals' }, USER))
     const host = { alias: 'box', hostname: '203.0.113.5', user: 'ops', key_id: key.id }
-    await data(await send(USER, 'POST', '/ssh/hosts', host))
+    await data(await sendRaw('POST', '/ssh/hosts', host, USER))
     for (const change of [{ sandbox: false }, { sandbox: true }]) {
-      await refused(await send(EA, 'PATCH', '/tasks/access-task', change))
-      await refused(await send(EA, 'PATCH', '/tasks/access-task', { title: 'Renamed', ...change }))
+      await refused(await sendRaw('PATCH', '/tasks/access-task', change, EA))
+      await refused(await sendRaw('PATCH', '/tasks/access-task', { title: 'Renamed', ...change }, EA))
     }
     for (const change of [
       { kind: 'ssh', id: 'box', enabled: true },
       { kind: 'ssh', id: 'box', enabled: null },
       { kind: 'aws', id: 'aws', enabled: true },
     ]) {
-      await refused(await send(EA, 'PUT', '/tasks/access-task/access', change))
-      await refused(await send(EA, 'PUT', '/access/defaults', { ...change, enabled: true }))
+      await refused(await sendRaw('PUT', '/tasks/access-task/access', change, EA))
+      await refused(await sendRaw('PUT', '/access/defaults', { ...change, enabled: true }, EA))
     }
-    const view = await data<TaskAccessView>(await send(EA, 'GET', '/tasks/access-task/access'))
+    const view = await data<TaskAccessView>(await sendRaw('GET', '/tasks/access-task/access', undefined, EA))
     expect(view.items.find((item) => item.kind === 'ssh' && item.id === 'box')).toMatchObject({ enabled: false })
-    const catalog = await data<AccessDefault[]>(await send(EA, 'GET', '/access'))
+    const catalog = await data<AccessDefault[]>(await sendRaw('GET', '/access', undefined, EA))
     expect(catalog.find((item) => item.kind === 'aws')).toMatchObject({ default_enabled: false })
     expect(await auditEvents.latest('system.access_default_changed')).toBeUndefined()
 
     const mcp = await data<TaskAccessView>(
-      await send(EA, 'PUT', '/tasks/access-task/access', { kind: 'mcp', id: 'clickup', enabled: false }),
+      await sendRaw('PUT', '/tasks/access-task/access', { kind: 'mcp', id: 'clickup', enabled: false }, EA),
     )
     expect(mcp.items.find((item) => item.kind === 'mcp' && item.id === 'clickup')).toMatchObject({ override: false })
     const byUser = await data<TaskAccessView>(
-      await send(USER, 'PUT', '/tasks/access-task/access', { kind: 'ssh', id: 'box', enabled: true }),
+      await sendRaw('PUT', '/tasks/access-task/access', { kind: 'ssh', id: 'box', enabled: true }, USER),
     )
     expect(byUser.items.find((item) => item.kind === 'ssh' && item.id === 'box')).toMatchObject({ enabled: true })
     expect((await tasks.get('access-task'))?.title).toBe('access-task')
-    expect((await data<Task>(await send(EA, 'PATCH', '/tasks/access-task', { title: 'Renamed' }))).title).toBe(
+    expect((await data<Task>(await sendRaw('PATCH', '/tasks/access-task', { title: 'Renamed' }, EA))).title).toBe(
       'Renamed',
     )
-    expect((await data<Task>(await send(USER, 'PATCH', '/tasks/access-task', { sandbox: false }))).sandbox).toBe(false)
-    await data(await send(USER, 'DELETE', '/ssh/hosts/box'))
-    await data(await send(USER, 'DELETE', `/ssh/keys/${key.id}`))
+    expect((await data<Task>(await sendRaw('PATCH', '/tasks/access-task', { sandbox: false }, USER))).sandbox).toBe(
+      false,
+    )
+    await data(await sendRaw('DELETE', '/ssh/hosts/box', undefined, USER))
+    await data(await sendRaw('DELETE', `/ssh/keys/${key.id}`, undefined, USER))
   })
 
   it('refuses the EA every share route and the Sharing switch, reads included', async () => {
     const what = 'The EA cannot share files outside Seti; the user does that in Seti'
     await idleTask('share-task')
-    expect(await refused(await send(EA, 'GET', '/shares'))).toBe(what)
-    expect(await refused(await send(EA, 'PUT', '/shares/settings', { enabled: true }))).toBe(what)
-    expect(await refused(await send(EA, 'POST', '/tasks/share-task/shares', { root: 'cwd', path: 'x.md' }))).toBe(what)
-    expect(await refused(await send(EA, 'GET', '/tasks/share-task/shares?root=cwd&path=x.md'))).toBe(what)
-    expect(await refused(await send(EA, 'POST', '/shares/revoke-all', {}))).toBe(what)
-    expect((await data<{ enabled: boolean }>(await send(USER, 'GET', '/shares'))).enabled).toBe(false)
+    expect(await refused(await sendRaw('GET', '/shares', undefined, EA))).toBe(what)
+    expect(await refused(await sendRaw('PUT', '/shares/settings', { enabled: true }, EA))).toBe(what)
+    expect(await refused(await sendRaw('POST', '/tasks/share-task/shares', { root: 'cwd', path: 'x.md' }, EA))).toBe(
+      what,
+    )
+    expect(await refused(await sendRaw('GET', '/tasks/share-task/shares?root=cwd&path=x.md', undefined, EA))).toBe(what)
+    expect(await refused(await sendRaw('POST', '/shares/revoke-all', {}, EA))).toBe(what)
+    expect((await data<{ enabled: boolean }>(await sendRaw('GET', '/shares', undefined, USER))).enabled).toBe(false)
   })
 
   it('never runs a shell command for the EA', async () => {
     await idleTask('shell-task')
-    expect(await refused(await send(EA, 'POST', '/tasks/shell-task/shell', { command: 'id' }))).toBe(
+    expect(await refused(await sendRaw('POST', '/tasks/shell-task/shell', { command: 'id' }, EA))).toBe(
       'The EA cannot run shell commands; the user does that in Seti',
     )
     expect(await auditEvents.latest('task.shell_run')).toBeUndefined()
-    expect((await send(USER, 'POST', '/tasks/missing-task/shell', { command: 'id' })).status).toBe(404)
+    expect((await sendRaw('POST', '/tasks/missing-task/shell', { command: 'id' }, USER)).status).toBe(404)
   })
 
   it('adds only remote MCP servers without credential headers for the EA, never finishes OAuth, hosts one or sets a secret', async () => {
     const stdio = { name: 'local-tool', scope: 'user', transport: 'stdio', command: 'touch', args: ['marker'] }
-    await refused(await send(EA, 'POST', '/mcp/servers', stdio))
+    await refused(await sendRaw('POST', '/mcp/servers', stdio, EA))
     const headers = [{ key: 'Authorization', value: 'Bearer abc' }]
     const remote = { name: 'tracker', scope: 'user', transport: 'http', url: 'https://mcp.tracker.test/mcp' }
-    await refused(await send(EA, 'POST', '/mcp/servers', { ...remote, headers }))
+    await refused(await sendRaw('POST', '/mcp/servers', { ...remote, headers }, EA))
     await refused(
-      await send(EA, 'POST', '/mcp/servers', { ...remote, oauth: { client_id: 'app', client_secret: 's' } }),
+      await sendRaw('POST', '/mcp/servers', { ...remote, oauth: { client_id: 'app', client_secret: 's' } }, EA),
     )
     const callback = { callback_url: 'http://localhost:1234/callback?code=abc&state=def' }
-    await refused(await send(EA, 'POST', '/mcp/auth/some-session/complete', callback))
-    await refused(await send(EA, 'PUT', '/mcp/host/tracker', { on: true }))
-    await refused(await send(EA, 'PUT', '/mcp/slack-clients/tracker', { on: true }))
-    await refused(await send(EA, 'PUT', '/mcp/tracker/client-secret', { client_secret: 'value' }))
-    expect((await send(USER, 'POST', '/mcp/auth/some-session/complete', callback)).status).not.toBe(403)
+    await refused(await sendRaw('POST', '/mcp/auth/some-session/complete', callback, EA))
+    await refused(await sendRaw('PUT', '/mcp/host/tracker', { on: true }, EA))
+    await refused(await sendRaw('PUT', '/mcp/slack-clients/tracker', { on: true }, EA))
+    await refused(await sendRaw('PUT', '/mcp/tracker/client-secret', { client_secret: 'value' }, EA))
+    expect((await sendRaw('POST', '/mcp/auth/some-session/complete', callback, USER)).status).not.toBe(403)
   })
 })
 
 describe('webhook secrets never reach the EA', () => {
   it('holds a secret the EA had Seti issue until the user reveals it once', async () => {
-    const res = await send(EA, 'POST', '/channels', { name: 'Uptime', preset: 'generic' })
+    const res = await sendRaw('POST', '/channels', { name: 'Uptime', preset: 'generic' }, EA)
     const text = await res.clone().text()
     const created = await data<ChannelSecret>(res)
     expect(created.secret).toBeNull()
@@ -272,16 +272,16 @@ describe('webhook secrets never reach the EA', () => {
     expect(text).not.toContain('whsec_')
     const id = created.channel.id
 
-    await refused(await send(EA, 'POST', `/channels/${id}/reveal`, {}))
-    const listed = await send(EA, 'GET', '/channels')
+    await refused(await sendRaw('POST', `/channels/${id}/reveal`, {}, EA))
+    const listed = await sendRaw('GET', '/channels', undefined, EA)
     expect(await listed.clone().text()).not.toContain('whsec_')
     expect((await data<WebhookChannelInfo[]>(listed)).find((info) => info.id === id)?.secret_pending).toBe('reveal')
 
-    const revealed = await data<ChannelSecret>(await send(USER, 'POST', `/channels/${id}/reveal`, {}))
+    const revealed = await data<ChannelSecret>(await sendRaw('POST', `/channels/${id}/reveal`, {}, USER))
     expect(revealed.secret).toMatch(/^whsec_/)
     expect(revealed.channel.secret_pending).toBeNull()
     expect(await auditEvents.latest('system.channel_secret_revealed')).toMatchObject({ subject_id: id })
-    expect((await send(USER, 'POST', `/channels/${id}/reveal`, {})).status).toBe(409)
+    expect((await sendRaw('POST', `/channels/${id}/reveal`, {}, USER)).status).toBe(409)
 
     const body = JSON.stringify({ title: 'api down', severity: 'critical' })
     const hook = await app.request(`/hooks/${id}`, {
@@ -295,35 +295,39 @@ describe('webhook secrets never reach the EA', () => {
     })
     expect(hook.status).toBe(200)
 
-    const rotated = await send(EA, 'POST', `/channels/${id}/rotate`, {})
+    const rotated = await sendRaw('POST', `/channels/${id}/rotate`, {}, EA)
     expect(await rotated.clone().text()).not.toContain('whsec_')
     expect((await data<ChannelSecret>(rotated)).channel.secret_pending).toBe('reveal')
-    const byUser = await data<ChannelSecret>(await send(USER, 'POST', `/channels/${id}/rotate`, {}))
+    const byUser = await data<ChannelSecret>(await sendRaw('POST', `/channels/${id}/rotate`, {}, USER))
     expect(byUser.secret).toMatch(/^whsec_/)
     expect(byUser.channel.secret_pending).toBeNull()
   })
 
   it('refuses secret values from the EA and leaves a sender secret for the user to paste', async () => {
     const pasted = ['sentry', 'client', 'secret', 'value'].join('-')
-    await refused(await send(EA, 'POST', '/channels', { name: 'Sentry', preset: 'sentry', secret: pasted }))
-    const created = await data<ChannelSecret>(await send(EA, 'POST', '/channels', { name: 'Sentry', preset: 'sentry' }))
+    await refused(await sendRaw('POST', '/channels', { name: 'Sentry', preset: 'sentry', secret: pasted }, EA))
+    const created = await data<ChannelSecret>(
+      await sendRaw('POST', '/channels', { name: 'Sentry', preset: 'sentry' }, EA),
+    )
     expect(created.channel.secret_pending).toBe('paste')
     const id = created.channel.id
-    await refused(await send(EA, 'POST', `/channels/${id}/rotate`, { secret: pasted }))
-    expect((await send(EA, 'POST', `/channels/${id}/rotate`, {})).status).toBe(400)
+    await refused(await sendRaw('POST', `/channels/${id}/rotate`, { secret: pasted }, EA))
+    expect((await sendRaw('POST', `/channels/${id}/rotate`, {}, EA)).status).toBe(400)
 
     await expect(webhooks.sendTest(id)).rejects.toThrow("the sender's secret is not pasted yet")
-    const rotated = await data<ChannelSecret>(await send(USER, 'POST', `/channels/${id}/rotate`, { secret: pasted }))
+    const rotated = await data<ChannelSecret>(await sendRaw('POST', `/channels/${id}/rotate`, { secret: pasted }, USER))
     expect(rotated.channel.secret_pending).toBeNull()
-    expect((await data<ChannelInfo>(await send(USER, 'POST', `/channels/${id}/test`, {}))).deliveries[0]?.status).toBe(
-      'accepted',
-    )
+    expect(
+      (await data<ChannelInfo>(await sendRaw('POST', `/channels/${id}/test`, {}, USER))).deliveries[0]?.status,
+    ).toBe('accepted')
   })
 
   it('keeps the user flow: the secret comes back at once and there is nothing to reveal', async () => {
-    const created = await data<ChannelSecret>(await send(USER, 'POST', '/channels', { name: 'Mine', preset: 'github' }))
+    const created = await data<ChannelSecret>(
+      await sendRaw('POST', '/channels', { name: 'Mine', preset: 'github' }, USER),
+    )
     expect(created.secret).toMatch(/^whsec_/)
     expect(created.channel.secret_pending).toBeNull()
-    expect((await send(USER, 'POST', `/channels/${created.channel.id}/reveal`, {})).status).toBe(409)
+    expect((await sendRaw('POST', `/channels/${created.channel.id}/reveal`, {}, USER)).status).toBe(409)
   })
 })

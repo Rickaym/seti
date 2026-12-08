@@ -510,11 +510,24 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - id: packages
+        run: |
+          source <(sed -n '/^APT_[A-Z]*=(/,/)$/p' scripts/install-steps.sh)
+          echo "list=${APT_REQUIRED[*]} postgresql ${APT_OPTIONAL[*]} ${APT_PREVIEW[*]}" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/apt
+        with:
+          packages: ${{ steps.packages.outputs.list }}
+          scope: installer
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - run: |
+          mkdir -p "$HOME/.local/bin"
+          printf '%s\n' '#!/bin/sh' '[ "$1" = --version ] && echo "2.1.0 (Claude Code)"' 'exit 0' > "$HOME/.local/bin/claude"
+          chmod +x "$HOME/.local/bin/claude"
+          echo "npm_config_nodedir=$(dirname "$(dirname "$(command -v node)")")" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm build
       - run: |

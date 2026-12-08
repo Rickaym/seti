@@ -9,7 +9,7 @@ const SECTIONS: readonly (readonly [SettingsSection, readonly string[]])[] = [
   ['General', ['Role', 'Workspace', 'Color', 'Notify', 'Folders']],
   ['Access', ['Credentials', 'Services', 'Isolation', 'Bypass', 'Rules']],
   ['Team', ['Group chat', 'Channels', 'Threads']],
-  ['Session', ['Cost', 'Memory', 'CPU', 'Compaction']],
+  ['Session', ['Cost', 'Nightly', 'Memory', 'CPU', 'Compaction']],
 ]
 
 /** The open agent settings: the desktop popover or the phone sheet, found by their section tabs. */
@@ -76,4 +76,16 @@ async function expectLifecycleFooter(dialog: Locator): Promise<void> {
   const [restartBox, archiveBox] = [await restart.boundingBox(), await archive.boundingBox()]
   expect(archiveBox?.y).toBe(restartBox?.y)
   expect(archiveBox?.x ?? 0).toBeGreaterThan((restartBox?.x ?? 0) + (restartBox?.width ?? 0))
+}
+
+/** Checks a row of the open tab puts its value under its label, at the label's left edge. */
+export async function expectStacked(panel: Locator, label: string): Promise<void> {
+  const term = panel.locator('dt').filter({ hasText: new RegExp(`^${label}$`) })
+  const value = term.locator('xpath=following-sibling::dd[1]')
+  const [t, v] = [await term.boundingBox(), await value.boundingBox()]
+  expect(t !== null && v !== null, `${label} is on screen`).toBe(true)
+  if (t !== null && v !== null) {
+    expect(v.y, `${label}'s value sits under its label`).toBeGreaterThanOrEqual(t.y + t.height - 1)
+    expect(Math.abs(v.x - t.x), `${label}'s value starts at the label's edge`).toBeLessThan(2)
+  }
 }
