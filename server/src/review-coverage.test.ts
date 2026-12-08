@@ -14,7 +14,8 @@ import { tasks } from './db.js'
 import { addPermissionRules } from './permission-rules.js'
 import { reviewCoverage, reviewGaps, writingTools } from './review-coverage.js'
 import { auditEvents } from './store/audit.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 import { serverRule, toolServers } from './tool-servers.js'
 
 type Hints = Partial<Pick<McpTool, 'read_only' | 'destructive' | 'open_world'>>
@@ -163,16 +164,8 @@ describe('review coverage', () => {
 
 describe('the review rule routes', () => {
   const app = createApp()
-  const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+  const { sendRaw } = userApi(app)
   const added: number[] = []
-
-  async function send(method: string, path: string, body?: unknown, auth: object = {}): Promise<Response> {
-    return app.request(`/api${path}`, {
-      method,
-      headers: { ...headers, ...auth },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    })
-  }
 
   async function data<T>(res: Response): Promise<T> {
     expect(res.status).toBe(200)
@@ -182,7 +175,7 @@ describe('the review rule routes', () => {
   afterEach(async () => {
     vi.restoreAllMocks()
     for (const id of added.splice(0)) {
-      await send('DELETE', `/permissions/rules/${String(id)}`)
+      await sendRaw('DELETE', `/permissions/rules/${String(id)}`)
     }
   })
 
@@ -192,7 +185,7 @@ describe('the review rule routes', () => {
 
   const batch = async (rules: string[]) => {
     const made = await data<PermissionRule[]>(
-      await send('POST', '/permissions/rules/batch', { behavior: 'review', rules }),
+      await sendRaw('POST', '/permissions/rules/batch', { behavior: 'review', rules }),
     )
     added.push(...made.map((rule) => rule.id))
     return made
@@ -209,33 +202,33 @@ describe('the review rule routes', () => {
   })
 
   it('refuse a batch that is not MCP rules, and an empty one', async () => {
-    const bad = await send('POST', '/permissions/rules/batch', { behavior: 'review', rules: ['mcp__chat', 'Bash'] })
+    const bad = await sendRaw('POST', '/permissions/rules/batch', { behavior: 'review', rules: ['mcp__chat', 'Bash'] })
     expect(bad.status).toBe(400)
-    expect((await send('POST', '/permissions/rules/batch', { behavior: 'review', rules: [] })).status).toBe(400)
+    expect((await sendRaw('POST', '/permissions/rules/batch', { behavior: 'review', rules: [] })).status).toBe(400)
   })
 
   it('report the gap of a partly reviewed server and list its tools', async () => {
     vi.spyOn(capabilityCache, 'all').mockReturnValue([snapshot('2026-01-02T00:00:00.000Z', [CHAT])])
     const sent = `${CHAT_RULE}__chat_send_message`
     await batch([sent])
-    const policy = await data<PermissionPolicy>(await send('GET', '/permissions'))
+    const policy = await data<PermissionPolicy>(await sendRaw('GET', '/permissions'))
     expect(policy.review_gaps).toEqual([{ server: CHAT_RULE, label: 'Chat', uncovered: 3 }])
-    const coverage = await data<ReviewCoverage>(await send('GET', `/permissions/rules/coverage?rule=${CHAT_RULE}`))
+    const coverage = await data<ReviewCoverage>(await sendRaw('GET', `/permissions/rules/coverage?rule=${CHAT_RULE}`))
     expect(coverage.tools.filter((t) => !t.reviewed).map((t) => t.name)).toEqual([
       'chat_schedule_message',
       'chat_complete_file_upload',
       'chat_update_canvas',
     ])
     await batch([CHAT_RULE])
-    expect((await data<PermissionPolicy>(await send('GET', '/permissions'))).review_gaps).toEqual([])
+    expect((await data<PermissionPolicy>(await sendRaw('GET', '/permissions'))).review_gaps).toEqual([])
   })
 
   it('answer for a server no probe lists, and refuse a rule that is not an MCP name', async () => {
     const coverage = await data<ReviewCoverage>(
-      await send('GET', '/permissions/rules/coverage?rule=mcp__nowhere__send'),
+      await sendRaw('GET', '/permissions/rules/coverage?rule=mcp__nowhere__send'),
     )
     expect(coverage).toMatchObject({ known: false, tools: [] })
-    expect((await send('GET', '/permissions/rules/coverage?rule=Bash')).status).toBe(400)
+    expect((await sendRaw('GET', '/permissions/rules/coverage?rule=Bash')).status).toBe(400)
   })
 
   it('refuse the EA and agents, for every agent and for one', async () => {
@@ -252,15 +245,15 @@ describe('the review rule routes', () => {
       throw new Error('no task')
     }
     const body = { behavior: 'review' as const, rules: ['mcp__chat'] }
-    expect((await send('POST', '/permissions/rules/batch', body, EA_AUTH)).status).toBe(403)
-    expect((await send('POST', '/tasks/coverage-task/permissions/rules/batch', body, EA_AUTH)).status).toBe(403)
+    expect((await sendRaw('POST', '/permissions/rules/batch', body, EA_AUTH)).status).toBe(403)
+    expect((await sendRaw('POST', '/tasks/coverage-task/permissions/rules/batch', body, EA_AUTH)).status).toBe(403)
     await expect(asAgent(task, async () => addPermissionRules(null, body))).rejects.toThrow(
       'Agents cannot change permission rules',
     )
     await expect(asAgent(task, async () => addPermissionRules(task, body))).rejects.toThrow(
       'Agents cannot change permission rules',
     )
-    const policy = await data<PermissionPolicy>(await send('GET', '/permissions'))
+    const policy = await data<PermissionPolicy>(await sendRaw('GET', '/permissions'))
     expect(policy.rules.filter((rule) => rule.rule === 'mcp__chat')).toEqual([])
   })
 })

@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
 import { ModHost } from '../mods/host.js'
 import { channelStore } from '../store/channels.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 import { migrateWith } from '../test-migration.js'
 import { withBundledMods } from '../test-mods.js'
 import { hmacHex, newHookId } from './signature.js'
@@ -20,23 +20,14 @@ import { pollerTemplates, webhookSources } from './sources.js'
 withBundledMods()
 
 const app = createApp()
+const { send } = userApi(app)
+const hooks = userApi(app, { prefix: '', headers: {} })
 const GITHUB = 'github-webhooks.github'
 const SENTRY_SOURCE = 'sentry-webhooks.sentry'
 const SENTRY = ['sentry', 'client', 'secret', 'for', 'tests'].join('-')
 
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-const api = async <T>(method: string, path: string, body?: unknown) => {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  return { status: res.status, data: (JSON.parse(text) as { data: T }).data, error: text }
-}
-
 const setMod = async (id: string, enabled: boolean) => {
-  const res = await api('PATCH', `/mods/${id}`, { enabled })
+  const res = await send('PATCH', `/mods/${id}`, { enabled })
   expect(res.status, res.error).toBe(200)
 }
 
@@ -47,23 +38,19 @@ afterEach(async () => {
 const sentryDelivery = async (path: string, secret: string | null, nonce: string): Promise<number> => {
   const body = JSON.stringify({ action: 'triggered', data: { event: { title: 'Boom', level: 'error' } } })
   const signature = secret === null ? {} : { 'sentry-hook-signature': hmacHex(secret, body) }
-  const res = await app.request(path, {
-    method: 'POST',
-    headers: {
-      host: '127.0.0.1:3006',
-      'content-type': 'application/json',
-      'sentry-hook-resource': 'event_alert',
-      'request-id': nonce,
-      ...signature,
-    },
-    body,
+  const res = await hooks.sendText('POST', path, body, {
+    host: '127.0.0.1:3006',
+    'content-type': 'application/json',
+    'sentry-hook-resource': 'event_alert',
+    'request-id': nonce,
+    ...signature,
   })
   return res.status
 }
 
 describe('channel sources', () => {
   it("lists Seti's own sources first, then those of the bundled mods", async () => {
-    const { data } = await api<ChannelSources>('GET', '/channels/sources')
+    const { data } = await send<ChannelSources>('GET', '/channels/sources')
     const coded = data.webhooks.filter((source) => !isDataSender(source.id))
     expect(coded.map((source) => [source.id, source.mod, source.label])).toEqual([
       ['generic', null, 'Seti signature'],
@@ -133,7 +120,7 @@ describe('channel sources', () => {
 
 describe('a webhook whose mod is off', () => {
   it('refuses every delivery with why, unsigned ones too, and takes them again once the mod is on', async () => {
-    const created = await api<ChannelSecret>('POST', '/channels', { name: 'Alerts', preset: 'sentry', secret: SENTRY })
+    const created = await send<ChannelSecret>('POST', '/channels', { name: 'Alerts', preset: 'sentry', secret: SENTRY })
     expect(created.status, created.error).toBe(200)
     const { channel } = created.data
     expect(channel).toMatchObject({ preset: SENTRY_SOURCE, unavailable: null, sender: { label: 'Sentry' } })
@@ -142,27 +129,27 @@ describe('a webhook whose mod is off', () => {
     expect(webhookSources.has(SENTRY_SOURCE)).toBe(false)
     expect(await sentryDelivery(channel.path, SENTRY, 'off-1')).toBe(503)
     expect(await sentryDelivery(channel.path, null, 'off-2')).toBe(503)
-    const info = await api<WebhookChannelInfo[]>('GET', '/channels')
+    const info = await send<WebhookChannelInfo[]>('GET', '/channels')
     const card = info.data.find((entry) => entry.id === channel.id)
     expect(card).toMatchObject({ unavailable: 'The Sentry webhooks mod is off', sender: { label: 'Sentry' } })
     expect(card?.deliveries[0]).toMatchObject({ status: 'rejected', reason: 'The Sentry webhooks mod is off' })
     expect(await channelStore.recent(channel.id, 5)).toEqual([])
-    const sources = await api<ChannelSources>('GET', '/channels/sources')
+    const sources = await send<ChannelSources>('GET', '/channels/sources')
     expect(sources.data.webhooks.map((source) => source.id).filter((id) => !isDataSender(id))).toEqual([
       'generic',
       GITHUB,
     ])
-    const refused = await api('POST', '/channels', { name: 'Another', preset: 'sentry', secret: SENTRY })
+    const refused = await send('POST', '/channels', { name: 'Another', preset: 'sentry', secret: SENTRY })
     expect(refused.status).toBe(409)
     expect(refused.error).toContain('The Sentry webhooks mod is off; turn it on in Settings, Mods')
-    expect((await api('POST', `/channels/${channel.id}/test`)).status).toBe(409)
+    expect((await send('POST', `/channels/${channel.id}/test`)).status).toBe(409)
 
     await setMod('sentry-webhooks', true)
     expect(await sentryDelivery(channel.path, null, 'on-1')).toBe(401)
     expect(await sentryDelivery(channel.path, `${SENTRY}x`, 'on-2')).toBe(401)
     expect(await sentryDelivery(channel.path, SENTRY, 'on-3')).toBe(200)
     expect(await channelStore.recent(channel.id, 5)).toHaveLength(1)
-    const after = await api<WebhookChannelInfo[]>('GET', '/channels')
+    const after = await send<WebhookChannelInfo[]>('GET', '/channels')
     expect(after.data.find((entry) => entry.id === channel.id)?.unavailable).toBeNull()
   })
 })
@@ -180,7 +167,7 @@ describe('a webhook whose sender no mod declares any more', () => {
       created_at: new Date().toISOString(),
       secret_pending: null,
     })
-    const info = await api<WebhookChannelInfo[]>('GET', '/channels')
+    const info = await send<WebhookChannelInfo[]>('GET', '/channels')
     expect(info.status, info.error).toBe(200)
     const card = info.data.find((entry) => entry.id === id)
     expect(card).toMatchObject({ unavailable: 'Seti has no webhook source gone-mod.gone' })
@@ -191,7 +178,7 @@ describe('a webhook whose sender no mod declares any more', () => {
 describe('required source mods', () => {
   it('keep GitHub webhooks and poller templates on, refusing to turn them off', async () => {
     for (const id of ['github-webhooks', 'poller-templates']) {
-      const refused = await api('PATCH', `/mods/${id}`, { enabled: false })
+      const refused = await send('PATCH', `/mods/${id}`, { enabled: false })
       expect(refused.status).toBe(409)
       expect(refused.error).toContain('is part of Seti and always on')
     }

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -31,6 +32,9 @@ const HOMES: Record<string, Home> = {
       'mods/weather/forecast.ts': MOD_COPY,
     },
   },
+  READ_TOOLS: { home: 'server/src/read-kinds.ts' },
+  EDIT_TOOLS: { home: 'server/src/read-kinds.ts' },
+  READ_METHODS: { home: 'server/src/read-kinds.ts' },
   isObject: {
     home: 'shared/src/lenient.ts',
     as: 'isRecord',
@@ -69,6 +73,71 @@ describe('helpers with one home', () => {
       for (const file of Object.keys(own)) {
         expect(fs.readFileSync(path.join(ROOT, file), 'utf8')).toMatch(new RegExp(`const ${name}\\b`))
       }
+    }
+  })
+})
+
+/** Test files that send API requests their own way, each with why. */
+const OWN_REQUESTS: Record<string, string> = {
+  'server/src/routes/ea.test.ts': "it sends the EA's raw SDP bodies to two apps built after its bot starts",
+}
+
+/** The path a request call names, when it is written out. */
+function pathOf(url: ts.Expression | undefined): string {
+  if (url !== undefined && ts.isTemplateExpression(url)) {
+    return url.head.text
+  }
+  return url !== undefined && ts.isStringLiteralLike(url) ? url.text : ''
+}
+
+/** True for `x.request('/api...')` on an app, not for node's `http.request`. */
+function sendsToApi(node: ts.Node): boolean {
+  if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) {
+    return false
+  }
+  const { expression: receiver, name } = node.expression
+  const onApp = name.text === 'request' && ts.isIdentifier(receiver) && !/^https?$/.test(receiver.text)
+  return onApp && pathOf(node.arguments[0]).startsWith('/api')
+}
+
+/** The name a declaration gives a function, if it declares one. */
+function functionName(node: ts.Node): string | undefined {
+  if (ts.isFunctionDeclaration(node)) {
+    return node.name?.text
+  }
+  if (!ts.isVariableDeclaration(node) || !ts.isIdentifier(node.name) || node.initializer === undefined) {
+    return undefined
+  }
+  const { initializer } = node
+  return ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer) ? node.name.text : undefined
+}
+
+/** The named functions in a file that send an API request themselves. */
+function requestHelpers(file: string): string[] {
+  const text = fs.readFileSync(path.join(ROOT, file), 'utf8')
+  const found: string[] = []
+  const contains = (node: ts.Node): boolean => sendsToApi(node) || (ts.forEachChild(node, contains) ?? false)
+  const visit = (node: ts.Node): void => {
+    const named = functionName(node)
+    if (named !== undefined && contains(node)) {
+      found.push(named)
+      return
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true))
+  return found
+}
+
+describe('requests in server tests', () => {
+  it('go through test-api.ts, so no test file builds its own request helper', () => {
+    const tests = sources('server/src').filter((file) => file.endsWith('.test.ts') && !(file in OWN_REQUESTS))
+    expect(tests.flatMap((file) => requestHelpers(file).map((name) => `${file}: ${name}`))).toEqual([])
+  })
+
+  it('still finds a helper of that kind, and each listed file still sends its own', () => {
+    for (const file of Object.keys(OWN_REQUESTS)) {
+      expect(requestHelpers(file), file).not.toEqual([])
     }
   })
 })

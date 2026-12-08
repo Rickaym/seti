@@ -12,7 +12,7 @@ import { runTurn } from './runner.js'
 import type { ToolServerState } from './runtimes/adapter.js'
 import { hostClaudeJson } from './sandbox-mcp.js'
 import { setupKey } from './session-spec.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 const sdk = await vi.hoisted(async () => {
@@ -87,6 +87,7 @@ vi.mock('./mcp-auth.js', () => ({
 }))
 
 const app = createApp()
+const { sendOk, sendRaw } = userApi(app)
 
 const staging = { type: 'http', url: 'https://staging.example.com/api/mcp' }
 
@@ -111,22 +112,12 @@ async function newTask(sandbox: boolean): Promise<string> {
 }
 
 async function request(method: string, url: string, body?: unknown) {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+  const res = await sendRaw(method, url, body)
   return { status: res.status, text: await res.text() }
 }
 
-async function send(method: string, url: string, body?: unknown) {
-  const { status, text } = await request(method, url, body)
-  expect(status, text).toBe(200)
-  return (JSON.parse(text) as { data: unknown }).data
-}
-
 const mcpOf = async (taskId: string) => {
-  const view = (await send('GET', `/tasks/${taskId}/access`)) as TaskAccessView
+  const view = await sendOk<TaskAccessView>('GET', `/tasks/${taskId}/access`)
   return Object.fromEntries(view.items.filter((i) => i.kind === 'mcp').map((i) => [i.name, i.session]))
 }
 
@@ -137,7 +128,7 @@ beforeEach(() => {
 })
 
 const mcpItems = async (taskId: string) => {
-  const view = (await send('GET', `/tasks/${taskId}/access`)) as TaskAccessView
+  const view = await sendOk<TaskAccessView>('GET', `/tasks/${taskId}/access`)
   return Object.fromEntries(view.items.filter((i) => i.kind === 'mcp').map((i) => [i.name, i]))
 }
 
@@ -177,7 +168,7 @@ describe('MCP servers of other directories', () => {
   it('reach an unsandboxed session once turned on for the agent, from the next turn', async () => {
     const taskId = await newTask(false)
     await turn(taskId, `first of ${taskId}`)
-    await send('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging', enabled: true })
+    await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging', enabled: true })
     expect(await turn(taskId, `second of ${taskId}`)).toEqual({ staging })
     expectNewSession(`first of ${taskId}`, `second of ${taskId}`)
     expect((await mcpItems(taskId)).staging).toMatchObject({ enabled: true, override: true })
@@ -186,7 +177,7 @@ describe('MCP servers of other directories', () => {
   })
 
   it('go on for every agent once their Default is turned on, and off again', async () => {
-    await send('PUT', '/mcp/defaults/staging', { enabled: true })
+    await sendOk('PUT', '/mcp/defaults/staging', { enabled: true })
     const taskId = await newTask(false)
     expect((await mcpItems(taskId)).staging).toMatchObject({
       enabled: true,
@@ -194,7 +185,7 @@ describe('MCP servers of other directories', () => {
       detail: 'From /home/me/dash; on by default',
     })
     expect(await turn(taskId, 'first')).toEqual({ staging })
-    await send('PUT', '/mcp/defaults/staging', { enabled: false })
+    await sendOk('PUT', '/mcp/defaults/staging', { enabled: false })
     expect(await turn(taskId, 'second')).toEqual({})
   })
 
@@ -210,8 +201,8 @@ describe("the agent's access shows how its latest session has each server", () =
   it('reports connected, needs auth with sign-in, failed and not loaded with plain reasons', async () => {
     const taskId = await newTask(false)
     expect(await mcpOf(taskId)).toMatchObject({ tracker: null, staging: null })
-    await send('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging', enabled: true })
-    await send('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
+    await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging', enabled: true })
+    await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
     sdk.mcpStatus = [
       { name: 'tracker', status: 'needs-auth', config: { type: 'http', url: 'https://tracker.example.com/mcp' } },
       { name: 'staging', status: 'failed', error: 'HTTP 502 from https://staging.example.com/api/mcp?key=k' },
@@ -235,8 +226,8 @@ describe("the agent's access shows how its latest session has each server", () =
     const taskId = await newTask(true)
     const init = { type: 'system', subtype: 'init', mcp_servers: [{ name: 'tracker', status: 'connected' }] }
     await messages.insert(taskId, { kind: 'sdk', payload: init as Sdk.SDKMessage }, [])
-    await send('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging', enabled: true })
-    await send('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
+    await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging', enabled: true })
+    await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
     expect(await sessionMcp(taskId)).toMatchObject({ servers: [{ name: 'tracker', status: 'connected' }] })
     const states = await mcpOf(taskId)
     expect(states.tracker).toMatchObject({ status: 'connected', reason: null })
@@ -307,7 +298,7 @@ describe('sessionState and watchSessionMcp', () => {
 
 describe('signing in to a server of another directory', () => {
   it('runs the sign-in where the server is configured', async () => {
-    await send('POST', '/mcp/staging/auth/start', {})
+    await sendOk('POST', '/mcp/staging/auth/start', {})
     expect(signIns).toEqual([{ server: 'staging', cwd: '/home/me/dash' }])
   })
 })
@@ -331,7 +322,7 @@ function writeLogins(logins: Record<string, { serverName: string; accessToken?: 
 describe("signing in from an agent's access, where its session and the host probe disagree", () => {
   it('starts the sign-in when the session needs auth although the host probe has it connected', async () => {
     const taskId = await newTask(true)
-    await send('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
+    await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
     await sessionStarted(taskId, [{ name: 'staging-mine', status: 'needs-auth' }])
     expect((await mcpOf(taskId))['staging-mine']).toMatchObject({ status: 'needs-auth', sign_in: 'required' })
 
@@ -340,7 +331,7 @@ describe("signing in from an agent's access, where its session and the host prob
     expect(host.text).toContain('already connected')
 
     signIns.length = 0
-    const started = await send('POST', '/mcp/staging-mine/auth/start', { task_id: taskId })
+    const started = await sendOk('POST', '/mcp/staging-mine/auth/start', { task_id: taskId })
     expect(started).toMatchObject({ session_id: 's1' })
     expect(signIns).toEqual([{ server: 'staging-mine', cwd: '/home/me' }])
     await sql`DELETE FROM task_message WHERE task_id = ${taskId}`
@@ -348,21 +339,21 @@ describe("signing in from an agent's access, where its session and the host prob
 
   it('offers the sign-in for a keyed server the sandbox leaves out, run where its config lives', async () => {
     const taskId = await newTask(true)
-    await send('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
+    await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
     await sessionStarted(taskId, [{ name: 'tracker', status: 'connected' }])
     const state = (await mcpOf(taskId))['staging-mine']
     expect(state).toMatchObject({ status: 'not_loaded', sign_in: 'required' })
     expect(state?.reason).toMatch(/with keys/)
 
     signIns.length = 0
-    await send('POST', '/mcp/staging-mine/auth/start', { task_id: taskId })
+    await sendOk('POST', '/mcp/staging-mine/auth/start', { task_id: taskId })
     expect(signIns).toEqual([{ server: 'staging-mine', cwd: '/home/me' }])
     await sql`DELETE FROM task_message WHERE task_id = ${taskId}`
   })
 
   it("leaves the host's answer when the agent's session has the server working", async () => {
     const taskId = await newTask(true)
-    await send('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
+    await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
     await sessionStarted(taskId, [{ name: 'staging-mine', status: 'connected' }])
     signIns.length = 0
     const refused = await request('POST', '/mcp/staging-mine/auth/start', { task_id: taskId })
@@ -376,7 +367,7 @@ describe("signing in from an agent's access, where its session and the host prob
     writeLogins({ 'staging-mine|1': { serverName: 'staging-mine' } })
     try {
       const taskId = await newTask(false)
-      await send('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
+      await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
       await turn(taskId, `first of ${taskId}`)
       const task = await tasks.get(taskId)
       if (task === undefined) {

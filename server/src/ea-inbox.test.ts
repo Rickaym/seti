@@ -15,35 +15,29 @@ import { routeChannelEvent, scheduleFollowup } from './ea-inbox.js'
 import { auditEvents } from './store/audit.js'
 import { eaHistory } from './store/ea.js'
 import { eaInbox } from './store/inbox.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH, EA_AUTH } from './test-auth.js'
 
 const app = createApp()
+const { sendRaw } = userApi(app, { prefix: '/api/ea', headers: {} })
 const LOCAL = { host: '127.0.0.1:3006', ...USER_AUTH, origin: 'http://127.0.0.1:3006' }
 const BOT = { ...LOCAL, ...EA_AUTH }
-
-async function send(method: string, path: string, headers: Record<string, string>, body?: unknown) {
-  return app.request(`/api/ea${path}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
 
 async function data<T>(res: Response): Promise<T> {
   expect(res.status, await res.clone().text()).toBe(200)
   return ((await res.json()) as { data: T }).data
 }
 
-const schedule = async (input: EaFollowupInput) => data<EaFollowup>(await send('POST', '/followups', BOT, input))
+const schedule = async (input: EaFollowupInput) => data<EaFollowup>(await sendRaw('POST', '/followups', input, BOT))
 
 /** Pushes an item's due time into the past, as if its time had come. */
 async function makeDue(id: number) {
   await sql`UPDATE ea_inbox SET due_at = ${new Date(Date.now() - 1000).toISOString()} WHERE id = ${id}`
 }
 
-const due = async () => data<EaInboxItem[]>(await send('GET', '/inbox/due', BOT))
+const due = async () => data<EaInboxItem[]>(await sendRaw('GET', '/inbox/due', undefined, BOT))
 const deliver = async (ids: number[], via: 'voice' | 'chat') =>
-  data<EaInboxDelivered>(await send('POST', '/inbox/deliver', BOT, { ids, via }))
+  data<EaInboxDelivered>(await sendRaw('POST', '/inbox/deliver', { ids, via }, BOT))
 
 beforeEach(async () => {
   await sql`DELETE FROM ea_inbox`
@@ -62,7 +56,7 @@ describe('follow-ups', () => {
     })
     expect(later.local_due).toMatch(/^\w+day \d\d:\d\d \(Europe\/Berlin\)$/)
     expect(soon.timezone).toBe('+02:00')
-    const listed = await data<EaFollowup[]>(await send('GET', '/followups', LOCAL))
+    const listed = await data<EaFollowup[]>(await sendRaw('GET', '/followups', undefined, LOCAL))
     expect(listed.map((item) => item.id)).toEqual([soon.id, later.id])
     expect(await auditEvents.latest('ea.followup_scheduled')).toMatchObject({
       actor: 'user',
@@ -82,7 +76,7 @@ describe('follow-ups', () => {
     const item = await schedule({ when: 'at 23:59', note: 'Check CI', task_id: 'inbox-task-1', timezone: 'UTC' })
     expect(item).toMatchObject({ task_id: 'inbox-task-1', source: 'Voicemail' })
     const bad = async (input: EaFollowupInput, status: number, text: RegExp) => {
-      const res = await send('POST', '/followups', BOT, input)
+      const res = await sendRaw('POST', '/followups', input, BOT)
       expect(res.status).toBe(status)
       expect(await res.text()).toMatch(text)
     }
@@ -97,7 +91,7 @@ describe('follow-ups', () => {
     for (let depth = 1; depth <= 3; depth++) {
       parent = await schedule({ when: 'in 1 minute', note: `Check ${String(depth)}`, parent_id: parent.id })
     }
-    const res = await send('POST', '/followups', BOT, { when: 'in 1 minute', note: 'Check 4', parent_id: parent.id })
+    const res = await sendRaw('POST', '/followups', { when: 'in 1 minute', note: 'Check 4', parent_id: parent.id }, BOT)
     expect(res.status).toBe(400)
     expect(await res.text()).toMatch(/chain at most 3 deep/)
   })
@@ -105,12 +99,12 @@ describe('follow-ups', () => {
   it('cancels what has not gone out, once', async () => {
     const item = await schedule({ when: 'in 10 minutes', note: 'Check the deploy' })
     expect(
-      (await data<EaFollowup>(await send('DELETE', `/followups/${String(item.id)}`, BOT))).cancelled_at,
+      (await data<EaFollowup>(await sendRaw('DELETE', `/followups/${String(item.id)}`, undefined, BOT))).cancelled_at,
     ).not.toBeNull()
-    expect((await send('DELETE', `/followups/${String(item.id)}`, BOT)).status).toBe(404)
+    expect((await sendRaw('DELETE', `/followups/${String(item.id)}`, undefined, BOT)).status).toBe(404)
     await makeDue(item.id)
     expect(await due()).toEqual([])
-    expect(await data<EaFollowup[]>(await send('GET', '/followups', LOCAL))).toEqual([])
+    expect(await data<EaFollowup[]>(await sendRaw('GET', '/followups', undefined, LOCAL))).toEqual([])
     expect(await auditEvents.latest('ea.followup_cancelled')).toMatchObject({ detail: { id: item.id, via: 'ea' } })
   })
 })
@@ -120,8 +114,8 @@ describe('delivery', () => {
     const now = await schedule({ when: 'in 1 minute', note: 'Now' })
     await schedule({ when: 'in 1 hour', note: 'Later' })
     await makeDue(now.id)
-    expect((await send('GET', '/inbox/due', LOCAL)).status).toBe(403)
-    expect((await send('POST', '/inbox/deliver', LOCAL, { ids: [now.id], via: 'chat' })).status).toBe(403)
+    expect((await sendRaw('GET', '/inbox/due', undefined, LOCAL)).status).toBe(403)
+    expect((await sendRaw('POST', '/inbox/deliver', { ids: [now.id], via: 'chat' }, LOCAL)).status).toBe(403)
     expect((await due()).map((item) => item.title)).toEqual(['Now'])
   })
 
@@ -135,7 +129,7 @@ describe('delivery', () => {
     expect(entry).toMatchObject({ kind: 'inbox', message: { role: 'developer' } })
     expect(entry?.message.content).toMatch(/^Inbox: a follow-up you scheduled for .* is due: Check the voicemail PR\.$/)
     expect(await due()).toEqual([])
-    const page = await data<EaHistoryPage>(await send('GET', '/history', LOCAL))
+    const page = await data<EaHistoryPage>(await sendRaw('GET', '/history', undefined, LOCAL))
     expect(page.entries.map((e) => e.notice?.title)).toEqual(['Check the voicemail PR'])
     expect(await auditEvents.latest('ea.inbox_delivered')).toMatchObject({
       actor: 'system',
@@ -148,12 +142,12 @@ describe('delivery', () => {
     const b = await schedule({ when: 'in 1 minute', note: 'B' })
     const c = await schedule({ when: 'in 1 minute', note: 'C' })
     await Promise.all([a, b, c].map(async (item) => makeDue(item.id)))
-    const unread = async () => data<EaInboxUnread>(await send('GET', '/inbox/unread', LOCAL))
+    const unread = async () => data<EaInboxUnread>(await sendRaw('GET', '/inbox/unread', undefined, LOCAL))
     expect(await unread()).toEqual({ unread: 0, waiting: 3 })
     await deliver([a.id], 'voice')
     await deliver([b.id], 'chat')
     expect(await unread()).toEqual({ unread: 1, waiting: 1 })
-    expect(await data<{ acknowledged: number }>(await send('POST', '/inbox/read', LOCAL, {}))).toEqual({
+    expect(await data<{ acknowledged: number }>(await sendRaw('POST', '/inbox/read', {}, LOCAL))).toEqual({
       acknowledged: 1,
     })
     expect(await unread()).toEqual({ unread: 0, waiting: 1 })

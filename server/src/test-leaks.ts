@@ -17,6 +17,9 @@ export interface Leak {
   command: string
 }
 
+/** The short form of a run's id that names its temp folders, `seti-test-<tag>-...`. */
+export const runTag = (runId = process.env[RUN_MARKER] ?? '') => runId.slice(0, 8)
+
 /** Marks this run so every process it starts can be found again; returns the run's id. */
 export function markRun(): string {
   const id = randomUUID()
@@ -54,6 +57,18 @@ function environ(pid: string): Map<string, string> {
   return new Map(entries)
 }
 
+/**
+ * Whether a process belongs to the run: by its marker, or, for a set-id program such as ssh-agent
+ * whose environment cannot be read, by a path in its command line under the run's temp folders.
+ */
+function ofRun(pid: string, env: Map<string, string>, runId: string): boolean {
+  if (env.has(RUN_MARKER)) {
+    return env.get(RUN_MARKER) === runId
+  }
+  const unreadable = read(`/proc/${pid}/environ`) === null
+  return unreadable && (read(`/proc/${pid}/cmdline`) ?? '').includes(`/seti-test-${runTag(runId)}-`)
+}
+
 /** The parent pid from /proc stat, read after the name since a name may hold spaces. */
 function parentOf(pid: string): number | null {
   const stat = read(`/proc/${pid}/stat`)
@@ -69,7 +84,7 @@ export function leakedProcesses(runId: string, runner = process.pid): Leak[] {
   const leaks: Leak[] = []
   for (const pid of fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name))) {
     const env = environ(pid)
-    if (Number(pid) === runner || env.get(RUN_MARKER) !== runId || parentOf(pid) === runner) {
+    if (Number(pid) === runner || !ofRun(pid, env, runId) || parentOf(pid) === runner) {
       continue
     }
     let cwd = ''

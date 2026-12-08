@@ -16,6 +16,7 @@ import { removeTaskFiles } from './archive-files.js'
 import { tasks } from './db.js'
 import { sessionOptions, setupKey } from './session-spec.js'
 import { renderGuide, workspaceLine } from './seti-guide.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { workspaceDir } from './workspace/dir.js'
 import { openWorkspace } from './workspace/engine.js'
@@ -42,6 +43,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { send } = userApi(app)
 const made: string[] = []
 
 afterAll(async () => {
@@ -53,21 +55,6 @@ afterAll(async () => {
   }
   fs.rmSync(scratch, { recursive: true, force: true })
 })
-
-interface Reply<T> {
-  status: number
-  data: T
-}
-
-async function send<T = unknown>(method: string, url: string, body?: unknown, auth = USER_AUTH): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  return { status: res.status, data: (text === '' ? null : (JSON.parse(text) as { data: T }).data) as T }
-}
 
 const newTask = async (title: string) => {
   const task = (await send<Task>('POST', '/tasks', { title, prompt: 'Hi', cwd: scratch })).data

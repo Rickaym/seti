@@ -9,6 +9,7 @@ import { updateCodexSettings } from './codex-status.js'
 import { sql, tasks } from './db.js'
 import { auditEvents } from './store/audit.js'
 import { codexSettings } from './store/codex-settings.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { clearConnections, keyConnection } from './test-connections.js'
 
@@ -31,17 +32,18 @@ function program(name: string, version: string): string {
 }
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const HEADERS = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', 'content-type': 'application/json' }
 const runtimes = async (auth: object = USER_AUTH) =>
   (
-    (await (await app.request('/api/runtimes', { headers: { ...HEADERS, ...auth } })).json()) as {
+    (await (await sendRaw('GET', '/runtimes', undefined, { ...HEADERS, ...auth })).json()) as {
       data: RuntimesStatus
     }
   ).data
 const status = async (auth: object = USER_AUTH) => (await runtimes(auth)).codex
 const offered = async () => (await runtimes()).offers.map((offer) => offer.runtime)
 const change = async (body: object, auth: object = USER_AUTH) =>
-  app.request('/api/runtimes/codex', { method: 'PUT', headers: { ...HEADERS, ...auth }, body: JSON.stringify(body) })
+  sendRaw('PUT', '/runtimes/codex', body, { ...HEADERS, ...auth })
 
 /** A key connection in the default credential with a header on OpenAI's API and a dummy value. */
 const openaiKey = async () =>
@@ -114,8 +116,7 @@ describe('the Codex runtime in Settings', () => {
 })
 
 describe('a new Codex agent', () => {
-  const start = async (body: object) =>
-    app.request('/api/tasks', { method: 'POST', headers: { ...HEADERS, ...USER_AUTH }, body: JSON.stringify(body) })
+  const start = async (body: object) => sendRaw('POST', '/tasks', body, { ...HEADERS, ...USER_AUTH })
 
   it('is refused while Codex is off, also when only its model names it, and never runs a Codex model on Claude Code', async () => {
     await codexSettings.set(CODEX_SETTINGS_DEFAULTS)

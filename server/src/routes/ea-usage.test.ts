@@ -4,20 +4,14 @@ import { createApp } from '../app.js'
 import { sql } from '../db.js'
 import { auditEvents } from '../store/audit.js'
 import { eaUsage } from '../store/ea-usage.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 
 const app = createApp()
+const { sendRaw } = userApi(app, { prefix: '/api/ea', headers: {} })
 const LOCAL = { host: '127.0.0.1:3006', ...USER_AUTH, origin: 'http://127.0.0.1:3006' }
 const BOT = { ...LOCAL, ...EA_AUTH }
 const DAY_MS = 24 * 60 * 60 * 1000
-
-async function send(method: string, path: string, headers: Record<string, string>, body?: unknown) {
-  return app.request(`/api/ea${path}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
 
 async function data<T>(res: Response): Promise<T> {
   expect(res.status).toBe(200)
@@ -57,10 +51,10 @@ describe('EA usage', () => {
       { kind: 'stt', channel: 'voice', model: 'nova-3', ttfb_ms: 300 },
       { kind: 'tts', channel: 'voice', model: null, ttfb_ms: 200 },
     ]
-    expect(await data(await send('POST', '/usage', BOT, { records }))).toEqual({ recorded: 7 })
+    expect(await data(await sendRaw('POST', '/usage', { records }, BOT))).toEqual({ recorded: 7 })
     await eaUsage.add([modelCall('chat', 9000, [50_000, 0])], ago(8))
 
-    const stats = await data<EaUsageStats>(await send('GET', '/usage?zone=UTC', LOCAL))
+    const stats = await data<EaUsageStats>(await sendRaw('GET', '/usage?zone=UTC', undefined, LOCAL))
     expect(stats).toMatchObject({
       zone: 'UTC',
       window_days: 7,
@@ -80,7 +74,7 @@ describe('EA usage', () => {
   })
 
   it('answers with empty stats before the EA made any call', async () => {
-    const stats = await data<EaUsageStats>(await send('GET', '/usage', LOCAL))
+    const stats = await data<EaUsageStats>(await sendRaw('GET', '/usage', undefined, LOCAL))
     expect(stats).toMatchObject({
       calls_today: 0,
       calls_window: 0,
@@ -102,18 +96,18 @@ describe('EA usage', () => {
 
   it('takes reports only from the EA bot, and only numbers and labels', async () => {
     const records = [modelCall('chat', 500, [100, 0])]
-    expect((await send('POST', '/usage', LOCAL, { records })).status).toBe(403)
+    expect((await sendRaw('POST', '/usage', { records }, LOCAL)).status).toBe(403)
     const withText = [{ ...modelCall('chat', 500, [100, 0]), text: 'What is running?' }]
-    expect((await send('POST', '/usage', BOT, { records: withText })).status).toBe(400)
+    expect((await sendRaw('POST', '/usage', { records: withText }, BOT)).status).toBe(400)
     const prose = [{ ...modelCall('chat', 500, [100, 0]), model: 'tell me a secret' }]
-    expect((await send('POST', '/usage', BOT, { records: prose })).status).toBe(400)
-    expect((await send('POST', '/usage', BOT, { records: [] })).status).toBe(400)
+    expect((await sendRaw('POST', '/usage', { records: prose }, BOT)).status).toBe(400)
+    expect((await sendRaw('POST', '/usage', { records: [] }, BOT)).status).toBe(400)
     expect(await sql`SELECT 1 FROM ea_usage`).toHaveLength(0)
   })
 
   it('audits each think in numbers, never its question', async () => {
     const thought = { channel: 'voice', outcome: 'answered', question_chars: 42, duration_ms: 23_400, tool_rounds: 2 }
-    expect(await data(await send('POST', '/thoughts', BOT, thought))).toEqual({ recorded: true })
+    expect(await data(await sendRaw('POST', '/thoughts', thought, BOT))).toEqual({ recorded: true })
     expect(await auditEvents.latest('ea.thought')).toMatchObject({
       actor: 'user',
       subject_type: 'ea',
@@ -121,7 +115,7 @@ describe('EA usage', () => {
       detail: { ...thought, via: 'ea' },
     })
     const cancelled = { ...thought, outcome: 'cancelled', tool_rounds: 1 }
-    await data(await send('POST', '/thoughts', BOT, cancelled))
+    await data(await sendRaw('POST', '/thoughts', cancelled, BOT))
     expect((await auditEvents.latest('ea.thought'))?.summary).toBe(
       'EA thought a question through in 23 s with 1 round of reading: was cancelled',
     )
@@ -129,8 +123,8 @@ describe('EA usage', () => {
 
   it('takes thinks only from the EA bot, without their text', async () => {
     const thought = { channel: 'chat', outcome: 'failed', question_chars: 10, duration_ms: 900, tool_rounds: 0 }
-    expect((await send('POST', '/thoughts', LOCAL, thought)).status).toBe(403)
-    expect((await send('POST', '/thoughts', BOT, { ...thought, question: 'Which PR?' })).status).toBe(400)
-    expect((await send('POST', '/thoughts', BOT, { ...thought, outcome: 'maybe' })).status).toBe(400)
+    expect((await sendRaw('POST', '/thoughts', thought, LOCAL)).status).toBe(403)
+    expect((await sendRaw('POST', '/thoughts', { ...thought, question: 'Which PR?' }, BOT)).status).toBe(400)
+    expect((await sendRaw('POST', '/thoughts', { ...thought, outcome: 'maybe' }, BOT)).status).toBe(400)
   })
 })

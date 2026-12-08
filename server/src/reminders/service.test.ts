@@ -13,6 +13,7 @@ import { auditEvents } from '../store/audit.js'
 import { channelStore } from '../store/channels.js'
 import { eaInbox } from '../store/inbox.js'
 import { after, reminderStore } from '../store/reminders.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { stopReminderScripts } from './sandbox.js'
 import { runReminder } from './service.js'
@@ -35,21 +36,7 @@ afterAll(async () => {
 
 const app = createApp()
 const BASE = { host: '127.0.0.1:3006', 'content-type': 'application/json' }
-
-async function send(auth: Record<string, string>, method: string, path: string, body?: unknown) {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers: { ...BASE, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  return { status: res.status, json: (await res.json()) as { data: unknown; error?: { detail: string } } }
-}
-
-async function data<T>(auth: Record<string, string>, method: string, path: string, body?: unknown): Promise<T> {
-  const res = await send(auth, method, path, body)
-  expect(res.status, JSON.stringify(res.json)).toBe(200)
-  return res.json.data as T
-}
+const { send, sendOk } = userApi(app, { headers: BASE })
 
 const COUNTER = `export default ({ state, lastOutput }) => {
   const count = (state?.count ?? 0) + 1
@@ -57,12 +44,17 @@ const COUNTER = `export default ({ state, lastOutput }) => {
 }`
 
 async function newReminder(name: string, extra: Record<string, unknown> = {}): Promise<ReminderChannelInfo> {
-  return data<ReminderChannelInfo>(USER_AUTH, 'POST', '/channels/reminders', {
-    name,
-    script: COUNTER,
-    interval_s: 600,
-    ...extra,
-  })
+  return sendOk<ReminderChannelInfo>(
+    'POST',
+    '/channels/reminders',
+    {
+      name,
+      script: COUNTER,
+      interval_s: 600,
+      ...extra,
+    },
+    USER_AUTH,
+  )
 }
 
 async function queueTask(id: string): Promise<void> {
@@ -109,9 +101,14 @@ describe('reminder scheduling', () => {
     const next = Date.parse(reminder.reminder.next_run_at ?? '')
     expect(next - before).toBeGreaterThanOrEqual(600_000 - 1000)
     expect(next - Date.now()).toBeLessThanOrEqual(600_000)
-    const paused = await data<ReminderChannelInfo>(USER_AUTH, 'PUT', `/channels/reminders/${reminder.id}`, {
-      enabled: false,
-    })
+    const paused = await sendOk<ReminderChannelInfo>(
+      'PUT',
+      `/channels/reminders/${reminder.id}`,
+      {
+        enabled: false,
+      },
+      USER_AUTH,
+    )
     expect(paused.reminder).toMatchObject({ status: 'paused', next_run_at: null })
     expect(await nextRunOf(reminder.id)).toBeNull()
   })
@@ -266,10 +263,15 @@ describe('reminder runs', () => {
   it('delivers each message to its subscribers as a channel event, with its state carried over', async () => {
     const reminder = await newReminder('Standup', { subscribe_ea: true })
     await queueTask('standup-agent')
-    await data(USER_AUTH, 'POST', `/channels/${reminder.id}/subscriptions`, {
-      target: 'task',
-      task_id: 'standup-agent',
-    })
+    await sendOk(
+      'POST',
+      `/channels/${reminder.id}/subscriptions`,
+      {
+        target: 'task',
+        task_id: 'standup-agent',
+      },
+      USER_AUTH,
+    )
     await runReminder(reminder.id, 'schedule')
     await runReminder(reminder.id, 'manual')
 
@@ -310,18 +312,23 @@ describe('reminder runs', () => {
     for (let i = 0; i < REMINDER_LIMITS.failuresBeforeFailing; i++) {
       await runReminder(reminder.id, 'schedule')
     }
-    const failing = await data<ReminderChannelInfo>(USER_AUTH, 'GET', `/channels/reminders/${reminder.id}`)
+    const failing = await sendOk<ReminderChannelInfo>('GET', `/channels/reminders/${reminder.id}`, undefined, USER_AUTH)
     expect(failing.reminder).toMatchObject({ status: 'failing', failures: REMINDER_LIMITS.failuresBeforeFailing })
     expect(failing.recent.map((event) => [event.kind, event.severity, event.title])).toEqual([
       ['reminder_failed', 'warning', 'Flaky is failing'],
     ])
 
-    await data(USER_AUTH, 'PUT', `/channels/reminders/${reminder.id}`, { script: "export default () => 'back'" })
+    await sendOk('PUT', `/channels/reminders/${reminder.id}`, { script: "export default () => 'back'" }, USER_AUTH)
     await runReminder(reminder.id, 'manual')
-    const recovered = await data<ReminderChannelInfo>(USER_AUTH, 'GET', `/channels/reminders/${reminder.id}`)
+    const recovered = await sendOk<ReminderChannelInfo>(
+      'GET',
+      `/channels/reminders/${reminder.id}`,
+      undefined,
+      USER_AUTH,
+    )
     expect(recovered.reminder.status).toBe('ok')
     expect(recovered.recent.map((event) => event.kind)).toEqual(['reminder_recovered', 'reminder', 'reminder_failed'])
-    const runs = await data<ReminderRun[]>(USER_AUTH, 'GET', `/channels/reminders/${reminder.id}/runs`)
+    const runs = await sendOk<ReminderRun[]>('GET', `/channels/reminders/${reminder.id}/runs`, undefined, USER_AUTH)
     expect(runs.map((run) => run.outcome)).toEqual(['ok', 'error', 'error', 'error', 'empty'])
     expect(runs[1]?.error).toBe('Error: no')
     expect(recovered.reminder.runs).toHaveLength(3)
@@ -349,37 +356,52 @@ describe('reminder runs', () => {
 describe('reminder routes', () => {
   it('test runs a draft without delivering or storing, and with a saved reminder its last run', async () => {
     const reminder = await newReminder('Tested', { subscribe_ea: true })
-    const draft = await data<ReminderTestResult>(USER_AUTH, 'POST', '/channels/reminders/test', { script: COUNTER })
+    const draft = await sendOk<ReminderTestResult>('POST', '/channels/reminders/test', { script: COUNTER }, USER_AUTH)
     expect(draft).toMatchObject({ outcome: 'ok', message: 'Standup 1\nlast: null', state: { count: 1 } })
     await runReminder(reminder.id, 'schedule')
-    const saved = await data<ReminderTestResult>(USER_AUTH, 'POST', '/channels/reminders/test', {
-      script: COUNTER,
-      channel_id: reminder.id,
-    })
+    const saved = await sendOk<ReminderTestResult>(
+      'POST',
+      '/channels/reminders/test',
+      {
+        script: COUNTER,
+        channel_id: reminder.id,
+      },
+      USER_AUTH,
+    )
     expect(saved).toMatchObject({ outcome: 'ok', message: 'Standup 2\nlast: Standup 1\nlast: null' })
     expect(await reminderStore.get(reminder.id)).toMatchObject({ state: { count: 1 } })
     expect(await channelStore.recent(reminder.id, 10)).toHaveLength(1)
   })
 
   it('lists reminders with other channels, runs now, audits and deletes, and the EA may do all of it', async () => {
-    const reminder = await data<ReminderChannelInfo>(EA_AUTH, 'POST', '/channels/reminders', {
-      name: 'EA made',
-      script: "export default () => 'from the EA'",
-    })
+    const reminder = await sendOk<ReminderChannelInfo>(
+      'POST',
+      '/channels/reminders',
+      {
+        name: 'EA made',
+        script: "export default () => 'from the EA'",
+      },
+      EA_AUTH,
+    )
     expect(reminder.reminder).toMatchObject({ interval_s: REMINDER_LIMITS.intervalDefaultS, status: 'pending' })
-    const listed = await data<ChannelInfo[]>(USER_AUTH, 'GET', '/channels')
+    const listed = await sendOk<ChannelInfo[]>('GET', '/channels', undefined, USER_AUTH)
     expect(listed.find((info) => info.id === reminder.id)).toMatchObject({ source: 'reminder', preset: 'reminder' })
 
-    const ran = await data<ReminderChannelInfo>(EA_AUTH, 'POST', `/channels/reminders/${reminder.id}/run`)
+    const ran = await sendOk<ReminderChannelInfo>('POST', `/channels/reminders/${reminder.id}/run`, undefined, EA_AUTH)
     expect(ran.reminder.runs[0]).toMatchObject({ trigger: 'manual', outcome: 'ok', message: 'from the EA' })
     expect(ran.deliveries[0]).toMatchObject({ reason: 'stored; no subscribers' })
-    const changed = await data<ReminderChannelInfo>(EA_AUTH, 'PUT', `/channels/reminders/${reminder.id}`, {
-      interval_s: 120,
-      script: 'export default () => null',
-    })
+    const changed = await sendOk<ReminderChannelInfo>(
+      'PUT',
+      `/channels/reminders/${reminder.id}`,
+      {
+        interval_s: 120,
+        script: 'export default () => null',
+      },
+      EA_AUTH,
+    )
     expect(changed.reminder.interval_s).toBe(120)
 
-    await data(EA_AUTH, 'DELETE', `/channels/${reminder.id}`)
+    await sendOk('DELETE', `/channels/${reminder.id}`, undefined, EA_AUTH)
     expect(await reminderStore.get(reminder.id)).toBeUndefined()
     const latest = async (kind: Parameters<typeof auditEvents.latest>[0]) => (await auditEvents.latest(kind))?.summary
     expect(await latest('system.channel_created')).toBe('Created the reminder EA made')
@@ -389,12 +411,17 @@ describe('reminder routes', () => {
   })
 
   it('refuses a script over its size cap and an interval under a minute', async () => {
-    const big = await send(USER_AUTH, 'POST', '/channels/reminders', {
-      name: 'Big',
-      script: 'x'.repeat(REMINDER_LIMITS.scriptMaxChars + 1),
-    })
+    const big = await send(
+      'POST',
+      '/channels/reminders',
+      {
+        name: 'Big',
+        script: 'x'.repeat(REMINDER_LIMITS.scriptMaxChars + 1),
+      },
+      USER_AUTH,
+    )
     expect(big.status).toBe(400)
-    const fast = await send(USER_AUTH, 'POST', '/channels/reminders', { name: 'Fast', script: COUNTER, interval_s: 30 })
+    const fast = await send('POST', '/channels/reminders', { name: 'Fast', script: COUNTER, interval_s: 30 }, USER_AUTH)
     expect(fast.status).toBe(400)
   })
 })

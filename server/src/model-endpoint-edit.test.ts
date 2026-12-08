@@ -12,6 +12,7 @@ import type * as ProxyOwner from './proxy-owner.js'
 import { proxyConnections } from './proxy-owner.js'
 import { auditEvents } from './store/audit.js'
 import { connectionRows } from './store/connections.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { clearConnections } from './test-connections.js'
 
@@ -26,6 +27,7 @@ vi.mock('./proxy-owner.js', async (importOriginal) => ({
 
 const app = createApp()
 const BASE = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', 'content-type': 'application/json' }
+const { sendRaw } = userApi(app, { prefix: '/api/runtimes', headers: BASE })
 const OLD_HOST = 'llm.lab.example'
 const NEW_HOST = 'gpu.lab.example'
 const KEY = `endpoint-key-${randomUUID()}`
@@ -33,15 +35,8 @@ const NEW_KEY = `endpoint-key-${randomUUID()}`
 const ADD = { name: 'lab', base_url: `https://${OLD_HOST}/v1`, model: 'qwen-32b', key: KEY, context_k: 64 }
 const EDIT = { name: 'lab', base_url: `https://${OLD_HOST}/v1`, model: 'qwen-32b', context_k: 64, images: false }
 
-const send = async (auth: Record<string, string>, method: string, url: string, body?: object) =>
-  app.request(`/api/runtimes${url}`, {
-    method,
-    headers: { ...BASE, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-
 async function edit(body: object): Promise<{ status: number; text: string; endpoint: ModelEndpoint | undefined }> {
-  const response = await send(USER_AUTH, 'PUT', '/endpoints/lab', body)
+  const response = await sendRaw('PUT', '/endpoints/lab', body, USER_AUTH)
   const text = await response.text()
   const parsed = JSON.parse(text) as { data?: ModelEndpoint }
   return { status: response.status, text, endpoint: parsed.data }
@@ -71,7 +66,7 @@ beforeEach(async () => {
   await sql`DELETE FROM model_endpoint`
   await clearConnections()
   await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE requested_model LIKE 'custom:lab%'`
-  expect((await send(USER_AUTH, 'POST', '/endpoints', ADD)).status).toBe(200)
+  expect((await sendRaw('POST', '/endpoints', ADD, USER_AUTH)).status).toBe(200)
   vi.mocked(proxyConnections).mockClear()
 })
 
@@ -82,12 +77,14 @@ afterAll(async () => {
 
 describe('editing a custom endpoint', () => {
   it('belongs to the user alone: the EA and agents are refused', async () => {
-    expect((await send(EA_AUTH, 'PUT', '/endpoints/lab', { ...EDIT, model: 'other' })).status).toBe(403)
+    expect((await sendRaw('PUT', '/endpoints/lab', { ...EDIT, model: 'other' }, EA_AUTH)).status).toBe(403)
     const agent = { id: randomUUID(), title: 'Asker', seti_control: 'full' as const }
     const request = modelEndpointEdit.parse({ ...EDIT, model: 'other' })
     await expect(asAgent(agent, async () => editEndpoint('lab', request))).rejects.toThrow(/Agents cannot/)
     expect((await edit({ ...EDIT, base_url: 'http://llm.lab.example/v1' })).status).toBe(400)
-    const status = (await (await send(USER_AUTH, 'GET', '')).json()) as { data: { endpoints: ModelEndpoint[] } }
+    const status = (await (await sendRaw('GET', '', undefined, USER_AUTH)).json()) as {
+      data: { endpoints: ModelEndpoint[] }
+    }
     expect(status.data.endpoints[0]).toMatchObject({ model: 'qwen-32b', base_url: `https://${OLD_HOST}/v1` })
   })
 
@@ -150,12 +147,12 @@ describe('editing a custom endpoint', () => {
     expect(error.title).toBe(`Keep the name lab while agents or roles run on it: "${on.title}"`)
     expect(await connectionRows.byName('endpoint_lab')).toBeDefined()
     await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE id = ${on.id}`
-    const renamed = await send(USER_AUTH, 'PUT', '/endpoints/lab', { ...EDIT, name: 'lab_two' })
+    const renamed = await sendRaw('PUT', '/endpoints/lab', { ...EDIT, name: 'lab_two' }, USER_AUTH)
     expect(renamed.status).toBe(200)
     const row = await keyRow('endpoint_lab_two')
     expect(row).toMatchObject({ env: 'ENDPOINT_LAB_TWO', hosts: [OLD_HOST] })
     expect(await connectionValue(row)).toBe(KEY)
     expect(await connectionRows.byName('endpoint_lab')).toBeUndefined()
-    expect((await send(USER_AUTH, 'PUT', '/endpoints/lab', EDIT)).status).toBe(404)
+    expect((await sendRaw('PUT', '/endpoints/lab', EDIT, USER_AUTH)).status).toBe(404)
   })
 })

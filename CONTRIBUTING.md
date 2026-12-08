@@ -306,6 +306,10 @@ Report a vulnerability through GitHub's private vulnerability reporting on
 - An on/off setting in a settings row is a switch at the row's right. A pressed toggle button is
   for a mode in a toolbar or a header, or one of several modes in a row of buttons. Neither is
   ever a select.
+- A row whose value is a list, a control of several parts, a long path or anything that wraps or
+  is cut off at phone width stacks: its label on top, its value below at full width (`stack` on
+  `SettingRow` and on the agent settings' `Row`). A row with one short value or one switch keeps
+  them side by side. A stacked value is never cut off.
 - Every flow works on a phone, configuration included. Touch targets stay large enough for a
   finger, and nothing scrolls sideways.
 - Needs you holds the agents that cannot go on without the user, each with a reason line, and the

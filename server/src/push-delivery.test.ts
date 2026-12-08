@@ -12,26 +12,10 @@ import { createApp } from './app.js'
 import { browser, subscription, type Browser } from './fake-push.js'
 import { auditEvents } from './store/audit.js'
 import { pushDevices } from './store/notifications.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 
 const app = createApp()
-
-interface Reply<T> {
-  status: number
-  data: T
-}
-
-async function send<T>(method: string, url: string, body?: unknown): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  if (res.status === 204) {
-    return { status: 204, data: undefined as T }
-  }
-  return { status: res.status, data: ((await res.json()) as { data: T }).data }
-}
+const { send } = userApi(app)
 
 async function subscribe(b: Browser, label = b.id): Promise<void> {
   expect((await send('PUT', `/notifications/devices/${b.id}`, { subscription: subscription(b), label })).status).toBe(

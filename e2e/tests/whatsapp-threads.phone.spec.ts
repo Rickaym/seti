@@ -5,6 +5,7 @@ import {
   bridgeWebhook,
   expectChatsNeeded,
   expectWhatsappSwitches,
+  keepFollowedGroup,
   seedChatFollower,
   stopFollowedChat,
 } from './support/whatsapp-threads.js'
@@ -26,4 +27,8 @@ test('a followed WhatsApp chat stops with a tap on a phone', async ({ page }) =>
 test('a followed WhatsApp chat says on a phone that its replies need Chats on', async ({ page, request, baseURL }) => {
   const name = `Phone chats ${randomUUID().slice(0, 8)}`
   await expectChatsNeeded(page, request, { baseURL: baseURL ?? '', name, number: '491701110004', tap: true })
+})
+
+test('a WhatsApp group kept with a tap on a phone takes all messages', async ({ page }) => {
+  await keepFollowedGroup(page, '12036300000000000012@g.us', true)
 })

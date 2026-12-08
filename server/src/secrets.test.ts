@@ -10,21 +10,15 @@ import { agentToken, agentTokenStamp, githubTokenMode, importAgentTokenFile } fr
 import { githubTokens, secret, secrets, SecretUnreadableError } from './secrets.js'
 import { auditEvents } from './store/audit.js'
 import { channelStore } from './store/channels.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const GITHUB = `github_pat_${'A1b2C3'.repeat(12)}`
 const CLAUDE = `sk-ant-oat01-${'Zy9x'.repeat(16)}`
 const app = createApp()
 const LOCAL = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', ...USER_AUTH }
+const { sendRaw } = userApi(app, { headers: {}, auth: LOCAL })
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-secrets-'))
-
-async function send(method: string, url: string, body?: unknown, headers: Record<string, string> = LOCAL) {
-  return app.request(`/api${url}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
 
 beforeEach(async () => {
   await sql`DELETE FROM secret`
@@ -65,10 +59,10 @@ describe('secret store', () => {
 describe('secret routes', () => {
   it('sets, lists and clears secrets without sending a value back', async () => {
     const texts: string[] = []
-    const set = await send('PUT', '/secrets/claude_oauth_token', { value: CLAUDE })
+    const set = await sendRaw('PUT', '/secrets/claude_oauth_token', { value: CLAUDE })
     expect(set.status).toBe(200)
     texts.push(await set.text())
-    const list = await send('GET', '/secrets')
+    const list = await sendRaw('GET', '/secrets')
     const listText = await list.text()
     texts.push(listText)
     const statuses = (JSON.parse(listText) as { data: SecretStatus[] }).data
@@ -78,9 +72,9 @@ describe('secret routes', () => {
       source: 'settings',
     })
     for (const url of ['/system', '/sandbox', '/audit']) {
-      texts.push(await (await send('GET', url)).text())
+      texts.push(await (await sendRaw('GET', url)).text())
     }
-    const cleared = await send('DELETE', '/secrets/claude_oauth_token')
+    const cleared = await sendRaw('DELETE', '/secrets/claude_oauth_token')
     texts.push(await cleared.text())
     expect((JSON.parse(texts.at(-1) ?? '{}') as { data: SecretStatus }).data.configured).toBe(false)
     for (const text of texts) {
@@ -89,10 +83,10 @@ describe('secret routes', () => {
   })
 
   it('audits each set and clear without the value', async () => {
-    await send('PUT', '/secrets/claude_oauth_token', { value: CLAUDE })
+    await sendRaw('PUT', '/secrets/claude_oauth_token', { value: CLAUDE })
     const setEvent = await auditEvents.latest('system.secret_set')
     expect(setEvent).toMatchObject({ actor: 'user', subject_id: 'claude_oauth_token' })
-    await send('DELETE', '/secrets/claude_oauth_token')
+    await sendRaw('DELETE', '/secrets/claude_oauth_token')
     const cleared = await auditEvents.latest('system.secret_cleared')
     expect(cleared).toMatchObject({ actor: 'user', subject_id: 'claude_oauth_token' })
     for (const event of [setEvent, cleared] as (AuditEvent | undefined)[]) {
@@ -102,19 +96,19 @@ describe('secret routes', () => {
 
   it('does not audit clearing a secret that was not set', async () => {
     const before = await auditEvents.latest('system.secret_cleared')
-    expect((await send('DELETE', '/secrets/claude_oauth_token')).status).toBe(200)
+    expect((await sendRaw('DELETE', '/secrets/claude_oauth_token')).status).toBe(200)
     expect(await auditEvents.latest('system.secret_cleared')).toEqual(before)
   })
 
   it('refuses unknown names, malformed values and the EA', async () => {
-    expect((await send('PUT', '/secrets/aws_key', { value: CLAUDE })).status).toBe(404)
-    expect((await send('PUT', '/secrets/github_agent_token', { value: GITHUB })).status).toBe(404)
-    expect((await send('PUT', '/secrets/claude_oauth_token', { value: 'has spaces in it' })).status).toBe(400)
-    expect((await send('PUT', '/secrets/claude_oauth_token', { value: 'short' })).status).toBe(400)
+    expect((await sendRaw('PUT', '/secrets/aws_key', { value: CLAUDE })).status).toBe(404)
+    expect((await sendRaw('PUT', '/secrets/github_agent_token', { value: GITHUB })).status).toBe(404)
+    expect((await sendRaw('PUT', '/secrets/claude_oauth_token', { value: 'has spaces in it' })).status).toBe(400)
+    expect((await sendRaw('PUT', '/secrets/claude_oauth_token', { value: 'short' })).status).toBe(400)
     const ea = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', ...EA_AUTH }
-    expect((await send('GET', '/secrets', undefined, ea)).status).toBe(403)
-    expect((await send('PUT', '/secrets/claude_oauth_token', { value: CLAUDE }, ea)).status).toBe(403)
-    expect((await send('GET', '/secrets', undefined, { host: '127.0.0.1:3006' })).status).toBe(401)
+    expect((await sendRaw('GET', '/secrets', undefined, ea)).status).toBe(403)
+    expect((await sendRaw('PUT', '/secrets/claude_oauth_token', { value: CLAUDE }, ea)).status).toBe(403)
+    expect((await sendRaw('GET', '/secrets', undefined, { host: '127.0.0.1:3006' })).status).toBe(401)
   })
 })
 

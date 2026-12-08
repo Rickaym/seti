@@ -9,6 +9,7 @@ import { callSetiTool } from '../seti-tools/server.js'
 import { auditEvents } from '../store/audit.js'
 import { changeRequests } from '../store/change-requests.js'
 import { taskMemoryCaps } from '../store/memory.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 
 /** Allow and Deny hand the agent its update at once, which starts a turn of this fake session. */
@@ -21,6 +22,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const [requestChange] = REQUEST_TOOLS
 
 async function newTask(): Promise<Task> {
@@ -44,11 +46,7 @@ async function propose(caller: Task, line: string, reason = 'The build runs out 
 }
 
 const answer = async (task: Task, id: string, body: object, auth: Record<string, string> = USER_AUTH) =>
-  app.request(`/api/tasks/${task.id}/change-requests/${id}`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  sendRaw('POST', `/tasks/${task.id}/change-requests/${id}`, body, auth)
 
 const lastAudit = async (kind: string) => (await auditEvents.page(auditQuery.parse({ kind, limit: 1 }))).events.at(0)
 

@@ -42,6 +42,7 @@ import {
 import { auditEvents } from './store/audit.js'
 import { sharedTools } from './store/shared-tools.js'
 import { removeTaskSandbox } from './task-sandbox.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const bwrapWorks = (() => {
@@ -64,6 +65,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const [requestChange] = REQUEST_TOOLS
 const DESCRIPTION = 'Use it to list the open invoices of a customer: run it with the customer id.'
 
@@ -135,15 +137,8 @@ async function filed(caller: Task, change: object): Promise<ChangeRequest & { ch
   return (result.json() as { request: ChangeRequest & { change: SharedToolChange } }).request
 }
 
-const send = async (method: string, url: string, body?: object, auth: Record<string, string> = USER_AUTH) =>
-  app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-
 const answer = async (task: Task, id: string, decision: 'allow' | 'deny', auth = USER_AUTH) =>
-  send('POST', `/tasks/${task.id}/change-requests/${id}`, { decision }, auth)
+  sendRaw('POST', `/tasks/${task.id}/change-requests/${id}`, { decision }, auth)
 
 const lastAudit = async (kind: string) => (await auditEvents.page(auditQuery.parse({ kind, limit: 1 }))).events.at(0)
 
@@ -482,15 +477,15 @@ describe('managing shared tools', () => {
     expect(SETI_TOOLS.map((tool) => tool.name)).not.toContain('disable_tool')
     await expect(asAgent(full, async () => setSharedToolEnabled(name, false))).rejects.toThrow(/Agents cannot/)
     expect((await sharedTools.get(name))?.enabled).toBe(true)
-    expect((await send('PATCH', `/shared-tools/${name}`, { enabled: false }, EA_AUTH)).status).toBe(200)
+    expect((await sendRaw('PATCH', `/shared-tools/${name}`, { enabled: false }, EA_AUTH)).status).toBe(200)
     expect((await sharedTools.get(name))?.enabled).toBe(false)
     expect(await lastAudit('shared_tool.disabled')).toMatchObject({ actor: 'user', detail: { name, via: 'ea' } })
     expect(await sharedToolFolders(full)).toEqual([])
 
-    expect((await send('PATCH', `/shared-tools/${name}`, { enabled: true }, EA_AUTH)).status).toBe(403)
+    expect((await sendRaw('PATCH', `/shared-tools/${name}`, { enabled: true }, EA_AUTH)).status).toBe(403)
     await expect(asAgent(full, async () => setSharedToolEnabled(name, true))).rejects.toThrow(/Agents cannot/)
     expect((await sharedTools.get(name))?.enabled).toBe(false)
-    expect((await send('PATCH', `/shared-tools/${name}`, { enabled: true })).status).toBe(200)
+    expect((await sendRaw('PATCH', `/shared-tools/${name}`, { enabled: true })).status).toBe(200)
     expect(await lastAudit('shared_tool.enabled')).toMatchObject({ actor: 'user', detail: { name } })
     await sharedTools.remove(name)
   })
@@ -498,14 +493,14 @@ describe('managing shared tools', () => {
   it('serves the list without the code and one tool with it', async () => {
     const body = 'print("listed")\n'
     const { name } = await published(body)
-    const list = (await (await send('GET', '/shared-tools')).json()) as { data: Record<string, unknown>[] }
+    const list = (await (await sendRaw('GET', '/shared-tools')).json()) as { data: Record<string, unknown>[] }
     const row = list.data.find((tool) => tool.name === name)
     expect(row).toMatchObject({ name, sha256: hashOf(name, body), bytes: body.length, input: INPUT })
     expect(row).not.toHaveProperty('content')
-    const one = (await (await send('GET', `/shared-tools/${name}`)).json()) as { data: object }
+    const one = (await (await sendRaw('GET', `/shared-tools/${name}`)).json()) as { data: object }
     expect(one.data).toMatchObject({ name, content: body })
-    expect((await send('GET', '/shared-tools/No_Such')).status).toBe(400)
-    expect((await send('GET', '/shared-tools/no-such')).status).toBe(404)
+    expect((await sendRaw('GET', '/shared-tools/No_Such')).status).toBe(400)
+    expect((await sendRaw('GET', '/shared-tools/no-such')).status).toBe(404)
     await sharedTools.remove(name)
   })
 
@@ -515,7 +510,7 @@ describe('managing shared tools', () => {
     const dir = toolFolder(tool ?? { name, sha256: '' })
     await expect(asAgent(await newTask('full'), async () => removeSharedTool(name))).rejects.toThrow(/Agents cannot/)
     expect(fs.existsSync(dir)).toBe(true)
-    expect((await send('DELETE', `/shared-tools/${name}`)).status).toBe(204)
+    expect((await sendRaw('DELETE', `/shared-tools/${name}`)).status).toBe(204)
     expect(await sharedTools.get(name)).toBeUndefined()
     expect(fs.existsSync(dir)).toBe(false)
     expect(await lastAudit('shared_tool.removed')).toMatchObject({
@@ -523,6 +518,6 @@ describe('managing shared tools', () => {
       subject_id: name,
       detail: { name, sha256: tool?.sha256 },
     })
-    expect((await send('DELETE', `/shared-tools/${name}`)).status).toBe(404)
+    expect((await sendRaw('DELETE', `/shared-tools/${name}`)).status).toBe(404)
   })
 })

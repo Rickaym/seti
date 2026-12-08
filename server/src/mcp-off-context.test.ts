@@ -12,6 +12,7 @@ import { mcpOffContext, mcpToolPrefix, offServersText, toolHint } from './mcp-of
 import { REQUEST_TOOLS } from './seti-tools/requests.js'
 import { callSetiTool } from './seti-tools/server.js'
 import { mcpDefaults, taskMcpChoices } from './store/mcp.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const sdk = await vi.hoisted(async () => {
@@ -77,6 +78,7 @@ const snapshot = (servers: McpServer[]): CapabilitiesSnapshot => ({
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const [requestChange] = REQUEST_TOOLS
 
 let count = 0
@@ -102,11 +104,7 @@ async function ask(caller: Task, name: string) {
 }
 
 const answer = async (task: Task, id: string, auth: Record<string, string> = USER_AUTH) =>
-  app.request(`/api/tasks/${task.id}/change-requests/${id}`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ decision: 'allow' }),
-  })
+  sendRaw('POST', `/tasks/${task.id}/change-requests/${id}`, { decision: 'allow' }, auth)
 
 const deniedOf = (options: Sdk.Options | undefined) =>
   typeof options?.settings === 'object' ? (options.settings.deniedMcpServers ?? []).map((d) => d.serverName) : null
