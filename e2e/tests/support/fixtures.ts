@@ -16,6 +16,7 @@ import { openSeedDb } from './db.js'
 import { paths, USER_HEADERS } from './env.js'
 import { startGeminiRegistry, stopGeminiRegistry } from './gemini-registry.js'
 import { startDemoServer, startWorkerServer, type WorkerServer } from './server.js'
+import { FOLDED_KEYS, openFoldedCards } from './settings-fold.js'
 
 const FAILED_RESOURCE = /^Failed to load resource: the server responded with a status of \d{3}/
 
@@ -75,6 +76,9 @@ interface Fixtures {
   allowedCspViolations: RegExp[]
   /** Failure toasts and request notifications stay off unless a spec turns them on. */
   failureToasts: boolean
+  /** Settings cards that fold start folded; otherwise a spec finds every card open. */
+  foldedCards: boolean
+  openFolds: undefined
   failOnBrowserErrors: undefined
   leaveFocus: undefined
   assetsOutsideChromium: undefined
@@ -135,6 +139,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   allowedConsoleErrors: [[], { option: true }],
   allowedCspViolations: [[], { option: true }],
   failureToasts: [false, { option: true }],
+  foldedCards: [false, { option: true }],
   assetsOutsideChromium: [
     async ({ context, serviceWorkers, setiServer }, use) => {
       if (serviceWorkers === 'block') {
@@ -189,6 +194,15 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       const left = page.waitForRequest((req) => isFocus(req.url()), { timeout: 1000 }).catch(() => null)
       await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))).catch(() => undefined)
       await left
+    },
+    { auto: true },
+  ],
+  openFolds: [
+    async ({ page, foldedCards }, use) => {
+      if (!foldedCards) {
+        await page.addInitScript(openFoldedCards, FOLDED_KEYS)
+      }
+      await use(undefined)
     },
     { auto: true },
   ],
