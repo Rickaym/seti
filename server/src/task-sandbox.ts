@@ -205,9 +205,14 @@ const taskDir = sandboxDirOf
 /** The host directory a task's sandbox sees as /tmp. */
 export const sandboxTmpDir = (taskId: string) => path.join(taskDir(taskId), 'tmp')
 
+/** Stops a task's proxy and ssh-agent, as when it is archived; its next session starts them again. */
+export async function stopTaskSandbox(taskId: string): Promise<void> {
+  await proxyGone(taskId, async () => closeTaskProxy(taskId))
+}
+
 /** Stops a deleted task's proxy and removes its sandbox state. */
 export async function removeTaskSandbox(taskId: string): Promise<void> {
-  await proxyGone(taskId, async () => closeTaskProxy(taskId))
+  await stopTaskSandbox(taskId)
   fs.rmSync(taskDir(taskId), { recursive: true, force: true })
 }
 
