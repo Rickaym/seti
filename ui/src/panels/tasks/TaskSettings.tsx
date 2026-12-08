@@ -12,7 +12,6 @@ import { useSandboxed } from '@/hooks/useSandboxed'
 import { WIDE_BUTTON, WIDE_LABEL } from '@/lib/wide-label'
 import { TaskAccessDialog } from '@/panels/access/TaskAccess'
 import { ContinueOn } from '@/panels/tasks/ContinueOn'
-import { DreamActions } from '@/panels/tasks/DreamActions'
 import { LifecycleActions } from '@/panels/tasks/LifecycleActions'
 import { NewRoleDialog, type RoleOwner } from '@/panels/tasks/RolePicker'
 import { SessionFields } from '@/panels/tasks/SessionFields'
@@ -118,7 +117,7 @@ export const TaskSettings = memo(function TaskSettingsView({
     general: (
       <Fields>
         <SettingRows tab="general" context={context} />
-        <Row label="Folders">
+        <Row label="Folders" stack>
           <TaskLocation task={task} onChanged={onChanged} />
         </Row>
       </Fields>
@@ -127,7 +126,7 @@ export const TaskSettings = memo(function TaskSettingsView({
       <Fields>
         <SettingRows tab="access" context={context} />
         {task.setup !== null && task.setup.withheld.length > 0 && (
-          <Row label="Held back">
+          <Row label="Held back" stack>
             <HeldBack setup={task.setup} />
           </Row>
         )}
@@ -184,7 +183,6 @@ export const TaskSettings = memo(function TaskSettingsView({
   )
   const actions = (
     <div className="grid gap-2">
-      {caps?.dreams !== false && <DreamActions taskId={task.id} open={open} />}
       <ContinueOn
         task={task}
         running={running}
