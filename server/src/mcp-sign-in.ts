@@ -120,6 +120,7 @@ export function withSignIn(
       }),
       ...(facts.secretsMissing.has(server.name) ? { client_secret_missing: true } : {}),
       ...(facts.shortLived.has(server.name) ? { short_sign_in: true } : {}),
+      ...(facts.clientIds.has(server.name) ? { own_client: true } : {}),
     })),
   }
 }

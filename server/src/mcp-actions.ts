@@ -7,6 +7,7 @@ import {
   type McpServer,
   type McpServerChange,
   type McpServerRequest,
+  type McpAuthStart,
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { capabilityCache } from './capabilities.js'
@@ -17,7 +18,10 @@ import { HttpError } from './http.js'
 import { taskMcpSession } from './mcp-access.js'
 import { mcpAuth } from './mcp-auth.js'
 import { serverDir } from './mcp-borrowed.js'
+import { callbackUri } from './mcp-callback-address.js'
 import { mcpConfig } from './mcp-config.js'
+import { DirectUnavailable } from './mcp-direct-oauth.js'
+import { browserOwner, directSignIn } from './mcp-direct.js'
 import { forgetRemovedMcpServer } from './mcp-presence.js'
 import { configEntry, withSignIn } from './mcp-sign-in.js'
 
@@ -110,6 +114,14 @@ export async function removeMcpServer(
   return change
 }
 
+/** A sign-in from the user's own page: where to come back to, or the paste box asked for. */
+interface SignInOptions {
+  returnTo?: string
+  paste?: boolean
+  /** The origin of Seti's page that started it, from `startOrigin`; null when unknown. */
+  origin?: string | null
+}
+
 interface SignInTarget {
   name: string
   cwd: string
@@ -143,12 +155,40 @@ async function agentTarget(name: string, taskId: string): Promise<SignInTarget |
  * Starts an OAuth sign-in to a server that offers one; the result holds the link to open. From an
  * agent's access, the agent's own session decides: the host probe may connect where it fails.
  */
-export async function startMcpSignIn(name: string, repoId: string | undefined, taskId?: string) {
+export async function startMcpSignIn(
+  name: string,
+  repoId: string | undefined,
+  taskId?: string,
+  options: SignInOptions = {},
+): Promise<McpAuthStart> {
   const target = (taskId === undefined ? null : await agentTarget(name, taskId)) ?? (await hostTarget(name, repoId))
+  const owner = browserOwner()
+  let fallback: string | null = null
+  if (owner !== null && options.paste !== true) {
+    const scope = taskId === undefined ? `repo:${repoId ?? ''}` : `task:${taskId}`
+    try {
+      const returnTo = options.returnTo ?? '/'
+      const origin = options.origin ?? null
+      const redirectUri = origin === null ? null : callbackUri(origin)
+      const started = await directSignIn.start({
+        name: target.name,
+        cwd: target.cwd,
+        scope,
+        owner,
+        returnTo,
+        redirectUri,
+      })
+      const summary = `Started a sign-in to MCP server ${target.name} that returns to Seti`
+      await auditMcp('mcp.signin_started', target.name, summary, { ...target.detail, direct: true })
+      return started
+    } catch (e) {
+      fallback = e instanceof DirectUnavailable ? e.message : 'Seti could not prepare a sign-in that returns here.'
+    }
+  }
   try {
     const started = await mcpAuth.start(target.name, target.cwd)
     await auditMcp('mcp.signin_started', target.name, `Started sign-in to MCP server ${target.name}`, target.detail)
-    return started
+    return { ...started, fallback_reason: started.callback_expected ? fallback : null }
   } catch (e) {
     const summary = `Sign-in to ${target.name} failed: ${failureText(e)}`
     await auditMcp('mcp.signin_failed', target.name, summary, target.detail)

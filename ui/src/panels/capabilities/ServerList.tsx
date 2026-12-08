@@ -5,6 +5,7 @@ import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { explainMcpError } from '@/lib/mcp-error'
 import { cn } from '@/lib/utils'
+import { RedirectNote } from './RedirectNote'
 import { RuntimeTag } from './RuntimeTag'
 import type { ServerView } from './filter'
 
@@ -230,6 +231,7 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }
         </div>
       </div>
       <StatusNote server={server} onAuthenticate={onAuthenticate} secretNote={secretNote} />
+      <RedirectNote server={server} />
       {open && <ToolList tools={tools} />}
     </li>
   )

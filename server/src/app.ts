@@ -44,6 +44,7 @@ import { fail, HttpError, ok } from './http.js'
 import { inputPreface } from './input-preface.js'
 import { wakeAfterTurn, wakeWhenUnblocked } from './inputs.js'
 import { defaultLocalAuth } from './local-auth.js'
+import { loopbackHop } from './mcp-direct-callback.js'
 import { forgetGoneServersLater } from './mcp-presence.js'
 import { recordMemoryEvents } from './memory-notes.js'
 import { connectModLogic } from './mods/logic/service.js'
@@ -181,6 +182,9 @@ const needsOrigin = (requestPath: string) => {
   return source === null ? requestPath !== DEVICE_PAIR_PATH : source.via === 'session'
 }
 
+/** A request with no credential: the sign-in hint, or an MCP callback's same-site hop on loopback. */
+const signInFirst = (c: Context) => loopbackHop(c) ?? fail(c, 401, 'Sign in', signInHint())
+
 /**
  * Loopback or the public Host, a local token, passkey session or Access identity, and
  * same-origin JSON writes, so neither a web page nor another local process can drive the API.
@@ -191,7 +195,7 @@ const localOnly: MiddlewareHandler = async (c, next) => {
     return fail(c, 403, 'Forbidden', 'Unexpected Host header')
   }
   if (currentRequestSource() === null && !OPEN_PATHS.has(c.req.path) && !isOpenPath(c.req.path)) {
-    return fail(c, 401, 'Sign in', signInHint())
+    return signInFirst(c)
   }
   if (deviceRefused(c)) {
     return fail(c, 403, 'Forbidden', 'A paired device reaches only its widget summary and call')
