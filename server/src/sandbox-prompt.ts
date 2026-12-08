@@ -34,7 +34,8 @@ const DOCKER_LINES = [
     'only what you see, and its storage is yours alone. Containers share your localhost: published ports and ' +
     '`network_mode: host` services answer on 127.0.0.1 here. Pulls, builds and containers reach the internet ' +
     `only through your allowlist; containers and builds get the proxy (${CONTAINER_PROXY_URL}) in their ` +
-    'environment, so add any registry you pull from to your allowlist. --privileged does not work. If docker ' +
+    'environment, so add any registry you pull from to your allowlist. --privileged does not work, and ' +
+    'containers on your localhost (host network) get no NET_ADMIN, NET_RAW or SYS_ADMIN. If docker ' +
     'cannot connect, /tmp/seti-containers/engine.log says why.',
 ]
 

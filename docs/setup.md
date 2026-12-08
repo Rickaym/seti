@@ -836,12 +836,17 @@ its own, so this machine needs:
   `/etc/subgid`, which Ubuntu's `adduser` creates (`sudo usermod --add-subuids 100000-165535
 --add-subgids 100000-165535 "$USER"` adds one);
 - Docker Engine's programs on `PATH` (`dockerd`, `containerd`, `containerd-shim-runc-v2`, `runc`,
-  `docker-proxy` and the `docker` CLI with the compose plugin), with `ip` and `iptables`. The
-  host's own Docker service may stay stopped; Seti never uses it;
+  `docker-proxy` and the `docker` CLI), with `ip`, `iptables` and `nsenter`, and the compose and
+  buildx plugins in a system `cli-plugins` folder. A host with Docker Engine installed has them
+  all; each agent's engine reuses those binaries, while the host's own daemon, socket and images
+  stay unused, and its service may stay stopped;
 - systemd user scopes, as for memory caps.
 
-`scripts/install.sh` offers `uidmap` and `seti doctor` reports the rest under Containers. Without
-them the switch is disabled and its tooltip names what is missing.
+`scripts/install.sh` offers `uidmap`. `seti doctor` reports each part under Containers: the id
+mappers, how many Docker agents your subordinate ids allow at once and the grant that adds one,
+where each engine program was found and whether it comes from the host's Docker install, and the
+compose and buildx plugins. Without them the switch is disabled and its tooltip names what is
+missing.
 
 Open the agent's Access, turn on Docker and read the confirmation; it applies from the next
 turn. Inside its sandbox, `docker`, `docker compose` and BuildKit work as on a workstation:
@@ -850,10 +855,13 @@ binds are writable, and image pulls go through its allowlist, so add the registr
 (`registry-1.docker.io`, `auth.docker.io` and `production.cloudfront.docker.com` for Docker Hub;
 `ghcr.io` with `pkg-containers.githubusercontent.com`). Containers and build steps get the proxy at
 `http://10.0.2.2:3128` in their environment, so `apt`, `pip` and `npm` inside reach the allowlist
-too. Each Docker agent's engine maps its own slice of 65536 subordinate ids, so the user's grant
+too; `docker build` passes it as build arguments. Each Docker agent's engine maps its own slice of 65536 subordinate ids, so the user's grant
 sets how many agents can run Docker at once: 65536 ids give one; add more with
-`usermod --add-subuids` and `--add-subgids` for more. An engine does not start on a disk under
-Seti's warning level of free space and keeps at most 20 GB of images, containers and volumes.
+`usermod --add-subuids` and `--add-subgids` for more. While other agents hold every slice, the
+switch says which. An engine does not start, and refuses pulls, on a disk under Seti's warning
+level of free space, and keeps at most 20 GB of images, containers and volumes; the switch says
+when Seti stopped it and what starts it again. A change to the agent's folders, home access, SSH
+or hidden paths restarts its engine at its next turn, which stops running containers.
 Turning Docker off, or archiving the agent, stops its engine, gives the user back anything its
 containers handed to other ids in its folders, and removes its containers, images and volumes;
 Clean gives ownership back first too.

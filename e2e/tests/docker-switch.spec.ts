@@ -21,15 +21,18 @@ async function openAccess(page: Page, id: string) {
   return page.getByRole('dialog', { name: /^Access of / })
 }
 
-/** Sets whether this machine can run the agent's engine, whatever the test host has installed. */
-async function hostCan(page: Page, id: string, unavailable: DockerUnavailable | null) {
+/** Sets what this machine says of the agent's engine, whatever the test host has installed. */
+async function hostSays(page: Page, id: string, state: Partial<DockerAccess>) {
   await page.route(`**/api/tasks/${id}/access`, async (route) => {
     const answer = await route.fetch()
     const body = (await answer.json()) as { data: { docker: DockerAccess } & Record<string, unknown> }
-    const docker = { ...body.data.docker, unavailable }
+    const docker = { ...body.data.docker, ...state }
     await route.fulfill({ response: answer, json: { ...body, data: { ...body.data, docker } } })
   })
 }
+
+const hostCan = async (page: Page, id: string, unavailable: DockerUnavailable | null) =>
+  hostSays(page, id, { unavailable })
 
 test('Docker starts off, turns on after a confirmation that says what it gives, and off again', async ({
   page,
@@ -48,6 +51,8 @@ test('Docker starts off, turns on after a confirmation that says what it gives, 
   const confirm = page.getByRole('dialog', { name: 'Turn Docker on' })
   await expect(confirm).toContainText('containers see only its folders')
   await expect(confirm).toContainText('reach the internet only through its allowlist')
+  await expect(confirm).toContainText('registries and package hosts they use must be on')
+  await expect(confirm).toContainText('restarts its engine at the agent')
   await page.screenshot({ path: test.info().outputPath('docker-confirm.png') })
   await confirm.getByRole('button', { name: 'Turn on' }).click()
   await expect(toasts(page).filter({ hasText: 'Applies from the next turn' })).toBeVisible()
@@ -88,4 +93,34 @@ test('on a machine without uidmap the switch is off and disabled, and says why',
   await row.getByText('Docker', { exact: true }).hover()
   await expect(page.getByRole('tooltip')).toContainText('Needs the uidmap package')
   await page.screenshot({ path: test.info().outputPath('docker-unavailable.png') })
+})
+
+test('another agent holding the only id slice reads as the reason, not as running, and can still go off', async ({
+  page,
+  request,
+}) => {
+  const id = await seed('Docker waits')
+  expect((await request.patch(`/api/tasks/${id}`, { data: { docker: true } })).ok()).toBe(true)
+  await hostSays(page, id, { unavailable: 'in_use', holders: ['QA runner'] })
+  const row = (await openAccess(page, id)).getByRole('region', { name: 'Docker' })
+  await expect(row).toContainText('Docker is in use by QA runner; this host allows one at a time')
+  await expect(row).not.toContainText('Own engine and localhost')
+  await expect(row.getByRole('switch', { name: 'Docker' })).toBeEnabled()
+  await expect(page.getByRole('list', { name: 'Access' })).not.toContainText('Docker')
+  await page.screenshot({ path: test.info().outputPath('docker-in-use.png') })
+})
+
+test('an engine Seti stopped for its storage says so and what starts it again', async ({ page, request }) => {
+  const id = await seed('Docker stopped')
+  expect((await request.patch(`/api/tasks/${id}`, { data: { docker: true } })).ok()).toBe(true)
+  const stopped = {
+    kind: 'cap' as const,
+    why: 'Its containers, images and volumes passed 20 GB',
+    lever: 'It stays stopped until Docker is turned off, which removes its storage, and on',
+  }
+  await hostSays(page, id, { unavailable: null, stopped })
+  const row = (await openAccess(page, id)).getByRole('region', { name: 'Docker' })
+  await expect(row).toContainText('Stopped: Its containers, images and volumes passed 20 GB')
+  await expect(row).toContainText('stays stopped until Docker is turned off')
+  await page.screenshot({ path: test.info().outputPath('docker-stopped.png') })
 })

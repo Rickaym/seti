@@ -569,23 +569,38 @@ sibling of R2's, not a child, so no process in R2 owns it. Container root theref
 capability over the agent's user, mount or pid namespace, whatever `--cap-add` grants: `--cap-add`
 gives capabilities over the container's own namespaces and the engine's, never the agent's, and
 `setns` into a namespace of the agent fails even with a descriptor the agent passes over a shared
-socket. `ptrace` across the two fails the same way. A container with `NET_RAW` and
-`network_mode: host` can read the agent's loopback traffic, as on any Docker host; the agent's
-own traffic to the proxy carries placeholders, never values.
+socket. `ptrace` across the two fails the same way.
+
+A container that shares that network (`network_mode: host`, or the network of such a container)
+never holds `NET_ADMIN`, `NET_RAW` or `SYS_ADMIN`, whatever it asks for: dockerd runs every
+container through a runtime front that drops them from the spec, and from a `docker exec`, before
+runc starts it, and refuses anything it cannot read. So no container can add addresses, routes or
+filters to the agent's loopback, or read the agent's traffic to its proxy. Containers on a bridge
+network keep what they ask for, over their own network only. Builds get no host network.
 
 Each engine maps its own slice of your subordinate ids; no two running engines share one, so files
-one agent's containers own are foreign to every other agent's. A host grants as many concurrent
-Docker agents as it has slices: the default grant of 65536 ids gives one. Root in a container is
-your user inside the agent's view.
+one agent's containers own are foreign to every other agent's. That holds across every Seti of
+your user on the host: each marks the slices its engines use in a folder they share (under
+`$XDG_RUNTIME_DIR`), and takes over a mark only once its process has gone. Your own rootless Docker
+or Podman, if you run one, uses the same ranges without such a mark, so keep it stopped while an
+agent has Docker on. A host grants as many concurrent Docker agents as it has slices: the default
+grant of 65536 ids gives one, and `seti doctor` shows how many you have and the grant that adds
+one. The switch of an agent that finds every slice held says who holds them. Root in a container
+is your user inside the agent's view.
 
 The engine's network has loopback, its bridges and a bridge to the agent's egress proxy, so
 pulls, builds and containers go through the allowlist and are logged as the agent's. The agent's
 sandboxes join that network, so a published port or a `network_mode: host` service is on the
 agent's own localhost, which no other agent and nothing on the host shares. The engine and every
 scope of the agent run in one systemd slice held to the agent's caps and 4096 tasks; the engine
-sees only a child cgroup of it, so it cannot raise them. When the agent's view narrows, its engine
-restarts with the new view before the agent's next sandbox starts. The engine refuses to start
-under Seti's disk warning level, stops when the disk falls under it, and holds at most 20 GB.
+sees only a child cgroup of it, so it cannot raise them. When you change the agent's folders, home
+access, SSH or hidden paths, its engine restarts with the new view as the agent's next turn
+starts, which stops its running containers; until then its containers keep the old view, as the
+agent's running session does. A terminal or a `!` command joins the running engine and never
+restarts it. The engine refuses to start, and refuses pulls before they connect, while the disk
+has under Seti's warning level free (or its free space cannot be read). It stops when the disk
+falls under that level or its storage passes 20 GB after pruning, and stays stopped for the
+storage cap until you turn Docker off, which removes its storage.
 Containers run without an AppArmor profile: an engine in a user namespace cannot load
 docker-default, so their confinement is the user namespace, seccomp, Docker's default
 capabilities and the sandbox, and they can create nested user namespaces as the agent can.

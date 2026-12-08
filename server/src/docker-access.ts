@@ -1,10 +1,25 @@
 import type { DockerAccess, Task } from '@seti/shared'
-import { containersUnavailable } from './containers/prereqs.js'
+import { stoppedFor } from './containers/budget.js'
+import { containersUnavailable, engineHost } from './containers/prereqs.js'
+import { sliceHolders } from './containers/slices.js'
+import { sandboxDirOf } from './owned-dirs.js'
 
-/** The agent's Docker switch as its access shows it: unsandboxed it follows the user's own reach. */
-export async function dockerAccess(task: Pick<Task, 'docker'>, sandboxed: boolean): Promise<DockerAccess> {
+/**
+ * The agent's Docker switch as its access shows it: unsandboxed it follows the user's own reach;
+ * sandboxed it names what keeps its engine from running here, such as other agents holding every
+ * id slice this host has, or a stop for the disk budget.
+ */
+export async function dockerAccess(task: Pick<Task, 'id' | 'docker'>, sandboxed: boolean): Promise<DockerAccess> {
+  const none = { on: task.docker, holders: [], stopped: null }
   if (!sandboxed) {
-    return { on: task.docker, unavailable: 'unsandboxed' }
+    return { ...none, unavailable: 'unsandboxed' }
   }
-  return { on: task.docker, unavailable: await containersUnavailable() }
+  const unavailable = await containersUnavailable()
+  const { host } = engineHost()
+  if (unavailable !== null || host === null) {
+    return { ...none, unavailable }
+  }
+  const holders = sliceHolders(host, task.id)
+  const stopped = task.docker ? stoppedFor(sandboxDirOf(task.id)) : null
+  return { ...none, unavailable: holders.length > 0 ? 'in_use' : null, holders, stopped }
 }

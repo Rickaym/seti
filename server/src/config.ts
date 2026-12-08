@@ -34,6 +34,11 @@ export const ARCHIVE_ROOT = path.join(SETI_HOME, 'archive')
 export const TRASH_ROOT = path.join(SETI_HOME, 'trash')
 /** Bare git repositories a mod install fetches into, each removed once read. */
 export const MOD_FETCH_ROOT = path.join(SETI_HOME, 'mod-fetch')
+/** Where every Seti of this user on this host marks the subordinate id slices its engines map. */
+export const SLICE_LOCKS = env(
+  'SETI_SLICE_LOCKS',
+  path.join(env('XDG_RUNTIME_DIR', os.tmpdir()), `seti-subid-slices-${String(os.userInfo().uid)}`),
+)
 /** Each sandboxed agent's private home, /tmp and run folder, one folder per agent. */
 export const SANDBOX_ROOT = path.join(SETI_HOME, 'sandbox')
 /** Plugin folders of the shared tools the user allowed, one per published version. */

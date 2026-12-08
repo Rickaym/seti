@@ -1,4 +1,11 @@
-import { DOCKER_HINT, DOCKER_OFF_CONSEQUENCE, DOCKER_UNAVAILABLE, type DockerAccess, type Task } from '@seti/shared'
+import {
+  DOCKER_ACCESS_RESTART,
+  DOCKER_HINT,
+  DOCKER_OFF_CONSEQUENCE,
+  dockerReason,
+  type DockerAccess,
+  type Task,
+} from '@seti/shared'
 import { Container } from 'lucide-react'
 import { useId, useState } from 'react'
 import { apiPatch, errorText } from '@/api'
@@ -7,10 +14,16 @@ import { useConfirm } from '@/components/ui/confirm-context'
 import { Switch } from '@/components/ui/switch'
 import { toast } from '@/lib/toast'
 
-/** The line under the label: what the switch does now, or why it is not a control here. */
+/**
+ * The line under the label: what the switch does now, or why it is not a control here. Another
+ * agent holding the host's slices, or a stop for the disk, reads as the reason, never as running.
+ */
 function noteOf(docker: DockerAccess): string {
   if (docker.unavailable === 'unsandboxed') {
     return 'Follows your user'
+  }
+  if (docker.unavailable === 'in_use' || (docker.on && docker.stopped !== null)) {
+    return dockerReason(docker) ?? ''
   }
   if (docker.unavailable !== null) {
     return 'Not on this machine'
@@ -37,7 +50,13 @@ export function DockerRow({
   const save = async (next: boolean) => {
     const sure = await confirm(
       next
-        ? { title: 'Turn Docker on', message: DOCKER_HINT, confirmLabel: 'Turn on', icon: Container }
+        ? {
+            title: 'Turn Docker on',
+            message: DOCKER_HINT,
+            detail: `${DOCKER_ACCESS_RESTART}.`,
+            confirmLabel: 'Turn on',
+            icon: Container,
+          }
         : {
             title: 'Turn Docker off',
             message: `${DOCKER_OFF_CONSEQUENCE}, now.`,
@@ -60,11 +79,12 @@ export function DockerRow({
       setBusy(false)
     }
   }
-  const reason = docker.unavailable === null ? null : DOCKER_UNAVAILABLE[docker.unavailable]
+  const reason = dockerReason(docker)
+  const hint = [reason === null ? '' : `${reason}.`, DOCKER_HINT, docker.on ? `${DOCKER_ACCESS_RESTART}.` : '']
   return (
     <section aria-label="Docker" className="flex min-w-0 items-center gap-2 border border-input px-2.5 py-1.5 text-xs">
       <Container className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-      <Hint text={reason === null ? DOCKER_HINT : `${reason}. ${DOCKER_HINT}`}>
+      <Hint text={hint.filter((part) => part !== '').join(' ')}>
         <label htmlFor={id} className="min-w-0 flex-1">
           <span className="block font-medium">Docker</span>
           <span className="block text-2xs text-muted-foreground">{noteOf(docker)}</span>

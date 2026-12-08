@@ -7,6 +7,7 @@ import { tasks } from './db.js'
 import { proposedChange } from './seti-commands/propose.js'
 import { auditEvents } from './store/audit.js'
 import { updateTask } from './task-actions.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const app = createApp()
@@ -28,12 +29,9 @@ async function newTask(): Promise<Task> {
   return task
 }
 
+const api = userApi(app)
 const patch = async (id: string, body: unknown, auth: Record<string, string>) =>
-  app.request(`/api/tasks/${id}`, {
-    method: 'PATCH',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  api.sendRaw('PATCH', `/tasks/${id}`, body, auth)
 
 describe('the Docker switch', () => {
   it('starts off, and only the user turns it on, audited', async () => {
@@ -71,11 +69,11 @@ describe('the Docker switch', () => {
     expect((await patch(task.id, { docker: false }, USER_AUTH)).status).toBe(200)
     const [event] = (await auditEvents.page(auditQuery.parse({ kind: 'task.access_changed', limit: 1 }))).events
     expect(event?.summary).toBe(`Turned Docker off for task "${task.title}"`)
-    const view = await app.request(`/api/tasks/${task.id}/access`, { headers: { host: 'localhost', ...USER_AUTH } })
-    const body = (await view.json()) as { data: { docker: unknown } }
-    expect(body.data.docker).toEqual({
+    const view = await api.sendOk<{ docker: unknown }>('GET', `/tasks/${task.id}/access`)
+    expect(view.docker).toMatchObject({
       on: false,
       unavailable: expect.stringMatching(/^(no_uidmap|no_subids|no_engine|no_scopes|unsandboxed)$/) as unknown,
+      stopped: null,
     })
   })
 })

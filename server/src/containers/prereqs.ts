@@ -8,7 +8,7 @@ import { scopeHost } from '../memory-scope.js'
 export const SUBID_COUNT = 65536
 
 /** The engine's programs, run from the host's PATH inside the engine's sandbox. */
-const ENGINE_BINARIES = [
+export const ENGINE_BINARIES = [
   'dockerd',
   'containerd',
   'containerd-shim-runc-v2',
@@ -17,6 +17,7 @@ const ENGINE_BINARIES = [
   'docker',
   'iptables',
   'ip',
+  'nsenter',
 ]
 
 /**

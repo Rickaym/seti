@@ -6,7 +6,6 @@ import { AWS_CREDENTIALS_PATH, extraDirs, hostMatches, type MemoryCap, type Task
 import { findBinary } from './binaries.js'
 import { CONNECTOR_SCOPE } from './claude-login-file.js'
 import { CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME, WORKTREE_ROOT } from './config.js'
-import { endEngine, engineTarget } from './containers/engine.js'
 import { connectionEnv } from './egress-connections.js'
 import type { SandboxPlan, SshPlan } from './launch-plan.js'
 import { borrowedServers, ownProjects, readHostConfig } from './mcp-borrowed.js'
@@ -19,7 +18,7 @@ import { awsToken } from './sandbox-aws-token.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
 import { sandboxClaudeJson } from './sandbox-claude-json.js'
 import { CODEX_DIR, codexMountPoints, EMPTY_DIR, EMPTY_FILE, MODEL_KEY_ENV, SKILLS_HOME } from './sandbox-codex.js'
-import { DOCKER_ENV, joinEngine, sandboxDocker } from './sandbox-docker.js'
+import { DOCKER_ENV, endSandboxEngine, engineEntry, sandboxDocker } from './sandbox-docker.js'
 import { SANDBOX_ENV_FILE, writeSandboxEnv } from './sandbox-env-file.js'
 import { prepareGemini } from './sandbox-gemini.js'
 import { gitEnv } from './sandbox-git.js'
@@ -78,9 +77,6 @@ const PASSED_ENV = [
   'GOROOT',
   'JAVA_HOME',
 ]
-
-/** Inside the engine's namespace the user is its root; the sandbox shows the user's own ids. */
-const SAME_IDS = ['--uid', String(os.userInfo().uid), '--gid', String(os.userInfo().gid)]
 
 const portHex = PROXY_PORT.toString(16).toUpperCase().padStart(4, '0')
 
@@ -221,7 +217,7 @@ export async function stopTaskSandbox(taskId: string): Promise<void> {
 /** Stops a deleted task's proxy and removes its sandbox state. */
 export async function removeTaskSandbox(taskId: string): Promise<void> {
   await stopTaskSandbox(taskId)
-  await endEngine(taskId, taskDir(taskId))
+  await endSandboxEngine(taskId, taskDir(taskId))
   fs.rmSync(taskDir(taskId), { recursive: true, force: true })
 }
 
@@ -270,6 +266,8 @@ export interface SandboxRequest {
    * the agent's Claude login.
    */
   maintenance?: Maintenance
+  /** Restarts the agent's container engine when its access changed; other sandboxes join it. */
+  restartsEngine?: boolean
 }
 
 /** The task's ssh files and agent for its usable hosts; none, and no agent, without any. */
@@ -448,14 +446,13 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const ready = { ...layout, caDir, systemBundle, browserDb, ssh: reach.ssh }
   writeSandboxEnv(path.join(dir, 'run'), reach.options.connections ?? {})
   const view = await sandboxView(ready)
-  const engine = await sandboxDocker(task.id, plan.docker, ready, sandboxMounts(ready, view))
+  const engine = await sandboxDocker(task, request, ready, { mounts: sandboxMounts(ready, view), readDirs })
   const env = { ...sandboxEnv(process.env, ctx.home, reach.options), ...(engine === null ? {} : DOCKER_ENV) }
   const command = (program: string, args: readonly string[], options: SandboxCommandOptions = {}) => {
     const mounts = sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : [])
     const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat, engine !== null), 'seti', program]
     const own = bwrapArgs(mounts, layout.cwd, options.interactive === true, engine === null)
-    const join = engine === null ? [] : joinEngine(findBinary('nsenter'), engineTarget(task.id) ?? engine)
-    const [first = bwrap, ...rest] = [...join, bwrap, ...(engine === null ? [] : SAME_IDS), ...own, ...init, ...args]
+    const [first = bwrap, ...rest] = [...engineEntry(task.id, engine, bwrap), ...own, ...init, ...args]
     const scope = options.scope ?? null
     const base = options.env ?? env
     if (scope === null) {

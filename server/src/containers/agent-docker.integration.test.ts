@@ -2,12 +2,14 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { SANDBOX_POLICY_DEFAULT, type Task } from '@seti/shared'
+import { DOCKER_ACCESS_RESTART, SANDBOX_POLICY_DEFAULT, type Task } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { binaryPath } from '../binaries.js'
 import { tasks } from '../db.js'
+import { dockerAccess } from '../docker-access.js'
 import { sandboxPlanFor } from '../launch-plan.js'
 import { detectScopeHost, type ScopePlan } from '../memory-scope.js'
+import { sandboxDirOf } from '../owned-dirs.js'
 import { sandboxContext } from '../session-options.js'
 import { sandboxPolicy } from '../store/sandbox.js'
 import { removeTaskSandbox, taskSandbox } from '../task-sandbox.js'
@@ -58,16 +60,19 @@ describe.skipIf(scopes === null || busybox === null || cc === null)("an agent's 
     fs.rmSync(root, { recursive: true, force: true })
   })
 
-  async function asAgent(script: string, readOnly: readonly string[] = []) {
-    const plan = await sandboxPlanFor(task, await sandboxPolicy.get())
+  /** Runs a script in a sandbox of the agent: its own session's unless `terminal`, which only joins. */
+  async function asAgent(script: string, options: { readOnly?: string[]; terminal?: boolean; as?: Task } = {}) {
+    const agent = options.as ?? task
+    const plan = await sandboxPlanFor(agent, await sandboxPolicy.get())
     const docker = { cap, cpu: { quota_percent: null } }
     const request = {
       ctx: { ...sandboxContext(), home },
-      plan: { ...plan, readOnly: [...plan.readOnly, ...readOnly], docker },
+      plan: { ...plan, readOnly: [...plan.readOnly, ...(options.readOnly ?? [])], docker },
+      restartsEngine: options.terminal !== true,
     }
-    const sandbox = await taskSandbox(task, request)
+    const sandbox = await taskSandbox(agent, request)
     const scope: ScopePlan | null =
-      scopes === null ? null : { host: scopes, taskId: task.id, kind: 'shell', cap, cpu: { quota_percent: null } }
+      scopes === null ? null : { host: scopes, taskId: agent.id, kind: 'shell', cap, cpu: { quota_percent: null } }
     const child = sandbox.spawn('/bin/bash', ['-c', script], { stdin: 'ignore', scope })
     let out = ''
     child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()))
@@ -96,17 +101,75 @@ describe.skipIf(scopes === null || busybox === null || cc === null)("an agent's 
     expect(fs.readFileSync(`/proc/${String(target?.net)}/cgroup`, 'utf8')).toContain(agentSliceUnit(task.id))
   }, 240_000)
 
-  it("restarts the engine when the agent's view changes, so containers lose what the agent lost", async () => {
-    const before = engineTarget(task.id)?.net
-    await asAgent('docker ps -q')
-    expect(engineTarget(task.id)?.net).toBe(before)
-    const out = await asAgent(`docker run --rm -v ${extra}:/x seti-test/bb /bin/busybox touch /x/new 2>&1; echo done`, [
-      extra,
-    ])
-    expect(engineTarget(task.id)?.net).not.toBe(before)
-    expect(out).toContain('done')
-    expect(fs.existsSync(path.join(extra, 'new'))).toBe(false)
+  it('keeps host-network containers from changing or reading the network the agent shares', async () => {
+    const bb = 'seti-test/bb /bin/busybox'
+    const out = await asAgent(
+      [
+        `docker run --rm --network host --cap-add NET_ADMIN ${bb} ip addr add 192.0.2.7/32 dev lo 2>&1`,
+        'echo shared=$(grep -c 192.0.2.7 /proc/net/fib_trie)',
+        `docker run --rm --network host --cap-add ALL --security-opt seccomp=unconfined ${bb} grep CapBnd /proc/self/status`,
+        `docker run -d --name hostnet --network host ${bb} sleep 60 >/dev/null`,
+        'docker exec --privileged hostnet /bin/busybox ip addr add 192.0.2.9/32 dev lo 2>&1; docker rm -f hostnet >/dev/null',
+        'echo exec=$(grep -c 192.0.2.9 /proc/net/fib_trie)',
+        `docker run --rm --cap-add NET_ADMIN ${bb} ip addr add 192.0.2.8/32 dev lo && echo own-network-ok`,
+      ].join('\n'),
+    )
+    expect(out).toContain('ip: RTNETLINK answers: Operation not permitted')
+    expect(out).toContain('shared=0')
+    expect(out).toContain('exec=0')
+    expect(out).toContain('own-network-ok')
+    const bounding = BigInt(`0x${/CapBnd:\s*([0-9a-f]+)/.exec(out)?.[1] ?? '0'}`)
+    for (const bit of [12n, 13n, 21n]) {
+      expect(bounding & (1n << bit)).toBe(0n)
+    }
+    expect(bounding & 1n).toBe(1n)
   }, 240_000)
+
+  it('lets a terminal join the running engine, and restarts it only at the session after an access change', async () => {
+    fs.writeFileSync(path.join(work, 'notes.txt'), 'PRIVATE-NOTE\n')
+    await asAgent('docker run -d --name keep seti-test/bb /bin/busybox sleep 600 >/dev/null')
+    const before = engineTarget(task.id)?.net
+    const joined = await asAgent('docker ps -q --filter name=keep | wc -l', { readOnly: [extra], terminal: true })
+    expect(joined.trim()).toBe('1')
+    expect(engineTarget(task.id)?.net).toBe(before)
+    await asAgent('true')
+    expect(engineTarget(task.id)?.net).toBe(before)
+    const hidden = [path.join(work, '.env'), path.join(work, 'notes.txt')]
+    await sandboxPolicy.save({ ...SANDBOX_POLICY_DEFAULT, hidden_paths: hidden })
+    const terminal = await asAgent('docker ps -q --filter name=keep | wc -l', { terminal: true })
+    expect(terminal.trim()).toBe('1')
+    expect(engineTarget(task.id)?.net).toBe(before)
+    const session = await asAgent(
+      `docker ps -q --filter name=keep | wc -l; docker run --rm -v ${work}:/w seti-test/bb /bin/busybox cat /w/notes.txt 2>&1`,
+    )
+    expect(engineTarget(task.id)?.net).not.toBe(before)
+    expect(session).toMatch(/^0\n/)
+    expect(session).not.toContain('PRIVATE-NOTE')
+    expect(fs.readFileSync(path.join(engineDirs(sandboxDirOf(task.id)).tmp, 'engine.log'), 'utf8')).toContain(
+      DOCKER_ACCESS_RESTART,
+    )
+  }, 240_000)
+
+  it.skipIf((engineHost().host?.uids.length ?? 0) !== 1)(
+    "tells a second agent's switch who holds this host's only slice, and starts its sandbox without Docker",
+    async () => {
+      const id = `docker-b-${String(Date.now())}`
+      await tasks.insert({ id, title: 'second', repo_id: null, cwd: work, worktree: false, pr_urls: [] })
+      await tasks.setDocker(id, true)
+      const second = (await tasks.get(id)) ?? task
+      expect(await asAgent('echo "host=${DOCKER_HOST:-none}"', { as: second })).toContain('host=none')
+      const log = fs.readFileSync(path.join(engineDirs(sandboxDirOf(id)).tmp, 'engine.log'), 'utf8')
+      expect(log).toContain('Docker is in use by docker; this host allows 1 at a time')
+      expect(await dockerAccess(second, true)).toEqual({
+        on: true,
+        unavailable: 'in_use',
+        holders: ['docker'],
+        stopped: null,
+      })
+      await removeTaskSandbox(id)
+    },
+    240_000,
+  )
 
   it("gives the user back what a container handed to the agent's ids, so its folders stay the user's", async () => {
     const take =
@@ -118,6 +181,6 @@ describe.skipIf(scopes === null || busybox === null || cc === null)("an agent's 
     expect(fs.readFileSync(path.join(work, 'README'), 'utf8')).toBe('mine\n')
     fs.rmSync(path.join(work, 'locked'), { recursive: true })
     await removeTaskSandbox(task.id)
-    expect(fs.existsSync(engineDirs(path.join(process.env.SETI_HOME ?? '', 'sandbox', task.id)).data)).toBe(false)
+    expect(fs.existsSync(engineDirs(sandboxDirOf(task.id)).data)).toBe(false)
   }, 240_000)
 })

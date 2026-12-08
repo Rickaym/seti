@@ -24,12 +24,22 @@ export async function startSliceUnit(scope: ScopePlan): Promise<void> {
   await run(scope.host.systemctl, args, { env })
 }
 
-/** Drops the slice's caps once the engine is gone; scopes still in it keep their own caps. */
+/**
+ * Drops the slice's caps once the engine is gone, and the slice itself once nothing runs in it;
+ * scopes still in it keep their own caps.
+ */
 export async function endSliceUnit(taskId: string): Promise<void> {
   const host = await scopeHost()
   if (host === null) {
     return
   }
   const env = { PATH: process.env.PATH ?? '', XDG_RUNTIME_DIR: host.runtimeDir }
-  await run(host.systemctl, ['--user', 'revert', agentSliceUnit(taskId)], { env }).catch(() => undefined)
+  const unit = agentSliceUnit(taskId)
+  await run(host.systemctl, ['--user', 'revert', unit], { env }).catch(() => undefined)
+  const shown = await run(host.systemctl, ['--user', 'show', '-p', 'TasksCurrent', '--value', unit], { env }).catch(
+    () => null,
+  )
+  if (shown?.stdout.trim() === '0') {
+    await run(host.systemctl, ['--user', 'stop', unit], { env }).catch(() => undefined)
+  }
 }

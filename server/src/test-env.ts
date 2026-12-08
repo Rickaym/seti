@@ -13,6 +13,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), `seti-test-${runTag()}-`))
 process.env.SETI_HOME ??= path.join(root, 'seti')
 process.env.SETI_CLAUDE_HOME ??= path.join(root, 'claude')
 process.env.SETI_SCRATCH_ROOT ??= path.join(root, 'work')
+process.env.SETI_SLICE_LOCKS ??= path.join(root, 'slice-locks')
 /** Task sessions ask gh for a token; tests must never get the developer's. */
 process.env.GH_CONFIG_DIR = path.join(root, 'gh')
 delete process.env.GH_TOKEN
