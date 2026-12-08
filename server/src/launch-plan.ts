@@ -5,11 +5,13 @@ import { profileAws, taskAws } from './aws-access.js'
 import { connectorCredential } from './claude-credential.js'
 import { codexProgram } from './codex-status.js'
 import { GEMINI_ROOT } from './config.js'
+import { containersUnavailable } from './containers/prereqs.js'
 import { effectiveCpuCap } from './cpu-cap.js'
 import { versionDir } from './gemini-fetch.js'
 import { GEMINI_PIN } from './gemini-pin.js'
 import { geminiEntry } from './gemini-status.js'
 import { agentTokenStamp } from './github-token.js'
+import { hostProxyEnv } from './host-proxy.js'
 import { launcherFrom, sandboxFrom } from './launcher.js'
 import { taskBorrowedServers } from './mcp-borrowed.js'
 import { hostedNames } from './mcp-host.js'
@@ -35,6 +37,12 @@ export interface SshPlan {
 }
 
 /** What a sandbox around the agent's process is made of, with no value in it. */
+/** The caps the agent's container engine runs under, the agent's own. */
+export interface ContainersPlan {
+  cap: MemoryCap
+  cpu: CpuCap
+}
+
 export interface SandboxPlan {
   policy: SandboxPolicy
   /** Plugin or runtime program, tool server and shared tool folders the sandbox mounts read-only. */
@@ -50,6 +58,8 @@ export interface SandboxPlan {
   github: boolean
   connectors: boolean
   aws: { region: string } | null
+  /** The caps of the agent's container engine while its Docker switch is on and the host can run it. */
+  docker?: ContainersPlan | null
   /**
    * Present for a Codex agent, whose sandbox holds no Claude configuration: the variable of the
    * connection that carries its OpenAI key, or null when it has none.
@@ -69,6 +79,11 @@ export interface LaunchPlan {
   sandbox: SandboxPlan | null
   /** Connection variables an unsandboxed process holds, set to their placeholders. */
   grant: ProxyGrant
+  /**
+   * Outside the sandbox with Seti's proxy on: its processes get the proxy's loopback URL, and
+   * GitHub's placeholder where the credential has a token. Null otherwise.
+   */
+  hostProxy: { github: boolean } | null
 }
 
 async function sshPlan(taskId: string): Promise<SshPlan | null> {
@@ -81,6 +96,14 @@ async function sshPlan(taskId: string): Promise<SshPlan | null> {
     knownHosts: await knownHostsText(reach.knownHosts),
     publicKeys: await publicKeys(reach.hosts),
   }
+}
+
+/** The caps of the agent's container engine when its Docker switch is on and the host can run one. */
+async function dockerPlan(task: Task): Promise<ContainersPlan | null> {
+  if (!task.docker || (await containersUnavailable()) !== null) {
+    return null
+  }
+  return { cap: await effectiveCap(task.id), cpu: await effectiveCpuCap(task.id) }
 }
 
 /** The folder of the program a Codex agent runs, which its sandbox mounts read-only. */
@@ -166,20 +189,31 @@ export async function sandboxPlanFor(
     github: (await agentTokenStamp(task.profile_id)) !== null,
     connectors: connectorCredential() !== null,
     aws: (await taskAws(task.id)) ? { region: (await profileAws(task.profile_id)).region } : null,
+    docker: await dockerPlan(task),
     ...(await runtimePart(task, runtime)),
   }
+}
+
+/** An unsandboxed agent's grant, with the loopback listener when Seti's proxy is on for it. */
+async function hostGrant(task: Task, runtime: RuntimeId) {
+  const { grant } = await proxyGrant(task, runtime)
+  if (!task.unsandboxed_proxy) {
+    return { grant, hostProxy: null }
+  }
+  const github = (await agentTokenStamp(task.profile_id)) !== null
+  return { grant: { ...grant, loopback: true as const }, hostProxy: { github } }
 }
 
 /** The agent's launch plan, read from the store and the host's settings. */
 export async function launchPlan(task: Task, runtime: RuntimeId = task.runtime): Promise<LaunchPlan> {
   const policy = await sandboxPolicy.get()
   const sandbox = policy.enabled && task.sandbox ? await sandboxPlanFor(task, policy, runtime) : null
-  return {
-    memory: await effectiveCap(task.id),
-    cpu: await effectiveCpuCap(task.id),
-    sandbox,
-    grant: sandbox?.grant ?? (await proxyGrant(task, runtime)).grant,
+  const memory = await effectiveCap(task.id)
+  const cpu = await effectiveCpuCap(task.id)
+  if (sandbox !== null) {
+    return { memory, cpu, sandbox, grant: sandbox.grant, hostProxy: null }
   }
+  return { memory, cpu, sandbox, ...(await hostGrant(task, runtime)) }
 }
 
 /**
@@ -192,11 +226,17 @@ export async function oneShotPlan(task: Task, runtime: RuntimeId): Promise<Launc
     return null
   }
   const sandbox = await sandboxPlanFor(task, policy, runtime)
-  return { memory: await effectiveCap(task.id), cpu: await effectiveCpuCap(task.id), sandbox, grant: sandbox.grant }
+  const memory = await effectiveCap(task.id)
+  return { memory, cpu: await effectiveCpuCap(task.id), sandbox, grant: sandbox.grant, hostProxy: null }
 }
 
 /** The task's sandbox, from a plan read now; null when it runs unsandboxed. */
 export const sandboxFor = async (task: Task) => sandboxFrom(task, await launchPlan(task))
+
+/** Outside the sandbox with Seti's proxy on, the variables of its proxy, from a plan read now. */
+export async function hostEnvFor(task: Task): Promise<Record<string, string>> {
+  return task.unsandboxed_proxy ? hostProxyEnv(task.id, await launchPlan(task)) : {}
+}
 
 /** Where a task's process starts, from a plan read now. */
 export const taskLauncher = async (task: Task, kind: ScopeKind, connections: boolean) =>

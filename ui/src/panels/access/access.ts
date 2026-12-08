@@ -43,8 +43,9 @@ export function useAccessCatalog() {
 
 const BROKEN: ReadonlySet<McpSessionState['status']> = new Set(['needs-auth', 'failed', 'not_loaded'])
 
-/** An enabled MCP server the agent's latest session could not use. */
-export const mcpBroken = (item: AccessItem) => item.session !== null && BROKEN.has(item.session.status)
+/** An enabled MCP server the agent's latest session could not use, not one whose plugin is off. */
+export const mcpBroken = (item: AccessItem) =>
+  item.session !== null && BROKEN.has(item.session.status) && item.session.plugin_off === undefined
 
 /** How many access changes each task had in this tab, so every view of its access reloads. */
 const changes = new Map<string, number>()

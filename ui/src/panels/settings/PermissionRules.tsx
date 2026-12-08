@@ -82,9 +82,9 @@ function RuleRow({ entry }: { entry: RuleEntry }) {
         </button>
       </Hint>
       {note !== undefined && (
-        <span title={note} className="max-w-[40%] shrink-0 truncate text-2xs text-muted-foreground">
-          {note}
-        </span>
+        <Hint text={note}>
+          <span className="max-w-[40%] shrink-0 truncate text-2xs text-muted-foreground">{note}</span>
+        </Hint>
       )}
       {onRemove !== undefined && (
         <Hint text="Remove">

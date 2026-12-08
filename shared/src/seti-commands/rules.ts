@@ -27,7 +27,7 @@ const BOTH = rule(true, true)
 const WIDEN = rule(true, false, true)
 
 /** What `/seti:access` reaches: the access dialog's kinds, the agent's hosts and its credential. */
-export const ACCESS_TARGETS = ['ssh', 'aws', 'mcp', 'plugin', 'pack', 'host', 'home', 'credential'] as const
+export const ACCESS_TARGETS = ['ssh', 'aws', 'mcp', 'plugin', 'pack', 'host', 'home', 'docker', 'credential'] as const
 export type AccessTarget = (typeof ACCESS_TARGETS)[number]
 
 export const ACCESS_OPS = ['on', 'off', 'reset', 'add', 'remove'] as const
@@ -100,6 +100,13 @@ export const ACCESS_RULES: Readonly<Record<AccessTarget, AccessTargetRule>> = {
     description: "Your home folders in this agent's sandbox",
     item: 'single',
     ops: { off: rule(true, true, true) },
+  }),
+  docker: target({
+    label: 'Docker',
+    description: "A container engine of this agent's own, behind its sandbox",
+    item: 'single',
+    ops: { on: rule(true, true, true), off: BOTH },
+    sandboxOnly: true,
   }),
   credential: target({
     label: 'Credential',

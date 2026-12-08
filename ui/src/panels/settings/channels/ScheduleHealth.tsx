@@ -1,4 +1,5 @@
 import type { ChannelHealth } from '@seti/shared'
+import { Hint } from '@/components/Hint'
 import { cn } from '@/lib/utils'
 import { SettingRow } from '../layout'
 import { shortDuration, weekLine } from './schedule-health'
@@ -23,13 +24,14 @@ export function ScheduleHealth({ health }: { health: ChannelHealth }) {
   const pct = month?.on_time_pct ?? null
   return (
     <SettingRow label="On time" description={`${stale}${weekLine(week)}`}>
-      <span
-        className={cn('font-semibold tabular-nums', health.stale ? 'text-warning-text' : tone(pct))}
-        data-testid="schedule-on-time"
-        title="Runs that started on time in the last 30 days"
-      >
-        {pct === null ? '--' : `${String(pct)}%`}
-      </span>
+      <Hint text="Runs that started on time in the last 30 days">
+        <span
+          className={cn('font-semibold tabular-nums', health.stale ? 'text-warning-text' : tone(pct))}
+          data-testid="schedule-on-time"
+        >
+          {pct === null ? '--' : `${String(pct)}%`}
+        </span>
+      </Hint>
     </SettingRow>
   )
 }

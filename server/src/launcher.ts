@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import type { Readable, Writable } from 'node:stream'
 import type { Task } from '@seti/shared'
 import { connectionEnv } from './egress-connections.js'
+import { hostProxyEnv } from './host-proxy.js'
 import type { LaunchPlan } from './launch-plan.js'
 import { launch, scopeHost, type ScopeKind, type ScopePlan } from './memory-scope.js'
 import type { Maintenance } from './sandbox-mounts.js'
@@ -112,18 +113,22 @@ export async function maintenanceLauncher(
   return { sandboxed: true, env: sandbox.env, spawn: spawnInSandbox(sandbox, task.id, scope) }
 }
 
-/** The task's sandbox as its plan describes it, or null when it runs unsandboxed. */
-export async function sandboxFrom(task: Task, plan: LaunchPlan): Promise<TaskSandbox | null> {
+/**
+ * The task's sandbox as its plan describes it, or null when it runs unsandboxed. Only the agent's
+ * own session, which starts while it is idle, restarts its container engine for an access change.
+ */
+export async function sandboxFrom(task: Task, plan: LaunchPlan, ownSession = false): Promise<TaskSandbox | null> {
   if (plan.sandbox === null) {
     return null
   }
   const memory = (await scopeFrom(task.id, 'agent', plan))?.cap ?? null
-  return taskSandbox(task, { ctx: sandboxContext(), plan: plan.sandbox, memory })
+  return taskSandbox(task, { ctx: sandboxContext(), plan: plan.sandbox, memory, restartsEngine: ownSession })
 }
 
 /**
  * Where a task's process starts, as its plan says: in its sandbox, else on the host in the scope
- * of its kind, with the task's connections in its environment when asked.
+ * of its kind, with the task's connections in its environment when asked, and pointed at its
+ * proxy when Seti's proxy is on for it.
  */
 export async function launcherFrom(
   task: Task,
@@ -131,7 +136,7 @@ export async function launcherFrom(
   connections: boolean,
   plan: LaunchPlan,
 ): Promise<Launcher> {
-  const sandbox = await sandboxFrom(task, plan)
+  const sandbox = await sandboxFrom(task, plan, kind === 'agent')
   const scope = await scopeFrom(task.id, kind, plan)
   if (sandbox !== null) {
     return {
@@ -141,7 +146,7 @@ export async function launcherFrom(
       sandboxDirs: sandbox.dirs,
     }
   }
-  const env = agentEnv(scope?.cap ?? null)
+  const env = { ...agentEnv(scope?.cap ?? null), ...(await hostProxyEnv(task.id, plan)) }
   return {
     sandboxed: false,
     env: connections ? { ...env, ...connectionEnv(plan.grant.connections) } : env,

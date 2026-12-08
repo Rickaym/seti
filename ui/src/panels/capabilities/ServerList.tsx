@@ -46,9 +46,9 @@ function ToolList({ tools }: { tools: McpTool[] }) {
       <ul className="grid grid-cols-3 gap-x-6 border-t border-border bg-muted/30 py-1.5 pr-3 pl-9 max-md:grid-cols-1 max-md:pl-4">
         {tools.map((tool) => (
           <li key={tool.name} className="flex min-w-0 items-center justify-between gap-2 py-1">
-            <span className="truncate font-medium" title={tool.name}>
-              {tool.name}
-            </span>
+            <Hint slow text={tool.name}>
+              <span className="truncate font-medium">{tool.name}</span>
+            </Hint>
             <ToolFlags tool={tool} />
           </li>
         ))}
@@ -62,13 +62,13 @@ function ToolList({ tools }: { tools: McpTool[] }) {
           key={tool.name}
           className="grid grid-cols-[minmax(0,19rem)_15rem_minmax(0,1fr)] items-start gap-x-3 px-3 py-1.5 pl-9 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-y-0.5 max-md:pl-4"
         >
-          <span className="truncate font-medium" title={tool.name}>
-            {tool.name}
-          </span>
+          <Hint slow text={tool.name}>
+            <span className="truncate font-medium">{tool.name}</span>
+          </Hint>
           <ToolFlags tool={tool} />
-          <p className="line-clamp-2 text-muted-foreground max-md:col-span-2" title={tool.description}>
-            {tool.description}
-          </p>
+          <Hint slow text={tool.description}>
+            <p className="line-clamp-2 text-muted-foreground max-md:col-span-2">{tool.description}</p>
+          </Hint>
         </li>
       ))}
     </ul>
@@ -209,19 +209,18 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }
           <span>
             <McpStatusPill status={server.status} />
           </span>
-          <span
-            className="truncate text-muted-foreground max-md:col-span-2 max-md:col-start-2"
-            title={server.transport?.target ?? undefined}
-          >
-            {server.transport === null ? (
-              '-'
-            ) : (
-              <>
-                <span className="mr-2 text-2xs font-semibold uppercase">{server.transport.type}</span>
-                {server.transport.target}
-              </>
-            )}
-          </span>
+          <Hint slow text={server.transport?.target ?? undefined}>
+            <span className="truncate text-muted-foreground max-md:col-span-2 max-md:col-start-2">
+              {server.transport === null ? (
+                '-'
+              ) : (
+                <>
+                  <span className="mr-2 text-2xs font-semibold uppercase">{server.transport.type}</span>
+                  {server.transport.target}
+                </>
+              )}
+            </span>
+          </Hint>
           <span className="truncate text-muted-foreground max-md:col-start-2">{origin(server)}</span>
           <span className="text-right tabular-nums">
             {view.toolHit ? `${String(tools.length)} of ${String(server.tools.length)}` : server.tools.length} tools

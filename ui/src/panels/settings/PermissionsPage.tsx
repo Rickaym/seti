@@ -101,11 +101,11 @@ export function PermissionsPage() {
           />
         </SettingsCard>
         {policy.inherited.length > 0 && (
-          <SettingsCard title="Claude Code rules">
+          <SettingsCard fold title="Claude Code rules">
             <InheritedRules rules={policy.inherited} />
           </SettingsCard>
         )}
-        <SettingsCard title="Always refused">
+        <SettingsCard fold title="Always refused">
           <ul className="list-disc py-2 pr-3 pl-7 text-muted-foreground">
             {policy.guards.map((guard) => (
               <li key={guard} className="py-0.5">
@@ -114,7 +114,7 @@ export function PermissionsPage() {
             ))}
           </ul>
         </SettingsCard>
-        <SettingsCard title="Built-in rules">
+        <SettingsCard fold title="Built-in rules">
           <RuleGroups
             label="Built-in rules"
             entries={policy.built_in.map((rule) => ({

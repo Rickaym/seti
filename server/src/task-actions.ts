@@ -21,12 +21,14 @@ import { removeTaskFiles } from './archive-files.js'
 import { auditMessage, auditTask } from './audit.js'
 import { sendKey, sendOnce } from './client-sends.js'
 import { messages, tasks } from './db.js'
+import { setTaskDocker } from './docker-switch.js'
 import { retryLastPrompt } from './dropped-prompt.js'
 import { refuseOnSelf, refuseOtherAgent, refusePromptAsUser } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { setInputMode } from './inputs.js'
 import { slashRefusal } from './mods/commands.js'
 import { setTaskNotificationsMuted } from './notifications.js'
+import { setTaskUnsandboxedProxy } from './proxy-switch.js'
 import { removeQueued } from './queued-removal.js'
 import { endSession, openQuerySince, runTurn, sessionState, stopSessionTask } from './runner.js'
 import { changeSetiControl } from './seti-control-note.js'
@@ -87,6 +89,10 @@ export async function updateTask(id: string, input: z.output<typeof updateTaskIn
     [input.input_mode, async (task) => setInputMode(task, input.input_mode ?? task.input_mode)],
     [input.sandbox, async (task) => setTaskSandbox(task, input.sandbox ?? task.sandbox)],
     [input.home_access, dropTaskHomeAccess],
+    [
+      input.unsandboxed_proxy,
+      async (task) => setTaskUnsandboxedProxy(task, input.unsandboxed_proxy ?? task.unsandboxed_proxy),
+    ],
     [input.profile_id, async (task) => setTaskProfile(task, input.profile_id ?? task.profile_id)],
     [
       input.reset_access,
@@ -96,6 +102,7 @@ export async function updateTask(id: string, input: z.output<typeof updateTaskIn
     ],
     [input.seti_control, async (task) => changeSetiControl(task, input.seti_control ?? task.seti_control)],
     [input.workers, async (task) => setTaskWorkers(task, input.workers ?? task.workers)],
+    [input.docker, async (task) => setTaskDocker(task, input.docker ?? task.docker)],
     [input.color, async (task) => setTaskColor(task, input.color === undefined ? task.color : input.color)],
     [input.workspace_id, async (task) => setTaskWorkspace(task, input.workspace_id ?? task.workspace_id)],
     [

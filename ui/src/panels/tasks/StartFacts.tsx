@@ -1,4 +1,5 @@
 import { warmCacheSummary, type TaskSetup, type WarmCacheSeed } from '@seti/shared'
+import { Hint } from '@/components/Hint'
 
 /** What the start held back, such as access beyond its starter's, one note per line. */
 export function HeldBack({ setup }: { setup: TaskSetup }) {
@@ -35,9 +36,11 @@ export function WarmCaches({ seeds }: { seeds: readonly WarmCacheSeed[] }) {
   return (
     <ul aria-label="Warm caches" className="flex min-w-0 flex-col">
       {tried.map((seed) => (
-        <li key={`${seed.repo} ${seed.source_dir ?? ''}`} title={detail(seed)} className="break-words">
-          {tried.length === 1 ? warmCacheSummary(seed) : `${seed.repo}: ${warmCacheSummary(seed)}`}
-        </li>
+        <Hint key={`${seed.repo} ${seed.source_dir ?? ''}`} slow text={detail(seed)}>
+          <li className="break-words">
+            {tried.length === 1 ? warmCacheSummary(seed) : `${seed.repo}: ${warmCacheSummary(seed)}`}
+          </li>
+        </Hint>
       ))}
     </ul>
   )

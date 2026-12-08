@@ -2,6 +2,7 @@ import type { SettingNote } from '@seti/shared'
 import {
   ArrowRightLeft,
   CircleStop,
+  Container,
   Eraser,
   FastForward,
   FolderX,
@@ -11,12 +12,14 @@ import {
   Plane,
   Plug,
   RotateCw,
+  Route,
   Shield,
   ShieldCheck,
   ShieldOff,
   TimerOff,
   type LucideIcon,
 } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { isFailureNote, type SetiPayload } from '@/lib/seti-notes'
 import { EditedLine } from '@/panels/tasks/EditedLine'
 import { FailureLine } from '@/panels/tasks/FailureNotice'
@@ -31,6 +34,8 @@ const SETTING_ICONS: Record<SettingNote, LucideIcon> = {
   access: Plug,
   home: FolderX,
   workers: Network,
+  docker: Container,
+  proxy: Route,
 }
 
 /** A note from Seti: memory, restart, a setting, timeout, refused host, edit or failure. */
@@ -72,9 +77,9 @@ export function SetiNote({ taskId, payload }: { taskId: string; payload: SetiPay
     return (
       <Line icon={TimerOff}>
         {payload.error}{' '}
-        <time dateTime={payload.timed_out} title={at.toLocaleString()}>
-          {at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-        </time>
+        <Hint slow text={at.toLocaleString()}>
+          <time dateTime={payload.timed_out}>{at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+        </Hint>
       </Line>
     )
   }

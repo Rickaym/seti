@@ -3,6 +3,7 @@ import { Bot, StickyNote, Undo2, User } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { relativeTime } from '@/lib/time'
@@ -52,12 +53,14 @@ function RevisionItem({
     <li className="space-y-2 border-b border-border px-3 py-2.5 last:border-b-0" data-revision-id={revision.id}>
       <div className="flex min-w-0 items-center gap-2 text-xs">
         <ActorBadge revision={revision} />
-        <span className="min-w-0 flex-1 truncate font-medium" title={headline(revision, fields)}>
-          {headline(revision, fields)}
-        </span>
-        <span className="shrink-0 text-muted-foreground tabular-nums" title={exactTime(revision.at)}>
-          #{revision.id} | {relativeTime(revision.at, now)}
-        </span>
+        <Hint slow text={headline(revision, fields)}>
+          <span className="min-w-0 flex-1 truncate font-medium">{headline(revision, fields)}</span>
+        </Hint>
+        <Hint slow text={exactTime(revision.at)}>
+          <span className="shrink-0 text-muted-foreground tabular-nums">
+            #{revision.id} | {relativeTime(revision.at, now)}
+          </span>
+        </Hint>
         {revision.kind === 'updated' && (
           <Button
             size="xs"

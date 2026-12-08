@@ -65,7 +65,10 @@ const GENERAL: Rows<'general'> = {
 }
 
 const ACCESS: Rows<'access'> = {
-  credential: ({ task, onChanged }) => ({ body: <TaskCredentials task={task} onChanged={onChanged} /> }),
+  credential: ({ task, onChanged }) => ({
+    body: <TaskCredentials task={task} onChanged={onChanged} />,
+    stack: true,
+  }),
   access: ({ task, openAccess }) => ({ body: <AccessSummary task={task} onOpen={openAccess} />, stack: true }),
   sandbox: ({ task, running, onChanged, caps, sandboxed }) => ({
     body: <TaskIsolation task={task} running={running} onChanged={onChanged} caps={caps} />,

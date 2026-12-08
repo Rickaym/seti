@@ -173,13 +173,11 @@ function LiveBar({ call, open, details, onToggle, onMic, onHangUp }: LiveProps) 
           data-wake={wakeLook(call)}
         />
         <span className="font-semibold tracking-wider text-primary">EA</span>
-        <span
-          className="text-foreground/80"
-          data-testid="ea-bar-status"
-          title={listeningLocally(call) ? LOCAL_HINT : undefined}
-        >
-          {barStatus(call)}
-        </span>
+        <Hint text={listeningLocally(call) ? LOCAL_HINT : undefined}>
+          <span className="text-foreground/80" data-testid="ea-bar-status">
+            {barStatus(call)}
+          </span>
+        </Hint>
         <MeterBars
           track={meterTrack(call)}
           active={connected && (signals.botSpeaking || signals.userSpeaking)}

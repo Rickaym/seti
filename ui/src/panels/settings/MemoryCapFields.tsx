@@ -1,7 +1,6 @@
-import { Gauge } from 'lucide-react'
 import { useId } from 'react'
 import { Hint } from '@/components/Hint'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { Input } from '@/components/ui/input'
 import { STEP_GB, type MemoryCapForm } from './memory-cap-form'
 
@@ -77,12 +76,12 @@ export function MemoryCapFields({
       <div role="group" aria-describedby={explained} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <SizeField field="max" {...props} />
         <SizeField field="swap" {...props} />
-        <ToggleButton
-          pressed={form.throttle}
-          onPressedChange={(throttle) => {
+        <SettingSwitch
+          showLabel
+          checked={form.throttle}
+          onCheckedChange={(throttle) => {
             onChange({ ...form, throttle })
           }}
-          icon={Gauge}
           label="Soft cap"
           hint={form.throttle ? 'Turn off to go straight to the RAM cap' : 'Slow the agent down before the RAM cap'}
         />

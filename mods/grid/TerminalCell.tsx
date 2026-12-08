@@ -164,15 +164,16 @@ export const TerminalCell = memo(function TerminalCellView({
             className="mr-auto w-44"
           />
         ) : (
-          <h2
-            className="min-w-0 flex-1 truncate text-sm font-semibold"
-            title={whereText(where)}
-            onDoubleClick={() => {
-              setEditing(true)
-            }}
-          >
-            {terminal.name}
-          </h2>
+          <Hint slow text={whereText(where)}>
+            <h2
+              className="min-w-0 flex-1 truncate text-sm font-semibold"
+              onDoubleClick={() => {
+                setEditing(true)
+              }}
+            >
+              {terminal.name}
+            </h2>
+          </Hint>
         )}
         <TerminalActions terminal={terminal.id} compact />
         <Hint text="Restart with a new shell">

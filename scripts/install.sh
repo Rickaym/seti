@@ -273,6 +273,7 @@ setup() {
   fi
   detect_platform
   system_packages
+  container_prerequisites
   preview_packages
   sandbox
   node_toolchain

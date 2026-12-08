@@ -1,8 +1,7 @@
 import { coresLabel } from '@seti/shared'
-import { Cpu } from 'lucide-react'
 import { useId } from 'react'
 import { Hint } from '@/components/Hint'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { Input } from '@/components/ui/input'
 import type { CpuCapForm } from './cpu-cap-form'
 
@@ -24,12 +23,12 @@ export function CpuCapFields({
   return (
     <div className="space-y-1.5">
       <div role="group" aria-describedby={explained} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <ToggleButton
-          pressed={form.limited}
-          onPressedChange={(limited) => {
+        <SettingSwitch
+          showLabel
+          checked={form.limited}
+          onCheckedChange={(limited) => {
             onChange({ ...form, limited })
           }}
-          icon={Cpu}
           label="CPU cap"
           hint={form.limited ? 'Turn off to let the agent use every core' : 'Hold the agent to a number of cores'}
           disabled={disabled}

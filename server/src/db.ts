@@ -261,6 +261,9 @@ export const tasks = {
   setWorkers: async (id: string, on: boolean) => {
     await sql`UPDATE task SET workers = ${on} WHERE id = ${id}`
   },
+  setDocker: async (id: string, on: boolean) => {
+    await sql`UPDATE task SET docker = ${on} WHERE id = ${id}`
+  },
   setNotificationsMuted: async (id: string, muted: boolean) => {
     await sql`UPDATE task SET notifications_muted = ${muted} WHERE id = ${id}`
   },

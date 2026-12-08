@@ -1,6 +1,7 @@
 import { todoProgress, todoText, type AgentTodo, type TaskDisplayStatus } from '@seti/shared'
 import { ChevronRight, ListTodo } from 'lucide-react'
 import { memo, useId, useState } from 'react'
+import { Hint } from '@/components/Hint'
 import { cn } from '@/lib/utils'
 import { TodoLight } from '@/panels/tasks/StatusPill'
 
@@ -97,24 +98,24 @@ export const TodoStrip = memo(function TodoStripView({ taskId, todos, agent }: T
       {open && (
         <ol id={list} className="max-h-48 overflow-y-auto border-t border-border/60 in-data-agent-frame:max-h-32">
           {doneLast(todos).map((todo) => (
-            <li
-              key={todo.id}
-              data-testid="todo-row"
-              data-status={todo.status}
-              title={todo.content}
-              className={cn(LINE, 'flex items-center gap-2 py-1 text-xs pointer-coarse:min-h-9')}
-            >
-              <TodoLight status={todo.status} agent={agent} />
-              <span
-                className={cn(
-                  'min-w-0 flex-1 truncate',
-                  todo.status === 'completed' && 'text-muted-foreground line-through',
-                  todo.status === 'in_progress' && 'font-medium',
-                )}
+            <Hint key={todo.id} slow text={todo.content}>
+              <li
+                data-testid="todo-row"
+                data-status={todo.status}
+                className={cn(LINE, 'flex items-center gap-2 py-1 text-xs pointer-coarse:min-h-9')}
               >
-                {todoText(todo)}
-              </span>
-            </li>
+                <TodoLight status={todo.status} agent={agent} />
+                <span
+                  className={cn(
+                    'min-w-0 flex-1 truncate',
+                    todo.status === 'completed' && 'text-muted-foreground line-through',
+                    todo.status === 'in_progress' && 'font-medium',
+                  )}
+                >
+                  {todoText(todo)}
+                </span>
+              </li>
+            </Hint>
           ))}
         </ol>
       )}
