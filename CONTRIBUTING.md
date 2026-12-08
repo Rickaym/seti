@@ -327,6 +327,8 @@ Report a vulnerability through GitHub's private vulnerability reporting on
   does to the agent. Archive is also on each row of the agent list, on hover or keyboard focus, and
   the list menu's Archive agents keeps it on every row for touch screens. Archiving from a row asks
   nothing, since its toast offers Undo.
+- A name renamed in place (an agent, a terminal, a pad, a page title) uses `InlineEdit`: Enter or
+  leaving the field keeps it, Esc puts it back, and a blank or unchanged name changes nothing.
 - Components come from `ui/src/components/ui` (shadcn) and colours from the theme tokens, so every
   theme and both modes work.
 

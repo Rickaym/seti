@@ -1,12 +1,12 @@
 import { Pencil } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Hint } from '@/components/Hint'
+import { InlineEdit } from '@/components/InlineEdit'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 
 /**
- * A page title renamed in place: double-click it or press the pencil, Enter saves, Escape or
- * leaving the field cancels. `onRename` says whether the new name was saved.
+ * A page title renamed in place: double-click it or press the pencil; Enter or leaving the field
+ * saves, Escape cancels. `onRename` says whether the new name was saved.
  */
 export function RenameTitle({
   name,
@@ -21,61 +21,32 @@ export function RenameTitle({
   note?: string
   onRename: (next: string) => Promise<boolean>
 }) {
-  const [draft, setDraft] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
-  const editing = draft !== null
-  useEffect(() => {
-    if (editing) {
-      input.current?.select()
-    }
-  }, [editing])
   const start = () => {
-    setDraft(name)
+    setEditing(true)
   }
-  const save = async () => {
-    if (draft === null || saving) {
-      return
-    }
-    if (draft.trim() === name) {
-      setDraft(null)
+  const save = async (next: string | null) => {
+    if (next === null) {
+      setEditing(false)
       return
     }
     setSaving(true)
-    const saved = await onRename(draft.trim())
+    const saved = await onRename(next)
     setSaving(false)
     if (saved) {
-      setDraft(null)
+      setEditing(false)
     }
   }
-  if (draft !== null) {
+  if (editing) {
     return (
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Input
-          ref={input}
-          aria-label="New name"
-          autoComplete="off"
+        <InlineEdit
+          value={name}
+          label="New name"
           readOnly={saving}
-          className="h-8 w-80 min-w-0 text-lg font-semibold max-md:w-full max-md:text-base md:text-lg"
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.target.value)
-          }}
-          onBlur={() => {
-            if (!saving) {
-              setDraft(null)
-            }
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              void save()
-            } else if (event.key === 'Escape') {
-              event.preventDefault()
-              event.stopPropagation()
-              setDraft(null)
-            }
-          }}
+          className="w-80 text-lg font-semibold max-md:w-full max-md:text-base md:text-lg"
+          onDone={(next) => void save(next)}
         />
         {note !== undefined && <p className="text-xs text-muted-foreground">{note}</p>}
       </div>
