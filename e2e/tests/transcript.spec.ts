@@ -54,15 +54,7 @@ async function seedTask(): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
   const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 'idle', ?, ?)`,
-    id,
-    'Seeded long transcript',
-    paths.checkout,
-    ts,
-    ts,
-  )
+  await db.idleTask(id, 'Seeded long transcript', paths.checkout, ts)
   const payloads: [string, unknown][] = [['prompt', { text: 'Seeded prompt that starts the transcript.' }]]
   for (let step = 0; step < STEPS; step++) {
     payloads.push(...stepMessages(step).map((payload): [string, unknown] => ['sdk', payload]))
