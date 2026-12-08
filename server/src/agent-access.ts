@@ -17,6 +17,7 @@ import { audit } from './audit.js'
 import { AWS_NAME, awsItem, sandboxed, taskAws, taskAwsOutcome, taskGitHubOutcome } from './aws-access.js'
 import { setPackLinkedByDefault } from './context-changes.js'
 import { tasks } from './db.js'
+import { dockerAccess } from './docker-access.js'
 import { fromEa, refuseAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { mcpItems } from './mcp-access.js'
@@ -165,6 +166,7 @@ export async function effectiveAccess(task: Task): Promise<TaskAccessView> {
     seti_control: task.seti_control,
     workers: task.workers,
     hosts: await taskHosts.list(task.id),
+    docker: await dockerAccess(task, isSandboxed),
     aws: await taskAwsOutcome(task),
     github: await taskGitHubOutcome(task),
   }

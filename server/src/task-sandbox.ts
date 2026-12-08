@@ -18,6 +18,7 @@ import { awsToken } from './sandbox-aws-token.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
 import { sandboxClaudeJson } from './sandbox-claude-json.js'
 import { CODEX_DIR, codexMountPoints, EMPTY_DIR, EMPTY_FILE, MODEL_KEY_ENV, SKILLS_HOME } from './sandbox-codex.js'
+import { DOCKER_ENV, endSandboxEngine, engineEntry, sandboxDocker } from './sandbox-docker.js'
 import { SANDBOX_ENV_FILE, writeSandboxEnv } from './sandbox-env-file.js'
 import { prepareGemini } from './sandbox-gemini.js'
 import { gitEnv } from './sandbox-git.js'
@@ -82,17 +83,20 @@ const portHex = PROXY_PORT.toString(16).toUpperCase().padStart(4, '0')
 /**
  * Bridges the in-sandbox proxy port to the task's socket, waits until it listens, then runs the
  * command. socat dies with the command, else bwrap's init would wait for it and keep the sandbox.
+ * In the network of the agent's container engine, the engine's bridge already listens.
  */
-const initScript = (setpriv: string, socat: string) =>
-  [
-    `${setpriv} --pdeathsig KILL ${socat} TCP-LISTEN:${String(PROXY_PORT)},bind=127.0.0.1,fork,reuseaddr ` +
-      `UNIX-CONNECT:${SANDBOX_RUN}/proxy.sock 2>/dev/null &`,
-    'i=0',
-    `while [ $i -lt 500 ] && ! grep -q ' 0100007F:${portHex} 00000000:0000 0A' /proc/net/tcp; do`,
-    '  sleep 0.01; i=$((i+1))',
-    'done',
-    'exec "$@"',
-  ].join('\n')
+const initScript = (setpriv: string, socat: string, joined: boolean) =>
+  joined
+    ? 'exec "$@"'
+    : [
+        `${setpriv} --pdeathsig KILL ${socat} TCP-LISTEN:${String(PROXY_PORT)},bind=127.0.0.1,fork,reuseaddr ` +
+          `UNIX-CONNECT:${SANDBOX_RUN}/proxy.sock 2>/dev/null &`,
+        'i=0',
+        `while [ $i -lt 500 ] && ! grep -q ' 0100007F:${portHex} 00000000:0000 0A' /proc/net/tcp; do`,
+        '  sleep 0.01; i=$((i+1))',
+        'done',
+        'exec "$@"',
+      ].join('\n')
 
 export interface SandboxEnvOptions {
   github: boolean
@@ -213,6 +217,7 @@ export async function stopTaskSandbox(taskId: string): Promise<void> {
 /** Stops a deleted task's proxy and removes its sandbox state. */
 export async function removeTaskSandbox(taskId: string): Promise<void> {
   await stopTaskSandbox(taskId)
+  await endSandboxEngine(taskId, taskDir(taskId))
   fs.rmSync(taskDir(taskId), { recursive: true, force: true })
 }
 
@@ -261,6 +266,8 @@ export interface SandboxRequest {
    * the agent's Claude login.
    */
   maintenance?: Maintenance
+  /** Restarts the agent's container engine when its access changed; other sandboxes join it. */
+  restartsEngine?: boolean
 }
 
 /** The task's ssh files and agent for its usable hosts; none, and no agent, without any. */
@@ -438,21 +445,23 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const browserDb = sandboxBrowserDb(authority.browserDb, dir)
   const ready = { ...layout, caDir, systemBundle, browserDb, ssh: reach.ssh }
   writeSandboxEnv(path.join(dir, 'run'), reach.options.connections ?? {})
-  const env = sandboxEnv(process.env, ctx.home, reach.options)
   const view = await sandboxView(ready)
+  const engine = await sandboxDocker(task, request, ready, { mounts: sandboxMounts(ready, view), readDirs })
+  const env = { ...sandboxEnv(process.env, ctx.home, reach.options), ...(engine === null ? {} : DOCKER_ENV) }
   const command = (program: string, args: readonly string[], options: SandboxCommandOptions = {}) => {
     const mounts = sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : [])
-    const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat), 'seti', program]
-    const argv = [...bwrapArgs(mounts, layout.cwd, options.interactive === true), ...init, ...args]
+    const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat, engine !== null), 'seti', program]
+    const own = bwrapArgs(mounts, layout.cwd, options.interactive === true, engine === null)
+    const [first = bwrap, ...rest] = [...engineEntry(task.id, engine, bwrap), ...own, ...init, ...args]
     const scope = options.scope ?? null
     const base = options.env ?? env
     if (scope === null) {
-      return { program: bwrap, args: argv, env: { ...base } }
+      return { program: first, args: rest, env: { ...base } }
     }
     // systemd-run needs the user bus; the sandbox never sees where it is.
     return {
       program: envBinary,
-      args: ['-u', 'XDG_RUNTIME_DIR', bwrap, ...argv],
+      args: ['-u', 'XDG_RUNTIME_DIR', first, ...rest],
       env: { ...base, XDG_RUNTIME_DIR: scope.host.runtimeDir },
     }
   }

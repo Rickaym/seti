@@ -62,8 +62,8 @@ export type AgentProcess = z.infer<typeof agentProcessSchema>
 /** One systemd scope holding an agent's process tree, with what it uses against its cap. */
 export const memoryScopeSchema = z.object({
   unit: z.string(),
-  /** The agent's Claude Code, its side chat, a command the user ran in its shell, or the terminal. */
-  kind: z.enum(['agent', 'side_chat', 'dream', 'shell', 'terminal']),
+  /** The agent's Claude Code, side chat, a shell command, the terminal, or its container engine. */
+  kind: z.enum(['agent', 'side_chat', 'dream', 'shell', 'terminal', 'containers']),
   current_bytes: z.number().nonnegative(),
   swap_bytes: z.number().nonnegative(),
   high_bytes: z.number().nonnegative(),

@@ -42,6 +42,8 @@ export async function runAccess(task: Task, words: readonly string[]): Promise<u
       return runHost(task, key, op)
     case 'aws':
       return setItem(task, 'aws', AWS_ACCESS_ID, key)
+    case 'docker':
+      return patch(task, { docker: stateOf(key) === true })
     case 'ssh':
     case 'mcp':
     case 'plugin':

@@ -159,16 +159,17 @@ Report it privately through GitHub's private vulnerability reporting, never in a
 
 ## What runs and listens where
 
-| Process                          | Runs as                           | Listens                                         |
-| -------------------------------- | --------------------------------- | ----------------------------------------------- |
-| `seti.service`                   | the Seti user (systemd user unit) | `127.0.0.1:3006`; refuses a `Host` not its own  |
-| `seti-ea.service`                | the Seti user                     | `127.0.0.1:3007`; its token only, but `/health` |
-| Agents, terminals, `!` commands  | the Seti user, in bubblewrap      | nothing; loopback to their own egress proxy     |
-| Converters, reminders, mod logic | the Seti user, in bubblewrap      | nothing                                         |
-| Dreams                           | the Seti user, in bubblewrap      | nothing; loopback to a model-only proxy         |
-| `seti-redis@<user>` (optional)   | a system unit, `--with-redis`     | a unix socket only the Seti user opens; no TCP  |
-| PostgreSQL                       | the system service                | its unix socket, peer authentication            |
-| `cloudflared.service` (optional) | the Seti user                     | nothing; outbound to Cloudflare                 |
+| Process                          | Runs as                            | Listens                                         |
+| -------------------------------- | ---------------------------------- | ----------------------------------------------- |
+| `seti.service`                   | the Seti user (systemd user unit)  | `127.0.0.1:3006`; refuses a `Host` not its own  |
+| `seti-ea.service`                | the Seti user                      | `127.0.0.1:3007`; its token only, but `/health` |
+| Agents, terminals, `!` commands  | the Seti user, in bubblewrap       | nothing; loopback to their own egress proxy     |
+| Converters, reminders, mod logic | the Seti user, in bubblewrap       | nothing                                         |
+| Dreams                           | the Seti user, in bubblewrap       | nothing; loopback to a model-only proxy         |
+| Agents' container engines        | the Seti user, in its subuid range | a unix socket in the agent's sandbox only       |
+| `seti-redis@<user>` (optional)   | a system unit, `--with-redis`      | a unix socket only the Seti user opens; no TCP  |
+| PostgreSQL                       | the system service                 | its unix socket, peer authentication            |
+| `cloudflared.service` (optional) | the Seti user                      | nothing; outbound to Cloudflare                 |
 
 These paths answer without a token, a session or Access, each with its own check: `/api/ping`;
 `/api/local-session` (the local token, on loopback); `/api/auth` sign-in and setup calls (rate
@@ -535,6 +536,75 @@ in a day stop at the delegate budget; workers count toward the host's memory and
 agent. The worst a lead can cause is that spend and that load, on work it chose. An agent at Off
 starts no workers, whatever its switch says.
 
+## Docker for one agent
+
+Docker is a switch in each agent's access, off for every agent until you turn it on
+([SBX-18](protocol.md#72-sandbox)). Only you change it: the EA, agents and mods are refused, and
+an agent that needs Docker proposes `/seti:access docker on` with `request_change`, which only
+your Allow applies. The host's Docker daemon is never involved. With the switch on, the agent
+gets a rootless Docker engine of its own, and nothing filters what it asks of that engine.
+
+The boundary is the kernel and Seti's own sandbox: the engine runs as the Seti user in a user
+namespace whose root maps to that user, behind the same mounts as the agent, with the agent's
+egress proxy as its only network. A malicious container can do what the agent itself can: read
+and write the agent's folders, call the hosts on its allowlist with its placeholders, and use its
+share of the agent's memory and CPU. It cannot see other agents, Seti's data or credentials, or
+the parts of your home the agent cannot see, reach host loopback services, instance metadata or
+your local network, or touch the host's Docker daemon and images. It can hand files in the
+agent's folders to an id of the agent's slice; Seti gives every such entry back to you on Clean,
+when Docker goes off and when the agent is archived. What remains is the kernel: the engine holds
+capabilities inside its own user namespace, so a kernel flaw in namespaced networking, mounts or
+overlayfs is a way out, which is why the switch is off by default, yours alone, and per agent.
+
+How it holds. Seti starts the engine with bwrap in a user namespace (R) that `newuidmap` and
+`newgidmap` map to your user as root and a slice of 65536 subordinate ids after it, with the
+agent's sandbox mounts, then starts dockerd one user namespace deeper (R2), with a network of its
+own. The agent's mounts were made in R, so the kernel locks them for dockerd and every container:
+a hidden path's cover cannot be unmounted, a read-only guard (git config and hooks, runtime
+settings, Seti's run folder) cannot be remounted writable, and a non-recursive bind cannot lift a
+folder out from under its covers. Privileged containers do not start.
+
+The agent's own sandboxes start from R and join R2's network only: their user namespace is a
+sibling of R2's, not a child, so no process in R2 owns it. Container root therefore holds no
+capability over the agent's user, mount or pid namespace, whatever `--cap-add` grants: `--cap-add`
+gives capabilities over the container's own namespaces and the engine's, never the agent's, and
+`setns` into a namespace of the agent fails even with a descriptor the agent passes over a shared
+socket. `ptrace` across the two fails the same way.
+
+A container that shares that network (`network_mode: host`, or the network of such a container)
+never holds `NET_ADMIN`, `NET_RAW` or `SYS_ADMIN`, whatever it asks for: dockerd runs every
+container through a runtime front that drops them from the spec, and from a `docker exec`, before
+runc starts it, and refuses anything it cannot read. So no container can add addresses, routes or
+filters to the agent's loopback, or read the agent's traffic to its proxy. Containers on a bridge
+network keep what they ask for, over their own network only. Builds get no host network.
+
+Each engine maps its own slice of your subordinate ids; no two running engines share one, so files
+one agent's containers own are foreign to every other agent's. That holds across every Seti of
+your user on the host: each marks the slices its engines use in a folder they share (under
+`$XDG_RUNTIME_DIR`), and takes over a mark only once its process has gone. Your own rootless Docker
+or Podman, if you run one, uses the same ranges without such a mark, so keep it stopped while an
+agent has Docker on. A host grants as many concurrent Docker agents as it has slices: the default
+grant of 65536 ids gives one, and `seti doctor` shows how many you have and the grant that adds
+one. The switch of an agent that finds every slice held says who holds them. Root in a container
+is your user inside the agent's view.
+
+The engine's network has loopback, its bridges and a bridge to the agent's egress proxy, so
+pulls, builds and containers go through the allowlist and are logged as the agent's. The agent's
+sandboxes join that network, so a published port or a `network_mode: host` service is on the
+agent's own localhost, which no other agent and nothing on the host shares. The engine and every
+scope of the agent run in one systemd slice held to the agent's caps and 4096 tasks; the engine
+sees only a child cgroup of it, so it cannot raise them. When you change the agent's folders, home
+access, SSH or hidden paths, its engine restarts with the new view as the agent's next turn
+starts, which stops its running containers; until then its containers keep the old view, as the
+agent's running session does. A terminal or a `!` command joins the running engine and never
+restarts it. The engine refuses to start, and refuses pulls before they connect, while the disk
+has under Seti's warning level free (or its free space cannot be read). It stops when the disk
+falls under that level or its storage passes 20 GB after pruning, and stays stopped for the
+storage cap until you turn Docker off, which removes its storage.
+Containers run without an AppArmor profile: an engine in a user namespace cannot load
+docker-default, so their confinement is the user namespace, seccomp, Docker's default
+capabilities and the sandbox, and they can create nested user namespaces as the agent can.
+
 ## Agents can message each other
 
 Every agent is in the one group chat at every Seti control level (CHAT-1). It posts by appending
@@ -706,6 +776,9 @@ inside its own sandbox and permissions, and never posts to everyone.
   command that is not read-only, and before an edit of those files, is the only guard there.
 - Claude Code applies a mid-session change of a folder's settings unless a hook blocks it; Seti's
   sandboxed sessions block it, and Seti cannot test that against every Claude Code release.
+- With Docker on, an agent's containers share the host's kernel, run without an AppArmor
+  profile, and its engine holds capabilities inside its own user namespace (Docker for one
+  agent).
 
 The public demo runs with a separate entry point and threat model; see [Public demo](demo.md).
 

@@ -8,7 +8,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 test('preferences set what every compaction keeps and go back to the defaults', async ({ page, request }) => {
   await page.goto('/#settings/agents')
   const card = page.getByRole('region', { name: 'Compaction' })
-  await expect(card.getByRole('button', { name: 'Auto compact', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(card.getByRole('switch', { name: 'Auto compact', exact: true })).toHaveAttribute('aria-checked', 'true')
   await expect(card.getByRole('spinbutton', { name: 'Compact at' })).toBeDisabled()
 
   await card.getByRole('textbox', { name: 'Compact instructions' }).fill('Keep the files changed.')
@@ -46,7 +46,7 @@ test('an agent gets a compaction rule of its own from its settings, and the defa
   expect(own.override).toEqual({ auto: true, window_k: 200, threshold_pct: 70, instructions: 'Keep open decisions.' })
 
   await details.getByRole('button', { name: 'Change compaction' }).click()
-  await details.getByRole('button', { name: 'Auto compact', exact: true }).click()
+  await details.getByRole('switch', { name: 'Auto compact', exact: true }).click()
   await expect(details.getByRole('spinbutton', { name: 'Context window' })).toBeDisabled()
   await details.getByRole('button', { name: 'Save' }).click()
   await expect(details).toContainText('Manual only, with instructions (own)')
