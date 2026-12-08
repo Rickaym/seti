@@ -1,5 +1,6 @@
 import path from 'node:path'
 import zlib from 'node:zlib'
+import { withinFolder } from '../path-within.js'
 import { DockerRefusal } from './refusal.js'
 
 const BLOCK = 512
@@ -97,9 +98,7 @@ export class ContextScan {
 
   /** The body ended: a text body is itself the Dockerfile. */
   finish(): void {
-    const linked = this.links.find((link) =>
-      [...this.names].some((name) => name === link || name.startsWith(`${link}/`)),
-    )
+    const linked = this.links.find((link) => [...this.names].some((name) => withinFolder(name, link)))
     if (linked !== undefined) {
       throw new DockerRefusal(`Seti's Docker access does not allow a Dockerfile reached through the link ${linked}`)
     }
