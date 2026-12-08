@@ -15,12 +15,13 @@ test('the agent settings stack lists under their labels, and Nightly sits in the
 
   const access = await showSection(dialog, 'Access')
   await expectStacked(access, 'Services')
-  const credentials = access.locator('dt').filter({ hasText: /^Credentials$/ })
+  await expectStacked(access, 'Credentials')
+  const isolation = access.locator('dt').filter({ hasText: /^Isolation$/ })
   const [label, value] = [
-    await credentials.boundingBox(),
-    await credentials.locator('xpath=following-sibling::dd[1]').boundingBox(),
+    await isolation.boundingBox(),
+    await isolation.locator('xpath=following-sibling::dd[1]').boundingBox(),
   ]
-  expect(value?.x ?? 0, 'a short value stays beside its label').toBeGreaterThan((label?.x ?? 0) + (label?.width ?? 0))
+  expect(value?.x ?? 0, 'a switch stays beside its label').toBeGreaterThan((label?.x ?? 0) + (label?.width ?? 0))
 
   const session = await showSection(dialog, 'Session')
   await expectStacked(session, 'Compaction')

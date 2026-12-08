@@ -312,6 +312,11 @@ Report a vulnerability through GitHub's private vulnerability reporting on
   them side by side. A stacked value is never cut off.
 - Every flow works on a phone, configuration included. Touch targets stay large enough for a
   finger, and nothing scrolls sideways.
+- A settings page longer than about two phone screens keeps the settings people change at the
+  top, open, and folds the cards they mostly read: diagnostics, usage, history, long lists of
+  what exists, and advanced rules (`fold` on `SettingsCard`). A folded card shows its title and
+  Show, remembers being opened in this browser, and opens by itself when a link, a card redirect
+  or the browser's find lands in it.
 - Needs you holds the agents that cannot go on without the user, each with a reason line, and the
   status bar shows one "N need you" item. Every new kind of stall goes through
   `server/src/task-blocked.ts`. A failing CI run shows on the agent's PR chips instead.

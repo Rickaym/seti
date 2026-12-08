@@ -129,7 +129,7 @@ export function ToolsCard() {
   const loaded = useEaTools()
   const [query, setQuery] = useState('')
   return (
-    <SettingsCard title="Tools">
+    <SettingsCard fold title="Tools">
       <p className="border-b border-border px-3 py-2 text-muted-foreground">
         What the EA can do. Asks first: it says what will happen and waits for your yes. On your word: only your own
         spoken or typed yes to that exact request. The rest run when you ask. It has no tools for secret values,
