@@ -150,9 +150,13 @@ test('the server refuses a pad past its limit with a reason', async ({ request }
 })
 
 test('turning the Pad mod off takes the pad out of the rail', async ({ page, request }) => {
+  const padLoaded = page.waitForResponse(
+    (response) => response.request().method() === 'GET' && /\/api\/mods\/text-pad\/pads\/[^/]+$/.test(response.url()),
+  )
   await page.goto('/')
   const button = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Pad', exact: true })
   await expect(button).toBeVisible()
+  await padLoaded
   await request.patch('/api/mods/text-pad', { data: { enabled: false } })
   await page.reload()
   await expect(
