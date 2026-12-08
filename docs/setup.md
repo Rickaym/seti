@@ -825,6 +825,34 @@ it on, or when its credential bundles the host, and every jump host needs a key 
 agent's credential. An install upgraded from free-text ssh config had its hosts made from that
 config; the audit log's `system.ssh_migrated` event lists every guess and every dropped line.
 
+### Docker for an agent
+
+An agent that runs a repository's containers, such as an end-to-end suite started with
+`docker compose`, needs Docker on in its access. Each such agent gets a rootless Docker engine of
+its own, so this machine needs:
+
+- the `uidmap` package (`newuidmap` and `newgidmap`): `sudo apt-get install uidmap`;
+- a subordinate id range of 65536 for the user that runs Seti in `/etc/subuid` and
+  `/etc/subgid`, which Ubuntu's `adduser` creates (`sudo usermod --add-subuids 100000-165535
+--add-subgids 100000-165535 "$USER"` adds one);
+- Docker Engine's programs on `PATH` (`dockerd`, `containerd`, `containerd-shim-runc-v2`, `runc`,
+  `docker-proxy` and the `docker` CLI with the compose plugin), with `ip` and `iptables`. The
+  host's own Docker service may stay stopped; Seti never uses it;
+- systemd user scopes, as for memory caps.
+
+`scripts/install.sh` offers `uidmap` and `seti doctor` reports the rest under Containers. Without
+them the switch is disabled and its tooltip names what is missing.
+
+Open the agent's Access, turn on Docker and read the confirmation; it applies from the next
+turn. Inside its sandbox, `docker`, `docker compose` and BuildKit work as on a workstation:
+published ports and `network_mode: host` services answer on the agent's `127.0.0.1`, folders it
+binds are writable, and image pulls go through its allowlist, so add the registries it needs
+(`registry-1.docker.io`, `auth.docker.io` and `production.cloudfront.docker.com` for Docker Hub).
+A container or build step reaches the internet only through the proxy at `http://10.0.2.2:3128`.
+Images take room in the agent's sandbox home, so watch free disk space. Turning Docker off, or
+archiving the agent, stops its engine and removes its containers, images and volumes.
+[Security](security.md#docker-for-one-agent) describes the boundary.
+
 ### Allowed hosts and host patterns
 
 Settings, Sandbox lists the hosts every sandboxed agent reaches, one per line with an optional

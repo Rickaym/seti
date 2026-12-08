@@ -509,6 +509,11 @@ describe('bwrapArgs', () => {
     expect(args).not.toContain('--new-session')
     expect(args).toEqual(expect.arrayContaining(['--unshare-pid', '--unshare-net', '--die-with-parent']))
   })
+  it("shares the network it starts in, its container engine's, when it has none of its own", () => {
+    const args = bwrapArgs([], '/work', false, false)
+    expect(args).not.toContain('--unshare-net')
+    expect(args).toEqual(expect.arrayContaining(['--unshare-user', '--unshare-pid', '--unshare-ipc']))
+  })
 })
 
 describe('projectSlug', () => {

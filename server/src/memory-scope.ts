@@ -49,6 +49,8 @@ export interface ScopePlan {
   kind: ScopeKind
   cap: MemoryCap
   cpu: CpuCap
+  /** More systemd properties, such as cgroup delegation for a container engine. */
+  extra?: readonly string[]
 }
 
 /** The systemd properties that hold a scope to `cap`; a throttle point at the cap means none. */
@@ -467,7 +469,7 @@ export function launch<T extends Launched>(
   const cpu = plan.host.cpu ? plan.cpu : null
   const child = start(
     plan.host.systemdRun,
-    scopeArgs({ unit, cap: plan.cap, cpu, bindTo: plan.host.bindTo }, command, args),
+    scopeArgs({ unit, cap: plan.cap, cpu, bindTo: plan.host.bindTo, extra: plan.extra ?? [] }, command, args),
   )
   if (child.pid === undefined) {
     return child

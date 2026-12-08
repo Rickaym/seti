@@ -1,4 +1,4 @@
-import type { Task } from '@seti/shared'
+import { CONTAINER_PROXY_URL, type Task } from '@seti/shared'
 import { taskSsh } from './agent-access.js'
 import { sharedMemoryLines } from './agent-memory.js'
 import { taskAws } from './aws-access.js'
@@ -26,6 +26,18 @@ const SANDBOX_LINES = [
   "Where Seti's proxy set or swapped in a credential, the answer's x-seti-proxy header says which; read it " +
     '(curl -i) before guessing about a 401 or 403.',
 ]
+
+/** What a sandbox with Docker on says in place of the line that the Docker socket is missing. */
+const DOCKER_LINES = [
+  'Dotfiles, ~/.seti, ~/.ssh and cloud credentials are not available.',
+  'Docker: docker, docker compose and BuildKit work with an engine of your own (DOCKER_HOST is set). It sees ' +
+    'only what you see, and its storage is yours alone. Containers share your localhost: published ports and ' +
+    '`network_mode: host` services answer on 127.0.0.1 here. Image pulls go through your allowlist; a ' +
+    `container or build reaches the internet only through it, at ${CONTAINER_PROXY_URL} (pass it as ` +
+    'HTTPS_PROXY, for example as a build arg). --privileged and host devices do not work.',
+]
+
+const baseLines = (task: Task) => (task.docker ? [...DOCKER_LINES, ...SANDBOX_LINES.slice(1)] : SANDBOX_LINES)
 
 async function awsLine(task: Task): Promise<string> {
   const profile = await profiles.get(task.profile_id)
@@ -94,5 +106,5 @@ export async function sandboxPrompt(taskId: string): Promise<string | null> {
     ...(ssh.usable.length === 0 ? [] : [sshLine(ssh.usable)]),
     ...(await offLines(task, ssh, aws)),
   ]
-  return [...homeLines(task), ...SANDBOX_LINES, ...extra, ...sharedMemoryLines(task)].join('\n')
+  return [...homeLines(task), ...baseLines(task), ...extra, ...sharedMemoryLines(task)].join('\n')
 }

@@ -10,7 +10,7 @@ import {
   type TaskAccessInput,
   type TaskAccessView,
 } from '@seti/shared'
-import { Pencil, Search, type LucideIcon } from 'lucide-react'
+import { Container, Pencil, Search, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { apiPut, errorText } from '@/api'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
@@ -26,6 +26,7 @@ import { McpAuthDialog } from '@/panels/capabilities/McpAuthDialog'
 import { TaskCredentials } from '@/panels/tasks/TaskProfile'
 import { AccessFooter } from './AccessFooter'
 import { AccessList, KIND_ICONS } from './AccessList'
+import { DockerRow } from './DockerSwitch'
 import { SETI_CONTROL_ICONS, SetiControlRow } from './SetiControl'
 import { TaskHostsRow } from './TaskHosts'
 import { WorkersRow } from './WorkersSwitch'
@@ -104,8 +105,16 @@ function awsChipState(aws: AwsOutcome, enabled: number): ChipState {
   return chipState(enabled, aws.state === 'no_role' ? 1 : 0)
 }
 
+const DOCKER_CHIP: Chip = {
+  key: 'docker',
+  icon: Container,
+  label: 'Docker',
+  state: 'on',
+  hint: "Docker through Seti's guarded socket: its own containers, folders read-only",
+}
+
 /** The chips of what is on, without those the agent's runtime cannot use. */
-function chips({ items, aws }: TaskAccessView, unavailable: Partial<Record<AccessKind, unknown>>): Chip[] {
+function chips({ items, aws, docker }: TaskAccessView, unavailable: Partial<Record<AccessKind, unknown>>): Chip[] {
   const on = (kind: AccessItem['kind']) => items.filter((item) => item.kind === kind && item.enabled)
   const count = (kind: AccessItem['kind'], label: string, noun: string): Chip => {
     const n = on(kind).length
@@ -130,6 +139,7 @@ function chips({ items, aws }: TaskAccessView, unavailable: Partial<Record<Acces
     ...(unavailable.mcp === undefined ? [mcpChip(items)] : []),
     count('pack', 'packs', 'context packs'),
     ...(unavailable.plugin === undefined ? [count('plugin', 'plugins', 'plugins')] : []),
+    ...(docker.on && docker.unavailable === null ? [DOCKER_CHIP] : []),
   ]
 }
 
@@ -279,6 +289,16 @@ export function TaskAccessDialog({
             on={view.workers}
             onSaved={(workers) => {
               setView({ ...view, workers })
+              onChanged()
+            }}
+          />
+        )}
+        {view !== null && (
+          <DockerRow
+            task={task}
+            docker={view.docker}
+            onSaved={(on) => {
+              setView({ ...view, docker: { ...view.docker, on } })
               onChanged()
             }}
           />

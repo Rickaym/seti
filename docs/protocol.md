@@ -895,6 +895,31 @@ interrupted only for that.
   Why: a runtime that keys memory by repository would give an agent in a worktree the memory
   every session of the repository shares, the user's own included, and not the folder its dreams
   tidy.
+- SBX-18: Docker is a per-agent switch, off by default. Only the user turns it on or off; the
+  server MUST refuse the EA, agents and mods, and an agent may only propose it with
+  `request_change` (`/seti:access docker on`), which the user's own Allow applies. Each change is
+  audited. With it on and the host able to run it, a sandboxed agent gets a container engine of
+  its own and `DOCKER_HOST` names its socket; the host's Docker daemon and socket are never used.
+  It MUST NOT apply to a maintenance session. An unsandboxed agent reaches Docker as the user
+  does, so the switch is not a control there and the access dialog says so. Where the host lacks
+  `newuidmap` and `newgidmap`, a subordinate id range of 65536 for the user, the engine's
+  programs or systemd user scopes, the switch is disabled and names what is missing.
+- SBX-19: The engine MUST run as the user, in a user namespace that maps the user to root and the
+  user's subordinate range after it, mapped by the host's setuid helpers, behind the agent's own
+  sandbox mounts; dockerd runs one user namespace deeper, so those mounts are locked against it
+  and its containers. Seti MUST NOT filter the Engine API. The engine's network holds only
+  loopback, its bridges and a bridge to the agent's egress proxy, so image pulls, builds and
+  containers reach only the agent's allowlist. Every sandbox of the agent joins that network, so
+  published ports and `network_mode: host` are the agent's own localhost. The engine runs in a
+  delegated scope of its own held to the agent's memory and CPU caps, whose own limits it cannot
+  see.
+- SBX-20: The engine starts with the agent's first sandbox while the switch is on and stops when
+  the switch goes off, the agent is archived or Seti stops, taking its containers with it. Its
+  storage lives in the agent's sandbox home and `/tmp`; turning the switch off or archiving the
+  agent removes it, from inside the user's subordinate range, since its files belong to ids the
+  user does not own.
+  Why: a filter in front of the host's root daemon is a parser against the daemon's, with root
+  on the host as the prize; a rootless engine behind the sandbox has no such parser.
 
 ### 7.3 Egress
 

@@ -45,6 +45,7 @@ function task(id: string, title: string, status: TaskStatus, extra: Partial<Task
     requested_effort: null,
     seti_control: 'self',
     workers: false,
+    docker: false,
     bypass_until: null,
     pr_urls: [],
     input_mode: 'wake',
