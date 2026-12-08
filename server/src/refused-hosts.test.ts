@@ -11,6 +11,7 @@ import { noteRefusedHost } from './refused-hosts.js'
 import { appendMessage } from './session-ingest.js'
 import { auditEvents } from './store/audit.js'
 import { allowedFor } from './store/change-requests.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 /** Allow hands the agent its update at once, which starts a turn of this fake session. */
@@ -23,6 +24,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 
 async function newTask(): Promise<Task> {
   const id = randomUUID()
@@ -41,11 +43,7 @@ const lines = async (taskId: string) =>
   )
 
 const allowHost = async (task: Task, host: string, auth = USER_AUTH, scope = 'agent') =>
-  app.request(`/api/tasks/${task.id}/refused-hosts`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ host, scope }),
-  })
+  sendRaw('POST', `/tasks/${task.id}/refused-hosts`, { host, scope }, auth)
 
 describe('hosts the sandbox refused', () => {
   it('reports the first refusal at once and later ones as a count every few seconds', () => {

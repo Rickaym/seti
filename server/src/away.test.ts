@@ -20,7 +20,8 @@ import { endSession, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { taskInputs } from './store/inputs.js'
 import { questions } from './store/questions.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
 /** A turn asks what its prompt names: `bash <command>` runs it, `ask <text>` asks a question. */
@@ -66,7 +67,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendOk } = userApi(app)
 const created: string[] = []
 
 async function newTask(): Promise<Task> {
@@ -80,24 +81,11 @@ async function newTask(): Promise<Task> {
   return task
 }
 
-async function call<T>(method: string, path: string, body?: unknown, auth: object = USER_AUTH): Promise<T> {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers: { ...headers, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const json = (await res.json()) as { data: T; error?: { detail: string } }
-  if (res.status !== 200) {
-    throw new Error(`${String(res.status)} ${json.error?.detail ?? ''}`)
-  }
-  return json.data
-}
-
-const turnOn = async (body: object = {}) => call<AwayState>('PUT', '/notifications/away', { on: true, ...body })
-const turnOff = async () => call<AwayState>('PUT', '/notifications/away', { on: false })
-const requestsOf = async (taskId: string) => call<PermissionRequest[]>('GET', `/tasks/${taskId}/permission-requests`)
-const rules = async () => (await call<PermissionPolicy>('GET', '/permissions')).rules
-const acksOf = async (taskId: string) => (await call<RequestAcks>('GET', `/requests/acks?task_id=${taskId}`)).acks
+const turnOn = async (body: object = {}) => sendOk<AwayState>('PUT', '/notifications/away', { on: true, ...body })
+const turnOff = async () => sendOk<AwayState>('PUT', '/notifications/away', { on: false })
+const requestsOf = async (taskId: string) => sendOk<PermissionRequest[]>('GET', `/tasks/${taskId}/permission-requests`)
+const rules = async () => (await sendOk<PermissionPolicy>('GET', '/permissions')).rules
+const acksOf = async (taskId: string) => (await sendOk<RequestAcks>('GET', `/requests/acks?task_id=${taskId}`)).acks
 
 /** What the agent's tool call got: its answer's behaviour, message and input. */
 async function reply(taskId: string): Promise<PermissionResult> {
@@ -161,7 +149,7 @@ describe('Away', () => {
   it('answers a question with the away words, as Away and never as a pick', async () => {
     const task = await newTask()
     await turnOn()
-    await call('PUT', '/notifications/away', { message: 'Back at five.' })
+    await sendOk('PUT', '/notifications/away', { message: 'Back at five.' })
     await runTurn(task.id, 'ask Ship it now?')
     const result = await reply(task.id)
     const text = '[Away] Back at five.'
@@ -172,7 +160,7 @@ describe('Away', () => {
     expect(await acksOf(task.id)).toMatchObject([
       { reason: 'away', outcome: 'answered', what: '1 question: Ship it now?' },
     ])
-    await call('PUT', '/notifications/away', { message: '' })
+    await sendOk('PUT', '/notifications/away', { message: '' })
   })
 
   it('denies a request that already waits when Away turns on', async () => {
@@ -206,7 +194,7 @@ describe('Away', () => {
   it('in Flow allows a low-stakes call once, holds the rest and adds no rule', async () => {
     const task = await newTask()
     const before = await rules()
-    await call('PUT', '/notifications/away', { mode: 'flow' })
+    await sendOk('PUT', '/notifications/away', { mode: 'flow' })
     await turnOn()
     await runTurn(task.id, 'bash git status')
     expect(await reply(task.id)).toMatchObject({ behavior: 'allow' })
@@ -221,7 +209,7 @@ describe('Away', () => {
       'allowed',
       'denied',
     ])
-    await call('PUT', '/notifications/away', { mode: 'hold' })
+    await sendOk('PUT', '/notifications/away', { mode: 'hold' })
   })
 
   it("keeps the user's own earlier Allow: a granted call still runs while away", async () => {
@@ -282,7 +270,7 @@ describe('Away', () => {
       await vi.waitFor(async () => {
         expect(await lastAudit('system.away_changed')).toMatchObject({ actor: 'system', detail: { on: false } })
       })
-      expect((await call<AwayState>('GET', '/notifications/away')).on).toBe(false)
+      expect((await sendOk<AwayState>('GET', '/notifications/away')).on).toBe(false)
     } finally {
       vi.useRealTimers()
     }
@@ -290,10 +278,10 @@ describe('Away', () => {
 
   it('lets the EA switch it on the user word, and refuses agents', async () => {
     const task = await newTask()
-    expect((await call<AwayState>('PUT', '/notifications/away', { on: true }, EA_AUTH)).on).toBe(true)
+    expect((await sendOk<AwayState>('PUT', '/notifications/away', { on: true }, EA_AUTH)).on).toBe(true)
     expect((await lastAudit('system.away_changed'))?.detail).toMatchObject({ via: 'ea', on: true })
     const agent = { ...task, seti_control: 'full' as const }
     await expect(asAgent(agent, async () => setAway({ on: false }))).rejects.toThrow(/Away/)
-    expect((await call<AwayState>('GET', '/notifications/away')).on).toBe(true)
+    expect((await sendOk<AwayState>('GET', '/notifications/away')).on).toBe(true)
   })
 })

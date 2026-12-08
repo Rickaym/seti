@@ -15,7 +15,7 @@ import { modHost } from './mods/bundled.js'
 import { isRunning, stopTurn, subscribe } from './runner.js'
 import { runShell } from './shell.js'
 import { auditEvents } from './store/audit.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { withBundledMods } from './test-mods.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -70,12 +70,10 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 
 const TASK = 'shell-task'
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendRaw } = userApi(app, { prefix: `/api/tasks/${TASK}` })
+const api = userApi(app)
 
 withBundledMods()
-
-const post = async (url: string, body: unknown = {}) =>
-  app.request(`/api/tasks/${TASK}${url}`, { method: 'POST', headers, body: JSON.stringify(body) })
 
 /** Resolves with the next finished shell run of the task. */
 async function nextShell(taskId = TASK): Promise<ShellResult> {
@@ -91,7 +89,7 @@ async function nextShell(taskId = TASK): Promise<ShellResult> {
 
 async function shell(command: string): Promise<ShellResult> {
   const done = nextShell()
-  const res = await post('/shell', { command })
+  const res = await sendRaw('POST', '/shell', { command })
   expect(res.status).toBe(200)
   return done
 }
@@ -161,13 +159,13 @@ describe('POST /api/tasks/:id/shell', () => {
         }
       })
     })
-    expect((await post('/shell', { command })).status).toBe(200)
-    const second = await post('/shell', { command: 'ls' })
+    expect((await sendRaw('POST', '/shell', { command })).status).toBe(200)
+    const second = await sendRaw('POST', '/shell', { command: 'ls' })
     expect(second.status).toBe(409)
     await started
-    expect((await post('/shell/stop')).status).toBe(200)
+    expect((await sendRaw('POST', '/shell/stop', {})).status).toBe(200)
     expect(await done).toMatchObject({ ended_by: 'user', exit_code: null, stdout: 'started\n' })
-    expect((await post('/shell/stop')).status).toBe(409)
+    expect((await sendRaw('POST', '/shell/stop', {})).status).toBe(409)
     const stopped = (await auditEvents.page({ kind: 'task.shell_stopped', limit: 1 })).events[0]
     expect(stopped).toMatchObject({ actor: 'user', subject_id: TASK, detail: { command } })
   })
@@ -183,12 +181,8 @@ describe('POST /api/tasks/:id/shell', () => {
   })
 
   it('rejects an empty command and an unknown task', async () => {
-    expect((await post('/shell', { command: '   ' })).status).toBe(400)
-    const res = await app.request('/api/tasks/missing/shell', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ command: 'ls' }),
-    })
+    expect((await sendRaw('POST', '/shell', { command: '   ' })).status).toBe(400)
+    const res = await api.sendRaw('POST', '/tasks/missing/shell', { command: 'ls' })
     expect(res.status).toBe(404)
   })
 })
@@ -198,7 +192,7 @@ describe('POST /api/tasks/:id/messages with /btw', () => {
     for (const on of [true, false]) {
       await modHost.setEnabled('side-chat', on)
       for (const prompt of ['/btw why?', '  /BTW', '/btw']) {
-        const res = await post('/messages', { prompt })
+        const res = await sendRaw('POST', '/messages', { prompt })
         expect(res.status).toBe(400)
         expect(await res.text()).toContain(on ? 'never goes to the agent' : 'Side chat, which is off')
       }
@@ -211,30 +205,30 @@ describe('POST /api/tasks/:id/messages with /btw', () => {
 describe('shell commands and agent turns', () => {
   it('refuses a shell command while the agent works, and a turn while a command runs', async () => {
     sdk.state.hang = true
-    expect((await post('/messages', { prompt: 'work' })).status).toBe(200)
+    expect((await sendRaw('POST', '/messages', { prompt: 'work' })).status).toBe(200)
     expect(isRunning(TASK)).toBe(true)
-    const refused = await post('/shell', { command: 'ls' })
+    const refused = await sendRaw('POST', '/shell', { command: 'ls' })
     expect(refused.status).toBe(409)
     await stopTurn(TASK)
     await waitIdle(TASK)
 
     const done = nextShell()
-    expect((await post('/shell', { command: 'sleep 10' })).status).toBe(200)
-    expect((await post('/messages', { prompt: 'too early' })).status).toBe(409)
-    await post('/shell/stop')
+    expect((await sendRaw('POST', '/shell', { command: 'sleep 10' })).status).toBe(200)
+    expect((await sendRaw('POST', '/messages', { prompt: 'too early' })).status).toBe(409)
+    await sendRaw('POST', '/shell/stop', {})
     await done
   })
 
   it('prepends the shell runs since the last turn to the next prompt only', async () => {
-    expect((await post('/messages', { prompt: 'baseline' })).status).toBe(200)
+    expect((await sendRaw('POST', '/messages', { prompt: 'baseline' })).status).toBe(200)
     await waitIdle(TASK)
     await shell('echo seti-context-one')
     await shell('echo nope >&2; exit 2')
-    expect((await post('/messages', { prompt: '/compact' })).status).toBe(200)
+    expect((await sendRaw('POST', '/messages', { prompt: '/compact' })).status).toBe(200)
     await waitIdle(TASK)
-    expect((await post('/messages', { prompt: 'What did I run?' })).status).toBe(200)
+    expect((await sendRaw('POST', '/messages', { prompt: 'What did I run?' })).status).toBe(200)
     await waitIdle(TASK)
-    expect((await post('/messages', { prompt: 'And now?' })).status).toBe(200)
+    expect((await sendRaw('POST', '/messages', { prompt: 'And now?' })).status).toBe(200)
     await waitIdle(TASK)
 
     const [baseline, compact, asked, followUp] = sdk.state.prompts
@@ -260,19 +254,17 @@ describe('shell commands and agent turns', () => {
 })
 
 describe('shell messages in the transcript', () => {
-  const get = async (url: string) => app.request(`/api/tasks/${TASK}${url}`, { headers })
-
   it('trims long output on the wire and serves the stored message in full', async () => {
     const big = await shell('head -c 200000 /dev/zero | tr "\\0" "y"; echo; echo END-OF-OUTPUT')
     expect(big.stdout).toContain('END-OF-OUTPUT')
-    const page = ((await (await get('/messages?limit=1')).json()) as { data: MessagePage }).data
+    const page = ((await (await sendRaw('GET', '/messages?limit=1')).json()) as { data: MessagePage }).data
     const [row] = page.messages
     expect(row?.trimmed).toEqual(['stdout'])
     expect(row?.kind === 'shell' && row.payload.stdout).toContain('[trimmed for display: first 16 KB of 196 KB shown]')
     expect(row?.kind === 'shell' && row.payload.stdout).not.toContain('END-OF-OUTPUT')
     expect(page.has_older).toBe(true)
 
-    const full = ((await (await get(`/messages/${String(row?.id)}`)).json()) as { data: MessageRow }).data
+    const full = ((await (await sendRaw('GET', `/messages/${String(row?.id)}`)).json()) as { data: MessageRow }).data
     expect(full.trimmed).toBeUndefined()
     expect(full.kind === 'shell' && full.payload.stdout).toContain('END-OF-OUTPUT')
   })
@@ -282,8 +274,9 @@ describe('shell messages in the transcript', () => {
     const shells = all.filter((row) => row.kind === 'shell')
     expect(shells.length).toBeGreaterThan(5)
     const middle = shells[2]?.id ?? 0
-    const before = ((await (await get(`/messages?before=${String(middle)}&limit=2`)).json()) as { data: MessagePage })
-      .data
+    const before = (
+      (await (await sendRaw('GET', `/messages?before=${String(middle)}&limit=2`)).json()) as { data: MessagePage }
+    ).data
     expect(before.messages.map((row) => row.id)).toEqual(
       all
         .filter((row) => row.id < middle)
@@ -295,14 +288,14 @@ describe('shell messages in the transcript', () => {
 
 describe('GET /api/tasks/:id/stream', () => {
   it('sends shell progress events and then the finished shell message', async () => {
-    const res = await app.request(`/api/tasks/${TASK}/stream?tail=1`, { headers })
+    const res = await api.sendRaw('GET', `/tasks/${TASK}/stream?tail=1`)
     const body: ReadableStream<Uint8Array> | null = res.body
     const reader = body?.getReader()
     if (!reader) {
       throw new Error('no body')
     }
     const done = nextShell()
-    expect((await post('/shell', { command: 'echo streamed; sleep 0.3' })).status).toBe(200)
+    expect((await sendRaw('POST', '/shell', { command: 'echo streamed; sleep 0.3' })).status).toBe(200)
     const decoder = new TextDecoder()
     let text = ''
     while (!/event: message\ndata: [^\n]*"kind":"shell"/.test(text)) {
@@ -321,7 +314,7 @@ describe('GET /api/tasks/:id/stream', () => {
 
 describe('GET /api/tasks/:id/commands', () => {
   it('lists the commands of the task directory with unsupported ones flagged and internal ones hidden', async () => {
-    const res = await app.request(`/api/tasks/${TASK}/commands`, { headers })
+    const res = await api.sendRaw('GET', `/tasks/${TASK}/commands`)
     expect(res.status).toBe(200)
     const catalog = ((await res.json()) as { data: CommandCatalog }).data
     expect(catalog).toMatchObject({ cwd: scratch, fresh: true, approximate: false })
@@ -345,14 +338,12 @@ describe('GET /api/tasks/:id/commands', () => {
   })
 
   it('serves directory lists for the New task dialog and rejects missing directories', async () => {
-    const ok = await app.request(`/api/commands?cwd=${encodeURIComponent(scratch)}`, { headers })
+    const ok = await api.sendRaw('GET', `/commands?cwd=${encodeURIComponent(scratch)}`)
     expect(ok.status).toBe(200)
     const listed = ((await ok.json()) as { data: CommandCatalog }).data.commands
     expect(listed.find((c) => c.name === 'btw')?.description).toBe('Claude Code side question')
-    const missing = await app.request(`/api/commands?cwd=${encodeURIComponent(path.join(scratch, 'nope'))}`, {
-      headers,
-    })
+    const missing = await api.sendRaw('GET', `/commands?cwd=${encodeURIComponent(path.join(scratch, 'nope'))}`)
     expect(missing.status).toBe(400)
-    expect((await app.request('/api/commands?cwd=relative/dir', { headers })).status).toBe(400)
+    expect((await api.sendRaw('GET', '/commands?cwd=relative/dir')).status).toBe(400)
   })
 })

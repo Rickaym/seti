@@ -15,6 +15,7 @@ import { modActionTools } from '../seti-tools/mod-actions.js'
 import { asides } from '../store/asides.js'
 import { auditEvents } from '../store/audit.js'
 import { costSince } from '../store/cost.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { withBundledMods } from '../test-mods.js'
 import { waitIdle } from '../wait-idle.js'
@@ -72,6 +73,8 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
+const hooks = userApi(app, { prefix: '', headers: {} })
 let taskCount = 0
 
 withBundledMods()
@@ -114,11 +117,12 @@ function parseEvents(text: string): SideChatEvent[] {
 }
 
 async function ask(id: string, question: string, chatId?: string, auth = USER_AUTH) {
-  const res = await app.request(`${ROUTES}/${id}`, {
-    method: 'POST',
-    headers: { host: 'localhost', 'content-type': 'application/json', ...auth },
-    body: JSON.stringify({ question, ...(chatId === undefined ? {} : { chat_id: chatId }) }),
-  })
+  const res = await hooks.sendRaw(
+    'POST',
+    `${ROUTES}/${id}`,
+    { question, ...(chatId === undefined ? {} : { chat_id: chatId }) },
+    { host: 'localhost', 'content-type': 'application/json', ...auth },
+  )
   return { status: res.status, events: res.ok ? parseEvents(await res.text()) : [], res }
 }
 
@@ -142,11 +146,11 @@ async function sideChatAudits(
 
 async function remove(id: string, aside?: string) {
   const url = aside === undefined ? `${ROUTES}/${id}/asides` : `${ROUTES}/${id}/asides/${aside}`
-  return app.request(url, { method: 'DELETE', headers: { host: 'localhost', ...USER_AUTH } })
+  return hooks.sendRaw('DELETE', url, undefined, { host: 'localhost', ...USER_AUTH })
 }
 
 async function listed(id: string) {
-  const res = await app.request(`${ROUTES}/${id}/asides`, { headers: { host: 'localhost', ...USER_AUTH } })
+  const res = await hooks.sendRaw('GET', `${ROUTES}/${id}/asides`, undefined, { host: 'localhost', ...USER_AUTH })
   return ((await res.json()) as { data: { asides: { id: string; question: string; asked_by: string }[] } }).data.asides
 }
 
@@ -370,11 +374,12 @@ describe('side chat', () => {
 
   it("answers the EA's run_mod_action in one piece, as the EA, and keeps it as the EA's aside", async () => {
     const id = await newAgent()
-    const res = await app.request('/api/mods/side-chat/actions/ask', {
-      method: 'POST',
-      headers: { host: 'localhost', 'content-type': 'application/json', ...EA_AUTH },
-      body: JSON.stringify({ args: { task: id, question: 'status?' } }),
-    })
+    const res = await sendRaw(
+      'POST',
+      '/mods/side-chat/actions/ask',
+      { args: { task: id, question: 'status?' } },
+      EA_AUTH,
+    )
     expect(res.status).toBe(200)
     const { data } = (await res.json()) as { data: { text: string; result: unknown } }
     expect(data.text).toBe(`Side ${String(taskCount)} answers aside: Because: status?`)

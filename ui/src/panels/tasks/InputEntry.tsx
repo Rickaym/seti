@@ -36,6 +36,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { lazy, Suspense } from 'react'
+import { Hint } from '@/components/Hint'
 import { LinkedText } from '@/components/links/LinkedText'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { navigate } from '@/lib/route'
@@ -281,18 +282,19 @@ function AgentEntry({ input, queued }: { input: AgentInput; queued: boolean }) {
 function SubtaskChip({ taskId, subtask }: { taskId: string; subtask: InputSubtask }) {
   const agent = subtask.agent_id === null ? '' : ` (${subtask.agent_id})`
   return (
-    <button
-      type="button"
-      className="relative flex max-w-40 min-w-0 shrink items-center gap-1 bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
-      title={`For subagent ${subtask.description}, handed to the parent agent with SendMessage${agent}`}
-      data-testid="input-subtask"
-      onClick={() => {
-        navigate('agents', subtaskRouteId(taskId, subtask.tool_use_id))
-      }}
-    >
-      <Bot className="size-3 shrink-0" />
-      <span className="truncate">{subtask.description}</span>
-    </button>
+    <Hint text={`For subagent ${subtask.description}, handed to the parent agent with SendMessage${agent}`}>
+      <button
+        type="button"
+        className="relative flex max-w-40 min-w-0 shrink items-center gap-1 bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
+        data-testid="input-subtask"
+        onClick={() => {
+          navigate('agents', subtaskRouteId(taskId, subtask.tool_use_id))
+        }}
+      >
+        <Bot className="size-3 shrink-0" />
+        <span className="truncate">{subtask.description}</span>
+      </button>
+    </Hint>
   )
 }
 

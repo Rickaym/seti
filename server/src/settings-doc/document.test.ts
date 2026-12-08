@@ -8,6 +8,7 @@ import { createConnection } from '../connections.js'
 import { credentialsOverview, setProfileGitHub } from '../credential-profiles.js'
 import { secrets } from '../secrets.js'
 import { userSettings } from '../store/user.js'
+import { userApi } from '../test-api.js'
 import { USER_AUTH } from '../test-auth.js'
 import { withBundledMods } from '../test-mods.js'
 import { undocumented, type JsonSchema } from './test-schema.js'
@@ -26,11 +27,12 @@ afterEach(() => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const HEADERS = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', ...USER_AUTH }
 const EA = { via: 'ea' }
 
 async function get(path: string): Promise<Response> {
-  return app.request(`/api/settings-doc${path}`, { headers: HEADERS })
+  return sendRaw('GET', `/settings-doc${path}`, undefined, HEADERS)
 }
 
 async function read<T>(path: string, as: Record<string, unknown> | null = null): Promise<T> {

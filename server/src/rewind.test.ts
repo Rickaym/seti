@@ -9,7 +9,7 @@ import { refusalOf } from './runtimes/claude/resume.js'
 import { matchChain } from './runtimes/claude/rewind-files.js'
 import { auditEvents } from './store/audit.js'
 import { rewinds, type RewindRow } from './store/rewinds.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -67,20 +67,10 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 
 const SESSION = 'session-1'
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
-
-async function call(method: 'GET' | 'POST', url: string, body?: unknown) {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const json = (await res.json()) as { data: unknown; error?: { detail: string } }
-  return { status: res.status, data: json.data, error: json.error?.detail }
-}
+const { send } = userApi(app)
 
 const rewindTo = async (messageId: number | undefined, restore?: string) => {
-  const res = await call('POST', `/tasks/rewind-task/rewind`, { message_id: messageId, restore })
+  const res = await send('POST', `/tasks/rewind-task/rewind`, { message_id: messageId, restore })
   return { ...res, data: res.data as RewindResult }
 }
 
@@ -288,13 +278,13 @@ describe('task rewind', () => {
   let p1 = 0
   let p2 = 0
 
-  const send = async (text: string, ...scripts: (unknown[] | Error)[]) => {
+  const say = async (text: string, ...scripts: (unknown[] | Error)[]) => {
     sdk.state.scripts.push(...scripts)
-    expect((await call('POST', `/tasks/${TASK}/messages`, { prompt: text })).status).toBe(200)
+    expect((await send('POST', `/tasks/${TASK}/messages`, { prompt: text })).status).toBe(200)
     await waitIdle(TASK)
   }
 
-  const targets = async () => (await call('GET', `/tasks/${TASK}/rewind/targets`)).data as RewindTarget[]
+  const targets = async () => (await send('GET', `/tasks/${TASK}/rewind/targets`)).data as RewindTarget[]
 
   it('lists earlier prompts newest first and rewinds the conversation on the next turn', async () => {
     await tasks.insert({ id: TASK, title: 'Rewind', repo_id: null, cwd: scratch, worktree: false, pr_urls: [] })
@@ -325,7 +315,7 @@ describe('task rewind', () => {
     })
     expect((await targets()).map((t) => t.text)).toEqual(['first'])
 
-    await send('different', [init(), reply('a3', 'three'), done()])
+    await say('different', [init(), reply('a3', 'three'), done()])
     expect(sdk.state.calls[0]).toMatchObject({
       resume: SESSION,
       resumeSessionAt: 'a1',
@@ -336,16 +326,16 @@ describe('task rewind', () => {
     expect((await rewinds.list(TASK)).at(-1)?.state).toBe('applied')
     expect((await messages.page(TASK, 100)).messages.filter((m) => m.kind === 'prompt')).toHaveLength(3)
 
-    await send('plain again', [init(), done()])
+    await say('plain again', [init(), done()])
     expect(sdk.state.calls).toHaveLength(1)
     expect(sdk.fake.last?.prompts).toEqual(['different', 'plain again'])
     expect((await rewinds.list(TASK)).at(-1)?.state).toBe('applied')
   })
 
   it('starts a new session when rewinding to the first prompt', async () => {
-    expect((await call('POST', `/tasks/${TASK}/rewind`, { message_id: p1 })).status).toBe(200)
+    expect((await send('POST', `/tasks/${TASK}/rewind`, { message_id: p1 })).status).toBe(200)
     expect(await rewinds.pending(TASK)).toMatchObject({ resume_at: null, drops_turn: null })
-    await send('fresh start', [init('session-2'), done('session-2')])
+    await say('fresh start', [init('session-2'), done('session-2')])
     expect(sdk.state.calls[0]).not.toHaveProperty('resume')
     expect((await tasks.get(TASK))?.session_id).toBe('session-2')
     expect((await targets()).map((t) => t.text)).toEqual(['fresh start'])
@@ -354,15 +344,15 @@ describe('task rewind', () => {
   it('maps a refused rewind to a plain resume of the same turn and never retries it', async () => {
     const reset = 'session-3'
     await tasks.setSession(TASK, { sessionId: reset, permissionMode: 'bypassPermissions', model: 'claude' })
-    await send('one', [init(reset), reply('b1', 'one', reset), done(reset)])
-    await send('two', [init(reset), reply('b2', 'two', reset), done(reset)])
+    await say('one', [init(reset), reply('b1', 'one', reset), done(reset)])
+    await say('two', [init(reset), reply('b2', 'two', reset), done(reset)])
     const two = (await targets())[0]
     expect(two?.text).toBe('two')
     sdk.state.chain = [entry('user', 'v1', 'one'), entry('assistant', 'b1', 'one'), entry('user', 'v2', 'two')]
-    await call('POST', `/tasks/${TASK}/rewind`, { message_id: two?.message_id })
+    await send('POST', `/tasks/${TASK}/rewind`, { message_id: two?.message_id })
     sdk.state.calls.length = 0
 
-    await send('after refusal', [refused], [init(reset), done(reset)])
+    await say('after refusal', [refused], [init(reset), done(reset)])
     expect(sdk.state.calls).toHaveLength(2)
     expect(sdk.state.calls[0]).toMatchObject({ resumeSessionAt: 'b1', resumeDropsTurn: 'v2' })
     expect(sdk.state.calls[1]).toMatchObject({ resume: reset })
@@ -373,16 +363,16 @@ describe('task rewind', () => {
 
     const again = (await targets()).find((t) => t.text === 'after refusal')
     sdk.state.chain.push(entry('assistant', 'b2', 'two'), entry('user', 'v3', 'after refusal'))
-    expect((await call('POST', `/tasks/${TASK}/rewind`, { message_id: again?.message_id })).status).toBe(200)
+    expect((await send('POST', `/tasks/${TASK}/rewind`, { message_id: again?.message_id })).status).toBe(200)
     sdk.state.calls.length = 0
-    await send('thrown refusal', new Error(`Claude Code returned an error result: ${REFUSAL}`), [done(reset)])
+    await say('thrown refusal', new Error(`Claude Code returned an error result: ${REFUSAL}`), [done(reset)])
     expect(sdk.state.calls).toHaveLength(2)
     expect((await rewinds.list(TASK)).at(-1)?.state).toBe('refused')
     expect((await tasks.get(TASK))?.status).toBe('idle')
   })
 
   it('previews and restores code through Claude Code file checkpoints', async () => {
-    await send('edit files', [init('session-3'), reply('b4', 'edited', 'session-3'), done('session-3')])
+    await say('edit files', [init('session-3'), reply('b4', 'edited', 'session-3'), done('session-3')])
     const [latest] = await targets()
     const id = latest?.message_id
     expect(latest?.text).toBe('edit files')
@@ -392,7 +382,7 @@ describe('task rewind', () => {
       entry('user', 'w1', 'edit files'),
     ]
 
-    const preview = await call('GET', `/tasks/${TASK}/rewind/files?message_id=${String(id)}`)
+    const preview = await send('GET', `/tasks/${TASK}/rewind/files?message_id=${String(id)}`)
     expect(preview.data).toEqual({
       can_rewind: true,
       error: null,
@@ -403,7 +393,7 @@ describe('task rewind', () => {
     expect(sdk.state.fileCalls).toEqual([{ id: 'w1', dryRun: true }])
 
     sdk.state.files = { canRewind: false, error: 'No file checkpoint found for this message.' }
-    const noCheckpoint = await call('POST', `/tasks/${TASK}/rewind`, { message_id: id, restore: 'both' })
+    const noCheckpoint = await send('POST', `/tasks/${TASK}/rewind`, { message_id: id, restore: 'both' })
     expect(noCheckpoint).toMatchObject({ status: 409, error: 'No file checkpoint found for this message.' })
     expect(await rewinds.pending(TASK)).toBeUndefined()
 

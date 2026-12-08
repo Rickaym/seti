@@ -1,5 +1,6 @@
 import { Pencil } from 'lucide-react'
 import { useId } from 'react'
+import { Hint } from '@/components/Hint'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { Button } from '@/components/ui/button'
 import { SlackFieldNote } from '@/panels/tasks/SlackFieldNote'
@@ -48,17 +49,12 @@ export function EditButton({ editable, editing, busy, className, onEdit }: EditP
     return null
   }
   return (
-    <Button
-      size="sm"
-      variant="ghost"
-      className={className}
-      disabled={busy}
-      title="Change the call's text before it runs"
-      onClick={onEdit}
-    >
-      <Pencil />
-      Edit
-    </Button>
+    <Hint text="Change the call's text before it runs">
+      <Button size="sm" variant="ghost" className={className} disabled={busy} onClick={onEdit}>
+        <Pencil />
+        Edit
+      </Button>
+    </Hint>
   )
 }
 

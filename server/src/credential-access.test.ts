@@ -20,7 +20,8 @@ import { profiles } from './store/credentials.js'
 import { mcpDefaults, taskMcpChoices } from './store/mcp.js'
 import { setiPlugins, taskPluginChoices } from './store/plugins.js'
 import { sshHostStore } from './store/ssh.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 
 vi.mock('./capabilities.js', async (importOriginal) => {
   const actual = await importOriginal<typeof Capabilities>()
@@ -59,14 +60,7 @@ vi.mock('./capabilities.js', async (importOriginal) => {
 })
 
 const app = createApp()
-
-async function send(method: string, url: string, body?: unknown, auth: Record<string, string> = USER_AUTH) {
-  return app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
+const { sendRaw } = userApi(app)
 
 const host = { hostname: '192.0.2.7', port: 22, user: 'ops', key_id: null, jump: null, options: [] }
 
@@ -153,7 +147,7 @@ describe("a credential's access set", () => {
     const task = await newTask(ops)
     await credentialAccess.set(ops, 'mcp', 'stripe', true)
     const view = async (enabled: boolean | null) =>
-      (await send('PUT', `/tasks/${task.id}/access`, { kind: 'mcp', id: 'stripe', enabled })).json()
+      (await sendRaw('PUT', `/tasks/${task.id}/access`, { kind: 'mcp', id: 'stripe', enabled })).json()
     await view(true)
     expect(await taskMcpChoices.get(task.id)).toEqual({})
     await view(false)
@@ -177,11 +171,11 @@ describe("a credential's access set", () => {
     await credentialAccess.set(ops, 'aws', 'aws', true)
     await sql`INSERT INTO credential_host (profile_id, host, created_at) VALUES (${ops}, 'api.stripe.com', 'x')`
     expect(await securityGain(task, ops)).toEqual(['SSH db', 'AWS', 'host api.stripe.com'])
-    const refused = await send('PATCH', `/tasks/${task.id}`, { profile_id: ops }, EA_AUTH)
+    const refused = await sendRaw('PATCH', `/tasks/${task.id}`, { profile_id: ops }, EA_AUTH)
     expect(refused.status).toBe(403)
     expect(await refused.text()).toContain('turns on SSH db, AWS, host api.stripe.com')
     expect((await tasks.get(task.id))?.profile_id).toBe('default')
-    expect((await send('PATCH', `/tasks/${task.id}`, { profile_id: ops })).status).toBe(200)
+    expect((await sendRaw('PATCH', `/tasks/${task.id}`, { profile_id: ops })).status).toBe(200)
     expect((await tasks.get(task.id))?.profile_id).toBe(ops)
   })
 
@@ -191,7 +185,7 @@ describe("a credential's access set", () => {
     await taskAccess.set(task.id, 'ssh', 'db', false)
     await credentialAccess.set(ops, 'ssh', 'db', true)
     expect(await securityGain(task, ops)).toEqual([])
-    expect((await send('PATCH', `/tasks/${task.id}`, { profile_id: ops }, EA_AUTH)).status).toBe(200)
+    expect((await sendRaw('PATCH', `/tasks/${task.id}`, { profile_id: ops }, EA_AUTH)).status).toBe(200)
   })
 
   it('keeps an agent-started agent inside its cap whatever its credential later turns on', async () => {
@@ -218,9 +212,9 @@ describe("a credential's access set", () => {
     ]) {
       await expect(run(async () => setSetHost(ops, 'db', true))).rejects.toMatchObject({ status: 403 })
     }
-    expect((await send('PUT', `/credentials/profiles/${ops}/ssh-hosts/db`, undefined, EA_AUTH)).status).toBe(403)
+    expect((await sendRaw('PUT', `/credentials/profiles/${ops}/ssh-hosts/db`, undefined, EA_AUTH)).status).toBe(403)
     expect(await credentialAccess.of(ops, 'ssh')).toEqual({})
-    expect((await send('PUT', `/credentials/profiles/${ops}/ssh-hosts/db`)).status).toBe(200)
+    expect((await sendRaw('PUT', `/credentials/profiles/${ops}/ssh-hosts/db`)).status).toBe(200)
     expect(await credentialAccess.of(ops, 'ssh')).toEqual({ db: true })
   })
 })

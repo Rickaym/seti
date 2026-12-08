@@ -1,30 +1,12 @@
-import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import type { AuditPage, LinkedPrState, Task } from '@seti/shared'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { openSeedDb, type SeedValue } from './support/db.js'
-import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 
 const API_PR = 'https://github.com/e2e/api/pull/5'
 const WEB_PR = 'https://github.com/e2e/web/pull/9'
-
-/** Writes an idle task straight into the server's database, so no agent ever runs. */
-async function seedTask(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 'idle', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
 
 async function linkByUrl(page: Page, url: string): Promise<void> {
   await page.getByRole('main').getByRole('button', { name: 'Link PR' }).click()
@@ -36,7 +18,7 @@ async function linkByUrl(page: Page, url: string): Promise<void> {
 }
 
 test('links two pull requests from different repos to one task and unlinks one', async ({ page, request }) => {
-  const id = await seedTask('E2E two PRs')
+  const id = await seedIdleAgent('E2E two PRs')
   await page.goto(`/#agents/${id}`)
   const main = page.getByRole('main')
   await expect(main.getByRole('heading', { name: 'E2E two PRs' })).toBeVisible()
@@ -45,7 +27,7 @@ test('links two pull requests from different repos to one task and unlinks one',
   await linkByUrl(page, WEB_PR)
   const api = main.getByRole('group', { name: 'Pull request api#5' })
   const web = main.getByRole('group', { name: 'Pull request web#9' })
-  await expect(api.getByRole('link', { name: 'api#5' })).toHaveAttribute('title', 'No status from GitHub')
+  await expectHint(page, api.getByRole('link', { name: 'api#5' }), 'No status from GitHub')
   await expect(web).toBeVisible()
   await expect(web.getByRole('link', { name: 'web#9' })).toHaveAttribute('href', WEB_PR)
   const listItem = page.locator(`[data-task-id="${id}"]`)
@@ -70,7 +52,7 @@ test('links two pull requests from different repos to one task and unlinks one',
 })
 
 test('folds a long PR list into a list that opens over the header', async ({ page }) => {
-  const id = await seedTask('E2E many PRs')
+  const id = await seedIdleAgent('E2E many PRs')
   const db = openSeedDb()
   const link = async (...values: SeedValue[]) =>
     db.run(`INSERT INTO task_pr (task_id, pr_url, linked_at, source) VALUES (?, ?, ?, 'user')`, ...values)
@@ -93,7 +75,7 @@ test('folds a long PR list into a list that opens over the header', async ({ pag
 })
 
 test('brings PRs still in flight in front of merged ones', async ({ page }) => {
-  const id = await seedTask('E2E mixed PRs')
+  const id = await seedIdleAgent('E2E mixed PRs')
   const db = openSeedDb()
   const link = async (...values: SeedValue[]) =>
     db.run(`INSERT INTO task_pr (task_id, pr_url, linked_at, source) VALUES (?, ?, ?, 'user')`, ...values)
@@ -118,8 +100,8 @@ test('brings PRs still in flight in front of merged ones', async ({ page }) => {
 })
 
 test('shows complete for an idle task once its linked PRs are merged or closed', async ({ page }) => {
-  const done = await seedTask('E2E landed PRs')
-  const waiting = await seedTask('E2E open PR')
+  const done = await seedIdleAgent('E2E landed PRs')
+  const waiting = await seedIdleAgent('E2E open PR')
   const db = openSeedDb()
   const link = async (...values: SeedValue[]) =>
     db.run(`INSERT INTO task_pr (task_id, pr_url, linked_at, source) VALUES (?, ?, ?, 'user')`, ...values)
@@ -149,7 +131,7 @@ test('shows complete for an idle task once its linked PRs are merged or closed',
 })
 
 test('the PR chip row holds one count at every width, with no flicker at the boundaries', async ({ page }) => {
-  const id = await seedTask('E2E PR row widths')
+  const id = await seedIdleAgent('E2E PR row widths')
   const db = openSeedDb()
   for (const n of [1618, 1619]) {
     await db.run(

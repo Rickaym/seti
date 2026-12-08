@@ -14,6 +14,7 @@ import { sandboxPolicy } from './store/sandbox.js'
 import { searchFiles, type SearchOptions } from './task-files-search.js'
 import { fileRules, taskRoots, type FileContext } from './task-files.js'
 import { requireTask } from './tasks.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { workspaceDir } from './workspace/dir.js'
 
@@ -41,6 +42,7 @@ afterAll(() => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const BASE = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006' }
 const TASK = 'search-task'
 
@@ -51,7 +53,7 @@ const write = (file: string, text: string) => {
 
 async function search(params: Record<string, string>, auth: Record<string, string> = USER_AUTH) {
   const query = new URLSearchParams(params).toString()
-  return app.request(`/api/tasks/${TASK}/files/search?${query}`, { headers: { ...BASE, ...auth } })
+  return sendRaw('GET', `/tasks/${TASK}/files/search?${query}`, undefined, { ...BASE, ...auth })
 }
 
 async function found(params: Record<string, string>): Promise<FileSearch> {

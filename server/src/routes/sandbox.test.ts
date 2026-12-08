@@ -5,18 +5,12 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
 import { CLAUDE_HOME } from '../config.js'
 import { auditEvents } from '../store/audit.js'
+import { userApi } from '../test-api.js'
 import { USER_AUTH } from '../test-auth.js'
 
 const app = createApp()
 const LOCAL = { host: '127.0.0.1:3006', ...USER_AUTH, origin: 'http://127.0.0.1:3006' }
-
-async function send(method: string, path: string, body?: unknown) {
-  return app.request(`/api${path}`, {
-    method,
-    headers: { ...LOCAL, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
+const { sendRaw } = userApi(app, { headers: {}, auth: LOCAL })
 
 async function data<T>(res: Response): Promise<T> {
   expect(res.status).toBe(200)
@@ -25,7 +19,7 @@ async function data<T>(res: Response): Promise<T> {
 
 describe('sandbox settings', () => {
   it('starts on with the default allowlist and no GitHub token', async () => {
-    const status = await data<SandboxStatus>(await send('GET', '/sandbox'))
+    const status = await data<SandboxStatus>(await sendRaw('GET', '/sandbox'))
     expect(status.policy).toEqual({
       enabled: true,
       allowed_domains: [...DEFAULT_ALLOWED_DOMAINS],
@@ -35,7 +29,7 @@ describe('sandbox settings', () => {
     expect(status.token_mode).toBe('none')
     expect(status.claude_credential).toBe('none')
     expect(status.built_in_hidden).toEqual(expect.arrayContaining(['~/.ssh', '~/.config/gh', '~/seti-live']))
-    const system = await data<SystemInfo>(await send('GET', '/system'))
+    const system = await data<SystemInfo>(await sendRaw('GET', '/system'))
     expect(system.sandbox).toEqual({ enabled: true, token_mode: 'none' })
   })
 
@@ -54,7 +48,7 @@ describe('sandbox settings', () => {
       }),
     )
     try {
-      const res = await send('GET', '/sandbox')
+      const res = await sendRaw('GET', '/sandbox')
       const text = await res.clone().text()
       const status = await data<SandboxStatus>(res)
       expect(status.mcp_servers).toEqual([
@@ -70,7 +64,7 @@ describe('sandbox settings', () => {
 
   it('saves the switch and the lists, and records what changed', async () => {
     const saved = await data<SandboxStatus>(
-      await send('PUT', '/sandbox', {
+      await sendRaw('PUT', '/sandbox', {
         enabled: false,
         allowed_domains: ['github.com', ' Example.ORG ', 'example.org', '*.corp.test:8443'],
         hidden_paths: ['~/wg0.conf'],
@@ -81,7 +75,7 @@ describe('sandbox settings', () => {
       allowed_domains: ['github.com', 'example.org', '*.corp.test:8443'],
       hidden_paths: ['~/wg0.conf'],
     })
-    expect((await data<SystemInfo>(await send('GET', '/system'))).sandbox.enabled).toBe(false)
+    expect((await data<SystemInfo>(await sendRaw('GET', '/system'))).sandbox.enabled).toBe(false)
     expect(await auditEvents.latest('system.sandbox_changed')).toMatchObject({
       actor: 'user',
       summary: 'Task sandbox turned off',
@@ -107,7 +101,7 @@ describe('sandbox settings', () => {
       { enabled: 'yes', allowed_domains: [], hidden_paths: [] },
     ]
     for (const body of bad) {
-      expect((await send('PUT', '/sandbox', body)).status).toBe(400)
+      expect((await sendRaw('PUT', '/sandbox', body)).status).toBe(400)
     }
   })
 })

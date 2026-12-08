@@ -47,9 +47,11 @@ function Line({
         <div className="break-words">{text}</div>
         <div className="text-muted-foreground">{detail}</div>
       </div>
-      <Button variant="ghost" size="icon-xs" aria-label={remove} title={remove} onClick={onRemove}>
-        <X />
-      </Button>
+      <Hint text={remove}>
+        <Button variant="ghost" size="icon-xs" aria-label={remove} onClick={onRemove}>
+          <X />
+        </Button>
+      </Hint>
     </li>
   )
 }

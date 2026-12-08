@@ -19,7 +19,7 @@ import {
   shellUpdated,
 } from '../shell-fixtures.js'
 import { auditEvents } from '../store/audit.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 import { waitIdle } from '../wait-idle.js'
 
 const TMP = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seti-process-routes-')))
@@ -49,20 +49,8 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 
 const TASK = 'process-routes'
 const app = createApp()
+const { sendOk, sendRaw } = userApi(app, { prefix: `/api/tasks/${TASK}` })
 const spawned: ChildProcess[] = []
-
-const request = async (route: string, method = 'GET', body?: unknown) =>
-  app.request(`/api/tasks/${TASK}${route}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-
-async function data<T>(route: string, method = 'GET', body?: unknown): Promise<T> {
-  const res = await request(route, method, body)
-  expect(res.status).toBe(200)
-  return ((await res.json()) as { data: T }).data
-}
 
 function startsShell(shellId: string): { type: string }[] {
   const call = `toolu_${shellId}`
@@ -101,32 +89,32 @@ describe('process routes', () => {
     ]
     await runTurn(TASK, 'start the dev server bdev1')
     await waitIdle(TASK)
-    const listed = await data<AgentProcesses>('/processes')
+    const listed = await sendOk<AgentProcesses>('GET', '/processes')
     expect(listed.open).toBe(true)
     expect(listed.shells).toEqual([
       expect.objectContaining({ id: 'bdev1', status: 'running', command: 'npm run dev # bdev1', has_output: true }),
     ])
     expect(listed.running).toBe(1)
-    const output = await data<ShellOutput>('/shells/bdev1/output')
+    const output = await sendOk<ShellOutput>('GET', '/shells/bdev1/output')
     expect(output).toEqual({ id: 'bdev1', text: '', size_bytes: 0, truncated: false })
-    const stopped = await data<AgentProcesses>('/shells/bdev1/stop', 'POST')
+    const stopped = await sendOk<AgentProcesses>('POST', '/shells/bdev1/stop')
     expect(sdk.fake.last?.stoppedTasks).toEqual(['bdev1'])
     await vi.waitFor(async () => {
       await new Promise((resolve) => setTimeout(resolve, 1100))
-      expect((await data<AgentProcesses>('/processes')).shells[0]?.status).toBe('killed')
+      expect((await sendOk<AgentProcesses>('GET', '/processes')).shells[0]?.status).toBe('killed')
     })
     expect(stopped.shells).toHaveLength(1)
     await auditEvents.settled()
     expect((await auditEvents.latest('task.process_stopped'))?.detail).toMatchObject({ shell: 'bdev1', process: 'npm' })
-    expect((await request('/shells/bdev1/stop', 'POST')).status).toBe(409)
+    expect((await sendRaw('POST', '/shells/bdev1/stop')).status).toBe(409)
   })
 
   it('refuses bad shell ids, unknown shells and processes outside the agent', async () => {
-    expect((await request('/shells/..%2Fx/output')).status).toBe(400)
-    expect((await request('/shells/bnone/output')).status).toBe(404)
-    expect((await request('/processes/stop', 'POST', { pid: process.pid, start_ticks: 1 })).status).toBe(404)
-    expect((await request('/processes/stop', 'POST', { pid: -1, start_ticks: 1 })).status).toBe(400)
-    expect((await request('/processes/stop', 'POST', { pid: 1 })).status).toBe(400)
+    expect((await sendRaw('GET', '/shells/..%2Fx/output')).status).toBe(400)
+    expect((await sendRaw('GET', '/shells/bnone/output')).status).toBe(404)
+    expect((await sendRaw('POST', '/processes/stop', { pid: process.pid, start_ticks: 1 })).status).toBe(404)
+    expect((await sendRaw('POST', '/processes/stop', { pid: -1, start_ticks: 1 })).status).toBe(400)
+    expect((await sendRaw('POST', '/processes/stop', { pid: 1 })).status).toBe(400)
   })
 
   it('signals the shell itself when Claude Code cannot stop it, and tells the agent', async () => {
@@ -135,7 +123,7 @@ describe('process routes', () => {
     }
     await runTurn(TASK, 'start the dev server bdev2')
     await waitIdle(TASK)
-    const shell = (await data<AgentProcesses>('/processes')).shells.find((s) => s.id === 'bdev2')
+    const shell = (await sendOk<AgentProcesses>('GET', '/processes')).shells.find((s) => s.id === 'bdev2')
     expect(shell?.status).toBe('running')
     const target = outputFile('bdev2', TMP)
     fs.mkdirSync(path.dirname(target), { recursive: true })
@@ -147,13 +135,13 @@ describe('process routes', () => {
     spawned.push(claude)
     const pid = await vi.waitFor(async () => {
       await new Promise((resolve) => setTimeout(resolve, 1100))
-      const found = (await data<AgentProcesses>('/processes')).shells.find((s) => s.id === 'bdev2')?.pid
+      const found = (await sendOk<AgentProcesses>('GET', '/processes')).shells.find((s) => s.id === 'bdev2')?.pid
       expect(found).toBeTypeOf('number')
       return found ?? 0
     })
-    expect((await data<ShellOutput>('/shells/bdev2/output')).text).toContain('serving')
+    expect((await sendOk<ShellOutput>('GET', '/shells/bdev2/output')).text).toContain('serving')
 
-    await data<AgentProcesses>('/shells/bdev2/stop', 'POST')
+    await sendOk<AgentProcesses>('POST', '/shells/bdev2/stop')
     expect(new Proc().stat(pid)?.state ?? 'Z').toBe('Z')
     const notes = (await messages.page(TASK, 100)).messages.filter((row) => row.kind === 'seti')
     expect(notes.at(-1)?.payload).toEqual({

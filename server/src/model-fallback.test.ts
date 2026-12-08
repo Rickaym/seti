@@ -13,6 +13,7 @@ import { tierOfItem } from './ea-attention.js'
 import { endSession, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { eaInbox } from './store/inbox.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -69,6 +70,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const created: string[] = []
 
 async function newTask(): Promise<Task> {
@@ -95,11 +97,8 @@ const audited = async (taskId: string) =>
       WHERE kind = 'task.model_fallback' AND subject_id = ${taskId}`
   )[0]?.n
 
-const switchBack = async (taskId: string, auth: object = USER_AUTH) =>
-  app.request(`/api/tasks/${taskId}/model/switch-back`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-  })
+const switchBack = async (taskId: string, auth: Record<string, string> = USER_AUTH) =>
+  sendRaw('POST', `/tasks/${taskId}/model/switch-back`, undefined, auth)
 
 afterAll(async () => {
   for (const id of created) {

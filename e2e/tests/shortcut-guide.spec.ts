@@ -5,10 +5,11 @@ import { seedIdleAgent } from './support/agent-chrome.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
+import { hintText } from './support/hint.js'
 
 const guide = (page: Page) => page.getByRole('dialog', { name: 'Shortcuts' })
 
-const seedTask = async (title: string) => seedIdleAgent(title, new Date(Date.now() - 5 * 60_000).toISOString())
+const seedTask = async (title: string) => seedIdleAgent(title, { at: new Date(Date.now() - 5 * 60_000).toISOString() })
 
 const rows = async (region: Locator) =>
   region
@@ -144,8 +145,9 @@ test('list rows show the title and the status on one line, the place and age on 
   const row = page.locator(`[data-task-id="${id}"]`)
   await expect(row).toContainText(title)
   await expect(row).not.toContainText(path.basename(paths.checkout))
-  const hint = await row.getByRole('button', { name: title }).getAttribute('title')
-  expect(hint?.split('\n')).toEqual([paths.checkout, expect.stringMatching(/^\d+m ago$/), 'idle'])
+  await row.getByRole('button', { name: title }).hover()
+  const hint = await hintText(page)
+  expect(hint.split('\n')).toEqual([paths.checkout, expect.stringMatching(/^\d+m ago$/), 'idle'])
   await expect(row).not.toContainText('#')
   await expect(row).not.toContainText('ago')
   await expect(row.locator('time')).toHaveCount(0)

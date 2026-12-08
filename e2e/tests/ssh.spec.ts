@@ -287,15 +287,7 @@ test.describe('sandboxed ssh', () => {
     const db = openSeedDb()
     const id = randomUUID()
     const ts = new Date().toISOString()
-    await db.run(
-      `INSERT INTO task (id, title, repo_id, cwd, worktree, sandbox, status, created_at, updated_at)
-       VALUES (?, ?, NULL, ?, 0, 1, 'idle', ?, ?)`,
-      id,
-      `E2E ssh ${id.slice(0, 8)}`,
-      paths.checkout,
-      ts,
-      ts,
-    )
+    await db.idleTask(id, `E2E ssh ${id.slice(0, 8)}`, paths.checkout, ts)
     await db.close()
 
     await page.goto('/#settings/ssh')

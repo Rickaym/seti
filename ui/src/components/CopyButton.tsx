@@ -1,5 +1,6 @@
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -57,25 +58,26 @@ export function CopyIconButton({
 }) {
   const [copied, setCopied] = useCopied()
   return (
-    <Button
-      size={variant === 'ghost' ? 'icon-xs' : 'icon-sm'}
-      variant={variant}
-      aria-label={label}
-      title={copied ? 'Copied' : label}
-      data-copied={copied ? '' : undefined}
-      className={cn(
-        variant === 'ghost' && 'text-muted-foreground hover:text-foreground',
-        'data-copied:text-success',
-        className,
-      )}
-      onClick={() => {
-        navigator.clipboard.writeText(text).then(() => {
-          setCopied(true)
-        }, copyFailed)
-      }}
-    >
-      {copied ? <Check /> : <Copy />}
-    </Button>
+    <Hint text={copied ? 'Copied' : label}>
+      <Button
+        size={variant === 'ghost' ? 'icon-xs' : 'icon-sm'}
+        variant={variant}
+        aria-label={label}
+        data-copied={copied ? '' : undefined}
+        className={cn(
+          variant === 'ghost' && 'text-muted-foreground hover:text-foreground',
+          'data-copied:text-success',
+          className,
+        )}
+        onClick={() => {
+          navigator.clipboard.writeText(text).then(() => {
+            setCopied(true)
+          }, copyFailed)
+        }}
+      >
+        {copied ? <Check /> : <Copy />}
+      </Button>
+    </Hint>
   )
 }
 

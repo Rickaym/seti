@@ -46,19 +46,23 @@ function ArchivedListItem({ task, selected }: { task: ArchivedTaskEntry; selecte
   const { files } = task.archive
   const folders = files?.state === 'bundled' ? `, folders ${bytesLabel(files.bytes)}` : ''
   return (
-    <button
-      type="button"
-      data-task-id={task.id}
-      {...agentColorAttr(task.color)}
-      title={`${rowHint(task, task.archive.archived_at)}\n${bytesLabel(task.archive.stored_bytes)} compressed${folders}`}
-      onClick={() => {
-        navigate('agents', task.id)
-      }}
-      className={cn(ROW, 'agent-stripe', selected && (task.color === null ? 'bg-accent' : 'agent-tint'))}
+    <Hint
+      slow
+      text={`${rowHint(task, task.archive.archived_at)}\n${bytesLabel(task.archive.stored_bytes)} compressed${folders}`}
     >
-      <span className="min-w-0 flex-1 truncate text-sm font-medium text-muted-foreground">{task.title}</span>
-      <ArchivedLight />
-    </button>
+      <button
+        type="button"
+        data-task-id={task.id}
+        {...agentColorAttr(task.color)}
+        onClick={() => {
+          navigate('agents', task.id)
+        }}
+        className={cn(ROW, 'agent-stripe', selected && (task.color === null ? 'bg-accent' : 'agent-tint'))}
+      >
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-muted-foreground">{task.title}</span>
+        <ArchivedLight />
+      </button>
+    </Hint>
   )
 }
 
