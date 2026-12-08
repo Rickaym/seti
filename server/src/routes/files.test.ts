@@ -20,6 +20,7 @@ import { sql, tasks } from '../db.js'
 import { auditEvents } from '../store/audit.js'
 import { sandboxPolicy } from '../store/sandbox.js'
 import { sha256 } from '../task-files.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { workspaceDir } from '../workspace/dir.js'
 
@@ -44,17 +45,10 @@ afterAll(() => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app, { headers: {} })
 const BASE = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006' }
 const USER = { ...BASE, ...USER_AUTH }
 const EA = { ...BASE, ...EA_AUTH }
-
-async function send(headers: Record<string, string>, method: string, url: string, body?: unknown) {
-  return app.request(`/api${url}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
 
 async function data<T>(res: Response): Promise<T> {
   expect(res.status, await res.clone().text()).toBe(200)
@@ -74,7 +68,7 @@ const write = (file: string, text: string, mtime?: Date) => {
 const q = (params: Record<string, string>) => new URLSearchParams(params).toString()
 
 const TASK = 'files-task'
-const get = async (url: string, headers = USER) => send(headers, 'GET', `/tasks/${TASK}/files/${url}`)
+const get = async (url: string, headers = USER) => sendRaw('GET', `/tasks/${TASK}/files/${url}`, undefined, headers)
 
 const WORKBOOK = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0, 0xff, 0x10])
 
@@ -212,10 +206,11 @@ describe('reading', () => {
     expect(pdf.headers.get('content-type')).toBe('application/pdf')
     expect(pdf.headers.get('content-disposition')).toBe('inline')
     expect(await pdf.text()).toBe('%PDF-1.4\n%fake\n')
-    const part = await send(
-      { ...USER, range: 'bytes=1-3' },
+    const part = await sendRaw(
       'GET',
       `/tasks/${TASK}/files/raw?${q({ root: 'cwd', path: 'out/sample-welcome.pdf' })}`,
+      undefined,
+      { ...USER, range: 'bytes=1-3' },
     )
     expect(part.status).toBe(206)
     expect(part.headers.get('content-range')).toBe('bytes 1-3/15')
@@ -270,10 +265,11 @@ describe('reading', () => {
     const roots = await data<FileRoot[]>(await get('roots'))
     const root = roots.find((entry) => entry.label === 'media')?.id ?? ''
     const raw = async (file: string, range?: string) =>
-      send(
-        range === undefined ? USER : { ...USER, range },
+      sendRaw(
         'GET',
         `/tasks/${TASK}/files/raw?${q({ root, path: file })}`,
+        undefined,
+        range === undefined ? USER : { ...USER, range },
       )
 
     const audio = await data<FileMeta>(await get(`stat?${q({ root, path: 'take.wav' })}`))
@@ -350,7 +346,12 @@ describe('reading', () => {
     expect(found.slice(2, 4)).toEqual([null, null])
     expect(found[4]).toEqual({ input: params[4], root: 'cwd', path: 'out', type: 'dir' })
 
-    const anywhere = await send(USER, 'GET', `/files/resolve?${q({ p: raw(TASK, 'cwd', 'out/sample-welcome.pdf') })}`)
+    const anywhere = await sendRaw(
+      'GET',
+      `/files/resolve?${q({ p: raw(TASK, 'cwd', 'out/sample-welcome.pdf') })}`,
+      undefined,
+      USER,
+    )
     expect(await data<(ResolvedPath | null)[]>(anywhere)).toEqual([
       expect.objectContaining({ root: 'cwd', path: 'out/sample-welcome.pdf', task_id: TASK }),
     ])
@@ -359,7 +360,7 @@ describe('reading', () => {
 
 describe('saving', () => {
   const put = async (body: Record<string, unknown>, headers = USER) =>
-    send(headers, 'PUT', `/tasks/${TASK}/files/text`, { root: 'cwd', ...body })
+    sendRaw('PUT', `/tasks/${TASK}/files/text`, { root: 'cwd', ...body }, headers)
 
   it('creates and saves text files against the hash the editor loaded, and audits without content', async () => {
     const created = await data<FileMeta>(await put({ path: 'drafts/plan.md', text: 'v1\n', base_hash: null }))

@@ -11,6 +11,7 @@ import { SETI_HOME, UI_DIST, type PublicAccess } from './config.js'
 import { sql, tasks } from './db.js'
 import { parseSharePath } from './share-path.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 
 vi.mock('./config.js', async (importOriginal) => ({
@@ -70,11 +71,13 @@ const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></
 const scratch = fs.mkdtempSync(path.join(path.dirname(SETI_HOME), 'share-public-'))
 const TASK = 'public-share-task'
 const app = createApp({ access: ACCESS, verify: async () => Promise.resolve('me@example.com') })
+const { sendRaw } = userApi(app)
+const hooks = userApi(app, { prefix: '', headers: {} })
 const LOOPBACK = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', ...USER_AUTH }
 const links = new Map<string, ShareLink>()
 
 const publicGet = async (url: string, headers: Record<string, string> = {}, method = 'GET') =>
-  app.request(url, { method, headers: { host: ACCESS.hostname, 'cf-connecting-ip': '198.51.100.7', ...headers } })
+  hooks.sendRaw(method, url, undefined, { host: ACCESS.hostname, 'cf-connecting-ip': '198.51.100.7', ...headers })
 
 const tokenOf = (name: string) => {
   const link = links.get(name)
@@ -85,21 +88,18 @@ const tokenOf = (name: string) => {
 }
 
 async function share(file: string, extra: Record<string, unknown> = {}): Promise<void> {
-  const res = await app.request(`/api/tasks/${TASK}/shares`, {
-    method: 'POST',
-    headers: { ...LOOPBACK, 'content-type': 'application/json' },
-    body: JSON.stringify({ root: 'cwd', path: file, ...extra }),
-  })
+  const res = await sendRaw(
+    'POST',
+    `/tasks/${TASK}/shares`,
+    { root: 'cwd', path: file, ...extra },
+    { ...LOOPBACK, 'content-type': 'application/json' },
+  )
   expect(res.status, await res.clone().text()).toBe(200)
   links.set(file, ((await res.json()) as { data: ShareLink }).data)
 }
 
 const setSharing = async (enabled: boolean) =>
-  app.request('/api/shares/settings', {
-    method: 'PUT',
-    headers: { ...LOOPBACK, 'content-type': 'application/json' },
-    body: JSON.stringify({ enabled }),
-  })
+  sendRaw('PUT', '/shares/settings', { enabled }, { ...LOOPBACK, 'content-type': 'application/json' })
 
 beforeAll(async () => {
   fs.mkdirSync(UI_DIST, { recursive: true })
@@ -323,10 +323,10 @@ describe('share responses', () => {
       [await publicGet(`/share/${token}/p/51`)],
       [await publicGet(`/share/${token}/card.png`), undefined, 'cross-origin'],
       [await publicGet(`/share/${'B'.repeat(43)}/card.png`), undefined, 'cross-origin'],
-      [await app.request(`/share/${token}`, { headers: { host: '127.0.0.1:3006' } }), loopback],
-      [await app.request('/share/nothing', { headers: { host: '127.0.0.1:3006' } })],
-      [await app.request(`/share/${token}`, { headers: LOOPBACK }), loopback],
-      [await app.request(`/share/${token}`, { headers: { host: 'evil; script-src *' } })],
+      [await hooks.sendRaw('GET', `/share/${token}`, undefined, { host: '127.0.0.1:3006' }), loopback],
+      [await hooks.sendRaw('GET', '/share/nothing', undefined, { host: '127.0.0.1:3006' })],
+      [await hooks.sendRaw('GET', `/share/${token}`, undefined, LOOPBACK), loopback],
+      [await hooks.sendRaw('GET', `/share/${token}`, undefined, { host: 'evil; script-src *' })],
     ]
     for (const [res, images, corp] of cases) {
       expectShareHeaders(res, images, corp)
@@ -347,7 +347,7 @@ describe('share responses', () => {
 
   it('never serve the app shell for a path under /share', async () => {
     for (const url of ['/share/nothing', '/share/', '/share', `/share/${'C'.repeat(43)}/raw`]) {
-      const res = await app.request(url, { headers: { host: '127.0.0.1:3006' } })
+      const res = await hooks.sendRaw('GET', url, undefined, { host: '127.0.0.1:3006' })
       expect(res.status, url).toBe(404)
       expect(await res.text()).toBe('Not found\n')
     }
@@ -421,11 +421,7 @@ describe('share responses', () => {
 
     const id = links.get('flow.md')?.share.id ?? ''
     const update = async (body: unknown) =>
-      app.request(`/api/shares/${id}/update`, {
-        method: 'POST',
-        headers: { ...LOOPBACK, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
+      sendRaw('POST', `/shares/${id}/update`, body, { ...LOOPBACK, 'content-type': 'application/json' })
     expect((await update({ diagrams: [{ language: 'mermaid', source: FLOW, light: 'x', dark: 'x' }] })).status).toBe(
       400,
     )
@@ -458,7 +454,7 @@ describe('share responses', () => {
     const [before] = await sql<{ view_count: number }[]>`SELECT view_count FROM share WHERE id = ${id}`
     await publicGet(`/share/${token}`, { 'cf-ipcountry': 'de', 'user-agent': `Agent\u0007${'x'.repeat(200)}` })
     await publicGet(`/share/${token}`, {}, 'HEAD')
-    const list = await app.request('/api/shares', { headers: LOOPBACK })
+    const list = await sendRaw('GET', '/shares', undefined, LOOPBACK)
     const listed = ((await list.json()) as { data: ShareList }).data.shares.find((entry) => entry.id === id)
     expect(listed?.view_count).toBe((before?.view_count ?? 0) + 1)
     expect(listed?.recent_views[0]?.country).toBe('DE')
@@ -471,11 +467,12 @@ describe('link previews', () => {
     new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)">`).exec(html)?.[1] ?? null
 
   const setLinkPreview = async (id: string, on: boolean) =>
-    app.request(`/api/shares/${id}/link-preview`, {
-      method: 'PUT',
-      headers: { ...LOOPBACK, 'content-type': 'application/json' },
-      body: JSON.stringify({ link_preview: on }),
-    })
+    sendRaw(
+      'PUT',
+      `/shares/${id}/link-preview`,
+      { link_preview: on },
+      { ...LOOPBACK, 'content-type': 'application/json' },
+    )
 
   it('tell chat apps the name, kind, size and card, with absolute URLs on the public host', async () => {
     const token = tokenOf('dot.png')
@@ -531,9 +528,9 @@ describe('link previews', () => {
     const token = tokenOf('notes.md')
     const id = links.get('notes.md')?.share.id ?? ''
     const listed = async () =>
-      (
-        (await (await app.request('/api/shares', { headers: LOOPBACK })).json()) as { data: ShareList }
-      ).data.shares.find((entry) => entry.id === id)
+      ((await (await sendRaw('GET', '/shares', undefined, LOOPBACK)).json()) as { data: ShareList }).data.shares.find(
+        (entry) => entry.id === id,
+      )
     const before = await listed()
     for (const agent of [
       'Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)',
@@ -609,7 +606,7 @@ describe('a link that does not open', () => {
     await expectClosed('blob.bin')
 
     const revoked = links.get('dot.png')?.share.id ?? ''
-    await app.request(`/api/shares/${revoked}`, { method: 'DELETE', headers: LOOPBACK })
+    await sendRaw('DELETE', `/shares/${revoked}`, undefined, LOOPBACK)
     await expectClosed('dot.png')
     expect(await sql`SELECT 1 FROM share_image WHERE share_id = ${revoked}`).toHaveLength(0)
 

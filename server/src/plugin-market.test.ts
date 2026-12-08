@@ -17,6 +17,7 @@ import type { HttpError } from './http.js'
 import type { PluginCli } from './plugin-cli.js'
 import { createPluginMarket, pluginMarket } from './plugin-market.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 /** A fake `claude` on SETI_CLAUDE_BIN that logs its arguments and answers from files here. */
@@ -54,14 +55,7 @@ afterAll(() => {
 
 const app = createApp()
 const BASE = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', 'content-type': 'application/json' }
-
-async function send(headers: Record<string, string>, method: string, url: string, body?: unknown) {
-  return app.request(`/api${url}`, {
-    method,
-    headers: { ...BASE, ...headers },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
+const { sendRaw } = userApi(app, { headers: BASE })
 
 async function data<T>(res: Response): Promise<T> {
   expect(res.status, await res.clone().text()).toBe(200)
@@ -142,9 +136,11 @@ describe('validation', () => {
   )
 
   it('answers 400 and never runs the CLI for an unsafe id or source', async () => {
-    expect((await send(USER_AUTH, 'POST', '/plugins/installed', { id: '--help@team' })).status).toBe(400)
-    expect((await send(USER_AUTH, 'DELETE', `/plugins/installed/${encodeURIComponent('a;b@team')}`)).status).toBe(400)
-    const res = await send(USER_AUTH, 'POST', '/plugins/marketplaces', { source: '--upload-pack=touch /tmp/x' })
+    expect((await sendRaw('POST', '/plugins/installed', { id: '--help@team' }, USER_AUTH)).status).toBe(400)
+    expect(
+      (await sendRaw('DELETE', `/plugins/installed/${encodeURIComponent('a;b@team')}`, undefined, USER_AUTH)).status,
+    ).toBe(400)
+    const res = await sendRaw('POST', '/plugins/marketplaces', { source: '--upload-pack=touch /tmp/x' }, USER_AUTH)
     expect(res.status).toBe(400)
     expect(await detail(res)).toContain('cannot start with -')
     expect(changeCalls()).toEqual([])
@@ -153,7 +149,7 @@ describe('validation', () => {
 
 describe('catalog and marketplaces', () => {
   it('searches the plugins on offer, installed ones first and marked', async () => {
-    const all = await data<PluginCatalog>(await send(USER_AUTH, 'GET', '/plugins/catalog'))
+    const all = await data<PluginCatalog>(await sendRaw('GET', '/plugins/catalog', undefined, USER_AUTH))
     expect(all.total).toBe(4)
     expect(all.plugins.map((plugin) => [plugin.id, plugin.installed])).toEqual([
       ['installed-one@team', true],
@@ -162,14 +158,18 @@ describe('catalog and marketplaces', () => {
       ['greeter@team', false],
     ])
     expect(all.plugins[0]).toMatchObject({ description: 'Already here', version: '2.0.0' })
-    const found = await data<PluginCatalog>(await send(USER_AUTH, 'GET', '/plugins/catalog?q=observability'))
+    const found = await data<PluginCatalog>(
+      await sendRaw('GET', '/plugins/catalog?q=observability', undefined, USER_AUTH),
+    )
     expect(found.plugins.map((plugin: CatalogPlugin) => plugin.id)).toEqual(['datadog@directory'])
-    const team = await data<PluginCatalog>(await send(USER_AUTH, 'GET', '/plugins/catalog?marketplace=team&q=gre'))
+    const team = await data<PluginCatalog>(
+      await sendRaw('GET', '/plugins/catalog?marketplace=team&q=gre', undefined, USER_AUTH),
+    )
     expect(team.plugins.map((plugin) => plugin.id)).toEqual(['greeter@team'])
   })
 
   it('lists configured marketplaces with plugin counts, then built-in ones', async () => {
-    expect(await data<Marketplace[]>(await send(USER_AUTH, 'GET', '/plugins/marketplaces'))).toEqual([
+    expect(await data<Marketplace[]>(await sendRaw('GET', '/plugins/marketplaces', undefined, USER_AUTH))).toEqual([
       { name: 'team', source: 'acme/team', plugin_count: 3, built_in: false },
       { name: 'directory', source: 'Built in', plugin_count: 1, built_in: true },
     ])
@@ -177,17 +177,19 @@ describe('catalog and marketplaces', () => {
 
   it('previews what a plugin brings from its manifest and its folder in the checkout', async () => {
     const greeter = await data<PluginPreview>(
-      await send(USER_AUTH, 'GET', '/plugins/catalog/preview?id=greeter%40team'),
+      await sendRaw('GET', '/plugins/catalog/preview?id=greeter%40team', undefined, USER_AUTH),
     )
     expect(greeter).toMatchObject({ description: 'Says hello', source: './plugins/greeter' })
     expect(greeter.components).toMatchObject({ skills: ['greet'], mcp_servers: ['hello'] })
     const remote = await data<PluginPreview>(
-      await send(USER_AUTH, 'GET', '/plugins/catalog/preview?id=datadog%40directory'),
+      await sendRaw('GET', '/plugins/catalog/preview?id=datadog%40directory', undefined, USER_AUTH),
     )
     expect(remote).toMatchObject({ source: 'https://github.com/DataDog/claude.git', components: null })
-    const escape = await data<PluginPreview>(await send(USER_AUTH, 'GET', '/plugins/catalog/preview?id=escape%40team'))
+    const escape = await data<PluginPreview>(
+      await sendRaw('GET', '/plugins/catalog/preview?id=escape%40team', undefined, USER_AUTH),
+    )
     expect(escape.components).toBeNull()
-    expect((await send(USER_AUTH, 'GET', '/plugins/catalog/preview?id=nope%40team')).status).toBe(404)
+    expect((await sendRaw('GET', '/plugins/catalog/preview?id=nope%40team', undefined, USER_AUTH)).status).toBe(404)
   })
 })
 
@@ -196,7 +198,7 @@ describe('changes', () => {
 
   it('installs at user scope, audits it and reports the last line of the result', async () => {
     const result = await data<PluginActionResult>(
-      await send(USER_AUTH, 'POST', '/plugins/installed', { id: 'greeter@team' }),
+      await sendRaw('POST', '/plugins/installed', { id: 'greeter@team' }, USER_AUTH),
     )
     expect(result).toEqual({ message: 'Done' })
     expect(changeCalls()).toEqual([['plugin', 'install', '--json', '--scope', 'user', '--', 'greeter@team']])
@@ -212,10 +214,10 @@ describe('changes', () => {
   it('enables, disables, updates and uninstalls in the scope the plugin is installed in, and audits each', async () => {
     write('installed.json', [{ id: 'installed-one@team', version: '2.0.0', scope: 'project', enabled: true }])
     const id = encodeURIComponent('installed-one@team')
-    await data(await send(USER_AUTH, 'PATCH', `/plugins/installed/${id}`, { enabled: false }))
-    await data(await send(USER_AUTH, 'PATCH', `/plugins/installed/${id}`, { enabled: true }))
-    await data(await send(USER_AUTH, 'POST', `/plugins/installed/${id}/update`))
-    await data(await send(USER_AUTH, 'DELETE', `/plugins/installed/${id}`))
+    await data(await sendRaw('PATCH', `/plugins/installed/${id}`, { enabled: false }, USER_AUTH))
+    await data(await sendRaw('PATCH', `/plugins/installed/${id}`, { enabled: true }, USER_AUTH))
+    await data(await sendRaw('POST', `/plugins/installed/${id}/update`, undefined, USER_AUTH))
+    await data(await sendRaw('DELETE', `/plugins/installed/${id}`, undefined, USER_AUTH))
     const tail = ['--json', '--scope', 'project', '--', 'installed-one@team']
     expect(changeCalls()).toEqual([
       ['plugin', 'disable', ...tail],
@@ -239,15 +241,20 @@ describe('changes', () => {
   })
 
   it('refuses to change a plugin that is not installed, without running the change', async () => {
-    const res = await send(USER_AUTH, 'DELETE', `/plugins/installed/${encodeURIComponent('greeter@team')}`)
+    const res = await sendRaw(
+      'DELETE',
+      `/plugins/installed/${encodeURIComponent('greeter@team')}`,
+      undefined,
+      USER_AUTH,
+    )
     expect(res.status).toBe(404)
     expect(changeCalls()).toEqual([])
   })
 
   it('adds, updates and removes marketplaces and audits each', async () => {
-    await data(await send(USER_AUTH, 'POST', '/plugins/marketplaces', { source: 'pbakaus/impeccable' }))
-    await data(await send(USER_AUTH, 'POST', '/plugins/marketplaces/team/update'))
-    await data(await send(USER_AUTH, 'DELETE', '/plugins/marketplaces/team'))
+    await data(await sendRaw('POST', '/plugins/marketplaces', { source: 'pbakaus/impeccable' }, USER_AUTH))
+    await data(await sendRaw('POST', '/plugins/marketplaces/team/update', undefined, USER_AUTH))
+    await data(await sendRaw('DELETE', '/plugins/marketplaces/team', undefined, USER_AUTH))
     expect(changeCalls()).toEqual([
       ['plugin', 'marketplace', 'add', '--json', '--', 'pbakaus/impeccable'],
       ['plugin', 'marketplace', 'update', '--json', '--', 'team'],
@@ -256,12 +263,12 @@ describe('changes', () => {
     expect(await latest('plugin.marketplace_added')).toMatchObject({ detail: { source: 'pbakaus/impeccable' } })
     expect(await latest('plugin.marketplace_updated')).toMatchObject({ subject_id: 'team' })
     expect(await latest('plugin.marketplace_removed')).toMatchObject({ detail: { name: 'team', source: 'acme/team' } })
-    expect((await send(USER_AUTH, 'DELETE', '/plugins/marketplaces/directory')).status).toBe(404)
+    expect((await sendRaw('DELETE', '/plugins/marketplaces/directory', undefined, USER_AUTH)).status).toBe(404)
   })
 
   it("surfaces the CLI's own failure message", async () => {
     fs.writeFileSync(path.join(fake.dir, 'fail'), '{"outcome":"failed","message":"Plugin \\"nope\\" not found"}\n')
-    const res = await send(USER_AUTH, 'POST', '/plugins/installed', { id: 'nope@team' })
+    const res = await sendRaw('POST', '/plugins/installed', { id: 'nope@team' }, USER_AUTH)
     expect(res.status).toBe(400)
     expect(await detail(res)).toBe('Plugin "nope" not found')
   })
@@ -283,12 +290,12 @@ describe('who may change plugins', () => {
       ['DELETE', `/plugins/installed/${id}`],
     ]
     for (const [method, url, body] of routes) {
-      const res = await send(EA_AUTH, method, url, body)
+      const res = await sendRaw(method, url, body, EA_AUTH)
       expect(res.status, `${method} ${url}`).toBe(403)
       expect(await detail(res)).toContain('The EA cannot install, remove or change Claude Code plugins')
     }
     expect(changeCalls()).toEqual([])
-    expect((await send(EA_AUTH, 'GET', '/plugins')).status).toBe(200)
+    expect((await sendRaw('GET', '/plugins', undefined, EA_AUTH)).status).toBe(200)
   })
 
   it('refuses an agent calling in with its seti tools', async () => {

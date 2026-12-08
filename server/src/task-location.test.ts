@@ -14,7 +14,7 @@ import { sessionOptions, setupKey } from './session-spec.js'
 import { SELF_TOOLS } from './seti-tools/self.js'
 import { callSetiTool } from './seti-tools/server.js'
 import { taskFolderContext, titleSlug } from './task-location.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 import { workspaceDir } from './workspace/dir.js'
 
@@ -59,6 +59,7 @@ function git(cwd: string, ...args: string[]): string {
 }
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const prewarm = vi.spyOn(capabilityCache, 'prewarm')
 
 interface Reply<T> {
@@ -69,11 +70,7 @@ interface Reply<T> {
 type Method = 'POST' | 'PATCH' | 'DELETE' | 'GET'
 
 async function send<T = Task>(method: Method, url: string, body?: unknown): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+  const res = await sendRaw(method, url, body)
   const text = await res.text()
   return { status: res.status, body: (text === '' ? {} : JSON.parse(text)) as Reply<T>['body'] }
 }

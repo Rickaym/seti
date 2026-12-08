@@ -6,7 +6,7 @@ import { permissionSettings, workingDirs } from '../../session-options.js'
 import { claudeLaunch, ownMemory } from './realise.js'
 
 /** Tools that only read, which a side chat the user or the EA starts may use. */
-export const READ_TOOLS = ['Read', 'Glob', 'Grep']
+export const SIDE_CHAT_TOOLS = ['Read', 'Glob', 'Grep']
 
 /** Model turns one answer may take: its reads, then the answer itself. */
 const READING_TURNS = 8
@@ -40,7 +40,7 @@ export async function sideChatOptions(
   { reads, abortController }: { reads: boolean; abortController: AbortController },
 ): Promise<Options> {
   const dirs = workingDirs(task)
-  const tools = reads ? READ_TOOLS : []
+  const tools = reads ? SIDE_CHAT_TOOLS : []
   const append = [await systemAppend(task.id), sideNote(reads)].filter((text) => text !== '')
   const launcher = await taskLauncher(task, 'side_chat', true)
   return {

@@ -7,6 +7,7 @@ import { WORKERS_OFF, withinDelegateLimits } from '../crew/delegate-limits.js'
 import { sql, tasks } from '../db.js'
 import { auditEvents } from '../store/audit.js'
 import { updateTask } from '../task-actions.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { setiToolNamed } from './catalog.js'
 import { STARTS_AGENTS, toolsForAgent } from './levels.js'
@@ -26,6 +27,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 
 async function newTask(
   opts: { level?: SetiControlLevel; workers?: boolean; by?: string; archived?: boolean } = {},
@@ -55,11 +57,7 @@ async function newTask(
 const names = async (task: Task) => new Set((await sessionTools(task)).map((entry) => entry.name))
 
 const patch = async (id: string, body: unknown, auth: Record<string, string>) =>
-  app.request(`/api/tasks/${id}`, {
-    method: 'PATCH',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  sendRaw('PATCH', `/tasks/${id}`, body, auth)
 
 const textOf = (result: { content: { text: string }[] }) => result.content.map((block) => block.text).join('')
 
@@ -144,11 +142,7 @@ describe('who turns the Workers switch', () => {
   })
 
   it('refuses the EA an agent started with it on', async () => {
-    const res = await app.request('/api/tasks', {
-      method: 'POST',
-      headers: { host: 'localhost', ...EA_AUTH, 'content-type': 'application/json' },
-      body: JSON.stringify({ prompt: 'hi', workers: true }),
-    })
+    const res = await sendRaw('POST', '/tasks', { prompt: 'hi', workers: true }, EA_AUTH)
     expect(res.status).toBe(403)
   })
 

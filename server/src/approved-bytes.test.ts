@@ -5,7 +5,7 @@ import { createApp } from './app.js'
 import { tasks } from './db.js'
 import type * as Identity from './mcp-identity.js'
 import { endSession, runTurn } from './runner.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 /** Each turn's text is a JSON tool call the agent asks for; its reply is what the SDK got back. */
@@ -41,7 +41,7 @@ vi.mock('./mcp-identity.js', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendOk } = userApi(app)
 const created: string[] = []
 
 async function newTask(): Promise<Task> {
@@ -55,23 +55,10 @@ async function newTask(): Promise<Task> {
   return task
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const json = (await res.json()) as { data: T; error?: { detail: string } }
-  if (res.status !== 200) {
-    throw new Error(`${String(res.status)} ${json.error?.detail ?? ''}`)
-  }
-  return json.data
-}
-
 async function pending(taskId: string): Promise<PermissionRequest> {
   return vi.waitFor(
     async () => {
-      const all = await call<PermissionRequest[]>('GET', `/tasks/${taskId}/permission-requests`)
+      const all = await sendOk<PermissionRequest[]>('GET', `/tasks/${taskId}/permission-requests`)
       const request = all.find((r) => r.state === 'pending')
       if (request === undefined) {
         throw new Error('No request waits yet')
@@ -83,7 +70,7 @@ async function pending(taskId: string): Promise<PermissionRequest> {
 }
 
 async function lastReply(taskId: string): Promise<{ behavior: string; updatedInput: Record<string, unknown> }> {
-  const page = await call<{
+  const page = await sendOk<{
     messages: { kind: string; payload: { type?: string; message?: { content: { text?: string }[] } } }[]
   }>('GET', `/tasks/${taskId}/messages`)
   const replies = page.messages.filter((row) => row.kind === 'sdk' && row.payload.type === 'assistant')
@@ -98,7 +85,7 @@ async function sent(tool: string, input: Record<string, unknown>, answer: Partia
   const task = await newTask()
   await runTurn(task.id, JSON.stringify({ tool, input }))
   const request = await pending(task.id)
-  await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow', ...answer })
+  await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow', ...answer })
   await waitIdle(task.id)
   const reply = await lastReply(task.id)
   expect(reply.behavior).toBe('allow')
@@ -165,7 +152,7 @@ describe('Keep line breaks on a Slack Markdown send', () => {
     expect(request.plain?.message).toBe(`Status${B} first${B} second`)
     expect(request.plain?.breaks).toMatchObject({ args: { content_type: 'text/plain' }, message: text })
     expect(ran).toEqual({ ...input, content_type: 'text/plain' })
-    const [answered] = await call<PermissionRequest[]>('GET', `/tasks/${request.task_id}/permission-requests`)
+    const [answered] = await sendOk<PermissionRequest[]>('GET', `/tasks/${request.task_id}/permission-requests`)
     expect(answered?.edited).toEqual(['content_type'])
   })
 
@@ -181,7 +168,7 @@ describe('Keep line breaks on a Slack Markdown send', () => {
     await runTurn(task.id, JSON.stringify({ tool, input }))
     const request = await pending(task.id)
     await expect(
-      call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow', keep_breaks: true }),
+      sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow', keep_breaks: true }),
     ).rejects.toThrow(/keeps its line breaks already/)
   })
 })

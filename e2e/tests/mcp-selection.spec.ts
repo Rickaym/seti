@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { APIRequestContext } from '@playwright/test'
 import type { AuditPage, McpSelectionEntry, TaskMcpServer } from '@seti/shared'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings } from './support/agent-settings.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
@@ -11,23 +12,6 @@ import { apiData, expect, test, toasts } from './support/fixtures.js'
 const PROBE_TIMEOUT_MS = 60_000
 const PROBING = /Starting Claude Code and waiting for MCP servers/
 const SERVER = 'e2e-docs'
-
-async function seedTask(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, sandbox, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 1, 'idle', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
 
 /** A session start of the task, listing the MCP servers it had as Claude Code reports them. */
 async function seedSessionStart(taskId: string, servers: { name: string; status: string }[]): Promise<void> {
@@ -56,7 +40,7 @@ test('an MCP server off by default stays off when the first message names it, an
     data: { name: SERVER, scope: 'user', transport: 'http', url: 'http://127.0.0.1:9/mcp' },
   })
   expect(added.ok()).toBe(true)
-  const id = await seedTask(`E2E mcp ${randomUUID().slice(0, 8)}`)
+  const id = await seedIdleAgent(`E2E mcp ${randomUUID().slice(0, 8)}`)
   try {
     await request.post('/api/capabilities/refresh', { data: {}, timeout: PROBE_TIMEOUT_MS })
     await page.goto('/#settings/mcp')
@@ -131,7 +115,7 @@ test('a local MCP server of another directory is off for other agents until turn
     data: { name: local, scope: 'local', transport: 'http', url: 'http://127.0.0.1:9/mcp' },
   })
   expect(added.ok()).toBe(true)
-  const id = await seedTask(`E2E local mcp ${randomUUID().slice(0, 8)}`)
+  const id = await seedIdleAgent(`E2E local mcp ${randomUUID().slice(0, 8)}`)
   try {
     await request.post('/api/capabilities/refresh', { data: {}, timeout: PROBE_TIMEOUT_MS })
     const selection = await apiData<McpSelectionEntry[]>(request, '/mcp/selection')
@@ -168,7 +152,7 @@ async function chooseServer(request: APIRequestContext): Promise<string> {
   expect((await request.post('/api/mcp/servers', { data: GONE_SERVER })).ok()).toBe(true)
   await request.post('/api/capabilities/refresh', { data: {}, timeout: PROBE_TIMEOUT_MS })
   expect((await request.put(`/api/mcp/defaults/${GONE}`, { data: { enabled: false } })).ok()).toBe(true)
-  const id = await seedTask(`E2E gone mcp ${randomUUID().slice(0, 8)}`)
+  const id = await seedIdleAgent(`E2E gone mcp ${randomUUID().slice(0, 8)}`)
   const chosen = await request.put(`/api/tasks/${id}/mcp`, { data: { mcp_enabled: [GONE], mcp_disabled: [] } })
   expect(chosen.ok()).toBe(true)
   return id

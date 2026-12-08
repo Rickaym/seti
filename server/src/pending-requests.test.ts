@@ -16,6 +16,7 @@ import { changeRequests } from './store/change-requests.js'
 import { knowledge } from './store/knowledge.js'
 import { permissionRequests } from './store/permissions.js'
 import { questions } from './store/questions.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 /** Allow and Deny hand the agent its update at once, which starts a turn of this fake session. */
@@ -28,6 +29,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 
 async function newTask(level: SetiControlLevel = 'full'): Promise<Task> {
   const id = randomUUID()
@@ -98,16 +100,6 @@ async function seed(task: Task) {
   return { question, access, plan, note }
 }
 
-const get = async (url: string, auth: Record<string, string>) =>
-  app.request(`/api${url}`, { headers: { host: 'localhost', ...auth } })
-
-const post = async (url: string, body: object, auth: Record<string, string>) =>
-  app.request(`/api${url}`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-
 const listed = async (res: Response) => {
   expect(res.status).toBe(200)
   return ((await res.json()) as { data: PendingRequests }).data
@@ -120,13 +112,13 @@ describe('GET /api/requests', () => {
     const seeded = await seed(task)
     await seed(other)
     for (const auth of [USER_AUTH, EA_AUTH]) {
-      const all = await listed(await get('/requests', auth))
+      const all = await listed(await sendRaw('GET', '/requests', undefined, auth))
       expect(all.questions.map((q) => q.id)).toContain(seeded.question.id)
       expect(all.access.find((r) => r.id === seeded.access.id)).toMatchObject({ task_title: task.title })
       expect(all.permissions.find((r) => r.id === seeded.plan.id)).toMatchObject({ task_title: task.title })
       expect(all.notes.map((n) => n.id)).toContain(seeded.note.id)
     }
-    const mine = await listed(await get(`/requests?task_id=${task.id}`, USER_AUTH))
+    const mine = await listed(await sendRaw('GET', `/requests?task_id=${task.id}`, undefined, USER_AUTH))
     expect(mine.questions.map((q) => q.id)).toEqual([seeded.question.id])
     expect(mine.access.map((r) => r.id)).toEqual([seeded.access.id])
     expect(mine.permissions.map((r) => r.id)).toEqual([seeded.plan.id])
@@ -134,7 +126,7 @@ describe('GET /api/requests', () => {
   })
 
   it('refuses a malformed agent id', async () => {
-    expect((await get('/requests?task_id=../x', USER_AUTH)).status).toBe(400)
+    expect((await sendRaw('GET', '/requests?task_id=../x', undefined, USER_AUTH)).status).toBe(400)
   })
 })
 
@@ -143,14 +135,14 @@ describe('answering what the Requests panel lists stays the user', () => {
     const task = await newTask()
     const { access, plan, note } = await seed(task)
     const tries = [
-      post(`/tasks/${task.id}/change-requests/${access.id}`, { decision: 'allow' }, EA_AUTH),
-      post(`/tasks/${task.id}/permission-requests/${plan.id}`, { decision: 'allow' }, EA_AUTH),
-      post(`/knowledge/${note.id}/approve`, {}, EA_AUTH),
+      sendRaw('POST', `/tasks/${task.id}/change-requests/${access.id}`, { decision: 'allow' }, EA_AUTH),
+      sendRaw('POST', `/tasks/${task.id}/permission-requests/${plan.id}`, { decision: 'allow' }, EA_AUTH),
+      sendRaw('POST', `/knowledge/${note.id}/approve`, {}, EA_AUTH),
     ]
     for (const res of await Promise.all(tries)) {
       expect(res.status).toBe(403)
     }
-    const after = await listed(await get(`/requests?task_id=${task.id}`, USER_AUTH))
+    const after = await listed(await sendRaw('GET', `/requests?task_id=${task.id}`, undefined, USER_AUTH))
     expect(after.access.map((r) => r.state)).toEqual(['pending'])
     expect(after.permissions.map((r) => r.state)).toEqual(['pending'])
     expect(after.notes.map((n) => n.status)).toEqual(['proposed'])
@@ -174,7 +166,8 @@ describe('answering what the Requests panel lists stays the user', () => {
     const task = await newTask()
     const { access } = await seed(task)
     expect(
-      (await post(`/tasks/${task.id}/change-requests/${access.id}`, { decision: 'allow' }, USER_AUTH)).status,
+      (await sendRaw('POST', `/tasks/${task.id}/change-requests/${access.id}`, { decision: 'allow' }, USER_AUTH))
+        .status,
     ).toBe(200)
     const [event] = (await auditEvents.page(auditQuery.parse({ kind: 'task.change_allowed', limit: 1 }))).events
     expect(event).toMatchObject({ actor: 'user', subject_id: task.id, detail: { request_id: access.id } })

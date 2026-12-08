@@ -8,6 +8,7 @@ import { LIFETIME_LIMITS, REPLY_KEEP_MS } from './expiry.js'
 import { openHostGmail } from './gmail-client.js'
 import { MAIL_READ_EVERY_MS, readMailReplies } from './gmail-reader.js'
 import { threadSource } from './sources.js'
+import { writeWatchFile } from './whatsapp-watch.js'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
@@ -17,6 +18,7 @@ export const REPLY_SETTLE_MS = 10_000
 /** Replies one thread hands its agent in an hour; the rest are recorded, not sent. */
 export const THREAD_RATE = 10
 const ROUTE_EVERY_MS = 5000
+const WATCH_EVERY_MS = 30_000
 const EXPIRE_EVERY_MS = 10 * MINUTE_MS
 const DUE_BATCH = 50
 
@@ -183,9 +185,13 @@ function every(ms: number, work: () => Promise<unknown>, what: string): void {
   run()
 }
 
-/** Routes thread replies every few seconds; expires follows and reads Gmail every few minutes. */
+/**
+ * Routes thread replies every few seconds, keeps the WhatsApp watch list current, and expires
+ * follows and reads Gmail every few minutes.
+ */
 export function startThreadRouting(): void {
   every(ROUTE_EVERY_MS, async () => routeDueReplies(), 'route thread replies')
+  every(WATCH_EVERY_MS, async () => writeWatchFile(), 'write the WhatsApp watch list')
   every(EXPIRE_EVERY_MS, async () => expireThreads(), 'expire followed threads')
   every(MAIL_READ_EVERY_MS, async () => readMailReplies(async () => openHostGmail()), 'read followed Gmail threads')
 }
