@@ -80,7 +80,7 @@ test('an unsandboxed agent shows that Docker follows the user, with no switch', 
   const id = await seed('Docker host')
   expect((await request.patch(`/api/tasks/${id}`, { data: { sandbox: false } })).ok()).toBe(true)
   const row = (await openAccess(page, id)).getByRole('region', { name: 'Docker' })
-  await expect(row).toContainText('Follows your user')
+  await expect(row).toContainText('Outside the sandbox: as you')
   await expect(row.getByRole('switch')).toHaveCount(0)
 })
 

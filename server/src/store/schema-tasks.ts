@@ -246,3 +246,8 @@ ALTER TABLE task ADD CONSTRAINT task_seti_level_check CHECK (seti_level IN ('off
 `
 
 export const TASK_DOCKER = 'ALTER TABLE task ADD COLUMN docker BOOLEAN NOT NULL DEFAULT FALSE;'
+
+/** Whether an unsandboxed agent's processes use its egress proxy; off for every agent. */
+export const TASK_UNSANDBOXED_PROXY = `
+ALTER TABLE task ADD COLUMN unsandboxed_proxy BOOLEAN NOT NULL DEFAULT FALSE;
+`
