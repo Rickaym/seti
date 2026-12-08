@@ -1,4 +1,4 @@
-import { MCP_STATUSES, mcpSignIn, type McpSessionState, type McpStatus } from '@seti/shared'
+import { MCP_STATUSES, mcpSignIn, type McpSessionState, type McpStatus, type PluginRef } from '@seti/shared'
 import { inBackground } from './background.js'
 import { scrubUrls } from './capabilities.js'
 import { hasClientId, tokenServers } from './mcp-sign-in.js'
@@ -126,6 +126,8 @@ interface ServerContext {
   tokenStored: boolean
   /** Its config is in the task's session setup now, so the next session has it. */
   inSetup: boolean
+  /** The plugin that brings it, when the agent has that plugin off. */
+  pluginOff?: PluginRef | undefined
 }
 
 const SIGNED_IN_SINCE = 'Signed in after this session started; the next turn connects with it.'
@@ -144,6 +146,9 @@ function missingReason(name: string, context: ServerContext): string {
   }
   if (context.inSetup) {
     return 'The session started without it; the next turn starts one that has it.'
+  }
+  if (context.pluginOff !== undefined) {
+    return `The ${context.pluginOff.name} plugin is off for this agent.`
   }
   if (name.startsWith('plugin:')) {
     return 'Its plugin is not loaded for this agent.'
@@ -176,7 +181,13 @@ export function sessionState(name: string, report: SessionMcp, context: ServerCo
   const server = report.servers.find((s) => s.name === name)
   if (server === undefined) {
     const signIn = keysKeptOut(context) ? 'required' : 'none'
-    return { status: 'not_loaded', reason: missingReason(name, context), sign_in: signIn, at: report.at }
+    const state: McpSessionState = {
+      status: 'not_loaded',
+      reason: missingReason(name, context),
+      sign_in: signIn,
+      at: report.at,
+    }
+    return context.pluginOff === undefined ? state : { ...state, plugin_off: context.pluginOff }
   }
   const { status, sign_in } = mcpSignIn({
     status: server.status,

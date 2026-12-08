@@ -1,5 +1,5 @@
 import type { AccessItem, McpSessionState } from '@seti/shared'
-import { KeyRound } from 'lucide-react'
+import { KeyRound, Puzzle } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { mcpFailureHint } from '@/lib/failure'
@@ -14,6 +14,8 @@ const STYLE: Record<McpSessionState['status'], { label: string; className: strin
   disabled: { label: 'disabled', className: 'bg-muted text-muted-foreground' },
   not_loaded: { label: 'not loaded', className: 'bg-destructive/20 text-destructive' },
 }
+
+const OFF = { label: 'plugin off', className: 'bg-muted text-muted-foreground' }
 
 /** Why the server does not work: a plain hint for a failure, the raw error folded under it. */
 function Reason({ state, broken }: { state: McpSessionState; broken: boolean }) {
@@ -35,15 +37,23 @@ function Reason({ state, broken }: { state: McpSessionState; broken: boolean }) 
   )
 }
 
-/** How the agent's latest session has an MCP server, why it does not work, and a sign-in. */
-export function McpSessionNote({ item, onSignIn }: { item: AccessItem; onSignIn?: (item: AccessItem) => void }) {
+interface NoteProps {
+  item: AccessItem
+  onSignIn?: ((item: AccessItem) => void) | undefined
+  /** Turns on the plugin that brings the server, as the plugin's own switch would. */
+  onChange?: ((item: AccessItem, enabled: boolean) => void) | undefined
+}
+
+/** How the agent's latest session has an MCP server, why it does not work, and what to do. */
+export function McpSessionNote({ item, onSignIn, onChange }: NoteProps) {
   const state = item.session
   if (state === null) {
     return null
   }
-  const style = STYLE[state.status]
+  const plugin = state.plugin_off
+  const style = plugin === undefined ? STYLE[state.status] : OFF
   return (
-    <div className="flex min-w-0 items-start gap-1.5 pt-0.5 text-2xs">
+    <div className={cn('flex min-w-0 items-start gap-1.5 pt-0.5 text-2xs', plugin !== undefined && 'flex-wrap')}>
       <Hint text={`In the latest session, ${new Date(state.at).toLocaleString()}`}>
         <span
           aria-label={`Latest session: ${style.label}`}
@@ -53,6 +63,23 @@ export function McpSessionNote({ item, onSignIn }: { item: AccessItem; onSignIn?
         </span>
       </Hint>
       <Reason state={state} broken={mcpBroken(item)} />
+      {onChange !== undefined && plugin !== undefined && (
+        <div className="basis-full">
+          <Hint text={`Turn on the ${plugin.name} plugin for this agent`}>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => {
+                onChange({ ...item, kind: 'plugin', id: plugin.id, name: plugin.name }, true)
+              }}
+            >
+              <Puzzle />
+              Turn on
+            </Button>
+          </Hint>
+        </div>
+      )}
       {onSignIn !== undefined && state.sign_in === 'required' && (
         <Button
           type="button"

@@ -257,6 +257,17 @@ describe('sessionState and watchSessionMcp', () => {
     expect(sessionState('elsewhere', report, context).reason).toMatch(/another repo's \.mcp\.json/)
   })
 
+  it('names the plugin an agent has off, so the row offers to turn it on', () => {
+    const pluginOff = { id: 'p1', name: 'acme' }
+    expect(sessionState('plugin:acme:hub', report, { ...context, pluginOff })).toEqual({
+      status: 'not_loaded',
+      reason: 'The acme plugin is off for this agent.',
+      sign_in: 'none',
+      at: 'now',
+      plugin_off: pluginOff,
+    })
+  })
+
   it('asks for a sign-in to a connected client ID server until the host holds its token', () => {
     const hub = { at: 'now', servers: [{ name: 'hub', status: 'connected' as const, error: null, transport: 'http' }] }
     const config = { type: 'http', url: 'https://hub.example.com/mcp', oauth: { clientId: 'seti' } }
