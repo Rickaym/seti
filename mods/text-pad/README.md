@@ -11,9 +11,10 @@ the server, so the same pads show on every device and survive restarts.
   corners to resize it; with the header focused, the arrow keys move it and Shift with them
   resizes it. Each device remembers where the window is and whether it is open. The icon, the
   close button or Esc inside the window closes it.
-- Each pad is a tab across the top. New pad (the plus) adds one called Pad 2, Pad 3 and so on.
-  Double-click a tab, or pick Rename in the tab menu (the three dots), to rename it in place: Enter
-  or clicking away keeps the name, Esc keeps the old one. Drag a tab to move it on a wide screen;
+- Each pad is a tab in the pad's one header row: in the window's header in place of its title, and
+  as the only row above the text in the phone's drawer. New pad (the plus) adds one called Pad 2,
+  Pad 3 and so on. Double-click a tab, or pick Rename in the tab menu (the three dots), to rename it
+  in place: Enter or clicking away keeps the name, Esc keeps the old one. Drag a tab to move it on a wide screen;
   the menu's Move left and Move right do it on a phone. Close pad in the menu deletes the open pad,
   asking first when it holds text, and Undo in the notice brings it back with its name, text and
   place. There is always one pad, so the last one does not close.

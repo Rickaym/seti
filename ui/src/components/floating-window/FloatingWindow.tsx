@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { Hint } from '@/components/Hint'
+import { cn } from '@/lib/utils'
 import { clampFrame, moved, resized, type Edge, type Frame } from './window-frame'
 import type { WindowPlace } from './window-place'
 
@@ -99,6 +100,8 @@ interface FloatingWindowProps {
   escapeCloses?: boolean
   place: WindowPlace
   onClose: () => void
+  /** Drawn in the header in place of the title, such as tabs; the grip still drags the window. */
+  header?: ReactNode
   children: ReactNode
 }
 
@@ -107,7 +110,7 @@ interface FloatingWindowProps {
  * edges and corners resize it, arrow keys on the header move it and Shift with them resizes it,
  * and Esc inside it closes it.
  */
-export function FloatingWindow({ title, escapeCloses = true, place, onClose, children }: FloatingWindowProps) {
+export function FloatingWindow({ title, escapeCloses = true, place, onClose, header, children }: FloatingWindowProps) {
   const { frame, begin, pointer, step } = useFrame(place)
   const [element, setElement] = useState<HTMLElement | null>(null)
   useEffect(() => {
@@ -138,15 +141,19 @@ export function FloatingWindow({ title, escapeCloses = true, place, onClose, chi
           <button
             type="button"
             aria-label={`Move ${title.toLowerCase()}`}
-            className="flex h-full min-w-0 flex-1 cursor-move touch-none items-center gap-2 px-2 text-xs text-muted-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            className={cn(
+              'flex h-full cursor-move touch-none items-center gap-2 px-2 text-xs text-muted-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+              header === undefined ? 'min-w-0 flex-1' : 'shrink-0',
+            )}
             onPointerDown={begin(null)}
             onKeyDown={step}
             {...pointer}
           >
             <Grip className="size-3.5 shrink-0" />
-            {title}
+            {header === undefined && title}
           </button>
         </Hint>
+        {header !== undefined && <div className="flex h-full min-w-0 flex-1 items-stretch">{header}</div>}
         <button
           type="button"
           aria-label={`Close ${title.toLowerCase()}`}

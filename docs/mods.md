@@ -480,8 +480,9 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.38.0, which adds `release`, the release version such as 0.2.0, to the
-version `api.version` reports; 1.37.0 dropped `api.app.useTheme` and `api.agents.shown`, which no
+This Seti offers mod API 1.39.0, which lets the kit's `FloatingWindow` take `header`, content such
+as tabs drawn in its header in place of the title; 1.38.0 added `release`, the release version
+such as 0.2.0, to the version `api.version` reports; 1.37.0 dropped `api.app.useTheme` and `api.agents.shown`, which no
 mod uses any more, and let a `modPage` command's `when` hide it; 1.36.0 added `api.documents`
 (larger documents for bundled mods) and the kit's `FloatingWindow` and `windowPlace`; 1.35.0 added the `modPage` command place, the `CHORDS_FIRST` panel
 marker and `api.agents.useList`; 1.34.0 added file viewers that save the file they show (`saves`,
@@ -774,7 +775,7 @@ shows the agent with the file open in its Files, and `api.agents.useList()` is t
 shows, for a view that asks which agent.
 `api.kit.windowPlace(key, size)` and `api.kit.FloatingWindow` give a view the pad's kind of window
 over the page, which the user drags and resizes and each device keeps by `key`; `mods/text-pad/`
-opens its pad in one. Both are the user's own file writes and opens,
+opens its pad in one, with its tabs as the window's `header` in place of the title. Both are the user's own file writes and opens,
 audited as Files' are. `api.stream` reads one of the mod's `stream` routes. `mods/side-chat/` is the example. `registerSettingsPage` replaces the page Seti
 draws from the mod's settings. `api.request` calls the mod's own routes, `api.poll` polls one
 while a view reads it, `api.useSettings` and `api.saveSettings` read and save its settings on the

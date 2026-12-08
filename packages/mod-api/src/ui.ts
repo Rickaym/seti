@@ -245,6 +245,8 @@ export interface ModKit {
     escapeCloses?: boolean
     place: ModWindowPlace
     onClose: () => void
+    /** Drawn in the header in place of the title, such as tabs; the grip still drags the window. */
+    header?: ReactNode
     children: ReactNode
   }>
   /** A toast that goes by itself, with an optional action such as Undo. */

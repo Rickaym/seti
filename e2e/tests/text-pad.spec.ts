@@ -44,11 +44,11 @@ test('the Pad icon opens a window over the page that saves as you type', async (
   await expect(pad(open)).toBeFocused()
   await expect(open.getByRole('textbox')).toHaveCount(1)
   const controls = await open.getByRole('button').evaluateAll((all) => all.map((b) => b.ariaLabel))
-  expect(controls, 'the window holds its tabs, its text area, a move handle and a close button').toEqual([
+  expect(controls, 'the header holds a move handle, the tabs, New pad, the tab menu and close').toEqual([
     'Move pad',
-    'Close pad',
     'New pad',
     'Pad actions',
+    'Close pad',
   ])
   await expect(open.getByRole('tab', { name: 'Pad', exact: true })).toHaveAttribute('aria-selected', 'true')
   expect(await boxOf(page.getByRole('main')), 'the page keeps its full width').toEqual(mainBefore)

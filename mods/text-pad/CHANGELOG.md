@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+The tabs, New pad and the tab menu sit in the pad's one header row: in the window's header in
+place of its title on a wide screen, and as the pad's only row in the menu drawer on a phone. The
+text area gets the height of the second row back. Needs mod API 1.39.
+
 ## 1.4.0
 
 Several pads, as tabs across the top of the pad. New pad adds one; a double-click or the tab menu

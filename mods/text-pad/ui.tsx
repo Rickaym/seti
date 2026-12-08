@@ -82,12 +82,12 @@ interface PaneProps {
   fieldRef?: Ref<HTMLTextAreaElement> | undefined
 }
 
-/** The tabs across the top and the open pad's text under them. */
-function PadPane({ tabs, api, touch, fieldRef }: PaneProps) {
-  const { active, failure } = useSyncExternalStore(tabs.subscribe, tabs.get)
+/** The open pad's text, with a line when a limit is hit or the list did not load. */
+function PadBody({ tabs, api, fieldRef }: Omit<PaneProps, 'touch'>) {
+  const { active, failure, notice } = useSyncExternalStore(tabs.subscribe, tabs.get)
   return (
     <>
-      <PadTabsBar kit={api.kit} tabs={tabs} touch={touch} />
+      {notice !== null && <p className="shrink-0 px-4 py-1 text-xs text-muted-foreground">{notice}</p>}
       {active === null ? (
         <api.kit.PlainTextarea aria-label="Pad" placeholder="Notes" readOnly value="" className={FIELD_CLASS} />
       ) : (
@@ -98,6 +98,16 @@ function PadPane({ tabs, api, touch, fieldRef }: PaneProps) {
           The pads did not load: {failure}
         </p>
       )}
+    </>
+  )
+}
+
+/** In the drawer the tabs are the pad's one header row, over its text. */
+function PadPane({ tabs, api, touch }: Omit<PaneProps, 'fieldRef'>) {
+  return (
+    <>
+      <PadTabsBar kit={api.kit} tabs={tabs} touch={touch} inHeader={false} />
+      <PadBody tabs={tabs} api={api} />
     </>
   )
 }
@@ -151,8 +161,13 @@ function RailPad({ tabs, api, place }: { tabs: PadTabs; api: UiModApi; place: Mo
         </Button>
       </Hint>
       {open && (
-        <FloatingWindow title="Pad" place={place} onClose={close}>
-          <PadPane tabs={tabs} api={api} touch={false} fieldRef={field} />
+        <FloatingWindow
+          title="Pad"
+          place={place}
+          onClose={close}
+          header={<PadTabsBar kit={api.kit} tabs={tabs} touch={false} inHeader />}
+        >
+          <PadBody tabs={tabs} api={api} fieldRef={field} />
         </FloatingWindow>
       )}
     </>

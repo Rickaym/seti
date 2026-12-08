@@ -28,6 +28,8 @@ export interface TabsState {
   active: string | null
   /** Why the list last failed to load, until a load works. */
   failure: string | null
+  /** A plain line under the pad, such as that the most pads are open, until the next tab change. */
+  notice: string | null
 }
 
 const ACTIVE_KEY = 'seti.text-pad.active'
@@ -46,7 +48,7 @@ interface PadsAnswer {
  * remembers, and one store per pad that saves it on its own.
  */
 export class PadTabs {
-  private state: TabsState = { pads: [], active: null, failure: null }
+  private state: TabsState = { pads: [], active: null, failure: null, notice: null }
   private readonly stores = new Map<string, PadStore>()
   private readonly listeners = new Set<() => void>()
   private readonly deps: PadTabsDeps
@@ -104,6 +106,10 @@ export class PadTabs {
     }
   }
 
+  say(notice: string | null): void {
+    this.set({ notice })
+  }
+
   select(id: string): void {
     if (!this.state.pads.some((pad) => pad.id === id)) {
       return
@@ -113,7 +119,7 @@ export class PadTabs {
       void this.store(active).flush()
     }
     this.deps.local.write(ACTIVE_KEY, id)
-    this.set({ active: id })
+    this.set({ active: id, notice: null })
     void this.store(id).refresh()
   }
 
