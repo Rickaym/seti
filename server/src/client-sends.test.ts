@@ -7,7 +7,7 @@ import { sendOnce, sendKey } from './client-sends.js'
 import { messages, sql, tasks } from './db.js'
 import { endSession } from './runner.js'
 import { auditEvents } from './store/audit.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -36,7 +36,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendRaw } = userApi(app)
 const created: string[] = []
 
 async function newTask(): Promise<string> {
@@ -45,9 +45,6 @@ async function newTask(): Promise<string> {
   await tasks.insert({ id, title: id, repo_id: null, cwd: scratch, worktree: false, pr_urls: [] })
   return id
 }
-
-const post = async (path: string, body: unknown) =>
-  app.request(`/api${path}`, { method: 'POST', headers, body: JSON.stringify(body) })
 
 const promptsOf = async (id: string) =>
   (await messages.page(id, 100)).messages.filter((row) => row.kind === 'prompt').map((row) => row.payload)
@@ -80,10 +77,10 @@ describe('a repeated client_id on a task message', () => {
   it('stores one prompt, runs one turn and audits once', async () => {
     const id = await newTask()
     const body = { prompt: 'Ship it', client_id: randomUUID() }
-    const first = await post(`/tasks/${id}/messages`, body)
+    const first = await sendRaw('POST', `/tasks/${id}/messages`, body)
     expect(first.status).toBe(200)
     await waitIdle(id)
-    const again = await post(`/tasks/${id}/messages`, body)
+    const again = await sendRaw('POST', `/tasks/${id}/messages`, body)
     expect(again.status).toBe(200)
     expect(((await again.json()) as { data: Task }).data.id).toBe(id)
     await waitIdle(id)
@@ -95,7 +92,7 @@ describe('a repeated client_id on a task message', () => {
   it('takes effect once when both copies arrive together', async () => {
     const id = await newTask()
     const body = { prompt: 'Race me', client_id: randomUUID() }
-    const results = await Promise.all([1, 2, 3].map(async () => post(`/tasks/${id}/messages`, body)))
+    const results = await Promise.all([1, 2, 3].map(async () => sendRaw('POST', `/tasks/${id}/messages`, body)))
     expect(results.map((res) => res.status)).toEqual([200, 200, 200])
     await waitIdle(id)
     expect(await promptsOf(id)).toHaveLength(1)
@@ -106,8 +103,8 @@ describe('a repeated client_id on a task message', () => {
   it('treats the same id on another task as a separate send', async () => {
     const [one, two] = [await newTask(), await newTask()]
     const clientId = randomUUID()
-    expect((await post(`/tasks/${one}/messages`, { prompt: 'Hello', client_id: clientId })).status).toBe(200)
-    expect((await post(`/tasks/${two}/messages`, { prompt: 'Hello', client_id: clientId })).status).toBe(200)
+    expect((await sendRaw('POST', `/tasks/${one}/messages`, { prompt: 'Hello', client_id: clientId })).status).toBe(200)
+    expect((await sendRaw('POST', `/tasks/${two}/messages`, { prompt: 'Hello', client_id: clientId })).status).toBe(200)
     await Promise.all([waitIdle(one), waitIdle(two)])
     expect(await promptsOf(one)).toHaveLength(1)
     expect(await promptsOf(two)).toHaveLength(1)
@@ -115,9 +112,9 @@ describe('a repeated client_id on a task message', () => {
 
   it('sends every copy without an id, as older clients do', async () => {
     const id = await newTask()
-    await post(`/tasks/${id}/messages`, { prompt: 'Once' })
+    await sendRaw('POST', `/tasks/${id}/messages`, { prompt: 'Once' })
     await waitIdle(id)
-    await post(`/tasks/${id}/messages`, { prompt: 'Once' })
+    await sendRaw('POST', `/tasks/${id}/messages`, { prompt: 'Once' })
     await waitIdle(id)
     const prompts = await promptsOf(id)
     expect(prompts).toHaveLength(2)
@@ -126,7 +123,7 @@ describe('a repeated client_id on a task message', () => {
 
   it('refuses an id that is not a uuid', async () => {
     const id = await newTask()
-    expect((await post(`/tasks/${id}/messages`, { prompt: 'x', client_id: 'nope' })).status).toBe(400)
+    expect((await sendRaw('POST', `/tasks/${id}/messages`, { prompt: 'x', client_id: 'nope' })).status).toBe(400)
   })
 })
 
@@ -134,7 +131,10 @@ describe('a repeated client_id on a group chat post', () => {
   it('posts once and answers the repeat with the first result', async () => {
     const before = await auditCount('team.message_posted', null)
     const body = { text: 'Status check, everyone', client_id: randomUUID() }
-    const [first, second] = await Promise.all([post('/team/messages', body), post('/team/messages', body)])
+    const [first, second] = await Promise.all([
+      sendRaw('POST', '/team/messages', body),
+      sendRaw('POST', '/team/messages', body),
+    ])
     const [a, b] = [(await first.json()) as { data: TeamPosted }, (await second.json()) as { data: TeamPosted }]
     expect(a.data.message.id).toBe(b.data.message.id)
     const [row] = await sql<{ count: number }[]>`SELECT COUNT(*) AS count FROM team_message WHERE text = ${body.text}`

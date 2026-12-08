@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { API_BODY_MAX, createApp } from './app.js'
 import { UI_DIST, type CloudflareAccess, type PublicAccess } from './config.js'
 import { securityHeaders } from './security-headers.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 
 vi.mock('./config.js', async (importOriginal) => ({
@@ -44,6 +45,8 @@ for (const [file, body] of Object.entries(BUILT)) {
 }
 
 const app = createApp({ access: ACCESS, verify: async () => Promise.resolve('me@example.com') })
+const { sendRaw, sendText } = userApi(app)
+const hooks = userApi(app, { prefix: '', headers: {} })
 
 const directives = (policy: string | null) =>
   new Map(
@@ -55,7 +58,7 @@ const directives = (policy: string | null) =>
 
 describe('security headers', () => {
   it('sends a strict policy on loopback pages without HSTS', async () => {
-    const res = await app.request('/', { headers: { host: 'seti.localhost:3006', ...USER_AUTH } })
+    const res = await hooks.sendRaw('GET', '/', undefined, { host: 'seti.localhost:3006', ...USER_AUTH })
     const csp = directives(res.headers.get('content-security-policy'))
     expect(csp.get('default-src')).toBe("'self'")
     expect(csp.get('script-src')).toBe("'self' blob:")
@@ -76,38 +79,40 @@ describe('security headers', () => {
   })
 
   it('keeps API responses out of caches', async () => {
-    const res = await app.request('/api/system', { headers: { host: '127.0.0.1:3006', ...USER_AUTH } })
+    const res = await sendRaw('GET', '/system', undefined, { host: '127.0.0.1:3006', ...USER_AUTH })
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
     expect(res.headers.get('content-security-policy')).not.toBeNull()
   })
 
   it('answers the latency ping with an empty, uncached reply that still needs Access', async () => {
-    const local = await app.request('/api/ping', { headers: { host: '127.0.0.1:3006', ...USER_AUTH } })
+    const local = await sendRaw('GET', '/ping', undefined, { host: '127.0.0.1:3006', ...USER_AUTH })
     expect(local.status).toBe(204)
     expect(await local.text()).toBe('')
     expect(local.headers.get('cache-control')).toBe('no-store')
-    const viaAccess = await app.request('/api/ping', {
-      headers: { host: 'seti.example.com', 'cf-access-jwt-assertion': 'token' },
+    const viaAccess = await sendRaw('GET', '/ping', undefined, {
+      host: 'seti.example.com',
+      'cf-access-jwt-assertion': 'token',
     })
     expect(viaAccess.status).toBe(204)
-    expect((await app.request('/api/ping', { headers: { host: 'seti.example.com' } })).status).toBe(403)
+    expect((await sendRaw('GET', '/ping', undefined, { host: 'seti.example.com' })).status).toBe(403)
   })
 
   it('adds HSTS on the public host, also to refusals', async () => {
-    const ok = await app.request('/api/system', {
-      headers: { host: 'seti.example.com', 'cf-access-jwt-assertion': 'token' },
+    const ok = await sendRaw('GET', '/system', undefined, {
+      host: 'seti.example.com',
+      'cf-access-jwt-assertion': 'token',
     })
     expect(ok.status).toBe(200)
     expect(ok.headers.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains')
-    const refused = await app.request('/api/system', { headers: { host: 'seti.example.com' } })
+    const refused = await sendRaw('GET', '/system', undefined, { host: 'seti.example.com' })
     expect(refused.status).toBe(403)
     expect(refused.headers.get('strict-transport-security')).not.toBeNull()
     expect(refused.headers.get('content-security-policy')).not.toBeNull()
   })
 
   it('gives a subdomain no proxy serves a 404 with every Seti header', async () => {
-    const res = await app.request('/', { headers: { host: 'web-pr-3.seti.localhost:3006', ...USER_AUTH } })
+    const res = await hooks.sendRaw('GET', '/', undefined, { host: 'web-pr-3.seti.localhost:3006', ...USER_AUTH })
     expect(res.status).toBe(404)
     expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
     expect(res.headers.get('x-frame-options')).toBe('DENY')
@@ -127,7 +132,7 @@ describe('security headers', () => {
 
 describe('installable app', () => {
   const get = async (pathname: string) =>
-    app.request(pathname, { headers: { host: 'seti.localhost:3006', ...USER_AUTH } })
+    hooks.sendRaw('GET', pathname, undefined, { host: 'seti.localhost:3006', ...USER_AUTH })
 
   it('serves the manifest as a web app manifest that revalidates', async () => {
     const res = await get('/manifest.webmanifest')
@@ -158,17 +163,18 @@ describe('installable app', () => {
     const asset = await get('/assets/index-abc123.js')
     expect(asset.status).toBe(200)
     expect(asset.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
-    const api = await app.request('/api/system', { headers: { host: '127.0.0.1:3006', ...USER_AUTH } })
+    const api = await sendRaw('GET', '/system', undefined, { host: '127.0.0.1:3006', ...USER_AUTH })
     expect(api.headers.get('cache-control')).toBe('no-store')
   })
 })
 
 describe('request size', () => {
   const post = async (body: string, headers: Record<string, string> = {}) =>
-    app.request('/api/context/packs', {
-      method: 'POST',
-      headers: { host: '127.0.0.1:3006', ...USER_AUTH, 'content-type': 'application/json', ...headers },
-      body,
+    sendText('POST', '/context/packs', body, {
+      host: '127.0.0.1:3006',
+      ...USER_AUTH,
+      'content-type': 'application/json',
+      ...headers,
     })
 
   it('refuses API bodies over the limit before they reach a route', async () => {

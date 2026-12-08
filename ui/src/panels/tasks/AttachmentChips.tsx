@@ -198,17 +198,18 @@ function SentChip({ taskId, file }: { taskId: string; file: PromptAttachment }) 
     )
   }
   return (
-    <button
-      type="button"
-      data-file-link={found.path}
-      title={`Open ${file.path} in Files`}
-      className={cn(CHIP, 'inline-flex cursor-pointer align-middle hover:bg-accent')}
-      onClick={() => {
-        links.open(found)
-      }}
-    >
-      {body}
-    </button>
+    <Hint text={`Open ${file.path} in Files`}>
+      <button
+        type="button"
+        data-file-link={found.path}
+        className={cn(CHIP, 'inline-flex cursor-pointer align-middle hover:bg-accent')}
+        onClick={() => {
+          links.open(found)
+        }}
+      >
+        {body}
+      </button>
+    </Hint>
   )
 }
 

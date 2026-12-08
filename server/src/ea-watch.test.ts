@@ -13,6 +13,7 @@ import { agentWaits } from './store/agent-waits.js'
 import { auditEvents } from './store/audit.js'
 import { setStall } from './task-blocked.js'
 import { linkTaskPr } from './tasks.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH, EA_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -52,6 +53,7 @@ const LOCAL = {
   'content-type': 'application/json',
 }
 const BOT = { ...LOCAL, ...EA_AUTH }
+const { sendRaw } = userApi(app, { headers: {}, auth: BOT })
 const PR = 'https://github.com/acme/web/pull/7'
 let count = 0
 
@@ -63,11 +65,8 @@ async function newTask(mode: 'wake' | 'queue' | 'off' = 'wake', title = 'Voicema
   return id
 }
 
-const request = async (method: string, path: string, body?: unknown, headers: Record<string, string> = BOT) =>
-  app.request(`/api${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
-
 async function watch(taskId: string) {
-  const res = await request('POST', '/ea/watches', { task_id: taskId, note: 'the user wants to know' })
+  const res = await sendRaw('POST', '/ea/watches', { task_id: taskId, note: 'the user wants to know' })
   expect(res.status).toBe(200)
   return ((await res.json()) as { data: EaWatch }).data
 }
@@ -83,7 +82,7 @@ async function takeAll(): Promise<void> {
 }
 
 async function turn(taskId: string, prompt: string): Promise<void> {
-  expect((await request('POST', `/tasks/${taskId}/messages`, { prompt }, LOCAL)).status).toBe(200)
+  expect((await sendRaw('POST', `/tasks/${taskId}/messages`, { prompt }, LOCAL)).status).toBe(200)
   await waitIdle(taskId)
 }
 
@@ -126,15 +125,15 @@ describe('task watches', () => {
     const other = await newTask('wake', 'Dashboard')
     expect(await watch(watched)).toMatchObject({ task_id: watched, task_title: 'Voicemail' })
     expect(await auditEvents.latest('ea.watch_added')).toMatchObject({ subject_id: watched, detail: { via: 'ea' } })
-    const listed = ((await (await request('GET', '/ea/watches')).json()) as { data: EaWatch[] }).data
+    const listed = ((await (await sendRaw('GET', '/ea/watches')).json()) as { data: EaWatch[] }).data
     expect(listed.map((w) => w.task_id)).toContain(watched)
 
-    expect((await request('POST', `/tasks/${other}/messages`, { prompt: 'go' }, LOCAL)).status).toBe(200)
+    expect((await sendRaw('POST', `/tasks/${other}/messages`, { prompt: 'go' }, LOCAL)).status).toBe(200)
     await waitIdle(other)
     expect(await events(other)).toEqual([])
 
-    expect((await request('DELETE', `/ea/watches/${watched}`)).status).toBe(200)
-    expect((await request('DELETE', `/ea/watches/${watched}`)).status).toBe(404)
+    expect((await sendRaw('DELETE', `/ea/watches/${watched}`)).status).toBe(200)
+    expect((await sendRaw('DELETE', `/ea/watches/${watched}`)).status).toBe(404)
     expect(await auditEvents.latest('ea.watch_removed')).toMatchObject({ subject_id: watched })
   })
 
@@ -290,12 +289,12 @@ describe('task watches', () => {
 
   it('passes on waiting channel updates only from channels the EA subscribes to', async () => {
     const newChannel = async (name: string) => {
-      const res = await request('POST', '/channels', { name, preset: 'generic' }, LOCAL)
+      const res = await sendRaw('POST', '/channels', { name, preset: 'generic' }, LOCAL)
       return ((await res.json()) as { data: ChannelSecret }).data.channel.id
     }
     const followed = await newChannel('Followed feed')
     const ignored = await newChannel('Ignored feed')
-    expect((await request('POST', `/channels/${followed}/subscriptions`, { target: 'ea' }, LOCAL)).status).toBe(200)
+    expect((await sendRaw('POST', `/channels/${followed}/subscriptions`, { target: 'ea' }, LOCAL)).status).toBe(200)
     const update = (channelId: string, title: string): ChannelInput => ({
       source: 'channel',
       kind: 'alert',

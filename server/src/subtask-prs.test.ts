@@ -20,7 +20,7 @@ import { auditEvents } from './store/audit.js'
 import { prWatch } from './store/pr-watch.js'
 import { agentCall, bash, launched, taskNotification, taskStarted, toolResult } from './subtask-fixtures.js'
 import { inputSubtask } from './subtask-prs.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 
 /** Each turn plays the script, then waits for finish() before its result. */
 const sdk = await vi.hoisted(async () => {
@@ -52,18 +52,12 @@ const MANUAL_PR = 'https://github.com/acme/web/pull/5'
 const TASK_ONLY_PR = 'https://github.com/acme/web/pull/6'
 
 const app = createApp()
+const { sendRaw } = userApi(app, { prefix: '/api/tasks' })
 
-const request = async (path: string, method = 'GET', body?: unknown) =>
-  app.request(`/api/tasks${path}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-
-const statusOf = async (path: string, method = 'GET', body?: unknown) => (await request(path, method, body)).status
+const statusOf = async (path: string, method = 'GET', body?: unknown) => (await sendRaw(method, path, body)).status
 
 async function data<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const res = await request(path, method, body)
+  const res = await sendRaw(method, path, body)
   expect(res.status).toBe(200)
   return ((await res.json()) as { data: T }).data
 }

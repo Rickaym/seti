@@ -10,7 +10,8 @@ import { tasks } from './db.js'
 import { setInputMode } from './inputs.js'
 import { sessionOptions, setupKey } from './session-spec.js'
 import { packForTask, renderGuide, workspaceLine } from './seti-guide.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 import { migrateWith } from './test-migration.js'
 import { workspaceDir } from './workspace/dir.js'
 import { openWorkspace } from './workspace/engine.js'
@@ -117,26 +118,7 @@ describe('binaryPath', () => {
 })
 
 const app = createApp()
-
-interface Reply<T> {
-  status: number
-  data: T
-}
-
-async function send<T = unknown>(
-  method: string,
-  url: string,
-  body?: unknown,
-  auth: Record<string, string> = USER_AUTH,
-): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  return { status: res.status, data: (text === '' ? null : (JSON.parse(text) as { data: T }).data) as T }
-}
+const { send } = userApi(app)
 
 const guidePack = async () => {
   const pack = (await send<ContextPack[]>('GET', '/context/packs')).data.find(

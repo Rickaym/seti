@@ -4,35 +4,59 @@ import { USER_AUTH } from './test-auth.js'
 /** An app the tests call in process: the one `createApp` builds. */
 type App = Pick<Hono, 'request'>
 
-/** What a request carries besides its method and path. */
-interface Sent {
-  body?: unknown
-  auth?: Record<string, string>
-}
+type Headers = Record<string, string>
 
-/** A request to the API as the UI sends it, as the user unless `auth` says otherwise. */
-async function apiRequest(app: App, method: string, url: string, sent: Sent = {}): Promise<Response> {
-  return app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...(sent.auth ?? USER_AUTH), 'content-type': 'application/json' },
-    ...(sent.body === undefined ? {} : { body: JSON.stringify(sent.body) }),
-  })
+/** How every request of one test file differs from a request to the API as the user. */
+interface Options {
+  /** What every URL starts with: `/api` unless named, such as `/api/ea`. */
+  prefix?: string
+  /** Headers every request carries under its auth: `host: localhost` unless named. */
+  headers?: Headers
+  /** The auth headers of a call that names none: the user's unless named. */
+  auth?: Headers
 }
 
 /** An answer's status and data, or its error's detail when it failed; null for an empty body. */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function apiSend<T>(app: App, method: string, url: string, sent: Sent = {}) {
-  const res = await apiRequest(app, method, url, sent)
-  const text = await res.text()
-  const parsed = text === '' ? null : (JSON.parse(text) as { data?: T; error?: { detail: string } })
-  return { status: res.status, data: (parsed?.data ?? parsed?.error?.detail ?? null) as T }
+interface Sent<T> {
+  status: number
+  data: T
+  error: string | undefined
 }
 
-/** `send` bound to one app, so a test file calls `send<Data>(method, url, body)`. */
-export function userApi(app: App) {
+/**
+ * Requests to one app as the UI sends them, so a test file builds none of its own. Each call
+ * takes the method, the URL after the prefix, an optional JSON body and optional headers that
+ * stand in for the file's default auth. An app built in `beforeAll` is passed as a function.
+ */
+export function userApi(target: App | (() => App), options: Options = {}) {
+  const app = (): App => (typeof target === 'function' ? target() : target)
+  const { prefix = '/api', headers = { host: 'localhost' }, auth: fileAuth = USER_AUTH } = options
+  const sendRaw = async (method: string, url: string, body?: unknown, auth: Headers = fileAuth) =>
+    app().request(`${prefix}${url}`, {
+      method,
+      headers: { 'content-type': 'application/json', ...headers, ...auth },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
   return {
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-    send: async <T>(method: string, url: string, body?: unknown, auth: Record<string, string> = USER_AUTH) =>
-      apiSend<T>(app, method, url, { body, auth }),
+    sendRaw,
+    /** A body sent as it is, such as a signed webhook delivery, with exactly the headers given. */
+    sendText: async (method: string, url: string, raw: string | Uint8Array<ArrayBuffer>, exact: Headers) =>
+      app().request(`${prefix}${url}`, { method, headers: exact, body: raw }),
+    send: async <T>(method: string, url: string, body?: unknown, auth?: Headers): Promise<Sent<T>> => {
+      const res = await sendRaw(method, url, body, auth)
+      const text = await res.text()
+      const parsed = text === '' ? null : (JSON.parse(text) as { data?: T; error?: { detail: string } })
+      const error = parsed?.error?.detail
+      return { status: res.status, data: (parsed?.data ?? error ?? null) as T, error }
+    },
+    /** The data of an answer that must succeed; anything but 200 throws with its status and body. */
+    sendOk: async <T>(method: string, url: string, body?: unknown, auth?: Headers): Promise<T> => {
+      const res = await sendRaw(method, url, body, auth)
+      const text = await res.text()
+      if (res.status !== 200) {
+        throw new Error(`${method} ${url}: ${String(res.status)} ${text}`)
+      }
+      return (JSON.parse(text) as { data: T }).data
+    },
   }
 }

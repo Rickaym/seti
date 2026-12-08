@@ -27,7 +27,8 @@ import { contextPacks, taskContextPacks } from './store/context.js'
 import { profiles } from './store/credentials.js'
 import { setiPlugins } from './store/plugins.js'
 import { setHosts, sshHostStore, sshKeys } from './store/ssh.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 import { migrateWith } from './test-migration.js'
 import { taskFile } from './workspace/render.js'
 
@@ -88,18 +89,11 @@ vi.mock('./capabilities.js', async (importOriginal) => {
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-agent-access-'))
 const app = createApp()
+const { sendRaw } = userApi(app)
 
 afterAll(() => {
   fs.rmSync(scratch, { recursive: true, force: true })
 })
-
-async function send(method: string, url: string, body?: unknown, auth: Record<string, string> = USER_AUTH) {
-  return app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
 
 async function data<T>(res: Response): Promise<T> {
   const text = await res.text()
@@ -151,11 +145,11 @@ async function newTask(): Promise<Task> {
   return task
 }
 
-const view = async (task: Task) => data<TaskAccessView>(await send('GET', `/tasks/${task.id}/access`))
+const view = async (task: Task) => data<TaskAccessView>(await sendRaw('GET', `/tasks/${task.id}/access`))
 const setAccess = async (task: Task, kind: string, id: string, enabled: boolean | null) =>
-  data<TaskAccessView>(await send('PUT', `/tasks/${task.id}/access`, { kind, id, enabled }))
+  data<TaskAccessView>(await sendRaw('PUT', `/tasks/${task.id}/access`, { kind, id, enabled }))
 const setDefault = async (kind: string, id: string, enabled: boolean) =>
-  data<AccessDefault[]>(await send('PUT', '/access/defaults', { kind, id, enabled }))
+  data<AccessDefault[]>(await sendRaw('PUT', '/access/defaults', { kind, id, enabled }))
 const item = (access: TaskAccessView, kind: string, id: string) =>
   access.items.find((entry) => entry.kind === kind && entry.id === id)
 
@@ -202,11 +196,11 @@ describe('ssh hosts, one by one', () => {
 
   it('grants a host through the credential to every agent using it, beside its own grants', async () => {
     const [inSet, outside] = [await newTask(), await newTask()]
-    const set = await data<{ id: string }>(await send('POST', '/credentials/profiles', { name: 'Ops hosts' }))
+    const set = await data<{ id: string }>(await sendRaw('POST', '/credentials/profiles', { name: 'Ops hosts' }))
     await tasks.setProfile(inSet.id, set.id)
     await setAccess(inSet, 'ssh', 'db', true)
     const bundled = await data<{ ssh_hosts: string[] }>(
-      await send('PUT', `/credentials/profiles/${set.id}/ssh-hosts/k8s`),
+      await sendRaw('PUT', `/credentials/profiles/${set.id}/ssh-hosts/k8s`),
     )
     expect(bundled.ssh_hosts).toEqual(['k8s'])
     expect(await auditEvents.latest('system.profile_changed')).toMatchObject({
@@ -222,13 +216,13 @@ describe('ssh hosts, one by one', () => {
     expect(await taskSsh(inSet.id)).toMatchObject({ usable: ['db'] })
     await setAccess(inSet, 'ssh', 'k8s', null)
 
-    await data(await send('DELETE', `/credentials/profiles/${set.id}/ssh-hosts/k8s`))
+    await data(await sendRaw('DELETE', `/credentials/profiles/${set.id}/ssh-hosts/k8s`))
     expect(await taskSsh(inSet.id)).toMatchObject({ usable: ['db'] })
-    await data(await send('PUT', `/credentials/profiles/${set.id}/ssh-hosts/jump`))
-    await send('DELETE', `/credentials/profiles/${set.id}`)
+    await data(await sendRaw('PUT', `/credentials/profiles/${set.id}/ssh-hosts/jump`))
+    await sendRaw('DELETE', `/credentials/profiles/${set.id}`)
     expect(await setHosts.list()).toEqual([])
     expect((await auditEvents.latest('system.profile_deleted'))?.detail).toMatchObject({ ssh_hosts_removed: ['jump'] })
-    expect((await send('PUT', '/credentials/profiles/default/ssh-hosts/nowhere')).status).toBe(404)
+    expect((await sendRaw('PUT', '/credentials/profiles/default/ssh-hosts/nowhere')).status).toBe(404)
   })
 
   it('gives a host on by default to every agent without an override, and stores only differences', async () => {
@@ -265,14 +259,14 @@ describe('ssh hosts, one by one', () => {
     const withDb = await setupKey(task)
     expect(withDb).not.toBe(withK8s)
 
-    await data(await send('PUT', '/ssh/hosts/db', hostBody('198.51.100.7', { user: 'root' })))
+    await data(await sendRaw('PUT', '/ssh/hosts/db', hostBody('198.51.100.7', { user: 'root' })))
     const newUser = await setupKey(task)
     expect(newUser).not.toBe(withDb)
-    await data(await send('PUT', '/ssh/hosts/db', hostBody('198.51.100.8', { user: 'root' })))
+    await data(await sendRaw('PUT', '/ssh/hosts/db', hostBody('198.51.100.8', { user: 'root' })))
     const newAddress = await setupKey(task)
     expect(newAddress).not.toBe(newUser)
     await data(
-      await send(
+      await sendRaw(
         'PUT',
         '/ssh/hosts/db',
         hostBody('198.51.100.8', { user: 'root', options: [{ name: 'Compression', value: 'yes' }] }),
@@ -307,15 +301,17 @@ describe('ssh hosts, one by one', () => {
     await setDefault('ssh', 'db', true)
     await setDefault('ssh', 'k8s', true)
     await setAccess(task, 'ssh', 'k8s', false)
-    await data(await send('PUT', '/credentials/profiles/default/ssh-hosts/k8s'))
-    await data(await send('DELETE', '/ssh/hosts/k8s'))
+    await data(await sendRaw('PUT', '/credentials/profiles/default/ssh-hosts/k8s'))
+    await data(await sendRaw('DELETE', '/ssh/hosts/k8s'))
     expect(await accessDefaults.all('ssh')).toEqual({ db: true })
     expect(await taskAccess.all(task.id, 'ssh')).toEqual({})
     expect(await setHosts.forProfile('default')).toEqual([])
     expect((await auditEvents.latest('system.ssh_host_deleted'))?.detail).toMatchObject({
       removed_from_sets: ['Default'],
     })
-    expect((await send('PUT', `/tasks/${task.id}/access`, { kind: 'ssh', id: 'k8s', enabled: true })).status).toBe(404)
+    expect((await sendRaw('PUT', `/tasks/${task.id}/access`, { kind: 'ssh', id: 'k8s', enabled: true })).status).toBe(
+      404,
+    )
   })
 })
 
@@ -330,7 +326,7 @@ describe('AWS from the credential', () => {
     return set
   }
   const pickSet = async (task: Task, profileId: string) =>
-    data<Task>(await send('PATCH', `/tasks/${task.id}`, { profile_id: profileId }))
+    data<Task>(await sendRaw('PATCH', `/tasks/${task.id}`, { profile_id: profileId }))
   const taskMd = async (task: Task) => (await taskFile(task.id))?.text ?? ''
 
   it('turns AWS on, audited, when the agent gets a set with a role, and names the role', async () => {
@@ -360,7 +356,7 @@ describe('AWS from the credential', () => {
   it('leaves AWS as it is when the EA gives the agent a set with a role', async () => {
     const task = await newTask()
     const set = await credentialSet(ROLE)
-    await data(await send('PATCH', `/tasks/${task.id}`, { profile_id: set.id }, EA_AUTH))
+    await data(await sendRaw('PATCH', `/tasks/${task.id}`, { profile_id: set.id }, EA_AUTH))
     expect(await taskAws(task.id)).toBe(false)
     expect(await taskAccess.all(task.id, 'aws')).toEqual({})
     expect((await view(task)).aws).toEqual({ state: 'off', role: ROLE, region: 'us-east-1' })
@@ -446,7 +442,7 @@ describe('AWS, MCP servers, packs and plugins in the same model', () => {
 
   it('starts an agent with overrides and records what it reaches', async () => {
     const created = await data<Task>(
-      await send('POST', '/tasks', {
+      await sendRaw('POST', '/tasks', {
         title: 'With access',
         prompt: 'Go',
         cwd: scratch,
@@ -462,7 +458,7 @@ describe('AWS, MCP servers, packs and plugins in the same model', () => {
       subject_id: created.id,
       detail: { ssh_hosts: ['k8s'], aws: true, mcp_enabled: [] },
     })
-    const missing = await send('POST', '/tasks', {
+    const missing = await sendRaw('POST', '/tasks', {
       title: 'Unknown host',
       prompt: 'Go',
       cwd: scratch,

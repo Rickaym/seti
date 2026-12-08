@@ -18,14 +18,7 @@ async function seedAgentInNewDirectory(): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
   const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, created_at, updated_at)
-     VALUES (?, 'Fresh directory', NULL, ?, 0, 'idle', ?, ?)`,
-    id,
-    cwd,
-    ts,
-    ts,
-  )
+  await db.idleTask(id, 'Fresh directory', cwd, ts)
   await db.message(id, 'prompt', JSON.stringify({ text: 'Seeded prompt in a fresh directory.' }), ts)
   await db.close()
   return id

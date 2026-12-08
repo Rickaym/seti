@@ -9,16 +9,18 @@ import { approveKnowledge, editKnowledge, rejectKnowledge } from './knowledge-re
 import { proposeKnowledge } from './knowledge.js'
 import { auditEvents } from './store/audit.js'
 import { knowledge } from './store/knowledge.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const app = createApp()
+const { sendRaw, sendText } = userApi(app)
 const BASE = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006' }
 
 async function send(auth: Record<string, string>, method: string, url: string, body?: unknown) {
-  const res = await app.request(`/api/knowledge${url}`, {
-    method,
-    headers: { ...BASE, ...auth, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  const res = await sendRaw(method, `/knowledge${url}`, body, {
+    ...BASE,
+    ...auth,
+    ...(body === undefined ? {} : { 'content-type': 'application/json' }),
   })
   const json = (await res.json()) as { data?: unknown; error?: { detail: string } }
   return { status: res.status, data: json.data, detail: json.error?.detail ?? '' }
@@ -99,23 +101,24 @@ describe("knowledge approval is the user's alone", () => {
     })
     const edited = await send(USER_AUTH, 'PUT', `/${note.id}`, fields('Build before the e2e suite'))
     expect(edited.data).toMatchObject({ title: 'Build before the e2e suite' })
-    const history = await app.request(`/api/revisions?object_type=knowledge_note&object_id=${note.id}`, {
-      headers: { ...BASE, ...USER_AUTH },
+    const history = await sendRaw('GET', `/revisions?object_type=knowledge_note&object_id=${note.id}`, undefined, {
+      ...BASE,
+      ...USER_AUTH,
     })
     const revisions = ((await history.json()) as { data: Revision[] }).data
     expect(revisions.map((revision) => revision.kind)).toEqual(['updated', 'created'])
     expect(revisions[0]?.before).toMatchObject({ title: 'Build before e2e' })
-    const revert = await app.request(`/api/revisions/${String(revisions[0]?.id)}/revert`, {
-      method: 'POST',
-      headers: { ...BASE, ...USER_AUTH, 'content-type': 'application/json' },
-      body: '{}',
+    const revert = await sendText('POST', `/revisions/${String(revisions[0]?.id)}/revert`, '{}', {
+      ...BASE,
+      ...USER_AUTH,
+      'content-type': 'application/json',
     })
     expect(revert.status).toBe(200)
     expect((await knowledge.get(note.id))?.title).toBe('Build before e2e')
-    const eaRevert = await app.request(`/api/revisions/${String(revisions[0]?.id)}/revert`, {
-      method: 'POST',
-      headers: { ...BASE, ...EA_AUTH, 'content-type': 'application/json' },
-      body: '{}',
+    const eaRevert = await sendText('POST', `/revisions/${String(revisions[0]?.id)}/revert`, '{}', {
+      ...BASE,
+      ...EA_AUTH,
+      'content-type': 'application/json',
     })
     expect(eaRevert.status).toBe(403)
   })

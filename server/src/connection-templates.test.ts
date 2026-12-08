@@ -14,10 +14,12 @@ import {
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { clearConnections } from './test-connections.js'
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const LOCAL = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006' }
 const TENANT = '0000aaaa-11bb-22cc-33dd-444444eeeeee'
 const APP = '1111bbbb-22cc-33dd-44ee-555555ffffff'
@@ -63,16 +65,16 @@ function expanded(id: string, parts: string[], fields: Record<string, string> = 
 const ENTRA_FIELDS = { tenant: TENANT, client_id: APP }
 
 async function post(body: unknown, auth: Record<string, string> = USER_AUTH) {
-  const res = await app.request('/api/connections/from-template', {
-    method: 'POST',
-    headers: { ...LOCAL, ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+  const res = await sendRaw('POST', '/connections/from-template', body, {
+    ...LOCAL,
+    ...auth,
+    'content-type': 'application/json',
   })
   return { status: res.status, text: await res.text() }
 }
 
 async function listed(): Promise<Connection[]> {
-  const res = await app.request('/api/connections', { headers: { ...LOCAL, ...USER_AUTH } })
+  const res = await sendRaw('GET', '/connections', undefined, { ...LOCAL, ...USER_AUTH })
   return ((await res.json()) as { data: Connection[] }).data
 }
 

@@ -10,15 +10,17 @@ import { contextPacks, taskContextPacks } from './store/context.js'
 import { credentialAccess } from './store/credential-access.js'
 import { profiles } from './store/credentials.js'
 import { taskMcpChoices } from './store/mcp.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const app = createApp()
+const { sendRaw, sendText } = userApi(app)
 
 const reset = async (taskId: string, auth: Record<string, string> = USER_AUTH) =>
-  app.request(`/api/tasks/${taskId}/access/reset`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: '{}',
+  sendText('POST', `/tasks/${taskId}/access/reset`, '{}', {
+    host: 'localhost',
+    ...auth,
+    'content-type': 'application/json',
   })
 
 async function agentOn(profileId: string) {
@@ -71,11 +73,7 @@ describe('resetting an agent to its credential', () => {
     const id = await agentOn('default')
     await taskAccess.set(id, 'aws', 'aws', false)
     const patch = async (auth: Record<string, string>) =>
-      app.request(`/api/tasks/${id}`, {
-        method: 'PATCH',
-        headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-        body: JSON.stringify({ profile_id: ops, reset_access: true }),
-      })
+      sendRaw('PATCH', `/tasks/${id}`, { profile_id: ops, reset_access: true }, auth)
     expect((await patch(EA_AUTH)).status).toBe(403)
     expect((await patch(USER_AUTH)).status).toBe(200)
     expect((await tasks.get(id))?.profile_id).toBe(ops)

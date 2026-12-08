@@ -1,5 +1,6 @@
 import type { RequestKind } from '@seti/shared'
 import { Hand, Inbox, KeyRound, Lightbulb, ListChecks, MessageCircleQuestion, type LucideIcon } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { kindsWaiting, type KindFilter } from '@/panels/requests/groups'
 
@@ -25,20 +26,21 @@ interface ChipProps {
 
 function Chip({ value, label, icon: Icon, count, hint, pressed, onPick }: ChipProps) {
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      title={hint}
-      aria-pressed={pressed}
-      className={CHIP}
-      onClick={() => {
-        onPick(value)
-      }}
-    >
-      <Icon />
-      {label}
-      <span className="text-muted-foreground tabular-nums">{count}</span>
-    </Button>
+    <Hint text={hint}>
+      <Button
+        size="sm"
+        variant="outline"
+        aria-pressed={pressed}
+        className={CHIP}
+        onClick={() => {
+          onPick(value)
+        }}
+      >
+        <Icon />
+        {label}
+        <span className="text-muted-foreground tabular-nums">{count}</span>
+      </Button>
+    </Hint>
   )
 }
 

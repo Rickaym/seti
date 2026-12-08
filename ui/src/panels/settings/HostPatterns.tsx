@@ -8,6 +8,7 @@ import {
   type PatternSuggestion,
 } from '@seti/shared'
 import { Combine, TriangleAlert } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 
 /** One row offering to replace listed hosts with the one pattern that covers them. */
@@ -27,19 +28,19 @@ function SuggestionRow({
         {count} {count === 1 ? 'host matches' : 'hosts match'} <code className="font-mono">{suggestion.entry}</code>:
         replace with one pattern
       </span>
-      <Button
-        size="sm"
-        variant="outline"
-
-        title={`Remove ${suggestion.replaces.join(', ')} and keep ${suggestion.entry}`}
-        disabled={disabled}
-        onClick={() => {
-          onApply(suggestion)
-        }}
-      >
-        <Combine />
-        Replace
-      </Button>
+      <Hint text={`Remove ${suggestion.replaces.join(', ')} and keep ${suggestion.entry}`}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => {
+            onApply(suggestion)
+          }}
+        >
+          <Combine />
+          Replace
+        </Button>
+      </Hint>
     </li>
   )
 }

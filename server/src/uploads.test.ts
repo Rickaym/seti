@@ -15,6 +15,7 @@ import { SETI_HOME } from './config.js'
 import { messages, tasks } from './db.js'
 import { setPlannerModel } from './planner.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 import { imageSize, sniff } from './upload-sniff.js'
 import { checkStaged, safeName, stageUpload } from './uploads.js'
@@ -36,6 +37,8 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw, sendText } = userApi(app)
+const hooks = userApi(app, { prefix: '', headers: {} })
 const auth = { host: 'localhost', ...USER_AUTH }
 
 /** A PNG header that says how big the image is; the rest of the file does not matter here. */
@@ -58,21 +61,16 @@ async function upload(
   source: 'paste' | 'file' = 'file',
 ): Promise<{ status: number; data: StagedUpload; detail: string | undefined }> {
   const query = new URLSearchParams({ name, source })
-  const res = await app.request(`/api/uploads?${query.toString()}`, {
-    method: 'POST',
-    headers: { ...auth, 'content-type': 'application/octet-stream' },
-    body,
+  const res = await sendText('POST', `/uploads?${query.toString()}`, body, {
+    ...auth,
+    'content-type': 'application/octet-stream',
   })
   const json = (await res.json()) as { data: StagedUpload; error?: { detail: string } }
   return { status: res.status, data: json.data, detail: json.error?.detail }
 }
 
 async function post(url: string, body: unknown): Promise<{ status: number; detail: string | undefined }> {
-  const res = await app.request(`/api${url}`, {
-    method: 'POST',
-    headers: { ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  const res = await sendRaw('POST', url, body, { ...auth, 'content-type': 'application/json' })
   const json = (await res.json()) as { error?: { detail: string } }
   return { status: res.status, detail: json.error?.detail }
 }
@@ -108,7 +106,7 @@ describe('POST /api/uploads', () => {
     expect(status).toBe(200)
     expect(data).toMatchObject({ name: 'paste.json', source: 'paste', kind: 'text', type: 'JSON', lines: 7 })
     expect(data.mime).toBe('application/json')
-    const back = await app.request(`/api/uploads/${data.id}`, { headers: auth })
+    const back = await sendRaw('GET', `/uploads/${data.id}`)
     expect(await back.text()).toBe(JSON_PASTE)
   })
 
@@ -145,17 +143,9 @@ describe('POST /api/uploads', () => {
   })
 
   it('takes raw bodies only on the upload route', async () => {
-    const asJson = await app.request('/api/uploads?name=a.txt', {
-      method: 'POST',
-      headers: { ...auth, 'content-type': 'application/json' },
-      body: '{}',
-    })
+    const asJson = await sendText('POST', '/uploads?name=a.txt', '{}', { ...auth, 'content-type': 'application/json' })
     expect(asJson.status).toBe(415)
-    const raw = await app.request('/api/tasks/start', {
-      method: 'POST',
-      headers: { ...auth, 'content-type': 'application/octet-stream' },
-      body: 'x',
-    })
+    const raw = await sendText('POST', '/tasks/start', 'x', { ...auth, 'content-type': 'application/octet-stream' })
     expect(raw.status).toBe(415)
   })
 })
@@ -255,7 +245,7 @@ describe('attachments on messages', () => {
       source: { type: 'base64', media_type: 'image/png', data: png(64, 64).toString('base64') },
     })
 
-    const gone = await app.request(`/api/uploads/${paste.id}`, { headers: auth })
+    const gone = await sendRaw('GET', `/uploads/${paste.id}`)
     expect(gone.status).toBe(404)
     const page = await auditEvents.page(auditQuery.parse({ kind: 'task.files_attached' }))
     const event = page.events.find((item) => item.subject_id === id)
@@ -280,10 +270,9 @@ describe('attachments on messages', () => {
   })
 
   it('sends a share that reached the server without its worker to the Share page, reading nothing', async () => {
-    const res = await app.request('/share-target', {
-      method: 'POST',
-      headers: { host: 'localhost', 'content-type': 'multipart/form-data; boundary=x' },
-      body: '--x--',
+    const res = await hooks.sendText('POST', '/share-target', '--x--', {
+      host: 'localhost',
+      'content-type': 'multipart/form-data; boundary=x',
     })
     expect(res.status).toBe(303)
     expect(res.headers.get('location')).toBe('/#share')
@@ -362,11 +351,12 @@ describe('attachments on messages', () => {
 describe('attachments on a new agent', () => {
   it('writes the files once the agent exists, before its first turn', async () => {
     const paste = (await upload('a,b\n1,2\n3,4\n', 'paste-1.csv', 'paste')).data
-    const res = await app.request('/api/tasks/start', {
-      method: 'POST',
-      headers: { ...auth, 'content-type': 'application/json' },
-      body: JSON.stringify({ prompt: 'Sum [paste-1.csv]', attachments: [{ id: paste.id, token: '[paste-1.csv]' }] }),
-    })
+    const res = await sendRaw(
+      'POST',
+      '/tasks/start',
+      { prompt: 'Sum [paste-1.csv]', attachments: [{ id: paste.id, token: '[paste-1.csv]' }] },
+      { ...auth, 'content-type': 'application/json' },
+    )
     const task = ((await res.json()) as { data: Task }).data
     await waitIdle(task.id)
     const [first] = await prompts(task.id)

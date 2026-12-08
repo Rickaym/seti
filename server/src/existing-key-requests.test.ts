@@ -12,6 +12,7 @@ import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
 import { connectionRows } from './store/connections.js'
 import { profiles } from './store/credentials.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
@@ -24,6 +25,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
 vi.mock('./live-connections.js', () => ({ connectionsNow: async () => Promise.resolve(false) }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const [requestChange] = REQUEST_TOOLS
 
 /** A sandboxed agent on a credential of its own, so a connection it asks for is new to it. */
@@ -49,11 +51,7 @@ async function ask(caller: Task, change: object): Promise<ChangeRequest> {
 }
 
 const answer = async (task: Task, id: string, body: object, auth: Record<string, string> = USER_AUTH) =>
-  app.request(`/api/tasks/${task.id}/change-requests/${id}`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  sendRaw('POST', `/tasks/${task.id}/change-requests/${id}`, body, auth)
 
 const lastUpdate = async (taskId: string) =>
   (await messages.page(taskId, 20)).messages

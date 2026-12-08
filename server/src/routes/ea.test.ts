@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
 import { auditEvents } from '../store/audit.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 
 interface Seen {
@@ -63,6 +64,7 @@ async function closedPort(): Promise<number> {
 
 let botHost = ''
 let app: ReturnType<typeof createApp>
+const { sendRaw } = userApi(() => app)
 let downApp: ReturnType<typeof createApp>
 
 beforeAll(async () => {
@@ -143,7 +145,7 @@ describe('EA proxy with the bot up', () => {
     expect(res.headers.get('cache-control')).toBe('no-store')
     expect(await res.json()).toEqual({ data: prompt, meta: {} })
 
-    const asEa = await app.request('/api/ea/prompt', { headers: { ...LOCAL, ...EA_AUTH } })
+    const asEa = await sendRaw('GET', '/ea/prompt', undefined, { ...LOCAL, ...EA_AUTH })
     expect(asEa.status).toBe(403)
     expect(seen).toHaveLength(1)
 
@@ -294,7 +296,7 @@ describe('EA proxy with the bot up', () => {
   })
 
   it('stays behind the host guard', async () => {
-    const res = await app.request('/api/ea/health', { headers: { host: 'evil.example.com' } })
+    const res = await sendRaw('GET', '/ea/health', undefined, { host: 'evil.example.com' })
     expect(res.status).toBe(403)
     expect(seen).toEqual([])
   })

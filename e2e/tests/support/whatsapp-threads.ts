@@ -47,8 +47,12 @@ export async function expectWhatsappSwitches(page: Page, name: string, tap: bool
 
 /** An agent following one WhatsApp chat, last written in an hour ago. */
 export async function seedChatFollower(title: string, number: string): Promise<string> {
-  const id = await seedThreadAgent(title, `C0WA${number.slice(-7)}`)
-  const chat = `${number}@s.whatsapp.net`
+  return seedWhatsappFollower(title, `${number}@s.whatsapp.net`)
+}
+
+/** An agent following one WhatsApp chat or group by its own send an hour ago, for a day. */
+async function seedWhatsappFollower(title: string, chat: string): Promise<string> {
+  const id = await seedThreadAgent(title, `C0WA${chat.split('@')[0]?.slice(-7) ?? ''}`)
   const at = new Date(Date.now() - 3_600_000 + 60_000).toISOString()
   const db = openSeedDb()
   await db.run(
@@ -134,5 +138,29 @@ export async function expectChatsNeeded(
     await expect(await chatsLine(page, id, number)).toHaveCount(0)
   } finally {
     await request.delete(`/api/channels/${webhook}`)
+  }
+}
+
+/** A group the agent wrote in takes replies; kept from its menu, it takes all messages. */
+export async function keepFollowedGroup(page: Page, group: string, tap: boolean): Promise<void> {
+  const id = await seedWhatsappFollower(`Group keeper ${randomUUID().slice(0, 8)}`, group)
+  await page.goto(`/#agents/${id}`)
+  await openAgentSettings(page, 'Team')
+  const row = page.getByTestId('task-threads').getByRole('listitem').filter({ hasText: 'WhatsApp group' })
+  await expect(row).toContainText('replies: 0,')
+  if (!tap) {
+    await row.getByTestId('thread-replies').hover()
+    await expect(page.getByRole('tooltip')).toContainText('Set it to Kept to take every message')
+  }
+  await shot(page, 'whatsapp-group-replies')
+  const menu = page.getByRole('button', { name: 'How long WhatsApp group stays followed' })
+  await (tap ? menu.tap() : menu.click())
+  const kept = page.getByRole('menuitemradio', { name: /^Kept/ })
+  await (tap ? kept.tap() : kept.click())
+  await expect(row).toContainText('all messages: 0 (10 an hour at most)')
+  await expect(row).toContainText('kept')
+  await shot(page, 'whatsapp-group-all-messages')
+  if (tap) {
+    await expectFitsPhone(page, 'a kept WhatsApp group taking all messages')
   }
 }

@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorText } from '@/api'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useHostEdit } from '@/hooks/useHostEdit'
@@ -178,19 +179,20 @@ function KeyField({
             onChange(event.target.value)
           }}
         />
-        <Button
-          size="icon"
-          variant="outline"
-          aria-label={label}
-          title={label}
-          aria-pressed={shown}
+        <Hint text={label}>
+          <Button
+            size="icon"
+            variant="outline"
+            aria-label={label}
+            aria-pressed={shown}
 
-          onClick={() => {
-            setShown((prev) => !prev)
-          }}
-        >
-          {shown ? <EyeOff /> : <Eye />}
-        </Button>
+            onClick={() => {
+              setShown((prev) => !prev)
+            }}
+          >
+            {shown ? <EyeOff /> : <Eye />}
+          </Button>
+        </Hint>
       </div>
       <span className="text-2xs text-muted-foreground">{hint}</span>
     </div>
@@ -300,35 +302,37 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
               Deny
             </Button>
             {host && (
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-pressed={edit.text !== null}
-                title="Change the host or make it a pattern before Allow"
-                className={`${ACTION} ${PRESSED}`}
-                disabled={busy}
-                onClick={edit.toggle}
-              >
-                <PencilLine />
-                Edit host
-              </Button>
+              <Hint text="Change the host or make it a pattern before Allow">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-pressed={edit.text !== null}
+                  className={`${ACTION} ${PRESSED}`}
+                  disabled={busy}
+                  onClick={edit.toggle}
+                >
+                  <PencilLine />
+                  Edit host
+                </Button>
+              </Hint>
             )}
             {existing?.replaceable === true && (
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-pressed={replacing}
-                title="Paste a new value for this connection"
-                className={`${ACTION} ${PRESSED}`}
-                disabled={busy}
-                onClick={() => {
-                  setReplacing((prev) => !prev)
-                  setKey('')
-                }}
-              >
-                <PencilLine />
-                Replace value
-              </Button>
+              <Hint text="Paste a new value for this connection">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-pressed={replacing}
+                  className={`${ACTION} ${PRESSED}`}
+                  disabled={busy}
+                  onClick={() => {
+                    setReplacing((prev) => !prev)
+                    setKey('')
+                  }}
+                >
+                  <PencilLine />
+                  Replace value
+                </Button>
+              </Hint>
             )}
           </div>
         </div>

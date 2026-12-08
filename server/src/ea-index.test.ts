@@ -18,6 +18,7 @@ import { EMBEDDING_DIMENSIONS, type Embedder } from './embeddings.js'
 import type { OpenPr } from './github.js'
 import { eaIndex } from './store/ea-index.js'
 import { agentCall, assistant, completedResult } from './subtask-fixtures.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 
 /** Words that share one dimension, so the fake embedder finds texts with no word in common. */
@@ -45,6 +46,7 @@ const fakeEmbedder = (calls: string[][] = []): Embedder => ({
 
 const vectorAvailable = await eaIndex.enableVector()
 const app = createApp()
+const { sendRaw } = userApi(app)
 const LOCAL = { host: '127.0.0.1:3006', ...USER_AUTH }
 const PR = 'https://github.com/acme/web/pull/7'
 let count = 0
@@ -83,7 +85,7 @@ const DECISION =
   'keeping the domain of each email so support can still route tickets.'
 
 async function search(query: string) {
-  const res = await app.request(`/api/ea/search?${new URLSearchParams(query).toString()}`, { headers: LOCAL })
+  const res = await sendRaw('GET', `/ea/search?${new URLSearchParams(query).toString()}`, undefined, LOCAL)
   expect(res.status).toBe(200)
   return ((await res.json()) as { data: EaSearchResult }).data
 }
@@ -242,7 +244,7 @@ describe('search', () => {
   it('reports the index', async () => {
     configureIndex({ vector: false, embedder: fakeEmbedder() })
     await seed()
-    const res = await app.request('/api/ea/index', { headers: LOCAL })
+    const res = await sendRaw('GET', '/ea/index', undefined, LOCAL)
     const status = ((await res.json()) as { data: EaIndexStatus }).data
     expect(status).toEqual({ documents: 3, embedded: 0, vector: false, embeddings: true })
   })

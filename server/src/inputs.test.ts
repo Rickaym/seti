@@ -10,7 +10,7 @@ import { isRunning, stopTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { eaContextStore } from './store/ea-context.js'
 import { taskInputs } from './store/inputs.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -53,7 +53,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendRaw } = userApi(app, { prefix: '/api/tasks' })
 let taskNumber = 0
 
 const failing: PrInput = {
@@ -89,9 +89,6 @@ async function newTask(mode: 'wake' | 'queue' | 'off' = 'wake'): Promise<string>
   await tasks.setInputMode(id, mode)
   return id
 }
-
-const request = async (method: string, url: string, body?: unknown) =>
-  app.request(`/api/tasks${url}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 
 const inputRows = async (taskId: string): Promise<{ id: number; payload: TaskInput }[]> =>
   (await messages.page(taskId, 100)).messages.flatMap((row) => (row.kind === 'input' ? [row] : []))
@@ -160,13 +157,13 @@ describe('task inputs', () => {
     await deliverInputs(id, [failing, passed])
     expect(isRunning(id)).toBe(false)
     expect(sdk.state.prompts).toEqual([])
-    expect((await request('POST', `/${id}/messages`, { prompt: 'fix it' })).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/messages`, { prompt: 'fix it' })).status).toBe(200)
     await waitIdle(id)
     const sent = sdk.state.prompts[0] ?? ''
     expect(sent.match(/<update /g)).toHaveLength(2)
     expect(sent.endsWith('The message from the user follows.\n\nfix it')).toBe(true)
     expect(await prompts(id)).toEqual([{ text: 'fix it', inputs: 2 }])
-    expect((await request('POST', `/${id}/messages`, { prompt: 'again' })).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/messages`, { prompt: 'again' })).status).toBe(200)
     await waitIdle(id)
     expect(sdk.state.prompts[1]).toBe('again')
   })
@@ -197,10 +194,10 @@ describe('task inputs', () => {
   it('keeps updates for slash commands, which never reach the model', async () => {
     const id = await newTask('queue')
     await deliverInputs(id, [failing])
-    expect((await request('POST', `/${id}/messages`, { prompt: '/compact' })).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/messages`, { prompt: '/compact' })).status).toBe(200)
     await waitIdle(id)
     expect(sdk.state.prompts).toEqual(['/compact'])
-    expect((await request('POST', `/${id}/inputs/deliver`)).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/inputs/deliver`)).status).toBe(200)
     await waitIdle(id)
     expect(sdk.state.prompts[1]).toContain('<update ')
   })
@@ -209,7 +206,7 @@ describe('task inputs', () => {
     await fakeTimers(['Date', 'setTimeout', 'clearTimeout'])
     const id = await newTask()
     sdk.state.hang = true
-    expect((await request('POST', `/${id}/messages`, { prompt: 'work' })).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/messages`, { prompt: 'work' })).status).toBe(200)
     await turnStarted(1)
     await deliverInputs(id, [failing])
     await vi.advanceTimersByTimeAsync(WAKE_DEBOUNCE.quietMs)
@@ -224,14 +221,14 @@ describe('task inputs', () => {
 
     const other = await newTask()
     sdk.state.hang = true
-    expect((await request('POST', `/${other}/messages`, { prompt: 'work' })).status).toBe(200)
+    expect((await sendRaw('POST', `/${other}/messages`, { prompt: 'work' })).status).toBe(200)
     await turnStarted(2)
     await deliverInputs(other, [failing])
     expect(sdk.state.prompts).toHaveLength(2)
     sdk.state.hang = false
     await stopTurn(other)
     await waitIdle(other)
-    expect((await request('POST', `/${other}/messages`, { prompt: 'go on' })).status).toBe(200)
+    expect((await sendRaw('POST', `/${other}/messages`, { prompt: 'go on' })).status).toBe(200)
     await waitIdle(other)
     expect(sdk.state.prompts.at(-1)).toContain('<update ')
   })
@@ -240,7 +237,7 @@ describe('task inputs', () => {
     await fakeTimers(['Date', 'setTimeout', 'clearTimeout'])
     const id = await newTask()
     sdk.state.hang = true
-    expect((await request('POST', `/${id}/messages`, { prompt: 'work' })).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/messages`, { prompt: 'work' })).status).toBe(200)
     await turnStarted(1)
     await deliverInputs(id, [failing])
     await vi.advanceTimersByTimeAsync(WAKE_DEBOUNCE.quietMs)
@@ -297,14 +294,14 @@ describe('task inputs', () => {
     }
     expect(await prompts(id)).toHaveLength(AUTO_TURN_BURST.turns)
     const first = (await messages.page(id, 100)).messages.find((row) => row.kind === 'prompt')
-    const pause = (await (await request('GET', `/${id}/inputs`)).json()) as { data: { paused_until: string | null } }
+    const pause = (await (await sendRaw('GET', `/${id}/inputs`)).json()) as { data: { paused_until: string | null } }
     expect(pause.data.paused_until).toBe(at(Date.parse(first?.created_at ?? '') + AUTO_TURN_BURST.windowMs))
-    expect((await request('POST', `/${id}/messages`, { prompt: 'keep going' })).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/messages`, { prompt: 'keep going' })).status).toBe(200)
     await waitIdle(id)
     await deliverInputs(id, [failing])
     await quietSpell(id)
     expect((await prompts(id)).at(-1)).toEqual({ text: '', auto: true, inputs: 1 })
-    expect(await (await request('GET', `/${id}/inputs`)).json()).toMatchObject({ data: { paused_until: null } })
+    expect(await (await sendRaw('GET', `/${id}/inputs`)).json()).toMatchObject({ data: { paused_until: null } })
   })
 
   it('keeps waking for automatic turns spread wider than the window', async () => {
@@ -317,7 +314,7 @@ describe('task inputs', () => {
       await deliverInputs(id, [failing])
       await quietSpell(id)
     }
-    expect(await (await request('GET', `/${id}/inputs`)).json()).toMatchObject({ data: { paused_until: null } })
+    expect(await (await sendRaw('GET', `/${id}/inputs`)).json()).toMatchObject({ data: { paused_until: null } })
     expect(await prompts(id)).toHaveLength(AUTO_TURN_BURST.turns + 2)
   })
 
@@ -344,7 +341,7 @@ describe('task inputs', () => {
   it('switches mode through PATCH, audits it, and wakes for updates already waiting', async () => {
     const id = await newTask('queue')
     await deliverInputs(id, [failing])
-    const res = await request('PATCH', `/${id}`, { input_mode: 'wake' })
+    const res = await sendRaw('PATCH', `/${id}`, { input_mode: 'wake' })
     expect(res.status).toBe(200)
     expect(((await res.json()) as { data: { input_mode: string } }).data.input_mode).toBe('wake')
     await waitIdle(id)
@@ -354,7 +351,7 @@ describe('task inputs', () => {
       subject_id: id,
       detail: { from: 'queue', to: 'wake' },
     })
-    expect((await request('PATCH', `/${id}`, { input_mode: 'sometimes' })).status).toBe(400)
+    expect((await sendRaw('PATCH', `/${id}`, { input_mode: 'sometimes' })).status).toBe(400)
   })
 
   it('dismisses the waiting updates up to the one the user saw, and audits it without bodies', async () => {
@@ -362,7 +359,7 @@ describe('task inputs', () => {
     await deliverInputs(id, [failing, mention])
     const seen = (await inputRows(id)).at(-1)?.id ?? 0
     await deliverInputs(id, [passed])
-    const res = await request('POST', `/${id}/inputs/dismiss`, { up_to: seen })
+    const res = await sendRaw('POST', `/${id}/inputs/dismiss`, { up_to: seen })
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ data: { count: 2, sources: ['pr', 'team'] } })
 
@@ -380,7 +377,7 @@ describe('task inputs', () => {
     })
     expect(JSON.stringify(event)).not.toContain('flaky test')
 
-    expect((await request('POST', `/${id}/messages`, { prompt: 'go' })).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/messages`, { prompt: 'go' })).status).toBe(200)
     await waitIdle(id)
     const sent = sdk.state.prompts[0] ?? ''
     expect(sent).toContain('kind="ci_passed"')
@@ -393,12 +390,12 @@ describe('task inputs', () => {
     const id = await newTask('queue')
     await deliverInputs(id, [failing])
     const seen = (await inputRows(id)).at(-1)?.id ?? 0
-    expect((await request('POST', `/${id}/inputs/dismiss`, { up_to: seen })).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/inputs/dismiss`, { up_to: seen })).status).toBe(200)
     expect((await eaContextStore.waitingUpdates()).has(id)).toBe(false)
-    expect((await request('PATCH', `/${id}`, { input_mode: 'wake' })).status).toBe(200)
+    expect((await sendRaw('PATCH', `/${id}`, { input_mode: 'wake' })).status).toBe(200)
     await waitIdle(id)
     expect(await prompts(id)).toEqual([])
-    const again = await request('POST', `/${id}/inputs/deliver`)
+    const again = await sendRaw('POST', `/${id}/inputs/deliver`)
     expect(again.status).toBe(409)
   })
 
@@ -425,13 +422,13 @@ describe('task inputs', () => {
       ])
       expect(await taskInputs.waking(id, ['pr'])).toBeNull()
       expect((await eaContextStore.waitingUpdates()).get(id)).toBeUndefined()
-      expect((await request('POST', `/${id}/inputs/dismiss`, { up_to: 1_000_000 })).status).toBe(409)
+      expect((await sendRaw('POST', `/${id}/inputs/dismiss`, { up_to: 1_000_000 })).status).toBe(409)
     })
 
     it('hands a pass nobody waited for to the agent with its next turn, and never its own action or a repeat', async () => {
       const id = await newTask()
       await deliverInputs(id, [own, repeat, idle])
-      expect((await request('POST', `/${id}/messages`, { prompt: 'status?' })).status).toBe(200)
+      expect((await sendRaw('POST', `/${id}/messages`, { prompt: 'status?' })).status).toBe(200)
       await waitIdle(id)
       const sent = sdk.state.prompts[0] ?? ''
       expect(sent.match(/<update /g)).toHaveLength(1)
@@ -456,11 +453,11 @@ describe('task inputs', () => {
 
   it('refuses to dismiss when nothing is waiting, and a bad up_to', async () => {
     const id = await newTask('queue')
-    const res = await request('POST', `/${id}/inputs/dismiss`, { up_to: 1 })
+    const res = await sendRaw('POST', `/${id}/inputs/dismiss`, { up_to: 1 })
     expect(res.status).toBe(409)
     expect(await res.json()).toMatchObject({ error: { title: 'No update is waiting for the agent' } })
-    expect((await request('POST', `/${id}/inputs/dismiss`, { up_to: 0 })).status).toBe(400)
-    expect((await request('POST', `/${id}/inputs/dismiss`, {})).status).toBe(400)
+    expect((await sendRaw('POST', `/${id}/inputs/dismiss`, { up_to: 0 })).status).toBe(400)
+    expect((await sendRaw('POST', `/${id}/inputs/dismiss`, {})).status).toBe(400)
   })
 
   describe('debounced wakes', () => {
@@ -522,12 +519,12 @@ describe('task inputs', () => {
     it('does nothing when the wake fires after a message or Hand over took the updates', async () => {
       const id = await newTask()
       await deliverInputs(id, [failing])
-      expect((await request('POST', `/${id}/messages`, { prompt: 'look' })).status).toBe(200)
+      expect((await sendRaw('POST', `/${id}/messages`, { prompt: 'look' })).status).toBe(200)
       await quietSpell(id)
       expect(await prompts(id)).toEqual([{ text: 'look', inputs: 1 }])
 
       await deliverInputs(id, [passed])
-      expect((await request('POST', `/${id}/inputs/deliver`)).status).toBe(200)
+      expect((await sendRaw('POST', `/${id}/inputs/deliver`)).status).toBe(200)
       await quietSpell(id)
       expect(await prompts(id)).toEqual([
         { text: 'look', inputs: 1 },
@@ -538,7 +535,7 @@ describe('task inputs', () => {
 
   it('refuses to hand over when nothing is waiting', async () => {
     const id = await newTask('queue')
-    const res = await request('POST', `/${id}/inputs/deliver`)
+    const res = await sendRaw('POST', `/${id}/inputs/deliver`)
     expect(res.status).toBe(409)
     expect(await res.json()).toMatchObject({ error: { title: 'Nothing is waiting for the agent' } })
   })

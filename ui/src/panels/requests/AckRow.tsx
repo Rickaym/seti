@@ -110,22 +110,23 @@ export function AckRow({ ack }: { ack: RequestAck }) {
   return (
     <li data-ack-id={ack.id}>
       <div className="flex min-w-0 items-center">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label={`${ackSentence(ack)}: ${ack.what}, ${ack.task_title}`}
-          title={ack.what}
-          className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
-          onClick={() => {
-            setOpen((was) => !was)
-          }}
-        >
-          <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="max-w-[30%] shrink-0 truncate text-muted-foreground">{ack.task_title}</span>
-          <span className="min-w-0 flex-1 truncate">{ack.what}</span>
-          {ack.count > 1 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">x{ack.count}</span>}
-          <RelativeTime iso={ack.last_at} className="shrink-0 text-xs text-muted-foreground" />
-        </button>
+        <Hint slow text={ack.what}>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={`${ackSentence(ack)}: ${ack.what}, ${ack.task_title}`}
+            className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+            onClick={() => {
+              setOpen((was) => !was)
+            }}
+          >
+            <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="max-w-[30%] shrink-0 truncate text-muted-foreground">{ack.task_title}</span>
+            <span className="min-w-0 flex-1 truncate">{ack.what}</span>
+            {ack.count > 1 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">x{ack.count}</span>}
+            <RelativeTime iso={ack.last_at} className="shrink-0 text-xs text-muted-foreground" />
+          </button>
+        </Hint>
         <Hint text="Acknowledge: clear this row; it allows nothing">
           <Button
             variant="ghost"

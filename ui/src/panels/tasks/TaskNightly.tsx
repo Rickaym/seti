@@ -11,20 +11,17 @@ function nightlyHint(nightly: { enabled: boolean; on: boolean } | null): string 
 }
 
 /** The agent's nightly Dreaming switch; what dreams did is in the Dreams log, for every agent. */
-export function DreamActions({ taskId, open }: { taskId: string; open: boolean }) {
-  const { nightly, switchTo } = useNightly(taskId, open)
+export function TaskNightly({ taskId }: { taskId: string }) {
+  const { nightly, switchTo } = useNightly(taskId)
   return (
-    <div role="group" aria-label="Dreams" className="grid gap-1 border-b border-border pb-2">
-      <div className="flex gap-2">
-        <SettingSwitch
-          showLabel
-          checked={nightly?.on === true}
-          disabled={nightly === null}
-          onCheckedChange={switchTo}
-          label="Nightly"
-          hint={nightlyHint(nightly)}
-        />
-      </div>
+    <div role="group" aria-label="Dreams" className="grid justify-items-start gap-1">
+      <SettingSwitch
+        checked={nightly?.on === true}
+        disabled={nightly === null}
+        onCheckedChange={switchTo}
+        label="Nightly"
+        hint={nightlyHint(nightly)}
+      />
       <p className="text-2xs text-muted-foreground">
         Tidies its memory, unused subscriptions and workspace each night; each change can be undone in Dreams
       </p>
