@@ -3,7 +3,7 @@ import type { AccessItem, McpSessionState, TaskAccessInput, TaskAccessView } fro
 import { openAgentSettings } from './agent-settings.js'
 
 export const PLUGIN = { id: 'acme-plugin', name: 'acme' }
-export const PLUGIN_SERVER = 'plugin:acme:hub'
+const PLUGIN_SERVER = 'plugin:acme:hub'
 export const PLUGIN_OFF_REASON = 'The acme plugin is off for this agent.'
 
 function pluginServer(session: McpSessionState): AccessItem {
