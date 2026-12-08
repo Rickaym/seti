@@ -962,8 +962,10 @@ interrupted only for that.
   the CA's public files, its connections' placeholders and, with a code-host token in its
   credential, `GH_TOKEN` as a placeholder and the git settings a sandbox has. The proxy applies to
   that traffic what it applies to a sandbox's (EGR-1 to EGR-21), without ssh or AWS. Nothing holds
-  the agent to it, so the control MUST say it is not enforced. With it off, nothing of the proxy
-  reaches the agent and its process and terminals keep the keys they had.
+  the agent to it, so the control MUST say it is not enforced. The control sits beside Docker's
+  (SBX-18) in the agent's access; for a sandboxed agent it MUST say the proxy always applies there
+  instead of offering a switch. With it off, nothing of the proxy reaches the agent and its process
+  and terminals keep the keys they had.
   Why: the owner turned the sandbox off for an agent that needed Docker and wanted its traffic to
   keep his credentials, rules and audit.
 

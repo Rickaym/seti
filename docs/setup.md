@@ -636,11 +636,12 @@ next turn. Credentials apply to sandboxed agents (SEC-1 in
 access, unless you turn on Proxy in its access.
 
 Proxy sits beside Docker in an agent's access (Settings, Access, Services, Edit). It is a switch
-only while the agent runs outside the sandbox, and off until you turn it on; in the sandbox it reads
-"In the sandbox: always on", as Docker reads "Outside the sandbox: as you" for an unsandboxed agent. On, from the next turn its processes, terminals and `!` commands send their HTTP through the
-agent's egress proxy, so its credential's connections and GitHub token, your GitHub rules and asks,
-the allowlist and the audit apply as in the sandbox (SBX-21). Nothing holds the agent to it: it can
-unset the variables or use your own logins, ssh and Docker. Use it for an agent that must stay
+only while the agent runs outside the sandbox, and off until you turn it on; in the sandbox it
+reads "In the sandbox: always on", as Docker reads "Outside the sandbox: as you" for an
+unsandboxed agent. On, from the next turn its processes, terminals and `!` commands send their HTTP
+through the agent's egress proxy, so its credential's connections and GitHub token, your GitHub
+rules and asks, the allowlist and the audit apply as in the sandbox (SBX-21). Nothing holds the
+agent to it: it can unset the variables or use your own logins, ssh and Docker. Use it for an agent that must stay
 outside the sandbox; for Docker, prefer the sandbox with Docker on, which the proxy then enforces.
 
 An agent follows its credential's set from its next turn, except where it has its own choice. Each
