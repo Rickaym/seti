@@ -38,6 +38,14 @@ test('on a phone pads are tabs: add, type, switch, and a reload keeps both', asy
     expect(await heightOf(target), 'tabs and buttons are touch-sized').toBeGreaterThanOrEqual(44)
   }
   expect(await heightOf(pad(drawer)), 'a second tab takes no height from the text').toBe(fieldBefore)
+  const row = await drawer.getByRole('tablist', { name: 'Pads' }).boundingBox()
+  const actions = await drawer.getByRole('button', { name: 'Pad actions' }).boundingBox()
+  const field = await pad(drawer).boundingBox()
+  expect(actions?.y, 'the actions stay in the tabs row').toBe(row?.y)
+  expect(
+    (field?.y ?? 0) - (row?.y ?? 0) - (row?.height ?? 0),
+    'the text sits right under the one row',
+  ).toBeLessThanOrEqual(1)
   await expectFitsPhone(page, 'pad with two tabs')
   await page.screenshot({ path: test.info().outputPath('pad-tabs-phone.png') })
   await tab(drawer, 'Pad').tap()

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { armed, expect, test, toasts } from './support/fixtures.js'
 import { clearPad, expectSaved, pad, padTabs } from './support/text-pad.js'
 
@@ -26,6 +26,28 @@ const shot = async (page: Page, name: string) => {
   await page.waitForFunction(() => document.getAnimations().every((one) => one.playState !== 'running'))
   await page.screenshot({ path: test.info().outputPath(name) })
 }
+
+const boxOf = async (locator: Locator) => (await locator.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 }
+
+test('the tabs, New pad and the tab menu sit in the window header, one row high', async ({ page }) => {
+  await page.goto('/')
+  const open = await openPad(page)
+  const handle = await boxOf(open.getByRole('button', { name: 'Move pad' }))
+  const close = await boxOf(open.getByRole('button', { name: 'Close pad' }))
+  expect(close.height, 'the header keeps the 32 px it had before tabs').toBe(32)
+  for (const part of [
+    open.getByRole('tablist', { name: 'Pads' }),
+    open.getByRole('button', { name: 'New pad' }),
+    open.getByRole('button', { name: 'Pad actions' }),
+  ]) {
+    const box = await boxOf(part)
+    expect(box.y, 'in the header row').toBeGreaterThanOrEqual(handle.y)
+    expect(box.y + box.height, 'in the header row').toBeLessThanOrEqual(close.y + close.height + 1)
+  }
+  const field = await boxOf(pad(open))
+  expect(field.y - (close.y + close.height), 'the text starts right under the header').toBeLessThanOrEqual(1)
+  await expect(open.getByText('Pad', { exact: true }), 'the tab is the title').toHaveCount(1)
+})
 
 test('pads are tabs: add one, switch, and a reload keeps both and the open tab', async ({ page, request }) => {
   await page.goto('/')

@@ -36,7 +36,7 @@ describe('the pads as tabs on a device', () => {
   it('opens the single pad of before as its first tab, text untouched', async () => {
     const tabs = device(startPad('milk'))
     await tabs.refresh()
-    expect(tabs.get()).toEqual({ pads: [{ id: 'pad', name: 'Pad' }], active: 'pad', failure: null })
+    expect(tabs.get()).toEqual({ pads: [{ id: 'pad', name: 'Pad' }], active: 'pad', failure: null, notice: null })
     expect(tabs.store('pad').get().text).toBe('milk')
   })
 

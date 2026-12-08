@@ -10,6 +10,8 @@ interface BarProps {
   kit: ModKit
   tabs: PadTabs
   touch: boolean
+  /** Drawn in the floating window's header, which has its own border, in place of its title. */
+  inHeader: boolean
 }
 
 const AT_LIMIT = `${String(PADS_MAX)} pads is the most there can be. Close one to add another.`
@@ -145,11 +147,10 @@ function PadMenu({ kit, pads, at, touch, onRename, onMove, onClose }: MenuProps)
 }
 
 /** The tabs across the top of the pad, with New pad and the open tab's menu at the end. */
-export function PadTabsBar({ kit, tabs, touch }: BarProps) {
+export function PadTabsBar({ kit, tabs, touch, inHeader }: BarProps) {
   const { pads, active } = useSyncExternalStore(tabs.subscribe, tabs.get)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [asking, setAsking] = useState<PadTab | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   const at = pads.findIndex((pad) => pad.id === active)
   const current = pads[at]
   const move = (id: string, place: number) => {
@@ -164,7 +165,9 @@ export function PadTabsBar({ kit, tabs, touch }: BarProps) {
   }
   return (
     <>
-      <div className="flex shrink-0 items-stretch border-b border-border">
+      <div
+        className={kit.cn('flex min-w-0 items-stretch', inHeader ? 'h-full flex-1' : 'shrink-0 border-b border-border')}
+      >
         <PadTabStrip
           kit={kit}
           pads={pads}
@@ -172,7 +175,6 @@ export function PadTabsBar({ kit, tabs, touch }: BarProps) {
           renaming={renaming}
           touch={touch}
           onSelect={(id) => {
-            setNotice(null)
             tabs.select(id)
           }}
           onRename={setRenaming}
@@ -188,10 +190,10 @@ export function PadTabsBar({ kit, tabs, touch }: BarProps) {
             className={kit.cn('shrink-0 p-0', touch ? 'size-11' : 'size-8')}
             onClick={() => {
               if (pads.length >= PADS_MAX) {
-                setNotice(AT_LIMIT)
+                tabs.say(AT_LIMIT)
                 return
               }
-              setNotice(null)
+              tabs.say(null)
               attempt(kit, 'Could not add a pad', async () => tabs.add())
             }}
           >
@@ -216,7 +218,6 @@ export function PadTabsBar({ kit, tabs, touch }: BarProps) {
           />
         )}
       </div>
-      {notice !== null && <p className="shrink-0 px-4 py-1 text-xs text-muted-foreground">{notice}</p>}
       <CloseDialog
         kit={kit}
         pad={asking}
