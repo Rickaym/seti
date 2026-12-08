@@ -15,6 +15,7 @@ import { auditEvents } from '../store/audit.js'
 import { channelStore } from '../store/channels.js'
 import { eaInbox } from '../store/inbox.js'
 import { pollerStore } from '../store/pollers.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { keyConnection } from '../test-connections.js'
 import { withBundledMods } from '../test-mods.js'
@@ -61,21 +62,9 @@ afterAll(async () => {
 
 const app = createApp()
 const BASE = { host: '127.0.0.1:3006', 'content-type': 'application/json' }
-
-async function send(auth: Record<string, string>, method: string, path: string, body?: unknown) {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers: { ...BASE, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  return { status: res.status, json: (await res.json()) as { data: unknown; error?: { detail: string } } }
-}
-
-async function data<T>(auth: Record<string, string>, method: string, path: string, body?: unknown): Promise<T> {
-  const res = await send(auth, method, path, body)
-  expect(res.status, JSON.stringify(res.json)).toBe(200)
-  return res.json.data as T
-}
+const { send, sendOk } = userApi(app, { headers: BASE })
+const api = userApi(app)
+const hooks = userApi(app, { prefix: '', headers: {} })
 
 const script = (headers = '{}') => `export default async function poll({ fetch }) {
   const res = await fetch('http://${host}/items', { secretHeaders: ${headers} })
@@ -85,14 +74,19 @@ const script = (headers = '{}') => `export default async function poll({ fetch }
 }`
 
 async function newPoller(name: string, extra: Record<string, unknown> = {}): Promise<PollerChannelInfo> {
-  return data<PollerChannelInfo>(USER_AUTH, 'POST', '/channels/pollers', {
-    name,
-    preset: 'http_json',
-    script: script(),
-    extra_hosts: [host],
-    subscribe_ea: false,
-    ...extra,
-  })
+  return sendOk<PollerChannelInfo>(
+    'POST',
+    '/channels/pollers',
+    {
+      name,
+      preset: 'http_json',
+      script: script(),
+      extra_hosts: [host],
+      subscribe_ea: false,
+      ...extra,
+    },
+    USER_AUTH,
+  )
 }
 
 async function queueTask(id: string): Promise<void> {
@@ -105,13 +99,18 @@ const inputsOf = async (taskId: string): Promise<TaskInput[]> =>
 
 describe('poller runs', () => {
   it('leaves a new poller out of the EA inbox unless asked', async () => {
-    const plain = await data<PollerChannelInfo>(USER_AUTH, 'POST', '/channels/pollers', {
-      name: 'Unasked',
-      preset: 'http_json',
-      script: script(),
-      extra_hosts: [host],
-      enabled: false,
-    })
+    const plain = await sendOk<PollerChannelInfo>(
+      'POST',
+      '/channels/pollers',
+      {
+        name: 'Unasked',
+        preset: 'http_json',
+        script: script(),
+        extra_hosts: [host],
+        enabled: false,
+      },
+      USER_AUTH,
+    )
     expect(plain.subscriptions).toEqual([])
     const asked = await newPoller('Asked', { subscribe_ea: true, enabled: false })
     expect(asked.subscriptions).toMatchObject([{ target: 'ea', task_id: null }])
@@ -121,11 +120,16 @@ describe('poller runs', () => {
     feed.items = [{ id: 1, name: 'First', state: 'open' }]
     const poller = await newPoller('Issues', { detect_gone: true, subscribe_ea: true })
     await queueTask('poll-watcher')
-    await data(USER_AUTH, 'POST', `/channels/${poller.id}/subscriptions`, {
-      target: 'task',
-      task_id: 'poll-watcher',
-      events: ['issue'],
-    })
+    await sendOk(
+      'POST',
+      `/channels/${poller.id}/subscriptions`,
+      {
+        target: 'task',
+        task_id: 'poll-watcher',
+        events: ['issue'],
+      },
+      USER_AUTH,
+    )
 
     expect(await runPoller(poller.id, 'schedule')).toBe(0)
     expect(await channelStore.recent(poller.id, 10)).toEqual([])
@@ -180,9 +184,9 @@ describe('poller runs', () => {
     const failed = await channelStore.recent(poller.id, 10)
     expect(failed.map((event) => event.kind)).toEqual(['poller_failed'])
     expect(failed[0]).toMatchObject({ severity: 'warning', title: 'Flaky is failing' })
-    expect((await data<PollerChannelInfo>(USER_AUTH, 'GET', `/channels/pollers/${poller.id}`)).poller.status).toBe(
-      'failing',
-    )
+    expect(
+      (await sendOk<PollerChannelInfo>('GET', `/channels/pollers/${poller.id}`, undefined, USER_AUTH)).poller.status,
+    ).toBe('failing')
 
     feed.fail = false
     expect(await runPoller(poller.id, 'schedule')).toBe(0)
@@ -237,15 +241,20 @@ describe('poller secrets', () => {
     await runPoller(poller.id, 'schedule')
     expect(feed.auth).toBe(`Bearer ${SECRET}`)
 
-    const listed = await send(USER_AUTH, 'GET', '/channels')
-    const test = await data<PollerTestResult>(USER_AUTH, 'POST', '/channels/pollers/test', {
-      ...(await pollerStore.get(poller.id)),
-      channel_id: poller.id,
-    })
+    const listed = await send('GET', '/channels', undefined, USER_AUTH)
+    const test = await sendOk<PollerTestResult>(
+      'POST',
+      '/channels/pollers/test',
+      {
+        ...(await pollerStore.get(poller.id)),
+        channel_id: poller.id,
+      },
+      USER_AUTH,
+    )
     expect(test.items[0]?.title).toBe('Bearer [secret]')
     const audit = await auditEvents.latest('system.channel_created')
     const everything = JSON.stringify([
-      listed.json,
+      listed.data,
       test,
       await channelStore.recent(poller.id, 10),
       await channelStore.deliveries(poller.id, 10),
@@ -255,7 +264,7 @@ describe('poller secrets', () => {
     ])
     expect(everything).toContain('[secret]')
     expect(everything).not.toContain(SECRET)
-    expect(await data<string[]>(USER_AUTH, 'GET', '/channels/pollers/secrets')).toContain('issue_token')
+    expect(await sendOk<string[]>('GET', '/channels/pollers/secrets', undefined, USER_AUTH)).toContain('issue_token')
   })
 })
 
@@ -263,94 +272,124 @@ describe('poller routes', () => {
   it('lists pollers with webhooks, polls now, audits and deletes', async () => {
     feed.items = []
     const poller = await newPoller('Routes')
-    const listed = await data<ChannelInfo[]>(USER_AUTH, 'GET', '/channels')
+    const listed = await sendOk<ChannelInfo[]>('GET', '/channels', undefined, USER_AUTH)
     expect(listed.find((info) => info.id === poller.id)).toMatchObject({ source: 'poller', name: 'Routes' })
     expect(await auditEvents.latest('system.channel_created')).toMatchObject({
       subject_id: poller.id,
       summary: 'Created the poller Routes',
     })
 
-    const polled = await data<PollerChannelInfo>(USER_AUTH, 'POST', `/channels/pollers/${poller.id}/poll`)
+    const polled = await sendOk<PollerChannelInfo>('POST', `/channels/pollers/${poller.id}/poll`, undefined, USER_AUTH)
     expect(polled.poller).toMatchObject({ status: 'ok', runs: [{ trigger: 'manual', ok: true }] })
     expect(await auditEvents.latest('system.channel_polled')).toMatchObject({ subject_id: poller.id })
 
-    const paused = await data<PollerChannelInfo>(USER_AUTH, 'PUT', `/channels/pollers/${poller.id}`, {
-      enabled: false,
-      interval_s: 600,
-    })
+    const paused = await sendOk<PollerChannelInfo>(
+      'PUT',
+      `/channels/pollers/${poller.id}`,
+      {
+        enabled: false,
+        interval_s: 600,
+      },
+      USER_AUTH,
+    )
     expect(paused.poller).toMatchObject({ status: 'paused', interval_s: 600, next_run_at: null })
     expect(await auditEvents.latest('system.channel_changed')).toMatchObject({
       summary: 'Changed the poller Routes: interval_s, enabled',
     })
-    expect((await app.request(`/hooks/${poller.id}`, { method: 'POST', headers: BASE, body: '{}' })).status).toBe(404)
+    expect((await hooks.sendText('POST', `/hooks/${poller.id}`, '{}', BASE)).status).toBe(404)
 
-    expect((await send(USER_AUTH, 'DELETE', `/channels/${poller.id}`)).status).toBe(200)
+    expect((await send('DELETE', `/channels/${poller.id}`, undefined, USER_AUTH)).status).toBe(200)
     expect(await pollerStore.get(poller.id)).toBeUndefined()
     expect(await auditEvents.latest('system.channel_deleted')).toMatchObject({ summary: 'Deleted the poller Routes' })
   })
 
   it('test runs a draft without storing or sending anything', async () => {
     feed.items = [{ id: 5, name: 'Five', state: 'open' }]
-    const result = await data<PollerTestResult>(USER_AUTH, 'POST', '/channels/pollers/test', {
-      script: script(),
-      extra_hosts: [host],
-    })
+    const result = await sendOk<PollerTestResult>(
+      'POST',
+      '/channels/pollers/test',
+      {
+        script: script(),
+        extra_hosts: [host],
+      },
+      USER_AUTH,
+    )
     expect(result).toMatchObject({ ok: true, items: [{ key: '5', title: 'Five', kind: 'issue' }], invalid: [] })
-    const refused = await data<PollerTestResult>(USER_AUTH, 'POST', '/channels/pollers/test', { script: script() })
+    const refused = await sendOk<PollerTestResult>('POST', '/channels/pollers/test', { script: script() }, USER_AUTH)
     expect(refused.ok).toBe(false)
     expect(refused.error).toContain('is not on the allowed hosts')
   })
 
   it('lets the EA author pollers but not widen their reach or rewrite a script that sends secrets', async () => {
     const reach = { name: 'EA poller', script: script(), extra_hosts: [host] }
-    expect((await send(EA_AUTH, 'POST', '/channels/pollers', reach)).json.error?.detail).toBe(
+    expect((await send('POST', '/channels/pollers', reach, EA_AUTH)).error).toBe(
       "The EA cannot change a poller's extra hosts or secrets; the user does that in Seti",
     )
-    const mine = await data<PollerChannelInfo>(EA_AUTH, 'POST', '/channels/pollers', {
-      name: 'EA poller',
-      script: script(),
-    })
-    expect((await send(EA_AUTH, 'PUT', `/channels/pollers/${mine.id}`, { secrets: ['issue_token'] })).status).toBe(403)
-    await data(EA_AUTH, 'PUT', `/channels/pollers/${mine.id}`, { script: script('{ }'), interval_s: 120 })
+    const mine = await sendOk<PollerChannelInfo>(
+      'POST',
+      '/channels/pollers',
+      {
+        name: 'EA poller',
+        script: script(),
+      },
+      EA_AUTH,
+    )
+    expect((await send('PUT', `/channels/pollers/${mine.id}`, { secrets: ['issue_token'] }, EA_AUTH)).status).toBe(403)
+    await sendOk('PUT', `/channels/pollers/${mine.id}`, { script: script('{ }'), interval_s: 120 }, EA_AUTH)
 
     await keyConnection('issue_token', SECRET)
     const secretive = await newPoller('Secretive', { secrets: ['issue_token'] })
-    const rewrite = await send(EA_AUTH, 'PUT', `/channels/pollers/${secretive.id}`, {
-      script: 'export default () => []',
-    })
-    expect(rewrite.json.error?.detail).toBe(
+    const rewrite = await send(
+      'PUT',
+      `/channels/pollers/${secretive.id}`,
+      {
+        script: 'export default () => []',
+      },
+      EA_AUTH,
+    )
+    expect(rewrite.error).toBe(
       'The EA cannot change the script of a poller that uses secrets; the user does that in Seti',
     )
-    await data(EA_AUTH, 'PUT', `/channels/pollers/${secretive.id}`, { interval_s: 900 })
-    const stealTest = await send(EA_AUTH, 'POST', '/channels/pollers/test', {
-      script: 'export default () => []',
-      secrets: ['issue_token'],
-      extra_hosts: [host],
-      channel_id: secretive.id,
-    })
+    await sendOk('PUT', `/channels/pollers/${secretive.id}`, { interval_s: 900 }, EA_AUTH)
+    const stealTest = await send(
+      'POST',
+      '/channels/pollers/test',
+      {
+        script: 'export default () => []',
+        secrets: ['issue_token'],
+        extra_hosts: [host],
+        channel_id: secretive.id,
+      },
+      EA_AUTH,
+    )
     expect(stealTest.status).toBe(403)
-    const savedTest = await send(EA_AUTH, 'POST', '/channels/pollers/test', {
-      script: script(),
-      secrets: ['issue_token'],
-      extra_hosts: [host],
-      channel_id: secretive.id,
-    })
+    const savedTest = await send(
+      'POST',
+      '/channels/pollers/test',
+      {
+        script: script(),
+        secrets: ['issue_token'],
+        extra_hosts: [host],
+        channel_id: secretive.id,
+      },
+      EA_AUTH,
+    )
     expect(savedTest.status).toBe(200)
-    expect((await send(EA_AUTH, 'DELETE', `/channels/${mine.id}`)).status).toBe(200)
+    expect((await send('DELETE', `/channels/${mine.id}`, undefined, EA_AUTH)).status).toBe(200)
   })
 })
 
 describe('poller workers', () => {
   it('keep a script that computes without awaiting off the event loop the API answers on', async () => {
     const test = async (body: string) =>
-      data<PollerTestResult>(USER_AUTH, 'POST', '/channels/pollers/test', { script: body })
+      sendOk<PollerTestResult>('POST', '/channels/pollers/test', { script: body }, USER_AUTH)
     expect(await test('export default () => []')).toMatchObject({ ok: true })
     const delay = monitorEventLoopDelay({ resolution: 10 })
     delay.enable()
     const busy = test('export default () => { for (;;) {} }')
     await new Promise((resolve) => setTimeout(resolve, 300))
     const started = performance.now()
-    const ping = await app.request('/api/ping', { headers: BASE })
+    const ping = await api.sendRaw('GET', '/ping', undefined, BASE)
     const pingMs = performance.now() - started
     const result = await busy
     delay.disable()

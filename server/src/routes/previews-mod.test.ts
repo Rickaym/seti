@@ -2,30 +2,22 @@ import type { ModDetail, ModList } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
 import { auditEvents } from '../store/audit.js'
-import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
+import { EA_AUTH } from '../test-auth.js'
 import { migrateWith } from '../test-migration.js'
 import { withBundledMods } from '../test-mods.js'
 
 withBundledMods()
 
 const app = createApp()
+const { sendOk } = userApi(app)
 
-async function data<T>(route: string, method = 'GET', body?: unknown, auth = USER_AUTH): Promise<T> {
-  const res = await app.request(`/api${route}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  expect(res.status, await res.clone().text()).toBe(200)
-  return ((await res.json()) as { data: T }).data
-}
-
-const previews = async () => (await data<ModList>('/mods')).mods.find((mod) => mod.id === 'previews')
+const previews = async () => (await sendOk<ModList>('GET', '/mods')).mods.find((mod) => mod.id === 'previews')
 
 describe('the Previews mod', () => {
   it('runs by default with every format switch on, and lists the switches that are off', async () => {
     expect(await previews()).toMatchObject({ enabled: true, running: true, off_switches: [] })
-    const detail = await data<ModDetail>('/mods/previews', 'PATCH', { settings: { pdf: false } }, EA_AUTH)
+    const detail = await sendOk<ModDetail>('PATCH', '/mods/previews', { settings: { pdf: false } }, EA_AUTH)
     expect(detail.off_switches).toEqual(['pdf'])
     expect(detail.settings.map(({ key, value }) => [key, value])).toEqual([
       ['pdf', false],
@@ -34,7 +26,7 @@ describe('the Previews mod', () => {
     ])
     await auditEvents.settled()
     expect((await auditEvents.latest('mod.settings_changed'))?.detail).toMatchObject({ mod: 'previews', keys: ['pdf'] })
-    await data('/mods/previews', 'PATCH', { settings: { pdf: true } })
+    await sendOk('PATCH', '/mods/previews', { settings: { pdf: true } })
     expect((await previews())?.off_switches).toEqual([])
   })
 

@@ -17,6 +17,7 @@ import { allowedFor } from './store/change-requests.js'
 import { connectionRows } from './store/connections.js'
 import { profiles } from './store/credentials.js'
 import { sandboxPolicy } from './store/sandbox.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 /** Allow and Deny hand the agent its update at once, which starts a turn of this fake session. */
@@ -33,6 +34,7 @@ const live = vi.hoisted(() => ({ now: vi.fn(async (_task: Task) => Promise.resol
 vi.mock('./live-connections.js', () => ({ connectionsNow: live.now }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const [requestChange] = REQUEST_TOOLS
 
 async function newTask(level: SetiControlLevel = 'self', sandbox = true): Promise<Task> {
@@ -56,11 +58,7 @@ async function ask(caller: Task, change: object, reason = 'The build fetches its
 }
 
 const answer = async (task: Task, id: string, body: object, auth: Record<string, string> = USER_AUTH) =>
-  app.request(`/api/tasks/${task.id}/change-requests/${id}`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  sendRaw('POST', `/tasks/${task.id}/change-requests/${id}`, body, auth)
 
 const updates = async (taskId: string) =>
   (await messages.page(taskId, 20)).messages.flatMap((row) =>
@@ -261,9 +259,7 @@ describe('answering a request', () => {
     expect(`${update?.title ?? ''} ${update?.body ?? ''}`).not.toMatch(/\d/)
     expect(await lastAudit('system.secret_set')).toMatchObject({ subject_id: made.id, detail: { slot: 'value' } })
     const rows = await sql`SELECT * FROM change_request WHERE id = ${request.id}`
-    const listed = await app.request(`/api/tasks/${caller.id}/change-requests`, {
-      headers: { host: 'localhost', ...USER_AUTH },
-    })
+    const listed = await sendRaw('GET', `/tasks/${caller.id}/change-requests`)
     for (const seen of [
       await res.text(),
       await listed.text(),

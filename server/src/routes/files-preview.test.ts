@@ -8,6 +8,7 @@ import { createApp } from '../app.js'
 import { SETI_HOME } from '../config.js'
 import { tasks } from '../db.js'
 import { modHost } from '../mods/bundled.js'
+import { userApi } from '../test-api.js'
 import { USER_AUTH } from '../test-auth.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
@@ -24,6 +25,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 const TASK = 'files-preview-task'
 const scratch = fs.mkdtempSync(path.join(path.dirname(SETI_HOME), 'files-preview-'))
 const app = createApp()
+const { sendRaw } = userApi(app)
 const HEADERS = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', ...USER_AUTH }
 const FRAME = { ...HEADERS, 'sec-fetch-dest': 'iframe' }
 const PAGE = '<!doctype html><p id="out"></p><script>out.textContent = "ran"</script>\n'
@@ -53,9 +55,12 @@ beforeAll(async () => {
 })
 
 const raw = async (file: string, extra: Record<string, string>, headers: Record<string, string> = FRAME) =>
-  app.request(`/api/tasks/${TASK}/files/raw?${new URLSearchParams({ root: 'cwd', path: file, ...extra }).toString()}`, {
+  sendRaw(
+    'GET',
+    `/tasks/${TASK}/files/raw?${new URLSearchParams({ root: 'cwd', path: file, ...extra }).toString()}`,
+    undefined,
     headers,
-  })
+  )
 
 const detail = async (res: Response) => ((await res.json()) as { error: { detail: string } }).error.detail
 

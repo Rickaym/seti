@@ -1,14 +1,32 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-/** One labelled row of an agent settings tab. */
-export function Row({ label, warn = false, children }: { label: string; warn?: boolean; children: ReactNode }) {
+/** One labelled row of an agent settings tab; `stack` puts a list or long value under its label. */
+export function Row({
+  label,
+  warn = false,
+  stack = false,
+  children,
+}: {
+  label: string
+  warn?: boolean
+  stack?: boolean
+  children: ReactNode
+}) {
   return (
     <>
-      <dt className="flex min-h-7 items-center self-start text-muted-foreground pointer-coarse:min-h-11">{label}</dt>
+      <dt
+        className={cn(
+          'flex items-center self-start text-muted-foreground',
+          stack ? 'col-span-2 -mb-1' : 'min-h-7 pointer-coarse:min-h-11',
+        )}
+      >
+        {label}
+      </dt>
       <dd
         className={cn(
-          'grid min-h-7 min-w-0 grid-cols-[minmax(0,1fr)] content-center break-all pointer-coarse:min-h-11 [&>button]:justify-self-start',
+          'grid min-w-0 grid-cols-[minmax(0,1fr)] content-center wrap-anywhere [&>button]:justify-self-start',
+          stack ? 'col-span-2' : 'min-h-7 pointer-coarse:min-h-11',
           warn && 'text-warning-text',
         )}
       >

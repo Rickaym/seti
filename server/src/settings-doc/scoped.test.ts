@@ -5,6 +5,7 @@ import { createApp } from '../app.js'
 import { tasks } from '../db.js'
 import { permissionRules } from '../store/permissions.js'
 import { workspaceRows } from '../store/workspaces.js'
+import { userApi } from '../test-api.js'
 import { USER_AUTH } from '../test-auth.js'
 import { undocumented, type JsonSchema } from './test-schema.js'
 
@@ -20,6 +21,7 @@ afterEach(() => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const HEADERS = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', ...USER_AUTH }
 const TASK = 'settings-doc-agent'
 await tasks.insert({ id: TASK, title: 'Doc agent', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
@@ -28,7 +30,7 @@ const [workspace] = await workspaceRows.list()
 
 async function get(path: string, as: Record<string, unknown> | null = null): Promise<Response> {
   source.current = as
-  return app.request(`/api/settings-doc${path}`, { headers: HEADERS })
+  return sendRaw('GET', `/settings-doc${path}`, undefined, HEADERS)
 }
 
 async function data(path: string, as: Record<string, unknown> | null = null): Promise<Record<string, unknown>> {

@@ -10,6 +10,7 @@ import type * as access from '../access.js'
 import { createApp } from '../app.js'
 import { archiveSettings } from '../store/archive.js'
 import { dreamSettings } from '../store/dream-nights.js'
+import { userApi } from '../test-api.js'
 import { USER_AUTH } from '../test-auth.js'
 import { withBundledMods } from '../test-mods.js'
 
@@ -27,13 +28,14 @@ afterEach(() => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const HEADERS = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', ...USER_AUTH }
 
 type Doc = SettingsDoc & Record<string, Record<string, Record<string, unknown>> | undefined>
 
 async function read(path: string, as: Record<string, unknown> | null = null): Promise<Doc> {
   source.current = as
-  const res = await app.request(`/api/settings-doc${path}`, { headers: HEADERS })
+  const res = await sendRaw('GET', `/settings-doc${path}`, undefined, HEADERS)
   expect(res.status).toBe(200)
   return ((await res.json()) as { data: Doc }).data
 }

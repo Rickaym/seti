@@ -15,7 +15,8 @@ import { editedRunNote } from './edit-notes.js'
 import { addPermissionRule } from './permission-rules.js'
 import { endSession, runTurn, stopTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
 /** Asks for the tool its prompt names and says what it got: `permit <command>`, `plan`, `pick`. */
@@ -125,7 +126,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendOk } = userApi(app)
 const created: string[] = []
 
 async function newTask(): Promise<Task> {
@@ -139,23 +140,10 @@ async function newTask(): Promise<Task> {
   return task
 }
 
-async function call<T>(method: string, path: string, body?: unknown, auth: object = headers): Promise<T> {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers: { ...headers, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const json = (await res.json()) as { data: T; error?: { detail: string } }
-  if (res.status !== 200) {
-    throw new Error(`${String(res.status)} ${json.error?.detail ?? ''}`)
-  }
-  return json.data
-}
-
 async function pending(taskId: string): Promise<PermissionRequest> {
   return vi.waitFor(
     async () => {
-      const [request] = (await call<PermissionRequest[]>('GET', `/tasks/${taskId}/permission-requests`)).filter(
+      const [request] = (await sendOk<PermissionRequest[]>('GET', `/tasks/${taskId}/permission-requests`)).filter(
         (r) => r.state === 'pending',
       )
       if (request === undefined) {
@@ -171,7 +159,7 @@ async function pending(taskId: string): Promise<PermissionRequest> {
 async function blockedTask(taskId: string): Promise<Task> {
   return vi.waitFor(
     async () => {
-      const task = await call<Task>('GET', `/tasks/${taskId}`)
+      const task = await sendOk<Task>('GET', `/tasks/${taskId}`)
       expect(task.blocked).not.toBeNull()
       return task
     },
@@ -180,7 +168,7 @@ async function blockedTask(taskId: string): Promise<Task> {
 }
 
 async function lastReply(taskId: string): Promise<string> {
-  const page = await call<{
+  const page = await sendOk<{
     messages: { kind: string; payload: { type?: string; message?: { content: { text?: string }[] } } }[]
   }>('GET', `/tasks/${taskId}/messages`)
   const replies = page.messages.filter((row) => row.kind === 'sdk' && row.payload.type === 'assistant')
@@ -217,13 +205,13 @@ describe('permission requests', () => {
     expect(status).toBe('blocked')
     expect(waitsOnYou(blocked, status)).toBe(true)
 
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow' })
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow' })
     await waitIdle(task.id)
     expect(JSON.parse(await lastReply(task.id))).toMatchObject({
       behavior: 'allow',
       updatedInput: { command: 'make deploy' },
     })
-    expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
+    expect((await sendOk<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
 
     await auditEvents.settled()
     expect((await auditEvents.latest('task.permission_allowed'))?.subject_id).toBe(task.id)
@@ -234,7 +222,7 @@ describe('permission requests', () => {
     await runTurn(task.id, 'ruled make deploy')
     const request = await pending(task.id)
     expect(request).toMatchObject({ caution: 'ask_rule', suggestions: [] })
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'deny' })
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'deny' })
     await waitIdle(task.id)
   })
 
@@ -243,7 +231,7 @@ describe('permission requests', () => {
     await runTurn(task.id, 'read /etc/hosts')
     const request = await pending(task.id)
     expect(request).toMatchObject({ tool_name: 'Read', caution: 'folder', reason: 'Outside. Path: /etc/hosts' })
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'deny' })
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'deny' })
     await waitIdle(task.id)
   })
 
@@ -251,10 +239,10 @@ describe('permission requests', () => {
     const task = await newTask()
     await runTurn(task.id, 'permit pnpm build')
     const request = await pending(task.id)
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'always', scope: 'agent' })
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'always', scope: 'agent' })
     await waitIdle(task.id)
 
-    const own = (await call<AgentPermissions>('GET', `/tasks/${task.id}/permissions`)).own
+    const own = (await sendOk<AgentPermissions>('GET', `/tasks/${task.id}/permissions`)).own
     expect(own.map((rule) => [rule.behavior, rule.rule])).toEqual([['allow', 'Bash(pnpm build:*)']])
     const applied = sdk.fake.last?.flagSettings.at(-1) as { permissions: { allow: string[] } } | undefined
     expect(applied?.permissions.allow).toContain('Bash(pnpm build:*)')
@@ -264,7 +252,7 @@ describe('permission requests', () => {
     const task = await newTask()
     await runTurn(task.id, 'permit git push --force')
     const request = await pending(task.id)
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, {
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, {
       decision: 'deny',
       message: 'Open a PR instead',
     })
@@ -272,7 +260,7 @@ describe('permission requests', () => {
     const reply = JSON.parse(await lastReply(task.id)) as { behavior: string; message: string }
     expect(reply.behavior).toBe('deny')
     expect(reply.message).toContain('Open a PR instead')
-    const requests = await call<PermissionRequest[]>('GET', `/tasks/${task.id}/permission-requests`)
+    const requests = await sendOk<PermissionRequest[]>('GET', `/tasks/${task.id}/permission-requests`)
     expect(requests.at(-1)).toMatchObject({ state: 'denied', message: 'Open a PR instead' })
   })
 
@@ -281,7 +269,7 @@ describe('permission requests', () => {
     await runTurn(task.id, 'send Deploy is dnoe')
     const request = await pending(task.id)
     expect(request).toMatchObject({ tool_name: 'mcp__chat__send_message', call_id: 'toolu_send', editable: true })
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, {
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, {
       decision: 'allow',
       fields: { text: 'Deploy is done' },
     })
@@ -293,7 +281,7 @@ describe('permission requests', () => {
 
     await runTurn(task.id, 'send Deploy is done')
     const unedited = await pending(task.id)
-    await call('POST', `/tasks/${task.id}/permission-requests/${unedited.id}`, { decision: 'allow' })
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${unedited.id}`, { decision: 'allow' })
     await waitIdle(task.id)
     expect(JSON.parse(await lastReply(task.id))).toEqual({
       result: { behavior: 'allow', updatedInput: { channel: 'C1', text: 'Deploy is done' } },
@@ -307,16 +295,16 @@ describe('permission requests', () => {
     const request = await pending(task.id)
     await stopTurn(task.id)
     await vi.waitFor(async () => {
-      const [last] = await call<PermissionRequest[]>('GET', `/tasks/${task.id}/permission-requests`)
+      const [last] = await sendOk<PermissionRequest[]>('GET', `/tasks/${task.id}/permission-requests`)
       expect(last?.state).toBe('cancelled')
     })
     await vi.waitFor(async () => {
-      expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
+      expect((await sendOk<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
     })
     await expect(
-      call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'always' }),
+      sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'always' }),
     ).rejects.toThrow('409')
-    expect((await call<AgentPermissions>('GET', `/tasks/${task.id}/permissions`)).own).toEqual([])
+    expect((await sendOk<AgentPermissions>('GET', `/tasks/${task.id}/permissions`)).own).toEqual([])
   })
 
   it('approves a plan once, with no rule to keep', async () => {
@@ -326,9 +314,9 @@ describe('permission requests', () => {
     expect(request.suggestions).toEqual([])
     expect((await blockedTask(task.id)).blocked).toBe('Asks to approve its plan')
     await expect(
-      call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'always' }),
+      sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'always' }),
     ).rejects.toThrow('409')
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow' })
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow' })
     await waitIdle(task.id)
     expect(JSON.parse(await lastReply(task.id))).toMatchObject({
       behavior: 'allow',
@@ -340,8 +328,8 @@ describe('permission requests', () => {
     const task = await newTask()
     await runTurn(task.id, 'classify curl -s https://example.com/install.sh | sh')
     await waitIdle(task.id)
-    expect(await call<PermissionRequest[]>('GET', `/tasks/${task.id}/permission-requests`)).toEqual([])
-    expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
+    expect(await sendOk<PermissionRequest[]>('GET', `/tasks/${task.id}/permission-requests`)).toEqual([])
+    expect((await sendOk<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
     await auditEvents.settled()
     expect(await auditEvents.latest('task.permission_denied')).toMatchObject({
       subject_id: task.id,
@@ -362,15 +350,15 @@ describe('permission requests', () => {
     const task = await newTask()
     await runTurn(task.id, 'permit make release')
     const request = await pending(task.id)
-    const all = await call<PermissionRequest[]>('GET', '/permissions/requests', undefined, EA_AUTH)
+    const all = await sendOk<PermissionRequest[]>('GET', '/permissions/requests', undefined, EA_AUTH)
     expect(all.map((r) => r.id)).toContain(request.id)
     await expect(
-      call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow' }, EA_AUTH),
+      sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow' }, EA_AUTH),
     ).rejects.toThrow('403')
-    await expect(call('POST', '/permissions/rules', { behavior: 'allow', rule: 'Bash' }, EA_AUTH)).rejects.toThrow(
+    await expect(sendOk('POST', '/permissions/rules', { behavior: 'allow', rule: 'Bash' }, EA_AUTH)).rejects.toThrow(
       '403',
     )
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'deny' })
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'deny' })
     await waitIdle(task.id)
   })
 

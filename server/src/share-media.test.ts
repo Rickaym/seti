@@ -11,6 +11,7 @@ import { converterPath } from './converter.js'
 import { sql, tasks } from './db.js'
 import { MEDIA_MARK, applyShareHeaders } from './share-path.js'
 import { makeDocx } from './share-preview/office-fixtures.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 
 vi.mock('./config.js', async (importOriginal) => ({
@@ -41,12 +42,14 @@ const ffmpegBin = () => converterPath('ffmpeg') ?? '/usr/bin/ffmpeg'
 const scratch = fs.mkdtempSync(path.join(path.dirname(SETI_HOME), 'share-media-'))
 const TASK = 'media-share-task'
 const app = createApp({ access: ACCESS, verify: async () => Promise.resolve('me@example.com') })
+const { sendRaw } = userApi(app)
+const hooks = userApi(app, { prefix: '', headers: {} })
 const LOOPBACK = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', ...USER_AUTH }
 const links = new Map<string, ShareLink>()
 const bytes = new Map<string, Buffer>()
 
 const publicGet = async (url: string, headers: Record<string, string> = {}, method = 'GET') =>
-  app.request(url, { method, headers: { host: ACCESS.hostname, 'cf-connecting-ip': '198.51.100.9', ...headers } })
+  hooks.sendRaw(method, url, undefined, { host: ACCESS.hostname, 'cf-connecting-ip': '198.51.100.9', ...headers })
 
 const linkOf = (name: string): ShareLink => {
   const link = links.get(name)
@@ -59,11 +62,12 @@ const tokenOf = (name: string) => linkOf(name).url.slice(linkOf(name).url.lastIn
 const rawOf = (name: string) => `/share/${tokenOf(name)}/raw`
 
 async function share(file: string): Promise<void> {
-  const res = await app.request(`/api/tasks/${TASK}/shares`, {
-    method: 'POST',
-    headers: { ...LOOPBACK, 'content-type': 'application/json' },
-    body: JSON.stringify({ root: 'cwd', path: file }),
-  })
+  const res = await sendRaw(
+    'POST',
+    `/tasks/${TASK}/shares`,
+    { root: 'cwd', path: file },
+    { ...LOOPBACK, 'content-type': 'application/json' },
+  )
   expect(res.status, await res.clone().text()).toBe(200)
   links.set(file, ((await res.json()) as { data: ShareLink }).data)
 }
@@ -93,11 +97,12 @@ beforeAll(async () => {
     bytes.set(name, fs.readFileSync(path.join(cwd, name)))
   }
   await tasks.insert({ id: TASK, title: 'Media publisher', repo_id: null, cwd, worktree: false, pr_urls: [] })
-  const sharing = await app.request('/api/shares/settings', {
-    method: 'PUT',
-    headers: { ...LOOPBACK, 'content-type': 'application/json' },
-    body: JSON.stringify({ enabled: true }),
-  })
+  const sharing = await sendRaw(
+    'PUT',
+    '/shares/settings',
+    { enabled: true },
+    { ...LOOPBACK, 'content-type': 'application/json' },
+  )
   expect(sharing.status).toBe(200)
   for (const file of bytes.keys()) {
     await share(file)

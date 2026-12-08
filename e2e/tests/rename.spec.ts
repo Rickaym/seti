@@ -1,29 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { Task } from '@seti/shared'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
-
-async function seedTask(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, sandbox, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 1, 'idle', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
 
 test('renames an agent from its header, and Escape cancels', async ({ page, request }) => {
   const tag = randomUUID().slice(0, 8)
-  const id = await seedTask(`E2E old name ${tag}`)
+  const id = await seedIdleAgent(`E2E old name ${tag}`)
   await page.goto(`/#agents/${id}`)
   const main = page.getByRole('main')
 

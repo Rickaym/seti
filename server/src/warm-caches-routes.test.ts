@@ -7,7 +7,8 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { repos } from './db.js'
 import { auditEvents } from './store/audit.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-warm-routes-'))
 
@@ -46,26 +47,7 @@ async function scratchRepo(name: string): Promise<Repo> {
 }
 
 const app = createApp()
-
-interface Reply<T> {
-  status: number
-  body: { data: T }
-}
-
-async function send<T>(
-  method: string,
-  url: string,
-  body?: unknown,
-  auth: Record<string, string> = USER_AUTH,
-): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  return { status: res.status, body: (text === '' ? {} : JSON.parse(text)) as Reply<T>['body'] }
-}
+const { send } = userApi(app)
 
 const settings = (patterns: string[], extra: Record<string, unknown> = {}) => ({
   enabled: true,
@@ -77,21 +59,21 @@ const settings = (patterns: string[], extra: Record<string, unknown> = {}) => ({
 describe('warm cache settings', () => {
   it('starts from the defaults and hints that a non-incremental typecheck cannot be warmed', async () => {
     const repo = await scratchRepo('hinted')
-    const { status, body } = await send<WarmCacheStatus>('GET', `/repos/${repo.id}/warm-caches`)
+    const { status, data } = await send<WarmCacheStatus>('GET', `/repos/${repo.id}/warm-caches`)
     expect(status).toBe(200)
-    expect(body.data.settings).toEqual({ ...body.data.defaults, updated_at: null })
-    expect(body.data.settings.patterns).toContain('**/*.tsbuildinfo')
-    expect(body.data.hint).toContain('cannot be warmed')
+    expect(data.settings).toEqual({ ...data.defaults, updated_at: null })
+    expect(data.settings.patterns).toContain('**/*.tsbuildinfo')
+    expect(data.hint).toContain('cannot be warmed')
     fs.writeFileSync(path.join(repo.path, 'tsconfig.json'), '{ "compilerOptions": { "incremental": true } }\n')
     git(repo.path, 'commit', '-qam', 'chore: incremental')
-    expect((await send<WarmCacheStatus>('GET', `/repos/${repo.id}/warm-caches`)).body.data.hint).toBeNull()
+    expect((await send<WarmCacheStatus>('GET', `/repos/${repo.id}/warm-caches`)).data.hint).toBeNull()
   })
 
   it('saves checked settings and audits what changed, for the user and the EA', async () => {
     const repo = await scratchRepo('saved')
     const saved = await send<WarmCacheStatus>('PUT', `/repos/${repo.id}/warm-caches`, settings(['**/.vite']))
     expect(saved.status).toBe(200)
-    expect(saved.body.data.settings).toMatchObject({ enabled: true, patterns: ['**/.vite'], max_mb: 100 })
+    expect(saved.data.settings).toMatchObject({ enabled: true, patterns: ['**/.vite'], max_mb: 100 })
     expect(await auditEvents.latest('repo.warm_caches_changed')).toMatchObject({
       actor: 'user',
       subject_id: repo.id,
@@ -111,7 +93,7 @@ describe('warm cache settings', () => {
     const repo = await scratchRepo('refused')
     const env = await send('PUT', `/repos/${repo.id}/warm-caches`, settings(['.env.local']))
     expect(env.status).toBe(400)
-    expect(JSON.stringify(env.body)).toContain('.env files are never copied')
+    expect(JSON.stringify(env.error)).toContain('.env files are never copied')
     expect((await send('PUT', `/repos/${repo.id}/warm-caches`, settings(['.git/x']))).status).toBe(400)
     expect((await send('PUT', `/repos/${repo.id}/warm-caches`, settings([], { max_mb: 0 }))).status).toBe(400)
     expect((await send('GET', `/repos/${crypto.randomUUID()}/warm-caches`)).status).toBe(404)

@@ -9,17 +9,11 @@ import { allowedFor } from './store/change-requests.js'
 import { contextPacks } from './store/context.js'
 import { credentialAccess } from './store/credential-access.js'
 import { profiles } from './store/credentials.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 
 const app = createApp()
-
-async function send(method: string, url: string, body?: unknown, auth: Record<string, string> = USER_AUTH) {
-  return app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
+const { sendRaw } = userApi(app)
 
 async function data<T>(res: Response): Promise<T> {
   const text = await res.text()
@@ -41,7 +35,7 @@ describe("editing a credential's access", () => {
     await tasks.insert({ id, title: 'follower', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
     await tasks.setProfile(id, ops)
     const set = await data<CredentialProfile>(
-      await send('PUT', `/credentials/profiles/${ops}/access`, { kind: 'pack', id: pack, enabled: true }),
+      await sendRaw('PUT', `/credentials/profiles/${ops}/access`, { kind: 'pack', id: pack, enabled: true }),
     )
     expect(set.access.items).toEqual([{ kind: 'pack', id: pack, enabled: true }])
     const [event] = await sql<{ summary: string; detail: string }[]>`SELECT summary, detail FROM audit_event
@@ -49,13 +43,13 @@ describe("editing a credential's access", () => {
     expect(event?.summary).toMatch(/^Set the context pack style \w+ to on in the credential Ops/)
     expect(JSON.parse(event?.detail ?? '{}')).toMatchObject({ change: 'access_item', agents_affected: 1 })
     const dropped = await data<CredentialProfile>(
-      await send('PUT', `/credentials/profiles/${ops}/access`, { kind: 'pack', id: pack, enabled: null }),
+      await sendRaw('PUT', `/credentials/profiles/${ops}/access`, { kind: 'pack', id: pack, enabled: null }),
     )
     expect(dropped.access.items).toEqual([])
   })
 
   it('refuses an item Seti does not know', async () => {
-    const res = await send('PUT', `/credentials/profiles/${ops}/access`, { kind: 'pack', id: 'nope', enabled: true })
+    const res = await sendRaw('PUT', `/credentials/profiles/${ops}/access`, { kind: 'pack', id: 'nope', enabled: true })
     expect(res.status).toBe(404)
   })
 
@@ -64,12 +58,12 @@ describe("editing a credential's access", () => {
     await tasks.insert({ id, title: 'h', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
     await tasks.setProfile(id, ops)
     const added = await data<CredentialProfile>(
-      await send('POST', `/credentials/profiles/${ops}/hosts`, { host: 'API.Stripe.com' }),
+      await sendRaw('POST', `/credentials/profiles/${ops}/hosts`, { host: 'API.Stripe.com' }),
     )
     expect(added.access.hosts).toEqual(['api.stripe.com'])
     expect(await allowedFor(id)).toContain('api.stripe.com')
-    expect((await send('POST', `/credentials/profiles/${ops}/hosts`, { host: 'not a host' })).status).toBe(400)
-    await data(await send('DELETE', `/credentials/profiles/${ops}/hosts/api.stripe.com`))
+    expect((await sendRaw('POST', `/credentials/profiles/${ops}/hosts`, { host: 'not a host' })).status).toBe(400)
+    await data(await sendRaw('DELETE', `/credentials/profiles/${ops}/hosts/api.stripe.com`))
     expect(await allowedFor(id)).not.toContain('api.stripe.com')
   })
 
@@ -80,7 +74,7 @@ describe("editing a credential's access", () => {
       ['DELETE', `/credentials/profiles/${ops}/hosts/api.stripe.com`, undefined],
     ] as const
     for (const [method, url, body] of routes) {
-      expect((await send(method, url, body, EA_AUTH)).status, `${method} ${url}`).toBe(403)
+      expect((await sendRaw(method, url, body, EA_AUTH)).status, `${method} ${url}`).toBe(403)
     }
     const agent = { id: 't1', title: 'Agent', seti_control: 'full' as const }
     for (const write of [

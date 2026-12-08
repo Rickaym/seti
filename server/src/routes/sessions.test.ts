@@ -4,7 +4,7 @@ import type * as Sdk from '@anthropic-ai/claude-agent-sdk'
 import type { ClaudeSessionDetail, ClaudeSessionPage, SessionImportResult, Task } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -56,17 +56,7 @@ afterAll(() => {
 })
 
 const app = createApp()
-
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(method: string, url: string, body?: unknown): Promise<{ status: number; data: T }> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const json = (await res.json()) as { data: T }
-  return { status: res.status, data: json.data }
-}
+const { send } = userApi(app)
 
 describe('session routes', () => {
   it('validates queries, ids and bodies', async () => {

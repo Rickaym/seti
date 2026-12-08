@@ -12,6 +12,7 @@ import { eaInbox } from './store/inbox.js'
 import { teamSearch } from './store/search.js'
 import { canRead, teamMessages, type TeamReader } from './store/team.js'
 import { ensureMember, postTeamMessage } from './team.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 import { renderChat } from './workspace/chat.js'
@@ -40,6 +41,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const HEADERS = { host: 'localhost', 'content-type': 'application/json' }
 const SENDER = 'direct-sender'
 const RECIPIENT = 'direct-recipient'
@@ -63,10 +65,10 @@ afterAll(async () => {
 })
 
 const post = async (path: string, body: unknown, auth: Record<string, string> = EA_AUTH) =>
-  app.request(`/api${path}`, { method: 'POST', headers: { ...HEADERS, ...auth }, body: JSON.stringify(body) })
+  sendRaw('POST', path, body, { ...HEADERS, ...auth })
 
 async function listed(auth: Record<string, string>): Promise<string[]> {
-  const res = await app.request('/api/team/messages?limit=200', { headers: { ...HEADERS, ...auth } })
+  const res = await sendRaw('GET', '/team/messages?limit=200', undefined, { ...HEADERS, ...auth })
   return ((await res.json()) as { data: TeamMessage[] }).data.map((message) => message.text)
 }
 
@@ -157,7 +159,7 @@ describe('direct messages', () => {
     const ea = await listed(EA_AUTH)
     expect(ea).toEqual(expect.arrayContaining([secret.ea, toEa.message.text]))
     expect(ea).not.toContain(between.message.text)
-    const search = await app.request('/api/team/search?q=key%20id', { headers: { ...HEADERS, ...EA_AUTH } })
+    const search = await sendRaw('GET', '/team/search?q=key%20id', undefined, { ...HEADERS, ...EA_AUTH })
     expect(((await search.json()) as { data: { hits: unknown[] } }).data.hits).toEqual([])
     const due = await eaInbox.due(new Date(Date.now() + 1000).toISOString(), 50, ['team_mention'])
     expect(due.at(-1)).toMatchObject({ event: 'direct', message_id: toEa.message.id })
