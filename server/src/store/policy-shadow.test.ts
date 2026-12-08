@@ -5,6 +5,7 @@ import { tasks } from '../db.js'
 import type { ShadowRecord } from '../policy/shadow.js'
 import { SETI_TOOLS } from '../seti-tools/catalog.js'
 import { callSetiTool } from '../seti-tools/server.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { policyShadow } from './policy-shadow.js'
 
@@ -23,10 +24,7 @@ const record = (part: Partial<ShadowRecord>): ShadowRecord => ({
 })
 
 const app = createApp()
-
-async function read(query: string, auth: object): Promise<Response> {
-  return app.request(`/api/permissions/shadow${query}`, { headers: { host: 'localhost', ...auth } })
-}
+const { sendRaw } = userApi(app, { prefix: '/api/permissions/shadow' })
 
 const summaryOf = async (res: Response) => ((await res.json()) as { data: PolicyShadowSummary }).data
 
@@ -90,7 +88,7 @@ describe('the permission shadow summary', () => {
     vi.setSystemTime(new Date('2991-03-10T12:00:00Z'))
     await policyShadow.count(record({ result: 'deferred', verdict: 'defer' }), '2991-03-09')
 
-    const week = await read('', EA_AUTH)
+    const week = await sendRaw('GET', '', undefined, EA_AUTH)
     expect(week.status).toBe(200)
     expect(await summaryOf(week)).toEqual({
       since: '2991-03-04',
@@ -98,13 +96,13 @@ describe('the permission shadow summary', () => {
       slow: 0,
       differences: [],
     })
-    expect(await summaryOf(await read('?days=1', USER_AUTH))).toEqual({
+    expect(await summaryOf(await sendRaw('GET', '?days=1', undefined, USER_AUTH))).toEqual({
       since: '2991-03-10',
       results: {},
       slow: 0,
       differences: [],
     })
-    expect((await read('?days=31', USER_AUTH)).status).toBe(400)
+    expect((await sendRaw('GET', '?days=31', undefined, USER_AUTH)).status).toBe(400)
   })
 
   it("is in an agent's seti_overview, as the EA's", async () => {

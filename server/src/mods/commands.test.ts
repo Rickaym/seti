@@ -7,18 +7,13 @@ import { tasks } from '../db.js'
 import { eaPackPrompt } from '../seti-guide.js'
 import { callSetiTool, sessionTools } from '../seti-tools/server.js'
 import { auditEvents } from '../store/audit.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { modHost } from './bundled.js'
 import { runModAction, slashRefusal } from './commands.js'
 
 const app = createApp()
-
-const post = async (route: string, body: unknown, auth: Record<string, string> = USER_AUTH) =>
-  app.request(`/api${route}`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+const { sendRaw } = userApi(app)
 
 async function newTask(level: SetiControlLevel, runtime: StoredRuntime = 'claude'): Promise<Task> {
   const id = randomUUID()
@@ -55,7 +50,7 @@ describe('mod commands', () => {
     await modHost.setEnabled('side-chat', true)
     try {
       for (const auth of [USER_AUTH, EA_AUTH]) {
-        const res = await post('/mods/side-chat/actions/ask', { args: { task: codex.id } }, auth)
+        const res = await sendRaw('POST', '/mods/side-chat/actions/ask', { args: { task: codex.id } }, auth)
         expect(res.status).toBe(409)
         expect(await res.text()).toContain('Ask aside is not on Codex agents')
       }
@@ -65,7 +60,7 @@ describe('mod commands', () => {
   })
 
   it('run from the palette as the user, audited as the user', async () => {
-    const res = await post('/mods/sample/actions/count', { args: {} })
+    const res = await sendRaw('POST', '/mods/sample/actions/count', { args: {} })
     expect(res.status, await res.clone().text()).toBe(200)
     const { data } = (await res.json()) as { data: ModActionResult }
     expect(data.text).toMatch(/^The sample counted to \d+$/)
@@ -78,14 +73,14 @@ describe('mod commands', () => {
 
   it('run for the EA, resolving the agent by its title', async () => {
     const task = await newTask('self')
-    const res = await post('/mods/sample/actions/wave', { args: { task: task.title, note: 'hi' } }, EA_AUTH)
+    const res = await sendRaw('POST', '/mods/sample/actions/wave', { args: { task: task.title, note: 'hi' } }, EA_AUTH)
     expect(res.status, await res.clone().text()).toBe(200)
     const { data } = (await res.json()) as { data: ModActionResult }
     expect(data.text).toBe(`The sample waved at ${task.id} for the ea: hi`)
   })
 
   it('refuse arguments the manifest does not declare, and a mod that runs commands', async () => {
-    expect((await post('/mods/sample/actions/count', { args: { loud: true } })).status).toBe(400)
+    expect((await sendRaw('POST', '/mods/sample/actions/count', { args: { loud: true } })).status).toBe(400)
     await expect(asMod({ id: 'sample', grants: [] }, async () => runModAction('sample', 'count', {}))).rejects.toThrow(
       'Mods cannot run mod commands',
     )
@@ -115,7 +110,7 @@ describe('mod commands', () => {
     await modHost.setEnabled('sample', false)
     try {
       expect((await eaPackPrompt()).mod_actions).toBe('')
-      const res = await post('/mods/sample/actions/count', { args: {} })
+      const res = await sendRaw('POST', '/mods/sample/actions/count', { args: {} })
       expect(res.status).toBe(409)
       expect(await res.text()).toContain('Sample is off')
       expect(slashRefusal('/sample hello')).toBe(

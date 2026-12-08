@@ -7,13 +7,14 @@ import { nodeLink } from '../node-link.js'
 import { appendMessage } from '../session-ingest.js'
 import { taskArchives } from '../store/archive.js'
 import { sourceItems } from '../store/sources.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 import { quietTask } from '../threads/test-slack-kit.js'
 import { matchSources } from './match.js'
 import { claudeCall } from './test-ledger.js'
 import { CHANNEL, channelDetailed, HOST, linearIssue, prViewText } from './test-sources.js'
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 beforeAll(() => {
   createApp()
 })
@@ -36,11 +37,7 @@ async function readerTask(lines: readonly string[] = ['the rollout starts on Mon
 }
 
 async function match(task: string, refs: { href: string; quote: string | null }[]): Promise<SourceMatch[]> {
-  const res = await app.request(`/api/tasks/${task}/sources`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    body: JSON.stringify({ refs }),
-  })
+  const res = await sendRaw('POST', `/tasks/${task}/sources`, { refs })
   expect(res.status).toBe(200)
   return ((await res.json()) as { data: SourceMatch[] }).data
 }

@@ -108,7 +108,7 @@ describe('revert', () => {
     expect(await requirePack(id)).toMatchObject({ body: 'Line one\nLine two', description: 'Kept' })
 
     const again = await send<string>('POST', `/revisions/${String(agentRevision?.id)}/revert`, {})
-    expect(again).toEqual({ status: 409, data: 'Nothing to revert: the object already has the earlier values' })
+    expect(again).toMatchObject({ status: 409, data: 'Nothing to revert: the object already has the earlier values' })
 
     const audit = await send<AuditPage>('GET', '/audit?kind=context.pack_updated&limit=1')
     expect(audit.data.events[0]?.detail).toMatchObject({ reason: `Reverted revision #${String(agentRevision?.id)}` })

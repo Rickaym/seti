@@ -3,13 +3,14 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
 import { tasks } from '../db.js'
 import { toolsFor } from '../seti-tools/levels.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 import { quietTask } from '../threads/test-slack-kit.js'
 import { SOURCE_NOTE } from './lookup.js'
 import { claudeCall } from './test-ledger.js'
 import { CHANNEL, channelDetailed, HOST, linearIssue } from './test-sources.js'
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 beforeAll(() => {
   createApp()
 })
@@ -32,9 +33,7 @@ async function readerTask(): Promise<string> {
 }
 
 async function lookup(task: string, query: Record<string, string>): Promise<SourceLookup> {
-  const res = await app.request(`/api/tasks/${task}/sources?${new URLSearchParams(query).toString()}`, {
-    headers: { host: 'localhost', ...USER_AUTH },
-  })
+  const res = await sendRaw('GET', `/tasks/${task}/sources?${new URLSearchParams(query).toString()}`)
   expect(res.status).toBe(200)
   return ((await res.json()) as { data: SourceLookup }).data
 }
