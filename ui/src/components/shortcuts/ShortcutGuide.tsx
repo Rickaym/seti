@@ -17,14 +17,24 @@ import { cn } from '@/lib/utils'
 
 const TITLE = 'Shortcuts'
 
-/** The keys, left out on a phone without a keyboard, then the legend of shapes and items. */
+/** Touch gestures on a touch screen, the keys unless a phone lacks a keyboard, then the legend. */
 function GuideList({ keys = true }: { keys?: boolean }) {
   const commands = useRegisteredCommands()
   const mods = useMods().data?.mods ?? []
   const rows = mods.flatMap((mod) => (mod.running ? (mod.manifest?.contributes.shortcuts ?? []) : []))
   const groups = keys ? guideGroups(commands, rows) : []
+  const touch = useCoarsePointer()
   return (
     <div className="flex flex-col gap-3 font-mono text-xs">
+      {touch && (
+        <section aria-label="Touch">
+          <h3 className={cn('mb-1', SECTION_LABEL)}>Touch</h3>
+          <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1">
+            <dt>Long press</dt>
+            <dd className="text-muted-foreground">Explains a button, mark or cut-off name</dd>
+          </dl>
+        </section>
+      )}
       {groups.map((group) => (
         <section key={group.heading} aria-label={group.heading}>
           <h3 className={cn('mb-1', SECTION_LABEL)}>{group.heading}</h3>

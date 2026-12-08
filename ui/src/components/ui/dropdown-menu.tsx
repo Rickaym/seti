@@ -8,8 +8,35 @@ function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrim
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
 }
 
-function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
-  return <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
+/** On touch the menu opens as the tap lifts, like a select, so a long press only explains. */
+function DropdownMenuTrigger({
+  onPointerDown,
+  onClick,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+  const touched = React.useRef(false)
+  return (
+    <DropdownMenuPrimitive.Trigger
+      data-slot="dropdown-menu-trigger"
+      onPointerDown={(event) => {
+        onPointerDown?.(event)
+        touched.current = event.pointerType === 'touch'
+        if (touched.current) {
+          event.preventDefault()
+        }
+      }}
+      onClick={(event) => {
+        onClick?.(event)
+        const tap = touched.current && event.detail > 0 && !event.defaultPrevented
+        touched.current = false
+        if (tap) {
+          const press = { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse', isPrimary: true }
+          event.currentTarget.dispatchEvent(new PointerEvent('pointerdown', press))
+        }
+      }}
+      {...props}
+    />
+  )
 }
 
 function DropdownMenuContent({

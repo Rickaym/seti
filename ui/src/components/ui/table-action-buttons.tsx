@@ -1,5 +1,6 @@
 import { Loader2, Pencil, Trash2 } from 'lucide-react'
 import type { ComponentProps } from 'react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -17,17 +18,11 @@ export function EditIconButton({
   ...props
 }: IconActionProps) {
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size={size}
-      aria-label={ariaLabel}
-      title={title ?? ariaLabel}
-      className={cn(className)}
-      {...props}
-    >
-      <Pencil className="size-3" aria-hidden />
-    </Button>
+    <Hint text={title ?? ariaLabel}>
+      <Button type="button" variant="outline" size={size} aria-label={ariaLabel} className={cn(className)} {...props}>
+        <Pencil className="size-3" aria-hidden />
+      </Button>
+    </Hint>
   )
 }
 
@@ -43,17 +38,18 @@ export function DeleteIconButton({
   const busy = loading === true
   const label = busy && ariaLabel === 'Delete' ? 'Deleting...' : ariaLabel
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size={size}
-      aria-label={label}
-      title={title ?? label}
-      className={cn(DESTRUCTIVE_ON_INTENT, className)}
-      {...props}
-      disabled={busy || disabled === true}
-    >
-      {busy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Trash2 className="size-3" aria-hidden />}
-    </Button>
+    <Hint text={title ?? label}>
+      <Button
+        type="button"
+        variant="outline"
+        size={size}
+        aria-label={label}
+        className={cn(DESTRUCTIVE_ON_INTENT, className)}
+        {...props}
+        disabled={busy || disabled === true}
+      >
+        {busy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Trash2 className="size-3" aria-hidden />}
+      </Button>
+    </Hint>
   )
 }

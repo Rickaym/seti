@@ -1,4 +1,11 @@
-import type { FollowedThread, FollowLifetime, ListedThread, ThreadReach, ThreadStopReason } from '@seti/shared'
+import type {
+  FollowedThread,
+  FollowLifetime,
+  ListedThread,
+  ThreadReach,
+  ThreadStopReason,
+  WatchedChat,
+} from '@seti/shared'
 import { sql } from '../db.js'
 import { followEndsAt, openUntil } from '../threads/expiry.js'
 
@@ -15,8 +22,14 @@ export interface SentMessage {
   addressees?: readonly string[]
 }
 
+/**
+ * Whether a follow watches its whole chat, so every message there reaches the agent: the user
+ * added the chat, or kept a WhatsApp follow, whose chat is its thread. Others take replies only.
+ */
+export const WATCHED = sql`(every OR (lifetime = 'kept' AND service = 'whatsapp'))`
+
 const COLUMNS = sql`id::int AS id, task_id, service, space, container AS channel, thread, since, url,
-  last_sent_at, last_activity_at, replies, stopped_at, stop_reason, created_at, lifetime, every`
+  last_sent_at, last_activity_at, replies, stopped_at, stop_reason, created_at, lifetime, ${WATCHED} AS every`
 
 /** A follow as the agent's list shows it, before Seti says whether a message can reach it. */
 export type StoredThread = Omit<ListedThread, 'waiting'>
@@ -148,11 +161,22 @@ export const threadFollows = {
     return row ?? { slack_replies: false, slack_dms: false, whatsapp_groups: false, whatsapp_chats: false, mail: false }
   },
 
+  /**
+   * WhatsApp chats and groups agents that are not archived follow, by the switch each needs, with
+   * whether any follow there watches every message.
+   */
+  whatsappChats: async (groups: boolean, chats: boolean): Promise<WatchedChat[]> =>
+    sql<WatchedChat[]>`SELECT container AS jid, CASE WHEN bool_or(${WATCHED}) THEN 'all' ELSE 'replies' END AS mode
+      FROM thread_follow WHERE service = 'whatsapp' AND stopped_at IS NULL
+        AND task_id IN (SELECT id FROM task WHERE archived_at IS NULL)
+        AND CASE WHEN container LIKE '%@g.us' THEN ${groups}::boolean ELSE ${chats}::boolean END
+      GROUP BY container ORDER BY container`,
+
   /** The agent's threads, the ones it still follows first, newest activity first. */
   forTask: async (taskId: string): Promise<StoredThread[]> => {
     const rows = await sql<Omit<StoredThread, 'ends_at'>[]>`SELECT f.id::int AS id, f.task_id, f.service, f.space,
         f.container AS channel, f.thread, f.since, f.url, f.last_sent_at, f.last_activity_at, f.replies, f.stopped_at,
-        f.stop_reason, f.created_at, f.lifetime, f.every, f.read_error, n.name AS channel_name
+        f.stop_reason, f.created_at, f.lifetime, ${WATCHED} AS every, f.read_error, n.name AS channel_name
       FROM thread_follow f
       LEFT JOIN slack_name n ON n.id = f.container AND f.service = 'slack'
       WHERE f.task_id = ${taskId}

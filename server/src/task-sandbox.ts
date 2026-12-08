@@ -23,7 +23,7 @@ import { DOCKER_ENV, joinEngine, sandboxDocker } from './sandbox-docker.js'
 import { SANDBOX_ENV_FILE, writeSandboxEnv } from './sandbox-env-file.js'
 import { prepareGemini } from './sandbox-gemini.js'
 import { gitEnv } from './sandbox-git.js'
-import { forgetSandboxSignIns, hostClaudeJson, mcpTokens, proxiedServers, signedInServers } from './sandbox-mcp.js'
+import { forgetSandboxSignIns, mcpTokens, proxiedServers, signedInServers } from './sandbox-mcp.js'
 import {
   checkoutOf,
   mountProblem,
@@ -213,9 +213,14 @@ const taskDir = sandboxDirOf
 /** The host directory a task's sandbox sees as /tmp. */
 export const sandboxTmpDir = (taskId: string) => path.join(taskDir(taskId), 'tmp')
 
+/** Stops a task's proxy and ssh-agent, as when it is archived; its next session starts them again. */
+export async function stopTaskSandbox(taskId: string): Promise<void> {
+  await proxyGone(taskId, async () => closeTaskProxy(taskId))
+}
+
 /** Stops a deleted task's proxy and removes its sandbox state. */
 export async function removeTaskSandbox(taskId: string): Promise<void> {
-  await proxyGone(taskId, async () => closeTaskProxy(taskId))
+  await stopTaskSandbox(taskId)
   await endEngine(taskId, taskDir(taskId))
   fs.rmSync(taskDir(taskId), { recursive: true, force: true })
 }
@@ -364,7 +369,8 @@ function prepareWork(layout: SandboxLayout, readDirs: readonly string[]): void {
 function prepareClaude(task: Task, plan: SandboxPlan, layout: SandboxLayout): void {
   const projects = [task.cwd, checkoutOf(task.cwd, layout) ?? task.cwd]
   const denied = new Set(plan.denied)
-  sandboxClaudeJson(hostClaudeJson(), path.join(layout.taskDir, 'home', '.claude.json'), {
+  const hostConfig = readHostConfig()
+  sandboxClaudeJson(hostConfig, path.join(layout.taskDir, 'home', '.claude.json'), {
     signedIn: signedInServers(),
     projects: [...new Set(projects)],
     denied: new Set([...denied, ...plan.hosted]),
@@ -372,7 +378,7 @@ function prepareClaude(task: Task, plan: SandboxPlan, layout: SandboxLayout): vo
       plan.grant.connections.some(
         (each) => each.header !== null && each.hosts.some((pattern) => hostMatches(pattern, host)),
       ),
-    borrowed: borrowedServers(readHostConfig(), ownProjects(task.cwd), (name) => plan.borrowed.includes(name)),
+    borrowed: borrowedServers(hostConfig, ownProjects(task.cwd), (name) => plan.borrowed.includes(name)),
   })
   forgetSandboxSignIns(path.join(layout.taskDir, 'home', '.claude'), proxiedServers(mcpTokens, denied))
 }

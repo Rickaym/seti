@@ -2,6 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
 import { setiPrompt } from './support/fake-claude.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -40,12 +41,11 @@ test('an agent status shows on its row and its headers, whole on hover, and clea
   const inRow = row(page, id).getByTestId('status-line')
   await expect(inRow).toHaveText(STATUS)
   expect(await inRow.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
-  await expect(row(page, id).getByRole('button')).toHaveAttribute('title', new RegExp(`${STATUS}$`))
+  await expectHint(page, row(page, id).getByRole('button'), new RegExp(`${STATUS}$`))
 
   const inHeader = page.locator('[data-testid="status-line"]:not([data-task-id] *)')
   await expect(inHeader).toHaveText(STATUS)
-  await inHeader.hover()
-  await expect(page.getByRole('tooltip')).toHaveText(STATUS)
+  await expectHint(page, inHeader, STATUS)
 
   await page.getByRole('button', { name: 'Open in grid' }).click()
   const panel = page.locator('[data-grid-item]').filter({ has: page.getByRole('heading', { name: title }) })

@@ -35,16 +35,12 @@ function EditLines({ draft, onReset }: { draft: MessageDraft; onReset: () => voi
     <div className="flex flex-col gap-0.5 pl-2.5">
       <div className="flex items-center gap-1 text-2xs text-muted-foreground">
         <span>Edited</span>
-        <Button
-          size="xs"
-          variant="ghost"
-          className="text-muted-foreground"
-          title="Restore the agent's text"
-          onClick={onReset}
-        >
-          <RotateCcw />
-          Reset
-        </Button>
+        <Hint text="Restore the agent's text">
+          <Button size="xs" variant="ghost" className="text-muted-foreground" onClick={onReset}>
+            <RotateCcw />
+            Reset
+          </Button>
+        </Hint>
       </div>
       {problem !== null && (
         <p role="alert" className="text-2xs text-destructive">
@@ -148,18 +144,19 @@ export function MessageEditor({ draft, shown, tool, clamp = false, onRead, onSub
           }}
         />
       ) : (
-        <button
-          type="button"
-          title="Edit the message before it goes"
-          className="group flex min-w-0 cursor-text items-start gap-1 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:min-h-11"
-          onClick={start}
-        >
-          <span className="sr-only">Edit message: </span>
-          <span data-testid="plain-message" className={cn(QUOTE, 'block min-w-0 flex-1', cut && 'line-clamp-3')}>
-            {shown}
-          </span>
-          <Pencil aria-hidden className="mt-0.5 size-3 shrink-0 text-muted-foreground group-hover:text-foreground" />
-        </button>
+        <Hint text="Edit the message before it goes">
+          <button
+            type="button"
+            className="group flex min-w-0 cursor-text items-start gap-1 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:min-h-11"
+            onClick={start}
+          >
+            <span className="sr-only">Edit message: </span>
+            <span data-testid="plain-message" className={cn(QUOTE, 'block min-w-0 flex-1', cut && 'line-clamp-3')}>
+              {shown}
+            </span>
+            <Pencil aria-hidden className="mt-0.5 size-3 shrink-0 text-muted-foreground group-hover:text-foreground" />
+          </button>
+        </Hint>
       )}
       {!editing && cut && (
         <Button
