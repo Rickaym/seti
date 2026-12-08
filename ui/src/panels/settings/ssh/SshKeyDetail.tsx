@@ -243,7 +243,7 @@ export function SshKeyDetail({ id, state }: { id: string; state: SshState }) {
       }
     >
       <div className="space-y-4">
-        <SettingsCard title="Public key" actions={<CopyButton text={sshKey.public_key} label="Public key" />}>
+        <SettingsCard title="Public key" actions={<CopyButton text={sshKey.public_key} label="Copy public key" />}>
           <div className="space-y-2 p-3">
             <p className="text-muted-foreground">Add it to authorized_keys on each host below.</p>
             <Input

@@ -1,4 +1,3 @@
-import type { ModKit } from '@seti/mod-api'
 import { Copy, Heading, Rows3, Search } from 'lucide-react'
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import { SheetTable, type CellRef } from './SheetTable'
@@ -15,17 +14,6 @@ function matching(grid: Grid, from: number, query: string): number[] {
     }
   }
   return rows
-}
-
-function copyText(kit: ModKit, text: string, what: string) {
-  navigator.clipboard.writeText(text).then(
-    () => {
-      kit.succeed(`${what} copied`)
-    },
-    (e: unknown) => {
-      kit.fail('Copy failed', kit.errorText(e))
-    },
-  )
 }
 
 /** A table with a filter, an optional header row, and copying of the selected cell or row. */
@@ -60,7 +48,7 @@ export function SheetView({
   const selectedRow = selected === null ? null : (grid.rows[selected.row] ?? [])
   const copyCell = () => {
     if (selected !== null && selectedRow !== null) {
-      copyText(kit, selectedRow[selected.col] ?? '', 'Cell')
+      void kit.copy(selectedRow[selected.col] ?? '', 'Cell')
     }
   }
 
@@ -98,7 +86,7 @@ export function SheetView({
             size="sm"
             disabled={selectedRow === null}
             onClick={() => {
-              copyText(kit, rowText(selectedRow ?? []), 'Row')
+              void kit.copy(rowText(selectedRow ?? []), 'Row')
             }}
           >
             <Rows3 />

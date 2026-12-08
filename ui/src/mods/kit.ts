@@ -1,6 +1,5 @@
 import type { ModKit } from '@seti/mod-api'
 import { errorText } from '@/api'
-import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
 import { Markdown } from '@/components/Markdown'
 import { NewsDot } from '@/components/NewsDot'
@@ -21,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { copyText } from '@/lib/copy'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { ViewerActionsSlot } from '@/panels/files/ViewerActionsSlot'
@@ -28,6 +28,7 @@ import { fetchRaw } from '@/panels/files/files-api'
 import { AgentText } from '@/panels/tasks/Transcript'
 import { Line } from '@/panels/tasks/TranscriptLines'
 import { Tag } from '@/panels/tasks/pr-badges'
+import { KitCopyButton } from './KitCopyButton'
 import { KitDialog } from './KitDialog'
 
 /** The controls bundled mods draw their views with, so they match the rest of Seti. */
@@ -38,7 +39,7 @@ export const MOD_KIT: ModKit = {
   PlainTextarea,
   Hint,
   ToggleButton,
-  CopyButton,
+  CopyButton: KitCopyButton,
   Markdown,
   Tag,
   AgentText,
@@ -50,6 +51,7 @@ export const MOD_KIT: ModKit = {
   succeed: (title) => {
     toast.success(title)
   },
+  copy: copyText,
   ViewerActions: ViewerActionsSlot,
   fetchRaw,
   errorText,

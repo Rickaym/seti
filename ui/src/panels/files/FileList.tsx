@@ -1,8 +1,8 @@
 import type { FileEntry, FileRoot } from '@seti/shared'
 import { Link } from 'lucide-react'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { copyText } from '@/lib/copy'
 import { relativeTime } from '@/lib/time'
-import { toast } from '@/lib/toast'
 import { FILE_ICONS, fileLook } from '@/panels/files/file-icon'
 import { bytesLabel } from '@/panels/resources/format'
 
@@ -20,13 +20,6 @@ interface FileListProps {
   onOpen: (entry: ListedEntry) => void
   /** The deep link that opens an entry, which its menu copies. */
   linkOf: (entry: ListedEntry) => string
-}
-
-const copyLink = (link: string) => {
-  navigator.clipboard.writeText(link).then(
-    () => toast.success('Link copied'),
-    () => toast.error('Copy failed; open the file and copy the address instead'),
-  )
 }
 
 export function FileList({ entries, roots, showWhere, empty, onOpen, linkOf }: FileListProps) {
@@ -72,7 +65,7 @@ export function FileList({ entries, roots, showWhere, empty, onOpen, linkOf }: F
               <ContextMenuContent>
                 <ContextMenuItem
                   onSelect={() => {
-                    copyLink(linkOf(entry))
+                    void copyText(linkOf(entry), 'Link')
                   }}
                 >
                   <Link />

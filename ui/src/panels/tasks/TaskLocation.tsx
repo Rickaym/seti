@@ -2,7 +2,7 @@ import type { Task } from '@seti/shared'
 import { Folder, FolderGit2, GitBranch, Lock, MapPin, X } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
-import { toast } from '@/lib/toast'
+import { copyText } from '@/lib/copy'
 import { AddFolder } from '@/panels/tasks/AddFolder'
 import { removeFolder } from '@/panels/tasks/folder-actions'
 
@@ -45,13 +45,6 @@ function displayOf(entry: Entry): { name: string; where: string } {
   return { name, where }
 }
 
-function copyPath(dir: string): void {
-  navigator.clipboard.writeText(dir).then(
-    () => toast.success(`Copied ${dir}`),
-    () => toast.error(`Copy failed; the path is ${dir}`),
-  )
-}
-
 interface EntryProps {
   entry: Entry
   runsHere: boolean
@@ -80,7 +73,7 @@ function EntryRow({ entry, runsHere, onRemove }: EntryProps) {
           aria-label={`Copy path of ${shown.name}${entry.worktree ? ', a worktree' : ''}`}
           className="flex min-w-0 flex-1 items-center gap-1.5 self-stretch text-left outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:min-h-11"
           onClick={() => {
-            copyPath(entry.dir)
+            void copyText(entry.dir, 'Path')
           }}
         >
           <Kind aria-hidden className="size-3 shrink-0 text-muted-foreground" />

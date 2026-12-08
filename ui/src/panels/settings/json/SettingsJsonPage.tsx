@@ -2,7 +2,7 @@ import { SETTINGS_DOC_GROUPS, type SettingsDoc } from '@seti/shared'
 import { Download, Pencil, PenLine, Search } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiGet, errorText } from '@/api'
-import { CopyIconButton } from '@/components/CopyButton'
+import { CopyButton } from '@/components/CopyButton'
 import { OptionSelect } from '@/components/OptionSelect'
 import { ToggleButton } from '@/components/ToggleButton'
 import { HighlightedCode } from '@/components/highlight/HighlightedCode'
@@ -123,7 +123,7 @@ function Sections({
               <>
                 <ModifiedMark count={section.modified} />
                 <SectionReset doc={doc} section={section} onSaved={onSaved} />
-                <CopyIconButton text={text} label={`Copy ${section.path}`} />
+                <CopyButton text={text} label={`Copy ${section.path}`} />
               </>
             }
           >
@@ -177,7 +177,7 @@ function useSettingsDoc() {
 function HeaderActions({ doc, onEdit }: { doc: SettingsDoc; onEdit: () => void }) {
   return (
     <>
-      <CopyIconButton text={asJson(doc)} label="Copy all settings" variant="outline" />
+      <CopyButton text={asJson(doc)} label="Copy all settings" variant="outline" />
       <Button
         size="sm"
         variant="outline"

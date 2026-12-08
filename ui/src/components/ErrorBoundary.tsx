@@ -3,8 +3,8 @@ import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { recoverFromStaleBuild, reloadPage } from '@/components/stale-build-recovery'
 import { Button } from '@/components/ui/button'
+import { copyText } from '@/lib/copy'
 import { isStaleBuildError, type StaleRecovery } from '@/lib/stale-build'
-import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 /** panel fills its area, row is one transcript line, item a status bar slot, inline a block. */
@@ -35,13 +35,6 @@ function details(name: string, error: Error, componentStack: string): string {
   return [`${name}: ${error.message}`, error.stack ?? '', componentStack.trim()]
     .filter((part) => part !== '')
     .join('\n\n')
-}
-
-function copyDetails(text: string): void {
-  navigator.clipboard.writeText(text).then(
-    () => toast.success('Details copied'),
-    () => toast.error('Copy failed; select the text instead'),
-  )
 }
 
 interface FallbackProps {
@@ -95,7 +88,7 @@ function RowFallback({ name, error, componentStack, className }: Omit<FallbackPr
           variant="ghost"
           className="mt-1"
           onClick={() => {
-            copyDetails(details(name, error, componentStack))
+            void copyText(details(name, error, componentStack), 'Details')
           }}
         >
           <Copy />
@@ -150,7 +143,7 @@ function PanelFallback({ name, kind, error, componentStack, className, stale, on
             size="sm"
             variant="ghost"
             onClick={() => {
-              copyDetails(details(name, error, componentStack))
+              void copyText(details(name, error, componentStack), 'Details')
             }}
           >
             <Copy />

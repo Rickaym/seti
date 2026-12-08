@@ -45,11 +45,8 @@ function useDeliver({ api, target, close }: Omit<BodyProps, 'client'>) {
   const { kit } = api
   const copy = useCallback(
     async (text: string, done: string) => {
-      try {
-        await navigator.clipboard.writeText(text)
+      if (await kit.copy(text, 'Command', true)) {
         kit.toast(done)
-      } catch (e) {
-        kit.fail('The command did not copy', kit.errorText(e))
       }
     },
     [kit],
