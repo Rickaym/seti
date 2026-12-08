@@ -75,7 +75,7 @@ test('a mark takes keyboard focus with a visible ring and shows its preview', as
   await page.keyboard.press('Tab')
   const mark = markOf(page, 1)
   await expect(mark).toBeFocused()
-  await expect(mark).toHaveCSS('outline-style', 'solid')
+  await expect(mark).not.toHaveCSS('box-shadow', 'none')
   await expect(page.getByTestId('reference-preview')).toContainText(SOURCES.pr.label)
 })
 
