@@ -68,7 +68,7 @@ function HostRow({ host, onUpdate }: { host: SshHost; onUpdate: (next: SshStatus
     >
       <button
         type="button"
-        className="min-w-0 flex-1 text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        className="focus-ring min-w-0 flex-1 text-left hover:underline"
         onClick={() => {
           openHost(host.alias)
         }}
@@ -164,7 +164,7 @@ function KeyRow({ sshKey }: { sshKey: SshKey }) {
       <div className="min-w-0 flex-1">
         <button
           type="button"
-          className="block max-w-full truncate text-left text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          className="focus-ring block max-w-full truncate text-left text-sm font-medium hover:underline"
           onClick={() => {
             openKey(sshKey.id)
           }}

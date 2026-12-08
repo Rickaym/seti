@@ -115,7 +115,7 @@ export function FileCard({
       className={cn(
         'flex w-full max-w-md cursor-pointer items-start gap-3 rounded-md border border-border bg-card p-2.5 text-left',
         'transition-colors hover:border-primary/40 hover:bg-primary/5',
-        'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+        'focus-ring',
       )}
     >
       <span className="grid size-9 shrink-0 place-items-center rounded-sm bg-primary/10 text-primary">

@@ -25,7 +25,7 @@ interface FieldProps {
 }
 
 const OPTION =
-  'flex min-h-9 w-full items-start gap-2 border border-border px-3 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11'
+  'focus-ring flex min-h-9 w-full items-start gap-2 border border-border px-3 py-2 text-left text-sm hover:bg-accent pointer-coarse:min-h-11'
 
 function OptionText({ option }: { option: QuestionOption }) {
   return (

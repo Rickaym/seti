@@ -89,7 +89,7 @@ function SubjectEditor({ draft, onSubmit }: { draft: MessageDraft; onSubmit: () 
     <Hint text="Edit the subject before it goes">
       <button
         type="button"
-        className="group flex min-w-0 cursor-text items-start gap-1 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:min-h-11"
+        className="focus-ring group flex min-w-0 cursor-text items-start gap-1 text-left pointer-coarse:min-h-11"
         onClick={() => {
           setOpen(true)
         }}

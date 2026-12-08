@@ -41,7 +41,7 @@ function SourceRow({ reference }: { reference: Reference }) {
           target="_blank"
           rel="noreferrer"
           data-link-url={reference.href}
-          className={cn(ENTRY, 'hover:underline focus-visible:outline-2 focus-visible:outline-ring')}
+          className={cn(ENTRY, 'focus-ring hover:underline')}
         >
           {content}
         </a>

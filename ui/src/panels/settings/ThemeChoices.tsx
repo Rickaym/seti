@@ -79,7 +79,7 @@ export function ThemeChoices() {
                     setAccent(option.id)
                   }}
                   className={cn(
-                    'flex size-7 items-center justify-center border border-transparent outline-none hover:border-border focus-visible:ring-2 focus-visible:ring-ring',
+                    'focus-ring flex size-7 items-center justify-center border border-transparent hover:border-border',
                     'aria-pressed:border-foreground pointer-coarse:size-11',
                   )}
                 >

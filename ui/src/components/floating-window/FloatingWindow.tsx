@@ -142,7 +142,7 @@ export function FloatingWindow({ title, escapeCloses = true, place, onClose, hea
             type="button"
             aria-label={`Move ${title.toLowerCase()}`}
             className={cn(
-              'flex h-full cursor-move touch-none items-center gap-2 px-2 text-xs text-muted-foreground outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+              'focus-ring-inset flex h-full cursor-move touch-none items-center gap-2 px-2 text-xs text-muted-foreground select-none',
               header === undefined ? 'min-w-0 flex-1' : 'shrink-0',
             )}
             onPointerDown={begin(null)}
@@ -157,7 +157,7 @@ export function FloatingWindow({ title, escapeCloses = true, place, onClose, hea
         <button
           type="button"
           aria-label={`Close ${title.toLowerCase()}`}
-          className="flex size-8 shrink-0 items-center justify-center text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          className="focus-ring-inset flex size-8 shrink-0 items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground"
           onClick={onClose}
         >
           <X className="size-4" />

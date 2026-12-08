@@ -40,7 +40,7 @@ function DrawerItem({ item, current, dot, onSelect }: DrawerItemProps) {
       aria-describedby={describedBy(dot && newsId, badge !== null && countId)}
       onClick={onSelect}
       className={cn(
-        'flex min-h-11 items-center gap-3 px-4 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'focus-ring flex min-h-11 items-center gap-3 px-4 text-left text-sm',
         current ? 'bg-primary text-primary-foreground' : 'text-foreground/80 hover:bg-accent',
       )}
     >

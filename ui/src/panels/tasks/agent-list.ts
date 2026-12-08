@@ -9,7 +9,7 @@ export const repoLabel = (task: Pick<Task, 'cwd' | 'repos'>) =>
 export const rowHint = (task: Task, iso: string) => `${repoLabel(task)}\n${relativeTime(iso)}`
 
 export const ROW =
-  'flex w-full items-center gap-1.5 border-b border-border px-3 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11'
+  'focus-ring-inset flex w-full items-center gap-1.5 border-b border-border px-3 py-2 text-left hover:bg-accent pointer-coarse:min-h-11'
 
 const lastSegment = (path: string) => path.split('/').filter(Boolean).at(-1) ?? path
 

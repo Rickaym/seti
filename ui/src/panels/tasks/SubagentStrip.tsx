@@ -85,7 +85,7 @@ export const SubagentStrip = memo(function SubagentStripView({
         onClick={toggle}
         className={cn(
           LINE,
-          'flex h-7 w-full items-center gap-1.5 text-left text-2xs text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11',
+          'focus-ring-inset flex h-7 w-full items-center gap-1.5 text-left text-2xs text-muted-foreground hover:bg-accent pointer-coarse:min-h-11',
         )}
       >
         <ChevronRight className={cn('size-3 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />

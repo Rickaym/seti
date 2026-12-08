@@ -13,7 +13,7 @@ import { filterAgents, groupAgents, repoLabel, type AgentRow } from '@/panels/ta
 import { reasonLine } from '@/panels/tasks/status-label'
 
 const ROW =
-  'flex w-full min-h-11 items-center gap-1.5 border-b border-border px-3 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset'
+  'focus-ring-inset flex w-full min-h-11 items-center gap-1.5 border-b border-border px-3 py-2 text-left hover:bg-accent'
 
 const GROUP_HEADER =
   'sticky top-0 z-10 border-b border-border bg-background px-3 py-1 text-2xs font-semibold text-muted-foreground'

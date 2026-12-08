@@ -78,7 +78,7 @@ function EntryRow({ entry, runsHere, onRemove }: EntryProps) {
         <button
           type="button"
           aria-label={`Copy path of ${shown.name}${entry.worktree ? ', a worktree' : ''}`}
-          className="flex min-w-0 flex-1 items-center gap-1.5 self-stretch text-left outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:min-h-11"
+          className="focus-ring flex min-w-0 flex-1 items-center gap-1.5 self-stretch text-left hover:text-foreground pointer-coarse:min-h-11"
           onClick={() => {
             copyPath(entry.dir)
           }}

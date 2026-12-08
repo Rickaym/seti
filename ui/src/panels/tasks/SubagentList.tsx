@@ -15,7 +15,7 @@ export const LINE = 'px-5 max-md:px-3 in-data-agent-frame:px-2'
 
 const ROW = cn(
   LINE,
-  'flex w-full items-center gap-2 py-1 text-left text-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11',
+  'focus-ring-inset flex w-full items-center gap-2 py-1 text-left text-xs hover:bg-accent pointer-coarse:min-h-11',
 )
 
 const SIDE = 'shrink-0 text-2xs text-muted-foreground tabular-nums'

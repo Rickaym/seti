@@ -40,7 +40,7 @@ function SectionButton({ item, current, dot, onSelect }: SectionButtonProps) {
             onSelect(item.key)
           }}
           className={cn(
-            'relative flex size-9 items-center justify-center rounded-none transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'focus-ring relative flex size-9 items-center justify-center rounded-none transition-colors',
             current
               ? 'bg-primary text-primary-foreground'
               : 'text-foreground/70 hover:bg-accent hover:text-accent-foreground',

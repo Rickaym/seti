@@ -73,7 +73,7 @@ export function WorkspaceSwitcher({ workspaces, current }: WorkspaceSwitcherProp
               type="button"
               aria-label={`Workspace: ${name}`}
               aria-description={elsewhere > 0 ? elsewhereLabel(elsewhere) : undefined}
-              className="flex w-full min-w-0 items-center gap-1.5 px-1.5 py-1 text-left text-xs font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+              className="focus-ring flex w-full min-w-0 items-center gap-1.5 px-1.5 py-1 text-left text-xs font-medium hover:bg-accent pointer-coarse:min-h-11"
             >
               <Layers className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{name}</span>

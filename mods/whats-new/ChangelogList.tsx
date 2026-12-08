@@ -52,7 +52,7 @@ function EntryRow({ entry }: { entry: ChangelogEntry }) {
             onClick={() => {
               setOpen(!open)
             }}
-            className={cn(rowClass, 'outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+            className={cn(rowClass, 'focus-ring')}
           >
             {summary}
           </button>

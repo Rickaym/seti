@@ -65,7 +65,7 @@ function ActionRow({ action, onChosen }: { action: AgentAction; onChosen: () => 
     <button
       type="button"
       aria-label={action.ariaLabel}
-      className="flex min-h-11 items-center gap-3 px-4 text-left text-sm text-foreground/80 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+      className="focus-ring flex min-h-11 items-center gap-3 px-4 text-left text-sm text-foreground/80 hover:bg-accent"
       onClick={() => {
         onChosen()
         action.onSelect()

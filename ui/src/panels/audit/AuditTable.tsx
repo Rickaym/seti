@@ -60,7 +60,7 @@ function SummaryToggle({
       aria-expanded={open}
       aria-controls={detailsId(event)}
       onClick={onToggle}
-      className="flex w-full min-w-0 items-start gap-1 text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+      className="focus-ring flex w-full min-w-0 items-start gap-1 text-left hover:underline pointer-coarse:min-h-11"
     >
       <ChevronRight
         aria-hidden

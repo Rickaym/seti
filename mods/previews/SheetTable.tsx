@@ -267,7 +267,7 @@ export function SheetTable({ grid, visible, names, selected, onSelect, onCopy, l
       }}
       onClick={onClick}
       onKeyDown={onKeyDown}
-      className="min-h-0 flex-1 overflow-auto text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="focus-ring min-h-0 flex-1 overflow-auto text-xs"
       style={{ scrollPaddingTop: ROW_HEIGHT, scrollPaddingLeft: numberWidth }}
     >
       <div className="w-max min-w-full">

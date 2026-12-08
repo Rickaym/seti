@@ -91,7 +91,7 @@ function WrittenText({ id, agent, full, onOpen }: TextProps) {
           type="button"
           aria-label={`Open ${agent}: ${full}`}
           className={cn(
-            'text-left text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
+            'focus-ring text-left text-sm hover:underline',
             expanded ? 'break-all whitespace-pre-wrap' : 'line-clamp-2 break-all',
           )}
           onClick={onOpen}
@@ -143,7 +143,7 @@ function PlainText({ id, agent, full, onOpen, plain, raw, ...message }: TextProp
         id={id}
         type="button"
         aria-label={`Open ${agent}: ${said}`}
-        className="text-left text-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        className="focus-ring text-left text-sm hover:underline"
         onClick={onOpen}
       >
         <PlainWords plain={plain} bare />
