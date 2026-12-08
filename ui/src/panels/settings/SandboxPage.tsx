@@ -193,7 +193,7 @@ function SandboxForm({ status, onSaved }: { status: SandboxStatus; onSaved: (nex
           </div>
         </SettingsCard>
         <SandboxMcpCard servers={status.mcp_servers} />
-        <SettingsCard title="Hidden paths">
+        <SettingsCard fold title="Hidden paths">
           <div className="space-y-1.5 p-3">
             <FindableTextarea
               aria-label="Hidden paths"

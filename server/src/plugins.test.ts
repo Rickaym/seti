@@ -9,7 +9,14 @@ import type { HttpError } from './http.js'
 import type { DetailsTarget, PluginCli } from './plugin-cli.js'
 import { readPluginFolder, resolvePluginPath } from './plugin-folder.js'
 import { pluginStateFiles, stateWatch } from './plugin-state.js'
-import { createPluginCatalog, retireBundledPlugins, sdkPlugins, taskPluginConfigs } from './plugins.js'
+import {
+  createPluginCatalog,
+  retireBundledPlugins,
+  sdkPlugins,
+  serverPlugin,
+  taskPluginConfigs,
+  taskPluginsOff,
+} from './plugins.js'
 import { auditEvents } from './store/audit.js'
 import { setiPlugins, taskPluginChoices } from './store/plugins.js'
 import { userApi } from './test-api.js'
@@ -195,6 +202,12 @@ describe('Seti default plugin routes', () => {
   })
 })
 
+it('reads the plugin of a plugin server by name', () => {
+  expect(serverPlugin('plugin:slack:files')).toBe('slack')
+  expect(serverPlugin('slack')).toBeNull()
+  expect(serverPlugin('claude.ai Slack')).toBeNull()
+})
+
 describe('plugins of a task', () => {
   let loaded: SetiPlugin
   let skipped: SetiPlugin
@@ -222,6 +235,12 @@ describe('plugins of a task', () => {
       expect(lastOptions()?.plugins).toEqual([{ type: 'local', path: loaded.path }])
     })
     expect(await taskPluginConfigs(task.data.id)).toEqual([{ type: 'local', path: loaded.path }])
+    expect(await taskPluginsOff(task.data.id)).toEqual(
+      new Map([
+        ['skipped', { id: skipped.id, name: 'skipped' }],
+        ['off', { id: off.id, name: 'off' }],
+      ]),
+    )
 
     const created = await send<AuditPage>('GET', '/audit?kind=task.created&limit=1')
     expect(created.data.events[0]?.detail).toMatchObject({ plugins: ['loaded'], disabled_plugins: ['skipped'] })

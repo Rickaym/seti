@@ -14,9 +14,9 @@ test('the resources page sets the CPU cap of every agent, turns it off and goes 
   await page.goto('/#settings/resources')
   const card = page.getByRole('region', { name: 'CPU cap' })
   await expect(card).toContainText(`Default: ${coresLabel(defaults.quota_percent ?? 0)}`)
-  const toggle = card.getByRole('button', { name: 'CPU cap', exact: true })
+  const toggle = card.getByRole('switch', { name: 'CPU cap', exact: true })
   const field = card.getByRole('spinbutton', { name: 'Cores' })
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await expect(field).toHaveValue(cores)
   await expect(card).toContainText(`of ${coresLabel(max)}`)
 

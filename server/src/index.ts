@@ -35,6 +35,7 @@ import {
 import { openDatabase, sql, tasks } from './db.js'
 import { settleDefaultModels } from './default-models.js'
 import { startDiskWatch } from './disk-watch.js'
+import { collectDockerSlices } from './docker-switch.js'
 import { cutDreamsAtStart } from './dreams/start.js'
 import { startDreamTicker } from './dreams/ticker.js'
 import { startTrashSweep } from './dreams/trash.js'
@@ -233,6 +234,7 @@ relayTaskEvents()
 relayTeamEvents()
 await auditEvents.sealPending()
 await stopLeftoverScopes()
+inBackground('docker slices', collectDockerSlices)
 if (!NODE_SPLIT) {
   await keepLeftoverRequests()
 }

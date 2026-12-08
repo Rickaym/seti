@@ -232,7 +232,7 @@ function Row({
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium">{item.name}</div>
         <RowNotes item={item} />
-        <McpSessionNote item={item} {...(onSignIn === undefined ? {} : { onSignIn })} />
+        <McpSessionNote item={item} onSignIn={onSignIn} onChange={onChange} />
       </div>
       {!plain && <SourceMark custom={item.override !== null} hint={source.hint} label={source.label} />}
       {!plain && item.override !== null && locked === null && (

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { awsRoleName } from './aws.js'
 import type { McpSignIn, McpStatus } from './capabilities.js'
+import type { DockerAccess } from './docker.js'
 import type { SetiControlLevel } from './seti-control.js'
 
 /**
@@ -55,6 +56,14 @@ export interface McpSessionState {
   sign_in: McpSignIn
   /** When the session reported it. */
   at: string
+  /** The plugin, off for this agent, that brings the server; turning it on loads the server. */
+  plugin_off?: PluginRef
+}
+
+/** A Seti plugin by its access id and its name. */
+export interface PluginRef {
+  id: string
+  name: string
 }
 
 export interface AccessProfile {
@@ -116,6 +125,8 @@ export interface TaskAccessView {
   workers: boolean
   /** Allowlist entries the user added for this agent alone, beside the shared list. */
   hosts: string[]
+  /** Its Docker switch, which only the user turns on, and why it cannot apply here. */
+  docker: DockerAccess
   aws: AwsOutcome
   github: GitHubOutcome
 }

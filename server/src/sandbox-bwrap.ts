@@ -1,6 +1,6 @@
 import type { Mount } from './sandbox-mounts.js'
 
-function mountArgs(mount: Mount): string[] {
+export function mountArgs(mount: Mount): string[] {
   switch (mount.kind) {
     case 'bind':
       return ['--bind', mount.src, mount.dest]
@@ -16,15 +16,16 @@ function mountArgs(mount: Mount): string[] {
 }
 
 /**
- * bwrap arguments: fresh pid, network, ipc and uts namespaces, then the mounts. An interactive
+ * bwrap arguments: fresh pid, network, ipc and uts namespaces, then the mounts; without its own
+ * network, a sandbox shares the one it starts in, such as its container engine's. An interactive
  * command keeps its terminal as the controlling one: it holds a pseudo-terminal of its own that
  * no process outside the sandbox reads, so the new session that guards a shared one is left out.
  */
-export function bwrapArgs(mounts: readonly Mount[], cwd: string, interactive = false): string[] {
+export function bwrapArgs(mounts: readonly Mount[], cwd: string, interactive = false, ownNetwork = true): string[] {
   return [
     '--unshare-user',
     '--unshare-pid',
-    '--unshare-net',
+    ...(ownNetwork ? ['--unshare-net'] : []),
     '--unshare-ipc',
     '--unshare-uts',
     '--hostname',

@@ -8,9 +8,10 @@ import {
 } from '@seti/shared'
 import { sandboxed } from './aws-access.js'
 import { ownProjects, readHostConfig, taskBorrowedServers } from './mcp-borrowed.js'
-import { mcpCatalog, serverProblems, taskMcpServers } from './mcp-selection.js'
+import { mcpCatalog, serverProblems, taskMcpServers, unloadable } from './mcp-selection.js'
 import { sessionMcp, sessionState } from './mcp-session-status.js'
 import { tokenServers } from './mcp-sign-in.js'
+import { serverPlugin, taskPluginsOff } from './plugins.js'
 import { loadsUserServers } from './runtimes/capabilities.js'
 import { signedInServers } from './sandbox-mcp.js'
 
@@ -34,6 +35,7 @@ async function sessionStates(task: Task): Promise<(name: string) => McpSessionSt
     typeof entry === 'object' && entry !== null && 'mcpServers' in entry ? entry.mcpServers : undefined,
   )
   const isSandboxed = await sandboxed(task)
+  const pluginsOff = await taskPluginsOff(task.id)
   const signedIn = signedInServers()
   const stored = tokenServers()
   return (name) => {
@@ -44,6 +46,7 @@ async function sessionStates(task: Task): Promise<(name: string) => McpSessionSt
       signedIn: signedIn.has(name),
       tokenStored: stored.has(name),
       inSetup: config !== undefined,
+      pluginOff: pluginsOff.get(serverPlugin(name) ?? ''),
     }
     return sessionState(name, report, context)
   }
@@ -74,21 +77,23 @@ export async function mcpItems(task: Task | null): Promise<AccessItem[]> {
       : await taskMcpServers(task.id)
   const stateOf = task === null || !loadsUserServers(task.runtime) ? () => null : await sessionStates(task)
   const problem = task === null ? () => null : serverProblems(task.runtime)
-  return servers.map((server) => {
-    const unusable = problem(server.name)
-    return {
-      kind: 'mcp',
-      id: server.name,
-      name: server.name,
-      detail: mcpDetail(server),
-      default_enabled: server.default_enabled,
-      credential: server.credential,
-      override: server.choice,
-      enabled: server.enabled,
-      jump_for: [],
-      missing_key: [],
-      session: server.enabled && unusable === null ? stateOf(server.name) : null,
-      unusable,
-    }
-  })
+  return servers
+    .filter((server) => !unloadable(server.name, server.known))
+    .map((server) => {
+      const unusable = problem(server.name)
+      return {
+        kind: 'mcp',
+        id: server.name,
+        name: server.name,
+        detail: mcpDetail(server),
+        default_enabled: server.default_enabled,
+        credential: server.credential,
+        override: server.choice,
+        enabled: server.enabled,
+        jump_for: [],
+        missing_key: [],
+        session: server.enabled && unusable === null ? stateOf(server.name) : null,
+        unusable,
+      }
+    })
 }

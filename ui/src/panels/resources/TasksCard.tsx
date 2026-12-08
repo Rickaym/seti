@@ -205,7 +205,7 @@ export function TasksCard({ resources }: { resources: Resources }) {
   const narrow = useNarrow()
   const rows = resources.tasks
   return (
-    <SettingsCard title="Agents">
+    <SettingsCard fold title="Agents">
       <Totals totals={resources.totals} history={resources.history} />
       {rows.length === 0 && <CardNote>No runtime process is open.</CardNote>}
       {rows.length > 0 && (narrow ? <TaskList rows={rows} /> : <TaskTable rows={rows} />)}

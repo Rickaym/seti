@@ -30,8 +30,12 @@ const agents = new Map<string, Promise<RunningAgent>>()
 /** Every ssh-agent this process started and that still runs. */
 const spawned = new Set<ChildProcess>()
 
+/** Set once the process stops its ssh-agents, after which none starts. */
+let stopping = false
+
 /** Stops every ssh-agent this process started, by its own pid, as the process ends. */
 export function killSshAgents(): void {
+  stopping = true
   agents.clear()
   for (const child of spawned) {
     child.kill('SIGTERM')
@@ -92,6 +96,9 @@ function stopLeftBehind(dir: string, socket: string): void {
  * systems, which clears setpriv's parent-death signal, so the server stops each one itself.
  */
 async function start(id: string, dir: string, keys: KeyLoader): Promise<RunningAgent> {
+  if (stopping) {
+    throw new Error('Seti is stopping, so no ssh-agent starts')
+  }
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   fs.chmodSync(dir, 0o700)
   const socket = path.join(dir, SSH_AGENT_SOCKET)
