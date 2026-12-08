@@ -3,6 +3,7 @@ import { Check, Server, ShieldAlert, X } from 'lucide-react'
 import { useId } from 'react'
 import { Hint } from '@/components/Hint'
 import { Markdown } from '@/components/Markdown'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -32,11 +33,7 @@ function OptionText({ option }: { option: QuestionOption }) {
     <span className="min-w-0 flex-1">
       <span className="flex flex-wrap items-center gap-1.5 font-medium">
         {shownLabel(option.label)}
-        {isRecommended(option.label) && (
-          <span className="rounded-sm border border-border px-1 text-2xs font-normal text-muted-foreground">
-            Recommended
-          </span>
-        )}
+        {isRecommended(option.label) && <Badge variant="outline">Recommended</Badge>}
       </span>
       {option.description !== null && <span className="block text-xs text-muted-foreground">{option.description}</span>}
     </span>

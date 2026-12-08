@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { apiPost } from '@/api'
 import { CardNote } from '@/components/CardNote'
 import { ServiceIcon } from '@/components/service-icon/ServiceIcon'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -46,9 +47,9 @@ function ConnectorRow({ connector, onOpen }: { connector: McpConnector; onOpen: 
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate text-sm font-medium">{connector.title}</span>
-            <span className="ml-auto shrink-0 border border-border px-1 text-2xs leading-4 text-muted-foreground">
+            <Badge variant="outline" className="ml-auto">
               {needOf(connector)}
-            </span>
+            </Badge>
           </span>
           <span className="truncate font-mono text-2xs text-muted-foreground">{whereOf(connector)}</span>
           {connector.description !== '' && (

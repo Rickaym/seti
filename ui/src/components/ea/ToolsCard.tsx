@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { apiGetValid, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
+import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { SettingsCard } from '@/panels/settings/layout'
@@ -27,10 +28,10 @@ function GateBadge({ gate }: { gate: EaToolGate }) {
   }
   return (
     <Hint text={GATE_HINT[gate]}>
-      <span className="inline-flex shrink-0 items-center gap-1 border border-border px-1.5 py-0.5 text-2xs text-muted-foreground">
-        <Icon className="size-3" aria-hidden />
+      <Badge variant="outline">
+        <Icon aria-hidden />
         {GATE_LABEL[gate]}
-      </span>
+      </Badge>
     </Hint>
   )
 }

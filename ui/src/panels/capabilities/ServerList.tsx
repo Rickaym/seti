@@ -2,27 +2,24 @@ import type { McpServer, McpStatus, McpTool } from '@seti/shared'
 import { ChevronDown, ChevronRight, KeyRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { explainMcpError } from '@/lib/mcp-error'
 import { cn } from '@/lib/utils'
 import { RuntimeTag } from './RuntimeTag'
 import type { ServerView } from './filter'
 
-const STATUS_STYLE: Record<McpStatus, { label: string; className: string }> = {
-  connected: { label: 'connected', className: 'bg-success/20 text-foreground' },
-  'needs-auth': { label: 'needs auth', className: 'bg-warning/30 text-foreground' },
-  failed: { label: 'failed', className: 'bg-destructive/20 text-destructive' },
-  pending: { label: 'pending', className: 'bg-muted text-muted-foreground' },
-  disabled: { label: 'disabled', className: 'bg-muted text-muted-foreground' },
+const STATUS_STYLE: Record<McpStatus, { label: string; variant: BadgeVariant }> = {
+  connected: { label: 'connected', variant: 'success' },
+  'needs-auth': { label: 'needs auth', variant: 'warning' },
+  failed: { label: 'failed', variant: 'destructive' },
+  pending: { label: 'pending', variant: 'muted' },
+  disabled: { label: 'disabled', variant: 'muted' },
 }
 
 function McpStatusPill({ status }: { status: McpStatus }) {
   const style = STATUS_STYLE[status]
-  return (
-    <span className={cn('px-1.5 py-0.5 text-2xs font-semibold whitespace-nowrap uppercase', style.className)}>
-      {style.label}
-    </span>
-  )
+  return <Badge variant={style.variant}>{style.label}</Badge>
 }
 
 function Flag({ label, className }: { label: string; className: string }) {
