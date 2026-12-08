@@ -1,7 +1,10 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FILE_MARKER, RUN_MARKER, failOnLeaks, leakedProcesses, reapLeaks } from './test-leaks.js'
+import { FILE_MARKER, RUN_MARKER, failOnLeaks, leakedProcesses, reapLeaks, runTag } from './test-leaks.js'
 
 const groups: number[] = []
 
@@ -45,6 +48,25 @@ describe('the leaked process guard', () => {
       expect(leakedProcesses(run)).toEqual([])
     })
     expect(leakedProcesses(other).map((leak) => leak.file)).toContain('src/other.test.ts')
+  })
+
+  it("finds an ssh-agent left on a socket in its run's temp folder, though its environment is closed", async () => {
+    const run = randomUUID()
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `seti-test-${runTag(run)}-`))
+    const socket = path.join(dir, 'agent.sock')
+    const shell = spawn('/bin/bash', ['-c', `ssh-agent -D -a '${socket}' & exit 0`], {
+      stdio: 'ignore',
+      detached: true,
+    })
+    groups.push(shell.pid ?? 0)
+    try {
+      await vi.waitFor(() => {
+        expect(leakedProcesses(run).map((leak) => leak.command)).toEqual([`ssh-agent -D -a ${socket}`])
+      })
+      expect(leakedProcesses(randomUUID())).toEqual([])
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('passes a run that left nothing behind', async () => {
