@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { InfoTip } from '@/components/InfoTip'
 import { OptionSelect } from '@/components/OptionSelect'
+import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { NotOnRuntime } from '@/panels/tasks/NotOnRuntime'
 import { BYPASS_DETAIL, saveBypass } from '@/panels/tasks/setting-actions'
@@ -110,10 +111,10 @@ export function BypassBadge({ until }: { until: string | null }) {
   }
   return (
     <Hint text={`Bypass until ${clock(until)}: tools run without asking, except ask rules`}>
-      <span className="inline-flex shrink-0 items-center gap-1 border border-border px-1.5 py-px text-2xs font-semibold text-muted-foreground uppercase">
-        <FastForward className="size-3" aria-hidden />
+      <Badge variant="outline">
+        <FastForward aria-hidden />
         <span className="@max-[24rem]/agent:sr-only">Bypass</span>
-      </span>
+      </Badge>
     </Hint>
   )
 }

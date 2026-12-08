@@ -76,6 +76,37 @@ function tooBroad(root: string): boolean {
   return resolved === path.parse(resolved).root || resolved === os.homedir()
 }
 
+/** Why `dir` is not a plain absolute path one level below `rootPath`, or null when it is. */
+function shapeRefusal(dir: string, rootPath: string): string | null {
+  if (!path.isAbsolute(dir) || path.normalize(dir) !== dir || dir.endsWith(path.sep)) {
+    return `${dir} is not a plain absolute path`
+  }
+  if (tooBroad(rootPath)) {
+    return `${rootPath} is too broad a root to remove folders from`
+  }
+  return dir === rootPath || path.dirname(dir) !== rootPath ? `${dir} is not directly inside ${rootPath}` : null
+}
+
+/** Why `dir` is not a real directory whose real path stays in the root; else that real path. */
+function entryRefusal(dir: string, rootPath: string): { refusal: string } | { real: string } {
+  const stat = fs.lstatSync(dir, { throwIfNoEntry: false })
+  if (stat === undefined) {
+    return { refusal: `${dir} does not exist` }
+  }
+  if (stat.isSymbolicLink()) {
+    return { refusal: `${dir} is a symlink` }
+  }
+  if (!stat.isDirectory()) {
+    return { refusal: `${dir} is not a directory` }
+  }
+  const realRoot = realOrNull(rootPath)
+  const real = realOrNull(dir)
+  if (realRoot === null || real === null || real !== path.join(realRoot, path.basename(dir))) {
+    return { refusal: `${dir} resolves outside ${rootPath}` }
+  }
+  return { real }
+}
+
 /**
  * Why Seti must not remove `dir` from `root`, or null when it may. It may only when `dir` is a
  * plain absolute path exactly one level below the root, a real directory rather than a symlink,
@@ -83,32 +114,16 @@ function tooBroad(root: string): boolean {
  */
 export function removalRefusal(dir: string, root: OwnedRoot, others: readonly DirUser[]): string | null {
   const rootPath = OWNED_ROOTS[root]
-  if (!path.isAbsolute(dir) || path.normalize(dir) !== dir || dir.endsWith(path.sep)) {
-    return `${dir} is not a plain absolute path`
+  const shape = shapeRefusal(dir, rootPath)
+  if (shape !== null) {
+    return shape
   }
-  if (tooBroad(rootPath)) {
-    return `${rootPath} is too broad a root to remove folders from`
-  }
-  if (dir === rootPath || path.dirname(dir) !== rootPath) {
-    return `${dir} is not directly inside ${rootPath}`
-  }
-  const stat = fs.lstatSync(dir, { throwIfNoEntry: false })
-  if (stat === undefined) {
-    return `${dir} does not exist`
-  }
-  if (stat.isSymbolicLink()) {
-    return `${dir} is a symlink`
-  }
-  if (!stat.isDirectory()) {
-    return `${dir} is not a directory`
-  }
-  const realRoot = realOrNull(rootPath)
-  const real = realOrNull(dir)
-  if (realRoot === null || real === null || real !== path.join(realRoot, path.basename(dir))) {
-    return `${dir} resolves outside ${rootPath}`
+  const entry = entryRefusal(dir, rootPath)
+  if ('refusal' in entry) {
+    return entry.refusal
   }
   for (const other of others) {
-    const used = usedDirs(other).find((p) => within(p, dir) || within(realOrNull(p) ?? p, real))
+    const used = usedDirs(other).find((p) => within(p, dir) || within(realOrNull(p) ?? p, entry.real))
     if (used !== undefined) {
       return `agent ${other.id} uses ${used}`
     }

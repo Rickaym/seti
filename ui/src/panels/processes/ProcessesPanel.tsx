@@ -15,6 +15,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Hint } from '@/components/Hint'
 import { PaneSplitter } from '@/components/resize/ResizablePane'
 import { usePaneResize } from '@/components/resize/usePaneResize'
+import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useNow } from '@/hooks/useNow'
@@ -31,13 +32,11 @@ import { TerminalRow } from './TerminalRow'
 import { OPEN_POLL_MS, processesLabel, type AgentProcessesState } from './useAgentProcesses'
 import { usePolledGet } from './usePolledGet'
 
-const PILL = 'shrink-0 px-1.5 py-0.5 text-2xs font-semibold uppercase'
-
-const SHELL_STYLE: Record<BackgroundShellStatus, string> = {
-  running: 'bg-primary text-primary-foreground animate-pulse',
-  completed: 'bg-success/20 text-foreground',
-  failed: 'bg-destructive/20 text-destructive',
-  killed: 'bg-muted text-muted-foreground',
+const SHELL_VARIANT: Record<BackgroundShellStatus, BadgeVariant> = {
+  running: 'primary',
+  completed: 'success',
+  failed: 'destructive',
+  killed: 'muted',
 }
 
 const SHELL_LABEL: Record<BackgroundShellStatus, string> = {
@@ -60,11 +59,16 @@ const CAUSE_HINT: Record<ShellStopCause, string> = {
 function ShellPill({ shell }: { shell: BackgroundShell }) {
   const cause = shell.stop_cause
   if (cause === null) {
-    return <span className={cn(PILL, SHELL_STYLE[shell.status])}>{SHELL_LABEL[shell.status]}</span>
+    const running = shell.status === 'running'
+    return (
+      <Badge variant={SHELL_VARIANT[shell.status]} strong={running} className={cn(running && 'animate-pulse')}>
+        {SHELL_LABEL[shell.status]}
+      </Badge>
+    )
   }
   return (
     <Hint text={CAUSE_HINT[cause]}>
-      <span className={cn(PILL, 'bg-warning/20 text-foreground')}>{CAUSE_LABEL[cause]}</span>
+      <Badge variant="warning">{CAUSE_LABEL[cause]}</Badge>
     </Hint>
   )
 }
@@ -182,7 +186,7 @@ function ProcessRow({ process, onStop }: { process: AgentProcess; onStop: (p: Ag
       </Hint>
       {label !== undefined && (
         <Hint text={KIND_HINT[process.kind] ?? label}>
-          <span className="shrink-0 border border-border px-1 text-2xs text-muted-foreground">{label}</span>
+          <Badge variant="outline">{label}</Badge>
         </Hint>
       )}
       <Hint slow text="CPU">

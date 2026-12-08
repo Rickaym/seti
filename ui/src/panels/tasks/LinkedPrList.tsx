@@ -1,5 +1,6 @@
 import { List, Plus, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { ScrollOnHover } from '@/components/ScrollOnHover'
 import { Button } from '@/components/ui/button'
@@ -169,9 +170,7 @@ function LinkedPrList({ prs, ...rest }: ListProps) {
         />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-testid="linked-pr-list">
-        {matches.length === 0 && (
-          <p className="p-3 text-xs text-muted-foreground">No linked PR matches &ldquo;{query.trim()}&rdquo;.</p>
-        )}
+        {matches.length === 0 && <CardNote>No linked PR matches &ldquo;{query.trim()}&rdquo;.</CardNote>}
         <GroupedRows key={query} matches={matches} {...rest} />
       </div>
     </>

@@ -1,5 +1,5 @@
 import { Code, PencilLine, PencilOff, Save, Search } from 'lucide-react'
-import { CopyIconButton } from '@/components/CopyButton'
+import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
 import { ToggleButton } from '@/components/ToggleButton'
 import { TEXT_KEYS } from '@/components/find/find-keys'
@@ -39,7 +39,7 @@ export function EditActions({
 }: EditActionsProps) {
   return (
     <>
-      <CopyIconButton text={text} label="Copy contents" variant="outline" />
+      <CopyButton text={text} label="Copy contents" variant="outline" />
       {onFind !== null && (
         <Hint text={`Find in this file (${TEXT_KEYS.find})`}>
           <Button variant="outline" size="icon-sm" aria-label="Find in file" onClick={onFind}>

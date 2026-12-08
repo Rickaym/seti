@@ -336,6 +336,10 @@ Report a vulnerability through GitHub's private vulnerability reporting on
   does to the agent. Archive is also on each row of the agent list, on hover or keyboard focus, and
   the list menu's Archive agents keeps it on every row for touch screens. Archiving from a row asks
   nothing, since its toast offers Undo.
+- A short state or kind on a row (running, failed, Built-in, installed) is a `Badge`
+  (`ui/src/components/ui/badge.tsx`): muted or outline for a kind, success, warning or destructive
+  for a state, primary for Seti's own; `strong` fills it for the state that needs the eye, such as
+  a running agent. Names, links and counts are not badges.
 - Components come from `ui/src/components/ui` (shadcn) and colours from the theme tokens, so every
   theme and both modes work.
 

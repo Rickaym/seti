@@ -1,6 +1,7 @@
 import { listedStatus, type TaskListEntry } from '@seti/shared'
 import { Check, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Input } from '@/components/ui/input'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
@@ -108,7 +109,7 @@ export function AgentPicker({ tasks, picked, onPick, onNewAgent, newAgentBlocked
       </Hint>
       <div role="radiogroup" aria-label="Agents" className="min-h-0 flex-1 overflow-y-auto">
         {tasks.length > 0 && needsYou.length + others.length === 0 && (
-          <p className="p-3 text-sm text-muted-foreground">No agents match &quot;{query.trim()}&quot;.</p>
+          <CardNote>No agents match &quot;{query.trim()}&quot;.</CardNote>
         )}
         {needsYou.length > 0 && (
           <div role="group" aria-label="Needs you">

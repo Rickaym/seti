@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { ServiceIcon } from '@/components/service-icon/ServiceIcon'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -33,9 +34,9 @@ function TemplateRow({ template, onPick }: { template: ConnectionTemplate; onPic
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate text-sm font-medium">{template.title}</span>
-            <span className="ml-auto shrink-0 border border-border px-1 text-2xs leading-4 text-muted-foreground">
+            <Badge variant="outline" className="ml-auto">
               {needOf(template)}
-            </span>
+            </Badge>
           </span>
           <span className="line-clamp-2 text-muted-foreground">{template.description}</span>
           <span className="truncate font-mono text-2xs text-muted-foreground">{whereOf(template)}</span>

@@ -1,10 +1,8 @@
 import type { TerminalStatus } from '@seti/shared'
 import { Hint } from '@/components/Hint'
-import { cn } from '@/lib/utils'
+import { Badge } from '@/components/ui/badge'
 import { ageLabel } from '@/panels/resources/format'
 import { StopButton } from './StopButton'
-
-const PILL = 'shrink-0 px-1.5 py-0.5 text-2xs font-semibold uppercase'
 
 const secondsSince = (at: string, now: number) => Math.max(0, (now - Date.parse(at)) / 1000)
 
@@ -23,9 +21,9 @@ export function TerminalRow({
     <div data-testid="terminal-row" className="flex items-start gap-2 border border-border p-2">
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex items-center gap-2">
-          <span className={cn(PILL, terminal.attached ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
+          <Badge variant={terminal.attached ? 'primary' : 'muted'} strong={terminal.attached}>
             {terminal.attached ? 'open' : 'closed'}
-          </span>
+          </Badge>
           <span className="min-w-0 truncate text-xs font-medium">Terminal</span>
         </div>
         <Hint slow text={terminal.cwd}>

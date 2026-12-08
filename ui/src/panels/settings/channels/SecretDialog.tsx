@@ -84,7 +84,7 @@ function SecretPart({ created, onPasted }: { created: ChannelSecret; onPasted: (
         <code className="min-w-0 flex-1 break-all" data-testid="webhook-secret">
           {created.secret}
         </code>
-        <CopyButton text={created.secret} label="Secret" />
+        <CopyButton text={created.secret} label="Copy secret" />
       </div>
       <p className="mt-1 text-warning-text">Copy it now: Seti shows it only this once.</p>
     </div>
@@ -122,7 +122,7 @@ export function SecretDialog({
                 <code className="min-w-0 flex-1 break-all" data-testid="webhook-url">
                   {hookUrl(created.channel)}
                 </code>
-                <CopyButton text={hookUrl(created.channel)} label="URL" />
+                <CopyButton text={hookUrl(created.channel)} label="Copy URL" />
               </div>
             </div>
             <Setup channel={created.channel} />

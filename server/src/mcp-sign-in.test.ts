@@ -164,6 +164,7 @@ describe('withSignIn', () => {
     ])
     expect(served.servers.map((s) => s.client_secret_missing ?? false)).toEqual([true, false, false, false])
     expect(served.servers.map((s) => s.short_sign_in ?? false)).toEqual([false, true, false, false])
+    expect(served.servers.map((s) => s.own_client ?? false)).toEqual([true, true, false, true])
     expect(snapshot.servers[0]?.status).toBe('connected')
     expect(summarizeCapabilities(served).servers).toMatchObject({ connected: 3, 'needs-auth': 1 })
   })

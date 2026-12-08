@@ -1,6 +1,7 @@
 import { recipientLabel, type TeamMessage } from '@seti/shared'
 import { ArrowRight, Lock } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 
 const authorName = (message: TeamMessage, handles: ReadonlyMap<string, string>) => {
@@ -29,15 +30,11 @@ export function DirectMark({ message, handles }: { message: TeamMessage; handles
   const from = authorName(message, handles)
   return (
     <Hint text={`Direct message: only ${from}, ${to === 'EA' ? 'the EA' : to} and you see it`}>
-      <span
-        className="inline-flex items-center gap-0.5 rounded-sm bg-muted px-1.5 py-0.5 text-2xs font-semibold text-muted-foreground"
-        data-testid="team-direct"
-        aria-label={`Direct message to ${to}`}
-      >
-        <Lock className="size-3" />
-        <ArrowRight className="size-3" />
+      <Badge className="gap-0.5 normal-case" data-testid="team-direct" aria-label={`Direct message to ${to}`}>
+        <Lock />
+        <ArrowRight />
         {to}
-      </span>
+      </Badge>
     </Hint>
   )
 }

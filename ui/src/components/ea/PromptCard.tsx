@@ -3,7 +3,7 @@ import { ChevronRight, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGetValid, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
-import { CopyIconButton } from '@/components/CopyButton'
+import { CopyButton } from '@/components/CopyButton'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
@@ -49,7 +49,7 @@ function PartBody({ part, query }: { part: EaPromptPart; query: string }) {
           <div className="min-w-0 flex-1">
             <MarkedText text={part.text} query={query} />
           </div>
-          <CopyIconButton text={part.text} label={`Copy ${part.label.toLowerCase()}`} className="size-11" />
+          <CopyButton text={part.text} label={`Copy ${part.label.toLowerCase()}`} className="size-11" />
         </div>
       )}
     </div>

@@ -180,14 +180,14 @@ export function WebhookCard({
       }
     >
       <SettingRow
-        label="URL"
+        label="Copy URL"
         stack
         description={`${preset.label}: signed with ${preset.signature}; secret ${info.secret_rotated_at === null ? 'set' : 'rotated'} ${relativeTime(info.secret_rotated_at ?? info.created_at)}`}
       >
         <code className="max-w-md break-all" data-testid="channel-url">
           {url}
         </code>
-        <CopyButton text={url} label="URL" />
+        <CopyButton text={url} label="Copy URL" />
       </SettingRow>
       {info.unavailable !== null && (
         <SettingRow label="Paused" description={`${info.unavailable}, so this webhook refuses every delivery.`}>

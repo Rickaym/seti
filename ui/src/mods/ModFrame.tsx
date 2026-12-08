@@ -3,6 +3,7 @@ import { type ModBridgeOut, type ModFrameInfo, type ModFrameKind, MOD_BRIDGE_LIM
 import { ExternalLink, Package, RotateCw } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { apiGet, errorText } from '@/api'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { useNarrow } from '@/hooks/useMedia'
@@ -33,7 +34,7 @@ function Chrome({ modName, title, children }: { modName: string; title: string; 
       <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-border px-3 text-xs">
         <Package className="size-3.5 text-muted-foreground" aria-hidden />
         <span className="font-medium">{modName}</span>
-        <span className="rounded-sm bg-muted px-1 text-2xs text-muted-foreground uppercase">mod</span>
+        <Badge>mod</Badge>
         <span className="truncate text-muted-foreground">{title}</span>
       </div>
       {children}

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { relativeTime } from '@/lib/time'
@@ -16,15 +17,10 @@ import { fieldLabel } from './format'
 function ActorBadge({ revision }: { revision: Revision }) {
   const Icon = revision.actor === 'agent' ? Bot : User
   return (
-    <span
-      className={cn(
-        'inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-2xs font-semibold uppercase',
-        ACTOR_STYLE[revision.actor],
-      )}
-    >
-      <Icon className="size-3" aria-hidden />
+    <Badge className={ACTOR_STYLE[revision.actor]}>
+      <Icon aria-hidden />
       {revision.actor === 'agent' ? 'agent' : 'you'}
-    </span>
+    </Badge>
   )
 }
 
