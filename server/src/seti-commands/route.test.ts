@@ -5,6 +5,7 @@ import { createApp } from '../app.js'
 import { tasks } from '../db.js'
 import { refuseDelegates } from '../ea-guard.js'
 import { slashRefusal } from '../mods/commands.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { SETI_RUNNERS } from './run.js'
 
@@ -21,14 +22,11 @@ const TASK = 'seti-commands-agent'
 await tasks.insert({ id: TASK, title: 'Commands', repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
 
 const app = createApp({ access: null, verify: null })
+const { sendRaw } = userApi(app)
 const JSON_TYPE = { 'content-type': 'application/json' }
 
 const run = async (line: string, confirmed = false, auth: Record<string, string> = USER_AUTH) =>
-  app.request(`/api/tasks/${TASK}/seti-commands`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, ...JSON_TYPE },
-    body: JSON.stringify({ line, confirmed }),
-  })
+  sendRaw('POST', `/tasks/${TASK}/seti-commands`, { line, confirmed }, { host: 'localhost', ...auth, ...JSON_TYPE })
 
 const task = async () => tasks.get(TASK)
 
@@ -89,11 +87,12 @@ describe('POST /tasks/:id/seti-commands', () => {
     expect(slashRefusal('/seti:archive')).toContain('never goes to the agent')
     expect(slashRefusal('  /SETI:pin off')).toContain('never goes to the agent')
     expect(slashRefusal('Please run /seti:pin off for me')).toBeNull()
-    const queued = await app.request(`/api/tasks/${TASK}/messages`, {
-      method: 'POST',
-      headers: { host: 'localhost', ...USER_AUTH, ...JSON_TYPE },
-      body: JSON.stringify({ prompt: '/seti:archive', interrupt: false }),
-    })
+    const queued = await sendRaw(
+      'POST',
+      `/tasks/${TASK}/messages`,
+      { prompt: '/seti:archive', interrupt: false },
+      { host: 'localhost', ...USER_AUTH, ...JSON_TYPE },
+    )
     expect(queued.status).toBe(400)
     expect((await task())?.archived_at).toBeNull()
     expect((await task())?.pinned).toBe(true)

@@ -11,6 +11,7 @@ test('on a phone the agent settings start no dream, and the log undoes a dream b
   await dreamt(request, id)
   await page.goto(`/#agents/${id}`)
   await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).tap()
+  await page.getByRole('tab', { name: 'Session' }).tap()
   const nightly = dreams(page).getByRole('switch', { name: 'Nightly' })
   await nightly.scrollIntoViewIfNeeded()
   await expectSwitchTarget(nightly)

@@ -10,6 +10,7 @@ import { auditEvents } from '../store/audit.js'
 import { channelSubscriptions } from '../store/channel-subscriptions.js'
 import { channelStore } from '../store/channels.js'
 import { eaInbox } from '../store/inbox.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { withBundledMods } from '../test-mods.js'
 import { waitIdle } from '../wait-idle.js'
@@ -47,17 +48,9 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 
 const app = createApp()
 const headers = { host: '127.0.0.1:3006', ...USER_AUTH, 'content-type': 'application/json' }
+const { send, sendRaw } = userApi(app)
+const hooks = userApi(app, { prefix: '', headers: {} })
 let taskNumber = 0
-
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-const api = async <T>(method: string, path: string, body?: unknown) => {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  return { status: res.status, data: ((await res.json()) as { data: T }).data }
-}
 
 async function newTask(mode: 'wake' | 'queue' | 'off' = 'wake', title?: string): Promise<string> {
   taskNumber += 1
@@ -69,7 +62,7 @@ async function newTask(mode: 'wake' | 'queue' | 'off' = 'wake', title?: string):
 }
 
 async function channel(preset: 'generic' | 'github', subscribeEa = false) {
-  const created = await api<ChannelSecret>('POST', '/channels', {
+  const created = await send<ChannelSecret>('POST', '/channels', {
     name: `Hook ${preset}`,
     preset,
     subscribe_ea: subscribeEa,
@@ -78,34 +71,26 @@ async function channel(preset: 'generic' | 'github', subscribeEa = false) {
 }
 
 const subscribe = async (channelId: string, body: unknown) =>
-  api<ChannelSubscription>('POST', `/channels/${channelId}/subscriptions`, body)
+  send<ChannelSubscription>('POST', `/channels/${channelId}/subscriptions`, body)
 
 async function sendGeneric(path: string, secret: string, payload: unknown): Promise<void> {
   const body = JSON.stringify(payload)
-  const res = await app.request(path, {
-    method: 'POST',
-    headers: {
-      host: '127.0.0.1:3006',
-      'content-type': 'application/json',
-      'x-seti-signature': `sha256=${hmacHex(secret, body)}`,
-    },
-    body,
+  const res = await hooks.sendText('POST', path, body, {
+    host: '127.0.0.1:3006',
+    'content-type': 'application/json',
+    'x-seti-signature': `sha256=${hmacHex(secret, body)}`,
   })
   expect(res.status).toBe(200)
 }
 
 async function sendGithub(path: string, secret: string, event: string, payload: unknown): Promise<void> {
   const body = JSON.stringify(payload)
-  const res = await app.request(path, {
-    method: 'POST',
-    headers: {
-      host: '127.0.0.1:3006',
-      'content-type': 'application/json',
-      'x-github-event': event,
-      'x-github-delivery': randomUUID(),
-      'x-hub-signature-256': `sha256=${hmacHex(secret, body)}`,
-    },
-    body,
+  const res = await hooks.sendText('POST', path, body, {
+    host: '127.0.0.1:3006',
+    'content-type': 'application/json',
+    'x-github-event': event,
+    'x-github-delivery': randomUUID(),
+    'x-hub-signature-256': `sha256=${hmacHex(secret, body)}`,
   })
   expect(res.status).toBe(200)
 }
@@ -145,7 +130,7 @@ describe('event filters', () => {
 
 describe('the channel router', () => {
   it('leaves a new webhook out of the EA inbox unless asked', async () => {
-    const created = await api<ChannelSecret>('POST', '/channels', { name: 'Defaulted', preset: 'generic' })
+    const created = await send<ChannelSecret>('POST', '/channels', { name: 'Defaulted', preset: 'generic' })
     expect(await channelSubscriptions.forChannel(created.data.channel.id)).toEqual([])
     const asked = await channel('generic', true)
     expect(await channelSubscriptions.forChannel(asked.info.id)).toMatchObject([{ target: 'ea' }])
@@ -356,27 +341,27 @@ describe('subscription routes', () => {
     expect((await subscribe(info.id, { target: 'task', task_id: id, events: ['a,b'] })).status).toBe(400)
     expect((await subscribe(info.id, { target: 'robot' })).status).toBe(400)
 
-    const listed = await api<ChannelSubscription[]>('GET', `/tasks/${id}/channels`)
+    const listed = await send<ChannelSubscription[]>('GET', `/tasks/${id}/channels`)
     expect(listed.data.map((sub) => sub.channel_name)).toEqual(['Hook github'])
-    expect((await api('GET', '/tasks/no-such-task/channels')).status).toBe(404)
+    expect((await send('GET', '/tasks/no-such-task/channels')).status).toBe(404)
 
     const path = `/channels/${info.id}/subscriptions/${String(added.data.id)}`
-    const filtered = await api<ChannelSubscription>('PUT', path, { events: [] })
+    const filtered = await send<ChannelSubscription>('PUT', path, { events: [] })
     expect(filtered.data.events).toBeNull()
     expect(await auditEvents.latest('system.channel_filter_changed')).toMatchObject({
       summary: 'Set "Watcher" on the webhook Hook github to take every event',
     })
     const other = await channel('generic')
     expect(
-      (await api('PUT', `/channels/${other.info.id}/subscriptions/${String(added.data.id)}`, { events: null })).status,
+      (await send('PUT', `/channels/${other.info.id}/subscriptions/${String(added.data.id)}`, { events: null })).status,
     ).toBe(404)
 
-    expect((await api('DELETE', path)).status).toBe(200)
+    expect((await send('DELETE', path)).status).toBe(200)
     expect(await auditEvents.latest('system.channel_unsubscribed')).toMatchObject({
       subject_id: id,
       summary: 'Unsubscribed "Watcher" from the webhook Hook github',
     })
-    expect((await api('DELETE', path)).status).toBe(404)
+    expect((await send('DELETE', path)).status).toBe(404)
   })
 
   it('subscribes the EA once, audited as an EA change, and shows subscribers on the channel', async () => {
@@ -390,7 +375,7 @@ describe('subscription routes', () => {
       summary: 'Subscribed the EA to the webhook Hook generic: every event',
     })
     expect((await subscribe(info.id, { target: 'ea' })).status).toBe(409)
-    const shown = await api<ChannelInfo[]>('GET', '/channels')
+    const shown = await send<ChannelInfo[]>('GET', '/channels')
     expect(shown.data.find((entry) => entry.id === info.id)?.subscriptions).toMatchObject([{ target: 'ea' }])
   })
 
@@ -398,13 +383,14 @@ describe('subscription routes', () => {
     const { info } = await channel('generic')
     await channel('github')
     const eaChannels = async () =>
-      (await api<ChannelSubscription[]>('GET', '/ea/channels')).data.filter((sub) => sub.channel_id === info.id)
+      (await send<ChannelSubscription[]>('GET', '/ea/channels')).data.filter((sub) => sub.channel_id === info.id)
     expect(await eaChannels()).toEqual([])
-    const res = await app.request(`/api/channels/${info.id}/subscriptions`, {
-      method: 'POST',
-      headers: { ...headers, ...EA_AUTH },
-      body: JSON.stringify({ target: 'ea', events: ['deploy'] }),
-    })
+    const res = await sendRaw(
+      'POST',
+      `/channels/${info.id}/subscriptions`,
+      { target: 'ea', events: ['deploy'] },
+      { ...headers, ...EA_AUTH },
+    )
     expect(res.status).toBe(200)
     expect(await auditEvents.latest('system.channel_subscribed')).toMatchObject({
       actor: 'user',
@@ -435,7 +421,7 @@ describe('subscription routes', () => {
     await sql`DELETE FROM ea_inbox`
 
     const mode = async (sub: number, body: unknown) =>
-      api<ChannelSubscription>('PUT', `/channels/${info.id}/subscriptions/${String(sub)}/mode`, body)
+      send<ChannelSubscription>('PUT', `/channels/${info.id}/subscriptions/${String(sub)}/mode`, body)
     const reported = await mode(ea.data.id, { mode: 'report' })
     expect(reported.data).toMatchObject({ id: ea.data.id, mode: 'report' })
     expect(await auditEvents.latest('system.channel_mode_changed')).toMatchObject({
@@ -454,7 +440,8 @@ describe('subscription routes', () => {
     expect((await mode(ea.data.id, {})).status).toBe(400)
     const other = await channel('github')
     expect(
-      (await api('PUT', `/channels/${other.info.id}/subscriptions/${String(ea.data.id)}/mode`, { mode: 'act' })).status,
+      (await send('PUT', `/channels/${other.info.id}/subscriptions/${String(ea.data.id)}/mode`, { mode: 'act' }))
+        .status,
     ).toBe(404)
     await expect(sql`UPDATE channel_subscription SET mode = 'act' WHERE id = ${agent.data.id}`).rejects.toThrow(
       /channel_subscription_task_reports/,
@@ -465,11 +452,12 @@ describe('subscription routes', () => {
     const { info } = await channel('generic')
     const id = await newTask('wake', 'Old one')
     await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE id = ${id}`
-    const refused = await app.request(`/api/channels/${info.id}/subscriptions`, {
-      method: 'POST',
+    const refused = await sendRaw(
+      'POST',
+      `/channels/${info.id}/subscriptions`,
+      { target: 'task', task_id: id },
       headers,
-      body: JSON.stringify({ target: 'task', task_id: id }),
-    })
+    )
     expect(refused.status).toBe(400)
     expect(JSON.stringify(await refused.json())).toContain('Restore \\"Old one\\" before subscribing it')
   })
@@ -477,7 +465,7 @@ describe('subscription routes', () => {
 
 describe('a subscription delivery', () => {
   const delivery = async (channelId: string, sub: number, body: unknown) =>
-    api<ChannelSubscription>('PUT', `/channels/${channelId}/subscriptions/${String(sub)}/delivery`, body)
+    send<ChannelSubscription>('PUT', `/channels/${channelId}/subscriptions/${String(sub)}/delivery`, body)
 
   it('follows the agent until set, and each change is audited with the old and new value', async () => {
     const { info } = await channel('generic')

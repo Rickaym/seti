@@ -2,17 +2,15 @@ import type { UsageReport } from '@seti/shared'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
 import { sql } from '../db.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 
 const app = createApp()
+const { sendRaw } = userApi(app, { prefix: '/api/usage?' })
 const today = new Date().toISOString().slice(0, 10)
 const daysAgo = (n: number) => new Date(Date.parse(today) - n * 86_400_000).toISOString().slice(0, 10)
 
-const get = async (query: string) =>
-  app.request(`/api/usage?${query}`, { headers: { host: 'localhost', ...USER_AUTH } })
-
 async function report(query: string): Promise<UsageReport> {
-  const res = await get(query)
+  const res = await sendRaw('GET', query)
   expect(res.status).toBe(200)
   return ((await res.json()) as { data: UsageReport }).data
 }
@@ -67,7 +65,7 @@ describe('GET /api/usage', () => {
       'workspace=w1&from=2024-01-01&to=2026-01-01',
       'workspace=w%201&days=7',
     ]) {
-      expect((await get(query)).status, query).toBe(400)
+      expect((await sendRaw('GET', query)).status, query).toBe(400)
     }
   })
 

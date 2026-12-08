@@ -12,7 +12,7 @@ import { claudeMemory } from '../runtimes/claude/dream.js'
 import { adapterFor } from '../runtimes/registry.js'
 import { backgroundChanged, backgroundResult, shellCall, shellStarted } from '../shell-fixtures.js'
 import { sandboxPolicy } from '../store/sandbox.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 import { waitIdle } from '../wait-idle.js'
 import { dreamAgent } from './now.js'
 
@@ -52,6 +52,7 @@ const bwrap = (() => {
 })()
 
 const app = createApp()
+const { send } = userApi(app)
 const claude = adapterFor('claude')
 const real = claude.capabilities.dream
 const TASK = 'dream-beside-work'
@@ -100,17 +101,6 @@ function waitingDream(): { dream: DreamSupport; opened: Promise<void> } {
     },
   }
   return { dream, opened }
-}
-
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- names the response data type
-async function send<T>(method: string, url: string): Promise<{ status: number; data: T }> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(method === 'POST' ? { body: '{}' } : {}),
-  })
-  const parsed = (await res.json()) as { data?: T; error?: { detail: string } }
-  return { status: res.status, data: (parsed.data ?? parsed.error?.detail ?? null) as T }
 }
 
 async function dev(): Promise<Task> {
