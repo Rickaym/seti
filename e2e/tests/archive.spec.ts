@@ -203,20 +203,20 @@ test.describe('the auto archive rule', () => {
     const resume = page
       .getByRole('main')
       .getByRole('region', { name: 'Restarts' })
-      .getByRole('button', { name: 'Resume' })
-    await expect(resume).toHaveAttribute('aria-pressed', 'true')
+      .getByRole('switch', { name: 'Resume' })
+    await expect(resume).toBeChecked()
     const saved = nextApiResponse(page, 'PUT', '/archive/settings')
     await resume.click()
     expect((await saved).ok()).toBe(true)
-    await expect(resume).toHaveAttribute('aria-pressed', 'false')
+    await expect(resume).not.toBeChecked()
     expect((await apiData<AutoArchiveStatus>(request, '/archive/settings')).settings).toMatchObject({
       ...RULE_DEFAULTS,
       resume_after_restart: false,
     })
     await page.reload()
-    await expect(resume).toHaveAttribute('aria-pressed', 'false')
+    await expect(resume).not.toBeChecked()
     await resume.click()
-    await expect(resume).toHaveAttribute('aria-pressed', 'true')
+    await expect(resume).toBeChecked()
     await expect
       .poll(async () => (await apiData<AutoArchiveStatus>(request, '/archive/settings')).settings.resume_after_restart)
       .toBe(true)

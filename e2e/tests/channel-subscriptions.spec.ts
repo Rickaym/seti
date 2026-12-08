@@ -62,21 +62,21 @@ test("the EA row toggles between reporting and acting on a channel's alerts", as
   try {
     await page.goto('/#settings/channels')
     const card = page.getByRole('main').getByRole('region', { name: `E2E asks ${tag}` })
-    const act = card.getByRole('button', { name: 'Auto act', exact: true })
+    const act = card.getByRole('switch', { name: 'Auto act', exact: true })
     await expect(act).toHaveCount(0)
 
     await card.getByRole('switch', { name: `E2E asks ${tag} EA delivery` }).click()
-    await expect(act).toHaveAttribute('aria-pressed', 'false')
+    await expect(act).toHaveAttribute('aria-checked', 'false')
     expect(await eaMode()).toBe('report')
 
     await act.click()
-    await expect(act).toHaveAttribute('aria-pressed', 'true')
+    await expect(act).toHaveAttribute('aria-checked', 'true')
     await expect.poll(eaMode).toBe('act')
 
     await page.reload()
-    await expect(act).toHaveAttribute('aria-pressed', 'true')
+    await expect(act).toHaveAttribute('aria-checked', 'true')
     await act.click()
-    await expect(act).toHaveAttribute('aria-pressed', 'false')
+    await expect(act).toHaveAttribute('aria-checked', 'false')
     await expect.poll(eaMode).toBe('report')
   } finally {
     await request.delete(`/api/channels/${channel.id}`)

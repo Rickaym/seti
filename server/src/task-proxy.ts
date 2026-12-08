@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { EGRESS_HOLD_MINUTES, type LiveGrant, type ModelReach, type NodeAsk, type ProxyGrant } from '@seti/shared'
@@ -22,6 +23,7 @@ import { awsToken, forgetAwsToken } from './sandbox-aws-token.js'
 import { loadSandboxCa, sandboxCaFiles, type SandboxCa } from './sandbox-ca.js'
 import { writeSandboxEnv } from './sandbox-env-file.js'
 import { sshAgentSocket, stopSshAgent } from './ssh-agent.js'
+import { forgetLoopback, readLoopback, writeLoopback } from './task-loopback.js'
 
 const CA_DIR = path.join(SETI_HOME, 'sandbox-ca')
 
@@ -178,12 +180,32 @@ function applyGrant(taskId: string, grant: ProxyGrant): void {
   })
 }
 
+/**
+ * Opens the proxy's loopback listener for an agent that runs outside the sandbox with the proxy
+ * on, on its last port and token where it can, so its running processes keep their URL; or
+ * closes it. Records where it listens for the process that builds the agent's environment.
+ */
+async function matchLoopback(taskId: string, proxy: EgressProxy, on: boolean): Promise<void> {
+  if (!on) {
+    await proxy.loopback(null)
+    forgetLoopback(taskId)
+    return
+  }
+  const before = readLoopback(taskId)
+  const token = before?.token ?? randomBytes(16).toString('hex')
+  const port = await proxy.loopback({ token, port: before?.port ?? 0 })
+  if (port !== null && (before?.port !== port || before.token !== token)) {
+    writeLoopback(taskId, { port, token })
+  }
+}
+
 /** Starts the task's proxy with this grant, its CA first covering every host the proxy intercepts. */
 export async function startProxy(taskId: string, grant: ProxyGrant): Promise<void> {
   applyGrant(taskId, grant)
   const authority = await sandboxCa()
   await authority.cover(grant.caHosts)
-  await taskProxy(taskId, authority)
+  fs.mkdirSync(path.join(sandboxDirOf(taskId), 'run'), { recursive: true, mode: 0o700 })
+  await matchLoopback(taskId, await taskProxy(taskId, authority), grant.loopback === true)
 }
 
 /** A grant or model reach with the live endpoint host in place of its own, or with none. */
@@ -223,11 +245,17 @@ export async function regrantConnections(taskId: string, live: LiveGrant): Promi
   return writeSandboxEnv(path.join(sandboxDirOf(taskId), 'run'), connectionEnv(connections))
 }
 
-/** Opens the task's proxy for a sandbox another process builds; a running one stays as it is. */
+/**
+ * Opens the task's proxy for a sandbox or an unsandboxed process another process builds; a
+ * running one keeps its grant and only opens or closes its loopback listener as this one says.
+ */
 export async function openTaskProxy(taskId: string, grant: ProxyGrant): Promise<void> {
-  if (!proxies.has(taskId)) {
+  const running = proxies.get(taskId)
+  if (running === undefined) {
     await startProxy(taskId, grant)
+    return
   }
+  await matchLoopback(taskId, await running, grant.loopback === true)
 }
 
 /** Where a maintenance sandbox of the agent keeps its own home, /tmp and proxy socket. */
@@ -281,6 +309,7 @@ export async function closeTaskProxy(taskId: string): Promise<void> {
   modelProxies.delete(taskId)
   modelReaches.delete(taskId)
   forgetAwsToken(taskId)
+  forgetLoopback(taskId)
   access.delete(taskId)
   grants.delete(taskId)
   for (const proxy of running) {

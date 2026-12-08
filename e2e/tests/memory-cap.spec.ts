@@ -27,7 +27,7 @@ test('the resources page sets the memory cap of every agent and goes back to the
   await expect(card.getByRole('spinbutton', { name: 'Swap cap' })).toHaveValue('1')
   await expect(throttle).toHaveCount(0)
 
-  await card.getByRole('button', { name: 'Soft cap' }).click()
+  await card.getByRole('switch', { name: 'Soft cap' }).click()
   await expectWholeValue(throttle, String(Math.floor((gb * 4) / 3) / 2))
   await throttle.fill(String(gb + 1))
   await card.getByRole('button', { name: 'Save' }).click()
@@ -63,7 +63,7 @@ for (const host of HOSTS) {
     await expect(card.getByRole('button', { name: 'Defaults' })).toBeDisabled()
     await expect(card.getByRole('button', { name: 'Save' })).toBeDisabled()
 
-    await card.getByRole('button', { name: 'Soft cap' }).click()
+    await card.getByRole('switch', { name: 'Soft cap' }).click()
     const soft = card.getByRole('spinbutton', { name: 'Soft cap' })
     await expectWholeValue(soft, host.softGb)
     await expectExplanationWraps(card)
@@ -99,9 +99,9 @@ test('an agent gets a memory cap of its own from its settings, at once, and the 
   await expect(details).toContainText(enforced ? byDefault : `${byDefault}, not enforced here`)
 
   await details.getByRole('button', { name: 'Change memory cap' }).click()
-  await details.getByRole('button', { name: 'Soft cap' }).click()
+  await details.getByRole('switch', { name: 'Soft cap' }).click()
   await expectExplanationWraps(details)
-  await details.getByRole('button', { name: 'Soft cap' }).click()
+  await details.getByRole('switch', { name: 'Soft cap' }).click()
   await details.getByRole('spinbutton', { name: 'RAM cap' }).fill('2')
   await details.getByRole('button', { name: 'Save' }).click()
   await expect(details).toContainText('2 GB (own)')

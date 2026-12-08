@@ -5,6 +5,7 @@ import {
   type InstalledPlugin,
   type PluginComponents,
   type PluginListing,
+  type PluginRef,
   type SetiPlugin,
   type SetiPluginView,
 } from '@seti/shared'
@@ -34,13 +35,25 @@ export function sdkPlugins(plugins: readonly SetiPlugin[], choices: PluginChoice
 /** Plugins the capability probe loads, so Capabilities lists what a new task would get. */
 export const defaultPluginConfigs = async () => sdkPlugins(await setiPlugins.list(), {})
 
+/** A task's plugin choices over its credential's set. */
+async function taskChoices(taskId: string): Promise<PluginChoices> {
+  const profileId = (await tasks.get(taskId))?.profile_id ?? DEFAULT_PROFILE_ID
+  return followedChoices(profileId, 'plugin', await taskPluginChoices.get(taskId))
+}
+
 /** Read on every turn, so a default, credential set or choice applies to the next message. */
 export async function taskPluginConfigs(taskId: string) {
-  const profileId = (await tasks.get(taskId))?.profile_id ?? DEFAULT_PROFILE_ID
-  return sdkPlugins(
-    await setiPlugins.list(),
-    await followedChoices(profileId, 'plugin', await taskPluginChoices.get(taskId)),
-  )
+  return sdkPlugins(await setiPlugins.list(), await taskChoices(taskId))
+}
+
+/** The plugin a `plugin:<plugin>:<server>` MCP server comes from, by name; null for others. */
+export const serverPlugin = (server: string): string | null => /^plugin:([^:]+):/.exec(server)?.[1] ?? null
+
+/** The Seti plugins a task leaves out, by name, so a server they bring can say why it is missing. */
+export async function taskPluginsOff(taskId: string): Promise<ReadonlyMap<string, PluginRef>> {
+  const choices = await taskChoices(taskId)
+  const off = (await setiPlugins.list()).filter((plugin) => !pluginLoaded(plugin, choices))
+  return new Map(off.map((plugin) => [plugin.name, { id: plugin.id, name: plugin.name }]))
 }
 
 /** Names of the plugins a task loads and the ones on by default it left out, for the audit log. */

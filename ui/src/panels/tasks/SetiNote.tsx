@@ -12,6 +12,7 @@ import {
   Plane,
   Plug,
   RotateCw,
+  Route,
   Shield,
   ShieldCheck,
   ShieldOff,
@@ -34,6 +35,7 @@ const SETTING_ICONS: Record<SettingNote, LucideIcon> = {
   home: FolderX,
   workers: Network,
   docker: Container,
+  proxy: Route,
 }
 
 /** A note from Seti: memory, restart, a setting, timeout, refused host, edit or failure. */
