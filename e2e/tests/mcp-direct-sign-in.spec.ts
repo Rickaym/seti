@@ -4,24 +4,30 @@ import {
   DIRECT_ENV,
   mockOwnClient,
   PUBLIC_ORIGIN,
-  routePublicOrigin,
   SIGN_IN_TTL_MS,
   START_TIMEOUT_MS,
   waitForSignIn,
 } from './support/mcp-direct.js'
 import { serverRow } from './support/mcp-sign-in.js'
+import { ownerContext } from './support/render-shares.js'
 
 test.use({ serverEnv: DIRECT_ENV })
 
-const CALLBACK = `${PUBLIC_ORIGIN}/api/mcp/auth/callback`
+const callbackOn = (origin: string) => `${origin}/api/mcp/auth/callback`
 
-test('a sign-in registers Seti and returns to it, with nothing to paste', async ({ page, request, baseURL }) => {
+test('a sign-in comes back to the address Seti is open on, not its other public address', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
   test.setTimeout(240_000)
   const name = unique('e2e-direct')
-  const provider = await startFakeOAuth(name, { registration: 'any', authorize: 'approve' })
+  const provider = await startFakeOAuth(name, { registration: 'any', authorize: 'approve', host: 'localhost' })
+  const context = await ownerContext(browser, baseURL ?? '')
+  const page = await context.newPage()
+  const callback = callbackOn(baseURL ?? '')
   try {
     await waitForSignIn(request, provider, 'required')
-    await routePublicOrigin(page, baseURL ?? '')
     await page.goto('/#settings/mcp')
     await serverRow(page, name).getByRole('button', { name: 'Sign in', exact: true }).click()
     const dialog = page.getByRole('dialog')
@@ -36,16 +42,18 @@ test('a sign-in registers Seti and returns to it, with nothing to paste', async 
     expect(page.url()).toMatch(/\/api\/mcp\/auth\/callback\?result=[\w-]+$/)
     expect(page.url()).not.toContain('code=')
     const registration = provider.seen.find((seen) => seen.path === '/register')
-    expect(JSON.parse(registration?.body ?? '{}')).toMatchObject({ redirect_uris: [CALLBACK] })
+    expect(JSON.parse(registration?.body ?? '{}')).toMatchObject({ redirect_uris: [callback] })
+    expect(callback).not.toContain(PUBLIC_ORIGIN)
     expect(storedSignIn(name)).toMatchObject({
       accessToken: 'e2e-access',
       clientId: 'e2e-client',
-      redirectUri: CALLBACK,
+      redirectUri: callback,
     })
 
     await expect(page).toHaveURL(/#settings\/mcp$/)
     await waitForSignIn(request, provider, 'none')
   } finally {
+    await context.close()
     await provider.close()
   }
 })
@@ -65,17 +73,12 @@ test('a state Seti never issued shows a plain failure and changes nothing', asyn
   }
 })
 
-test('a callback after the sign-in expired shows a plain failure and stores nothing', async ({
-  page,
-  request,
-  baseURL,
-}) => {
+test('a callback after the sign-in expired shows a plain failure and stores nothing', async ({ page, request }) => {
   test.setTimeout(240_000)
   const name = unique('e2e-expired')
   const provider = await startFakeOAuth(name, { registration: 'any', authorize: 'hold' })
   try {
     await waitForSignIn(request, provider, 'required')
-    await routePublicOrigin(page, baseURL ?? '')
     await page.goto('/#settings/mcp')
     await serverRow(page, name).getByRole('button', { name: 'Sign in', exact: true }).click()
     const link = page.getByRole('dialog').getByRole('link', { name: 'Sign in' })
@@ -90,7 +93,7 @@ test('a callback after the sign-in expired shows a plain failure and stores noth
     await expect
       .poll(() => Date.now() - issuedAt, { timeout: SIGN_IN_TTL_MS * 2, intervals: [500] })
       .toBeGreaterThan(SIGN_IN_TTL_MS + 500)
-    await page.goto(`${CALLBACK}?code=e2e-code&state=${state}`)
+    await page.goto(`/api/mcp/auth/callback?code=e2e-code&state=${state}`)
     await expect(page.getByRole('heading', { name: 'Sign-in not finished' })).toBeVisible()
     await expect(page.getByText('This sign-in took longer than 10 minutes and expired')).toBeVisible()
     expect(provider.seen.some((seen) => seen.path === '/token')).toBe(false)
@@ -119,17 +122,14 @@ test('a server that registers only local addresses keeps the paste box and says 
   }
 })
 
-test('a server with its own OAuth client shows the redirect URI to add at its provider', async ({ page }) => {
-  await mockOwnClient(page, CALLBACK)
+test('a server with its own OAuth client shows the redirect URI of the address Seti is open on', async ({
+  page,
+  baseURL,
+}) => {
+  await mockOwnClient(page)
   await page.goto('/#settings/mcp')
   const gmail = serverRow(page, 'gmail')
   await expect(gmail.getByText('Redirect URI')).toBeVisible()
-  await expect(gmail.getByText(CALLBACK)).toBeVisible()
+  await expect(gmail.getByText(callbackOn(baseURL ?? ''))).toBeVisible()
   await expect(gmail.getByRole('button', { name: 'Copy redirect uri' })).toBeVisible()
-})
-
-test('without an address of its own the card says what to set', async ({ page }) => {
-  await mockOwnClient(page, null)
-  await page.goto('/#settings/mcp')
-  await expect(serverRow(page, 'gmail').getByText('Set SETI_PUBLIC_URL')).toBeVisible()
 })

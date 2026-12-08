@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { type CapabilitiesSnapshot, isRecord, type McpConfigScope, mcpSignIn } from '@seti/shared'
 import { ownProjects, readHostConfig } from './mcp-borrowed.js'
-import { directRedirectUri } from './mcp-callback-address.js'
 import { needsClientSecret } from './mcp-connector-list.js'
 import { holdsToken, type McpTokens } from './mcp-oauth.js'
 import { mcpTokens } from './sandbox-mcp.js'
@@ -92,8 +91,6 @@ export interface SignInFacts {
   tokens: ReadonlySet<string>
   secretsMissing: ReadonlySet<string>
   shortLived: ReadonlySet<string>
-  /** Seti's callback for a direct sign-in; null while Seti has no address of its own. */
-  redirectUri: string | null
 }
 
 function hostFacts(cwd: string, tokens: McpTokens = mcpTokens): SignInFacts {
@@ -103,7 +100,6 @@ function hostFacts(cwd: string, tokens: McpTokens = mcpTokens): SignInFacts {
     tokens: tokenServers(tokens),
     secretsMissing: secretMissingServers(cwd, host, tokens.secretServers()),
     shortLived: shortSignIns(tokens),
-    redirectUri: directRedirectUri(),
   }
 }
 
@@ -124,7 +120,7 @@ export function withSignIn(
       }),
       ...(facts.secretsMissing.has(server.name) ? { client_secret_missing: true } : {}),
       ...(facts.shortLived.has(server.name) ? { short_sign_in: true } : {}),
-      ...(facts.clientIds.has(server.name) ? { redirect_uri: facts.redirectUri } : {}),
+      ...(facts.clientIds.has(server.name) ? { own_client: true } : {}),
     })),
   }
 }

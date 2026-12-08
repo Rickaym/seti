@@ -1,29 +1,17 @@
 import { startFakeOAuth, storedSignIn } from './support/fake-oauth.js'
 import { expect, test, unique } from './support/fixtures.js'
-import {
-  DIRECT_ENV,
-  mockOwnClient,
-  PUBLIC_ORIGIN,
-  routePublicOrigin,
-  START_TIMEOUT_MS,
-  waitForSignIn,
-} from './support/mcp-direct.js'
+import { DIRECT_ENV, mockOwnClient, START_TIMEOUT_MS, waitForSignIn } from './support/mcp-direct.js'
 import { serverRow } from './support/mcp-sign-in.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 
 test.use({ serverEnv: DIRECT_ENV })
 
-test('on a phone a sign-in returns to Seti in the same tab, with nothing to paste', async ({
-  page,
-  request,
-  baseURL,
-}) => {
+test('on a phone a sign-in returns to Seti in the same tab, with nothing to paste', async ({ page, request }) => {
   test.setTimeout(240_000)
   const name = unique('e2e-phone')
   const provider = await startFakeOAuth(name, { registration: 'any', authorize: 'approve' })
   try {
     await waitForSignIn(request, provider, 'required')
-    await routePublicOrigin(page, baseURL ?? '')
     await page.goto('/#settings/mcp')
     await serverRow(page, name).getByRole('button', { name: 'Sign in', exact: true }).click()
     const link = page.getByRole('dialog').getByRole('link', { name: 'Sign in' })
@@ -44,7 +32,7 @@ test('on a phone a sign-in returns to Seti in the same tab, with nothing to past
 })
 
 test('on a phone the card of a server with its own client shows the redirect URI to copy', async ({ page }) => {
-  await mockOwnClient(page, `${PUBLIC_ORIGIN}/api/mcp/auth/callback`)
+  await mockOwnClient(page)
   await page.goto('/#settings/mcp')
   const gmail = serverRow(page, 'gmail')
   await expect(gmail.getByText('Redirect URI')).toBeVisible()

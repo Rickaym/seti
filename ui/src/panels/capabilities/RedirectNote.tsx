@@ -3,18 +3,15 @@ import { CornerDownLeft } from 'lucide-react'
 import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
 
+/** Seti's callback on the address this page is on, which a sign-in started here returns to. */
+const callbackHere = () => `${window.location.origin}/api/mcp/auth/callback`
+
 /** For a server with its own OAuth client: the address to register so its sign-in returns here. */
 export function RedirectNote({ server }: { server: McpServer }) {
-  if (server.redirect_uri === undefined) {
+  if (server.own_client !== true) {
     return null
   }
-  if (server.redirect_uri === null) {
-    return (
-      <p className="px-3 pb-2 pl-9 text-muted-foreground max-md:pl-4">
-        Set SETI_PUBLIC_URL to Seti&apos;s https address so a sign-in returns here.
-      </p>
-    )
-  }
+  const uri = callbackHere()
   return (
     <div className="flex min-w-0 items-center gap-2 px-3 pb-2 pl-9 max-md:pl-4">
       <Hint text={`Add this redirect URI to the OAuth client of ${server.name} at its provider`}>
@@ -23,10 +20,10 @@ export function RedirectNote({ server }: { server: McpServer }) {
           Redirect URI
         </span>
       </Hint>
-      <code className="min-w-0 truncate" title={server.redirect_uri}>
-        {server.redirect_uri}
+      <code className="min-w-0 truncate" title={uri}>
+        {uri}
       </code>
-      <CopyButton text={server.redirect_uri} label="Redirect URI" />
+      <CopyButton text={uri} label="Redirect URI" />
     </div>
   )
 }

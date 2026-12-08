@@ -12,6 +12,8 @@ import {
   mcpServerRemoveQuery,
 } from '@seti/shared'
 import { Hono } from 'hono'
+import { currentPublicHost } from '../access.js'
+import { PUBLIC_ACCESS } from '../config.js'
 import { fromEa, notEa, refuseEa } from '../ea-guard.js'
 import { errorText } from '../error-text.js'
 import { ok, valid, validJson } from '../http.js'
@@ -25,6 +27,7 @@ import {
   startMcpSignIn,
 } from '../mcp-actions.js'
 import { mcpAuth } from '../mcp-auth.js'
+import { startOrigin } from '../mcp-callback-address.js'
 import { listConnectors } from '../mcp-connectors.js'
 import { mcpCallback } from '../mcp-direct-callback.js'
 import { setHostServer } from '../mcp-host.js'
@@ -93,7 +96,9 @@ export const mcpRoutes = new Hono()
   })
   .post('/:server/auth/start', validJson(mcpSignInInput), async (c) => {
     const { repo_id, task_id, return_to, paste } = c.req.valid('json')
+    const origin = startOrigin(c.req.header('origin'), currentPublicHost(), PUBLIC_ACCESS)
     const options = {
+      origin,
       ...(return_to === undefined ? {} : { returnTo: return_to }),
       ...(paste === true ? { paste } : {}),
     }

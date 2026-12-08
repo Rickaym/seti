@@ -4,7 +4,6 @@ import type { McpAuthStart, McpConfigScope } from '@seti/shared'
 import { currentRequestSource } from './access.js'
 import { CLAUDE_HOME, MCP_SIGN_IN_TTL_MS } from './config.js'
 import { readHostConfig } from './mcp-borrowed.js'
-import { directRedirectUri } from './mcp-callback-address.js'
 import {
   authorizationUrl,
   type Client,
@@ -26,7 +25,7 @@ import {
 import type { Fetch } from './mcp-oauth.js'
 import { configEntry } from './mcp-sign-in.js'
 
-const NO_ADDRESS = 'Seti has no address of its own: set SETI_PUBLIC_URL to its https address to come back here.'
+const NO_ADDRESS = 'Seti cannot tell which of its own addresses this page is on, so it cannot come back to it.'
 
 /** The user's own browser behind this request; null for the EA, agents, mods and devices. */
 export function browserOwner(): string | null {
@@ -58,7 +57,6 @@ export interface DirectPlan {
 export interface DirectDeps {
   fetcher: Fetch
   credentials: string
-  redirectUri: string | null
   states: ReturnType<typeof createSignInStates<DirectPlan>>
   /** The host's Claude Code config, read fresh at every start. */
   hostConfig: () => Record<string, unknown>
@@ -67,7 +65,6 @@ export interface DirectDeps {
 const defaultDeps = (): DirectDeps => ({
   fetcher: fetch,
   credentials: path.join(CLAUDE_HOME, '.credentials.json'),
-  redirectUri: directRedirectUri(),
   states: createSignInStates<DirectPlan>(MCP_SIGN_IN_TTL_MS),
   hostConfig: () => readHostConfig(),
 })
@@ -109,11 +106,13 @@ export interface DirectStart {
   scope: string
   owner: string
   returnTo: string
+  /** Seti's callback on the address the sign-in started from; null when that is unknown. */
+  redirectUri: string | null
 }
 
 /** A sign-in that returns to Seti: Seti's own client, PKCE and state, Seti's redirect URI. */
 async function startDirect(start: DirectStart, deps: DirectDeps): Promise<McpAuthStart> {
-  const redirectUri = deps.redirectUri
+  const { redirectUri } = start
   if (redirectUri === null) {
     throw new DirectUnavailable(NO_ADDRESS)
   }
@@ -209,7 +208,6 @@ async function finishDirect(query: CallbackQuery, owner: string, deps: DirectDep
 /** Direct sign-ins with their issued states; tests pass their own fetch, store and address. */
 export function createDirectSignIn(deps: DirectDeps = defaultDeps()) {
   return {
-    redirectUri: deps.redirectUri,
     start: async (start: DirectStart) => startDirect(start, deps),
     finish: async (query: CallbackQuery, owner: string) => finishDirect(query, owner, deps),
   }

@@ -8,6 +8,8 @@ import { paths } from './env.js'
 export interface FakeOAuthOptions {
   registration: 'any' | 'loopback-only'
   authorize: 'approve' | 'hold'
+  /** The name it is reached by; `localhost` makes it another site than Seti on 127.0.0.1. */
+  host?: 'localhost' | '127.0.0.1'
 }
 
 /** One request the provider saw: its path, query, body and when it came. */
@@ -27,7 +29,9 @@ export interface FakeOAuth {
   close: () => Promise<void>
 }
 
-const loopback = (uri: unknown) => typeof uri === 'string' && /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(uri)
+/** What a server that accepts only native apps' loopback callbacks lets a client register. */
+const loopback = (uri: unknown) =>
+  typeof uri === 'string' && /^http:\/\/(localhost|127\.0\.0\.1):\d+\/callback$/.test(uri)
 
 type Handler = (req: http.IncomingMessage, url: URL, body: string, res: http.ServerResponse) => void
 
@@ -126,7 +130,7 @@ export async function startFakeOAuth(name: string, options: FakeOAuthOptions): P
     })
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const base = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`
+  const base = `http://${options.host ?? '127.0.0.1'}:${String((server.address() as AddressInfo).port)}`
   handlers = routes(base, options)
   const ensure = () => {
     setServer(name, { type: 'http', url: `${base}/mcp` })

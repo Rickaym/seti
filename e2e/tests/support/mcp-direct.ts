@@ -5,7 +5,7 @@ import type { CapabilitiesSnapshot, McpServer, McpSignIn } from '@seti/shared'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
 
-/** Seti's own address in these specs; the browser is sent from it to the local server. */
+/** A public address set for Seti, other than the one the browser uses; sign-ins must not go there. */
 export const PUBLIC_ORIGIN = 'https://seti.e2e.example'
 
 /** How long a sign-in may take to start: Seti probes the servers again first. */
@@ -38,14 +38,6 @@ export const DIRECT_ENV = {
 
 const PROBE_TIMEOUT_MS = 60_000
 
-/** Stands in for the proxy in front of Seti: Seti's address leads to this worker's server. */
-export async function routePublicOrigin(page: Page, baseURL: string): Promise<void> {
-  await page.route(`${PUBLIC_ORIGIN}/**`, async (route) => {
-    const url = new URL(route.request().url())
-    await route.fulfill({ status: 302, headers: { location: `${baseURL}${url.pathname}${url.search}` } })
-  })
-}
-
 /** Probes until the server shows with the sign-in it should offer. */
 export async function waitForSignIn(
   request: APIRequestContext,
@@ -65,8 +57,8 @@ export async function waitForSignIn(
     .toBe(signIn)
 }
 
-/** Gmail with its own OAuth client, as Seti serves it with or without an address of its own. */
-export async function mockOwnClient(page: Page, redirectUri: string | null): Promise<void> {
+/** Gmail with its own OAuth client, as Seti serves it. */
+export async function mockOwnClient(page: Page): Promise<void> {
   const gmail: McpServer = {
     name: 'gmail',
     status: 'needs-auth',
@@ -78,7 +70,7 @@ export async function mockOwnClient(page: Page, redirectUri: string | null): Pro
     error: null,
     tools: [],
     sign_in: 'required',
-    redirect_uri: redirectUri,
+    own_client: true,
   }
   const snapshot: CapabilitiesSnapshot = {
     cwd: paths.home,

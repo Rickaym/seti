@@ -1645,18 +1645,21 @@ text/plain`), the message quoted as written and the note then; the card offers i
   consent shown (`access_type=offline`, `prompt=consent`, unless the runtime set them), so Google
   issues a refresh token. A server whose sign-in holds an access token and no refresh token MUST
   say so on its card at once, "Signed in for one hour" for Google, with a sign-in beside it.
-- HST-13: When the control room has an https address of its own (`SETI_PUBLIC_URL`), a tool-server
-  sign-in the user starts in their own browser MUST return to it at `GET /api/mcp/auth/callback`:
-  the control room runs the OAuth authorization-code flow with PKCE and its own redirect URI,
-  registering a client for that URI where the server offers registration, or using the server's
-  own client, whose card shows the redirect URI to add at its provider. The callback MUST accept
-  only a `state` it issued in the last 10 minutes to that browser session, once, and acts only on
-  the server and scope (repository or agent) that `state` was issued for; on any mismatch it
-  changes nothing. The code is spent at once and the browser moves to a clean address showing a
-  page of the control room's own with no script. The tokens land where the runtime keeps its own
-  sign-ins, so the runtime and the egress proxy use and refresh them as their own. A sign-in the
-  EA or an agent starts, a server that refuses the control room's address, or a missing address
-  falls back to pasting the address back (HST-8), with one line saying why.
+- HST-13: A tool-server sign-in the user starts in their own browser MUST return to the address
+  that browser has the control room open on, at `GET /api/mcp/auth/callback`: its own public host
+  (`SETI_PUBLIC_URL`) when the start came through it, else the page's own loopback origin; never a
+  public address for shares or webhooks, which answers 404 there. The control room runs the OAuth
+  authorization-code flow with PKCE and that redirect URI, registering a client for it where the
+  server offers registration, or using the server's own client, whose card shows the redirect URI
+  of the address in use to add at its provider. The callback MUST accept only a `state` it issued
+  in the last 10 minutes to that browser session, once, and acts only on the server and scope
+  (repository or agent) that `state` was issued for; on any mismatch it changes nothing. On
+  loopback, a callback without a credential gets one page with no script that moves the browser
+  to the same address, so the same-site session cookie goes along. The code is spent at once and
+  the browser moves to a clean address showing a page of the control room's own with no script.
+  The tokens land where the runtime keeps its own sign-ins, so the runtime and the egress proxy use
+  and refresh them as their own. A sign-in the EA or an agent starts, or one whose server refuses
+  the address, falls back to pasting the address back (HST-8), with one line saying why.
 
 ### 7.8 Resource caps
 

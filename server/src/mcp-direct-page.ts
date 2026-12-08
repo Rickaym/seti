@@ -51,3 +51,27 @@ ${refresh}
 </html>
 `
 }
+
+/** Moves the browser on to `next`, a path on this same address, with no script. */
+export function hopPage(next: string): string {
+  const to = escapeHtml(next)
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0;url=${to}">
+<title>Finishing the sign-in</title>
+<style>${STYLE}</style>
+</head>
+<body>
+<main>
+<h1>Finishing the sign-in</h1>
+<p>Seti is taking the sign-in back.</p>
+<a href="${to}">Continue</a>
+</main>
+</body>
+</html>
+`
+}

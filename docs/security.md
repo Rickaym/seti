@@ -470,14 +470,19 @@ prompt, file and command output the agent sends, so add only a server you would 
 
 ## MCP sign-ins that return to Seti
 
-With `SETI_PUBLIC_URL` set, a sign-in to an MCP server that you start in your own browser comes
-back to `GET /api/mcp/auth/callback` on that address, instead of to a `localhost` page you copy
-from. Seti runs the OAuth authorization-code flow itself, with PKCE and its own redirect URI. It
-registers a client for that URI where the server offers registration, or uses the server's own
-client, whose card shows the redirect URI to add at its provider.
+A sign-in to an MCP server that you start in your own browser comes back to
+`GET /api/mcp/auth/callback` on the address you have Seti open on, instead of to a `localhost`
+page you copy from. That address is Seti's own public host (`SETI_PUBLIC_URL`) when you use Seti
+through it, else the page's loopback origin; it is never taken from a header Seti does not check
+against its own hostnames, and never a public address for share links or webhooks, which answer
+404 for the path. Seti runs the OAuth authorization-code flow itself, with PKCE and that redirect
+URI. It registers a client for that URI where the server offers registration, or uses the
+server's own client, whose card shows the redirect URI to add at its provider.
 
-The callback sits behind the same sign-in as the rest of the API, on Seti's own hostname only,
-never on a public address for share links or webhooks. It accepts only a `state` that Seti issued
+The callback sits behind the same sign-in as the rest of the API. On loopback the local session
+cookie is `SameSite=Strict`, so the provider's redirect leaves it behind; a callback without a
+credential there gets one page of Seti's own, with no script, that moves the browser to the same
+address, and that same-site navigation carries the cookie. It accepts only a `state` that Seti issued
 to the same browser session in the last 10 minutes, once, and acts only on the server and the
 repository or agent that `state` was issued for. A wrong, reused, expired or foreign `state`
 changes nothing. The code is spent at once, and the browser moves to a clean address before

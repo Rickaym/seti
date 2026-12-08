@@ -5,7 +5,7 @@ import { fromDelegate } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { auditMcp } from './mcp-actions.js'
 import { MCP_CALLBACK_PATH } from './mcp-callback-address.js'
-import { CALLBACK_PAGE_CSP, callbackPage, type CallbackPage } from './mcp-direct-page.js'
+import { CALLBACK_PAGE_CSP, callbackPage, type CallbackPage, hopPage } from './mcp-direct-page.js'
 import { createSignInResults } from './mcp-direct-state.js'
 import { browserOwner, type DirectOutcome, directSignIn } from './mcp-direct.js'
 import { noteSignedIn } from './mcp-session-status.js'
@@ -49,6 +49,32 @@ async function record(outcome: DirectOutcome): Promise<void> {
 
 const queryValue = (c: Context, name: string) => c.req.query(name)?.slice(0, 4096)
 
+const HOP = 'hop'
+
+/**
+ * A loopback callback without a credential: the Strict local cookie stays behind on the
+ * provider's cross-site redirect. One page of Seti's own, with no script, moves the browser
+ * to the same address, a same-site navigation that carries it. Null for anything else.
+ */
+export function loopbackHop(c: Context): Response | null {
+  const url = new URL(c.req.url)
+  if (c.req.method !== 'GET' || url.pathname !== MCP_CALLBACK_PATH || url.searchParams.has(HOP)) {
+    return null
+  }
+  if (currentPublicHost() !== null || !url.searchParams.has('state')) {
+    return null
+  }
+  if (!perClient.take(clientKey(c, false))) {
+    return respond(c, 429, refusal('Too many sign-in attempts from here. Wait a few minutes, then start again.'))
+  }
+  url.searchParams.set(HOP, '1')
+  const next = `${url.pathname}${url.search}`
+  c.header('Content-Security-Policy', CALLBACK_PAGE_CSP)
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header('Cache-Control', 'no-store')
+  return c.html(hopPage(next))
+}
+
 /**
  * GET /api/mcp/auth/callback: the provider sends the user's browser here with `code` and `state`.
  * The code is spent at once and the browser moves to a clean address that shows the result.
@@ -71,6 +97,7 @@ export async function mcpCallback(c: Context): Promise<Response> {
     return respond(c, 200, { title, message: shown.message, returnTo: shown.returnTo, ok: shown.ok })
   }
   const query = { state: queryValue(c, 'state'), code: queryValue(c, 'code'), error: queryValue(c, 'error') }
+
   const outcome = await directSignIn.finish(query, owner)
   await record(outcome)
   const id = results.put({

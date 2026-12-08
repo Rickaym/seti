@@ -18,6 +18,7 @@ import { HttpError } from './http.js'
 import { taskMcpSession } from './mcp-access.js'
 import { mcpAuth } from './mcp-auth.js'
 import { serverDir } from './mcp-borrowed.js'
+import { callbackUri } from './mcp-callback-address.js'
 import { mcpConfig } from './mcp-config.js'
 import { DirectUnavailable } from './mcp-direct-oauth.js'
 import { browserOwner, directSignIn } from './mcp-direct.js'
@@ -117,6 +118,8 @@ export async function removeMcpServer(
 interface SignInOptions {
   returnTo?: string
   paste?: boolean
+  /** The origin of Seti's page that started it, from `startOrigin`; null when unknown. */
+  origin?: string | null
 }
 
 interface SignInTarget {
@@ -165,7 +168,16 @@ export async function startMcpSignIn(
     const scope = taskId === undefined ? `repo:${repoId ?? ''}` : `task:${taskId}`
     try {
       const returnTo = options.returnTo ?? '/'
-      const started = await directSignIn.start({ name: target.name, cwd: target.cwd, scope, owner, returnTo })
+      const origin = options.origin ?? null
+      const redirectUri = origin === null ? null : callbackUri(origin)
+      const started = await directSignIn.start({
+        name: target.name,
+        cwd: target.cwd,
+        scope,
+        owner,
+        returnTo,
+        redirectUri,
+      })
       const summary = `Started a sign-in to MCP server ${target.name} that returns to Seti`
       await auditMcp('mcp.signin_started', target.name, summary, { ...target.detail, direct: true })
       return started

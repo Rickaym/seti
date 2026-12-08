@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DirectUnavailable } from './mcp-direct-oauth.js'
 import { createSignInStates } from './mcp-direct-state.js'
 import { loginKey } from './mcp-direct-store.js'
-import { createDirectSignIn, type DirectDeps, type DirectPlan } from './mcp-direct.js'
+import { createDirectSignIn, type DirectDeps, type DirectPlan, type DirectStart } from './mcp-direct.js'
 
 const REDIRECT = 'https://seti.example.com/api/mcp/auth/callback'
 const MCP_URL = 'https://mcp.tracker.test/mcp'
@@ -72,19 +72,25 @@ const host = (oauth?: Record<string, string>) => ({
   mcpServers: { tracker: { type: 'http', url: MCP_URL, ...(oauth === undefined ? {} : { oauth }) } },
 })
 
-function setup(options: FakeOptions & { oauth?: Record<string, string>; redirectUri?: string | null } = {}) {
+function setup(options: FakeOptions & { oauth?: Record<string, string> } = {}) {
   const provider = fakeProvider(options)
   const deps: DirectDeps = {
     fetcher: provider.fetcher,
     credentials,
-    redirectUri: options.redirectUri === undefined ? REDIRECT : options.redirectUri,
     states: createSignInStates<DirectPlan>(),
     hostConfig: () => host(options.oauth),
   }
   return { provider, direct: createDirectSignIn(deps) }
 }
 
-const start = { name: 'tracker', cwd: '/nowhere', scope: 'repo:', owner: 'session:a', returnTo: '/#settings/mcp' }
+const start: DirectStart = {
+  name: 'tracker',
+  cwd: '/nowhere',
+  scope: 'repo:',
+  owner: 'session:a',
+  returnTo: '/#settings/mcp',
+  redirectUri: REDIRECT,
+}
 
 const KEY = loginKey('tracker', {
   type: 'http',
@@ -187,12 +193,12 @@ describe('a direct sign-in', () => {
   })
 
   it.each([
-    [{ registration: 'refuse' as const }, /may accept only local ones/],
-    [{ registration: 'none' as const }, /offers no registration for Seti/],
-    [{ redirectUri: null }, /set SETI_PUBLIC_URL/],
-  ])('falls back to pasting when %o', async (options, reason) => {
+    [{ registration: 'refuse' as const }, REDIRECT, /may accept only local ones/],
+    [{ registration: 'none' as const }, REDIRECT, /offers no registration for Seti/],
+    [{}, null, /cannot tell which of its own addresses/],
+  ])('falls back to pasting when %o and the callback is %s', async (options, redirectUri, reason) => {
     const { direct } = setup(options)
-    const failure = await direct.start(start).catch((e: unknown) => e)
+    const failure = await direct.start({ ...start, redirectUri }).catch((e: unknown) => e)
     expect(failure).toBeInstanceOf(DirectUnavailable)
     expect(String(failure)).toMatch(reason)
   })
