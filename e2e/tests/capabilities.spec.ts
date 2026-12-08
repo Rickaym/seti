@@ -116,7 +116,7 @@ test("signs in from an agent's access when its session needs auth and the host p
   await row.getByRole('button', { name: 'Sign in', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Sign in to search' })
   await expect(dialog.getByText('1. Approve access')).toBeVisible()
-  expect(starts).toEqual([{ task_id: id }])
+  expect(starts).toEqual([{ task_id: id, return_to: expect.stringMatching(/^\/#agents\//) }])
   await page.keyboard.press('Escape')
   expect((await request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
 })
