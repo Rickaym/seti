@@ -1,6 +1,7 @@
 import { LOGIN_NAME_MAX, type ClaudeLogin, type ClaudeLogins, type SignInStart } from '@seti/shared'
 import { ArrowLeftRight, Check, ExternalLink, LogIn, Pencil, Save, Trash2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { Hint } from '@/components/Hint'
 import { InfoTip } from '@/components/InfoTip'
 import { planName } from '@/components/account/format'
 import { chordLabel, CHORDS } from '@/components/shortcuts/chords'
@@ -149,16 +150,14 @@ function LoginRow({ login, active }: { login: ClaudeLogin; active: boolean }) {
             <Pencil />
             Rename
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy || active}
-            title={active ? 'Switch to another login before removing this one' : undefined}
-            onClick={() => void remove()}
-          >
-            <Trash2 />
-            Remove
-          </Button>
+          <Hint text={active ? 'Switch to another login before removing this one' : undefined}>
+            <span className="inline-flex">
+              <Button size="sm" variant="ghost" disabled={busy || active} onClick={() => void remove()}>
+                <Trash2 />
+                Remove
+              </Button>
+            </span>
+          </Hint>
         </div>
       )}
     </div>

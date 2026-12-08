@@ -65,16 +65,17 @@ function PrChip({ item, path, owner, agent, onChanged, bare = false }: ChipProps
       aria-label={`Pull request ${label}`}
     >
       <GitPullRequest className="size-3 shrink-0" />
-      <a
-        className={cn('min-w-0 hover:underline pointer-coarse:-my-3.5 pointer-coarse:py-3.5', pr && 'text-primary')}
-        href={item.url}
-        target="_blank"
-        rel="noreferrer"
-        title={pr?.title ?? (item.loading ? LOADING_STATUS : NO_STATUS[item.group])}
-        aria-busy={item.loading || undefined}
-      >
-        <ScrollOnHover text={label} title={null} />
-      </a>
+      <Hint slow text={pr?.title ?? (item.loading ? LOADING_STATUS : NO_STATUS[item.group])}>
+        <a
+          className={cn('min-w-0 hover:underline pointer-coarse:-my-3.5 pointer-coarse:py-3.5', pr && 'text-primary')}
+          href={item.url}
+          target="_blank"
+          rel="noreferrer"
+          aria-busy={item.loading || undefined}
+        >
+          <ScrollOnHover text={label} title={null} />
+        </a>
+      </Hint>
       {pr && (pr.ci === 'failure' ? failing(pr) : <CiBadge state={pr.ci} />)}
       {pr && <ThreadsBadge count={pr.unresolved_threads} bare={bare} />}
       {pr?.mergeable === 'conflicting' && <Tag tone="failure">conflicts</Tag>}

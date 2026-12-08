@@ -109,7 +109,7 @@ export async function prepare(task: Task): Promise<Ready | string> {
   return { dream, memory, before: before.files }
 }
 
-/** Audits the start and runs the dream to its end, releasing the agent then. */
+/** Audits the start, runs the dream to its end and frees the agent; logs a line at each end. */
 export async function dreamToEnd(task: Task, run: DreamRun, ready: Ready, limits: DreamLimits): Promise<void> {
   await audit.record({
     actor: run.kind === 'manual' ? 'user' : 'system',
@@ -119,10 +119,18 @@ export async function dreamToEnd(task: Task, run: DreamRun, ready: Ready, limits
     summary: `Started a dream of ${task.title}`,
     detail: { run: run.id, night: run.night, attempt: run.attempt, model: run.model, budget_usd: limits.budgetUsd },
   })
+  const began = Date.now()
+  const agent = task.id.slice(0, 8)
+  process.stdout.write(`dreams: agent ${agent} started dream ${String(run.id)}\n`)
+  let outcome = 'failed'
   try {
-    await runDream({ task, run, ...ready, limits })
+    outcome = (await runDream({ task, run, ...ready, limits }))?.state ?? 'gone'
   } finally {
     dreaming.delete(task.id)
+    const seconds = Math.round((Date.now() - began) / 1000)
+    process.stdout.write(
+      `dreams: agent ${agent} ended dream ${String(run.id)} after ${String(seconds)} s: ${outcome}\n`,
+    )
   }
 }
 

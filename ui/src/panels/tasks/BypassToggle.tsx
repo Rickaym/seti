@@ -8,6 +8,7 @@ import {
 } from '@seti/shared'
 import { FastForward } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Hint } from '@/components/Hint'
 import { InfoTip } from '@/components/InfoTip'
 import { OptionSelect } from '@/components/OptionSelect'
 import { Switch } from '@/components/ui/switch'
@@ -59,9 +60,9 @@ function BypassToggle({ task, onChanged }: { task: Task; onChanged: () => void }
           onCheckedChange={(checked) => void save(checked ? hours : null)}
         />
         {on && task.bypass_until !== null ? (
-          <span className="text-muted-foreground" title={new Date(task.bypass_until).toLocaleString()}>
-            until {clock(task.bypass_until)}
-          </span>
+          <Hint text={new Date(task.bypass_until).toLocaleString()}>
+            <span className="text-muted-foreground">until {clock(task.bypass_until)}</span>
+          </Hint>
         ) : (
           <OptionSelect
             label="Bypass duration"
@@ -108,12 +109,11 @@ export function BypassBadge({ until }: { until: string | null }) {
     return null
   }
   return (
-    <span
-      className="inline-flex shrink-0 items-center gap-1 border border-border px-1.5 py-px text-2xs font-semibold text-muted-foreground uppercase"
-      title={`Bypass until ${clock(until)}: tools run without asking, except ask rules`}
-    >
-      <FastForward className="size-3" aria-hidden />
-      <span className="@max-[24rem]/agent:sr-only">Bypass</span>
-    </span>
+    <Hint text={`Bypass until ${clock(until)}: tools run without asking, except ask rules`}>
+      <span className="inline-flex shrink-0 items-center gap-1 border border-border px-1.5 py-px text-2xs font-semibold text-muted-foreground uppercase">
+        <FastForward className="size-3" aria-hidden />
+        <span className="@max-[24rem]/agent:sr-only">Bypass</span>
+      </span>
+    </Hint>
   )
 }

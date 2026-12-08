@@ -192,23 +192,24 @@ function SentChip({ taskId, file }: { taskId: string; file: PromptAttachment }) 
   )
   if (links === null || found === null) {
     return (
-      <span className={cn(CHIP, 'inline-flex align-middle')} title={file.path}>
-        {body}
-      </span>
+      <Hint slow text={file.path}>
+        <span className={cn(CHIP, 'inline-flex align-middle')}>{body}</span>
+      </Hint>
     )
   }
   return (
-    <button
-      type="button"
-      data-file-link={found.path}
-      title={`Open ${file.path} in Files`}
-      className={cn(CHIP, 'inline-flex cursor-pointer align-middle hover:bg-accent')}
-      onClick={() => {
-        links.open(found)
-      }}
-    >
-      {body}
-    </button>
+    <Hint text={`Open ${file.path} in Files`}>
+      <button
+        type="button"
+        data-file-link={found.path}
+        className={cn(CHIP, 'inline-flex cursor-pointer align-middle hover:bg-accent')}
+        onClick={() => {
+          links.open(found)
+        }}
+      >
+        {body}
+      </button>
+    </Hint>
   )
 }
 
@@ -242,11 +243,13 @@ export function PromptText({
 /** A draft file in a message not yet sent; it opens nowhere until the server places it. */
 function PendingChip({ item }: { item: DraftAttachment }) {
   return (
-    <span className={cn(CHIP, 'inline-flex align-middle')} title={item.name}>
-      <KindIcon kind={item.kind} type={item.type} />
-      <span className="max-w-40 shrink-0 truncate font-medium">{item.name}</span>
-      <span className="min-w-0 truncate pr-1 text-muted-foreground">{attachmentDetail(item)}</span>
-    </span>
+    <Hint slow text={item.name}>
+      <span className={cn(CHIP, 'inline-flex align-middle')}>
+        <KindIcon kind={item.kind} type={item.type} />
+        <span className="max-w-40 shrink-0 truncate font-medium">{item.name}</span>
+        <span className="min-w-0 truncate pr-1 text-muted-foreground">{attachmentDetail(item)}</span>
+      </span>
+    </Hint>
   )
 }
 

@@ -67,9 +67,9 @@ function ViewerHeader({
         </Button>
       </Hint>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium" title={target.path}>
-          {nameOf(target.path)}
-        </div>
+        <Hint slow text={target.path}>
+          <div className="truncate text-sm font-medium">{nameOf(target.path)}</div>
+        </Hint>
         <div className="truncate text-2xs text-muted-foreground">{detail ?? (creating ? 'New file' : '')}</div>
       </div>
       <div ref={actionsRef} className="flex shrink-0 items-center gap-1.5 empty:hidden" />

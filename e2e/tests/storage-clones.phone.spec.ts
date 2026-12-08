@@ -20,7 +20,9 @@ test("a phone shows the agent's clone on its row and cleans it by touch", async 
   await agents.getByRole('button', { name: `Clean ${title}` }).tap()
   const dialog = page.getByRole('dialog', { name: `Clean ${title}` })
   await expect(
-    dialog.getByRole('list', { name: 'Folders to remove' }).locator(`[title="${path.join(clone, 'node_modules')}"]`),
+    dialog
+      .getByRole('list', { name: 'Folders to remove' })
+      .locator(`[aria-description="${path.join(clone, 'node_modules')}"]`),
   ).toBeVisible()
   await expectFitsPhone(page, 'the Clean preview with a clone')
   await dialog.getByRole('button', { name: 'Clean', exact: true }).tap()

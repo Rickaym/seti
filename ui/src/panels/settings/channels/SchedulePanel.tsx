@@ -135,8 +135,8 @@ export function SchedulePanel({ channels, onOpen }: { channels: ChannelInfo[]; o
           }}
         >
           <TabsList aria-label="Range">
-            {AGENDA_RANGES.map(({ id, label, hint }) => (
-              <TabsTrigger key={id} value={id} title={hint} className="px-3">
+            {AGENDA_RANGES.map(({ id, label }) => (
+              <TabsTrigger key={id} value={id} className="px-3">
                 {label}
               </TabsTrigger>
             ))}

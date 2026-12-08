@@ -3,6 +3,7 @@ import { Link2Off } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPost, apiPut, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
+import { Hint } from '@/components/Hint'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
@@ -38,9 +39,9 @@ function ShareRow({ share, now, onChange }: { share: Share; now: number; onChang
     <div className={ROW} data-testid="share-row" data-open={open ? '' : undefined}>
       <div className="flex items-center gap-3 max-md:flex-wrap">
         <div className="grid min-w-0 flex-1 gap-0.5">
-          <span className="truncate text-sm" title={share.path}>
-            {share.path}
-          </span>
+          <Hint slow text={share.path}>
+            <span className="truncate text-sm">{share.path}</span>
+          </Hint>
           <span className="text-muted-foreground">
             {share.task_title}, shared <RelativeTime iso={share.created_at} />,{' '}
             {share.revoked_at === null ? (

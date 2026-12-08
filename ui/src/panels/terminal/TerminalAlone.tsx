@@ -186,9 +186,11 @@ function TerminalAlone({ id }: { id: string }) {
           />
         )}
         {where !== null && (
-          <span className="min-w-0 truncate text-2xs text-muted-foreground max-md:hidden" title={where.cwd}>
-            {where.sandboxed ? 'in the sandbox' : 'on this machine'} <span className="font-mono">{where.cwd}</span>
-          </span>
+          <Hint slow text={where.cwd}>
+            <span className="min-w-0 truncate text-2xs text-muted-foreground max-md:hidden">
+              {where.sandboxed ? 'in the sandbox' : 'on this machine'} <span className="font-mono">{where.cwd}</span>
+            </span>
+          </Hint>
         )}
         <DetailBarActions>
           {layouts.map((layout) => (

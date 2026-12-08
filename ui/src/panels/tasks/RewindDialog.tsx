@@ -81,9 +81,9 @@ function TargetList({ targets, onPick }: { targets: RewindTarget[] | null; onPic
             onPick(target)
           }}
         >
-          <span className="w-16 shrink-0 text-muted-foreground" title={new Date(target.created_at).toLocaleString()}>
-            {relativeTime(target.created_at)}
-          </span>
+          <Hint slow text={new Date(target.created_at).toLocaleString()}>
+            <span className="w-16 shrink-0 text-muted-foreground">{relativeTime(target.created_at)}</span>
+          </Hint>
           <span className="min-w-0 flex-1 truncate">{firstLine(target.text)}</span>
         </div>
       ))}

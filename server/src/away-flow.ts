@@ -8,6 +8,7 @@ import { outwardCalls } from './policy/outward.js'
 import { insideAny, resolvePath } from './policy/paths.js'
 import { plainSteps } from './policy/plain-shell.js'
 import { readOnly } from './policy/read-only.js'
+import { EDIT_TOOLS, READ_TOOLS } from './read-kinds.js'
 import { ruleEffects } from './rule-effects.js'
 import { workingDirs } from './session-options.js'
 import { toolServers } from './tool-servers.js'
@@ -36,8 +37,6 @@ export interface FlowContext {
   sends: (rule: string) => Promise<boolean>
 }
 
-const READ_TOOLS = new Set(['Read', 'Glob', 'Grep', 'LS', 'NotebookRead'])
-const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const WEB_TOOLS = new Set(['WebFetch', 'WebSearch'])
 const MODE_TOOLS = new Set(['ExitPlanMode', 'EnterPlanMode'])
 

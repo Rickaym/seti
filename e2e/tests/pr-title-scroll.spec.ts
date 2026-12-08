@@ -4,6 +4,7 @@ import type { PrList, PullRequest } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 
 const SLUG = 'e2e/scroll'
 const LONG = 'Make the pull request title scroll sideways while hovered so the end of a long name shows'
@@ -93,7 +94,7 @@ test('with reduced motion an overflowing PR title holds still and keeps its tool
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const { id, picker } = await openPicker(page)
   const long = picker.getByRole('button', { name: LONG })
-  await expect(long.locator('[data-slot="scroll-on-hover"]')).toHaveAttribute('title', LONG)
+  await expectHint(page, long.locator('[data-slot="scroll-on-hover"]'), LONG)
   await long.hover()
   await page.evaluate(async (ms) => new Promise((resolve) => setTimeout(resolve, ms)), PAST_PAUSE_MS)
   await expect(line(long)).toHaveCSS('transform', 'none')

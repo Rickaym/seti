@@ -5,6 +5,7 @@ import { openSeedDb } from './support/db.js'
 import { EA_HEADERS, paths } from './support/env.js'
 import { botClosed, botReceived, botSays, fakeEa } from './support/fake-ea.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 
 test.use({ permissions: ['microphone'], ownSeti: 'ea' })
 
@@ -326,7 +327,7 @@ test('actions the EA takes are marked in the audit log', async ({ page, request 
   const row = page.getByRole('main').getByRole('row').filter({ hasText: name })
   const mark = row.getByRole('img', { name: 'Asked through the EA voice assistant' })
   await expect(mark).toBeVisible()
-  await expect(row.locator('[data-via="ea"]')).toHaveAttribute('title', 'Asked through the EA voice assistant')
+  await expectHint(page, row.locator('[data-via="ea"]'), 'Asked through the EA voice assistant')
 })
 
 const BOT = EA_HEADERS
