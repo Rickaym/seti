@@ -9,6 +9,7 @@ import {
 import { useId, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import type { FindState } from '@/components/find/useFind'
+import { Badge } from '@/components/ui/badge'
 import { useEditorText } from '@/hooks/useEditorText'
 import type { CommandState } from '@/lib/command-catalog'
 import { handleWordDelete, insertText } from '@/lib/text-edit'
@@ -398,11 +399,7 @@ export function ComposerStatus(props: StatusProps) {
       aria-label="Composer status"
       className={cn('flex min-h-5 items-center gap-2 px-1 text-2xs', TONE_STYLE[status.tone])}
     >
-      {status.badge !== undefined && (
-        <span className="shrink-0 bg-queued/25 px-1 font-mono text-2xs font-semibold text-foreground uppercase">
-          {status.badge}
-        </span>
-      )}
+      {status.badge !== undefined && <Badge className="bg-queued/25 font-mono text-foreground">{status.badge}</Badge>}
       <span className="min-w-0 truncate">{status.text}</span>
     </p>
   )

@@ -1,6 +1,7 @@
 import { modelLabel, switchableModel, switchBackPrompt, type ModelFallback } from '@seti/shared'
 import { ShieldAlert, Undo2 } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { sendAsUser } from '@/hooks/usePendingSends'
 import { fallbackHint } from '@/lib/model-fallback'
@@ -14,15 +15,10 @@ export function FallbackMark({ fallback }: { fallback: ModelFallback | null }) {
   const hint = fallbackHint(fallback)
   return (
     <Hint text={hint}>
-      <span
-        role="img"
-        aria-label={`Fallback: ${hint}`}
-        data-testid="fallback-mark"
-        className="inline-flex shrink-0 items-center gap-1 border border-warning/50 px-1.5 py-px text-2xs font-semibold text-warning-text uppercase"
-      >
-        <ShieldAlert className="size-3" aria-hidden />
+      <Badge variant="warning" role="img" aria-label={`Fallback: ${hint}`} data-testid="fallback-mark">
+        <ShieldAlert aria-hidden />
         <span className="@max-[24rem]/agent:sr-only">Fallback</span>
-      </span>
+      </Badge>
     </Hint>
   )
 }

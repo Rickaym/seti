@@ -2,19 +2,20 @@ import { unresolvedThreadsText, type CiState } from '@seti/shared'
 import { CircleCheck, CircleDot, CircleMinus, CircleX, MessageSquare, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 
 type Tone = 'success' | 'failure' | 'warning' | 'muted'
 
-const TONE: Record<Tone, string> = {
-  success: 'bg-success/20 text-foreground',
-  failure: 'bg-destructive/20 text-destructive',
-  warning: 'bg-warning/25 text-foreground',
-  muted: 'bg-muted text-muted-foreground',
+const TONE: Record<Tone, BadgeVariant> = {
+  success: 'success',
+  failure: 'destructive',
+  warning: 'warning',
+  muted: 'muted',
 }
 
 export function Tag({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return <span className={cn('shrink-0 px-1.5 py-0.5 text-2xs font-semibold uppercase', TONE[tone])}>{children}</span>
+  return <Badge variant={TONE[tone]}>{children}</Badge>
 }
 
 const CI: Record<CiState, { tone: Tone; label: string }> = {

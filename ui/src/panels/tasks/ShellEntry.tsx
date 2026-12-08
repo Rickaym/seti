@@ -1,6 +1,7 @@
 import { SHELL_CONTEXT_RUNS, type WireRow, type ShellProgress, type ShellResult } from '@seti/shared'
 import { MessageSquareOff, MessageSquareShare, SquareTerminal } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import type { ShellDelivery } from '@/lib/transcript'
 import { cn } from '@/lib/utils'
 import { TrimmedText, type FullSource } from '@/panels/tasks/TrimmedText'
@@ -14,22 +15,18 @@ function seconds(ms: number): string {
   return ms < 10_000 ? `${(ms / 1000).toFixed(1)}s` : `${String(Math.round(ms / 1000))}s`
 }
 
-function Badge({ className, children }: { className: string; children: ReactNode }) {
-  return <span className={cn('shrink-0 px-1.5 py-0.5 text-2xs font-semibold uppercase', className)}>{children}</span>
-}
-
-function outcome(result: ShellResult): { label: string; className: string } {
+function outcome(result: ShellResult): { label: string; variant: BadgeVariant } {
   if (result.ended_by === 'timeout') {
-    return { label: 'timed out', className: 'bg-destructive/20 text-destructive' }
+    return { label: 'timed out', variant: 'destructive' }
   }
   if (result.ended_by === 'user') {
-    return { label: 'stopped', className: 'bg-muted text-muted-foreground' }
+    return { label: 'stopped', variant: 'muted' }
   }
   if (result.exit_code === 0) {
-    return { label: 'exit 0', className: 'bg-success/20 text-foreground' }
+    return { label: 'exit 0', variant: 'success' }
   }
   const code = result.exit_code === null ? (result.signal ?? 'failed') : `exit ${String(result.exit_code)}`
-  return { label: code, className: 'bg-destructive/20 text-destructive' }
+  return { label: code, variant: 'destructive' }
 }
 
 function Frame({ command, badge, children }: { command: string; badge: ReactNode; children: ReactNode }) {
@@ -94,7 +91,7 @@ export function ShellEntry({ taskId, row, result, delivery }: ShellEntryProps) {
       badge={
         <>
           <span className="shrink-0 text-muted-foreground">{seconds(result.duration_ms)}</span>
-          <Badge className={status.className}>{status.label}</Badge>
+          <Badge variant={status.variant}>{status.label}</Badge>
         </>
       }
     >
@@ -126,7 +123,11 @@ export function ShellLive({ progress }: { progress: ShellProgress }) {
   return (
     <Frame
       command={progress.command}
-      badge={<Badge className="animate-pulse bg-primary text-primary-foreground">running {seconds(elapsed)}</Badge>}
+      badge={
+        <Badge variant="primary" strong className="animate-pulse">
+          running {seconds(elapsed)}
+        </Badge>
+      }
     >
       {progress.stdout !== '' && <Output text={progress.stdout} stream="stdout" source={null} />}
       {progress.stderr !== '' && <Output text={progress.stderr} stream="stderr" source={null} />}

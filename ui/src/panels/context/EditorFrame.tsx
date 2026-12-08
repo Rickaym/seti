@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { BackButton, DetailHeader, DetailTitle } from '@/components/SplitPane'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useSaveShortcut } from '@/panels/context/useSaveShortcut'
 
@@ -60,11 +61,7 @@ export function EditorFrame({
         <div className="flex items-center gap-2">
           <BackButton section="context" label="context" />
           <DetailTitle>{title}</DetailTitle>
-          {dirty && (
-            <span className="bg-warning/20 px-1.5 py-0.5 text-2xs font-semibold text-foreground uppercase">
-              unsaved
-            </span>
-          )}
+          {dirty && <Badge variant="warning">unsaved</Badge>}
         </div>
         <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
       </DetailHeader>
