@@ -241,4 +241,18 @@ describe('a /proc without children files', () => {
     expect(view.processes[0]?.rss_bytes).toBe(2048 * 1024)
     expect(view.running).toBe(1)
   })
+
+  it('finds an agent read mid-exec, while its environment was still empty, on the next read', async () => {
+    fixture({ pid: 1, comm: 'node', ppid: 0, argv: ['node', 'seti'] })
+    fixture({ pid: 30, comm: 'claude', ppid: 1, argv: ['claude'] })
+    const fixtureHost = {
+      proc: new Proc(root),
+      parents: () => [1],
+      scopes: async () => Promise.resolve({ memory: [], cpu: [] }),
+    }
+    expect((await readProcesses('late', null, fixtureHost)).view.processes).toEqual([])
+    fs.writeFileSync(path.join(root, '30', 'environ'), 'SETI_TASK_ID=late\0')
+    const { view } = await readProcesses('late', null, fixtureHost)
+    expect(view.processes.map((p) => [p.pid, p.kind])).toEqual([[30, 'agent']])
+  })
 })
