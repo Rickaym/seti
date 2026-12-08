@@ -295,17 +295,18 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
               {plan ? 'Approve' : words.allow}
             </Button>
             {always && (
-              <Button
-                size="sm"
-                variant="outline"
-                className={ACTION}
-                disabled={busy || stopped}
-                title={alwaysHint}
-                onClick={() => void answer('always')}
-              >
-                <CheckCheck />
-                Always
-              </Button>
+              <Hint text={alwaysHint}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={ACTION}
+                  disabled={busy || stopped}
+                  onClick={() => void answer('always')}
+                >
+                  <CheckCheck />
+                  Always
+                </Button>
+              </Hint>
             )}
             <DenyButton plain={plain} label={words.deny} busy={busy} onDeny={() => void answer('deny')} />
             <SlackLookUp

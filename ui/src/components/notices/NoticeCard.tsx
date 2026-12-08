@@ -1,5 +1,6 @@
 import { X, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { ageLabel } from '@/lib/time'
 import type { NoticeTone } from '@/lib/toast'
@@ -72,16 +73,17 @@ export function NoticeCard({ kind, head, noticeKey, describedBy, dismissHint, on
         <time dateTime={at} className="ml-auto shrink-0 tabular-nums">
           {ageLabel(at)}
         </time>
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          className={cn('-mr-1.5', NOTICE_BUTTON)}
-          aria-label={kind === 'request' ? `Dismiss: ${source ?? label}` : 'Dismiss'}
-          title={dismissHint}
-          onClick={onDismiss}
-        >
-          <X />
-        </Button>
+        <Hint text={dismissHint}>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            className={cn('-mr-1.5', NOTICE_BUTTON)}
+            aria-label={kind === 'request' ? `Dismiss: ${source ?? label}` : 'Dismiss'}
+            onClick={onDismiss}
+          >
+            <X />
+          </Button>
+        </Hint>
       </div>
       {children}
     </section>

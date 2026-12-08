@@ -1,4 +1,5 @@
 import { listedStatus, RUNTIME_NAMES, type TaskListEntry } from '@seti/shared'
+import { Hint } from '@/components/Hint'
 import { useNow } from '@/hooks/useNow'
 import { navigate } from '@/lib/route'
 import type { SubagentRow } from '@/lib/subagent-rows'
@@ -73,22 +74,23 @@ function WorkerRow({ row, onPick }: WorkerRowProps) {
   const { worker, mark } = row
   return (
     <li>
-      <button
-        type="button"
-        data-testid="subagent-row"
-        data-worker-id={worker.id}
-        title={workerHint(worker, mark)}
-        onClick={() => {
-          onPick()
-          navigate('agents', worker.id)
-        }}
-        className={ROW}
-      >
-        <SubtaskLight status={mark} />
-        <span className="min-w-0 flex-1 truncate">{worker.title}</span>
-        {worker.unseen && <UnseenDot />}
-        <span className={cn(SIDE, 'max-w-[12ch] truncate')}>{workerModel(worker)}</span>
-      </button>
+      <Hint slow text={workerHint(worker, mark)}>
+        <button
+          type="button"
+          data-testid="subagent-row"
+          data-worker-id={worker.id}
+          onClick={() => {
+            onPick()
+            navigate('agents', worker.id)
+          }}
+          className={ROW}
+        >
+          <SubtaskLight status={mark} />
+          <span className="min-w-0 flex-1 truncate">{worker.title}</span>
+          {worker.unseen && <UnseenDot />}
+          <span className={cn(SIDE, 'max-w-[12ch] truncate')}>{workerModel(worker)}</span>
+        </button>
+      </Hint>
     </li>
   )
 }

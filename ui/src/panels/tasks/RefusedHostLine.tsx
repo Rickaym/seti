@@ -42,7 +42,7 @@ export function RefusedHostLine({ taskId, host, count }: { taskId: string; host:
   ) : (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="ghost" className={ACTION} title={`Let the agent reach ${host}`}>
+        <Button size="sm" variant="ghost" className={ACTION}>
           <Globe />
           Allow host
         </Button>

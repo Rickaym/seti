@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { TableHead } from '@/components/ui/table'
 import type { SortDirection } from './tableSort'
 
@@ -23,15 +24,16 @@ export function SortableTableHead({
 }) {
   return (
     <TableHead>
-      <button
-        type="button"
-        className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-inherit select-none hover:text-foreground"
-        title={`Sort by ${label}`}
-        onClick={onSort}
-      >
-        {label}
-        <SortIcon direction={direction} />
-      </button>
+      <Hint text={`Sort by ${label}`}>
+        <button
+          type="button"
+          className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-inherit select-none hover:text-foreground"
+          onClick={onSort}
+        >
+          {label}
+          <SortIcon direction={direction} />
+        </button>
+      </Hint>
     </TableHead>
   )
 }
