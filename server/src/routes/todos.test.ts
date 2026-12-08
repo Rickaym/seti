@@ -4,7 +4,7 @@ import { createApp } from '../app.js'
 import { tasks } from '../db.js'
 import { runTurn, subscribe } from '../runner.js'
 import { assistant, toolResult, toolUse } from '../subtask-fixtures.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 
 /** A turn that plans two items with the task tools and works through the first. */
 const sdk = await vi.hoisted(async () => {
@@ -24,9 +24,10 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 
 const TASK = 'todo-task'
 const app = createApp()
+const { sendRaw } = userApi(app)
 
 async function list(): Promise<TaskListEntry[]> {
-  const res = await app.request('/api/tasks', { headers: { host: 'localhost', ...USER_AUTH } })
+  const res = await sendRaw('GET', '/tasks')
   expect(res.status).toBe(200)
   return ((await res.json()) as { data: TaskListEntry[] }).data
 }

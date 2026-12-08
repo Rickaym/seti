@@ -104,15 +104,15 @@ function projectServers(host: Json, sandbox: Json, scope: ClaudeJsonScope): Json
 
 /**
  * Writes the ~/.claude.json a sandbox sees: what Claude Code wrote there in earlier sessions of
- * the task, refreshed with the host's onboarding state, account profile and the MCP servers the
- * sandbox may start. API keys, OAuth tokens, project history and other secrets never reach it.
+ * the task, refreshed from the host's parsed config with its onboarding state, account profile
+ * and the MCP servers the sandbox may start. API keys, OAuth tokens, project history and other
+ * secrets never reach it.
  */
 export function sandboxClaudeJson(
-  hostFile: string,
+  host: Json,
   sandboxFile: string,
   scope: ClaudeJsonScope = { signedIn: new Set(), projects: [] },
 ): void {
-  const host = readJson(hostFile)
   const sandbox = readJson(sandboxFile)
   const next: Json = { ...sandbox, hasCompletedOnboarding: true }
   for (const key of KEPT_KEYS) {

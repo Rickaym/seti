@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
 import { auditEvents } from '../store/audit.js'
 import { channelStore } from '../store/channels.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { createFilterPool } from './filter-run.js'
 import { createReceiver } from './receiver.js'
@@ -20,17 +21,13 @@ const receiver = createReceiver({
 })
 const app = createApp()
 const BASE = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', 'content-type': 'application/json' }
+const { sendOk } = userApi(app, { headers: BASE })
+const api = userApi(app)
 const FAKE_TOKEN = `ghp_${'y'.repeat(36)}`
 
 afterAll(async () => {
   await workers.close()
 })
-
-async function send<T>(method: string, url: string, body: unknown, auth: Record<string, string> = USER_AUTH) {
-  const res = await app.request(`/api${url}`, { method, headers: { ...BASE, ...auth }, body: JSON.stringify(body) })
-  expect(res.status, await res.clone().text()).toBe(200)
-  return ((await res.json()) as { data: T }).data
-}
 
 async function webhook(name: string): Promise<{ id: string; secret: string }> {
   const created = await webhooks.create({ name, preset: 'generic', subscribe_ea: false, mapping: {} })
@@ -52,7 +49,7 @@ async function deliver({ id, secret }: { id: string; secret: string }, payload: 
 }
 
 const setFilter = async (id: string, script: string, more: object = {}) =>
-  send<WebhookChannelInfo>('PUT', `/channels/${id}/filter`, { script, enabled: true, ...more })
+  sendOk<WebhookChannelInfo>('PUT', `/channels/${id}/filter`, { script, enabled: true, ...more })
 
 const DROP_DEPLOYS = "export default (e) => (e.event === 'deploy' ? null : true)"
 
@@ -125,7 +122,7 @@ describe('webhook filters', () => {
     await deliver(hook, { title: 'first deploy', type: 'deploy', token: FAKE_TOKEN })
     await deliver(hook, { title: 'an incident', type: 'incident' })
     const deliveriesBefore = await channelStore.deliveries(hook.id, 10)
-    const result = await send<WebhookFilterTestResult>('POST', `/channels/${hook.id}/filter/test`, {
+    const result = await sendOk<WebhookFilterTestResult>('POST', `/channels/${hook.id}/filter/test`, {
       script: `export default (e, { log }) => {
         log(JSON.stringify(e.payload))
         return e.event === 'deploy' ? null : { title: e.title.toUpperCase() }
@@ -142,7 +139,7 @@ describe('webhook filters', () => {
     expect(JSON.stringify(result)).not.toContain(FAKE_TOKEN)
     expect(await channelStore.deliveries(hook.id, 10)).toEqual(deliveriesBefore)
 
-    const bad = await send<WebhookFilterTestResult>('POST', `/channels/${hook.id}/filter/test`, {
+    const bad = await sendOk<WebhookFilterTestResult>('POST', `/channels/${hook.id}/filter/test`, {
       script: 'export default () => true',
       sample: { headers: '', body: 'not json' },
     })
@@ -170,7 +167,7 @@ describe('webhook filters', () => {
     expect(String(event?.detail.code)).toMatch(/^sha256:[0-9a-f]{64}$/)
     expect(JSON.stringify(event)).not.toContain('secret marker')
 
-    const byEa = await send<WebhookChannelInfo>(
+    const byEa = await sendOk<WebhookChannelInfo>(
       'PUT',
       `/channels/${hook.id}/filter`,
       { script: DROP_DEPLOYS, enabled: true },
@@ -179,7 +176,10 @@ describe('webhook filters', () => {
     expect(byEa.filter?.script).toBe(DROP_DEPLOYS)
     expect((await auditEvents.latest('system.webhook_filter_changed'))?.detail).toMatchObject({ via: 'ea' })
 
-    const removed = await send<WebhookChannelInfo>('PUT', `/channels/${hook.id}/filter`, { script: '', enabled: false })
+    const removed = await sendOk<WebhookChannelInfo>('PUT', `/channels/${hook.id}/filter`, {
+      script: '',
+      enabled: false,
+    })
     expect(removed.filter).toBeNull()
     expect((await auditEvents.latest('system.webhook_filter_changed'))?.summary).toBe(
       'Removed the filter of the webhook Audited filter',
@@ -188,11 +188,12 @@ describe('webhook filters', () => {
 
   it('refuses a filter turned on without code', async () => {
     const hook = await webhook('Empty filter')
-    const res = await app.request(`/api/channels/${hook.id}/filter`, {
-      method: 'PUT',
-      headers: { ...BASE, ...USER_AUTH },
-      body: JSON.stringify({ script: '  ', enabled: true }),
-    })
+    const res = await api.sendRaw(
+      'PUT',
+      `/channels/${hook.id}/filter`,
+      { script: '  ', enabled: true },
+      { ...BASE, ...USER_AUTH },
+    )
     expect(res.status).toBe(400)
   })
 })

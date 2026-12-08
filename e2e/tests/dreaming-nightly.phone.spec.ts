@@ -45,6 +45,7 @@ test('Dreaming is configured in full on a phone, on a night the clocks change', 
   const id = await idleAgent(request)
   await page.goto(`/#agents/${id}`)
   await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).tap()
+  await page.getByRole('tab', { name: 'Session' }).tap()
   const nightly = dreams(page).getByRole('switch', { name: 'Nightly' })
   await nightly.scrollIntoViewIfNeeded()
   await expectSwitchTarget(nightly)

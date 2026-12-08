@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { writesWith } from '../read-kinds.js'
 import { ghWrites } from './outward-gh.js'
 import { inMade, madeFolder, type MadeFolders } from './outward-made.js'
 import { current, ghRepo, optionValue, positional, type Outward } from './outward-where.js'
@@ -72,13 +73,12 @@ function gitPush(words: readonly string[], dir: string | null): Outward | null {
 const FORK_PAIRED = ['--org', '--fork-name', '--remote-name', '--clone-flags']
 const API_PAIRED = ['-X', '--method', '-f', '-F', '--field', '--raw-field', '--input', '-H', '--header', '-q']
 const API_PAIRED_MORE = ['--jq', '-t', '--template', '--hostname', '--cache', '-p', '--preview']
-const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 /** Whether a `gh api` call writes: a write method, or fields without a method. */
 function apiWrites(args: readonly string[]): boolean {
   const method = optionValue(args, ['-X', '--method'])
   if (method !== undefined) {
-    return WRITES.has(method.toUpperCase())
+    return writesWith(method)
   }
   return args.some((word) => /^(-f|-F|--field|--raw-field|--input)(=|$)/.test(word))
 }
