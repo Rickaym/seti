@@ -278,7 +278,13 @@ export function createMcpAuth(
       if (!callbackExpected) {
         close(live.id)
       }
-      return { session_id: live.id, authorization_url: withOfflineAccess(url), callback_expected: callbackExpected }
+      return {
+        session_id: live.id,
+        authorization_url: withOfflineAccess(url),
+        callback_expected: callbackExpected,
+        direct: false,
+        fallback_reason: null,
+      }
     } catch (e) {
       close(live.id)
       throw new HttpError(502, message(e))

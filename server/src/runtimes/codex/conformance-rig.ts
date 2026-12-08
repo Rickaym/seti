@@ -177,15 +177,19 @@ function wireLine(step: WireStep): Outbound {
   return { lines: [JSON.stringify({ method: 'item/completed', params: { item: broken } })] }
 }
 
-/** The method of a line Codex wrote and, for an agent message, its text. */
-function lineOf(line: string): { method: string; said: string | null } {
+/** The method or answered id of a line Codex wrote and, for an agent message, its text. */
+function lineOf(line: string): { method: string; id: unknown; said: string | null } {
   try {
-    const parsed = JSON.parse(line) as { method?: unknown; params?: { item?: { type?: unknown; text?: unknown } } }
+    const parsed = JSON.parse(line) as {
+      id?: unknown
+      method?: unknown
+      params?: { item?: { type?: unknown; text?: unknown } }
+    }
     const item = parsed.params?.item
     const said = parsed.method === 'item/completed' && item?.type === 'agentMessage' ? String(item.text) : null
-    return { method: typeof parsed.method === 'string' ? parsed.method : '', said }
+    return { method: typeof parsed.method === 'string' ? parsed.method : '', id: parsed.id, said }
   } catch {
-    return { method: '', said: null }
+    return { method: '', id: undefined, said: null }
   }
 }
 
@@ -200,6 +204,8 @@ class Tap implements LineTap {
   private readonly model: ScriptedResponses
   private readonly nextTurn: string
   private starts = 0
+  /** Steers Codex has not answered yet; the model's waiting response ends once Codex holds one. */
+  private readonly steers = new Set<unknown>()
 
   constructor(script: Script, at: { work: string; nextTurn: string }, model: ScriptedResponses) {
     this.model = model
@@ -212,7 +218,7 @@ class Tap implements LineTap {
   inbound(line: string, answer: (line: string) => void): string[] {
     const sent = JSON.parse(line) as { id?: unknown; method?: unknown }
     if (sent.method === 'turn/steer') {
-      this.model.steered()
+      this.steers.add(sent.id)
     }
     if (sent.method === 'turn/start') {
       this.starts += 1
@@ -229,7 +235,10 @@ class Tap implements LineTap {
 
   outbound(raw: string): Outbound {
     const line = raw.replaceAll(this.work, SUITE_CWD)
-    const { method, said } = lineOf(line)
+    const { method, id, said } = lineOf(line)
+    if (method === '' && this.steers.delete(id)) {
+      this.model.steered()
+    }
     const held = this.held
     this.held = []
     if (method === 'item/started') {

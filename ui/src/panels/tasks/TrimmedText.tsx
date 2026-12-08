@@ -2,7 +2,7 @@ import { type WireRow, jsonText, type CodeLanguage } from '@seti/shared'
 import { Maximize2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { apiGet, errorText } from '@/api'
-import { CODE_COPY, CODE_COPY_ROOM, CopyIconButton } from '@/components/CopyButton'
+import { CODE_COPY, CODE_COPY_ROOM, CopyButton } from '@/components/CopyButton'
 import { HighlightedCode } from '@/components/highlight/HighlightedCode'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
@@ -61,7 +61,7 @@ export function TrimmedText({ text, source, label, className, copy = 'Copy code'
         <pre className={cn('overflow-auto break-all whitespace-pre-wrap', CODE_COPY_ROOM, className)}>
           <HighlightedCode code={shown.code} language={shown.language} />
         </pre>
-        <CopyIconButton text={shown.code} label={copy} className={CODE_COPY} />
+        <CopyButton text={shown.code} label={copy} className={CODE_COPY} />
       </div>
       {source !== null && full === null && (
         <div className="flex items-center gap-2 text-muted-foreground">

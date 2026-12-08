@@ -176,7 +176,7 @@ function KeyRow({ sshKey }: { sshKey: SshKey }) {
           {sourceText(sshKey)}. <HostLinks sshKey={sshKey} />
         </div>
       </div>
-      <CopyButton text={sshKey.public_key} label="Public key" />
+      <CopyButton text={sshKey.public_key} label="Copy public key" />
     </li>
   )
 }

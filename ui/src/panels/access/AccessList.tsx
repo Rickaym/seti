@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { SettingsLink } from '@/components/SettingsLink'
 import { Button } from '@/components/ui/button'
@@ -366,7 +367,7 @@ export function AccessList({
     return rows.length === 0 ? [] : [{ group, all, rows }]
   })
   if (groups.length === 0) {
-    return <p className="py-2 text-xs text-muted-foreground">Nothing matches &quot;{query.trim()}&quot;.</p>
+    return <CardNote>Nothing matches &quot;{query.trim()}&quot;.</CardNote>
   }
   return (
     <div className="flex min-w-0 flex-col gap-3 text-xs">

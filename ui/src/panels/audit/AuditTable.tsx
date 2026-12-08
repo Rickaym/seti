@@ -2,6 +2,7 @@ import type { AuditEvent } from '@seti/shared'
 import { AlertTriangle, AudioLines, ChevronRight, Globe } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useNarrow } from '@/hooks/useMedia'
 import { SECTION_LABEL } from '@/lib/section-label'
@@ -34,7 +35,7 @@ function ViaIcon({ note }: { note: ViaNote }) {
 function ActorBadge({ actor, note }: { actor: AuditEvent['actor']; note: ViaNote | null }) {
   return (
     <span className="inline-flex items-center gap-1">
-      <span className={cn('px-1.5 py-0.5 text-2xs font-semibold uppercase', actorStyle(actor))}>{actor}</span>
+      <Badge className={actorStyle(actor)}>{actor}</Badge>
       {note !== null && <ViaIcon note={note} />}
     </span>
   )

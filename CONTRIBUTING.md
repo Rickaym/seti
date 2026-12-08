@@ -339,6 +339,10 @@ Report a vulnerability through GitHub's private vulnerability reporting on
 - A hand-built control (a whole-row button, a link styled as a chip) shows keyboard focus with
   the `focus-ring` utility, or `focus-ring-inset` inside a scroller that clips; the ui primitives
   keep shadcn's own ring.
+- A short state or kind on a row (running, failed, Built-in, installed) is a `Badge`
+  (`ui/src/components/ui/badge.tsx`): muted or outline for a kind, success, warning or destructive
+  for a state, primary for Seti's own; `strong` fills it for the state that needs the eye, such as
+  a running agent. Names, links and counts are not badges.
 - Components come from `ui/src/components/ui` (shadcn) and colours from the theme tokens, so every
   theme and both modes work.
 

@@ -1,21 +1,24 @@
 import type { AccessItem, McpSessionState } from '@seti/shared'
 import { KeyRound, Puzzle } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { mcpFailureHint } from '@/lib/failure'
 import { cn } from '@/lib/utils'
 import { mcpBroken } from './access'
 
-const STYLE: Record<McpSessionState['status'], { label: string; className: string }> = {
-  connected: { label: 'connected', className: 'bg-success/20 text-foreground' },
-  'needs-auth': { label: 'needs auth', className: 'bg-warning/30 text-foreground' },
-  failed: { label: 'failed', className: 'bg-destructive/20 text-destructive' },
-  pending: { label: 'pending', className: 'bg-muted text-muted-foreground' },
-  disabled: { label: 'disabled', className: 'bg-muted text-muted-foreground' },
-  not_loaded: { label: 'not loaded', className: 'bg-destructive/20 text-destructive' },
+type Variant = 'success' | 'warning' | 'destructive' | 'muted'
+
+const STYLE: Record<McpSessionState['status'], { label: string; variant: Variant }> = {
+  connected: { label: 'connected', variant: 'success' },
+  'needs-auth': { label: 'needs auth', variant: 'warning' },
+  failed: { label: 'failed', variant: 'destructive' },
+  pending: { label: 'pending', variant: 'muted' },
+  disabled: { label: 'disabled', variant: 'muted' },
+  not_loaded: { label: 'not loaded', variant: 'destructive' },
 }
 
-const OFF = { label: 'plugin off', className: 'bg-muted text-muted-foreground' }
+const OFF = { label: 'plugin off', variant: 'muted' } as const
 
 /** Why the server does not work: a plain hint for a failure, the raw error folded under it. */
 function Reason({ state, broken }: { state: McpSessionState; broken: boolean }) {
@@ -55,12 +58,9 @@ export function McpSessionNote({ item, onSignIn, onChange }: NoteProps) {
   return (
     <div className={cn('flex min-w-0 items-start gap-1.5 pt-0.5 text-2xs', plugin !== undefined && 'flex-wrap')}>
       <Hint text={`In the latest session, ${new Date(state.at).toLocaleString()}`}>
-        <span
-          aria-label={`Latest session: ${style.label}`}
-          className={cn('shrink-0 px-1 font-semibold whitespace-nowrap uppercase', style.className)}
-        >
+        <Badge aria-label={`Latest session: ${style.label}`} variant={style.variant}>
           {style.label}
-        </span>
+        </Badge>
       </Hint>
       <Reason state={state} broken={mcpBroken(item)} />
       {onChange !== undefined && plugin !== undefined && (

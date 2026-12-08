@@ -668,6 +668,16 @@ fills the form, and the values stay yours to enter. Google Workspace servers tak
 client; Seti passes its secret to `claude mcp add` through `MCP_CLIENT_SECRET`, never on the
 command line. Servers that sign in with OAuth show Sign in once added.
 
+Sign in sends you to the provider and the provider sends you straight back to the address you
+have Seti open on, on the phone app too, with nothing to paste. A server that offers client
+registration needs nothing more. A server with your own OAuth client, such as Google's, shows
+Redirect URI on its card: the callback on the address you are using, such as
+`https://seti.example.com/api/mcp/auth/callback`. Add it to the client's authorized redirect URIs
+at the provider (for Google, a client of type Web application). A VPN-only address works, since
+only your own browser follows the redirect; the public addresses for share links and webhooks
+never serve it. A server that accepts only `localhost` addresses keeps the paste box, and Paste
+instead in the sign-in dialog does the same on demand.
+
 ### An MCP server that needs your machine
 
 A stdio server runs inside each agent's sandbox, so it cannot reach a service on the host's

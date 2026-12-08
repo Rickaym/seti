@@ -2,6 +2,7 @@ import { componentLabel, PLUGIN_COMPONENT_KINDS, type PluginComponentKind, type 
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import type { PluginRow } from './plugin-rows'
 
@@ -40,16 +41,7 @@ function ComponentLists({ row }: { row: PluginRow }) {
 }
 
 function StatePill({ enabled }: { enabled: boolean }) {
-  return (
-    <span
-      className={cn(
-        'px-1.5 py-0.5 text-2xs font-semibold whitespace-nowrap uppercase',
-        enabled ? 'bg-success/20 text-foreground' : 'bg-muted text-muted-foreground',
-      )}
-    >
-      {enabled ? 'enabled' : 'disabled'}
-    </span>
-  )
+  return <Badge variant={enabled ? 'success' : 'muted'}>{enabled ? 'enabled' : 'disabled'}</Badge>
 }
 
 const ORIGIN_CELL = 'max-md:col-span-2 max-md:col-start-2'
@@ -57,14 +49,9 @@ const ORIGIN_CELL = 'max-md:col-span-2 max-md:col-start-2'
 function OriginTag({ row }: { row: PluginRow }) {
   if (row.seti !== null) {
     return (
-      <span
-        className={cn(
-          'justify-self-start border border-primary/40 px-1 text-2xs leading-4 whitespace-nowrap text-primary',
-          ORIGIN_CELL,
-        )}
-      >
+      <Badge variant="primary" className={cn('justify-self-start', ORIGIN_CELL)}>
         Seti default
-      </span>
+      </Badge>
     )
   }
   return (

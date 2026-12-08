@@ -182,6 +182,18 @@ describe('the share and hooks hosts', () => {
     }
   })
 
+  it("never finish an MCP sign-in, which only Seti's own host does, behind its sign-in", async () => {
+    const callback = '/api/mcp/auth/callback?code=c0de&state=s7ate'
+    for (const host of [SHARE_HOST, HOOKS_HOST]) {
+      await expectBare404(await onHost(host, callback), `the callback on ${host}`)
+      await expectBare404(await onHost(host, '/api/mcp/tracker/auth/start', 'POST'), `a start on ${host}`)
+    }
+    const own = await onHost(ACCESS.hostname, callback)
+    expect(own.status).not.toBe(200)
+    expect(own.headers.get('location')).toBeNull()
+    expect(await own.text()).not.toContain('Signed in')
+  })
+
   it('serve a share on the share host only, with its page, download, image, card, frame and code', async () => {
     expect(notesUrl).toBe(`https://${SHARE_HOST}${notes}`)
     const page = await onHost(SHARE_HOST, notes)
@@ -233,5 +245,23 @@ describe('the share and hooks hosts', () => {
     expect((await onHost(HOOKS_HOST, notes)).status, 'a host no longer set').toBe(403)
     await data(await setAddress('hooks', null))
     await expectBare404(await onHost(SHARE_HOST, HOOK, 'POST'), 'a cleared hooks address')
+  })
+})
+
+describe('an MCP sign-in callback on loopback', () => {
+  const callback = '/api/mcp/auth/callback?code=c0de&state=s7ate'
+
+  it('without a credential moves the browser to the same address once, with no script', async () => {
+    const hop = await hooks.sendRaw('GET', callback, undefined, { host: LOOPBACK.host })
+    expect(hop.status).toBe(200)
+    const page = await hop.text()
+    expect(page).toContain(
+      '<meta http-equiv="refresh" content="0;url=/api/mcp/auth/callback?code=c0de&amp;state=s7ate&amp;hop=1">',
+    )
+    expect(page).not.toContain('<script')
+    expect(hop.headers.get('content-security-policy')).toContain("default-src 'none'")
+    expect(hop.headers.get('set-cookie')).toBeNull()
+    const again = await hooks.sendRaw('GET', `${callback}&hop=1`, undefined, { host: LOOPBACK.host })
+    expect(again.status).toBe(401)
   })
 })

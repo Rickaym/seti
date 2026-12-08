@@ -2,29 +2,24 @@ import type { ModInfo } from '@seti/shared'
 import { ChevronRight, Lock, Power } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { ToggleButton } from '@/components/ToggleButton'
+import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { navigate } from '@/lib/route'
-import { cn } from '@/lib/utils'
 import { ModGlyph } from './ModGlyph'
 import { ModStart } from './ModStart'
 import { modBadges, publisherOf, REQUIRED_NOTE, type BadgeTone, type ModBadge } from './mod-list'
 
-const TONES: Readonly<Record<BadgeTone, string>> = {
-  muted: 'border-border text-muted-foreground',
-  primary: 'border-primary/40 bg-primary/10 text-primary',
-  destructive: 'border-destructive/40 bg-destructive/10 text-destructive',
+const TONES: Readonly<Record<BadgeTone, BadgeVariant>> = {
+  muted: 'outline',
+  primary: 'primary',
+  destructive: 'destructive',
 }
 
-function Badge({ badge }: { badge: ModBadge }) {
+function ModMark({ badge }: { badge: ModBadge }) {
   return (
     <Hint text={badge.hint}>
-      <span
-        className={cn(
-          'relative z-10 inline-flex h-5 shrink-0 items-center border px-1.5 text-2xs font-medium whitespace-nowrap',
-          TONES[badge.tone],
-        )}
-      >
+      <Badge variant={TONES[badge.tone]} className="relative z-10">
         {badge.label}
-      </span>
+      </Badge>
     </Hint>
   )
 }
@@ -35,7 +30,7 @@ export function ModBadges({ mod }: { mod: ModInfo }) {
   return badges.length === 0 ? null : (
     <span className="flex flex-wrap items-center gap-1">
       {badges.map((badge) => (
-        <Badge key={badge.label} badge={badge} />
+        <ModMark key={badge.label} badge={badge} />
       ))}
     </span>
   )

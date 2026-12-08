@@ -9,7 +9,7 @@ const DAYS_PER_PAGE = 7
 const TYPE_TONE: Record<string, string> = { feat: 'text-primary', fix: 'text-foreground', perf: 'text-foreground' }
 
 function EntryRow({ entry }: { entry: ChangelogEntry }) {
-  const { Markdown, NewsDot } = useWhatsNew().api.kit
+  const { Markdown, NewsDot, Tag } = useWhatsNew().api.kit
   const [open, setOpen] = useState(false)
   const expandable = entry.body !== ''
   const summary = (
@@ -27,8 +27,8 @@ function EntryRow({ entry }: { entry: ChangelogEntry }) {
         {entry.scope !== null && <span className="mr-1.5 font-mono text-xs text-muted-foreground">{entry.scope}</span>}
         {entry.description}
         {entry.breaking && (
-          <span className="ml-1.5 border border-border px-1 text-2xs font-semibold text-muted-foreground uppercase">
-            Breaking
+          <span className="ml-1.5">
+            <Tag tone="warning">Breaking</Tag>
           </span>
         )}
         {entry.unseen && <span className="sr-only"> (new since you last looked)</span>}
