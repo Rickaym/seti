@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { onShutdown } from './background.js'
 import { findBinary } from './binaries.js'
 import { errorText } from './error-text.js'
 import { addToAgent, clearAgent } from './ssh-keys.js'
@@ -38,6 +39,10 @@ export function killSshAgents(): void {
 }
 
 process.on('exit', killSshAgents)
+onShutdown(async () => {
+  killSshAgents()
+  return Promise.resolve()
+})
 
 async function waitForSocket(socket: string, child: ChildProcess): Promise<void> {
   const started = Date.now()
