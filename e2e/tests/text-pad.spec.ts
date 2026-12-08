@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { clearPad, expectSaved, pad } from './support/text-pad.js'
+import { clearPad, expectSaved, pad, padTabs, savePad } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {
   await clearPad(request)
@@ -44,10 +44,13 @@ test('the Pad icon opens a window over the page that saves as you type', async (
   await expect(pad(open)).toBeFocused()
   await expect(open.getByRole('textbox')).toHaveCount(1)
   const controls = await open.getByRole('button').evaluateAll((all) => all.map((b) => b.ariaLabel))
-  expect(controls, 'the window holds its text area, a move handle and a close button').toEqual([
+  expect(controls, 'the window holds its tabs, its text area, a move handle and a close button').toEqual([
     'Move pad',
     'Close pad',
+    'New pad',
+    'Pad actions',
   ])
+  await expect(open.getByRole('tab', { name: 'Pad', exact: true })).toHaveAttribute('aria-selected', 'true')
   expect(await boxOf(page.getByRole('main')), 'the page keeps its full width').toEqual(mainBefore)
   const windowBox = await boxOf(open)
   expect(windowBox.x, 'it opens beside the rail').toBeGreaterThanOrEqual(padBox.x + padBox.width)
@@ -116,13 +119,13 @@ test.describe('while the server fails', () => {
     await page.goto('/')
     const field = pad(await openPad(page))
     await expect(field).toBeEditable()
-    await page.route('**/api/mods/text-pad/text', async (route) =>
+    await page.route('**/api/mods/text-pad/pads/*', async (route) =>
       route.request().method() === 'PUT' ? route.fulfill({ status: 503, body: 'down' }) : route.fallback(),
     )
     await field.fill('keep this')
     await expect(page.getByRole('alert').filter({ hasText: 'Not saved, retrying' })).toBeVisible()
     await expect(field).toHaveValue('keep this')
-    await page.unroute('**/api/mods/text-pad/text')
+    await page.unroute('**/api/mods/text-pad/pads/*')
     await expectSaved(request, 'keep this')
     await expect(page.getByRole('alert').filter({ hasText: 'Not saved' })).toHaveCount(0)
   })
@@ -132,16 +135,18 @@ test('the pad takes newer text from another device when the app regains focus', 
   await page.goto('/')
   const field = pad(await openPad(page))
   await expect(field).toBeEditable()
-  const response = await request.put('/api/mods/text-pad/text', { data: { text: 'from the phone' } })
-  expect(response.status()).toBe(200)
+  await savePad(request, 'from the phone')
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(field).toHaveValue('from the phone')
 })
 
 test('the server refuses a pad past its limit with a reason', async ({ request }) => {
-  const response = await request.put('/api/mods/text-pad/text', { data: { text: 'x'.repeat(20_001) } })
+  const [first] = await padTabs(request)
+  const response = await request.put(`/api/mods/text-pad/pads/${first?.id ?? ''}`, {
+    data: { text: 'x'.repeat(20_001) },
+  })
   expect(response.status()).toBe(422)
-  expect(await response.text()).toContain('The pad holds at most 20,000 characters')
+  expect(await response.text()).toContain('A pad holds at most 20,000 characters')
 })
 
 test('turning the Pad mod off takes the pad out of the rail', async ({ page, request }) => {

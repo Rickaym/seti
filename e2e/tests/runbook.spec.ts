@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { apiData, expect, test } from './support/fixtures.js'
 import { screenOf, terminalButton, terminalIn, typedInput } from './support/terminal.js'
-import { addRunbook, clearPad, clearRunbook, runbookIn } from './support/text-pad.js'
+import { addRunbook, clearPad, clearRunbook, padText, runbookIn, savePad } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {
   await clearRunbook(request)
@@ -102,8 +102,7 @@ test('Import pad lists the commands in the pad to tick, and leaves the pad as it
     'Restart the web app:',
     '- `kubectl rollout restart deploy/web -n example-shop`',
   ].join('\n')
-  const saved = await request.put('/api/mods/text-pad/text', { data: { text } })
-  expect(saved.ok()).toBe(true)
+  await savePad(request, text)
   await addRunbook(request, [{ command: 'oc get pods -n example-shop' }])
   await openTerminal(page)
   await page.keyboard.press('Control+k')
@@ -121,7 +120,7 @@ test('Import pad lists the commands in the pad to tick, and leaves the pad as it
   await runbook.getByRole('button', { name: 'Add 1' }).click()
   await expect(runbook.getByRole('option')).toHaveCount(2)
   await expect(runbook.getByRole('option').filter({ hasText: 'Restart the web app' })).toHaveCount(1)
-  expect((await apiData<{ text: string }>(request, '/mods/text-pad/text')).text).toBe(text)
+  expect(await padText(request)).toBe(text)
 })
 
 test('a command that looks like it holds a secret is flagged, and can take a <token> blank instead', async ({

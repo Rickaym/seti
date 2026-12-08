@@ -48,8 +48,8 @@ interface Entries {
   entries: RunbookEntry[]
 }
 
-/** The runbook's routes, as the user's device calls them; `flushPad` saves what the pad holds. */
-export function runbookClient(api: UiModApi, flushPad: () => Promise<void>) {
+/** The runbook's routes as the user's device calls them; `padText` reads the pad for Import pad. */
+export function runbookClient(api: UiModApi, padText: () => Promise<string>) {
   const entries = async (call: Promise<Entries>) => (await call).entries
   return {
     load: async () => entries(api.request<Entries>('GET', '/runbook')),
@@ -59,10 +59,7 @@ export function runbookClient(api: UiModApi, flushPad: () => Promise<void>) {
       entries(api.request<Entries>('PUT', `/runbook/${encodeURIComponent(id)}`, draft)),
     remove: async (id: string) => entries(api.request<Entries>('DELETE', `/runbook/${encodeURIComponent(id)}`)),
     scan: async (command: string) => api.request<RunbookScan>('POST', '/runbook/scan', { command }),
-    padText: async () => {
-      await flushPad()
-      return (await api.request<{ text: string }>('GET', '/text')).text
-    },
+    padText,
   }
 }
 

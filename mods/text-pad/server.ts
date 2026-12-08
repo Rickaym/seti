@@ -1,62 +1,64 @@
-import { defineMod, type ModRequest, type ModResponse, type ServerModApi } from '@seti/mod-api'
-import { PAD_MAX, padTooLong, withLine } from './pad-text.js'
+import { defineMod, type ServerModApi } from '@seti/mod-api'
+import { namesText, padNamed, type PadTab } from './pad-index.js'
+import { withLine } from './pad-text.js'
+import { padList, padRoutes, padText, Refused, TOO_LONG, writePad } from './pads-server.js'
 import { runbookServer } from './runbook-server.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
-const KEY = 'text'
-
-const TOO_LONG = `The pad holds at most ${PAD_MAX.toLocaleString('en')} characters`
-
-const stored = async (api: ServerModApi): Promise<string> => {
-  const value = await api.storage.get(KEY)
-  return typeof value === 'string' ? value : ''
+interface Chosen {
+  pad: PadTab
+  pads: PadTab[]
+  named: boolean
 }
 
-const sentText = (body: unknown): unknown =>
-  typeof body === 'object' && body !== null ? (body as { text?: unknown }).text : undefined
-
-/** Replaces the pad with what the user's device sends; only the user's own devices write it whole. */
-async function save(api: ServerModApi, { caller, body }: ModRequest): Promise<ModResponse> {
-  if (caller.source !== 'user') {
-    return { status: 403, body: 'Only the user edits the pad; the EA adds to it with Add to pad' }
+/** The pad a command names, or the first pad when it names none. */
+async function chosen(api: ServerModApi, name: unknown): Promise<Chosen> {
+  const pads = await padList(api)
+  const [first] = pads
+  if (first === undefined) {
+    throw new Error('There is no pad yet')
   }
-  const text = sentText(body)
-  if (typeof text !== 'string') {
-    return { status: 400, body: 'Send the pad as { "text": "..." }' }
+  if (typeof name !== 'string' || name.trim() === '') {
+    return { pad: first, pads, named: false }
   }
-  if (padTooLong(text)) {
-    return { status: 422, body: TOO_LONG }
+  const pad = padNamed(pads, name)
+  if (pad === undefined) {
+    throw new Error(`No pad is called ${name.trim()}; the pads are ${namesText(pads)}`)
   }
-  await api.storage.set(KEY, text)
-  return { body: { text } }
+  return { pad, pads, named: true }
 }
 
-/** Keeps the pad's text and the runbook in the mod's storage; the EA adds lines and entries. */
+/** How a command's answer names the pad: plainly while there is one, by name among several. */
+function padWords({ pad, pads, named }: Chosen): string {
+  if (pads.length === 1) {
+    return "The user's pad"
+  }
+  return `The user's pads are ${namesText(pads)}. ${pad.name}${named ? '' : ', the first,'}`
+}
+
+/** Keeps the pads and the runbook in the mod's storage; the EA reads and adds to both. */
 export const textPadServer = defineMod({
   manifest,
   server: (api) => {
-    api.route('GET', '/text', async ({ caller }) =>
-      caller.source === 'agent'
-        ? { status: 403, body: 'Agents do not read the pad' }
-        : { body: { text: await stored(api) } },
-    )
-    api.route('PUT', '/text', async (request) => save(api, request))
-    api.registerCommand('read', async () => {
-      const text = await stored(api)
-      return { text: text === '' ? 'The pad is empty.' : `The user's pad holds:\n${text}` }
+    padRoutes(api)
+    api.registerCommand('read', async ({ args }) => {
+      const choice = await chosen(api, args.pad)
+      const text = await padText(api, choice.pad.id)
+      return { text: text === '' ? `${padWords(choice)} is empty.` : `${padWords(choice)} holds:\n${text}` }
     })
     api.registerCommand('append', async ({ args }) => {
       const line = typeof args.line === 'string' ? args.line.trim() : ''
       if (line === '') {
         throw new Error('Give the line to add')
       }
-      const text = withLine(await stored(api), line)
-      if (padTooLong(text)) {
-        throw new Error(`${TOO_LONG}, so the line does not fit`)
+      const { pad, pads } = await chosen(api, args.pad)
+      try {
+        await writePad(api, pad.id, withLine(await padText(api, pad.id), line))
+      } catch (e) {
+        throw e instanceof Refused ? new Error(`${TOO_LONG}, so the line does not fit`) : e
       }
-      await api.storage.set(KEY, text)
-      await api.audit('appended', 'Added a line to the pad', { characters: line.length })
-      return { text: 'Added the line to the pad.' }
+      await api.audit('appended', 'Added a line to a pad', { characters: line.length, pad: pad.id })
+      return { text: pads.length === 1 ? 'Added the line to the pad.' : `Added the line to ${pad.name}.` }
     })
     runbookServer(api)
   },

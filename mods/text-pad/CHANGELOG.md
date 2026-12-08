@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0
+
+Several pads, as tabs across the top of the pad. New pad adds one; a double-click or the tab menu
+renames it in place; a drag on a wide screen or the menu on a phone moves it; Close pad deletes
+it, with Undo. Each browser remembers the open tab, and each pad saves on its own. The single pad
+becomes the first tab with its text as it was. The EA's Read pad and Add to pad take an optional
+pad name, the first pad when none is given, and Read pad names every pad. Pads are kept as the
+mod's documents, up to 20 of 20,000 characters each. Needs mod API 1.36.
+
 ## 1.3.0
 
 Ctrl+Shift+Y (Cmd+Shift+Y on a Mac) opens the runbook in place of Alt+R, which a Mac skips in a
