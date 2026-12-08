@@ -42,15 +42,7 @@ async function seedTask(title: string): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
   const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, input_mode, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 'idle', 'queue', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
+  await db.idleTask(id, title, paths.checkout, { at: ts, inputMode: 'queue' })
   await db.run(`INSERT INTO task_pr (task_id, pr_url, linked_at, source) VALUES (?, ?, ?, 'user')`, id, PR, ts)
   await db.message(id, 'input', JSON.stringify({ ...failing, title: 'CI failed on e2e/web#12 earlier' }), ts)
   await db.message(id, 'prompt', JSON.stringify({ text: '', auto: true, inputs: 1 }), ts)
@@ -153,15 +145,7 @@ async function seedBurstTask(title: string): Promise<string> {
   const id = randomUUID()
   const start = Date.now() - 30 * 60_000
   const ts = new Date(start).toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, input_mode, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 'idle', 'wake', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
+  await db.idleTask(id, title, paths.checkout, ts)
   for (let turn = 0; turn < AUTO_TURNS_PER_HOUR; turn += 1) {
     const at = new Date(start + turn * 60_000).toISOString()
     await db.message(id, 'input', JSON.stringify(failing), at)

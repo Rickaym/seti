@@ -32,17 +32,7 @@ async function seedTask(status: 'idle' | 'running'): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
   const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, session_id, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, ?, ?, ?, ?)`,
-    id,
-    `Rewind ${status}`,
-    paths.checkout,
-    SESSION,
-    status,
-    ts,
-    ts,
-  )
+  await db.idleTask(id, `Rewind ${status}`, paths.checkout, { at: ts, status, sessionId: SESSION })
   const rows: [string, unknown][] = [
     ['prompt', { text: 'Remember the code word PELICAN.' }],
     ['sdk', assistant('Noted: PELICAN.')],

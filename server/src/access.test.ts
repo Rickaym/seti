@@ -9,6 +9,7 @@ import { hmacHex } from './channels/signature.js'
 import type { CloudflareAccess, PublicAccess } from './config.js'
 import { localAuth } from './local-auth.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 vi.mock('./runner.js', () => ({
@@ -410,11 +411,7 @@ describe('EA attribution', () => {
   const eaApp = () =>
     createApp({ access: ACCESS, verify: createAccessVerifier(CLOUDFLARE, jwksServer(() => [current.jwk]).fetchJwks) })
   const createPack = async (app: Hono, name: string, headers: Record<string, string>) =>
-    app.request('/api/context/packs', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...headers },
-      body: JSON.stringify({ name, body: 'Notes' }),
-    })
+    userApi(app, { headers: {} }).sendRaw('POST', '/context/packs', { name, body: 'Notes' }, headers)
 
   it('marks user actions from loopback that carry the EA token', async () => {
     const app = eaApp()

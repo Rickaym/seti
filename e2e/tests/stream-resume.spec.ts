@@ -44,15 +44,7 @@ async function seedTask(title: string): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
   const at = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, input_mode, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 'idle', 'queue', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    at,
-    at,
-  )
+  await db.idleTask(id, title, paths.checkout, { at, inputMode: 'queue' })
   await db.message(id, 'input', JSON.stringify(update('Read update')), at)
   await db.message(id, 'prompt', JSON.stringify({ text: '', auto: true, inputs: 1 }), at)
   await db.message(id, 'input', JSON.stringify(update('First waiting update')), at)

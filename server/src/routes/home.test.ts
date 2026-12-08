@@ -5,10 +5,12 @@ import { sql } from '../db.js'
 import { shippingStreak } from '../home.js'
 import type { PrSnapshot } from '../pr-events.js'
 import { prWatch } from '../store/pr-watch.js'
-import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
+import { EA_AUTH } from '../test-auth.js'
 import { trackToolCalls } from '../tool-calls.js'
 
 const app = createApp()
+const { sendRaw } = userApi(app, { prefix: '/api/home' })
 const DAY = 86_400_000
 const NOW = Date.now()
 const daysAgo = (days: number, hours = 0) => new Date(NOW - days * DAY - hours * 3_600_000).toISOString()
@@ -32,10 +34,6 @@ async function message(taskId: string, payload: object, at: string): Promise<voi
 
 const result = (cost: number, ms: number) => ({ type: 'result', duration_ms: ms, seti_turn_cost_usd: cost })
 
-async function get(path: string, auth = USER_AUTH): Promise<Response> {
-  return app.request(`/api/home${path}`, { headers: { host: 'localhost', ...auth } })
-}
-
 beforeAll(async () => {
   await sql`INSERT INTO task (id, title, cwd, status, input_mode, created_at, updated_at) VALUES
     ('home-a', 'A', '/tmp', 'idle', 'wake', ${daysAgo(40)}, ${daysAgo(0)}),
@@ -56,7 +54,7 @@ beforeAll(async () => {
 
 describe('GET /api/home', () => {
   it('counts merged PRs, turns, cost and time running per agent and in total', async () => {
-    const res = await get('?zone=UTC')
+    const res = await sendRaw('GET', '?zone=UTC')
     expect(res.status).toBe(200)
     const { data } = (await res.json()) as { data: HomeSummary }
     expect(data.zone).toBe('UTC')
@@ -72,7 +70,7 @@ describe('GET /api/home', () => {
   })
 
   it('lists the latest merges newest first, each PR once with every agent it was linked to', async () => {
-    const { data } = (await (await get('?zone=UTC')).json()) as { data: HomeSummary }
+    const { data } = (await (await sendRaw('GET', '?zone=UTC')).json()) as { data: HomeSummary }
     expect(data.recent.map((merge) => merge.pr_url)).toEqual([SHIPPED, SHARED])
     expect(data.recent[0]).toMatchObject({ merged_at: daysAgo(1), task_ids: ['home-a'] })
     expect(data.recent[1]?.task_ids.toSorted()).toEqual(['home-a', 'home-b'])
@@ -87,7 +85,7 @@ describe('GET /api/home', () => {
         message: { content: [{ type: 'tool_use', id: 'toolu_live', name: 'mcp__github__merge', input: {} }] },
       } as never),
     )
-    const { data } = (await (await get('?zone=UTC')).json()) as { data: HomeSummary }
+    const { data } = (await (await sendRaw('GET', '?zone=UTC')).json()) as { data: HomeSummary }
     expect(data.live).toEqual([
       expect.objectContaining({
         task_id: 'home-b',
@@ -98,8 +96,8 @@ describe('GET /api/home', () => {
   })
 
   it('lets the EA read it and refuses an unknown timezone', async () => {
-    expect((await get('', EA_AUTH)).status).toBe(200)
-    expect((await get('?zone=Mars/Olympus')).status).toBe(400)
+    expect((await sendRaw('GET', '', undefined, EA_AUTH)).status).toBe(200)
+    expect((await sendRaw('GET', '?zone=Mars/Olympus')).status).toBe(400)
   })
 })
 

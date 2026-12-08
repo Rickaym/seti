@@ -7,7 +7,7 @@ import { rewindTargets } from './rewind-task.js'
 import { onTurnEnd, runTurn, stopTurn, subscribe } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { laneSettled } from './task-lane.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 type Step = 'fold' | 'finish'
@@ -47,7 +47,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendRaw } = userApi(app, { prefix: '/api/tasks' })
 const turnEnds: [string, TaskStatus][] = []
 
 beforeAll(() => {
@@ -83,9 +83,6 @@ async function newTask(): Promise<{ id: string; statuses: TaskStatus[]; updated:
   })
   return { id, statuses, updated }
 }
-
-const request = async (method: string, url: string, body?: unknown) =>
-  app.request(`/api/tasks${url}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 
 function label(row: MessageRow): string {
   if (row.kind === 'prompt') {
@@ -134,7 +131,7 @@ describe('messages sent while a turn runs', () => {
     await runTurn(id, 'build it')
     await working(id, 'build it')
 
-    const sent = await request('POST', `/${id}/messages`, { prompt: 'also say blue' })
+    const sent = await sendRaw('POST', `/${id}/messages`, { prompt: 'also say blue' })
     expect(sent.status).toBe(200)
     expect(await prompts(id)).toEqual(['prompt: build it', 'prompt: also say blue (waiting)'])
     expect((await tasks.get(id))?.status).toBe('running')
@@ -207,18 +204,18 @@ describe('messages sent while a turn runs', () => {
     await working(id, 'long job')
     await runTurn(id, 'never mind')
     await runTurn(id, 'keep this')
-    const removed = await request('DELETE', `/${id}/queue/${String(await promptId(id, 'never mind'))}`)
+    const removed = await sendRaw('DELETE', `/${id}/queue/${String(await promptId(id, 'never mind'))}`)
     expect(removed.status).toBe(200)
     expect(await auditEvents.latest('task.queued_message_removed')).toMatchObject({
       subject_id: id,
       detail: { prompt: 'never mind' },
     })
-    const again = await request('DELETE', `/${id}/queue/${String(await promptId(id, 'never mind'))}`)
+    const again = await sendRaw('DELETE', `/${id}/queue/${String(await promptId(id, 'never mind'))}`)
     expect(again.status).toBe(409)
 
     step('long job', 'fold')
     await queuedState(id, 'keep this', 'delivered')
-    const late = await request('DELETE', `/${id}/queue/${String(await promptId(id, 'keep this'))}`)
+    const late = await sendRaw('DELETE', `/${id}/queue/${String(await promptId(id, 'keep this'))}`)
     expect(late.status).toBe(409)
     step('long job', 'finish')
     await waitIdle(id)
@@ -243,7 +240,7 @@ describe('messages sent while a turn runs', () => {
     await runTurn(id, 'no cancel')
     await working(id, 'no cancel')
     await runTurn(id, 'stuck')
-    const removed = await request('DELETE', `/${id}/queue/${String(await promptId(id, 'stuck'))}`)
+    const removed = await sendRaw('DELETE', `/${id}/queue/${String(await promptId(id, 'stuck'))}`)
     expect(removed.status).toBe(409)
     expect(await removed.text()).toContain('cannot take back a queued message')
     step('no cancel', 'fold')
@@ -291,7 +288,7 @@ describe('messages sent while a turn runs', () => {
     // Stands in for the debounced wake, which fires a few seconds later.
     await wakeTask(id)
     expect(await runTurn(id, 'look at this first')).toBe('queued')
-    const stopped = await request('POST', `/${id}/stop?queued=deliver`)
+    const stopped = await sendRaw('POST', `/${id}/stop?queued=deliver`)
     expect(stopped.status).toBe(200)
     await working(id, 'look at this first')
 
@@ -318,7 +315,7 @@ describe('messages sent while a turn runs', () => {
     await runTurn(id, 'plain stop')
     await working(id, 'plain stop')
     await runTurn(id, 'dropped')
-    expect((await request('POST', `/${id}/stop`)).status).toBe(200)
+    expect((await sendRaw('POST', `/${id}/stop`)).status).toBe(200)
     await waitIdle(id)
     expect(await prompts(id)).toEqual(['prompt: plain stop', 'prompt: dropped (removed)'])
     expect((await tasks.get(id))?.status).toBe('stopped')
@@ -410,7 +407,7 @@ describe('messages sent while a turn runs', () => {
     const { id } = await newTask()
     await runTurn(id, 'busy')
     await working(id, 'busy')
-    const refused = await request('POST', `/${id}/messages`, { prompt: '/compact' })
+    const refused = await sendRaw('POST', `/${id}/messages`, { prompt: '/compact' })
     expect(refused.status).toBe(409)
     expect(await refused.text()).toContain('Slash commands wait until the agent finishes its turn')
     step('busy', 'finish')

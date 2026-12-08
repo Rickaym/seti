@@ -17,21 +17,16 @@ import { pickedRuntime } from './runtime-offers.js'
 import { auditEvents } from './store/audit.js'
 import { codexSettings } from './store/codex-settings.js'
 import { connectionRows } from './store/connections.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { clearConnections } from './test-connections.js'
 
 const app = createApp()
 const BASE = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', 'content-type': 'application/json' }
+const { sendRaw } = userApi(app, { prefix: '/api/runtimes', headers: BASE })
 const HOST = 'llm.onprem.example'
 const KEY = `endpoint-key-${randomUUID()}`
 const INPUT = { name: 'onprem', base_url: `https://${HOST}/v1/`, model: 'gemma-31b', key: KEY, context_k: 64 }
-
-const send = async (auth: Record<string, string>, method: string, url: string, body?: object) =>
-  app.request(`/api/runtimes${url}`, {
-    method,
-    headers: { ...BASE, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
 
 async function agentOn(model: string): Promise<Task> {
   const id = randomUUID()
@@ -63,7 +58,7 @@ describe('the endpoint a user adds', () => {
   })
 
   it('belongs to the user alone: the EA and agents are refused', async () => {
-    const ea = await send(EA_AUTH, 'POST', '/endpoints', INPUT)
+    const ea = await sendRaw('POST', '/endpoints', INPUT, EA_AUTH)
     expect(ea.status).toBe(403)
     const agent = { id: randomUUID(), title: 'Asker', seti_control: 'full' as const }
     await expect(asAgent(agent, async () => addEndpoint(modelEndpointInput.parse(INPUT)))).rejects.toThrow(
@@ -73,7 +68,7 @@ describe('the endpoint a user adds', () => {
   })
 
   it('keeps the key in a connection of its own that no credential carries, audited without it', async () => {
-    const added = await send(USER_AUTH, 'POST', '/endpoints', INPUT)
+    const added = await sendRaw('POST', '/endpoints', INPUT, USER_AUTH)
     expect(added.status).toBe(200)
     const text = await added.text()
     expect(text).not.toContain(KEY)
@@ -105,15 +100,15 @@ describe('the endpoint a user adds', () => {
   it('is offered after the proven models, marked custom, once Codex runs', async () => {
     await codexSettings.set({ ...CODEX_SETTINGS_DEFAULTS, enabled: true, program: process.execPath })
     expect(await pickedRuntime({ model: 'custom:onprem' })).toBe('codex')
-    const status = (await (await send(USER_AUTH, 'GET', '')).json()) as { data: RuntimesStatus }
+    const status = (await (await sendRaw('GET', '', undefined, USER_AUTH)).json()) as { data: RuntimesStatus }
     expect(status.data.endpoints.map((each) => each.name)).toEqual(['onprem'])
-    const ea = (await (await send(EA_AUTH, 'GET', '')).json()) as { data: RuntimesStatus }
+    const ea = (await (await sendRaw('GET', '', undefined, EA_AUTH)).json()) as { data: RuntimesStatus }
     expect(JSON.stringify(ea.data)).not.toContain(KEY)
   })
 
   it('goes with its connection when the user removes it', async () => {
-    expect((await send(EA_AUTH, 'DELETE', '/endpoints/onprem')).status).toBe(403)
-    expect((await send(USER_AUTH, 'DELETE', '/endpoints/onprem')).status).toBe(200)
+    expect((await sendRaw('DELETE', '/endpoints/onprem', undefined, EA_AUTH)).status).toBe(403)
+    expect((await sendRaw('DELETE', '/endpoints/onprem', undefined, USER_AUTH)).status).toBe(200)
     expect(await connectionRows.byName('endpoint_onprem')).toBeUndefined()
     await expect(pickedRuntime({ model: 'custom:onprem' })).rejects.toThrow(/No runtime offers custom:onprem/)
   })

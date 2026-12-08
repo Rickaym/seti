@@ -9,10 +9,11 @@ import { toolsFor } from './seti-tools/levels.js'
 import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
 import { permissionRequests } from './store/permissions.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendOk } = userApi(app)
 
 const PUSH = 'Should I push the fix to main?'
 const CHECKS = 'Which checks should I run first?'
@@ -47,19 +48,6 @@ async function newTask(): Promise<Task> {
   return task
 }
 
-async function call<T>(method: string, path: string, body?: unknown, auth: object = USER_AUTH): Promise<T> {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers: { ...headers, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const json = (await res.json()) as { data: T; error?: { detail: string } }
-  if (res.status !== 200) {
-    throw new Error(`${String(res.status)} ${json.error?.detail ?? ''}`)
-  }
-  return json.data
-}
-
 /** Calls ask_question as the agent's runtime does through Seti's tool server. */
 async function ask(task: Task, signal?: AbortSignal, input: unknown = INPUT, callId?: string) {
   if (tool === undefined) {
@@ -72,17 +60,17 @@ async function ask(task: Task, signal?: AbortSignal, input: unknown = INPUT, cal
 async function asked(taskId: string): Promise<Question[]> {
   return vi.waitFor(
     async () => {
-      const open = await call<Question[]>('GET', `/questions?task_id=${taskId}`)
+      const open = await sendOk<Question[]>('GET', `/questions?task_id=${taskId}`)
       expect(open).toHaveLength(2)
-      expect((await call<Task>('GET', `/tasks/${taskId}`)).blocked).not.toBeNull()
+      expect((await sendOk<Task>('GET', `/tasks/${taskId}`)).blocked).not.toBeNull()
       return open
     },
     { interval: 10 },
   )
 }
 
-const pick = async (open: readonly Question[], auth: object = USER_AUTH) =>
-  call<AnswerQuestionsResult>(
+const pick = async (open: readonly Question[], auth: Record<string, string> = USER_AUTH) =>
+  sendOk<AnswerQuestionsResult>(
     'POST',
     '/questions/answers',
     {
@@ -119,7 +107,7 @@ describe('ask_question', () => {
     const done = await result
     expect(done.isError).toBeUndefined()
     expect(JSON.parse(textOf(done))).toEqual({ answers: { [PUSH]: 'Yes', [CHECKS]: ['Unit', 'and the smoke run'] } })
-    expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
+    expect((await sendOk<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
   })
 
   it("names the runtime's call id on its questions, so the transcript shows them at the call", async () => {
@@ -136,7 +124,7 @@ describe('ask_question', () => {
     const result = ask(task)
     await pick(await asked(task.id), EA_AUTH)
     expect(JSON.parse(textOf(await result))).toMatchObject({ answers: { [PUSH]: 'Yes' } })
-    const history = await call<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
+    const history = await sendOk<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
     expect(history.map((q) => q.answered_by)).toEqual(['ea', 'ea'])
   })
 
@@ -144,7 +132,7 @@ describe('ask_question', () => {
     const task = await newTask()
     const result = ask(task)
     const open = await asked(task.id)
-    await call('POST', '/questions/answers', { items: open.map((q) => ({ action: 'dismiss', id: q.id })) })
+    await sendOk('POST', '/questions/answers', { items: open.map((q) => ({ action: 'dismiss', id: q.id })) })
     const done = await result
     expect(done.isError).toBe(true)
     expect(textOf(done)).toContain('The user dismissed your questions without answering')
@@ -168,7 +156,7 @@ describe('ask_question', () => {
     const one = { questions: [{ question: 'Go?', header: 'Go', options: [{ label: 'Yes' }] }] }
     const done = await ask(task, undefined, one)
     expect(done.isError).toBe(true)
-    expect(await call<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)).toEqual([])
+    expect(await sendOk<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)).toEqual([])
   })
 
   it('ends the wait when the turn stops, expiring the questions', async () => {
@@ -180,9 +168,9 @@ describe('ask_question', () => {
     const done = await result
     expect(done.isError).toBe(true)
     expect(textOf(done)).toContain('Ask again with ask_question')
-    const history = await call<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
+    const history = await sendOk<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
     expect(history.map((q) => q.status)).toEqual(['expired', 'expired'])
-    expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
+    expect((await sendOk<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
   })
 
   it('runs without a permission request, and a node that asks again after a restart waits on the same group', async () => {
@@ -202,14 +190,14 @@ describe('ask_question', () => {
     before.abort()
     await expect(first).rejects.toThrow('aborted')
     await new Promise((resolve) => setTimeout(resolve, 100))
-    expect((await call<Question[]>('GET', `/questions?task_id=${task.id}`)).map((q) => q.id)).toEqual(
+    expect((await sendOk<Question[]>('GET', `/questions?task_id=${task.id}`)).map((q) => q.id)).toEqual(
       open.map((q) => q.id),
     )
     const again = nodeLink.answer(frame, new AbortController().signal)
     await asked(task.id)
     await pick(open)
     expect(JSON.stringify(await again)).toContain('and the smoke run')
-    const history = await call<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
+    const history = await sendOk<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
     expect(history).toHaveLength(2)
   })
 })

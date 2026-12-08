@@ -90,6 +90,9 @@ describe('what a shell line sends to a code host', () => {
     expect(outwardCalls('gh api repos/{owner}/{repo}/labels -f name=x', DIR)).toEqual([
       { action: 'api', where: { remote: '*', dir: DIR } },
     ])
+    expect(outwardCalls('gh api -X PROPFIND repos/other/tool/issues', DIR)).toEqual([
+      { action: 'api', where: { repo: 'other/tool' } },
+    ])
   })
 
   it('leaves reads and other commands alone', () => {
@@ -101,6 +104,7 @@ describe('what a shell line sends to a code host', () => {
       'gh pr view 12',
       'gh api repos/other/tool/pulls',
       'gh api -X GET repos/other/tool/issues -f state=open',
+      'gh api -X options repos/other/tool/issues',
       'echo git push',
     ]) {
       expect(outwardCalls(command, DIR), command).toEqual([])

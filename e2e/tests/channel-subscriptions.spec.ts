@@ -1,28 +1,11 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import type { APIRequestContext } from '@playwright/test'
 import type { ChannelSecret, ChannelSubscription } from '@seti/shared'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings } from './support/agent-settings.js'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
 
-/** An idle task that wakes on updates; nothing in its transcript and no agent running. */
-async function seedTask(title: string, pinned = false): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, status, input_mode, pinned, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 'idle', 'wake', ${pinned ? 'true' : 'false'}, ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
+const seedTask = async (title: string, pinned = false) => seedIdleAgent(title, { pinned })
 
 async function newChannel(request: APIRequestContext, name: string): Promise<ChannelSecret> {
   const response = await request.post('/api/channels', { data: { name, preset: 'generic', subscribe_ea: false } })

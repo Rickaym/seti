@@ -7,7 +7,7 @@ import { fakeResult } from '../fake-sdk.js'
 import { resolveWindow } from '../history-window.js'
 import { reminderStore } from '../store/reminders.js'
 import { agentCall, assistant, bash, completedResult, toolResult } from '../subtask-fixtures.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 import { SETI_TOOLS } from './catalog.js'
 import { callSetiTool } from './server.js'
 
@@ -235,8 +235,9 @@ describe('agent_activity', () => {
 
 describe('history routes', () => {
   const app = createApp()
+  const { sendRaw } = userApi(app)
   const get = async <T>(path: string): Promise<T> => {
-    const res = await app.request(`/api/history${path}`, { headers: { host: 'localhost', ...USER_AUTH } })
+    const res = await sendRaw('GET', `/history${path}`)
     expect(res.status).toBe(200)
     return ((await res.json()) as { data: T }).data
   }
@@ -251,7 +252,7 @@ describe('history routes', () => {
   })
 
   it('refuse a time it cannot read', async () => {
-    const res = await app.request('/api/history/activity?since=soon', { headers: { host: 'localhost', ...USER_AUTH } })
+    const res = await sendRaw('GET', '/history/activity?since=soon')
     expect(res.status).toBe(400)
   })
 })

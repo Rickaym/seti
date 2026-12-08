@@ -243,6 +243,23 @@ describe.skipIf(!bwrap)('Dream now', () => {
     expect(logged?.undo).toEqual([expect.objectContaining({ kind: 'memory', label: 'MEMORY.md', state: 'open' })])
   })
 
+  it('writes one journal line when a dream starts and one when it ends, with no content', async () => {
+    await sandboxPolicy.save({ enabled: true, allowed_domains: [], hidden_paths: [] })
+    claude.capabilities.dream = fakeDream().dream
+    const { id } = await agent()
+    const written = vi.spyOn(process.stdout, 'write')
+    const run = await dreamOf(id)
+    const lines = written.mock.calls.map(([chunk]) => String(chunk)).filter((line) => line.startsWith('dreams: '))
+    written.mockRestore()
+    const agentId = id.slice(0, 8)
+    expect(lines).toEqual([
+      `dreams: agent ${agentId} started dream ${String(run.id)}\n`,
+      expect.stringMatching(
+        new RegExp(`^dreams: agent ${agentId} ended dream ${String(run.id)} after \\d+ s: done\\n$`),
+      ),
+    ])
+  })
+
   it('skips an archived or unsandboxed agent, one Claude Code tidied within the hour, and one with no dreams', async () => {
     claude.capabilities.dream = fakeDream().dream
     const skipped = async (id: string) => {
