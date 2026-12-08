@@ -50,6 +50,9 @@ const both =
     second(event)
   }
 
+/** Presses a nested hint already took, so the hint around it does not open over it. */
+const pressed = new WeakSet<Event>()
+
 /** The one open hint on the page, and when the last one closed. */
 const shown: { close: (() => void) | null; closedAt: number } = { close: null, closedAt: 0 }
 
@@ -110,12 +113,19 @@ function useHintOpen(slow: boolean) {
     shown.close = close
     setOpen(true)
   }, [close])
-  const later = useCallback(() => {
-    clearTimeout(timer.current)
-    const delay = slow ? SLOW_MS : DELAY_MS
-    const wait = Date.now() - shown.closedAt < SKIP_MS ? 0 : delay
-    timer.current = setTimeout(show, wait)
-  }, [show, slow])
+  const later = useCallback(
+    (anchor: HTMLElement) => {
+      clearTimeout(timer.current)
+      const delay = slow ? SLOW_MS : DELAY_MS
+      const wait = Date.now() - shown.closedAt < SKIP_MS ? 0 : delay
+      timer.current = setTimeout(() => {
+        if (anchor.querySelector('[data-hint]:hover') === null) {
+          show()
+        }
+      }, wait)
+    },
+    [show, slow],
+  )
   useEffect(() => {
     if (!open && shown.close === close) {
       shown.close = null
@@ -170,8 +180,8 @@ export function Hint({
         'aria-description': said ? text : props['aria-description'],
         'data-hint': empty ? props['data-hint'] : '',
         onPointerEnter: both(props.onPointerEnter, (event) => {
-          if (mouse(event)) {
-            later()
+          if (mouse(event) && anchor !== null) {
+            later(anchor)
           }
         }),
         onPointerLeave: both(props.onPointerLeave, (event) => {
@@ -183,7 +193,8 @@ export function Hint({
           if (mouse(event)) {
             close()
           }
-          if (!empty) {
+          if (!empty && !pressed.has(event.nativeEvent)) {
+            pressed.add(event.nativeEvent)
             hold.onPointerDown(event)
           }
         }),

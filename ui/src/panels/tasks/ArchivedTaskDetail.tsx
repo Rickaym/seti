@@ -115,9 +115,11 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
             <ArchivedPill />
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span className="truncate" title={task.cwd}>
-              {task.repos.length > 0 ? task.repos.map((repo) => repo.slug).join(', ') : task.cwd}
-            </span>
+            <Hint slow text={task.cwd}>
+              <span className="truncate">
+                {task.repos.length > 0 ? task.repos.map((repo) => repo.slug).join(', ') : task.cwd}
+              </span>
+            </Hint>
             {task.pr_urls.map((url) => (
               <a key={url} href={url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
                 {prShortLabel(url, task.repo_slug)}

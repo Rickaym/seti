@@ -72,18 +72,18 @@ export function RulePreview({
                     outcome.kind === 'there' && 'opacity-60',
                   )}
                 >
-                  <code className="min-w-0 truncate font-mono text-2xs" title={listed.rule}>
-                    {listed.rule}
-                  </code>
+                  <Hint text={listed.rule}>
+                    <code className="min-w-0 truncate font-mono text-2xs">{listed.rule}</code>
+                  </Hint>
                   {effect !== undefined && (
-                    <span title={EFFECT_TIP[effect]} className="shrink-0 text-2xs text-muted-foreground">
-                      {effect}
-                    </span>
+                    <Hint text={EFFECT_TIP[effect]}>
+                      <span className="shrink-0 text-2xs text-muted-foreground">{effect}</span>
+                    </Hint>
                   )}
                   {note !== null && (
-                    <span title={note} className={cn('max-w-48 shrink-0 truncate text-2xs', NOTE_TONE[outcome.kind])}>
-                      {note}
-                    </span>
+                    <Hint text={note}>
+                      <span className={cn('max-w-48 shrink-0 truncate text-2xs', NOTE_TONE[outcome.kind])}>{note}</span>
+                    </Hint>
                   )}
                   <Hint text="Drop">
                     <Button

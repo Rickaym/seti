@@ -121,9 +121,11 @@ function WakeForm({ settings, onSave }: FormProps) {
       </Hint>
       <span className="text-muted-foreground">s awake</span>
       {invalid !== null && (
-        <span role="alert" className="min-w-0 truncate text-destructive" title={invalid}>
-          {invalid}
-        </span>
+        <Hint text={invalid}>
+          <span role="alert" className="min-w-0 truncate text-destructive">
+            {invalid}
+          </span>
+        </Hint>
       )}
     </>
   )
@@ -150,9 +152,11 @@ export function WakeSetting({ state, className }: { state: EaSettingsState; clas
         />
       )}
       {settings !== null && error !== null && (
-        <span role="alert" className="min-w-0 truncate text-destructive" title={error}>
-          {error}
-        </span>
+        <Hint text={error}>
+          <span role="alert" className="min-w-0 truncate text-destructive">
+            {error}
+          </span>
+        </Hint>
       )}
     </div>
   )

@@ -175,7 +175,7 @@ export interface ModKit {
   /** The bare text area, without find, for plain text such as notes. */
   PlainTextarea: ComponentType<ComponentProps<'textarea'>>
   /** A tooltip on its one child, which says more than the child's one-or-two-word label. */
-  Hint: ComponentType<{ text: ReactNode; children: ReactElement }>
+  Hint: ComponentType<{ text: ReactNode; slow?: boolean; children: ReactElement }>
   /** A binary mode as one pressed or unpressed button with an icon and a one-or-two-word label. */
   ToggleButton: ComponentType<{
     pressed: boolean
