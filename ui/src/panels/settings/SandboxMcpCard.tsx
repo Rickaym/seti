@@ -37,7 +37,7 @@ function StateBadge({ server }: { server: SandboxMcpServer }) {
 /** The remote MCP servers sandboxed agents can use; their tokens stay on the host. */
 export function SandboxMcpCard({ servers }: { servers: SandboxMcpServer[] }) {
   return (
-    <SettingsCard title="MCP servers">
+    <SettingsCard fold title="MCP servers">
       <ul aria-label="MCP servers">
         {servers.map((server) => (
           <li

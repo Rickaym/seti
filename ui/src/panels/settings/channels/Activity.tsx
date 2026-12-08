@@ -11,6 +11,7 @@ import type {
 import { ChevronDown, ExternalLink, History } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { CardNote } from '@/components/CardNote'
+import { Hint } from '@/components/Hint'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { SECTION_LABEL } from '@/lib/section-label'
 import { plural } from '@/lib/session-labels'
@@ -134,9 +135,11 @@ function Routes({ delivery }: { delivery: ChannelDelivery }) {
   return (
     <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 pl-34 max-md:pl-0" data-testid="delivery-routes">
       {delivery.routes.map((route) => (
-        <span key={`${route.target}:${route.task_id ?? ''}`} title={route.reason}>
-          {route.label}: <span className={cn('font-semibold', ROUTE_TONE[route.outcome])}>{route.outcome}</span>
-        </span>
+        <Hint key={`${route.target}:${route.task_id ?? ''}`} slow text={route.reason}>
+          <span>
+            {route.label}: <span className={cn('font-semibold', ROUTE_TONE[route.outcome])}>{route.outcome}</span>
+          </span>
+        </Hint>
       ))}
     </span>
   )

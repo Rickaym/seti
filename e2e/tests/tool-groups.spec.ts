@@ -5,6 +5,7 @@ import type { Envelope, Task } from '@seti/shared'
 import { paths } from './support/env.js'
 import { BURST_COMMANDS, BURST_DONE, burstPrompt, releaseStep } from './support/fake-steps.js'
 import { expect, test, unique } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { BURST, BURST_NEEDLE, MIXED, seedMixedGroup, seedToolBurst } from './support/tool-groups.js'
 
@@ -28,13 +29,13 @@ test('folds a burst of commands into one row that opens to compact calls and a f
   await expect(burst.getByTestId('tool-outward')).toHaveAccessibleName('1 outward call')
   const kinds = burst.getByTestId('tool-group-kind')
   await expect(kinds).toHaveCount(1)
-  await expect(kinds).toHaveAttribute('title', 'Bash: 10, 1 failed')
+  await expectHint(page, kinds, 'Bash: 10, 1 failed')
   await expect(kinds).toHaveClass(/text-destructive/)
   await expect(groups(page).nth(1)).toContainText('Ran 1 command, read 2 files')
   const mixed = groups(page).nth(1).getByTestId('tool-group-kind')
   await expect(mixed).toHaveCount(2)
   await expect(mixed.nth(0)).toHaveAttribute('data-kind', 'command')
-  await expect(mixed.nth(1)).toHaveAttribute('title', 'Read: 2')
+  await expectHint(page, mixed.nth(1), 'Read: 2')
   await expect(mixed.nth(1)).not.toHaveClass(/text-destructive/)
   await expect(pane.getByText(BURST.middle)).toBeVisible()
   await expect(pane.getByText('line-30: value-30')).toHaveCount(0)
@@ -80,7 +81,7 @@ test('a long group label truncates in a narrow transcript instead of scrolling i
   const sideways = async () => pane.evaluate((el) => el.scrollWidth - el.clientWidth)
   expect(await sideways(), 'folded group scrolls the transcript sideways').toBeLessThanOrEqual(0)
   const label = group.getByTestId('tool-group-label')
-  await expect(label).toHaveAttribute('title', MIXED.label)
+  await expectHint(page, label, MIXED.label)
   expect(await label.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
 
   await group.getByRole('button', { name: new RegExp(MIXED.label) }).click()

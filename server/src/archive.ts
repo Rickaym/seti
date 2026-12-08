@@ -24,6 +24,7 @@ import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { capabilityCache } from './capabilities.js'
 import { tasks, toMessage } from './db.js'
+import { endAgentDocker } from './docker-switch.js'
 import { refuseAgent, refuseOnSelf } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { storedColumns } from './events/columns.js'
@@ -227,6 +228,9 @@ export async function archiveTask(taskId: string, options: ArchiveOptions): Prom
     duration_ms: Math.round(performance.now() - started),
   }
   await auditArchived(report, options)
+  if (task.docker) {
+    inBackground('archive docker', async () => endAgentDocker(task, 'archived'))
+  }
   inBackground('archive files', async () => {
     await bundleTaskFiles(task.id)
     return options.removeWorktree && options.ruleDays === undefined ? freeArchivedClones(task.id) : []

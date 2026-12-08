@@ -140,7 +140,7 @@ export function PromptCard() {
   const loaded = useEaPrompt()
   const [query, setQuery] = useState('')
   return (
-    <SettingsCard title="Prompt">
+    <SettingsCard fold title="Prompt">
       <p className="border-b border-border px-3 py-2 text-muted-foreground">
         What the EA&apos;s model is told. Read only: the prompt changes through code, measured in simulation.
       </p>

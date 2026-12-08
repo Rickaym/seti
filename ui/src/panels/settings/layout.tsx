@@ -5,6 +5,7 @@ import { PageHeader, PageLayout } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
+import { FoldedCard } from './fold'
 import { OpenAsJson } from './json/OpenAsJson'
 import { jsonCardOf, SettingsPageContext } from './json/json-card'
 
@@ -53,14 +54,24 @@ export function SettingsCard({
   id,
   title,
   actions,
+  fold = false,
   children,
 }: {
   /** An anchor for links and redirects that point at this card. */
   id?: string
   title: string
   actions?: ReactNode
+  /** Starts folded to its header with Show, for a card read more than changed on a long page. */
+  fold?: boolean
   children: ReactNode
 }) {
+  if (fold) {
+    return (
+      <FoldedCard id={id} title={title} actions={actions}>
+        {children}
+      </FoldedCard>
+    )
+  }
   return (
     <section id={id} aria-label={title} className="scroll-mt-4 border border-border bg-card text-xs">
       <div className="flex min-h-9 items-center justify-between gap-3 border-b border-border px-3 py-2 max-[48rem]:flex-wrap max-[48rem]:gap-y-1">

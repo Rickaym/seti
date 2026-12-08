@@ -2,6 +2,7 @@ import type { CleanInput, CleanPlan, RemovalResult } from '@seti/shared'
 import { BrushCleaning } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { refreshStorage } from '@/hooks/useStorage'
@@ -61,12 +62,14 @@ function PlanBody({ plan }: { plan: CleanPlan }) {
         className="max-h-[min(20rem,45dvh)] divide-y divide-border overflow-y-auto border border-border"
       >
         {plan.targets.map((target) => (
-          <li key={target.dir} className="flex items-center gap-3 px-2.5 py-1.5" title={target.dir}>
-            <span className="min-w-0 flex-1 truncate font-mono text-xs">{target.path}</span>
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {target.bytes === null ? 'Measuring' : bytesLabel(target.bytes)}
-            </span>
-          </li>
+          <Hint key={target.dir} slow text={target.dir}>
+            <li className="flex items-center gap-3 px-2.5 py-1.5">
+              <span className="min-w-0 flex-1 truncate font-mono text-xs">{target.path}</span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                {target.bytes === null ? 'Measuring' : bytesLabel(target.bytes)}
+              </span>
+            </li>
+          </Hint>
         ))}
       </ul>
       {plan.kept.length > 0 && (
@@ -74,9 +77,11 @@ function PlanBody({ plan }: { plan: CleanPlan }) {
           <summary className="cursor-pointer">{folders(plan.kept.length)} stay</summary>
           <ul className="mt-1 space-y-0.5">
             {plan.kept.map((kept) => (
-              <li key={kept.dir} className="truncate" title={kept.dir}>
-                {kept.dir}: {kept.reason}
-              </li>
+              <Hint key={kept.dir} slow text={kept.dir}>
+                <li className="truncate">
+                  {kept.dir}: {kept.reason}
+                </li>
+              </Hint>
             ))}
           </ul>
         </details>

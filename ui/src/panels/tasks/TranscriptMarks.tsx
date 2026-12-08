@@ -1,5 +1,6 @@
 import { Mic } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Hint } from '@/components/Hint'
 
 /** A divider shown before a row, such as where a call started. */
 export interface TranscriptNote {
@@ -16,15 +17,13 @@ export interface TranscriptMarks {
 
 export function NoteLine({ note }: { note: TranscriptNote }) {
   return (
-    <div
-      className="flex items-center gap-3 text-2xs tracking-wider text-muted-foreground uppercase"
-      title={note.detail}
-      data-note=""
-    >
-      <span className="h-px flex-1 bg-border" />
-      <span>{note.text}</span>
-      <span className="h-px flex-1 bg-border" />
-    </div>
+    <Hint slow text={note.detail}>
+      <div className="flex items-center gap-3 text-2xs tracking-wider text-muted-foreground uppercase" data-note="">
+        <span className="h-px flex-1 bg-border" />
+        <span>{note.text}</span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
+    </Hint>
   )
 }
 

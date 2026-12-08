@@ -3,6 +3,7 @@ import type { PermissionRequest, PermissionTimeoutSettings, Task } from '@seti/s
 import { openSeedDb } from './support/db.js'
 import { PERMISSION_COMMAND } from './support/fake-permission.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { deployingAgent } from './support/requests.js'
 import { pickOption } from './support/select.js'
@@ -47,7 +48,7 @@ test('a request counts down on its card and is denied as timed out once its time
   await expect(card(page)).toContainText(PERMISSION_COMMAND)
   const left = card(page).getByText(/^denies in /)
   await expect(left).toHaveText(/^denies in (4h 0m|3h 59m)$/)
-  await expect(left).toHaveAttribute('title', /^Seti denies this at .+ if nobody answers\./)
+  await expectHint(page, left, /^Seti denies this at .+ if nobody answers\./)
   await page.clock.fastForward(200 * MINUTE)
   await expect(left).toHaveText(/^denies in (40m|39m)$/)
 

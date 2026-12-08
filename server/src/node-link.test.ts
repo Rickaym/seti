@@ -110,6 +110,7 @@ describe('control link', () => {
       'scopes.agents': () => ({ agents: [TASK] }),
       'proxy.open': () => ({}),
       'proxy.close': () => ({}),
+      'containers.end': () => ({}),
       'aws.token': () => ({ token: 'token' }),
       'ssh.open': () => ({}),
       'ssh.reload': () => ({}),

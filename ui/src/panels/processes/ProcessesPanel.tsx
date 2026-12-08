@@ -138,9 +138,9 @@ function ShellRow({ taskId, shell, now, onStop }: ShellRowProps) {
             <ShellPill shell={shell} />
             <span className="min-w-0 truncate text-xs font-medium">{title}</span>
           </div>
-          <code className="block truncate font-mono text-2xs text-muted-foreground" title={shell.command}>
-            {shell.command}
-          </code>
+          <Hint slow text={shell.command}>
+            <code className="block truncate font-mono text-2xs text-muted-foreground">{shell.command}</code>
+          </Hint>
           <div className="flex flex-wrap gap-x-3 text-2xs text-muted-foreground">
             <span className="tabular-nums">{shellElapsed(shell, now)}</span>
             <span>{shell.tool}</span>
@@ -172,29 +172,28 @@ function ProcessRow({ process, onStop }: { process: AgentProcess; onStop: (p: Ag
       className={cn('flex items-center gap-2 py-1 pr-1 text-2xs', helper && 'text-muted-foreground')}
       style={{ paddingLeft: `${String(Math.min(process.depth, 8) * 12)}px` }}
     >
-      <span
-        className="w-16 shrink-0 font-mono whitespace-nowrap text-muted-foreground tabular-nums"
-        title={`Host pid ${String(process.pid)}`}
-      >
-        {process.ns_pid ?? process.pid}
-      </span>
-      <span className="min-w-0 flex-1 truncate font-mono" title={process.command}>
-        {process.command}
-      </span>
+      <Hint slow text={`Host pid ${String(process.pid)}`}>
+        <span className="w-16 shrink-0 font-mono whitespace-nowrap text-muted-foreground tabular-nums">
+          {process.ns_pid ?? process.pid}
+        </span>
+      </Hint>
+      <Hint slow text={process.command}>
+        <span className="min-w-0 flex-1 truncate font-mono">{process.command}</span>
+      </Hint>
       {label !== undefined && (
         <Hint text={KIND_HINT[process.kind] ?? label}>
           <span className="shrink-0 border border-border px-1 text-2xs text-muted-foreground">{label}</span>
         </Hint>
       )}
-      <span className="w-10 shrink-0 text-right tabular-nums" title="CPU">
-        {percentLabel(process.cpu_percent)}
-      </span>
-      <span className="w-14 shrink-0 text-right tabular-nums max-sm:hidden" title="Memory">
-        {bytesLabel(process.rss_bytes)}
-      </span>
-      <span className="w-12 shrink-0 text-right tabular-nums max-sm:hidden" title="Running for">
-        {ageLabel(process.elapsed_s)}
-      </span>
+      <Hint slow text="CPU">
+        <span className="w-10 shrink-0 text-right tabular-nums">{percentLabel(process.cpu_percent)}</span>
+      </Hint>
+      <Hint slow text="Memory">
+        <span className="w-14 shrink-0 text-right tabular-nums max-sm:hidden">{bytesLabel(process.rss_bytes)}</span>
+      </Hint>
+      <Hint slow text="Running for">
+        <span className="w-12 shrink-0 text-right tabular-nums max-sm:hidden">{ageLabel(process.elapsed_s)}</span>
+      </Hint>
       <span className="w-7 shrink-0 sm:w-14">
         {(process.kind === 'command' || process.kind === 'tool') && (
           <StopButton

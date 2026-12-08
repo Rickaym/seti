@@ -112,13 +112,16 @@ export async function maintenanceLauncher(
   return { sandboxed: true, env: sandbox.env, spawn: spawnInSandbox(sandbox, task.id, scope) }
 }
 
-/** The task's sandbox as its plan describes it, or null when it runs unsandboxed. */
-export async function sandboxFrom(task: Task, plan: LaunchPlan): Promise<TaskSandbox | null> {
+/**
+ * The task's sandbox as its plan describes it, or null when it runs unsandboxed. Only the agent's
+ * own session, which starts while it is idle, restarts its container engine for an access change.
+ */
+export async function sandboxFrom(task: Task, plan: LaunchPlan, ownSession = false): Promise<TaskSandbox | null> {
   if (plan.sandbox === null) {
     return null
   }
   const memory = (await scopeFrom(task.id, 'agent', plan))?.cap ?? null
-  return taskSandbox(task, { ctx: sandboxContext(), plan: plan.sandbox, memory })
+  return taskSandbox(task, { ctx: sandboxContext(), plan: plan.sandbox, memory, restartsEngine: ownSession })
 }
 
 /**
@@ -131,7 +134,7 @@ export async function launcherFrom(
   connections: boolean,
   plan: LaunchPlan,
 ): Promise<Launcher> {
-  const sandbox = await sandboxFrom(task, plan)
+  const sandbox = await sandboxFrom(task, plan, kind === 'agent')
   const scope = await scopeFrom(task.id, kind, plan)
   if (sandbox !== null) {
     return {
