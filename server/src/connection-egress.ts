@@ -71,8 +71,8 @@ export async function connectionContext(taskId: string): Promise<string | null> 
     return null
   }
   const list = rows.map((row) => `${row.env} (${row.hosts.join(', ')}${row.body ? '; bodies too' : ''})`).join(', ')
-  const sandboxed = task.sandbox && (await sandboxPolicy.get()).enabled
+  const proxied = task.unsandboxed_proxy || (task.sandbox && (await sandboxPolicy.get()).enabled)
   const bodies = rows.some((row) => row.body)
-  const swap = sandboxed ? swapText(bodies, PROVIDERS[providerOf(task.runtime)].hosts) : OUTSIDE
+  const swap = proxied ? swapText(bodies, PROVIDERS[providerOf(task.runtime)].hosts) : OUTSIDE
   return `Connections: ${list} hold Seti placeholders: ${swap}. Never print env values or ask for the keys.`
 }

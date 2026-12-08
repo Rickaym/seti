@@ -20,7 +20,7 @@ import { toast } from '@/lib/toast'
  */
 function noteOf(docker: DockerAccess): string {
   if (docker.unavailable === 'unsandboxed') {
-    return 'Follows your user'
+    return 'Outside the sandbox: as you'
   }
   if (docker.unavailable === 'in_use' || (docker.on && docker.stopped !== null)) {
     return dockerReason(docker) ?? ''

@@ -59,6 +59,8 @@ test('Docker starts off, turns on after a confirmation that says what it gives, 
   await expect(toggle).toBeChecked()
   await expect(row).toContainText('Own engine and localhost')
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).docker).toBe(true)
+  const host = await apiData<{ docker: DockerAccess }>(request, `/tasks/${id}/access`)
+  expect(host.docker.unavailable).toBe('no_uidmap')
   await page.screenshot({ path: test.info().outputPath('docker-on.png') })
   await access.getByRole('button', { name: 'Close' }).click()
   await expect(
@@ -80,7 +82,7 @@ test('an unsandboxed agent shows that Docker follows the user, with no switch', 
   const id = await seed('Docker host')
   expect((await request.patch(`/api/tasks/${id}`, { data: { sandbox: false } })).ok()).toBe(true)
   const row = (await openAccess(page, id)).getByRole('region', { name: 'Docker' })
-  await expect(row).toContainText('Follows your user')
+  await expect(row).toContainText('Outside the sandbox: as you')
   await expect(row.getByRole('switch')).toHaveCount(0)
 })
 

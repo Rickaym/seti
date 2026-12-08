@@ -7,7 +7,7 @@ import http, {
 } from 'node:http'
 import https from 'node:https'
 import type { Duplex } from 'node:stream'
-import tls from 'node:tls'
+import type tls from 'node:tls'
 import {
   answer,
   answerLate,
@@ -32,6 +32,7 @@ import {
   INTERCEPTED_HOSTS,
   withoutHopByHop,
 } from './egress-hosts.js'
+import { LoopbackSlot, type ProxyHandlers } from './egress-loopback.js'
 import { outgoingRequest, type Outgoing } from './egress-outgoing.js'
 import {
   keyRequest,
@@ -40,7 +41,7 @@ import {
   type Keyed,
   type Refusal,
 } from './egress-placeholders.js'
-import { relayUpgrade, tunnel } from './egress-relay.js'
+import { relayUpgrade, terminateTls, tunnel } from './egress-relay.js'
 import { relayRenewing } from './egress-replay.js'
 import { ruleCovers, type EgressRule } from './egress-rules.js'
 import { bodyOf, relay } from './egress-send.js'
@@ -88,6 +89,11 @@ export interface EgressOptions {
 export interface EgressProxy {
   socketPath: string
   close: () => Promise<void>
+  /**
+   * Opens the loopback listener for an unsandboxed agent with this token, preferring `port`, or
+   * closes it for null; the port it listens on, or null.
+   */
+  loopback: (open: { token: string; port: number } | null) => Promise<number | null>
 }
 
 const DIRECT: Upstream = { address: directAddress }
@@ -101,22 +107,29 @@ class Egress {
   private readonly tunnels = new Set<Duplex>()
   private readonly server: http.Server
   private readonly intercepted: http.Server
+  private readonly handlers: ProxyHandlers
+  private readonly slot: LoopbackSlot
 
   constructor(options: EgressOptions) {
     this.options = options
     this.upstream = options.upstream ?? DIRECT
-    this.server = http.createServer({ requestTimeout: 0 }, (req, res) => {
-      void answerLate(res, async () => this.onRequest(req, res))
-    })
+    this.handlers = {
+      request: (req, res) => {
+        void answerLate(res, async () => this.onRequest(req, res))
+      },
+      connect: (req, socket, head) => {
+        void answerLate(socket, async () => this.onConnect(req, socket, head))
+      },
+    }
+    this.slot = new LoopbackSlot(this.handlers)
+    this.server = http.createServer({ requestTimeout: 0 }, this.handlers.request)
     this.intercepted = http.createServer({ requestTimeout: 0 }, (req, res) => {
       this.onIntercepted(req, res)
     })
     this.intercepted.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
       void answerLate(socket, async () => this.onUpgrade(req, socket, head))
     })
-    this.server.on('connect', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-      void answerLate(socket, async () => this.onConnect(req, socket, head))
-    })
+    this.server.on('connect', this.handlers.connect)
     for (const server of [this.server, this.intercepted]) {
       server.on('clientError', (_e, socket) => {
         socket.destroy()
@@ -135,7 +148,12 @@ class Egress {
     })
   }
 
+  async loopback(open: { token: string; port: number } | null): Promise<number | null> {
+    return this.slot.set(open)
+  }
+
   async close(): Promise<void> {
+    await this.loopback(null)
     this.agent.destroy()
     for (const socket of this.tunnels) {
       socket.destroy()
@@ -406,27 +424,11 @@ class Egress {
   }
 
   private async intercept(target: Target, socket: Duplex, head: Buffer): Promise<void> {
-    let secureContext: tls.SecureContext
-    try {
-      secureContext = await this.options.ca.contextFor(target.host)
-    } catch {
-      refuseSocket(socket, 502, 'Bad Gateway', `Seti sandbox proxy has no certificate for ${target.host}`)
-      return
+    const secure = await terminateTls(target, socket, head, this.options.ca)
+    if (secure !== null) {
+      this.interceptedTarget.set(secure, target)
+      this.intercepted.emit('connection', secure)
     }
-    socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
-    if (head.length > 0) {
-      socket.unshift(head)
-    }
-    const secure = new tls.TLSSocket(socket, {
-      isServer: true,
-      secureContext,
-      ALPNProtocols: ['http/1.1'],
-    })
-    secure.on('error', () => {
-      secure.destroy()
-    })
-    this.interceptedTarget.set(secure, target)
-    this.intercepted.emit('connection', secure)
   }
 }
 
@@ -434,5 +436,9 @@ class Egress {
 export async function startEgressProxy(options: EgressOptions): Promise<EgressProxy> {
   const egress = new Egress(options)
   await egress.listen()
-  return { socketPath: options.socketPath, close: async () => egress.close() }
+  return {
+    socketPath: options.socketPath,
+    close: async () => egress.close(),
+    loopback: async (open) => egress.loopback(open),
+  }
 }

@@ -79,7 +79,7 @@ async function auditAsked(task: Task, question: Question, secret: QuestionSecret
 
 /** Where the secret goes for this agent, or the refusal the agent gets instead. */
 async function secretFor(task: Task, input: AskSecretInput): Promise<QuestionSecret> {
-  if (!(await sandboxed(task))) {
+  if (!task.unsandboxed_proxy && !(await sandboxed(task))) {
     return { name: input.name, hosts: [], delivery: 'file' }
   }
   const held = await heldConnection(task, input.name)

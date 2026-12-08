@@ -135,6 +135,9 @@ export const taskRoutes = new Hono()
     if (fromEa() && input.seti_control !== undefined) {
       return refuseEa(c, "change an agent's Seti control")
     }
+    if (fromEa() && input.unsandboxed_proxy !== undefined) {
+      return refuseEa(c, "change an agent's proxy")
+    }
     if (fromEa() && input.home_access !== undefined) {
       return refuseEa(c, "change an agent's home folders")
     }
