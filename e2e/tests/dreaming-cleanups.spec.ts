@@ -15,8 +15,8 @@ test('with Tidy on a dream moves a long-unused file into the trash on its own, a
 }) => {
   await page.goto('/#settings/agents')
   const card = page.getByRole('region', { name: 'Dreaming' })
-  await card.getByRole('button', { name: 'Tidy' }).click()
-  await expect(card.getByRole('button', { name: 'Tidy' })).toHaveAttribute('aria-pressed', 'true')
+  await card.getByRole('switch', { name: 'Tidy' }).click()
+  await expect(card.getByRole('switch', { name: 'Tidy' })).toHaveAttribute('aria-checked', 'true')
 
   const id = await idleAgent(request)
   const leftover = await staleLeftover(request, id)

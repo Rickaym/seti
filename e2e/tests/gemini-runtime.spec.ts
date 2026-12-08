@@ -15,8 +15,8 @@ test('turning Gemini on installs Gemini CLI, shows a failure with Retry, and rea
   try {
     await page.goto('/#settings/runtimes')
     await expect(card(page).getByRole('status')).toHaveText('Off')
-    const toggle = card(page).getByRole('button', { name: 'Gemini', exact: true })
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const toggle = card(page).getByRole('switch', { name: 'Gemini', exact: true })
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
     await expect(card(page).getByText('Gemini API key')).toHaveCount(0)
     await expect(card(page)).toContainText('runs a few read-only commands, such as cat, ls and grep, without asking')
 
@@ -36,7 +36,7 @@ test('turning Gemini on installs Gemini CLI, shows a failure with Retry, and rea
     await geminiKey(request)
     await page.reload()
     await expect(card(page).getByRole('status')).toHaveText('Ready')
-    await expect(card(page).getByRole('button', { name: 'Rules' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(card(page).getByRole('switch', { name: 'Rules' })).toHaveAttribute('aria-checked', 'true')
     const model = card(page).getByRole('combobox', { name: 'Default model' })
     await expect((await openList(model)).getByRole('option', { name: 'gemini-4-carbon' })).toHaveCount(1)
     await closeList(page)
