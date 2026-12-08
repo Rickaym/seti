@@ -6,17 +6,13 @@ import { messages, tasks } from '../db.js'
 import { dreamNights, dreamOptOuts, dreamSettings, nightRuns } from '../store/dream-nights.js'
 import { dreamRuns } from '../store/dreams.js'
 import { sandboxPolicy } from '../store/sandbox.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 import { dreamBriefLines } from './brief.js'
 import { cutDreamsAtStart } from './start.js'
 import { dreamTick, type DreamTickDeps } from './ticker.js'
 
 const app = createApp()
-
-async function get<T>(url: string): Promise<T> {
-  const res = await app.request(`/api${url}`, { headers: { host: 'localhost', ...USER_AUTH } })
-  return ((await res.json()) as { data: T }).data
-}
+const { sendOk } = userApi(app)
 
 const ISTANBUL: DreamSettings = {
   enabled: true,
@@ -108,7 +104,7 @@ describe('nightly Dreaming', () => {
     await dreamSettings.set(ISTANBUL)
     await tick()
     expect(started).toEqual(['Busy'])
-    const night = await get<DreamNight>('/dreams?night=2026-11-25')
+    const night = await sendOk<DreamNight>('GET', '/dreams?night=2026-11-25')
     expect(night).toMatchObject({ night: '2026-11-25', state: 'open', window_start: '2026-11-24T22:00:00.000Z' })
     expect(night.skipped).toEqual({ nothing_new: 1, opted_out: 1, not_sandboxed: 1 })
     expect(night.runs.map((run) => [run.task_id, run.state])).toEqual([
@@ -122,7 +118,7 @@ describe('nightly Dreaming', () => {
     expect(started).toEqual(['Busy'])
     await tick('2026-11-24T22:32:00Z')
     expect(started).toEqual(['Busy', 'Quiet'])
-    const audit = await get<AuditPage>('/audit?area=dream&limit=50')
+    const audit = await sendOk<AuditPage>('GET', '/audit?area=dream&limit=50')
     expect(audit.events.filter((event) => event.kind === 'dream.night_planned')).toHaveLength(1)
     await finish(quiet)
     await tick('2026-11-25T02:00:00Z')
@@ -147,7 +143,7 @@ describe('nightly Dreaming', () => {
     await tick('2026-11-26T02:00:00Z')
     const [skipped] = (await nightRuns.of('2026-11-26')).filter((run) => run.task_id === id)
     expect([skipped?.state, skipped?.reason]).toEqual(['skipped', expect.stringMatching(/at work/)])
-    const audit = await get<AuditPage>('/audit?area=dream&limit=50')
+    const audit = await sendOk<AuditPage>('GET', '/audit?area=dream&limit=50')
     expect(audit.events.find((event) => event.kind === 'dream.night_ended')?.detail).toMatchObject({
       night: '2026-11-26',
     })
@@ -187,7 +183,7 @@ describe('nightly Dreaming', () => {
     await tick(`${missed}T03:30:00Z`)
     await tick(`${missed}T03:31:00Z`)
     expect((await dreamNights.get(missed))?.state).toBe('missed')
-    const audit = await get<AuditPage>('/audit?area=dream&limit=50')
+    const audit = await sendOk<AuditPage>('GET', '/audit?area=dream&limit=50')
     expect(audit.events.filter((event) => event.kind === 'dream.night_missed')).toHaveLength(1)
     await dreamOptOuts.setTask(id, false)
   })

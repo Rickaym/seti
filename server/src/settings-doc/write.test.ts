@@ -14,6 +14,7 @@ import { archiveSettings } from '../store/archive.js'
 import { auditEvents } from '../store/audit.js'
 import { dreamSettings } from '../store/dream-nights.js'
 import { revisions } from '../store/revisions.js'
+import { userApi } from '../test-api.js'
 import { USER_AUTH } from '../test-auth.js'
 import { withBundledMods } from '../test-mods.js'
 
@@ -36,6 +37,7 @@ beforeEach(async () => {
 })
 
 const app = createApp()
+const { sendRaw, sendText } = userApi(app)
 const HEADERS = {
   host: '127.0.0.1:3006',
   origin: 'http://127.0.0.1:3006',
@@ -47,13 +49,13 @@ type Doc = SettingsDoc & Record<string, Record<string, Record<string, Record<str
 
 async function readDoc(): Promise<Doc> {
   source.current = null
-  const res = await app.request('/api/settings-doc', { headers: HEADERS })
+  const res = await sendRaw('GET', '/settings-doc', undefined, HEADERS)
   return ((await res.json()) as { data: Doc }).data
 }
 
 async function send(body: Record<string, unknown>, as: Record<string, unknown> | null = null): Promise<Response> {
   source.current = as
-  return app.request('/api/settings-doc', { method: 'PATCH', headers: HEADERS, body: JSON.stringify(body) })
+  return sendRaw('PATCH', '/settings-doc', body, HEADERS)
 }
 
 async function write(patch: Record<string, unknown>, extra: Record<string, unknown> = {}): Promise<Response> {
@@ -91,11 +93,7 @@ describe('writing settings as JSON', () => {
       app: { ea: { wake_phrase: 'Hey Doc' } },
     })
     const { revision } = ((await res.json()) as { data: SettingsPatchResult }).data
-    const undo = await app.request(`/api/revisions/${String(revision)}/revert`, {
-      method: 'POST',
-      headers: HEADERS,
-      body: '{}',
-    })
+    const undo = await sendText('POST', `/revisions/${String(revision)}/revert`, '{}', HEADERS)
     expect(undo.status).toBe(200)
     expect(((await undo.json()) as { data: Revision }).data.object_type).toBe('settings')
     const end = await readDoc()

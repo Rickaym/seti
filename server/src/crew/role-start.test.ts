@@ -7,7 +7,7 @@ import { setPlannerModel } from '../planner.js'
 import { packForTask } from '../seti-guide.js'
 import { auditEvents } from '../store/audit.js'
 import { contextPacks, packsOfTask } from '../store/context.js'
-import { USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
 import { waitIdle } from '../wait-idle.js'
 import { roleStart } from './role-start.js'
 
@@ -36,22 +36,8 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { send } = userApi(app)
 let reviewerId = ''
-
-interface Reply<T> {
-  status: number
-  data: T
-}
-
-async function send<T = unknown>(method: string, path: string, body?: unknown): Promise<Reply<T>> {
-  const response = await app.request(`/api${path}`, {
-    method,
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const json = (await response.json()) as { data: T }
-  return { status: response.status, data: json.data }
-}
 
 async function startIn(body: Record<string, unknown>): Promise<Task> {
   setPlannerModel(async () => Promise.resolve({ title: 'Review' }))

@@ -12,6 +12,7 @@ import { auditEvents } from '../store/audit.js'
 import { addTurnCost } from '../store/cost.js'
 import { bypass } from '../store/permissions.js'
 import { taskSessions } from '../store/task-sessions.js'
+import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { waitIdle } from '../wait-idle.js'
 
@@ -49,6 +50,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const TOKEN = `ghp_${'Zx8Cv7Bn6M'.repeat(4).slice(0, 36)}`
 let count = 0
 
@@ -70,11 +72,7 @@ async function current(id: string): Promise<Task> {
 }
 
 const move = async (id: string, body: object, auth: Record<string, string> = USER_AUTH) =>
-  app.request(`/api/tasks/${id}/session/restart`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  sendRaw('POST', `/tasks/${id}/session/restart`, body, auth)
 
 async function turn(id: string, prompt: string): Promise<FakeSession> {
   await runTurn(id, prompt)
