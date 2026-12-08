@@ -62,17 +62,7 @@ async function seedTask(title: string, status: TaskStatus, rows: Seeded[]): Prom
   const db = openSeedDb()
   const id = randomUUID()
   const ts = ago(600)
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, session_id, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, ?, ?, ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    SESSION,
-    status,
-    ts,
-    ts,
-  )
+  await db.idleTask(id, title, paths.checkout, { at: ts, status, sessionId: SESSION })
   await db.close()
   await appendRows(id, rows)
   return id

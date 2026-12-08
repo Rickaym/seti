@@ -18,6 +18,7 @@ import { sql, tasks } from './db.js'
 import { setupKey } from './session-spec.js'
 import { auditEvents } from './store/audit.js'
 import { secretRows } from './store/secrets.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
@@ -32,6 +33,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const BASE = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006' }
 const USER = { ...BASE, ...USER_AUTH }
 const EA = { ...BASE, ...EA_AUTH }
@@ -73,10 +75,9 @@ function signIn(tokens: { access: string; refresh: string }, who: string, extra:
 const seen: string[] = []
 
 async function send(headers: Record<string, string>, method: string, url: string, body?: unknown) {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  const res = await sendRaw(method, url, body, {
+    ...headers,
+    ...(body === undefined ? {} : { 'content-type': 'application/json' }),
   })
   seen.push(await res.clone().text())
   return res

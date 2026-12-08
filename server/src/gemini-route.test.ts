@@ -8,6 +8,7 @@ import { updateGeminiSettings } from './gemini-status.js'
 import { InstallError } from './pinned-download.js'
 import { auditEvents } from './store/audit.js'
 import { geminiSettings } from './store/gemini-settings.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { clearConnections, keyConnection } from './test-connections.js'
 
@@ -25,16 +26,17 @@ vi.mock('./gemini-fetch.js', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const HEADERS = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', 'content-type': 'application/json' }
 const runtimes = async () =>
   (
-    (await (await app.request('/api/runtimes', { headers: { ...HEADERS, ...USER_AUTH } })).json()) as {
+    (await (await sendRaw('GET', '/runtimes', undefined, { ...HEADERS, ...USER_AUTH })).json()) as {
       data: RuntimesStatus
     }
   ).data
 const status = async (): Promise<GeminiStatus> => (await runtimes()).gemini
 const call = async (method: string, route: string, body: object = {}, auth: object = USER_AUTH) =>
-  app.request(`/api/runtimes/gemini${route}`, { method, headers: { ...HEADERS, ...auth }, body: JSON.stringify(body) })
+  sendRaw(method, `/runtimes/gemini${route}`, body, { ...HEADERS, ...auth })
 
 /** Seti's copy is on disk once a fetch has passed, as `holdsBundle` would find it. */
 let held = false

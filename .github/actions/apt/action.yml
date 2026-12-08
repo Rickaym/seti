@@ -1,0 +1,82 @@
+name: apt
+description: Install apt packages from a cache of their archives, downloading only on a cache miss
+
+inputs:
+  packages:
+    description: Space-separated package names; names without an install candidate are skipped
+    required: true
+  scope:
+    description: Cache scope, so jobs with different extra packages keep separate caches
+    default: base
+
+outputs:
+  archives:
+    description: The folder the cache keeps; later apt downloads into it are cached too
+    value: ${{ steps.apt.outputs.archives }}
+
+runs:
+  using: composite
+  steps:
+    - id: apt
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        SCOPE: ${{ inputs.scope }}
+      run: |
+        archives="$RUNNER_TEMP/apt-archives"
+        mkdir -p "$archives/partial"
+        printf '%s\n' "Dir::Cache::archives \"$archives\";" 'APT::Keep-Downloaded-Packages "true";' \
+          'Acquire::Retries "3";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' \
+          | sudo tee /etc/apt/apt.conf.d/90ci-archives >/dev/null
+        sudo rm -f /var/lib/man-db/auto-update
+        {
+          echo "archives=$archives"
+          echo "list=$(printf '%s' "$PACKAGES" | sha256sum | cut -c1-16)"
+          echo "image=$ImageOS-$ImageVersion"
+        } >> "$GITHUB_OUTPUT"
+    - id: apt-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ steps.apt.outputs.archives }}
+        key: apt-${{ inputs.scope }}-${{ steps.apt.outputs.list }}-${{ steps.apt.outputs.image }}
+        restore-keys: |
+          apt-${{ inputs.scope }}-${{ steps.apt.outputs.list }}-
+          apt-playwright-${{ steps.apt.outputs.list }}-
+    - if: steps.apt-cache.outputs.cache-hit == 'true'
+      shell: bash
+      env:
+        DEBIAN_FRONTEND: noninteractive
+        ARCHIVES: ${{ steps.apt.outputs.archives }}
+      run: |
+        debs=("$ARCHIVES"/*.deb)
+        printf 'installing %s cached packages\n' "${#debs[@]}"
+        if ! sudo apt-get install -y -qq --no-install-recommends --no-download "${debs[@]}"; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -q --no-install-recommends "${debs[@]}"
+        fi
+    - if: steps.apt-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        DEBIAN_FRONTEND: noninteractive
+        PACKAGES: ${{ inputs.packages }}
+        ARCHIVES: ${{ steps.apt.outputs.archives }}
+      run: |
+        sudo apt-get update -qq
+        wanted=()
+        for pkg in $PACKAGES; do
+          policy="$(apt-cache policy "$pkg")"
+          if [[ $policy == *'Candidate: '* && $policy != *'Candidate: (none)'* ]]; then
+            wanted+=("$pkg")
+          fi
+        done
+        printf 'packages: %s\n' "${wanted[*]}"
+        sudo apt-get install -y -q --no-install-recommends "${wanted[@]}"
+        sudo chown -R "$(id -u):$(id -g)" "$ARCHIVES"
+        for deb in "$ARCHIVES"/*.deb; do
+          [[ -e $deb ]] || continue
+          read -r name version < <(dpkg-deb -W --showformat='${Package}:${Architecture} ${Version}\n' "$deb")
+          if [[ "$(dpkg-query -W -f='${Version}' "$name" 2>/dev/null)" != "$version" ]]; then
+            rm -f "$deb"
+          fi
+        done
+        printf 'caching %s packages\n' "$(find "$ARCHIVES" -name '*.deb' | wc -l)"

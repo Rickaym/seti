@@ -13,6 +13,7 @@ import { tasks } from './db.js'
 import { setPublicAddress } from './public-addresses.js'
 import { surfaceAllows } from './public-surface.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
@@ -44,14 +45,9 @@ const TOKEN = 'A'.repeat(43)
 const HOOK = `/hooks/${'h'.repeat(24)}`
 const scratch = fs.mkdtempSync(path.join(path.dirname(SETI_HOME), 'public-surface-'))
 const app = createApp({ access: ACCESS, verify: async () => Promise.resolve('me@example.com') })
+const { sendRaw } = userApi(app, { headers: {} })
+const hooks = userApi(app, { prefix: '', headers: {} })
 const LOOPBACK = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006' }
-
-const api = async (headers: Record<string, string>, method: string, url: string, body?: unknown) =>
-  app.request(`/api${url}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
 
 async function data<T>(res: Response): Promise<T> {
   expect(res.status, await res.clone().text()).toBe(200)
@@ -59,16 +55,16 @@ async function data<T>(res: Response): Promise<T> {
 }
 
 const onHost = async (host: string, url: string, method = 'GET', headers: Record<string, string> = {}) =>
-  app.request(url, { method, headers: { host, ...TUNNEL, ...headers } })
+  hooks.sendRaw(method, url, undefined, { host, ...TUNNEL, ...headers })
 
 const setAddress = async (surface: string, url: string | null, headers = { ...LOOPBACK, ...USER_AUTH }) =>
-  api(headers, 'PUT', `/public-addresses/${surface}`, { url })
+  sendRaw('PUT', `/public-addresses/${surface}`, { url }, headers)
 
 const tokenOf = (link: ShareLink) => link.url.slice(link.url.lastIndexOf('/') + 1)
 
 async function share(file: string): Promise<ShareLink> {
   const input = { root: 'cwd', path: file, link_preview: true }
-  return data<ShareLink>(await api({ ...LOOPBACK, ...USER_AUTH }, 'POST', `/tasks/${TASK}/shares`, input))
+  return data<ShareLink>(await sendRaw('POST', `/tasks/${TASK}/shares`, input, { ...LOOPBACK, ...USER_AUTH }))
 }
 
 /** A bare 404: no app, no sign-in, no redirect to Seti's own host and no cookie. */
@@ -86,7 +82,7 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(cwd, 'notes.md'), '# Notes\n\n![chart](img/chart.png)\n')
   fs.writeFileSync(path.join(cwd, 'page.html'), PAGE)
   await tasks.insert({ id: TASK, title: 'Publisher', repo_id: null, cwd, worktree: false, pr_urls: [] })
-  await data(await api({ ...LOOPBACK, ...USER_AUTH }, 'PUT', '/shares/settings', { enabled: true }))
+  await data(await sendRaw('PUT', '/shares/settings', { enabled: true }, { ...LOOPBACK, ...USER_AUTH }))
 })
 
 afterAll(() => {
@@ -123,7 +119,9 @@ describe('what a surface host serves', () => {
 
 describe('public addresses', () => {
   it('start unset, and only a bare https origin on another public hostname is taken', async () => {
-    expect(await data<PublicAddresses>(await api({ ...LOOPBACK, ...USER_AUTH }, 'GET', '/public-addresses'))).toEqual({
+    expect(
+      await data<PublicAddresses>(await sendRaw('GET', '/public-addresses', undefined, { ...LOOPBACK, ...USER_AUTH })),
+    ).toEqual({
       share: null,
       hooks: null,
     })
@@ -223,7 +221,7 @@ describe('the share and hooks hosts', () => {
       'x-seti-signature': `sha256=${hmacHex(created.secret ?? '', body)}`,
     }
     const deliver = async (host: string) =>
-      app.request(created.channel.path, { method: 'POST', body, headers: { host, ...TUNNEL, ...headers } })
+      hooks.sendText('POST', created.channel.path, body, { host, ...TUNNEL, ...headers })
     expect((await deliver(HOOKS_HOST)).status).toBe(200)
     expect((await deliver(ACCESS.hostname)).status).toBe(200)
     await expectBare404(await deliver(SHARE_HOST), 'a webhook on the share host')

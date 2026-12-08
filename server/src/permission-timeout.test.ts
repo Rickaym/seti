@@ -18,7 +18,8 @@ import { listAcks } from './request-acks.js'
 import { endSession, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
 /** Asks to run the command its prompt names and replies with the answer Seti gave. */
@@ -59,7 +60,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 
 const MINUTE = 60_000
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendOk } = userApi(app)
 const created: string[] = []
 
 async function newTask(): Promise<Task> {
@@ -73,20 +74,7 @@ async function newTask(): Promise<Task> {
   return task
 }
 
-async function call<T>(method: string, path: string, body?: unknown, auth: object = headers): Promise<T> {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers: { ...headers, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const json = (await res.json()) as { data: T; error?: { detail: string } }
-  if (res.status !== 200) {
-    throw new Error(`${String(res.status)} ${json.error?.detail ?? ''}`)
-  }
-  return json.data
-}
-
-const requestsOf = async (taskId: string) => call<PermissionRequest[]>('GET', `/tasks/${taskId}/permission-requests`)
+const requestsOf = async (taskId: string) => sendOk<PermissionRequest[]>('GET', `/tasks/${taskId}/permission-requests`)
 
 /** Starts a turn that asks to run the command, and returns the request once the agent waits on it. */
 async function raise(taskId: string, command: string): Promise<PermissionRequest> {
@@ -133,8 +121,8 @@ const timedOutAudits = async (taskId: string) => {
 }
 
 const rulesOf = async (taskId: string) => [
-  ...(await call<AgentPermissions>('GET', `/tasks/${taskId}/permissions`)).own,
-  ...(await call<PermissionPolicy>('GET', '/permissions')).rules,
+  ...(await sendOk<AgentPermissions>('GET', `/tasks/${taskId}/permissions`)).own,
+  ...(await sendOk<PermissionPolicy>('GET', '/permissions')).rules,
 ]
 
 /** Loses every timer as a restart does, keeping the time, then arms from the database again. */
@@ -202,13 +190,13 @@ describe('permission request timeout', () => {
   })
 
   it('never denies while the timeout is off', async () => {
-    await call('PUT', '/permissions/timeout', { request_timeout_minutes: 0 })
+    await sendOk('PUT', '/permissions/timeout', { request_timeout_minutes: 0 })
     const task = await newTask()
     const request = await raise(task.id, 'make release')
     expect(request.timeout_at).toBeNull()
     await vi.advanceTimersByTimeAsync(48 * 60 * MINUTE)
     expect((await requestsOf(task.id)).at(-1)?.state).toBe('pending')
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'deny' })
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'deny' })
     expect((await reply(task.id)).message).toContain('The user denied this tool call')
   })
 
@@ -216,7 +204,7 @@ describe('permission request timeout', () => {
     const task = await newTask()
     const request = await raise(task.id, 'pnpm build')
     await vi.advanceTimersByTimeAsync(30 * MINUTE)
-    await call('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow' })
+    await sendOk('POST', `/tasks/${task.id}/permission-requests/${request.id}`, { decision: 'allow' })
     expect((await reply(task.id)).behavior).toBe('allow')
     await vi.advanceTimersByTimeAsync(120 * MINUTE)
     expect((await requestsOf(task.id)).at(-1)).toMatchObject({ state: 'allowed', timed_out: false })
@@ -271,13 +259,13 @@ describe('permission request timeout', () => {
   it('applies a new timeout to pending requests from when each was raised', async () => {
     const task = await newTask()
     const request = await raise(task.id, 'make lint')
-    await call('PUT', '/permissions/timeout', { request_timeout_minutes: 240 })
+    await sendOk('PUT', '/permissions/timeout', { request_timeout_minutes: 240 })
     const later = (await requestsOf(task.id)).at(-1)
     expect(Date.parse(later?.timeout_at ?? '') - Date.parse(request.created_at)).toBe(240 * MINUTE)
     await vi.advanceTimersByTimeAsync(61 * MINUTE)
     expect((await requestsOf(task.id)).at(-1)?.state).toBe('pending')
 
-    await call('PUT', '/permissions/timeout', { request_timeout_minutes: 15 })
+    await sendOk('PUT', '/permissions/timeout', { request_timeout_minutes: 15 })
     expect(await stateOf(task.id, 'denied')).toMatchObject({ timed_out: true })
     expect((await reply(task.id)).message).toBe(timedOutMessage(15))
   })
@@ -285,17 +273,17 @@ describe('permission request timeout', () => {
   it('lets only the user change the timeout, and audits the old and new value', async () => {
     const task = await newTask()
     const input = { request_timeout_minutes: 1440 } as const
-    await expect(call('PUT', '/permissions/timeout', input, EA_AUTH)).rejects.toThrow('403')
+    await expect(sendOk('PUT', '/permissions/timeout', input, EA_AUTH)).rejects.toThrow('403')
     await expect(asAgent(task, async () => setPermissionTimeout(input))).rejects.toThrow(
       'Agents cannot change the permission request timeout',
     )
-    await expect(call('PUT', '/permissions/timeout', { request_timeout_minutes: 5 })).rejects.toThrow('400')
-    const read = await call<PermissionTimeoutSettings>('GET', '/permissions/timeout', undefined, EA_AUTH)
+    await expect(sendOk('PUT', '/permissions/timeout', { request_timeout_minutes: 5 })).rejects.toThrow('400')
+    const read = await sendOk<PermissionTimeoutSettings>('GET', '/permissions/timeout', undefined, EA_AUTH)
     expect(read.request_timeout_minutes).toBe(60)
 
-    expect((await call<PermissionTimeoutSettings>('PUT', '/permissions/timeout', input)).request_timeout_minutes).toBe(
-      1440,
-    )
+    expect(
+      (await sendOk<PermissionTimeoutSettings>('PUT', '/permissions/timeout', input)).request_timeout_minutes,
+    ).toBe(1440)
     await auditEvents.settled()
     expect(await auditEvents.latest('system.permission_timeout_changed')).toMatchObject({
       actor: 'user',

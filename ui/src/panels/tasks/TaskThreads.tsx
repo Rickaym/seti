@@ -55,15 +55,16 @@ function WhatsappWayOff({ thread, reach }: { thread: ListedThread; reach: Thread
 const TICK_MS = 60_000
 
 const SAMPLED =
-  'At most 10 messages an hour reach the agent; later ones that hour are recorded, not sent, so a busy chat is sampled'
+  'Every message someone else writes here reaches the agent, at most 10 an hour; later ones that hour are recorded, not sent'
 
-const count = (thread: ListedThread) => {
-  const n = thread.replies
-  if (thread.every) {
-    return `${String(n)} ${n === 1 ? 'message' : 'messages'}`
-  }
-  return `${String(n)} ${n === 1 ? 'reply' : 'replies'}`
-}
+const REPLIES_ONLY =
+  'Only replies reach the agent: answers to its messages, and in a chat what others write soon after it'
+
+/** Why a follow takes replies only, and for a WhatsApp chat that Kept takes every message there. */
+const repliesHint = (thread: ListedThread) =>
+  thread.service === 'whatsapp' ? `${REPLIES_ONLY}. Set it to Kept to take every message.` : `${REPLIES_ONLY}.`
+
+const count = (thread: ListedThread) => `${thread.every ? 'all messages' : 'replies'}: ${String(thread.replies)}`
 
 /** One followed place with its count, how long it lasts, why nothing arrives when so, and Stop. */
 function ThreadRow({
@@ -96,7 +97,9 @@ function ThreadRow({
               <span data-testid="thread-sampled">{count(thread)} (10 an hour at most),</span>
             </Hint>
           ) : (
-            <span>{count(thread)},</span>
+            <Hint text={repliesHint(thread)}>
+              <span data-testid="thread-replies">{count(thread)},</span>
+            </Hint>
           )}
           <RowLifetime thread={thread} where={place} now={now} onChange={onLifetime} />
           {waiting !== null && thread.service !== 'whatsapp' && (

@@ -33,17 +33,7 @@ async function seedTask(status: 'idle' | 'running', rows: [string, unknown][]): 
   const db = openSeedDb()
   const id = randomUUID()
   const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, session_id, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, ?, ?, ?, ?)`,
-    id,
-    `Interrupt ${status}`,
-    paths.checkout,
-    SESSION,
-    status,
-    ts,
-    ts,
-  )
+  await db.idleTask(id, `Interrupt ${status}`, paths.checkout, { at: ts, status, sessionId: SESSION })
   for (const [kind, payload] of rows) {
     await db.message(id, kind, JSON.stringify(payload), ts)
   }

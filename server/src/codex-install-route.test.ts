@@ -12,6 +12,7 @@ import { launchPlan } from './launch-plan.js'
 import { startingSpec } from './session-spec.js'
 import { auditEvents } from './store/audit.js'
 import { codexSettings } from './store/codex-settings.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { clearConnections, keyConnection } from './test-connections.js'
 
@@ -31,19 +32,16 @@ const { scratch, registry, version } = await vi.hoisted(async () => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const HEADERS = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', 'content-type': 'application/json' }
 const status = async () =>
   (
-    (await (await app.request('/api/runtimes', { headers: { ...HEADERS, ...USER_AUTH } })).json()) as {
+    (await (await sendRaw('GET', '/runtimes', undefined, { ...HEADERS, ...USER_AUTH })).json()) as {
       data: { codex: CodexStatus }
     }
   ).data.codex
 const call = async (method: 'PUT' | 'POST', url: string, body: object, auth: object = USER_AUTH) => {
-  const response = await app.request(`/api/runtimes/codex${url}`, {
-    method,
-    headers: { ...HEADERS, ...auth },
-    body: JSON.stringify(body),
-  })
+  const response = await sendRaw(method, `/runtimes/codex${url}`, body, { ...HEADERS, ...auth })
   return { status: response.status, codex: ((await response.json()) as { data?: CodexStatus }).data }
 }
 const PROGRAM = path.join(CODEX_ROOT, version, 'codex')

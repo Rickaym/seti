@@ -10,20 +10,14 @@ import { taskHosts } from './store/change-requests.js'
 import { contextPacks, taskContextPacks } from './store/context.js'
 import { credentialAccess, credentialHosts } from './store/credential-access.js'
 import { profiles } from './store/credentials.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const app = createApp()
-
-async function call(method: string, url: string, body: unknown, auth: Record<string, string> = USER_AUTH) {
-  return app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-}
+const { sendRaw } = userApi(app)
 
 const send = async (url: string, body: unknown, auth: Record<string, string> = USER_AUTH) =>
-  call('POST', url, body, auth)
+  sendRaw('POST', url, body, auth)
 
 async function agent(profileId: string, title: string) {
   const id = randomUUID()
@@ -142,12 +136,12 @@ describe("saving an agent's access into its credential", () => {
       }),
     )
     const responses = [
-      await call('PUT', `/credentials/profiles/${ops}/github/globex`, { value: token }),
-      await call('PUT', `/credentials/profiles/${ops}/access`, { kind: 'aws', id: 'aws', enabled: false }),
-      await call('POST', `/credentials/profiles/${ops}/hosts`, { host: 'api.example.com' }),
-      await call('DELETE', `/credentials/profiles/${ops}/hosts/api.example.com`, undefined),
-      await call('POST', `/tasks/${saver}/access/reset`, {}),
-      await call('PUT', `/tasks/${saver}/access`, { kind: 'aws', id: 'aws', enabled: true }),
+      await sendRaw('PUT', `/credentials/profiles/${ops}/github/globex`, { value: token }),
+      await sendRaw('PUT', `/credentials/profiles/${ops}/access`, { kind: 'aws', id: 'aws', enabled: false }),
+      await sendRaw('POST', `/credentials/profiles/${ops}/hosts`, { host: 'api.example.com' }),
+      await sendRaw('DELETE', `/credentials/profiles/${ops}/hosts/api.example.com`),
+      await sendRaw('POST', `/tasks/${saver}/access/reset`, {}),
+      await sendRaw('PUT', `/tasks/${saver}/access`, { kind: 'aws', id: 'aws', enabled: true }),
     ]
     expect(responses.map((res) => res.status)).toEqual([200, 200, 200, 200, 200, 200])
     const texts = responses.map(async (res) => res.text())
@@ -156,7 +150,7 @@ describe("saving an agent's access into its credential", () => {
       task_id: saver,
       expect: preview.fingerprint,
     })
-    const audit = await call('GET', '/audit?limit=100', undefined)
+    const audit = await sendRaw('GET', '/audit?limit=100')
     for (const spy of spies) {
       spy.mockRestore()
     }

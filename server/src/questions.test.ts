@@ -9,6 +9,7 @@ import { expireCallBoundLeftovers, questionsContext } from './questions.js'
 import { endSession, runTurn, stopTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
 import { questions } from './store/questions.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -58,6 +59,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendOk, sendRaw } = userApi(app)
 const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
 const created: string[] = []
 
@@ -72,30 +74,18 @@ async function newTask(): Promise<Task> {
   return task
 }
 
-async function request(method: string, path: string, body: unknown, auth: object) {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers: { ...headers, ...auth },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
+async function request(method: string, path: string, body: unknown, auth: Record<string, string>) {
+  const res = await sendRaw(method, path, body, auth)
   return { status: res.status, json: (await res.json()) as { data: unknown; error?: { detail: string } } }
-}
-
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const { status, json } = await request(method, path, body, headers)
-  if (status !== 200) {
-    throw new Error(`${String(status)} ${json.error?.detail ?? ''}`)
-  }
-  return json.data as T
 }
 
 /** The agent's open questions once its call is recorded and its reason line set. */
 async function asked(taskId: string): Promise<Question[]> {
   return vi.waitFor(
     async () => {
-      const open = await call<Question[]>('GET', `/questions?task_id=${taskId}`)
+      const open = await sendOk<Question[]>('GET', `/questions?task_id=${taskId}`)
       expect(open).toHaveLength(2)
-      expect((await call<Task>('GET', `/tasks/${taskId}`)).blocked).not.toBeNull()
+      expect((await sendOk<Task>('GET', `/tasks/${taskId}`)).blocked).not.toBeNull()
       return open
     },
     { interval: 10 },
@@ -103,14 +93,14 @@ async function asked(taskId: string): Promise<Question[]> {
 }
 
 async function lastReply(taskId: string): Promise<unknown> {
-  const page = await call<{
+  const page = await sendOk<{
     messages: { kind: string; payload: { type?: string; message?: { content: { text?: string }[] } } }[]
   }>('GET', `/tasks/${taskId}/messages`)
   const replies = page.messages.filter((row) => row.kind === 'sdk' && row.payload.type === 'assistant')
   return JSON.parse(replies.at(-1)?.payload.message?.content[0]?.text ?? 'null')
 }
 
-async function answers(items: unknown[], auth: object = headers) {
+async function answers(items: unknown[], auth: Record<string, string> = headers) {
   const { status, json } = await request('POST', '/questions/answers', { items }, auth)
   return { status, data: json.data as AnswerQuestionsResult, detail: json.error?.detail ?? '' }
 }
@@ -141,7 +131,7 @@ describe('AskUserQuestion', () => {
     expect(open[0]?.group_id).toBe(open[1]?.group_id)
     expect(open[0]?.tool_use_id).toBe('toolu_ask')
     expect(open[1]?.options[0]).toEqual({ label: 'Unit', description: 'pnpm test' })
-    expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBe(`Asks 2 questions: ${PUSH}`)
+    expect((await sendOk<Task>('GET', `/tasks/${task.id}`)).blocked).toBe(`Asks 2 questions: ${PUSH}`)
 
     await auditEvents.settled()
     const event = await auditEvents.latest('task.question_asked')
@@ -172,8 +162,8 @@ describe('AskUserQuestion', () => {
       behavior: 'allow',
       updatedInput: { ...sdk.input, answers: { [PUSH]: 'Yes', [CHECKS]: ['Unit', 'Lint', 'and the build'] } },
     })
-    expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
-    const history = await call<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
+    expect((await sendOk<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
+    const history = await sendOk<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
     expect(history.map((q) => [q.status, q.answered_by])).toEqual([
       ['answered', 'user'],
       ['answered', 'user'],
@@ -212,7 +202,7 @@ describe('AskUserQuestion', () => {
       { action: 'answer', id: byPrompt(open, PUSH).id, selected: [], other: 'Push to a branch' },
     ])
     expect(first.data.resumed).toEqual([])
-    expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBe(`Asks a question: ${CHECKS}`)
+    expect((await sendOk<Task>('GET', `/tasks/${task.id}`)).blocked).toBe(`Asks a question: ${CHECKS}`)
 
     await answers([{ action: 'dismiss', id: byPrompt(open, CHECKS).id }])
     await waitIdle(task.id)
@@ -249,7 +239,7 @@ describe('AskUserQuestion', () => {
       { action: 'answer', id: checks, selected: [], other: `use ${token}` },
     ])
     expect(refused).toMatchObject({ status: 422, detail: SECRET_ANSWER })
-    expect(await call<Question[]>('GET', `/questions?task_id=${task.id}`)).toHaveLength(2)
+    expect(await sendOk<Question[]>('GET', `/questions?task_id=${task.id}`)).toHaveLength(2)
     await stopTurn(task.id)
   })
 
@@ -266,7 +256,7 @@ describe('AskUserQuestion', () => {
     )
     expect(relayed.data.answered).toBe(2)
     await waitIdle(task.id)
-    const history = await call<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
+    const history = await sendOk<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
     expect(history.every((q) => q.answered_by === 'ea')).toBe(true)
     await auditEvents.settled()
     expect((await auditEvents.latest('task.question_answered'))?.detail).toMatchObject({ by: 'ea', via: 'ea' })
@@ -279,9 +269,9 @@ describe('AskUserQuestion', () => {
     await stopTurn(task.id)
     await waitIdle(task.id)
     await vi.waitFor(async () => {
-      expect(await call<Question[]>('GET', `/questions?task_id=${task.id}`)).toEqual([])
+      expect(await sendOk<Question[]>('GET', `/questions?task_id=${task.id}`)).toEqual([])
     })
-    expect((await call<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
+    expect((await sendOk<Task>('GET', `/tasks/${task.id}`)).blocked).toBeNull()
     const late = await answers([{ action: 'answer', id: byPrompt(open, PUSH).id, selected: ['Yes'] }])
     expect(late.data).toMatchObject({ answered: 0, skipped: 1 })
     await auditEvents.settled()
@@ -293,7 +283,7 @@ describe('AskUserQuestion', () => {
     await runTurn(task.id, 'ask')
     await asked(task.id)
     await endSession(task.id)
-    const history = await call<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
+    const history = await sendOk<Question[]>('GET', `/questions?task_id=${task.id}&all=true`)
     expect(history.map((q) => q.status)).toEqual(['expired', 'expired'])
   })
 })

@@ -11,7 +11,8 @@ import { auditEvents } from '../store/audit.js'
 import { dreamCleanups } from '../store/dream-proposals.js'
 import { dreamRuns } from '../store/dreams.js'
 import { createScratchDir } from '../task-location.js'
-import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+import { userApi } from '../test-api.js'
+import { EA_AUTH } from '../test-auth.js'
 import { workspaceDir } from '../workspace/dir.js'
 import { unusedFiles, type Unused } from './idle.js'
 import { checkProposal, tidyRoots } from './proposal-checks.js'
@@ -26,17 +27,9 @@ vi.mock('../disk-watch.js', async (importOriginal) => {
 })
 
 const app = createApp()
+const { send } = userApi(app)
 const DAY_MS = 24 * 60 * 60_000
 const MB = 1024 ** 2
-
-async function send(method: string, url: string, auth: Record<string, string> = USER_AUTH) {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(method === 'GET' ? {} : { body: '{}' }),
-  })
-  return { status: res.status, data: ((await res.json()) as { data?: unknown }).data }
-}
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync(findBinary('git'), ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' })
@@ -135,7 +128,7 @@ describe("a dream's workspace tidy", () => {
     expect((await auditEvents.latest('dream.trashed'))?.detail).toMatchObject({ target: zip, bytes: 2 * MB })
 
     const item = ((await send('GET', '/trash')).data as TrashItem[]).find((entry) => entry.original_path === zip)
-    expect((await send('POST', `/trash/${String(item?.id)}/restore`, EA_AUTH)).status).toBe(200)
+    expect((await send('POST', `/trash/${String(item?.id)}/restore`, {}, EA_AUTH)).status).toBe(200)
     expect(fs.statSync(zip).size).toBe(2 * MB)
   })
 

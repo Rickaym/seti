@@ -9,7 +9,7 @@ import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
 import { allowedFor } from './store/change-requests.js'
 import { sandboxPolicy } from './store/sandbox.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
   const { FakeSdk, fakeResult } = await import('./fake-sdk.js')
@@ -20,6 +20,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const [requestChange] = REQUEST_TOOLS
 const LOGS = 'productionresultssa{n}.blob.core.windows.net'
 
@@ -45,11 +46,7 @@ async function ask(caller: Task, host: string | object) {
 }
 
 const answer = async (task: Task, id: string, body: object) =>
-  app.request(`/api/tasks/${task.id}/change-requests/${id}`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  sendRaw('POST', `/tasks/${task.id}/change-requests/${id}`, body)
 
 const lastAudit = async (kind: string) => (await auditEvents.page(auditQuery.parse({ kind, limit: 1 }))).events.at(0)
 
