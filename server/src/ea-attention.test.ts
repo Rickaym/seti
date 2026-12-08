@@ -7,21 +7,13 @@ import { BURST_CAP, resetAttention, routeAttention, tierOfItem } from './ea-atte
 import { recordCall, recordFocus, resetPresence } from './presence.js'
 import { eaInbox, eaWatches } from './store/inbox.js'
 import { notificationSettings, notifyScopes, pushDevices } from './store/notifications.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 const app = createApp()
+const { sendOk } = userApi(app, { headers: {} })
 const USER = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', ...USER_AUTH }
 const BOT = { ...USER, ...EA_AUTH }
-
-async function send<T>(method: string, path: string, headers: Record<string, string>, body?: unknown) {
-  const res = await app.request(`/api${path}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  expect(res.status).toBe(200)
-  return ((await res.json()) as { data: T }).data
-}
 
 const PHONE = {
   device_id: 'attention-phone',
@@ -225,24 +217,24 @@ describe('the since-you-left brief', () => {
     resetPresence(left)
     await newTask('Billing', { closing_line: 'Fixed the rounding bug' })
     recordFocus({ device_id: 'back', agents: [], active: true })
-    const state = await send<AttentionState>('GET', '/attention', USER)
+    const state = await sendOk<AttentionState>('GET', '/attention', undefined, USER)
     expect(state.brief?.changed.map((line) => line.text)).toContain('Fixed the rounding bug')
     expect(state.brief?.since).toBe(new Date(left).toISOString())
     const id = state.brief?.id ?? ''
-    expect(await send('POST', '/attention/brief/seen', USER, { id })).toEqual({ closed: true })
-    expect((await send<AttentionState>('GET', '/attention', USER)).brief).toBeNull()
+    expect(await sendOk('POST', '/attention/brief/seen', { id }, USER)).toEqual({ closed: true })
+    expect((await sendOk<AttentionState>('GET', '/attention', undefined, USER)).brief).toBeNull()
 
     resetPresence(Date.now() - 2 * AWAY_MS)
     await newTask('Docs', { closing_line: 'Rewrote the setup guide' })
-    const told = await send<AttentionState>('GET', '/ea/brief', BOT)
+    const told = await sendOk<AttentionState>('GET', '/ea/brief', undefined, BOT)
     expect(told.brief?.summary).toMatch(/finished/)
-    expect((await send<AttentionState>('GET', '/attention', USER)).brief).toBeNull()
+    expect((await sendOk<AttentionState>('GET', '/attention', undefined, USER)).brief).toBeNull()
   })
 
   it('names the agents the EA watches, whose toasts its inbox raises instead', async () => {
     const watched = await newTask('Watched')
     await eaWatches.add(watched.id, '', new Date().toISOString())
-    expect((await send<AttentionState>('GET', '/attention', USER)).ea_tasks).toContain(watched.id)
+    expect((await sendOk<AttentionState>('GET', '/attention', undefined, USER)).ea_tasks).toContain(watched.id)
     await eaWatches.remove(watched.id)
   })
 })

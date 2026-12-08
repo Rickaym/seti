@@ -7,6 +7,7 @@ import type { FakeSession } from './fake-sdk.js'
 import { sessionMcp } from './mcp-session-status.js'
 import { runTurn, sessionState, subscribe } from './runner.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -39,6 +40,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 let taskCount = 0
 
 async function newTask(): Promise<string> {
@@ -69,11 +71,7 @@ async function turn(taskId: string, prompt: string): Promise<FakeSession> {
 }
 
 const restart = async (taskId: string, body: object = {}, auth: Record<string, string> = USER_AUTH) =>
-  app.request(`/api/tasks/${taskId}/session/restart`, {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  sendRaw('POST', `/tasks/${taskId}/session/restart`, body, auth)
 
 /** The new session the restart opened, once it started. */
 async function warmSession(before: FakeSession): Promise<FakeSession> {

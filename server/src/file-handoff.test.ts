@@ -10,6 +10,7 @@ import { HANDOFF_TOOLS } from './seti-tools/team.js'
 import { auditEvents } from './store/audit.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { ensureMember } from './team.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 import { workspaceDir } from './workspace/dir.js'
@@ -38,6 +39,8 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
+const { sendRaw, sendText } = userApi(app)
+const hooks = userApi(app, { prefix: '', headers: {} })
 const JSON_HEADERS = { host: 'localhost', 'content-type': 'application/json' }
 let count = 0
 
@@ -224,13 +227,13 @@ describe('send_file tool and route', () => {
     write(path.join(alice.cwd, 'b.txt'), 'b')
     const body = (paths: string[]) => JSON.stringify({ from: alice.task.id, to: bob.handle, paths })
     const headers = { ...JSON_HEADERS, ...EA_AUTH }
-    const sent = await app.request('/api/team/files', { method: 'POST', headers, body: body(['b.txt']) })
+    const sent = await sendText('POST', '/team/files', body(['b.txt']), headers)
     expect(sent.status).toBe(200)
     expect(listed(inbox(bob, alice))).toEqual(['b.txt'])
     const outside = write(path.join(scratch, 'outside', 'ea.txt'), 'no')
-    const refused = await app.request('/api/team/files', { method: 'POST', headers, body: body([outside]) })
+    const refused = await sendText('POST', '/team/files', body([outside]), headers)
     expect(refused.status).toBe(403)
-    const bad = await app.request('/api/team/files', { method: 'POST', headers, body: JSON.stringify({ to: 'x' }) })
+    const bad = await sendRaw('POST', '/team/files', { to: 'x' }, headers)
     expect(bad.status).toBe(400)
   })
 
@@ -240,7 +243,7 @@ describe('send_file tool and route', () => {
     const dest = files[0]?.path ?? ''
     const resolve = async (url: string) =>
       (await (
-        await app.request(`${url}?p=${encodeURIComponent(dest)}`, { headers: { ...JSON_HEADERS, ...USER_AUTH } })
+        await hooks.sendRaw('GET', `${url}?p=${encodeURIComponent(dest)}`, undefined, { ...JSON_HEADERS, ...USER_AUTH })
       ).json()) as {
         data: unknown[]
       }
@@ -264,7 +267,7 @@ describe('send_file tool and route', () => {
     const link = `https://seti.example.com/#${filesLinkHash(target)}`
     const resolve = async (url: string) =>
       (await (
-        await app.request(`${url}?p=${encodeURIComponent(link)}`, { headers: { ...JSON_HEADERS, ...USER_AUTH } })
+        await hooks.sendRaw('GET', `${url}?p=${encodeURIComponent(link)}`, undefined, { ...JSON_HEADERS, ...USER_AUTH })
       ).json()) as { data: unknown[] }
     const found = { input: link, root: 'workspace', path: 'notes/deep link.md', type: 'file', size: 4 }
     expect((await resolve(`/api/tasks/${bob.task.id}/files/resolve`)).data).toEqual([
@@ -277,7 +280,7 @@ describe('send_file tool and route', () => {
 })
 
 describe('handing files to the EA', () => {
-  const asEa = async (url: string) => app.request(url, { headers: { ...JSON_HEADERS, ...EA_AUTH } })
+  const asEa = async (url: string) => hooks.sendRaw('GET', url, undefined, { ...JSON_HEADERS, ...EA_AUTH })
   const dataOf = async <T>(res: Response) => ((await res.json()) as { data: T }).data
 
   it('copies nothing and sends the EA a direct message naming each file where it is', async () => {
@@ -334,7 +337,7 @@ describe('handing files to the EA', () => {
     write(path.join(alice.cwd, 'credentials.json'), '{"key": "value"}')
     const secret = `${base}/text?root=${found?.root ?? ''}&path=credentials.json`
     expect((await asEa(secret)).status).toBe(403)
-    const user = await app.request(secret, { headers: { ...JSON_HEADERS, ...USER_AUTH } })
+    const user = await hooks.sendRaw('GET', secret, undefined, { ...JSON_HEADERS, ...USER_AUTH })
     expect(user.status).toBe(200)
   })
 
@@ -343,8 +346,9 @@ describe('handing files to the EA', () => {
     write(path.join(alice.cwd, 'app.env.md'), 'API_SECRET=abcd1234efgh5678 needle')
     const search = async (headers: Record<string, string>) =>
       dataOf<{ hits: { path: string; text: string }[] }>(
-        await app.request(`/api/tasks/${alice.task.id}/files/search?q=needle&mode=text`, {
-          headers: { ...JSON_HEADERS, ...headers },
+        await sendRaw('GET', `/tasks/${alice.task.id}/files/search?q=needle&mode=text`, undefined, {
+          ...JSON_HEADERS,
+          ...headers,
         }),
       )
     expect((await search(EA_AUTH)).hits).toEqual([

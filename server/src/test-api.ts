@@ -40,8 +40,8 @@ export function userApi(target: App | (() => App), options: Options = {}) {
   return {
     sendRaw,
     /** A body sent as it is, such as a signed webhook delivery, with exactly the headers given. */
-    sendText: async (method: string, url: string, text: string, exact: Headers) =>
-      app().request(`${prefix}${url}`, { method, headers: exact, body: text }),
+    sendText: async (method: string, url: string, raw: string | Uint8Array<ArrayBuffer>, exact: Headers) =>
+      app().request(`${prefix}${url}`, { method, headers: exact, body: raw }),
     send: async <T>(method: string, url: string, body?: unknown, auth?: Headers): Promise<Sent<T>> => {
       const res = await sendRaw(method, url, body, auth)
       const text = await res.text()

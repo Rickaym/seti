@@ -12,41 +12,23 @@ import { probeDirsFor } from './runtimes/claude/probe-launch.js'
 import { setupKey } from './session-spec.js'
 import { addTaskFolder, removeTaskFolder } from './task-folders.js'
 import { taskFolderContext } from './task-location.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 
 const app = createApp()
+const { send } = userApi(app)
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seti-task-folders-')))
 const work = path.join(root, 'work')
 const hiring = path.join(root, 'hiring')
 const notes = path.join(root, 'notes')
 
-interface Reply<T> {
-  status: number
-  body: { data: T; error?: { detail: string } }
-}
-
-async function send<T = Task>(
-  method: 'POST' | 'DELETE' | 'GET',
-  url: string,
-  body?: unknown,
-  auth: Record<string, string> = USER_AUTH,
-): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await res.text()
-  return { status: res.status, body: (text === '' ? {} : JSON.parse(text)) as Reply<T>['body'] }
-}
-
 const add = async (id: string, body: unknown, auth?: Record<string, string>) =>
   send('POST', `/tasks/${id}/folders`, body, auth)
 const remove = async (id: string, dir: string, auth?: Record<string, string>) =>
-  send('DELETE', `/tasks/${id}/folders?path=${encodeURIComponent(dir)}`, undefined, auth)
+  send<Task>('DELETE', `/tasks/${id}/folders?path=${encodeURIComponent(dir)}`, undefined, auth)
 
 async function latestAudit(kind: string): Promise<AuditEvent | undefined> {
-  return (await send<AuditPage>('GET', `/audit?kind=${kind}&limit=1`)).body.data.events[0]
+  return (await send<AuditPage>('GET', `/audit?kind=${kind}&limit=1`)).data.events[0]
 }
 
 async function newTask(id: string): Promise<Task> {
@@ -82,7 +64,7 @@ describe("an agent's folders", () => {
     const before = await setupKey(task)
     const added = await add(task.id, { path: `${hiring}/` })
     expect(added.status).toBe(200)
-    expect(added.body.data).toMatchObject({ read_dirs: [hiring], dirs: [] })
+    expect(added.data).toMatchObject({ read_dirs: [hiring], dirs: [] })
     expect((await latestAudit('task.dir_added'))?.detail).toMatchObject({ dir: hiring, read_only: true })
     const now = await current(task.id)
     expect(await setupKey(now)).not.toBe(before)
@@ -92,7 +74,7 @@ describe("an agent's folders", () => {
 
     const removed = await remove(task.id, hiring)
     expect(removed.status).toBe(200)
-    expect(removed.body.data.read_dirs).toEqual([])
+    expect(removed.data.read_dirs).toEqual([])
     expect((await latestAudit('task.dir_removed'))?.detail).toMatchObject({ dir: hiring, read_only: true })
     expect((await remove(task.id, hiring)).status).toBe(404)
     expect((await remove(task.id, work)).status).toBe(409)
@@ -101,7 +83,7 @@ describe("an agent's folders", () => {
   it('gives a folder to edit when Read only is off', async () => {
     const task = await newTask('folders-edit')
     const added = await add(task.id, { path: notes, read_only: false })
-    expect(added.body.data).toMatchObject({ dirs: [notes], read_dirs: [] })
+    expect(added.data).toMatchObject({ dirs: [notes], read_dirs: [] })
     expect((await latestAudit('task.dir_added'))?.detail).toMatchObject({ dir: notes, read_only: false })
   })
 
@@ -109,7 +91,7 @@ describe("an agent's folders", () => {
     const task = await newTask('folders-refused')
     const refusal = async (dir: string) => {
       const reply = await add(task.id, { path: dir })
-      return { status: reply.status, detail: reply.body.error?.detail ?? '' }
+      return { status: reply.status, detail: reply.error ?? '' }
     }
     expect(await refusal('relative/path')).toEqual({ status: 400, detail: 'Give an absolute path, or one under ~/' })
     expect(await refusal(path.join(root, 'missing'))).toMatchObject({ status: 400 })
