@@ -1,7 +1,7 @@
 import type { DreamSettings } from '@seti/shared'
 import { dreams, idleAgent } from './support/dreams.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { expectFitsPhone, expectSwitchTarget, expectTouchTarget } from './support/phone-layout.js'
+import { expectFitsPhone, expectSwitchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { tapOption } from './support/select.js'
 
@@ -18,7 +18,7 @@ test('Dreaming is configured in full on a phone, on a night the clocks change', 
   await expect(card.getByRole('combobox', { name: 'Zone' })).toHaveValue('Europe/Berlin')
   const toggle = card.getByRole('switch', { name: 'Dreaming' })
   await toggle.scrollIntoViewIfNeeded()
-  await expectTouchTarget(toggle)
+  await expectSwitchTarget(toggle)
   await toggle.tap()
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await card.getByLabel('Window start').fill('02:30')

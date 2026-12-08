@@ -1,7 +1,7 @@
 import { expect, test } from './support/fixtures.js'
 import { geminiRegistry } from './support/gemini-registry.js'
 import { geminiKey, geminiOff } from './support/gemini.js'
-import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
+import { expectFitsPhone, expectSwitchTarget, expectTouchTarget } from './support/phone-layout.js'
 
 test('a phone turns Gemini on, which installs Gemini CLI, and reaches Ready', async ({ page, request }) => {
   const registry = geminiRegistry()
@@ -14,7 +14,7 @@ test('a phone turns Gemini on, which installs Gemini CLI, and reaches Ready', as
 
     registry.mode = 'down'
     const toggle = card.getByRole('switch', { name: 'Gemini', exact: true })
-    await expectTouchTarget(toggle)
+    await expectSwitchTarget(toggle)
     await toggle.tap()
     await expect(card.getByRole('status')).toHaveText('Failed')
     await expect(card).toContainText('Download failed')

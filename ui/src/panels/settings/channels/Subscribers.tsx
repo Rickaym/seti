@@ -165,30 +165,32 @@ export function Subscribers({ info, onChange }: { info: ChannelInfo; onChange: (
               <div className="text-muted-foreground">
                 {ea === undefined ? 'Off; events stay on this page' : <LastRoute info={info} sub={ea} />}
               </div>
+              {ea !== undefined && (
+                <div className="mt-1.5">
+                  <SettingSwitch
+                    showLabel
+                    label="Auto act"
+                    hint="On: the EA sends an alert's work to an agent without asking. Off: it reports and asks first."
+                    checked={ea.mode === 'act'}
+                    disabled={busy}
+                    onCheckedChange={(on) => {
+                      setMode(ea, on ? 'act' : 'report')
+                    }}
+                  />
+                </div>
+              )}
             </div>
           }
         >
           {ea !== undefined && (
-            <>
-              <EventFilter
-                info={info}
-                subscriber="EA"
-                events={ea.events}
-                onSave={(events) => {
-                  setFilter(ea, events)
-                }}
-              />
-              <SettingSwitch
-                showLabel
-                label="Auto act"
-                hint="On: the EA sends an alert's work to an agent without asking. Off: it reports and asks first."
-                checked={ea.mode === 'act'}
-                disabled={busy}
-                onCheckedChange={(on) => {
-                  setMode(ea, on ? 'act' : 'report')
-                }}
-              />
-            </>
+            <EventFilter
+              info={info}
+              subscriber="EA"
+              events={ea.events}
+              onSave={(events) => {
+                setFilter(ea, events)
+              }}
+            />
           )}
           <Switch
             aria-label={`${info.name} EA delivery`}
