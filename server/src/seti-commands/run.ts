@@ -53,6 +53,7 @@ export const SETI_RUNNERS: Readonly<Record<string, Runner>> = {
   access: runAccess,
   mcp: async (task, words) => runAccess(task, ['mcp', ...words]),
   sandbox: field((value) => ({ sandbox: on(value) })),
+  proxy: field((value) => ({ unsandboxed_proxy: on(value) })),
   control: field((value) => ({ seti_control: value })),
   updates: field((value) => ({ input_mode: value })),
   color: field((value) => ({ color: value === 'none' ? null : value })),

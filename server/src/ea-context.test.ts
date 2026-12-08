@@ -39,6 +39,7 @@ function task(id: string, title: string, status: TaskStatus, extra: Partial<Task
     worktree: false,
     sandbox: true,
     home_access: false,
+    unsandboxed_proxy: false,
     profile_id: 'default',
     runtime: 'claude',
     requested_model: null,

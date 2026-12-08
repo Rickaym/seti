@@ -70,6 +70,12 @@ export const AGENT_SETTING_ENTRIES = [
     applies: NEXT,
     needs: ['unsandboxed'],
   },
+  {
+    ...setting('proxy', 'Proxy', 'dialog', 'toggle'),
+    security: true,
+    applies: NEXT,
+    needs: ['unsandboxed'],
+  },
   { ...setting('home', 'Home folders', 'access', 'action'), security: true, applies: NEXT },
   {
     ...setting('bypass', 'Bypass', 'access', 'choice'),
