@@ -17,7 +17,7 @@ test('the CPU cap fits a phone in Settings and in an agent settings sheet', asyn
   await card.getByRole('button', { name: 'Save' }).tap()
   await expect(toasts(page).filter({ hasText: 'CPU cap saved' })).toBeVisible()
   expect((await apiData<CpuCapSettings>(request, '/resources/cpu')).cap).toEqual({ quota_percent: 150 })
-  await card.getByRole('button', { name: 'CPU cap', exact: true }).tap()
+  await card.getByRole('switch', { name: 'CPU cap', exact: true }).tap()
   await expect(field).toHaveCount(0)
   await expectFitsPhone(page, 'resources page with the CPU cap off')
   await card.getByRole('button', { name: 'Defaults' }).tap()

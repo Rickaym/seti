@@ -36,8 +36,8 @@ test('turning Codex on installs it, shows a failure with Retry, and reads Ready 
   try {
     await page.goto('/#settings/runtimes')
     await expect(card(page).getByRole('status')).toHaveText('Off')
-    const toggle = card(page).getByRole('button', { name: 'Codex', exact: true })
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const toggle = card(page).getByRole('switch', { name: 'Codex', exact: true })
+    await expect(toggle).toHaveAttribute('aria-checked', 'false')
     await expect(card(page).getByText('OpenAI key')).toHaveCount(0)
     await expect(card(page).getByRole('textbox', { name: 'Own program' })).toHaveCount(0)
 
@@ -62,7 +62,7 @@ test('turning Codex on installs it, shows a failure with Retry, and reads Ready 
     await page.reload()
     await expect(card(page).getByRole('status')).toHaveText('Ready')
     await expect(card(page)).toContainText('New agents get the key in the default credential.')
-    await expect(card(page).getByRole('button', { name: 'Rules' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(card(page).getByRole('switch', { name: 'Rules' })).toHaveAttribute('aria-checked', 'true')
 
     await card(page)
       .getByRole('button', { name: /Advanced/ })
@@ -89,7 +89,7 @@ test('a program of your own under Advanced stands in for the copy Seti installs'
     await card(page).getByRole('button', { name: 'Save' }).click()
     await expect(card(page).getByRole('button', { name: /Advanced/ })).toContainText('Own program')
     const asked = registry.asked
-    await card(page).getByRole('button', { name: 'Codex', exact: true }).click()
+    await card(page).getByRole('switch', { name: 'Codex', exact: true }).click()
     await expect(card(page).getByRole('status')).toHaveText('Failed')
     await expect(card(page)).toContainText('The program you named, /nowhere/codex, is not there')
 

@@ -7,11 +7,11 @@ import type {
   DeliveryTiming,
   TaskListEntry,
 } from '@seti/shared'
-import { Bot, Pin, Plus, X, Zap } from 'lucide-react'
+import { Bot, Pin, Plus, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { apiDelete, apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
@@ -178,14 +178,13 @@ export function Subscribers({ info, onChange }: { info: ChannelInfo; onChange: (
                   setFilter(ea, events)
                 }}
               />
-              <ToggleButton
-                size="xs"
-                icon={Zap}
+              <SettingSwitch
+                showLabel
                 label="Auto act"
                 hint="On: the EA sends an alert's work to an agent without asking. Off: it reports and asks first."
-                pressed={ea.mode === 'act'}
+                checked={ea.mode === 'act'}
                 disabled={busy}
-                onPressedChange={(on) => {
+                onCheckedChange={(on) => {
                   setMode(ea, on ? 'act' : 'report')
                 }}
               />

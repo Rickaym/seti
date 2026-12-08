@@ -13,7 +13,7 @@ test('a phone turns Gemini on, which installs Gemini CLI, and reaches Ready', as
     await expectFitsPhone(page, 'Runtimes with Gemini off')
 
     registry.mode = 'down'
-    const toggle = card.getByRole('button', { name: 'Gemini', exact: true })
+    const toggle = card.getByRole('switch', { name: 'Gemini', exact: true })
     await expectTouchTarget(toggle)
     await toggle.tap()
     await expect(card.getByRole('status')).toHaveText('Failed')

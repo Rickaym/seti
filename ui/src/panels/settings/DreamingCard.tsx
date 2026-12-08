@@ -1,11 +1,11 @@
 import { DREAM_MODELS, type DreamModel, type DreamNight, type DreamSettings } from '@seti/shared'
-import { Moon, Save, Trash2 } from 'lucide-react'
+import { Save } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { apiGet, apiPut, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
 import { ModelSelect } from '@/components/ModelSelect'
 import { OptionSelect } from '@/components/OptionSelect'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
@@ -110,28 +110,24 @@ function DreamingForm({ initial, night }: { initial: DreamSettings; night: Dream
     >
       <SettingRow
         label="Nightly"
-        stack
-        description="Lets agents tidy their memory at night in a sandbox, one at a time: those active since their last dream, or every agent while Tidy is on."
+        description="Lets agents tidy their memory at night in a sandbox, one at a time: those active since their last dream, or every agent while Workspace is on."
       >
-        <ToggleButton
-          pressed={saved.enabled}
+        <SettingSwitch
+          checked={saved.enabled}
           disabled={busy || dirty}
-          onPressedChange={(enabled) => void put(enabled ? { enabled, zone: form.zone } : { enabled })}
-          icon={Moon}
+          onCheckedChange={(enabled) => void put(enabled ? { enabled, zone: form.zone } : { enabled })}
           label="Dreaming"
           hint={saved.enabled ? 'Turn nightly dreams off' : 'Turn nightly dreams on in the window below'}
         />
       </SettingRow>
       <SettingRow
         label="Workspace"
-        stack
         description="Each dream also tidies its agent's folders: rebuildable folders and merged clones unused 7 days are removed, other files unused 14 days go to the trash for 14 days."
       >
-        <ToggleButton
-          pressed={saved.cleanups}
+        <SettingSwitch
+          checked={saved.cleanups}
           disabled={busy || dirty}
-          onPressedChange={(cleanups) => void put({ cleanups })}
-          icon={Trash2}
+          onCheckedChange={(cleanups) => void put({ cleanups })}
           label="Tidy"
           hint={saved.cleanups ? "Dreams leave agents' folders as they are" : "Let dreams tidy agents' folders"}
         />
