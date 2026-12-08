@@ -43,9 +43,9 @@ function Identity({ account }: { account: AccountIdentity }) {
       {rows.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className="truncate" title={value ?? undefined}>
-            {value ?? '-'}
-          </dd>
+          <Hint slow text={value ?? undefined}>
+            <dd className="truncate">{value ?? '-'}</dd>
+          </Hint>
         </div>
       ))}
     </dl>
@@ -56,9 +56,9 @@ function WindowRow({ window }: { window: UsageWindow }) {
   const value = window.utilization
   return (
     <div className="grid grid-cols-[5.5rem_minmax(0,1fr)_3rem] items-center gap-3">
-      <span className="truncate" title={window.label}>
-        {window.label}
-      </span>
+      <Hint slow text={window.label}>
+        <span className="truncate">{window.label}</span>
+      </Hint>
       <div className="grid gap-0.5">
         <div
           className="h-1.5 bg-muted"

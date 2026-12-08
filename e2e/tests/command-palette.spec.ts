@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 
 async function seedTask(title: string): Promise<string> {
   const db = openSeedDb()
@@ -63,9 +64,8 @@ test('agent rows name their folder and keep the full path for hover', async ({ p
   const option = palette(page).getByRole('option', { name: new RegExp(`Palette folder ${tag}`) })
   await expect(option).toContainText(path.basename(paths.checkout))
   await expect(option).not.toContainText(paths.checkout)
-  await expect(option.getByTitle(paths.checkout, { exact: true })).toHaveText(
-    new RegExp(`^${path.basename(paths.checkout)}, \\d+[smhd] ago$`),
-  )
+  const detail = option.getByText(new RegExp(`^${path.basename(paths.checkout)}, \\d+[smhd] ago$`))
+  await expectHint(page, detail, paths.checkout)
   await page.keyboard.press('Escape')
   expect((await page.request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
 })

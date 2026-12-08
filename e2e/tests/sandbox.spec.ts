@@ -13,6 +13,7 @@ import {
 import { openSeedDb, type SeedValue } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 
 const DEFAULT_POLICY: SandboxPolicyInput = {
   enabled: true,
@@ -198,7 +199,7 @@ test.describe('task sandbox', () => {
     await group.getByRole('button', { name: /Ran 1 command, fetched 1 page/ }).click()
     const blocked = page.getByTestId('sandbox-blocked')
     await expect(blocked).toHaveCount(2)
-    await expect(blocked.first()).toHaveAttribute('title', 'deny network-outbound example.com:443')
-    await expect(blocked.last()).toHaveAttribute('title', new RegExp(`^${WEBFETCH_BLOCKED}`))
+    await expectHint(page, blocked.first(), 'deny network-outbound example.com:443')
+    await expectHint(page, blocked.last(), new RegExp(`^${WEBFETCH_BLOCKED}`))
   })
 })

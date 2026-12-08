@@ -1,5 +1,6 @@
 import type { ClaudeSession } from '@seti/shared'
 import { AlertTriangle, GitBranch, GitPullRequest } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { Checkbox } from '@/components/ui/checkbox'
 import { relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -50,17 +51,21 @@ function SessionRow({
             </span>
           )}
           {row.suggested_pr && (
-            <span className="flex shrink-0 items-center gap-1 text-primary" title={row.suggested_pr.title}>
-              <GitPullRequest className="size-3" />#{row.suggested_pr.number}
-              <CiBadge state={row.suggested_pr.ci} />
-              <ThreadsBadge count={row.suggested_pr.unresolved_threads} />
-            </span>
+            <Hint slow text={row.suggested_pr.title}>
+              <span className="flex shrink-0 items-center gap-1 text-primary">
+                <GitPullRequest className="size-3" />#{row.suggested_pr.number}
+                <CiBadge state={row.suggested_pr.ci} />
+                <ThreadsBadge count={row.suggested_pr.unresolved_threads} />
+              </span>
+            </Hint>
           )}
           {!row.cwd_exists && (
-            <span className="flex shrink-0 items-center gap-0.5 text-warning-text" title={row.cwd ?? undefined}>
-              <AlertTriangle className="size-3" />
-              folder missing
-            </span>
+            <Hint slow text={row.cwd ?? undefined}>
+              <span className="flex shrink-0 items-center gap-0.5 text-warning-text">
+                <AlertTriangle className="size-3" />
+                folder missing
+              </span>
+            </Hint>
           )}
         </div>
       </button>

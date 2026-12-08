@@ -1,6 +1,7 @@
 import type { ModAgentPlace } from '@seti/mod-api'
 import type { AgentColor, SubtaskStatus, TaskDisplayStatus, TodoStatus } from '@seti/shared'
 import { Archive, Hand, MessageCircleQuestion } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { SUBTASK_LABEL, type SubagentMark } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
 import { ModStatusMarker } from './ModStatusMarker'
@@ -28,14 +29,13 @@ const TITLES: Partial<Record<TaskDisplayStatus, string>> = {
 export function StatusPill({ status, subagents = 0 }: { status: TaskDisplayStatus; subagents?: number }) {
   const icon = status === 'asking' || status === 'blocked'
   return (
-    <span
-      className={cn(PILL, STATUS_STYLE[status], icon && 'inline-flex items-center gap-1')}
-      title={TITLES[status] ?? subagentsHint(subagents)}
-    >
-      {status === 'asking' && <MessageCircleQuestion className="size-3" aria-hidden />}
-      {status === 'blocked' && <Hand className="size-3" aria-hidden />}
-      {statusLabel(status)}
-    </span>
+    <Hint text={TITLES[status] ?? subagentsHint(subagents)}>
+      <span className={cn(PILL, STATUS_STYLE[status], icon && 'inline-flex items-center gap-1')}>
+        {status === 'asking' && <MessageCircleQuestion className="size-3" aria-hidden />}
+        {status === 'blocked' && <Hand className="size-3" aria-hidden />}
+        {statusLabel(status)}
+      </span>
+    </Hint>
   )
 }
 
@@ -103,28 +103,31 @@ export function StatusLight({ status, place, subagents = 0, agent, className }: 
     </svg>
   )
   return (
-    <span
-      role="img"
-      aria-label={statusLabel(status)}
-      title={statusLightTitle(status, subagents)}
-      data-status-light=""
-      className={cn(LIGHT_SLOT, GLYPH_COLOUR[status], className)}
-    >
-      <ModStatusMarker
-        status={status}
-        agent={agent === undefined ? null : { id: agent.id, color: agent.color }}
-        place={place}
-        fallback={glyph}
-      />
-    </span>
+    <Hint text={statusLightTitle(status, subagents)}>
+      <span
+        role="img"
+        aria-label={statusLabel(status)}
+        data-status-light=""
+        className={cn(LIGHT_SLOT, GLYPH_COLOUR[status], className)}
+      >
+        <ModStatusMarker
+          status={status}
+          agent={agent === undefined ? null : { id: agent.id, color: agent.color }}
+          place={place}
+          fallback={glyph}
+        />
+      </span>
+    </Hint>
   )
 }
 
 export function ArchivedLight() {
   return (
-    <span role="img" aria-label="archived" title="archived" className={cn(LIGHT_SLOT, 'text-muted-foreground')}>
-      <Archive className="size-3" aria-hidden />
-    </span>
+    <Hint text="archived">
+      <span role="img" aria-label="archived" className={cn(LIGHT_SLOT, 'text-muted-foreground')}>
+        <Archive className="size-3" aria-hidden />
+      </span>
+    </Hint>
   )
 }
 
@@ -155,16 +158,17 @@ export function TodoLight({ status, agent }: { status: TodoStatus; agent: TaskDi
   const label = todoLightLabel(status, agent)
   const glyph = status === 'completed' ? 'complete' : inProgressGlyph(agent)
   return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      className={cn(LIGHT_SLOT, status === 'pending' ? 'text-muted-foreground/70' : GLYPH_COLOUR[glyph])}
-    >
-      <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden>
-        {status === 'pending' ? <circle cx={5} cy={5} r={2} fill="currentColor" /> : <Glyph status={glyph} />}
-      </svg>
-    </span>
+    <Hint text={label}>
+      <span
+        role="img"
+        aria-label={label}
+        className={cn(LIGHT_SLOT, status === 'pending' ? 'text-muted-foreground/70' : GLYPH_COLOUR[glyph])}
+      >
+        <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden>
+          {status === 'pending' ? <circle cx={5} cy={5} r={2} fill="currentColor" /> : <Glyph status={glyph} />}
+        </svg>
+      </span>
+    </Hint>
   )
 }
 
@@ -180,9 +184,9 @@ const UNKNOWN_TITLE = 'The transcript ends before this subagent reported how it 
 
 export function SubtaskPill({ status }: { status: SubtaskStatus }) {
   return (
-    <span className={cn(PILL, SUBTASK_STYLE[status])} title={status === 'unknown' ? UNKNOWN_TITLE : undefined}>
-      {SUBTASK_LABEL[status]}
-    </span>
+    <Hint text={status === 'unknown' ? UNKNOWN_TITLE : undefined}>
+      <span className={cn(PILL, SUBTASK_STYLE[status])}>{SUBTASK_LABEL[status]}</span>
+    </Hint>
   )
 }
 
@@ -199,19 +203,16 @@ const SUBTASK_GLYPH: Record<Exclude<SubagentMark, 'unknown'>, TaskDisplayStatus>
 export function SubtaskLight({ status }: { status: SubagentMark }) {
   const colour = status === 'unknown' ? 'text-muted-foreground' : GLYPH_COLOUR[SUBTASK_GLYPH[status]]
   return (
-    <span
-      role="img"
-      aria-label={SUBTASK_LABEL[status]}
-      title={status === 'unknown' ? UNKNOWN_TITLE : SUBTASK_LABEL[status]}
-      className={cn(LIGHT_SLOT, colour)}
-    >
-      <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden>
-        {status === 'unknown' ? (
-          <rect {...OUTLINE} strokeDasharray="2 1.5" />
-        ) : (
-          <Glyph status={SUBTASK_GLYPH[status]} />
-        )}
-      </svg>
-    </span>
+    <Hint text={status === 'unknown' ? UNKNOWN_TITLE : SUBTASK_LABEL[status]}>
+      <span role="img" aria-label={SUBTASK_LABEL[status]} className={cn(LIGHT_SLOT, colour)}>
+        <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden>
+          {status === 'unknown' ? (
+            <rect {...OUTLINE} strokeDasharray="2 1.5" />
+          ) : (
+            <Glyph status={SUBTASK_GLYPH[status]} />
+          )}
+        </svg>
+      </span>
+    </Hint>
   )
 }

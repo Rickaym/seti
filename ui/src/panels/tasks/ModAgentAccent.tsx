@@ -1,5 +1,6 @@
 import type { AgentColor, TaskDisplayStatus } from '@seti/shared'
 import { useSyncExternalStore } from 'react'
+import { Hint } from '@/components/Hint'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { agentAccents } from '@/lib/status-markers'
 import { cn } from '@/lib/utils'
@@ -27,15 +28,16 @@ export function ModAgentAccent({ status, subagents, agent, place, className }: M
   const View = accent.view
   return (
     <MarkerBoundary key={accent.key} fallback={null}>
-      <span
-        data-agent-accent=""
-        aria-hidden
-        title={statusLightTitle(status, subagents)}
-        {...agentColorAttr(agent.color)}
-        className={cn('flex shrink-0', GLYPH_COLOUR[status], className)}
-      >
-        <View status={status} agent={{ id: agent.id, color: agent.color }} place={place} />
-      </span>
+      <Hint text={statusLightTitle(status, subagents)}>
+        <span
+          data-agent-accent=""
+          aria-hidden
+          {...agentColorAttr(agent.color)}
+          className={cn('flex shrink-0', GLYPH_COLOUR[status], className)}
+        >
+          <View status={status} agent={{ id: agent.id, color: agent.color }} place={place} />
+        </span>
+      </Hint>
     </MarkerBoundary>
   )
 }

@@ -11,6 +11,7 @@ import {
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import { FANOUT, SEEDS, seedTask } from './support/subtasks.js'
 
 const OPENED_PR = 'https://github.com/e2e/dash/pull/42'
@@ -52,11 +53,8 @@ test('a task shows running while a background subagent runs after its turn, unti
   const main = page.getByRole('main')
   const header = main.getByRole('heading', { name: title }).locator('..')
   const listItem = main.getByRole('button', { name: new RegExp(`^${title}`) })
-  await expect(header.getByText('running', { exact: true })).toHaveAttribute('title', '1 subagent running')
-  await expect(listItem.getByRole('img', { name: 'running', exact: true })).toHaveAttribute(
-    'title',
-    'running: 1 subagent running',
-  )
+  await expectHint(page, header.getByText('running', { exact: true }), '1 subagent running')
+  await expectHint(page, listItem.getByRole('img', { name: 'running', exact: true }), 'running: 1 subagent running')
 
   working = false
   await expect(header.getByText('idle', { exact: true })).toBeVisible()

@@ -1,4 +1,5 @@
 import type { TerminalStatus } from '@seti/shared'
+import { Hint } from '@/components/Hint'
 import { cn } from '@/lib/utils'
 import { ageLabel } from '@/panels/resources/format'
 import { StopButton } from './StopButton'
@@ -27,9 +28,11 @@ export function TerminalRow({
           </span>
           <span className="min-w-0 truncate text-xs font-medium">Terminal</span>
         </div>
-        <code className="block truncate font-mono text-2xs text-muted-foreground" title={terminal.cwd}>
-          {terminal.shell} -l in {terminal.cwd}
-        </code>
+        <Hint slow text={terminal.cwd}>
+          <code className="block truncate font-mono text-2xs text-muted-foreground">
+            {terminal.shell} -l in {terminal.cwd}
+          </code>
+        </Hint>
         <div className="flex flex-wrap gap-x-3 text-2xs text-muted-foreground">
           <span className="tabular-nums">{ageLabel(secondsSince(terminal.started_at, now))}</span>
           <span>{terminal.sandboxed ? 'sandbox' : 'host'}</span>

@@ -1,6 +1,7 @@
 import { componentLabel, PLUGIN_COMPONENT_KINDS, type PluginComponentKind, type PluginComponents } from '@seti/shared'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Hint } from '@/components/Hint'
 import { cn } from '@/lib/utils'
 import type { PluginRow } from './plugin-rows'
 
@@ -67,9 +68,9 @@ function OriginTag({ row }: { row: PluginRow }) {
     )
   }
   return (
-    <span className={cn('truncate text-muted-foreground', ORIGIN_CELL)} title={row.origin}>
-      {row.origin}
-    </span>
+    <Hint slow text={row.origin}>
+      <span className={cn('truncate text-muted-foreground', ORIGIN_CELL)}>{row.origin}</span>
+    </Hint>
   )
 }
 

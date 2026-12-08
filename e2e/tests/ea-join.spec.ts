@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import type { EaHealth, EaSettings } from '@seti/shared'
 import { botSays, fakeEa } from './support/fake-ea.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 
 test.use({ permissions: ['microphone'] })
 
@@ -45,7 +46,7 @@ test('Seti joins the EA asleep when it opens, and one tab of the browser holds t
     local: true,
   })
   await expect(status).toHaveText('Say "Hey Seti"')
-  await expect(status).toHaveAttribute('title', LOCAL_HINT)
+  await expectHint(page, status, LOCAL_HINT)
   await expect(item.getByTestId('ea-light')).toHaveAttribute('data-wake', 'asleep')
 
   const second = await context.newPage()

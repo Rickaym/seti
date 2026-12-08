@@ -18,7 +18,9 @@ test('a clone the agent made is listed with it, not as an orphan, and its Clean 
   await agents.getByRole('button', { name: `Clean ${title}` }).click()
   const dialog = page.getByRole('dialog', { name: `Clean ${title}` })
   const folders = dialog.getByRole('list', { name: 'Folders to remove' })
-  await expect(folders.locator(`[title="${path.join(clone, 'node_modules')}"]`)).toContainText('6 KB')
+  await expect(folders.getByRole('listitem').filter({ hasText: path.join(clone, 'node_modules') })).toContainText(
+    '6 KB',
+  )
   await dialog.getByRole('button', { name: 'Clean', exact: true }).click()
 
   await expect(toasts(page).filter({ hasText: `Freed 12 KB from ${title}` })).toBeVisible()

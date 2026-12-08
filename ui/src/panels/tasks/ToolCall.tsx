@@ -217,17 +217,17 @@ function CallName({ block }: { block: ToolUseBlock }) {
   return (
     <>
       <ToolKindIcon kind={toolKind(block)} className="size-3 text-muted-foreground" />
-      <span className={cn('min-w-0 truncate font-semibold', slack !== null && 'max-sm:hidden')} title={block.name}>
-        {name.server !== null && <span className="font-normal text-muted-foreground">{name.server}.</span>}
-        {name.name}
-      </span>
-      <span
-        className="min-w-0 flex-1 truncate text-muted-foreground"
-        title={commandLine(block) ?? summary}
-        data-testid="tool-summary"
-      >
-        {summary}
-      </span>
+      <Hint slow text={block.name}>
+        <span className={cn('min-w-0 truncate font-semibold', slack !== null && 'max-sm:hidden')}>
+          {name.server !== null && <span className="font-normal text-muted-foreground">{name.server}.</span>}
+          {name.name}
+        </span>
+      </Hint>
+      <Hint slow text={commandLine(block) ?? summary}>
+        <span className="min-w-0 flex-1 truncate text-muted-foreground" data-testid="tool-summary">
+          {summary}
+        </span>
+      </Hint>
     </>
   )
 }
@@ -279,13 +279,14 @@ export function ToolCall({
           {sent !== undefined && <EditedTag />}
           {outward && <OutwardMark />}
           {refused.length > 0 && (
-            <span
-              className="flex shrink-0 items-center gap-1 font-semibold text-destructive"
-              title={refused.join('\n')}
-              data-testid="sandbox-blocked"
-            >
-              <ShieldAlert className="size-3" /> blocked
-            </span>
+            <Hint text={refused.join('\n')}>
+              <span
+                className="flex shrink-0 items-center gap-1 font-semibold text-destructive"
+                data-testid="sandbox-blocked"
+              >
+                <ShieldAlert className="size-3" /> blocked
+              </span>
+            </Hint>
           )}
           <CallStatus block={block} startedAt={startedAt} result={result} running={running} background={background} />
         </>

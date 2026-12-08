@@ -2,6 +2,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Task } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import { gridStorage } from './support/grid-perf.js'
+import { expectHint } from './support/hint.js'
 import { startAgent } from './support/many-prs.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -26,7 +27,7 @@ test('an agent that finishes while another is open shows a dot until it is opene
   const second = await startAgent(request, 'Dot second')
   await page.goto(`/#agents/${second.id}`)
   await expect(dot(rowOf(page, first.id))).toBeVisible()
-  await expect(dot(rowOf(page, first.id))).toHaveAttribute('title', /finished since you last looked/)
+  await expectHint(page, dot(rowOf(page, first.id)), /finished since you last looked/)
   await expect.poll(async () => unseen(request, second.id)).toBe(false)
   await expect(dot(rowOf(page, second.id))).toHaveCount(0)
 

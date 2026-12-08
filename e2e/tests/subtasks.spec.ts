@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { listedSubtasks, type Envelope, type SubtaskBrief, type TaskListEntry } from '@seti/shared'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import { FANOUT, SEEDS, seedTask } from './support/subtasks.js'
 
 const transcript = (page: Page) => page.getByRole('region', { name: 'Transcript' })
@@ -48,7 +49,7 @@ test.describe('subtasks', () => {
     for (const row of [fanOut, many, imported, none]) {
       await expect(row.locator('svg.lucide-network')).toHaveCount(0)
     }
-    await expect(fanOut.locator('[title$=": 1 subagent running"]')).toHaveCount(1)
+    await expectHint(page, fanOut.getByRole('img', { name: 'running', exact: true }), /: 1 subagent running$/)
   })
 
   test('the header button lists the subagents, and a subagent view keeps the strip', async ({ page }) => {

@@ -3,6 +3,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
+import { expectHint } from './hint.js'
 import { modToggle } from './mods.js'
 import { pickOption } from './select.js'
 
@@ -84,11 +85,11 @@ export async function expectMarkers(page: Page, agents: readonly BlobAgent[], bl
     const marker = markerOf(page, agent)
     const bookmark = bookmarkOf(page, agent)
     await expect(marker, agent.label).toHaveCount(1)
-    await expect(marker).toHaveAttribute('title', agent.label)
+    await expectHint(page, marker, agent.label)
     if (blobs) {
       await expect(bookmark).toHaveAttribute('data-expression', agent.expression)
       await expect(bookmark).toBeVisible()
-      await expect(rowOf(page, agent).locator('[data-agent-accent]')).toHaveAttribute('title', agent.label)
+      await expectHint(page, rowOf(page, agent).locator('[data-agent-accent]'), agent.label)
       expect((await marker.boundingBox())?.width ?? 0, agent.label).toBeLessThanOrEqual(1)
       expect(await marker.evaluate((node) => [...node.children].every((child) => !child.checkVisibility()))).toBe(true)
       await expect(rowOf(page, agent)).toHaveCSS('background-image', 'none')

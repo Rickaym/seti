@@ -34,12 +34,14 @@ function OrphanRow({ orphan, picked, onToggle }: { orphan: Orphan; picked: boole
         }}
       />
       <div className="min-w-0 flex-1">
-        <div className="truncate font-mono" title={orphan.path}>
-          {orphan.path}
-        </div>
-        <div className="truncate text-2xs text-muted-foreground" title={orphan.kept ?? undefined}>
-          {orphan.kept === null ? what : `Stays: ${orphan.kept}`}
-        </div>
+        <Hint slow text={orphan.path}>
+          <div className="truncate font-mono">{orphan.path}</div>
+        </Hint>
+        <Hint slow text={orphan.kept ?? undefined}>
+          <div className="truncate text-2xs text-muted-foreground">
+            {orphan.kept === null ? what : `Stays: ${orphan.kept}`}
+          </div>
+        </Hint>
       </div>
       {orphan.kind === 'folder' && <span className="shrink-0 tabular-nums">{sizeLabel(orphan.size)}</span>}
       {orphan.kept !== null && (

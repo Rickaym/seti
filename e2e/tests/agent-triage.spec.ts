@@ -4,6 +4,7 @@ import { needsYou as needsYouStatus, type TaskStatus } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 
 const PREFIX = `Triage ${randomUUID().slice(0, 6)}`
 
@@ -154,7 +155,7 @@ test('each status has its own named shape', async ({ page }) => {
     ['pinned idle', 'idle'],
   ] as const) {
     await expect(glyph(seed, status)).toBeVisible()
-    await expect(glyph(seed, status)).toHaveAttribute('title', status)
+    await expectHint(page, glyph(seed, status), status)
   }
   const shape = async (seed: string, status: string) => glyph(seed, status).locator('svg').innerHTML()
   const shapes = new Set([
