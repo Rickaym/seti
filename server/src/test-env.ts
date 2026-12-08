@@ -5,11 +5,11 @@ import { CLAUDE_ALIASES, CODEX_MODELS, GEMINI_MODELS, passingRows } from '@seti/
 import { afterAll, expect, vi } from 'vitest'
 import { dropDatabase } from './pg.js'
 import { cloneTestDatabase } from './test-db.js'
-import { markFile } from './test-leaks.js'
+import { markFile, runTag } from './test-leaks.js'
 
 markFile(path.relative(path.dirname(import.meta.dirname), expect.getState().testPath ?? ''))
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-test-'))
+const root = fs.mkdtempSync(path.join(os.tmpdir(), `seti-test-${runTag()}-`))
 process.env.SETI_HOME ??= path.join(root, 'seti')
 process.env.SETI_CLAUDE_HOME ??= path.join(root, 'claude')
 process.env.SETI_SCRATCH_ROOT ??= path.join(root, 'work')

@@ -11,6 +11,7 @@ import { sql, tasks } from './db.js'
 import { parseSharePath } from './share-path.js'
 import { SHARE_FRAME_POLICY, RENDER_PERMISSIONS, SHARE_PAGE_CDNS } from './share-render.js'
 import { auditEvents } from './store/audit.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
@@ -33,16 +34,11 @@ const PAGE = '<!doctype html><html><body><p id="out">static</p><script>out.textC
 const TASK = 'render-share-task'
 const scratch = fs.mkdtempSync(path.join(path.dirname(SETI_HOME), 'share-render-'))
 const app = createApp({ access: ACCESS, verify: async () => Promise.resolve('me@example.com') })
+const { sendRaw } = userApi(app, { headers: {} })
+const hooks = userApi(app, { prefix: '', headers: {} })
 const LOOPBACK = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006' }
 const USER = { ...LOOPBACK, ...USER_AUTH }
 const EA = { ...LOOPBACK, ...EA_AUTH }
-
-const api = async (headers: Record<string, string>, method: string, url: string, body?: unknown) =>
-  app.request(`/api${url}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
 
 async function data<T>(res: Response): Promise<T> {
   expect(res.status, await res.clone().text()).toBe(200)
@@ -52,7 +48,7 @@ async function data<T>(res: Response): Promise<T> {
 const detailOf = async (res: Response) => ((await res.json()) as { error: { detail: string } }).error.detail
 
 const publicGet = async (url: string, headers: Record<string, string> = {}, method = 'GET') =>
-  app.request(url, { method, headers: { host: ACCESS.hostname, 'cf-connecting-ip': '198.51.100.9', ...headers } })
+  hooks.sendRaw(method, url, undefined, { host: ACCESS.hostname, 'cf-connecting-ip': '198.51.100.9', ...headers })
 
 const FRAME = { 'sec-fetch-dest': 'iframe' }
 
@@ -71,7 +67,7 @@ const tokenOf = (link: ShareLink) => link.url.slice(link.url.lastIndexOf('/') + 
 
 async function share(file: string, extra: Record<string, unknown> = {}): Promise<ShareLink> {
   const link = await data<ShareLink>(
-    await api(USER, 'POST', `/tasks/${TASK}/shares`, { root: 'cwd', path: file, ...extra }),
+    await sendRaw('POST', `/tasks/${TASK}/shares`, { root: 'cwd', path: file, ...extra }, USER),
   )
   links.set(file, link)
   return link
@@ -92,7 +88,7 @@ beforeAll(async () => {
   fs.writeFileSync(path.join(cwd, 'plain.txt'), 'hello\n')
   fs.writeFileSync(path.join(cwd, 'page.md'), PAGE)
   await tasks.insert({ id: TASK, title: 'Page publisher', repo_id: null, cwd, worktree: false, pr_urls: [] })
-  await data(await api(USER, 'PUT', '/shares/settings', { enabled: true }))
+  await data(await sendRaw('PUT', '/shares/settings', { enabled: true }, USER))
 })
 
 afterAll(() => {
@@ -209,7 +205,7 @@ describe('a rendered share', () => {
 
   it('counts the shell and the code view as views, not the frame', async () => {
     const viewsOf = async () =>
-      (await data<{ shares: Share[] }>(await api(USER, 'GET', '/shares'))).shares.find(
+      (await data<{ shares: Share[] }>(await sendRaw('GET', '/shares', undefined, USER))).shares.find(
         (each) => each.path === 'other.htm',
       )?.view_count ?? -1
     const before = await viewsOf()
@@ -246,20 +242,25 @@ describe('a rendered share', () => {
 
 describe('Render is no setting', () => {
   it('refuses a render field on creation and has no route to change it', async () => {
-    const refused = await api(USER, 'POST', `/tasks/${TASK}/shares`, { root: 'cwd', path: 'code.html', render: false })
+    const refused = await sendRaw(
+      'POST',
+      `/tasks/${TASK}/shares`,
+      { root: 'cwd', path: 'code.html', render: false },
+      USER,
+    )
     expect(refused.status).toBe(400)
     const id = linkOf('page.html').share.id
-    expect((await api(USER, 'PUT', `/shares/${id}/render`, { render: false })).status).toBe(404)
+    expect((await sendRaw('PUT', `/shares/${id}/render`, { render: false }, USER)).status).toBe(404)
   })
 
   it('refuses mods, the EA and agents a new link', async () => {
     const create = { root: 'cwd', path: 'page.html' }
     const mod = { id: 'sample', grants: [] }
-    expect((await asMod(mod, async () => api(LOOPBACK, 'POST', `/tasks/${TASK}/shares`, create))).status).toBe(403)
+    expect((await asMod(mod, async () => sendRaw('POST', `/tasks/${TASK}/shares`, create, LOOPBACK))).status).toBe(403)
     const what = 'The EA cannot share files outside Seti; the user does that in Seti'
-    expect(await detailOf(await api(EA, 'POST', `/tasks/${TASK}/shares`, create))).toBe(what)
+    expect(await detailOf(await sendRaw('POST', `/tasks/${TASK}/shares`, create, EA))).toBe(what)
     const agent = { id: TASK, title: 'Page publisher', seti_control: 'full' as const }
-    const viaApi = await asAgent(agent, async () => api(LOOPBACK, 'POST', `/tasks/${TASK}/shares`, create))
+    const viaApi = await asAgent(agent, async () => sendRaw('POST', `/tasks/${TASK}/shares`, create, LOOPBACK))
     expect(viaApi.status).toBe(403)
   })
 

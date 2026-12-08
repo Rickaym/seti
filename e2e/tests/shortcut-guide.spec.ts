@@ -9,7 +9,7 @@ import { hintText } from './support/hint.js'
 
 const guide = (page: Page) => page.getByRole('dialog', { name: 'Shortcuts' })
 
-const seedTask = async (title: string) => seedIdleAgent(title, new Date(Date.now() - 5 * 60_000).toISOString())
+const seedTask = async (title: string) => seedIdleAgent(title, { at: new Date(Date.now() - 5 * 60_000).toISOString() })
 
 const rows = async (region: Locator) =>
   region

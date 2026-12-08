@@ -12,10 +12,12 @@ import { sandboxPrompt } from './sandbox-prompt.js'
 import { setupKey } from './session-spec.js'
 import { auditEvents } from './store/audit.js'
 import { connectionValueAsk } from './task-proxy.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { clearConnections } from './test-connections.js'
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 const LOCAL = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006' }
 const KEY = ['live', 'vendor', 'key', 'Zq81'].join('-')
 const CLIENT_SECRET = ['entra', 'client', 'secret', 'Xk40'].join('-')
@@ -25,10 +27,10 @@ const MINTED = ['eyJ0', 'minted', 'access', 'token'].join('.')
 const seen: string[] = []
 
 async function send(method: string, url: string, body?: unknown, auth: Record<string, string> = USER_AUTH) {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { ...LOCAL, ...auth, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  const res = await sendRaw(method, url, body, {
+    ...LOCAL,
+    ...auth,
+    ...(body === undefined ? {} : { 'content-type': 'application/json' }),
   })
   const text = await res.text()
   seen.push(text)

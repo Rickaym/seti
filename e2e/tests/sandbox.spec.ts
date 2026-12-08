@@ -45,15 +45,7 @@ async function seedTask(title: string): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
   const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, sandbox, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 0, 'idle', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
+  await db.idleTask(id, title, paths.checkout, { at: ts, sandbox: false })
   const curl = { type: 'tool_use', id: 'toolu_curl', name: 'Bash', input: { command: 'curl https://example.com' } }
   const fetch = { type: 'tool_use', id: 'toolu_fetch', name: 'WebFetch', input: { url: 'https://example.com' } }
   const refused =

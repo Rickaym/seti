@@ -6,7 +6,8 @@ import { setPlannerModel } from './planner.js'
 import { SETI_TOOLS } from './seti-tools/catalog.js'
 import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 import { migrateWith } from './test-migration.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -31,25 +32,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-
-interface Reply<T> {
-  status: number
-  data: T
-  detail: string | undefined
-}
-
-async function send<T>(method: string, url: string, body?: unknown, auth = USER_AUTH): Promise<Reply<T>> {
-  const res = await app.request(`/api${url}`, {
-    method,
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  if (res.status === 204) {
-    return { status: 204, data: undefined as T, detail: undefined }
-  }
-  const json = (await res.json()) as { data: T; error?: { detail?: string } }
-  return { status: res.status, data: json.data, detail: json.error?.detail }
-}
+const { send } = userApi(app)
 
 const list = async () => (await send<WorkspaceEntry[]>('GET', '/workspaces')).data
 
@@ -133,7 +116,7 @@ describe('workspaces', () => {
     expect((await list()).map((entry) => entry.name)).toContain('Side project')
     expect(side.position).toBeGreaterThan(0)
     const taken = await send('POST', '/workspaces', { name: 'side PROJECT' })
-    expect(taken).toMatchObject({ status: 409, detail: 'A workspace named "side PROJECT" already exists' })
+    expect(taken).toMatchObject({ status: 409, error: 'A workspace named "side PROJECT" already exists' })
     expect((await send('POST', '/workspaces', { name: '  ' })).status).toBe(400)
     const renamed = await send<Workspace>('PATCH', `/workspaces/${side.id}`, { name: 'Side' })
     expect(renamed.data).toMatchObject({ id: side.id, name: 'Side' })
@@ -154,7 +137,7 @@ describe('workspaces', () => {
     const refused = await send('DELETE', `/workspaces/${busy.id}`)
     expect(refused).toMatchObject({
       status: 409,
-      detail: 'Move or delete the 1 agent in "Busy" first, archived ones included',
+      error: 'Move or delete the 1 agent in "Busy" first, archived ones included',
     })
     const moved = await send<Task>('PATCH', `/tasks/${agent.id}`, { workspace_id: (await main()).id })
     expect(moved).toMatchObject({ status: 200, data: { workspace_id: (await main()).id } })
@@ -173,7 +156,7 @@ describe('workspaces', () => {
     const only = await main()
     expect(await send('DELETE', `/workspaces/${only.id}`)).toMatchObject({
       status: 409,
-      detail: '"Main" is the only workspace; Seti keeps at least one',
+      error: '"Main" is the only workspace; Seti keeps at least one',
     })
   })
 
@@ -190,7 +173,7 @@ describe('workspaces', () => {
     })
     expect(await send('PATCH', `/tasks/${agent.id}`, { workspace_id: 'nowhere' })).toMatchObject({
       status: 400,
-      detail: 'No workspace with that id',
+      error: 'No workspace with that id',
     })
   })
 
@@ -213,7 +196,7 @@ describe('starting agents in workspaces', () => {
     await waitIdle(plain.data.id)
     expect(plain.data.workspace_id).toBe((await main()).id)
     const unknown = await send('POST', '/tasks/start', { prompt: 'look around', workspace_id: 'nope' })
-    expect(unknown).toMatchObject({ status: 400, detail: 'No workspace with that id' })
+    expect(unknown).toMatchObject({ status: 400, error: 'No workspace with that id' })
   })
 
   it("starts an agent's agent in its parent's workspace unless it names another", async () => {

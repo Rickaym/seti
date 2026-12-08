@@ -41,7 +41,7 @@ export async function stopFollowedThread(page: Page, id: string, tap: boolean): 
   await openAgentSettings(page, 'Team')
   const threads = page.getByTestId('task-threads')
   await expect(threads).toContainText('#deploys')
-  await expect(threads).toContainText('0 replies')
+  await expect(threads).toContainText('replies: 0')
   await expect(threads.getByRole('listitem')).toHaveCount(1)
   await expect(threads).toContainText('ends in 21 h')
   await shot(page, 'threads')

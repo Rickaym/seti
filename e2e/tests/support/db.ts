@@ -3,12 +3,21 @@ import { ADMIN_DATABASE_URL, DATABASE_PREFIX, DATABASE_URL, DEMO_DATABASE_PREFIX
 
 export type SeedValue = string | number | null
 
+/** How a seeded task differs from an idle, sandboxed task that wakes on input. */
+export interface TaskSeed {
+  status?: string
+  sandbox?: boolean
+  inputMode?: 'queue' | 'wake'
+  pinned?: boolean
+  sessionId?: string
+}
+
 /** One connection to this worker's server database, for seeding rows the UI then reads. */
 export interface SeedDb {
   /** Runs one statement; `?` placeholders take the values in order. */
   run: (query: string, ...values: SeedValue[]) => Promise<void>
-  /** Inserts an idle task with no repo, so no agent turn ever starts. */
-  idleTask: (id: string, title: string, cwd: string, at: string) => Promise<void>
+  /** Inserts an idle task with no repo, so no agent turn ever starts, at a time or with a seed. */
+  idleTask: (id: string, title: string, cwd: string, when: string | (TaskSeed & { at: string })) => Promise<void>
   /** Appends one transcript row with its payload already as JSON text. */
   message: (taskId: string, kind: string, payload: string, at: string) => Promise<void>
   close: () => Promise<void>
@@ -25,9 +34,13 @@ export function openSeedDb(): SeedDb {
     run: async (query, ...values) => {
       await sql.unsafe(numbered(query), values)
     },
-    idleTask: async (id, title, cwd, at) => {
-      await sql`INSERT INTO task (id, title, repo_id, cwd, worktree, status, created_at, updated_at)
-        VALUES (${id}, ${title}, NULL, ${cwd}, 0, 'idle', ${at}, ${at})`
+    idleTask: async (id, title, cwd, when) => {
+      const seed = typeof when === 'string' ? { at: when } : when
+      const { at, status = 'idle', sandbox = true, inputMode = 'wake', pinned = false, sessionId = null } = seed
+      await sql`INSERT INTO task
+          (id, title, repo_id, cwd, worktree, status, sandbox, input_mode, pinned, session_id, created_at, updated_at)
+        VALUES (${id}, ${title}, NULL, ${cwd}, 0, ${status}, ${sandbox ? 1 : 0}, ${inputMode}, ${pinned},
+          ${sessionId}, ${at}, ${at})`
     },
     message: async (taskId, kind, payload, at) => {
       await sql`INSERT INTO task_message (task_id, kind, payload, outward, created_at)

@@ -1,25 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { expect, test } from './support/fixtures.js'
-
-async function seedTask(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, sandbox, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 1, 'idle', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
 
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Search Seti' })
 const main = (page: Page) => page.getByRole('main')
@@ -36,7 +18,7 @@ async function pick(page: Page, query: string) {
 
 test('Ctrl+K to an agent focuses its reply box with the caret after the draft', async ({ page }) => {
   const tag = randomUUID().slice(0, 6)
-  const id = await seedTask(`Landing agent ${tag}`)
+  const id = await seedIdleAgent(`Landing agent ${tag}`)
   await page.goto(`/#agents/${id}`)
   await reply(page).click()
   await page.keyboard.type('draft')
@@ -53,7 +35,7 @@ test('Ctrl+K to an agent focuses its reply box with the caret after the draft', 
 
 test('Alt chords land in the page they open', async ({ page }) => {
   const tag = randomUUID().slice(0, 6)
-  const id = await seedTask(`Landing row ${tag}`)
+  const id = await seedIdleAgent(`Landing row ${tag}`)
   await page.goto('/#agents')
   await expect(page.locator(`[data-task-id="${id}"]`)).toBeVisible()
   await expect(message(page)).not.toBeFocused()
@@ -120,7 +102,7 @@ test('Ctrl+K to a settings page focuses its heading', async ({ page }) => {
 
 test('mouse navigation leaves focus where it was', async ({ page }) => {
   const tag = randomUUID().slice(0, 6)
-  const id = await seedTask(`Landing mouse ${tag}`)
+  const id = await seedIdleAgent(`Landing mouse ${tag}`)
   await page.goto('/#agents')
   const row = page.locator(`[data-task-id="${id}"] button`).first()
   await row.click()

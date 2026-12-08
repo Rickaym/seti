@@ -1,27 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
-import { openSeedDb } from './support/db.js'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
 import { expectHint } from './support/hint.js'
-
-async function seedTask(title: string): Promise<string> {
-  const db = openSeedDb()
-  const id = randomUUID()
-  const ts = new Date().toISOString()
-  await db.run(
-    `INSERT INTO task (id, title, repo_id, cwd, worktree, sandbox, status, created_at, updated_at)
-     VALUES (?, ?, NULL, ?, 0, 1, 'idle', ?, ?)`,
-    id,
-    title,
-    paths.checkout,
-    ts,
-    ts,
-  )
-  await db.close()
-  return id
-}
 
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Search Seti' })
 const paletteInput = (page: Page) => palette(page).getByRole('combobox')
@@ -33,7 +16,7 @@ async function openPalette(page: Page) {
 
 test('Ctrl+K goes to an agent by a fuzzy name and lists it as recent next time', async ({ page }) => {
   const tag = randomUUID().slice(0, 6)
-  const id = await seedTask(`Palette target ${tag}`)
+  const id = await seedIdleAgent(`Palette target ${tag}`)
   await page.goto('/#agents')
   await expect(page.locator(`[data-task-id="${id}"]`)).toBeVisible()
 
@@ -55,7 +38,7 @@ test('Ctrl+K goes to an agent by a fuzzy name and lists it as recent next time',
 
 test('agent rows name their folder and keep the full path for hover', async ({ page }) => {
   const tag = randomUUID().slice(0, 6)
-  const id = await seedTask(`Palette folder ${tag}`)
+  const id = await seedIdleAgent(`Palette folder ${tag}`)
   await page.goto('/#agents')
   await expect(page.locator(`[data-task-id="${id}"]`)).toBeVisible()
 
@@ -152,7 +135,7 @@ test('lists the sections with their Alt chords and New agent with Alt+N', async 
 
 test('offers the open agent its own commands', async ({ page }) => {
   const tag = randomUUID().slice(0, 6)
-  const id = await seedTask(`Palette commands ${tag}`)
+  const id = await seedIdleAgent(`Palette commands ${tag}`)
   await page.goto(`/#agents/${id}`)
   const main = page.getByRole('main')
   await expect(main.getByRole('heading', { name: `Palette commands ${tag}` })).toBeVisible()
