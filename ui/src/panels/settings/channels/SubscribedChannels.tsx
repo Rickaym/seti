@@ -2,6 +2,7 @@ import type { ChannelInfo, ChannelSubscribeInput, ChannelSubscription, DeliveryT
 import { AlarmClock, Plus, Radar, Webhook, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPost, apiPut, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { SettingsLink } from '@/components/SettingsLink'
 import { Button } from '@/components/ui/button'
@@ -57,11 +58,11 @@ function AddChannel({
         </PopoverTrigger>
       </Hint>
       <PopoverContent align="start" className="max-h-72 w-64 overflow-y-auto p-1 text-xs">
-        {channels === null && <p className="p-2 text-muted-foreground">Loading...</p>}
+        {channels === null && <CardNote>Loading...</CardNote>}
         {channels !== null && offered.length === 0 && (
-          <p className="p-2 text-muted-foreground">
+          <CardNote>
             No other channel; add one in <SettingsLink page="channels">Settings, Channels</SettingsLink>.
-          </p>
+          </CardNote>
         )}
         {offered.length > 0 && (
           <ul aria-label="Channels to subscribe">

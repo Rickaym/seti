@@ -9,6 +9,7 @@ import {
 import { ArrowLeft, ChevronsDown, Import, ListChecks, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
@@ -67,11 +68,9 @@ function PickStep({
           </p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {rows === null && <p className="p-4 text-xs text-muted-foreground">Loading sessions...</p>}
+          {rows === null && <CardNote>Loading sessions...</CardNote>}
           {rows !== null && rows.length === 0 && (
-            <p className="p-4 text-xs text-muted-foreground">
-              {searching ? 'Searching...' : 'No sessions to import match.'}
-            </p>
+            <CardNote>{searching ? 'Searching...' : 'No sessions to import match.'}</CardNote>
           )}
           {list}
           {rows !== null && rows.length < total && (

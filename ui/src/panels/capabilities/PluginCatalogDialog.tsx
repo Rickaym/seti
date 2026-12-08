@@ -9,6 +9,7 @@ import {
 import { ArrowLeft, Download, Loader2, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { OptionSelect } from '@/components/OptionSelect'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -275,7 +276,7 @@ export function PluginCatalogDialog({
                   Reading marketplaces...
                 </p>
               )}
-              {catalog !== null && shown === 0 && <p className="px-4 py-3 text-muted-foreground">No plugins match.</p>}
+              {catalog !== null && shown === 0 && <CardNote>No plugins match.</CardNote>}
               <ul aria-label="Marketplace plugins" aria-busy={loading}>
                 {catalog?.plugins.map((plugin) => (
                   <CatalogRow
