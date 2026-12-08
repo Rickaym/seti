@@ -113,7 +113,11 @@ async function storedChange(task: Task, asked: FileChangeRequest['change']): Pro
 
 /** The change to file, or why the agent need not ask; refuses what cannot apply. */
 async function toAsk(task: Task, change: RequestedChange): Promise<{ already: string } | { change: RequestedChange }> {
-  if ((change.kind === 'allow_host' || change.kind === 'api_key') && !(await sandboxed(task))) {
+  if (
+    (change.kind === 'allow_host' || change.kind === 'api_key') &&
+    !task.unsandboxed_proxy &&
+    !(await sandboxed(task))
+  ) {
     throw new HttpError(409, SANDBOX_ONLY)
   }
   if (change.kind === 'api_key') {

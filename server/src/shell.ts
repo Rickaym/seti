@@ -7,7 +7,7 @@ import { inBackground } from './background.js'
 import { now, tasks } from './db.js'
 import { HttpError } from './http.js'
 import { wakeTask } from './inputs.js'
-import { sandboxFor } from './launch-plan.js'
+import { hostEnvFor, sandboxFor } from './launch-plan.js'
 import { planScope } from './memory-cap.js'
 import { launch } from './memory-scope.js'
 import { agentEnv, appendMessage, isRunning, publish } from './runner.js'
@@ -185,7 +185,8 @@ async function startShell(task: Task, command: string): Promise<ChildProcess> {
   if (sandbox !== null) {
     return sandbox.spawn('/bin/bash', ['-lc', command], { detached: true, stdin: 'ignore', scope })
   }
-  const env = { ...agentEnv(scope?.cap ?? null), ...(scope === null ? {} : { XDG_RUNTIME_DIR: scope.host.runtimeDir }) }
+  const runtime = scope === null ? {} : { XDG_RUNTIME_DIR: scope.host.runtimeDir }
+  const env = { ...agentEnv(scope?.cap ?? null), ...(await hostEnvFor(task)), ...runtime }
   return launch(scope, '/bin/bash', ['-lc', command], (program, args) =>
     spawn(program, args, { cwd: task.cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true }),
   )
