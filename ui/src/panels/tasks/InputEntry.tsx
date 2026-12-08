@@ -38,6 +38,7 @@ import {
 import { lazy, Suspense } from 'react'
 import { Hint } from '@/components/Hint'
 import { LinkedText } from '@/components/links/LinkedText'
+import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { navigate } from '@/lib/route'
 import { subtaskRouteId } from '@/lib/subtasks'
@@ -67,27 +68,14 @@ function StateBadge({ input, queued }: { input: TaskInput; queued: boolean }) {
   if (quiet !== undefined) {
     return (
       <Hint text={QUIET_TIPS[quiet]}>
-        <span
-          className="shrink-0 bg-muted px-1.5 py-0.5 text-2xs font-semibold text-muted-foreground uppercase"
-          data-quiet={quiet}
-        >
-          {QUIET_LABELS[quiet]}
-        </span>
+        <Badge data-quiet={quiet}>{QUIET_LABELS[quiet]}</Badge>
       </Hint>
     )
   }
   if (input.dismissed_at !== undefined) {
-    return (
-      <span className="shrink-0 bg-muted px-1.5 py-0.5 text-2xs font-semibold text-muted-foreground uppercase">
-        dismissed
-      </span>
-    )
+    return <Badge>dismissed</Badge>
   }
-  return queued ? (
-    <span className="shrink-0 bg-warning/20 px-1.5 py-0.5 text-2xs font-semibold text-foreground uppercase">
-      queued
-    </span>
-  ) : null
+  return queued ? <Badge variant="warning">queued</Badge> : null
 }
 
 const TEAM_FROM: Partial<Record<string, string>> = { user: 'you', ea: 'the EA' }

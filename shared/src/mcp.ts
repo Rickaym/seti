@@ -30,8 +30,23 @@ const withRepo = { repo_id: z.uuid().optional() }
 
 export const mcpScopeInput = z.object(withRepo)
 
-/** A sign-in's scope; from an agent's access, its task, whose session decides whether it is due. */
-export const mcpSignInInput = z.object({ ...withRepo, task_id: z.string().min(1).max(200).optional() })
+/** The Seti path a direct sign-in returns to: one of Seti's own pages, never another site. */
+const returnPath = z
+  .string()
+  .max(500)
+  .regex(/^\/(?![/\\])[^\s]*$/, 'return_to must be a path on Seti')
+
+/**
+ * A sign-in's scope; from an agent's access, its task, whose session decides whether it is due.
+ * `paste` asks for the sign-in that ends with pasting the address back, even where Seti could
+ * take the sign-in back itself.
+ */
+export const mcpSignInInput = z.object({
+  ...withRepo,
+  task_id: z.string().min(1).max(200).optional(),
+  return_to: returnPath.optional(),
+  paste: z.boolean().optional(),
+})
 export type McpSignInInput = z.infer<typeof mcpSignInInput>
 
 export const mcpAuthCompleteInput = z.object({
@@ -52,6 +67,10 @@ export interface McpAuthStart {
   authorization_url: string
   /** False for claude.ai connectors: approving on claude.ai finishes the sign-in, nothing to paste. */
   callback_expected: boolean
+  /** True when the provider sends the browser straight back to Seti, so there is nothing to paste. */
+  direct: boolean
+  /** Why this sign-in ends with pasting the address back; null when it returns on its own. */
+  fallback_reason: string | null
 }
 
 export interface McpAuthDone {

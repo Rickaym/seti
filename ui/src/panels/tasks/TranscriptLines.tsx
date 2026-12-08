@@ -1,7 +1,7 @@
 import { compactedWithin, eventsOf, modelLabel, rowEvents, type EventOf, type WireRow } from '@seti/shared'
 import { FoldVertical, Play, Terminal } from 'lucide-react'
 import { useContext, type ComponentType, type ReactNode } from 'react'
-import { CopyIconButton } from '@/components/CopyButton'
+import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
 import { compactFailure } from '@/lib/compacting'
 import type { RefusalChange } from '@/lib/model-fallback'
@@ -163,7 +163,7 @@ function ResultLine({
     <Line
       icon={Play}
       error={end.status === 'error' && !interrupted}
-      action={reply !== undefined && <CopyIconButton text={reply} label="Copy reply" className={TURN_COPY} />}
+      action={reply !== undefined && <CopyButton text={reply} label="Copy reply" className={TURN_COPY} />}
     >
       {text}
     </Line>

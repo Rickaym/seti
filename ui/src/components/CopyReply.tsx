@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { CopyIconButton } from '@/components/CopyButton'
+import { CopyButton } from '@/components/CopyButton'
 import { cn } from '@/lib/utils'
 
 /** Above the reply's top right corner on hover, or a row under it on touch screens. */
@@ -16,7 +16,7 @@ export function CopyReply({ text, touch = true, children }: { text: string; touc
     <div className="group/reply relative">
       {children}
       <div className={cn(REPLY_COPY, !touch && 'pointer-coarse:hidden')}>
-        <CopyIconButton text={text} label="Copy reply" className="bg-background/90" />
+        <CopyButton text={text} label="Copy reply" className="bg-background/90" />
       </div>
     </div>
   )

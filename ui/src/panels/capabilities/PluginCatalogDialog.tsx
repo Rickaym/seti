@@ -9,7 +9,9 @@ import {
 import { ArrowLeft, Download, Loader2, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
+import { CardNote } from '@/components/CardNote'
 import { OptionSelect } from '@/components/OptionSelect'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -19,9 +21,7 @@ const SEARCH_DELAY_MS = 250
 const ALL = ''
 
 function InstalledTag() {
-  return (
-    <span className="border border-primary/40 px-1 text-2xs leading-4 whitespace-nowrap text-primary">installed</span>
-  )
+  return <Badge variant="primary">installed</Badge>
 }
 
 function useCatalog(query: string, marketplace: string) {
@@ -275,7 +275,7 @@ export function PluginCatalogDialog({
                   Reading marketplaces...
                 </p>
               )}
-              {catalog !== null && shown === 0 && <p className="px-4 py-3 text-muted-foreground">No plugins match.</p>}
+              {catalog !== null && shown === 0 && <CardNote>No plugins match.</CardNote>}
               <ul aria-label="Marketplace plugins" aria-busy={loading}>
                 {catalog?.plugins.map((plugin) => (
                   <CatalogRow

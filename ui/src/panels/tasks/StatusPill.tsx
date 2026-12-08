@@ -2,23 +2,22 @@ import type { ModAgentPlace } from '@seti/mod-api'
 import type { AgentColor, SubtaskStatus, TaskDisplayStatus, TodoStatus } from '@seti/shared'
 import { Archive, Hand, MessageCircleQuestion } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { SUBTASK_LABEL, type SubagentMark } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
 import { ModStatusMarker } from './ModStatusMarker'
 import { GLYPH_COLOUR, statusLabel, statusLightTitle, subagentsHint } from './status-label'
 
-const STATUS_STYLE: Record<TaskDisplayStatus, string> = {
-  running: 'bg-primary text-primary-foreground animate-pulse',
-  idle: 'bg-success/20 text-foreground',
-  complete: 'bg-success text-success-foreground',
-  error: 'bg-destructive/20 text-destructive',
-  stopped: 'bg-muted text-muted-foreground',
-  interrupted: 'bg-warning/20 text-foreground',
-  asking: 'bg-warning/20 text-foreground',
-  blocked: 'bg-warning/40 text-foreground',
+const STATUS_STYLE: Record<TaskDisplayStatus, { variant: BadgeVariant; strong?: boolean }> = {
+  running: { variant: 'primary', strong: true },
+  idle: { variant: 'success' },
+  complete: { variant: 'success', strong: true },
+  error: { variant: 'destructive' },
+  stopped: { variant: 'muted' },
+  interrupted: { variant: 'warning' },
+  asking: { variant: 'warning' },
+  blocked: { variant: 'warning', strong: true },
 }
-
-const PILL = 'shrink-0 px-1.5 py-0.5 text-2xs font-semibold uppercase'
 
 /** A task's status; running subagents, which keep it running, show in the tooltip. */
 const TITLES: Partial<Record<TaskDisplayStatus, string>> = {
@@ -27,20 +26,19 @@ const TITLES: Partial<Record<TaskDisplayStatus, string>> = {
 }
 
 export function StatusPill({ status, subagents = 0 }: { status: TaskDisplayStatus; subagents?: number }) {
-  const icon = status === 'asking' || status === 'blocked'
   return (
     <Hint text={TITLES[status] ?? subagentsHint(subagents)}>
-      <span className={cn(PILL, STATUS_STYLE[status], icon && 'inline-flex items-center gap-1')}>
-        {status === 'asking' && <MessageCircleQuestion className="size-3" aria-hidden />}
-        {status === 'blocked' && <Hand className="size-3" aria-hidden />}
+      <Badge {...STATUS_STYLE[status]} className={cn(status === 'running' && 'animate-pulse')}>
+        {status === 'asking' && <MessageCircleQuestion aria-hidden />}
+        {status === 'blocked' && <Hand aria-hidden />}
         {statusLabel(status)}
-      </span>
+      </Badge>
     </Hint>
   )
 }
 
 export function ArchivedPill() {
-  return <span className={cn(PILL, 'border border-border text-muted-foreground')}>archived</span>
+  return <Badge variant="outline">archived</Badge>
 }
 
 const OUTLINE = { x: 0.75, y: 0.75, width: 8.5, height: 8.5, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5 }
@@ -172,12 +170,12 @@ export function TodoLight({ status, agent }: { status: TodoStatus; agent: TaskDi
   )
 }
 
-const SUBTASK_STYLE: Record<SubtaskStatus, string> = {
-  running: 'bg-primary text-primary-foreground animate-pulse',
-  completed: 'bg-success/20 text-foreground',
-  failed: 'bg-destructive/20 text-destructive',
-  stopped: 'bg-muted text-muted-foreground',
-  unknown: 'border border-border text-muted-foreground',
+const SUBTASK_VARIANT: Record<SubtaskStatus, BadgeVariant> = {
+  running: 'primary',
+  completed: 'success',
+  failed: 'destructive',
+  stopped: 'muted',
+  unknown: 'outline',
 }
 
 const UNKNOWN_TITLE = 'The transcript ends before this subagent reported how it ended.'
@@ -185,7 +183,13 @@ const UNKNOWN_TITLE = 'The transcript ends before this subagent reported how it 
 export function SubtaskPill({ status }: { status: SubtaskStatus }) {
   return (
     <Hint text={status === 'unknown' ? UNKNOWN_TITLE : undefined}>
-      <span className={cn(PILL, SUBTASK_STYLE[status])}>{SUBTASK_LABEL[status]}</span>
+      <Badge
+        variant={SUBTASK_VARIANT[status]}
+        strong={status === 'running'}
+        className={cn(status === 'running' && 'animate-pulse')}
+      >
+        {SUBTASK_LABEL[status]}
+      </Badge>
     </Hint>
   )
 }

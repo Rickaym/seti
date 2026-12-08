@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { apiPatch, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { InlineEdit } from '@/components/InlineEdit'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { validName } from './summary'
@@ -11,9 +12,9 @@ import { validName } from './summary'
 export function BuiltinBadge() {
   return (
     <Hint text="Agents use it unless their details choose another set. It cannot be renamed or deleted.">
-      <span className="relative shrink-0 border border-border px-1 text-2xs font-medium text-muted-foreground uppercase">
+      <Badge variant="outline" className="relative">
         Built-in
-      </span>
+      </Badge>
     </Hint>
   )
 }

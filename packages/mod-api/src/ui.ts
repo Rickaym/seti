@@ -210,6 +210,8 @@ export interface ModKit {
   fail: (title: string, description?: string) => void
   /** A short toast that something worked, such as a copy. */
   succeed: (title: string) => void
+  /** Copies `text`, saying "<what> copied" unless `quiet`, or why it failed; true once copied. */
+  copy: (text: string, what: string, quiet?: boolean) => Promise<boolean>
   /** Puts its children in the file viewer's header, beside Edit and Download. */
   ViewerActions: ComponentType<{ children: ReactNode }>
   /** A file's bytes from a viewer's `url`, failing with Seti's reason when it refuses. */

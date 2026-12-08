@@ -10,7 +10,7 @@ import {
 import { Link2, Link2Off, RefreshCw, Share2, ShieldAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPost, errorText, RequestError } from '@/api'
-import { CopyIconButton } from '@/components/CopyButton'
+import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
 import { RelativeTime } from '@/components/RelativeTime'
 import { SettingsLink } from '@/components/SettingsLink'
@@ -82,7 +82,7 @@ function LinkOnce({ url }: { url: string }) {
             e.target.select()
           }}
         />
-        <CopyIconButton text={url} label="Copy link" variant="outline" />
+        <CopyButton text={url} label="Copy link" variant="outline" />
       </div>
       <p className="text-xs text-muted-foreground">
         Copy it now. Seti keeps no copy of the link and cannot show it again.

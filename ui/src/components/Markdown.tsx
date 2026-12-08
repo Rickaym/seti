@@ -5,7 +5,7 @@ import MarkdownRoot, { type Components, type ExtraProps, type Options } from 're
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
-import { CODE_COPY, CODE_COPY_ROOM, CopyIconButton } from '@/components/CopyButton'
+import { CODE_COPY, CODE_COPY_ROOM, CopyButton } from '@/components/CopyButton'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { HighlightedCode } from '@/components/highlight/HighlightedCode'
 import { LinkPill } from '@/components/links/LinkPill'
@@ -109,7 +109,7 @@ function FenceCode({ code, classes }: Fence) {
           className={Array.isArray(classes) ? classes.join(' ') : undefined}
         />
       </pre>
-      <CopyIconButton text={code.replace(/\n$/, '')} label="Copy code" className={CODE_COPY} />
+      <CopyButton text={code.replace(/\n$/, '')} label="Copy code" className={CODE_COPY} />
     </div>
   )
 }

@@ -33,19 +33,10 @@ function ErrorPanel({ error, source }: { error: DiagramError; source: string }) 
 
 const baseName = (name: string) => (name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : name)
 
-function exportActions(drawn: Drawn, name: string, background: string, { succeed, fail, errorText }: ModKit) {
+function exportActions(drawn: Drawn, name: string, background: string, { copy, fail, errorText }: ModKit) {
   const svg = () => standaloneSvg(drawn.svg, drawn.width, drawn.height)
   return {
-    copy: () => {
-      navigator.clipboard.writeText(svg()).then(
-        () => {
-          succeed('SVG copied')
-        },
-        () => {
-          fail('Copy failed')
-        },
-      )
-    },
+    copy: () => void copy(svg(), 'SVG'),
     svg: () => {
       saveFile(new Blob([svg()], { type: 'image/svg+xml' }), `${baseName(name)}.svg`)
     },
@@ -74,7 +65,14 @@ export function MermaidDiagram({ text, name, theme: viewTheme }: ModFileViewProp
       <div className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-1.5 text-xs">
         <ZoomTools zoom={zoom} drawn={drawn !== null} />
         <span className="ml-auto" />
-        <ToolButton label="Copy SVG" icon={Copy} disabled={actions === null} onClick={() => actions?.copy()} />
+        <ToolButton
+          label="Copy SVG"
+          icon={Copy}
+          disabled={actions === null}
+          onClick={() => {
+            actions?.copy()
+          }}
+        />
         <ToolButton label="Download SVG" icon={FileDown} disabled={actions === null} onClick={() => actions?.svg()} />
         <ToolButton label="Download PNG" icon={ImageDown} disabled={actions === null} onClick={() => actions?.png()} />
       </div>

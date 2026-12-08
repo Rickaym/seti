@@ -43,6 +43,8 @@ export interface McpServer {
   client_secret_missing?: boolean
   /** True when the host's sign-in holds no refresh token, so it ends with its access token. */
   short_sign_in?: boolean
+  /** True when it signs in with its own OAuth client, whose redirect URIs the user registers. */
+  own_client?: boolean
   /** The runtimes whose agents can use it; absent from a probe as stored or of unknown transport. */
   runtimes?: StoredRuntime[]
 }

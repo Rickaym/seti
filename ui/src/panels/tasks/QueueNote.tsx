@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { apiDelete, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { InfoTip } from '@/components/InfoTip'
+import { Badge } from '@/components/ui/badge'
 import { toast } from '@/lib/toast'
 
 export type PromptRow = Extract<WireRow, { kind: 'prompt' }>
@@ -49,7 +50,7 @@ export function QueueNote({ taskId, row }: { taskId: string; row: PromptRow }) {
               : 'The agent reads it at its next step, or at once if you stop the turn.'
           }
         >
-          <span className="bg-queued/25 px-1 font-mono text-2xs font-semibold text-foreground uppercase">queued</span>
+          <Badge className="bg-queued/25 font-mono text-foreground">queued</Badge>
         </InfoTip>
         <RemoveQueued taskId={taskId} rowId={row.id} />
       </div>
