@@ -13,9 +13,11 @@ export async function hintText(page: Page): Promise<string> {
 
 /** Hovers a control on a desktop and checks the Hint it shows. */
 export async function expectHint(page: Page, target: Locator, text: string | RegExp): Promise<void> {
-  await page.mouse.move(0, 0)
-  await target.hover()
-  await expect(openHint(page)).toHaveText(text)
+  await expect(async () => {
+    await page.mouse.move(0, 0)
+    await target.hover()
+    await expect(openHint(page)).toHaveText(text, { timeout: 2000 })
+  }, 'a control re-rendered under the pointer is hovered again').toPass()
 }
 
 /** Rests a finger on a control until its Hint opens, then lifts it. */

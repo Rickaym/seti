@@ -439,6 +439,12 @@ html[data-titlebar='overlay']
     min-width: 2.75rem;
   }
 
+  /* A long press opens the control's hint, not the system's callout or a text selection. */
+  [data-slot='tooltip-trigger'] {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
   /* iOS Safari zooms the page into fields set below 16px. */
   input,
   textarea,

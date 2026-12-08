@@ -12,7 +12,7 @@ test('a long press on an agent row shows its hint and opens nothing; a tap opens
   await page.evaluate(async () => {
     await new Promise((settle) => requestAnimationFrame(() => requestAnimationFrame(settle)))
   })
-  await expect(openHint(page), 'the hint stays after the finger lifts').toHaveAttribute('data-state', /open/)
+  await expect(openHint(page), 'the hint stays after the finger lifts').toBeVisible()
 
   await page.getByRole('heading', { name: 'Agents' }).first().tap()
   await expect(openHint(page)).toBeHidden()

@@ -2,6 +2,7 @@
 
 import { Tooltip as TooltipPrimitive } from 'radix-ui'
 import * as React from 'react'
+import { quietFocus } from '@/lib/quiet-focus'
 import { Z_PORTAL } from '@/lib/stacking'
 import { useTouchHold } from '@/lib/touch-hold'
 import { cn } from '@/lib/utils'
@@ -13,8 +14,12 @@ function TooltipProvider({ delayDuration = 0, ...props }: React.ComponentProps<t
 const OpenHeld = React.createContext<() => void>(() => undefined)
 
 /** Closes on a route change too, since focus stays on a trigger that stays on screen. */
-function Tooltip({ onOpenChange, ...props }: Omit<React.ComponentProps<typeof TooltipPrimitive.Root>, 'open'>) {
-  const [open, setOpen] = React.useState(false)
+function Tooltip({
+  onOpenChange,
+  defaultOpen = false,
+  ...props
+}: Omit<React.ComponentProps<typeof TooltipPrimitive.Root>, 'open'>) {
+  const [open, setOpen] = React.useState(defaultOpen)
   React.useEffect(() => {
     if (!open) {
       return undefined
@@ -45,25 +50,16 @@ function Tooltip({ onOpenChange, ...props }: Omit<React.ComponentProps<typeof To
   )
 }
 
-/** A closing popover hands focus back from no element on the page, or through its dialog. */
-function handedBack({ relatedTarget, currentTarget }: React.FocusEvent): boolean {
-  if (!(relatedTarget instanceof Node && relatedTarget.isConnected)) {
-    return true
-  }
-  return relatedTarget.contains(currentTarget) && !currentTarget.matches(':focus-visible')
-}
-
 /** Opens on hover and keyboard focus, and on a long press where there is no hover. */
-function TooltipTrigger({ onFocus, className, ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
+function TooltipTrigger({ onFocus, ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
   const hold = useTouchHold(React.useContext(OpenHeld))
   return (
     <TooltipPrimitive.Trigger
       data-slot="tooltip-trigger"
-      className={cn('[-webkit-touch-callout:none] pointer-coarse:select-none', className)}
       {...hold}
       onFocus={(event) => {
         onFocus?.(event)
-        if (handedBack(event)) {
+        if (quietFocus(event)) {
           event.preventDefault()
         }
       }}
