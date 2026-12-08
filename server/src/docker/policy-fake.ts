@@ -1,11 +1,10 @@
 import type { DockerGrant } from '@seti/shared'
 import { vi } from 'vitest'
 import type { Found } from './containers.js'
-import { OWNER_LABEL } from './daemon.js'
 import type { DockerRequest, Policy } from './routes.js'
 
 export const TASK = 'a1b2c3d4-task'
-export const GRANT: DockerGrant = { roots: ['/work/proj'], hidden: [], memory_mb: 1024, cpu_percent: 200 }
+const GRANT: DockerGrant = { roots: ['/work/proj'], hidden: [], memory_mb: 1024, cpu_percent: 200 }
 
 /** What the fake daemon holds, by reference: whether the agent made each object. */
 export interface FakeObjects {
@@ -16,12 +15,6 @@ export interface FakeObjects {
   execs?: Record<string, string>
   count?: number
 }
-
-/** An image as the daemon describes it, the agent's own or not, built here or pulled. */
-export const image = (owned: boolean, pulled = false) => ({
-  Config: { Labels: owned ? { [OWNER_LABEL]: TASK } : {} },
-  RepoDigests: pulled ? ['busybox@sha256:abc'] : [],
-})
 
 /** A policy over a fake daemon, with the makers as mocks to check what Seti made first. */
 export function fakePolicy(objects: FakeObjects = {}, grant: DockerGrant = GRANT) {

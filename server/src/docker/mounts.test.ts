@@ -3,7 +3,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dockerRoots } from '../sandbox-docker.js'
-import type { SandboxLayout } from '../sandbox-mounts.js'
 import { planMounts, rootVolumeName } from './mounts.js'
 
 let dir = ''
@@ -68,16 +67,15 @@ describe('binds from the agent folders', () => {
 })
 
 describe('which folders containers may bind', () => {
-  const layout = (cwd: string, dirs: string[] = []): SandboxLayout =>
-    ({
-      home: '/home/me',
-      setiHome: '/home/me/.seti',
-      claudeHome: '/home/me/.claude',
-      cwd,
-      dirs,
-      hidden: ['/home/me/work/proj/.secrets'],
-      workspace: '/home/me/.seti/workspaces/w1',
-    }) as SandboxLayout
+  const layout = (cwd: string, dirs: string[] = []) => ({
+    home: '/home/me',
+    setiHome: '/home/me/.seti',
+    claudeHome: '/home/me/.claude',
+    cwd,
+    dirs,
+    hidden: ['/home/me/work/proj/.secrets'],
+    workspace: '/home/me/.seti/workspaces/w1',
+  })
 
   it('takes the working folder and added folders that no other writable folder holds', () => {
     const roots = dockerRoots(layout('/home/me/work/proj', ['/data/other']), {

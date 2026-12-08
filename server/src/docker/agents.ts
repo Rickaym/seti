@@ -55,8 +55,5 @@ export async function applyDockerGrant(taskId: string, grant: DockerGrant | null
   open.set(taskId, await start(taskId, grant, runInside))
 }
 
-/** Whether the agent's sandbox has a guarded socket open in this process. */
-export const dockerOpen = (taskId: string) => open.has(taskId)
-
 /** The environment a sandbox with Docker on starts with: the classic builder, Seti's socket. */
 export const DOCKER_ENV = { DOCKER_HOST: `unix://${SANDBOX_DOCKER_SOCKET}`, DOCKER_BUILDKIT: '0' } as const

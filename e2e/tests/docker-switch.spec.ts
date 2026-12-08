@@ -47,7 +47,12 @@ test('Docker starts off, turns on after a confirmation that says what it gives, 
   await expect(row).toContainText('Own containers, folders read-only')
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).docker).toBe(true)
   await page.screenshot({ path: test.info().outputPath('docker-on.png') })
+  await access.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByText("Docker on from the next turn: containers through Seti's guarded socket")).toBeVisible()
+  await openAgentSettings(page, 'Access')
+  await expect(page.getByRole('list', { name: 'Access' })).toContainText('Docker')
 
+  await page.getByRole('button', { name: 'Edit access' }).click()
   await toggle.click()
   const off = page.getByRole('dialog', { name: 'Turn Docker off' })
   await expect(off).toContainText('Removes its containers, networks, volumes and built images')

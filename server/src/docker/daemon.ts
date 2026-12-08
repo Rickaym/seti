@@ -68,7 +68,7 @@ function parseJson(text: string): unknown {
 }
 
 /** The labels of an inspected object: a container's or image's `Config.Labels`, else `Labels`. */
-export function labelsOf(inspected: unknown): Record<string, unknown> {
+function labelsOf(inspected: unknown): Record<string, unknown> {
   if (!isRecord(inspected)) {
     return {}
   }

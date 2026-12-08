@@ -1,5 +1,5 @@
 /** One instruction of a Dockerfile: its keyword in capitals and the rest of its logical line. */
-export interface Instruction {
+interface Instruction {
   keyword: string
   args: string
 }
@@ -7,7 +7,7 @@ export interface Instruction {
 const DIRECTIVE = /^#\s*escape\s*=\s*([\\`])\s*$/i
 
 /** The Dockerfile's instructions, with continuation lines joined and comments left out. */
-export function instructions(text: string): Instruction[] {
+function instructions(text: string): Instruction[] {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const escape =
     lines
@@ -43,7 +43,7 @@ export function instructions(text: string): Instruction[] {
 }
 
 /** The words of an instruction: its JSON form's strings, else its words without `--flags`. */
-export function words(args: string): string[] {
+function words(args: string): string[] {
   const trimmed = args.trim()
   if (trimmed.startsWith('[')) {
     try {
@@ -61,7 +61,7 @@ export function words(args: string): string[] {
 const REMOTE = /:\/\/|^git@|\$/
 
 /** Why an ADD would make the daemon fetch something with the host's network, or null. */
-export function addRefusal(args: string): string | null {
+function addRefusal(args: string): string | null {
   const sources = words(args).slice(0, -1)
   const remote = sources.find((source) => REMOTE.test(source))
   return remote === undefined

@@ -244,6 +244,7 @@ describe('Seti command completion', () => {
       'pack',
       'host',
       'home',
+      'docker',
       'credential',
       'reset',
       'save',

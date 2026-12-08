@@ -5,11 +5,13 @@ import { folderIndex, withinFolder } from './path-within.js'
 import { dockerHere } from './proxy-owner.js'
 import { SANDBOX_RUN, type HostView, type SandboxLayout } from './sandbox-mounts.js'
 
+type RootLayout = Pick<SandboxLayout, 'home' | 'setiHome' | 'claudeHome' | 'cwd' | 'dirs' | 'hidden' | 'workspace'>
+
 /**
  * The agent's folders containers may bind: its working folder and added folders that no other
  * folder it can write holds, so it cannot swap one for a link between Seti's check and a mount.
  */
-export function dockerRoots(layout: SandboxLayout, view: Pick<HostView, 'writable'>): string[] {
+export function dockerRoots(layout: RootLayout, view: Pick<HostView, 'writable'>): string[] {
   const hidden = folderIndex([...layout.hidden, layout.setiHome, layout.claudeHome])
   const writable = [
     ...view.writable,

@@ -8,7 +8,7 @@ export type ImageLookup = (ref: string) => Promise<unknown>
 const REF = /^[a-zA-Z0-9][a-zA-Z0-9._\-/:@]*$/
 
 /** The registry host an image reference names, or null for Docker Hub. */
-export function registryOf(ref: string): string | null {
+function registryOf(ref: string): string | null {
   const first = ref.split('/')[0] ?? ''
   if (!ref.includes('/') || !(first.includes('.') || first.includes(':') || first === 'localhost')) {
     return null

@@ -6,7 +6,7 @@ import { checkEndpoint, checkNetworkCreate, checkVolumeCreate, withOwnerFilter }
 import { DockerRefusal, recordOf, refuse, textOf } from './refusal.js'
 
 /** What Seti makes on the agent's behalf before a create it allowed. */
-export interface Makers {
+interface Makers {
   rootVolume: (volume: RootVolume) => Promise<void>
   volume: (name: string) => Promise<void>
   network: (name: string) => Promise<void>

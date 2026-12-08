@@ -11,7 +11,7 @@ export interface Found {
 }
 
 /** What the policy asks the daemon before it decides; the proxy answers from the daemon. */
-export interface Lookup {
+interface Lookup {
   container: (ref: string) => Promise<Found | null>
   network: (ref: string) => Promise<Found | null>
   volume: (name: string) => Promise<Found | null>
@@ -83,7 +83,7 @@ const ENDPOINT_KEYS = new Set([
 const DEFAULT_NETWORKS = new Set(['', 'default', 'bridge'])
 
 /** The network an agent's containers join when they name none, apart from every other container. */
-export const agentNetwork = (taskId: string) => `seti-${taskId.slice(0, 8)}`
+const agentNetwork = (taskId: string) => `seti-${taskId.slice(0, 8)}`
 
 const notOwned = (what: string) =>
   new DockerRefusal(`Seti's Docker access reaches only this agent's own objects; ${what} is not one of them`)
