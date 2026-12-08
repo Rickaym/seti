@@ -31,6 +31,9 @@ const HOMES: Record<string, Home> = {
       'mods/weather/forecast.ts': MOD_COPY,
     },
   },
+  READ_TOOLS: { home: 'server/src/read-kinds.ts' },
+  EDIT_TOOLS: { home: 'server/src/read-kinds.ts' },
+  READ_METHODS: { home: 'server/src/read-kinds.ts' },
   isObject: {
     home: 'shared/src/lenient.ts',
     as: 'isRecord',

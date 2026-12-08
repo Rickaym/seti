@@ -9,7 +9,7 @@ import {
 } from '@seti/shared'
 
 /** Tools that only read or plan, which every agent uses without asking; secrets stay denied. */
-const READ_TOOLS = [
+const ALWAYS_ALLOWED = [
   'Read',
   'Glob',
   'Grep',
@@ -73,7 +73,7 @@ export function builtInRules(): BuiltInRule[] {
     applies,
   })
   return [
-    ...READ_TOOLS.map((tool) => rule('allow', tool, 'all')),
+    ...ALWAYS_ALLOWED.map((tool) => rule('allow', tool, 'all')),
     ...SANDBOXED_TOOLS.map((tool) => rule('allow', tool, 'sandboxed')),
     ...GH_READS.map((command) => rule('allow', `Bash(${command}:*)`, 'unsandboxed')),
     ...RUNS_UNSANDBOXED.map((entry) => rule('ask', `Edit(//${entry})`, 'unsandboxed')),

@@ -1,14 +1,13 @@
 import { isGitHubOwner, type EgressWrite } from '@seti/shared'
 import { dangerWithBody, graphqlDanger, restDanger } from './egress-danger.js'
 import { parsed, readGraphql } from './egress-graphql.js'
+import { READ_METHODS } from './read-kinds.js'
 
 /** What the proxy reads of a request's body before it can tell a GitHub read from a write. */
 export type BodyNeed = 'graphql' | 'lfs' | 'pack' | 'merge' | 'visibility' | 'release'
 
 /** A GitHub request as the proxy classifies it from its head: a read, or a write. */
 export type Classified = { read: true } | { read: false; write: EgressWrite; need: BodyNeed | null }
-
-const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 const READ: Classified = { read: true }
 
