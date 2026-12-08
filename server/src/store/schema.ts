@@ -132,6 +132,7 @@ import {
   TASK_DELEGATED_BY,
   TASK_SESSION,
   TASK_DOCKER,
+  TASK_UNSANDBOXED_PROXY,
 } from './schema-tasks.js'
 import {
   EA_DOC_NO_DIRECT,
@@ -357,4 +358,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 184, name: 'away_modes', sql: AWAY_MODES },
   { version: 185, name: 'weather_lookups_off', sql: WEATHER_LOOKUPS_OFF },
   { version: 186, name: 'task_docker', sql: TASK_DOCKER },
+  { version: 187, name: 'task_unsandboxed_proxy', sql: TASK_UNSANDBOXED_PROXY },
 ]

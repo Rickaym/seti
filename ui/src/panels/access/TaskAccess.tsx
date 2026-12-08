@@ -27,6 +27,7 @@ import { TaskCredentials } from '@/panels/tasks/TaskProfile'
 import { AccessFooter } from './AccessFooter'
 import { AccessList, KIND_ICONS } from './AccessList'
 import { DockerRow } from './DockerSwitch'
+import { ProxyRow } from './ProxySwitch'
 import { SETI_CONTROL_ICONS, SetiControlRow } from './SetiControl'
 import { TaskHostsRow } from './TaskHosts'
 import { WorkersRow } from './WorkersSwitch'
@@ -37,6 +38,10 @@ const APPLIES = 'Applies from the next turn'
 /** MCP servers and plugins reach a running agent between its turns, so they say so. */
 const appliesFor = (kinds: readonly AccessItem['kind'][]) =>
   kinds.every((kind) => kind === 'mcp' || kind === 'plugin') ? 'Loads once the agent is idle' : APPLIES
+
+/** What an unsandboxed agent lacks; Seti's proxy gives it its credentials' tokens and connections. */
+const sandboxNeeds = (proxy: boolean) =>
+  proxy ? ' SSH and AWS need the sandbox.' : ' SSH, AWS and credentials need the sandbox.'
 
 /** Off is least privilege, so it reads muted; broken means on but not working, as without a key. */
 type ChipState = 'on' | 'off' | 'broken'
@@ -265,7 +270,7 @@ export function TaskAccessDialog({
         </DialogHeader>
         <p className="-mt-1 flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
           Applies next turn.
-          {view?.sandboxed === false && ' SSH, AWS and credentials need the sandbox.'}
+          {view?.sandboxed === false && sandboxNeeds(task.unsandboxed_proxy)}
           <InfoTip
             label="About access"
             text="Each item follows its default unless this agent has its own choice. Changes apply from the next turn; MCP servers and plugins load as soon as the agent is idle, keeping the conversation."
@@ -294,14 +299,17 @@ export function TaskAccessDialog({
           />
         )}
         {view !== null && (
-          <DockerRow
-            task={task}
-            docker={view.docker}
-            onSaved={(on) => {
-              setView({ ...view, docker: { ...view.docker, on } })
-              onChanged()
-            }}
-          />
+          <div className="grid gap-3 md:grid-cols-2">
+            <ProxyRow task={task} sandboxed={view.sandboxed} onSaved={onChanged} />
+            <DockerRow
+              task={task}
+              docker={view.docker}
+              onSaved={(on) => {
+                setView({ ...view, docker: { ...view.docker, on } })
+                onChanged()
+              }}
+            />
+          </div>
         )}
         {view !== null && view.hosts.length > 0 && (
           <TaskHostsRow

@@ -44,6 +44,7 @@ function world(author: CommandAuthor = 'user', runtime: 'claude' | 'codex' = 'cl
       sandbox: true,
       home_access: true,
       docker: false,
+      unsandboxed_proxy: false,
       profile_id: 'default',
       seti_control: 'self',
       bypass_until: null,

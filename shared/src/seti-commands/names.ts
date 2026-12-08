@@ -16,6 +16,7 @@ const DESCRIPTIONS: Partial<Readonly<Record<SettingId, string>>> = {
   mcp: 'Turn an MCP server on or off for this agent',
   control: "How far this agent's Seti tools reach",
   sandbox: 'Run this agent in the sandbox or outside it',
+  proxy: "Outside the sandbox, send this agent's traffic through Seti's proxy",
   bypass: 'Run tools without asking for some hours',
   rules: "Open this agent's permission rules",
   chat: 'Take part in the group chat',
