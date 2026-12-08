@@ -1,9 +1,8 @@
 import { type CodexSettingsInput, type CodexStatus } from '@seti/shared'
-import { Scale, TerminalSquare } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, apiPut, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
-import { ToggleButton } from '@/components/ToggleButton'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { useInstallPoll } from '@/hooks/useInstallPoll'
 import { refreshRuntimes, useRuntimes } from '@/hooks/useRuntimes'
 import { toast } from '@/lib/toast'
@@ -36,14 +35,12 @@ function CodexForm({ status }: { status: CodexStatus }) {
     <SettingsCard title="Codex" actions={<StateWord status={status} words={WORDS} />}>
       <SettingRow
         label="Codex agents"
-        stack
         description="Lets new agents run on OpenAI's models through Codex, always sandboxed."
       >
-        <ToggleButton
-          pressed={enabled}
+        <SettingSwitch
+          checked={enabled}
           disabled={busy}
-          onPressedChange={(on) => void put({ enabled: on })}
-          icon={TerminalSquare}
+          onCheckedChange={(on) => void put({ enabled: on })}
           label="Codex"
           hint={
             enabled
@@ -57,14 +54,12 @@ function CodexForm({ status }: { status: CodexStatus }) {
       {enabled && <KeyRow status={status} words={WORDS} />}
       <SettingRow
         label="Rules decide"
-        stack
         description="On by default: your allow rules and Seti's read-only list answer a Codex agent's calls, and the rest ask you. Off: every call asks."
       >
-        <ToggleButton
-          pressed={rulesDecide}
+        <SettingSwitch
+          checked={rulesDecide}
           disabled={busy}
-          onPressedChange={(on) => void put({ evaluator_decides: on })}
-          icon={Scale}
+          onCheckedChange={(on) => void put({ evaluator_decides: on })}
           label="Rules"
           hint={rulesDecide ? 'Ask me about every Codex call again' : 'Let allow rules answer Codex calls'}
         />

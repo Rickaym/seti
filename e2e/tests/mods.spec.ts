@@ -35,8 +35,8 @@ test('a mod turned on adds its section, status item, settings page and viewer, a
   const greeting = main.getByRole('textbox', { name: 'Greeting' })
   await greeting.fill('Good morning')
   await greeting.blur()
-  await main.getByRole('button', { name: 'Loud', exact: true }).click()
-  await expect(main.getByRole('button', { name: 'Loud', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await main.getByRole('switch', { name: 'Loud', exact: true }).click()
+  await expect(main.getByRole('switch', { name: 'Loud', exact: true })).toHaveAttribute('aria-checked', 'true')
 
   await sections.getByRole('button', { name: 'Sample' }).click()
   await expect(main.getByText('GOOD MORNING')).toBeVisible()
