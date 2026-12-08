@@ -1963,6 +1963,17 @@ text/plain`), the message quoted as written and the note then; the card offers i
   new mail when no run happened for `mail_stale` (15 minutes) since the last run or since the user
   turned it on. A follow whose last read failed says so on its row with the reason, and its agent
   gets one line saying replies there do not reach it, with its next turn, once per reason.
+- THR-16: A WhatsApp follow the user added (THR-13) or set to Kept watches its chat: every new
+  message someone else writes there reaches the agent, whatever it quotes, routed and capped by
+  THR-4's `thread_rate`, so a busy group hands it at most 10 messages an hour (240 a day) and
+  records the rest unsent. A follow an agent's own send started keeps THR-10's reply rules while it
+  lasts Day or Week, and goes back to them when the user changes a Kept follow to Day or Week.
+  Each listed follow says which it takes, "all messages" or "replies", with its count. While a
+  webhook marked WhatsApp has Groups or Chats on, Seti keeps the file `whatsapp/watched.json` under
+  its home, readable by its own user only, listing each chat and group that agents that are not
+  archived follow under a switch that is on, by chat id, with `all` when any follow there watches
+  it and `replies` otherwise, and nothing else; with both switches off the file is removed. A
+  WhatsApp bridge on the same host can read it to forward the messages of watched groups.
 
 ## 11. Pull requests
 

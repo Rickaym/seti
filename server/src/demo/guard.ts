@@ -3,6 +3,7 @@ import { matchedRoutes } from 'hono/route'
 import type { z } from 'zod'
 import { fail } from '../http.js'
 import { clientAddress, clientNetwork, rateLimiter } from '../rate-limit.js'
+import { writesWith } from '../read-kinds.js'
 
 /** A route as the Hono app registered it, such as `GET /api/tasks/:id`. */
 export const routeKey = (method: string, path: string) => `${method} ${path}`
@@ -27,8 +28,6 @@ export const DEMO_REFUSED_TITLE = 'Not in the demo'
 
 const refused = (c: Context, detail: string) => fail(c, 403, DEMO_REFUSED_TITLE, detail)
 
-const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
-
 /** Changes per visitor a minute, so no one can flood the shared demo or its database. */
 const WRITES_PER_MINUTE = 60
 
@@ -40,7 +39,7 @@ function visitor(c: Context): string {
 
 async function bodyRefusal(c: Context, rules: readonly DemoRoute[]): Promise<string | null> {
   const schemas = rules.flatMap((rule) => (rule.body === undefined ? [] : [rule.body]))
-  if (schemas.length === 0 || !WRITES.has(c.req.method)) {
+  if (schemas.length === 0 || !writesWith(c.req.method)) {
     return null
   }
   const body: unknown = await c.req.json().catch(() => null)
@@ -76,7 +75,7 @@ export function demoGuard(allowlist: DemoAllowlist, modRoutes: DemoModRoutes = (
     if (why !== null) {
       return refused(c, why)
     }
-    if (WRITES.has(c.req.method) && !writes.take(visitor(c))) {
+    if (writesWith(c.req.method) && !writes.take(visitor(c))) {
       return fail(c, 429, 'Too many changes', 'The demo takes a minute to catch up; try again shortly')
     }
     await next()

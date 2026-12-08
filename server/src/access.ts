@@ -18,6 +18,7 @@ import { isDeviceProof, ProofFailure, verifyDeviceProof, type DeviceIdentity } f
 import { fail } from './http.js'
 import { defaultLocalAuth, type LocalAuth } from './local-auth.js'
 import { serveSurface, type PublicHost, type SurfaceLookup } from './public-surface.js'
+import { READ_METHODS } from './read-kinds.js'
 import { authEnforced, requestSession } from './seti-auth.js'
 import { isPublicShareRequest, redactSharePath } from './share-path.js'
 
@@ -242,8 +243,6 @@ function reason(e: unknown): string {
   }
   return e instanceof Error ? e.name : 'unknown'
 }
-
-const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 const loggedPath = (c: Context) => redactSharePath(c.req.path)
 

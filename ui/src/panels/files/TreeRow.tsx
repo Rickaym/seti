@@ -1,5 +1,6 @@
 import type { FolderSize, GitBadge } from '@seti/shared'
 import { ArrowDown, ArrowUp, ChevronRight, GitBranch, type LucideIcon } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { bytesLabel } from '@/panels/resources/format'
@@ -37,26 +38,25 @@ function gitDetail(git: GitBadge): string {
 
 function GitChip({ git }: { git: GitBadge }) {
   return (
-    <span
-      title={gitDetail(git)}
-      className="flex max-w-28 min-w-0 shrink items-center gap-0.5 border border-border px-1 text-2xs text-muted-foreground"
-    >
-      <GitBranch className="size-3 shrink-0" />
-      <span className="truncate">{git.branch ?? 'detached'}</span>
-      {git.dirty > 0 && <span className="shrink-0">+{git.dirty}</span>}
-      {(git.ahead ?? 0) > 0 && (
-        <span className="flex shrink-0 items-center">
-          <ArrowUp className="size-3" />
-          {git.ahead}
-        </span>
-      )}
-      {(git.behind ?? 0) > 0 && (
-        <span className="flex shrink-0 items-center">
-          <ArrowDown className="size-3" />
-          {git.behind}
-        </span>
-      )}
-    </span>
+    <Hint slow text={gitDetail(git)}>
+      <span className="flex max-w-28 min-w-0 shrink items-center gap-0.5 border border-border px-1 text-2xs text-muted-foreground">
+        <GitBranch className="size-3 shrink-0" />
+        <span className="truncate">{git.branch ?? 'detached'}</span>
+        {git.dirty > 0 && <span className="shrink-0">+{git.dirty}</span>}
+        {(git.ahead ?? 0) > 0 && (
+          <span className="flex shrink-0 items-center">
+            <ArrowUp className="size-3" />
+            {git.ahead}
+          </span>
+        )}
+        {(git.behind ?? 0) > 0 && (
+          <span className="flex shrink-0 items-center">
+            <ArrowDown className="size-3" />
+            {git.behind}
+          </span>
+        )}
+      </span>
+    </Hint>
   )
 }
 
@@ -90,37 +90,37 @@ export function TreeRow({
 }: TreeRowProps) {
   const label = [name, rebuildable ? 'rebuildable' : null, sizeText(size)].filter((part) => part !== null).join(', ')
   return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-expanded={expanded ?? undefined}
-      title={title}
-      className="flex w-full min-w-0 items-center gap-1.5 border-b border-border py-1.5 pr-3 text-left hover:bg-accent pointer-coarse:min-h-11"
-      style={{ paddingLeft: 8 + Math.min(level, INDENT_LEVELS) * INDENT_PX }}
-      onClick={onClick}
-    >
-      <ChevronRight
-        className={cn(
-          'size-3.5 shrink-0 text-muted-foreground transition-transform',
-          expanded === null && 'invisible',
-          expanded === true && 'rotate-90',
-        )}
-      />
-      <Icon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
-      {git !== null && <GitChip git={git} />}
-      {rebuildable && <span className="shrink-0 text-2xs text-muted-foreground italic">rebuildable</span>}
-      {mtime !== null && (
-        <span className="w-14 shrink-0 text-right text-2xs text-muted-foreground tabular-nums max-[22rem]:hidden">
-          {relativeTime(mtime)}
-        </span>
-      )}
-      <span
-        title={sizeDetail(size, expanded !== null)}
-        className="w-20 shrink-0 text-right text-2xs text-muted-foreground tabular-nums"
+    <Hint slow text={title}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={expanded ?? undefined}
+        className="flex w-full min-w-0 items-center gap-1.5 border-b border-border py-1.5 pr-3 text-left hover:bg-accent pointer-coarse:min-h-11"
+        style={{ paddingLeft: 8 + Math.min(level, INDENT_LEVELS) * INDENT_PX }}
+        onClick={onClick}
       >
-        {size === null ? '...' : sizeText(size)}
-      </span>
-    </button>
+        <ChevronRight
+          className={cn(
+            'size-3.5 shrink-0 text-muted-foreground transition-transform',
+            expanded === null && 'invisible',
+            expanded === true && 'rotate-90',
+          )}
+        />
+        <Icon className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+        {git !== null && <GitChip git={git} />}
+        {rebuildable && <span className="shrink-0 text-2xs text-muted-foreground italic">rebuildable</span>}
+        {mtime !== null && (
+          <span className="w-14 shrink-0 text-right text-2xs text-muted-foreground tabular-nums max-[22rem]:hidden">
+            {relativeTime(mtime)}
+          </span>
+        )}
+        <Hint slow text={sizeDetail(size, expanded !== null)}>
+          <span className="w-20 shrink-0 text-right text-2xs text-muted-foreground tabular-nums">
+            {size === null ? '...' : sizeText(size)}
+          </span>
+        </Hint>
+      </button>
+    </Hint>
   )
 }

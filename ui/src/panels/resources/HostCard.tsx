@@ -1,5 +1,6 @@
 import type { Anomaly, AnomalyRule, DiskUsage, HistoryPoint, HostResources } from '@seti/shared'
 import type { ReactNode } from 'react'
+import { Hint } from '@/components/Hint'
 import { Sparkline } from '@/components/Sparkline'
 import { HypeMeter } from '@/components/resources/HypeMeter'
 import { inTrouble, meterState } from '@/components/resources/hype'
@@ -24,9 +25,9 @@ function Tile({
     <div role="group" aria-label={label} className={cn('min-w-0 border-border p-3', flagged && 'bg-warning/10')}>
       <div className="text-muted-foreground">{label}</div>
       <div className="mt-0.5 text-xl font-semibold tabular-nums">{value}</div>
-      <div className="truncate text-muted-foreground tabular-nums" title={detail}>
-        {detail}
-      </div>
+      <Hint slow text={detail}>
+        <div className="truncate text-muted-foreground tabular-nums">{detail}</div>
+      </Hint>
       {children !== undefined && <div className="mt-2">{children}</div>}
     </div>
   )

@@ -5,7 +5,7 @@ import { messages, tasks } from './db.js'
 import { prDismissals } from './store/pr-discovery.js'
 import { prWatch } from './store/pr-watch.js'
 import { agentCall, launched, taskNotification, taskProgress, taskStarted } from './subtask-fixtures.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 
 const LEAD = 'list-size-lead'
 const SUBTASKS = 1000
@@ -16,11 +16,10 @@ const LIST_BUDGET_BYTES = 100_000
 const ENTRY_BUDGET_BYTES = 4_000
 
 const app = createApp()
-const get = async (path: string) => app.request(`/api/tasks${path}`, { headers: { host: 'localhost', ...USER_AUTH } })
-
+const { sendRaw } = userApi(app, { prefix: '/api/tasks' })
 /** The response body as sent, so its size is the one on the wire before compression. */
 async function text(path: string): Promise<string> {
-  const res = await get(path)
+  const res = await sendRaw('GET', path)
   expect(res.status, path).toBe(200)
   return res.text()
 }

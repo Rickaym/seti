@@ -2,6 +2,7 @@ import { tierToasts, type EaAsk, type EaAskDecision, type EaRepliesSeenInput } f
 import { Check, Maximize2, MessagesSquare, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { errorText } from '@/api'
+import { Hint } from '@/components/Hint'
 import { Markdown } from '@/components/Markdown'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -40,27 +41,29 @@ function AskRow({ ask, several }: { ask: EaAsk; several: boolean }) {
     <div className="mt-2 space-y-1.5">
       {several && <p className="text-xs text-muted-foreground">{label}</p>}
       <div className="flex items-center gap-2" role="group" aria-label={label}>
-        <Button
-          size="sm"
-          disabled={!open || busy}
-          aria-label={`Allow: ${label}`}
-          title={label}
-          onClick={() => void decide('allow')}
-        >
-          <Check />
-          Allow
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!open || busy}
-          aria-label={`Deny: ${label}`}
-          title={label}
-          onClick={() => void decide('deny')}
-        >
-          <X />
-          Deny
-        </Button>
+        <Hint text={label}>
+          <Button
+            size="sm"
+            disabled={!open || busy}
+            aria-label={`Allow: ${label}`}
+            onClick={() => void decide('allow')}
+          >
+            <Check />
+            Allow
+          </Button>
+        </Hint>
+        <Hint text={label}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!open || busy}
+            aria-label={`Deny: ${label}`}
+            onClick={() => void decide('deny')}
+          >
+            <X />
+            Deny
+          </Button>
+        </Hint>
         {ask.state !== 'pending' && (
           <span className="text-xs text-muted-foreground" role="status">
             {ASK_OUTCOMES[ask.state]}

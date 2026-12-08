@@ -17,6 +17,7 @@ import {
   TimerOff,
   type LucideIcon,
 } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { isFailureNote, type SetiPayload } from '@/lib/seti-notes'
 import { EditedLine } from '@/panels/tasks/EditedLine'
 import { FailureLine } from '@/panels/tasks/FailureNotice'
@@ -72,9 +73,9 @@ export function SetiNote({ taskId, payload }: { taskId: string; payload: SetiPay
     return (
       <Line icon={TimerOff}>
         {payload.error}{' '}
-        <time dateTime={payload.timed_out} title={at.toLocaleString()}>
-          {at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-        </time>
+        <Hint slow text={at.toLocaleString()}>
+          <time dateTime={payload.timed_out}>{at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+        </Hint>
       </Line>
     )
   }

@@ -2,6 +2,7 @@ import type { CommandGroup, CommandInfo, ModelEntry, SubagentInfo } from '@seti/
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { CardNote } from '@/components/CardNote'
+import { Hint } from '@/components/Hint'
 import { cn } from '@/lib/utils'
 import { PluginTag } from './RuntimeTag'
 
@@ -29,9 +30,9 @@ function NameRow({
         <div className="font-medium break-words">{name}</div>
         {meta !== '' && <div className="text-2xs break-words text-muted-foreground">{meta}</div>}
       </div>
-      <p className="line-clamp-2 text-muted-foreground" title={description}>
-        {description === '' ? '-' : description}
-      </p>
+      <Hint slow text={description}>
+        <p className="line-clamp-2 text-muted-foreground">{description === '' ? '-' : description}</p>
+      </Hint>
     </li>
   )
 }

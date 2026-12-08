@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { tasks } from './db.js'
 import { endSession, runTurn } from './runner.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 /** Each turn answers at once, except one asked to wait, which runs until the test releases it. */
@@ -31,7 +31,8 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendOk } = userApi(app, { prefix: '/api/tasks' })
+const api = userApi(app)
 const created: string[] = []
 
 async function newTask(): Promise<string> {
@@ -41,13 +42,7 @@ async function newTask(): Promise<string> {
   return id
 }
 
-async function call<T>(method: string, path: string): Promise<T> {
-  const res = await app.request(`/api/tasks${path}`, { method, headers })
-  expect(res.status).toBe(200)
-  return ((await res.json()) as { data: T }).data
-}
-
-const unseen = async (id: string) => (await call<Task>('GET', `/${id}`)).unseen
+const unseen = async (id: string) => (await sendOk<Task>('GET', `/${id}`)).unseen
 
 async function finishTurn(id: string, prompt = 'hello'): Promise<void> {
   await runTurn(id, prompt)
@@ -68,7 +63,7 @@ describe('unseen agents', () => {
     await finishTurn(id)
 
     expect(await unseen(id)).toBe(true)
-    const entry = (await call<TaskListEntry[]>('GET', '')).find((task) => task.id === id)
+    const entry = (await sendOk<TaskListEntry[]>('GET', '')).find((task) => task.id === id)
     expect(entry?.unseen).toBe(true)
   })
 
@@ -76,7 +71,7 @@ describe('unseen agents', () => {
     const id = await newTask()
     await finishTurn(id)
 
-    const seen = await call<Task>('POST', `/${id}/seen`)
+    const seen = await sendOk<Task>('POST', `/${id}/seen`)
 
     expect(seen.unseen).toBe(false)
     expect(await unseen(id)).toBe(false)
@@ -94,7 +89,7 @@ describe('unseen agents', () => {
       expect(sdk.held).toHaveLength(1)
     })
     expect(await unseen(id)).toBe(false)
-    await call<Task>('POST', `/${id}/seen`)
+    await sendOk<Task>('POST', `/${id}/seen`)
     sdk.held.shift()?.()
     await waitIdle(id)
 
@@ -102,7 +97,7 @@ describe('unseen agents', () => {
   })
 
   it('answers 404 for an agent that does not exist', async () => {
-    const res = await app.request('/api/tasks/no-such-agent/seen', { method: 'POST', headers })
+    const res = await api.sendRaw('POST', '/tasks/no-such-agent/seen')
     expect(res.status).toBe(404)
   })
 })

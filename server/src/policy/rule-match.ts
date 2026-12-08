@@ -1,3 +1,4 @@
+import { EDIT_TOOLS, READ_TOOLS } from '../read-kinds.js'
 import { anyPlace, everyPlace, pathMatches, resolvePath, type PathScope } from './paths.js'
 import { domainMatches, nameMatches, valueMatches } from './patterns.js'
 import { parseRule, type RuleTarget } from './rule-parse.js'
@@ -31,8 +32,6 @@ export const prepare = (rules: readonly SourcedRule[]): Prepared[] =>
 const ALIASES = new Map([['Task', 'Agent']])
 const nameOf = (call: PolicyCall) => ALIASES.get(call.name) ?? call.name
 
-const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
-const READ_TOOLS = new Set(['Read', 'NotebookRead', 'LS', 'Glob', 'Grep'])
 /** A `Read` deny also stops these tools writing the path, as in Claude Code. */
 const READ_DENY_WRITERS = new Set(['Edit', 'Write', 'MultiEdit'])
 

@@ -7,9 +7,8 @@ import { fail, HttpError, ok, valid, validJson } from '../http.js'
 import { changeMod, listMods, modDetail, setModSafeMode } from '../mods/actions.js'
 import { runModAction } from '../mods/commands.js'
 import { findModRoute } from '../mods/points.js'
+import { READ_METHODS } from '../read-kinds.js'
 import { redactSecrets } from '../scrub.js'
-
-const READS = new Set(['GET', 'HEAD'])
 
 /** Who sent a request to a mod's route: the EA, an agent through its seti tools, or the user. */
 function requestCaller(): ModCaller {
@@ -79,7 +78,7 @@ async function dispatch(c: Context): Promise<Response> {
   if (found === null) {
     return fail(c, 404, 'Not found')
   }
-  const body: unknown = READS.has(c.req.method) ? null : await c.req.json().catch(() => null)
+  const body: unknown = READ_METHODS.has(c.req.method) ? null : await c.req.json().catch(() => null)
   const request = { params: found.params, query: c.req.query(), body, caller: requestCaller() }
   if (found.route.stream) {
     return streamed(c, found.route.handle, request)

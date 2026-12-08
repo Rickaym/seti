@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import { expectNoFixCiToast, ownMessages } from './support/pr-ci.js'
 import { ANY_REPO_ENV, expectListedWithoutRepos, seedAnyRepoPrs } from './support/prs-any-repo.js'
 
@@ -14,7 +15,7 @@ test('a PR in a repo Seti has no checkout of shows its status, takes Fix CI and 
   const main = page.getByRole('main')
   const chip = main.getByRole('group', { name: `Pull request ${linked.label}` })
   const link = chip.getByRole('link', { name: linked.label })
-  await expect(link).toHaveAttribute('title', linked.title)
+  await expectHint(page, link, linked.title)
   await expect(link).toHaveAttribute('href', linked.url)
   await expect(chip.getByRole('img', { name: '1 unresolved review thread' })).toBeVisible()
   await expectListedWithoutRepos(request, seeded)
@@ -29,7 +30,7 @@ test('a PR in a repo Seti has no checkout of shows its status, takes Fix CI and 
   await expect(picker).toBeHidden()
   const added = main.getByRole('group', { name: `Pull request ${authored.label}` })
   await expect(added).toContainText('ci pass')
-  await expect(added.getByRole('link', { name: authored.label })).toHaveAttribute('title', authored.title)
+  await expectHint(page, added.getByRole('link', { name: authored.label }), authored.title)
 
   await main.getByRole('button', { name: `Failing checks of ${linked.label}` }).click()
   const checks = page.getByRole('dialog')

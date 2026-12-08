@@ -10,7 +10,7 @@ import { messages, tasks } from '../db.js'
 import type { FakeSession } from '../fake-sdk.js'
 import { modHost } from '../mods/bundled.js'
 import { isRunning, runTurn, stopTurn } from '../runner.js'
-import { READ_TOOLS } from '../runtimes/claude/side-chat-options.js'
+import { SIDE_CHAT_TOOLS } from '../runtimes/claude/side-chat-options.js'
 import { modActionTools } from '../seti-tools/mod-actions.js'
 import { asides } from '../store/asides.js'
 import { auditEvents } from '../store/audit.js'
@@ -182,8 +182,8 @@ describe('side chat', () => {
       resume: 'agent-session',
       forkSession: true,
       persistSession: false,
-      tools: READ_TOOLS,
-      allowedTools: READ_TOOLS,
+      tools: SIDE_CHAT_TOOLS,
+      allowedTools: SIDE_CHAT_TOOLS,
       permissionMode: 'dontAsk',
       mcpServers: {},
       strictMcpConfig: true,

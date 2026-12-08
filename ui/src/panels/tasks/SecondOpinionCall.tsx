@@ -1,5 +1,6 @@
 import { readSecondOpinion, RUNTIME_NAMES, SECOND_OPINION_TOOL } from '@seti/shared'
 import { MessagesSquare } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { usd } from '@/lib/money'
 import { shownAnswer } from '@/lib/opinions'
 import { toolName } from '@/lib/tool-summary'
@@ -43,9 +44,11 @@ function SecondOpinionCall({ taskId, startedAt, block, result, running, backgrou
           <span className="shrink-0 font-semibold" data-testid="opinion-model">
             {asked}
           </span>
-          <span className="min-w-0 flex-1 truncate text-muted-foreground" title={question} data-testid="tool-summary">
-            {question.replace(/\s+/g, ' ').slice(0, SUMMARY_CHARS)}
-          </span>
+          <Hint slow text={question}>
+            <span className="min-w-0 flex-1 truncate text-muted-foreground" data-testid="tool-summary">
+              {question.replace(/\s+/g, ' ').slice(0, SUMMARY_CHARS)}
+            </span>
+          </Hint>
           <span className="flex shrink-0 items-center gap-2 max-sm:w-full max-sm:pl-5" data-testid="opinion-meta">
             {cost !== null && (
               <span className="text-muted-foreground tabular-nums" data-testid="opinion-cost">

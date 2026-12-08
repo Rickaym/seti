@@ -1,4 +1,5 @@
 import type { PermissionRequest } from '@seti/shared'
+import { Hint } from '@/components/Hint'
 import { useNow } from '@/hooks/useNow'
 import { durationLabel } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -18,11 +19,12 @@ export function PermissionCountdown({ request }: { request: PermissionRequest })
   const at = new Date(request.timeout_at)
   const left = at.getTime() - now
   return (
-    <span
-      className={cn('ml-auto text-2xs text-muted-foreground', left <= LAST_MINUTES_MS && 'text-warning-text')}
-      title={`Seti denies this at ${at.toLocaleString()} if nobody answers. The agent is told it timed out and goes on.`}
+    <Hint
+      text={`Seti denies this at ${at.toLocaleString()} if nobody answers. The agent is told it timed out and goes on.`}
     >
-      denies in {timeLeftLabel(left)}
-    </span>
+      <span className={cn('ml-auto text-2xs text-muted-foreground', left <= LAST_MINUTES_MS && 'text-warning-text')}>
+        denies in {timeLeftLabel(left)}
+      </span>
+    </Hint>
   )
 }

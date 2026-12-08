@@ -11,7 +11,8 @@ import {
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { FANOUT, SEEDS, seedTask } from './support/subtasks.js'
+import { expectHint } from './support/hint.js'
+import { FANOUT, SEEDS, fetchFresh, seedTask } from './support/subtasks.js'
 
 const OPENED_PR = 'https://github.com/e2e/dash/pull/42'
 const REVIEW_PR = 'https://github.com/e2e/review/pull/7'
@@ -34,7 +35,7 @@ test('a task shows running while a background subagent runs after its turn, unti
         : brief,
     )
   await page.route('**/api/tasks', async (route) => {
-    const response = await route.fetch()
+    const response = await fetchFresh(route)
     const body = (await response.json()) as Envelope<TaskListEntry[]>
     const data = body.data.map((task) => (task.id === id ? { ...task, ...listedSubtasks(briefs()) } : task))
     await route.fulfill({ response, json: { ...body, data } })
@@ -52,9 +53,8 @@ test('a task shows running while a background subagent runs after its turn, unti
   const main = page.getByRole('main')
   const header = main.getByRole('heading', { name: title }).locator('..')
   const listItem = main.getByRole('button', { name: new RegExp(`^${title}`) })
-  await expect(header.getByText('running', { exact: true })).toHaveAttribute('title', '1 subagent running')
-  await expect(listItem.getByRole('img', { name: 'running', exact: true })).toHaveAttribute(
-    'title',
+  await expectHint(page, header.getByText('running', { exact: true }), '1 subagent running')
+  await expect(listItem.getByRole('img', { name: 'running', exact: true })).toHaveAccessibleDescription(
     'running: 1 subagent running',
   )
 

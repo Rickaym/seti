@@ -105,10 +105,12 @@ function ToolRow({ tool, onChanged, onView }: RowProps) {
         <p className="break-words whitespace-pre-wrap text-muted-foreground">{tool.description}</p>
         <ToolEffect tool={tool} />
         <ToolNeeds needs={tool.needs} />
-        <p className="text-2xs break-all text-muted-foreground" title={tool.sha256}>
-          Proposed by {tool.proposer_title} {relativeTime(tool.updated_at)}, sha256{' '}
-          <code className="font-mono">{tool.sha256.slice(0, HASH_CHARS)}</code>
-        </p>
+        <Hint slow text={tool.sha256}>
+          <p className="text-2xs break-all text-muted-foreground">
+            Proposed by {tool.proposer_title} {relativeTime(tool.updated_at)}, sha256{' '}
+            <code className="font-mono">{tool.sha256.slice(0, HASH_CHARS)}</code>
+          </p>
+        </Hint>
       </div>
       <span className="flex shrink-0 items-center gap-2">
         <Hint text="Read the arguments and the script agents run">

@@ -1,5 +1,6 @@
 import { familyOf, hostPatternCaution, hostPatternMatches } from '@seti/shared'
 import { Check, Sparkles, TriangleAlert, X } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { checkHost, type HostEdit } from '@/hooks/useHostEdit'
@@ -89,19 +90,20 @@ function FamilySuggestion({
   }
   return (
     <div className="flex flex-col gap-0.5">
-      <Button
-        size="sm"
-        variant="outline"
-        className={`${ACTION} self-start`}
-        title={`Allow ${family.pattern} in place of ${asked}`}
-        disabled={disabled}
-        onClick={() => {
-          onAllow(family.pattern)
-        }}
-      >
-        <Sparkles />
-        {family.label}
-      </Button>
+      <Hint text={`Allow ${family.pattern} in place of ${asked}`}>
+        <Button
+          size="sm"
+          variant="outline"
+          className={`${ACTION} self-start`}
+          disabled={disabled}
+          onClick={() => {
+            onAllow(family.pattern)
+          }}
+        >
+          <Sparkles />
+          {family.label}
+        </Button>
+      </Hint>
       <code className="font-mono text-2xs break-all text-muted-foreground">{family.pattern}</code>
       <Caution pattern={family.pattern} />
     </div>

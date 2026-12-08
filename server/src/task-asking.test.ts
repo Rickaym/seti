@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { sql, tasks } from './db.js'
 import { endSession, runTurn } from './runner.js'
-import { USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
 
 /** Answers each prompt by its first word: a question, a question tool, a failure, a held turn. */
@@ -42,7 +42,7 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 }))
 
 const app = createApp()
-const headers = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendOk } = userApi(app, { prefix: '/api/tasks' })
 const created: string[] = []
 
 async function newTask(): Promise<string> {
@@ -52,13 +52,7 @@ async function newTask(): Promise<string> {
   return id
 }
 
-async function read<T>(path: string): Promise<T> {
-  const res = await app.request(`/api/tasks${path}`, { headers })
-  expect(res.status).toBe(200)
-  return ((await res.json()) as { data: T }).data
-}
-
-const asking = async (id: string) => (await read<Task>(`/${id}`)).asking
+const asking = async (id: string) => (await sendOk<Task>('GET', `/${id}`)).asking
 
 async function finishTurn(id: string, prompt: string): Promise<void> {
   await runTurn(id, prompt)
@@ -77,7 +71,7 @@ describe('agents asking the user', () => {
     await finishTurn(id, 'question')
 
     expect(await asking(id)).toBe(true)
-    const entry = (await read<TaskListEntry[]>('')).find((task) => task.id === id)
+    const entry = (await sendOk<TaskListEntry[]>('GET', '')).find((task) => task.id === id)
     expect(entry).toMatchObject({ asking: true, question: 'Should I open the PR now?' })
     const status = entry && listedStatus(entry)
     expect(status).toBe('asking')
@@ -102,7 +96,7 @@ describe('agents asking the user', () => {
     await finishTurn(id, 'question')
     await finishTurn(id, 'thanks')
     expect(await asking(id)).toBe(false)
-    expect((await read<TaskListEntry[]>('')).find((task) => task.id === id)?.question).toBeNull()
+    expect((await sendOk<TaskListEntry[]>('GET', '')).find((task) => task.id === id)?.question).toBeNull()
   })
 
   it('does not mark a turn whose last tool use was AskUserQuestion, which waits as questions', async () => {
@@ -114,7 +108,7 @@ describe('agents asking the user', () => {
   it('leaves a failed turn as an error, even when it ended on a question', async () => {
     const id = await newTask()
     await finishTurn(id, 'fail')
-    const task = await read<Task>(`/${id}`)
+    const task = await sendOk<Task>('GET', `/${id}`)
     expect(task.status).toBe('error')
     expect(task.asking).toBe(false)
   })

@@ -16,6 +16,7 @@ import { span, type ContextInput } from './ea-context-tasks.js'
 import { followLiveContext, invalidateContext, isHardChange, liveContext } from './ea-context.js'
 import { assistant, toolResult, toolUse } from './subtask-fixtures.js'
 import { postTeamMessage } from './team.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 
 const NOW = Date.parse('2026-09-28T12:00:00Z')
@@ -485,6 +486,7 @@ describe('isHardChange', () => {
 
 describe('GET /api/ea/context', () => {
   const app = createApp()
+  const { sendRaw } = userApi(app)
   const LOCAL = { host: '127.0.0.1:3006', ...USER_AUTH }
   let count = 0
 
@@ -496,7 +498,7 @@ describe('GET /api/ea/context', () => {
   }
 
   const fetchContext = async () => {
-    const res = await app.request('/api/ea/context', { headers: LOCAL })
+    const res = await sendRaw('GET', '/ea/context', undefined, LOCAL)
     expect(res.status).toBe(200)
     return ((await res.json()) as { data: EaContext }).data
   }

@@ -20,6 +20,7 @@ import { approvalCeilings } from './store/approval-ceilings.js'
 import { auditEvents } from './store/audit.js'
 import { codexSettings } from './store/codex-settings.js'
 import { setTaskSetiControl } from './tasks.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -82,6 +83,7 @@ describe('approval regimes', () => {
 })
 
 const app = createApp()
+const { sendRaw } = userApi(app)
 let count = 0
 
 async function newTask(runtime: Task['runtime']): Promise<Task> {
@@ -124,11 +126,7 @@ async function startFrom(caller: Task): Promise<Task> {
 
 async function startAs(auth: Record<string, string>): Promise<Task> {
   setPlannerModel(async () => Promise.resolve({ title: 'Started' }))
-  const response = await app.request('/api/tasks/start', {
-    method: 'POST',
-    headers: { host: 'localhost', ...auth, 'content-type': 'application/json' },
-    body: JSON.stringify({ prompt: 'look around' }),
-  })
+  const response = await sendRaw('POST', '/tasks/start', { prompt: 'look around' }, auth)
   expect(response.status).toBe(200)
   const { id } = ((await response.json()) as { data: { id: string } }).data
   await waitIdle(id)

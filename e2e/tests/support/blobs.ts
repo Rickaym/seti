@@ -3,6 +3,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
+import { expectHint } from './hint.js'
 import { modToggle } from './mods.js'
 import { pickOption } from './select.js'
 
@@ -77,18 +78,17 @@ export const bookmarkOf = (page: Page, agent: BlobAgent): Locator => rowOf(page,
 
 /**
  * Checks every seeded row. Off: Seti's bar and status shape. On: a bookmark blob with the
- * status's face and the marker's tooltip, no bar, and the marker hidden but kept for readers.
+ * status's face and the accent's tooltip, no bar, and the marker hidden but kept for readers.
  */
 export async function expectMarkers(page: Page, agents: readonly BlobAgent[], blobs: boolean): Promise<void> {
   for (const agent of agents) {
     const marker = markerOf(page, agent)
     const bookmark = bookmarkOf(page, agent)
     await expect(marker, agent.label).toHaveCount(1)
-    await expect(marker).toHaveAttribute('title', agent.label)
     if (blobs) {
       await expect(bookmark).toHaveAttribute('data-expression', agent.expression)
       await expect(bookmark).toBeVisible()
-      await expect(rowOf(page, agent).locator('[data-agent-accent]')).toHaveAttribute('title', agent.label)
+      await expectHint(page, rowOf(page, agent).locator('[data-agent-accent]'), agent.label)
       expect((await marker.boundingBox())?.width ?? 0, agent.label).toBeLessThanOrEqual(1)
       expect(await marker.evaluate((node) => [...node.children].every((child) => !child.checkVisibility()))).toBe(true)
       await expect(rowOf(page, agent)).toHaveCSS('background-image', 'none')

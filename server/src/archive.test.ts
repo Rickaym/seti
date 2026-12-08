@@ -25,6 +25,7 @@ import { prWatch } from './store/pr-watch.js'
 import { teamMembers } from './store/team.js'
 import { replyToMention } from './team-reply.js'
 import { ensureMember, postTeamMessage, teamRoster } from './team.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 import { waitIdle } from './wait-idle.js'
 
@@ -72,16 +73,10 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
 
 const app = createApp()
 const LOCAL = { host: 'localhost', ...USER_AUTH, 'content-type': 'application/json' }
+const { sendRaw } = userApi(app, { headers: {}, auth: LOCAL })
 const DAY = 24 * 60 * 60 * 1000
 const created: string[] = []
 let taskNumber = 0
-
-const request = async (method: string, route: string, body?: unknown) =>
-  app.request(`/api${route}`, {
-    method,
-    headers: LOCAL,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
 
 async function data<T>(response: Response): Promise<T> {
   expect(response.status, await response.clone().text()).toBe(200)
@@ -215,7 +210,7 @@ describe('archive and restore', () => {
     await addDoc(id, 'decided to ship the widget')
     const before = await stored(id)
 
-    const report = await data<ArchiveReport>(await request('POST', `/tasks/${id}/archive`, {}))
+    const report = await data<ArchiveReport>(await sendRaw('POST', `/tasks/${id}/archive`, {}))
 
     expect(report).toMatchObject({ task_id: id, rows: 1203, codec: 'zstd', worktrees: [], disk_bytes: 0 })
     expect(report.stored_bytes).toBeLessThan(report.raw_bytes / 4)
@@ -235,7 +230,7 @@ describe('archive and restore', () => {
     expect(tail.has_older).toBe(true)
     const pivot = before[700]?.id ?? 0
     const middle = await data<MessagePage>(
-      await request('GET', `/tasks/${id}/messages?limit=300&before=${String(pivot)}`),
+      await sendRaw('GET', `/tasks/${id}/messages?limit=300&before=${String(pivot)}`),
     )
     expect(middle.messages.map((row) => row.id)).toEqual(before.slice(400, 700).map((row) => row.id))
     const head = await archivedPage(id, 10, before[3]?.id)
@@ -244,11 +239,11 @@ describe('archive and restore', () => {
       before.slice(0, 3).map((row) => JSON.parse(row.payload) as unknown),
     )
     const single = await data<{ outward: string[] }>(
-      await request('GET', `/tasks/${id}/messages/${String(before[2]?.id ?? 0)}`),
+      await sendRaw('GET', `/tasks/${id}/messages/${String(before[2]?.id ?? 0)}`),
     )
     expect(single.outward).toEqual(['toolu_1', 'toolu_2'])
 
-    const restored = await data<RestoreReport>(await request('POST', `/tasks/${id}/unarchive`, {}))
+    const restored = await data<RestoreReport>(await sendRaw('POST', `/tasks/${id}/unarchive`, {}))
 
     expect(restored).toMatchObject({ task_id: id, rows: 1203, worktrees: [] })
     expect(await stored(id)).toEqual(before)
@@ -271,7 +266,7 @@ describe('archive and restore', () => {
     await archiveTask(id, { actor: 'user', removeWorktree: false })
     await sql`UPDATE task_archive SET sha256 = ${'0'.repeat(64)} WHERE task_id = ${id}`
 
-    const response = await request('POST', `/tasks/${id}/unarchive`, {})
+    const response = await sendRaw('POST', `/tasks/${id}/unarchive`, {})
 
     expect(response.status).toBe(500)
     expect(await errorOf(response)).toMatch(/checksum/)
@@ -282,17 +277,17 @@ describe('archive and restore', () => {
   it('refuses a working agent, and closes the session of an idle one', async () => {
     const id = await newTask('Busy agent')
     await busy(id)
-    const refused = await request('POST', `/tasks/${id}/archive`, {})
+    const refused = await sendRaw('POST', `/tasks/${id}/archive`, {})
     expect(refused.status).toBe(409)
     expect(await errorOf(refused)).toMatch(/stop it first/)
     await release(id)
     expect(sessionState(id).open).toBe(true)
 
-    await data<ArchiveReport>(await request('POST', `/tasks/${id}/archive`, { remove_worktree: false }))
+    await data<ArchiveReport>(await sendRaw('POST', `/tasks/${id}/archive`, { remove_worktree: false }))
 
     expect(sessionState(id)).toEqual({ open: false, background: 0 })
     expect(isRunning(id)).toBe(false)
-    const again = await request('POST', `/tasks/${id}/archive`, {})
+    const again = await sendRaw('POST', `/tasks/${id}/archive`, {})
     expect(again.status).toBe(409)
   })
 
@@ -300,14 +295,14 @@ describe('archive and restore', () => {
     const id = await newTask('Resting agent')
     await archiveTask(id, { actor: 'user', removeWorktree: false })
 
-    const sent = await request('POST', `/tasks/${id}/messages`, { prompt: 'hello' })
+    const sent = await sendRaw('POST', `/tasks/${id}/messages`, { prompt: 'hello' })
     expect(sent.status).toBe(409)
     expect(await errorOf(sent)).toBe('Agent "Resting agent" is archived; restore it first')
-    expect((await request('PATCH', `/tasks/${id}`, { title: 'Renamed' })).status).toBe(409)
-    expect((await request('POST', '/ea/watches', { task_id: id, note: '' })).status).toBe(409)
+    expect((await sendRaw('PATCH', `/tasks/${id}`, { title: 'Renamed' })).status).toBe(409)
+    expect((await sendRaw('POST', '/ea/watches', { task_id: id, note: '' })).status).toBe(409)
     await expect(runTurn(id, 'hello')).rejects.toThrow(/archived/)
-    expect((await request('GET', `/tasks/${id}`)).status).toBe(200)
-    expect((await request('DELETE', `/tasks/${id}`)).status).toBe(204)
+    expect((await sendRaw('GET', `/tasks/${id}`)).status).toBe(200)
+    expect((await sendRaw('DELETE', `/tasks/${id}`)).status).toBe(204)
   })
 
   it('archives and reports several agents at once', async () => {
@@ -315,12 +310,12 @@ describe('archive and restore', () => {
     const second = await newTask('Bulk two')
     await busy(second)
     const result = await data<{ archived: ArchiveReport[]; refused: { task_id: string }[] }>(
-      await request('POST', '/tasks/archive', { task_ids: [first, second, 'missing'] }),
+      await sendRaw('POST', '/tasks/archive', { task_ids: [first, second, 'missing'] }),
     )
     expect(result.archived.map((report) => report.task_id)).toEqual([first])
     expect(result.refused.map((entry) => entry.task_id)).toEqual([second, 'missing'])
     await release(second)
-    expect((await request('POST', '/tasks/archive', { task_ids: [] })).status).toBe(400)
+    expect((await sendRaw('POST', '/tasks/archive', { task_ids: [] })).status).toBe(400)
   })
 })
 
@@ -343,10 +338,10 @@ describe('what an archived agent is left out of', () => {
 
     await archiveTask(archived, { actor: 'user', removeWorktree: false })
 
-    const listed = await data<TaskListEntry[]>(await request('GET', '/tasks'))
+    const listed = await data<TaskListEntry[]>(await sendRaw('GET', '/tasks'))
     expect(listed.map((task) => task.id)).toContain(active)
     expect(listed.map((task) => task.id)).not.toContain(archived)
-    const archivedList = await data<ArchivedTaskEntry[]>(await request('GET', '/tasks/archived'))
+    const archivedList = await data<ArchivedTaskEntry[]>(await sendRaw('GET', '/tasks/archived'))
     expect(archivedList.find((task) => task.id === archived)?.archive).toMatchObject({ actor: 'user', rows: 0 })
     const watched = await prWatch.watched()
     expect(watched).toContain(shared)
@@ -414,7 +409,7 @@ describe('what an archived agent is left out of', () => {
     await addDoc(id, 'the flamingo migration plan')
     await archiveTask(id, { actor: 'user', removeWorktree: false })
     const found = await data<{ hits: { task_id: string; archived: boolean }[] }>(
-      await request('GET', '/ea/search?q=flamingo%20migration&mode=text'),
+      await sendRaw('GET', '/ea/search?q=flamingo%20migration&mode=text'),
     )
     expect(found.hits).toEqual([expect.objectContaining({ task_id: id, archived: true })])
   })
@@ -494,7 +489,7 @@ describe('worktrees', () => {
 })
 
 describe('auto archive', () => {
-  const statusOf = async () => data<AutoArchiveStatus>(await request('GET', '/archive/settings'))
+  const statusOf = async () => data<AutoArchiveStatus>(await sendRaw('GET', '/archive/settings'))
 
   it('archives COMPLETE agents idle long enough, and nothing that waits on anything', async () => {
     const old = await completeTask('Old and done', 5)
@@ -530,10 +525,10 @@ describe('auto archive', () => {
     })
     expect(status.preview).toEqual({ count: 1, tasks: [expect.objectContaining({ id: old, title: 'Old and done' })] })
 
-    const off = await request('PUT', '/archive/settings', { enabled: false, days: 3 })
+    const off = await sendRaw('PUT', '/archive/settings', { enabled: false, days: 3 })
     expect((await data<AutoArchiveStatus>(off)).settings).toMatchObject({ enabled: false, days: 3 })
     expect(await sweepAutoArchive('system')).toEqual({ archived: [], failed: [] })
-    await data(await request('PUT', '/archive/settings', { enabled: true, days: 3 }))
+    await data(await sendRaw('PUT', '/archive/settings', { enabled: true, days: 3 }))
 
     const swept = await sweepAutoArchive('system')
 
@@ -561,25 +556,25 @@ describe('auto archive', () => {
 
   it('lets the user run the rule while it is off, and checks its input', async () => {
     const id = await completeTask('Done a while ago', 10)
-    await data(await request('PUT', '/archive/settings', { enabled: false, days: 7 }))
+    await data(await sendRaw('PUT', '/archive/settings', { enabled: false, days: 7 }))
     expect((await statusOf()).preview.count).toBe(1)
-    const swept = await data<{ archived: ArchiveReport[] }>(await request('POST', '/archive/sweep', {}))
+    const swept = await data<{ archived: ArchiveReport[] }>(await sendRaw('POST', '/archive/sweep', {}))
     expect(swept.archived.map((report) => report.task_id)).toEqual([id])
     expect((await statusOf()).archived.count).toBeGreaterThan(0)
-    expect((await request('PUT', '/archive/settings', { enabled: true, days: 0 })).status).toBe(400)
-    await data(await request('PUT', '/archive/settings', { enabled: true, days: 3 }))
+    expect((await sendRaw('PUT', '/archive/settings', { enabled: true, days: 0 })).status).toBe(400)
+    await data(await sendRaw('PUT', '/archive/settings', { enabled: true, days: 3 }))
   })
 
   it('turns Resume after restart off alone and keeps the rule', async () => {
     const off = await data<AutoArchiveStatus>(
-      await request('PUT', '/archive/settings', { resume_after_restart: false }),
+      await sendRaw('PUT', '/archive/settings', { resume_after_restart: false }),
     )
     expect(off.settings).toMatchObject({ enabled: true, days: 3, resume_after_restart: false })
     await auditEvents.settled()
     expect(await auditEvents.latest('system.auto_archive_changed')).toMatchObject({
       summary: expect.stringContaining('resume after restart off') as unknown,
     })
-    await data(await request('PUT', '/archive/settings', { resume_after_restart: true }))
+    await data(await sendRaw('PUT', '/archive/settings', { resume_after_restart: true }))
   })
 })
 

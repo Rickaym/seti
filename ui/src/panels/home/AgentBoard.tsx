@@ -1,5 +1,6 @@
 import { listedStatus, type ArchivedTaskEntry, type HomeAgentStats, type TaskListEntry } from '@seti/shared'
 import { GitMerge, Trophy } from 'lucide-react'
+import { Hint } from '@/components/Hint'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { cn } from '@/lib/utils'
 import { ArchivedLight, StatusLight } from '@/panels/tasks/StatusPill'
@@ -69,19 +70,17 @@ export function AgentBoard({
                 />
                 <span className="min-w-0 flex-1 truncate">{task.title}</span>
                 {'archive' in task ? <ArchivedLight /> : <StatusLight status={listedStatus(task)} place="home" />}
-                <span
-                  className="flex w-10 shrink-0 items-center justify-end gap-1 tabular-nums"
-                  title="PRs merged in 30 days"
-                >
-                  <GitMerge className="size-3 text-muted-foreground" aria-label="merged" />
-                  {entry.merged_30d}
-                </span>
-                <span
-                  className="shrink-0 text-right whitespace-nowrap text-muted-foreground tabular-nums"
-                  title="Turns in 30 days"
-                >
-                  {entry.turns_30d} {entry.turns_30d === 1 ? 'turn' : 'turns'}
-                </span>
+                <Hint text="PRs merged in 30 days">
+                  <span className="flex w-10 shrink-0 items-center justify-end gap-1 tabular-nums">
+                    <GitMerge className="size-3 text-muted-foreground" aria-label="merged" />
+                    {entry.merged_30d}
+                  </span>
+                </Hint>
+                <Hint text="Turns in 30 days">
+                  <span className="shrink-0 text-right whitespace-nowrap text-muted-foreground tabular-nums">
+                    {entry.turns_30d} {entry.turns_30d === 1 ? 'turn' : 'turns'}
+                  </span>
+                </Hint>
               </button>
             </li>
           ))}

@@ -305,7 +305,7 @@ export function App() {
         {!narrow && !sidebar.hidden && <Sidebar active={route.section} onSelect={select} />}
         <main ref={main} {...PANEL} className="min-h-0 min-w-0 flex-1 overflow-hidden">
           <ErrorBoundary name={shown.name} resetKey={shown.key}>
-            <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading...</div>}>
+            <Suspense key={shown.key} fallback={<div className="p-6 text-sm text-muted-foreground">Loading...</div>}>
               {shown.view}
             </Suspense>
           </ErrorBoundary>

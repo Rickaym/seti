@@ -2,9 +2,10 @@ import type { FollowedThread, ThreadStopReason } from '@seti/shared'
 import { sql } from '../db.js'
 import { openUntil } from '../threads/expiry.js'
 import type { InboundMessage } from '../threads/sources.js'
+import { WATCHED } from './threads.js'
 
 const FOLLOW = sql`id::int AS id, task_id, service, space, container AS channel, thread, since, url,
-  last_sent_at, last_activity_at, replies, stopped_at, stop_reason, created_at, lifetime, every`
+  last_sent_at, last_activity_at, replies, stopped_at, stop_reason, created_at, lifetime, ${WATCHED} AS every`
 
 /** The instants before which a follow of one lifetime has gone quiet or grown too old. */
 interface LifetimeCutoffs {
@@ -57,7 +58,7 @@ export const threadReplies = {
   latestInChat: async (msg: InboundMessage, sentAfter: string, ordered: boolean, addressee: string | null = null) => {
     const [row] = await sql<FollowedThread[]>`SELECT ${FOLLOW} FROM thread_follow WHERE service = ${msg.service}
       AND container = ${msg.container} AND stopped_at IS NULL AND (${!ordered} OR since < ${msg.message})
-      AND last_sent_at >= ${sentAfter} AND NOT every
+      AND last_sent_at >= ${sentAfter} AND NOT ${WATCHED}
       AND (${addressee}::text IS NULL OR ${addressee}::text = ANY(addressees))
       ORDER BY last_sent_at DESC, id DESC LIMIT 1`
     return row
@@ -66,7 +67,7 @@ export const threadReplies = {
   /** The follow of the agent that wrote last in a chat whose open window (THR-10) holds `at`. */
   openInChat: async (msg: InboundMessage, at: string) => {
     const [row] = await sql<FollowedThread[]>`SELECT ${FOLLOW} FROM thread_follow WHERE service = ${msg.service}
-      AND container = ${msg.container} AND stopped_at IS NULL AND NOT every AND open_until >= ${at}
+      AND container = ${msg.container} AND stopped_at IS NULL AND NOT ${WATCHED} AND open_until >= ${at}
       ORDER BY last_sent_at DESC, id DESC LIMIT 1`
     return row
   },
@@ -76,10 +77,10 @@ export const threadReplies = {
     await sql`UPDATE thread_follow SET open_until = ${openUntil(at)} WHERE id = ${followId}`
   },
 
-  /** Follows of this whole chat the user added; where ids sort by time, only ones older than it. */
+  /** Follows that watch this whole chat; where ids sort by time, only ones older than it. */
   wholeChat: async (msg: InboundMessage, ordered: boolean): Promise<FollowedThread[]> =>
     sql<FollowedThread[]>`SELECT ${FOLLOW} FROM thread_follow WHERE service = ${msg.service}
-      AND container = ${msg.container} AND every AND stopped_at IS NULL AND (${!ordered} OR since < ${msg.message})`,
+      AND container = ${msg.container} AND ${WATCHED} AND stopped_at IS NULL AND (${!ordered} OR since < ${msg.message})`,
 
   /** Queues a reply for one followed thread; false when it was queued before. */
   add: async (reply: { follow: number; msg: InboundMessage; text: string; url: string | null }, at: string) => {

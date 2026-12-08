@@ -12,6 +12,7 @@ import { publishHeld, refreshShare, setShareFollow } from './share-follow.js'
 import { setSharing } from './shares.js'
 import { auditEvents } from './store/audit.js'
 import { sha256 } from './task-files.js'
+import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
@@ -29,19 +30,14 @@ const scratch = fs.mkdtempSync(path.join(path.dirname(SETI_HOME), 'share-follow-
 const cwd = path.join(scratch, 'agent')
 const outside = path.join(scratch, 'outside')
 const app = createApp()
+const { sendRaw } = userApi(app, { headers: {} })
+const hooks = userApi(app, { prefix: '', headers: {} })
 const BASE = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006' }
 const USER = { ...BASE, ...USER_AUTH }
 const EA = { ...BASE, ...EA_AUTH }
 const TASK = 'share-follow-task'
 const TOKEN = `ghp_${'a1B2c3D4'.repeat(5)}`
 const OTHER_TOKEN = `ghp_${'z9Y8x7W6'.repeat(5)}`
-
-const api = async (headers: Record<string, string>, method: string, url: string, body?: unknown) =>
-  app.request(`/api${url}`, {
-    method,
-    headers: { ...headers, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
 
 async function data<T>(res: Response): Promise<T> {
   expect(res.status, await res.clone().text()).toBe(200)
@@ -60,16 +56,18 @@ const write = (name: string, content: string | Buffer) => {
 async function share(name: string, content: string | Buffer, extra: Record<string, unknown> = {}) {
   write(name, content)
   const link = await data<ShareLink>(
-    await api(USER, 'POST', `/tasks/${TASK}/shares`, { root: 'cwd', path: name, ...extra }),
+    await sendRaw('POST', `/tasks/${TASK}/shares`, { root: 'cwd', path: name, ...extra }, USER),
   )
   return { id: link.share.id, token: link.url.slice(link.url.lastIndexOf('/') + 1) }
 }
 
 const served = async (token: string) =>
-  (await app.request(`/share/${token}/raw`, { headers: { host: BASE.host } })).text()
+  (await hooks.sendRaw('GET', `/share/${token}/raw`, undefined, { host: BASE.host })).text()
 
 const shareOf = async (id: string) =>
-  (await data<{ shares: Share[] }>(await api(USER, 'GET', '/shares'))).shares.find((each) => each.id === id)
+  (await data<{ shares: Share[] }>(await sendRaw('GET', '/shares', undefined, USER))).shares.find(
+    (each) => each.id === id,
+  )
 
 beforeAll(async () => {
   fs.mkdirSync(cwd, { recursive: true })
@@ -104,7 +102,7 @@ describe('a link that follows its file', () => {
     const { id, token } = await share('card.txt', 'before\n')
     write('card.txt', 'after\n')
     expect(await refreshShare(id)).toBe('published')
-    const page = await app.request(`/share/${token}`, { headers: { host: BASE.host } })
+    const page = await hooks.sendRaw('GET', `/share/${token}`, undefined, { host: BASE.host })
     expect(page.headers.get('cache-control')).toBe('no-store')
     expect(page.headers.get('etag')).toBeNull()
     expect(await page.text()).toContain(`/share/${token}/card.png?v=2`)
@@ -122,7 +120,7 @@ describe('a link that follows its file', () => {
     expect(audited).toMatchObject({ actor: 'system', detail: { path: 'leaky.txt', lines: ['2'] } })
     expect(JSON.stringify(audited)).not.toContain(TOKEN)
     expect(await refreshShare(id)).toBe('unchanged')
-    const pending = await data<PendingRequests>(await api(USER, 'GET', '/requests'))
+    const pending = await data<PendingRequests>(await sendRaw('GET', '/requests', undefined, USER))
     expect(pending.shares).toContainEqual(expect.objectContaining({ id, path: 'leaky.txt', task_title: 'Follower' }))
     write('leaky.txt', 'clean\n')
     expect(await refreshShare(id)).toBe('unchanged')
@@ -165,12 +163,12 @@ describe('a link that follows its file', () => {
     expect(await refreshShare(id)).toBe('skipped')
     expect(await served(token)).toBe('first\n')
     const what = 'The EA cannot share files outside Seti; the user does that in Seti'
-    expect(await detailOf(await api(EA, 'PUT', `/shares/${id}/follow`, { follow: true }))).toBe(what)
+    expect(await detailOf(await sendRaw('PUT', `/shares/${id}/follow`, { follow: true }, EA))).toBe(what)
     const agent = { id: TASK, title: 'Follower', seti_control: 'full' as const }
     await expect(asAgent(agent, async () => setShareFollow(id, true))).rejects.toThrow(
       'Agents cannot share files outside Seti',
     )
-    expect((await data<Share>(await api(USER, 'PUT', `/shares/${id}/follow`, { follow: true }))).follow).toBe(true)
+    expect((await data<Share>(await sendRaw('PUT', `/shares/${id}/follow`, { follow: true }, USER))).follow).toBe(true)
     expect(await auditEvents.latest('task.share_follow')).toMatchObject({ actor: 'user', detail: { follow: true } })
     expect(await refreshShare(id)).toBe('published')
   })
@@ -188,10 +186,10 @@ describe('Publish this version', () => {
       'Agents cannot share files outside Seti',
     )
     const what = 'The EA cannot share files outside Seti; the user does that in Seti'
-    expect(await detailOf(await api(EA, 'POST', `/shares/${id}/publish`, { sha256: sha }))).toBe(what)
-    const wrong = await api(USER, 'POST', `/shares/${id}/publish`, { sha256: 'f'.repeat(64) })
+    expect(await detailOf(await sendRaw('POST', `/shares/${id}/publish`, { sha256: sha }, EA))).toBe(what)
+    const wrong = await sendRaw('POST', `/shares/${id}/publish`, { sha256: 'f'.repeat(64) }, USER)
     expect(wrong.status).toBe(409)
-    const published = await data<Share>(await api(USER, 'POST', `/shares/${id}/publish`, { sha256: sha }))
+    const published = await data<Share>(await sendRaw('POST', `/shares/${id}/publish`, { sha256: sha }, USER))
     expect(published).toMatchObject({ held: null, scan_override: true, version: 2 })
     expect(await served(token)).toBe(content)
     expect(await auditEvents.latest('task.share_updated')).toMatchObject({
@@ -206,7 +204,7 @@ describe('Publish this version', () => {
     write('race.txt', seen)
     expect(await refreshShare(id)).toBe('held')
     write('race.txt', `other\nmore\n${OTHER_TOKEN}\n`)
-    const res = await api(USER, 'POST', `/shares/${id}/publish`, { sha256: sha256(Buffer.from(seen)) })
+    const res = await sendRaw('POST', `/shares/${id}/publish`, { sha256: sha256(Buffer.from(seen)) }, USER)
     expect(res.status).toBe(409)
     expect(await detailOf(res)).toBe('race.txt changed again since you looked; review it now')
     expect(await served(token)).toBe('plain\n')

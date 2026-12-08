@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions } from './support/questions.js'
 import { CHECKS_QUESTION, SHIP_QUESTION, setiAnswers, setiAsker } from './support/seti-questions.js'
@@ -17,7 +18,7 @@ test("two questions from ask_question are answered in the agent's chat, and the 
   await expect(call).toContainText('Waiting for your answer below')
   const form = agentQuestions(page, asker)
   await expect(form.getByRole('radiogroup', { name: 'Ship' }).getByRole('radio')).toHaveText(['Yes', 'No'])
-  await expect(form.getByRole('radio', { name: /^Yes/ })).toHaveAttribute('title', 'Tag and publish it')
+  await expectHint(page, form.getByRole('radio', { name: /^Yes/ }), 'Tag and publish it')
   await expect(form.getByRole('checkbox', { name: /^(Unit|Lint|E2E)$/ })).toHaveCount(3)
   await form.getByRole('radio', { name: /^Yes/ }).click()
   await form.getByRole('checkbox', { name: /Lint/ }).click()
