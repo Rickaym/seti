@@ -512,6 +512,7 @@ STORAGE = {
                 "loss_per_day": 14_000_000_000,
                 "days_left": 3,
                 "level": "warning",
+                "docker_bytes": 128_000_000_000,
             },
             {
                 "path": "/var/lib/postgresql",
@@ -551,6 +552,17 @@ STORAGE = {
     ],
     "measuring": False,
     "schedule": {"enabled": False, "idle_days": 14, "last_run_at": None, "last_freed_bytes": None},
+    "docker": {
+        "images": {"count": 40, "bytes": 90_000_000_000, "reclaimable_bytes": 80_000_000_000},
+        "containers": {"count": 2, "bytes": 2_000_000_000, "reclaimable_bytes": 0},
+        "volumes": {"count": 3, "bytes": 6_000_000_000, "reclaimable_bytes": 1_000_000_000},
+        "build_cache": {"count": 900, "bytes": 30_000_000_000, "reclaimable_bytes": 28_000_000_000},
+        "total_bytes": 128_000_000_000,
+        "prunable_bytes": 108_000_000_000,
+        "measured_at": "2026-09-27T11:55:00.000Z",
+        "root_dir": "/data/docker",
+        "disk_path": "/home/u/.seti",
+    },
 }
 ROOTS = [
     {"id": "cwd", "label": "logout", "path": "/home/u/work/logout", "kind": "cwd", "exists": True},
@@ -1541,8 +1553,11 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
     assert read.text.splitlines() == [
         "Agents' folders and orphans take 40 GB; Clean could free 9 GB of rebuildable folders.",
         "The disk holding Seti's data and the agents' work has 42 GB free of 500 GB, losing about 14 GB "
-        "a day; full in about 3 days. It is filling up.",
+        "a day; full in about 3 days. Docker holds 128 GB of it. It is filling up.",
         "The disk holding PostgreSQL has 70 GB free of 120 GB.",
+        "Docker takes 128 GB: images 90 GB, build cache 30 GB, containers 2 GB, volumes 6 GB, measured "
+        "5 minutes ago. Pruning its unused images and build cache would free 108 GB; only the user "
+        "prunes, in Settings, Storage.",
         "Largest agents: Fix the logout button at least 30 GB, 9 GB rebuildable, 1 clone it made "
         "(idle, last active 2 hours ago).",
         "1 orphan folder no agent owns, 3 GB in all. 1 of them stays when orphans are removed, such as "

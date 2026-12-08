@@ -208,6 +208,10 @@ export const PLATFORM_ROUTES: CoverageTable = {
     'irreversible',
     'Remove orphan folders. Server refuses delegates: deletes folders no agent owns',
   ),
+  'POST /api/storage/docker/prune': user(
+    'irreversible',
+    'Prune unused Docker images and build cache. Server refuses delegates: deletes them for good',
+  ),
   'PUT /api/storage/schedule': user(
     'irreversible',
     'Automatic clean schedule. Server refuses delegates: deletes on a timer',

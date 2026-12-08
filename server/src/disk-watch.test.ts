@@ -56,4 +56,13 @@ describe('the disk watch', () => {
       "Seti's data and the agents' work: 41 GB free of 466 GB, losing about 13 GB a day; full in about 3 days.",
     )
   })
+
+  it('names Docker when it holds a large share of the disk, and not when its share is small', () => {
+    const [disk] = health('warning').disks
+    if (disk === undefined) {
+      throw new Error('the fixture has a disk')
+    }
+    expect(diskLine({ ...disk, docker_bytes: 128 * GB })).toMatch(/full in about 3 days\. Docker holds 119 GB of it\.$/)
+    expect(diskLine({ ...disk, docker_bytes: 10 * GB })).not.toContain('Docker')
+  })
 })

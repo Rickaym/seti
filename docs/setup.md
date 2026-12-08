@@ -348,6 +348,7 @@ Seti would refuse.
 | `SETI_REDIS_URL`                                   | `/run/seti-redis/redis.sock` | Redis socket or `redis://` URL; `off` runs without Redis          |
 | `SETI_HOST`, `SETI_PORT`                           | `127.0.0.1`, `3006`          | Listen address                                                    |
 | `SETI_PUBLIC_URL`                                  | unset                        | Public origin, such as `https://seti.example.com`                 |
+| `SETI_DOCKER_SOCKET`                               | `/var/run/docker.sock`       | Docker socket Storage reads; `off` for none                       |
 | `SETI_ACCESS_TEAM`, `SETI_ACCESS_AUD`              | unset                        | Access team domain and application audience tag                   |
 | `SETI_ACCESS_EMAILS`                               | unset                        | Access identities allowed in; unset allows all Access admits      |
 | `SETI_AUTH_IDLE_DAYS`, `SETI_AUTH_MAX_DAYS`        | `7`, `30`                    | Passkey session idle and absolute limits                          |
@@ -902,6 +903,16 @@ Every removal is in the audit log with the folder, its path there and the bytes 
 can read this page and an agent's tree, and clean one agent once you say yes; only you remove
 orphans or change the automatic clean (RES-16 to RES-19 in
 [the protocol](protocol.md#15-resilience)).
+
+When a Docker daemon answers the Seti user, the disk row that holds Docker's data root also shows
+Docker: its total, what is unused, images, build cache, containers and volumes as
+`docker system df` counts them, and when that was read. Seti reads the daemon's socket
+(`SETI_DOCKER_SOCKET`, else `DOCKER_HOST` when it names a unix socket, else
+`/var/run/docker.sock`) at most every 10 minutes, in its storage worker, and only reads. Prune
+unused removes the images no container uses and the build cache no build uses, once you confirm
+the amount; it never touches volumes, containers or an image a container uses, and Seti never
+prunes on its own. When Docker takes a large share of a disk, the disk warning names it. Only you
+prune; the EA reads the numbers (RES-28).
 
 ## Channels: webhooks, pollers and reminders
 

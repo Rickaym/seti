@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import {
+  diskDockerText,
   diskHoldsText,
   diskTrendText,
   formatBytes,
@@ -12,6 +13,7 @@ import {
 import { audit } from './audit.js'
 import { SCRATCH_ROOT, SETI_HOME } from './config.js'
 import { diskLevel, diskTrend, TREND_WINDOW_MS, worsened, worstLevel } from './disk-trend.js'
+import { dockerBytesOn } from './docker-usage.js'
 import { errorText } from './error-text.js'
 import { pushToEveryDevice } from './notifications.js'
 import { diskStore } from './store/disk.js'
@@ -71,15 +73,22 @@ async function readDisk(mount: Mount, at: number): Promise<DiskWatch | null> {
   await diskStore.add(key, new Date(at).toISOString(), free, total)
   const trend = diskTrend(await diskStore.since(key, new Date(at - TREND_WINDOW_MS).toISOString()), total, at)
   const level = diskLevel(free, total, trend.days_left)
-  return { path: mount.path, holds: mount.holds, total_bytes: total, free_bytes: free, ...trend, level }
+  const docker = dockerBytesOn(mount.dev)
+  const disk = { path: mount.path, holds: mount.holds, total_bytes: total, free_bytes: free, ...trend, level }
+  return docker === undefined ? disk : { ...disk, docker_bytes: docker }
 }
 
-/** "Seti's data: 44 GB free of 503 GB, losing about 14 GB a day; full in about 3 days." */
+/**
+ * "Seti's data: 44 GB free of 503 GB, losing about 14 GB a day; full in about 3 days.", naming
+ * Docker when it is among the disk's largest consumers.
+ */
 export function diskLine(disk: DiskWatch): string {
   const trend = diskTrendText(disk)
   const space = `${formatBytes(disk.free_bytes)} free of ${formatBytes(disk.total_bytes)}`
   const rate = trend === null ? '' : `, ${trend}`
-  return `${diskHoldsText(disk.holds)}: ${space}${rate}.`
+  const docker = diskDockerText(disk)
+  const named = docker === null ? '' : ` ${docker}.`
+  return `${diskHoldsText(disk.holds)}: ${space}${rate}.${named}`
 }
 
 const TITLES: Record<Exclude<DiskLevel, 'ok'>, string> = {

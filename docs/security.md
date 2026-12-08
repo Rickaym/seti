@@ -467,6 +467,15 @@ prompt, file and command output the agent sends, so add only a server you would 
   128k window, Seti gives the agent a lean set of its own tools and starts your servers that are
   on only by default off (RT-18); turn on in the agent's settings only the servers it needs.
 
+## Docker's socket
+
+Whoever can use the Docker socket can run anything as root on the host, so Seti's use of it is
+narrow. When the Seti user may reach a daemon (`SETI_DOCKER_SOCKET`, `off` turns it off), Storage
+reads its info and disk use through the storage worker. The only write is Prune unused, which
+removes images no container uses and build cache no build uses after you confirm the amount. The
+EA, agents and mods are refused it, and each prune is audited with the count and bytes freed.
+Seti never starts, stops or removes containers or volumes.
+
 ## MCP servers that run on the host
 
 A stdio MCP server normally runs inside each agent's sandbox, where it cannot reach the host's

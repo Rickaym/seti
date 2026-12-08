@@ -20,6 +20,8 @@ export interface DiskWatch {
   /** Days until it is full at that rate; null without a clear loss. */
   days_left: number | null
   level: DiskLevel
+  /** What Docker's data takes on this disk, when its data root is here and it was measured. */
+  docker_bytes?: number
 }
 
 /** The disks Seti reads on a slow timer, the worst level among them and what that level pauses. */
