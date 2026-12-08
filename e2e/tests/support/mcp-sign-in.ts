@@ -41,6 +41,8 @@ export async function mockSignInServers(page: Page): Promise<void> {
     session_id: 'e2e-sign-in',
     authorization_url: 'https://auth.example.com/authorize',
     callback_expected: false,
+    direct: false,
+    fallback_reason: null,
   }
   await page.route(/\/api\/mcp\/[^/]+\/auth\/start$/, async (route) =>
     route.fulfill({ json: { data: started, meta: {} } }),
@@ -88,6 +90,8 @@ export async function mockShortSignIn(page: Page): Promise<string[]> {
       session_id: 'e2e-short',
       authorization_url: 'https://auth.example.com/authorize',
       callback_expected: false,
+      direct: false,
+      fallback_reason: null,
     }
     await route.fulfill({ json: { data: answer, meta: {} } })
   })

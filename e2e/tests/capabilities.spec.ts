@@ -94,6 +94,8 @@ test("signs in from an agent's access when its session needs auth and the host p
     session_id: 'e2e-agent-sign-in',
     authorization_url: 'https://auth.example.com/authorize',
     callback_expected: true,
+    direct: false,
+    fallback_reason: null,
   }
   await page.route(/\/api\/mcp\/search\/auth\/start$/, async (route) => {
     starts.push(route.request().postDataJSON() as McpSignInInput)

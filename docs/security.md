@@ -175,7 +175,8 @@ These paths answer without a token, a session or Access, each with its own check
 limited); `/api/devices/pair` (a one-time code) and `/api/widget/summary` (a device proof); the
 static `/pair` page and `/.well-known/assetlinks.json`; `POST /hooks/<id>`; and `GET` or `HEAD` of
 `/share/<token>`, its `/raw`, `/p/1` to `/p/50`, `/card.png`, and an HTML share's `/frame` and
-`/code`. The app's own page and static files need no API credential; on a public hostname they
+`/code`. The MCP sign-in callback, `/api/mcp/auth/callback`, is not among them: it needs your
+session. The app's own page and static files need no API credential; on a public hostname they
 sit behind Access when Access is set up.
 
 A public address for share links or webhooks (Settings, Sharing and Channels) is a hostname that
@@ -466,6 +467,28 @@ prompt, file and command output the agent sends, so add only a server you would 
   tools; on a window of 64k tokens, one large server can fill it before the first word. Below a
   128k window, Seti gives the agent a lean set of its own tools and starts your servers that are
   on only by default off (RT-18); turn on in the agent's settings only the servers it needs.
+
+## MCP sign-ins that return to Seti
+
+With `SETI_PUBLIC_URL` set, a sign-in to an MCP server that you start in your own browser comes
+back to `GET /api/mcp/auth/callback` on that address, instead of to a `localhost` page you copy
+from. Seti runs the OAuth authorization-code flow itself, with PKCE and its own redirect URI. It
+registers a client for that URI where the server offers registration, or uses the server's own
+client, whose card shows the redirect URI to add at its provider.
+
+The callback sits behind the same sign-in as the rest of the API, on Seti's own hostname only,
+never on a public address for share links or webhooks. It accepts only a `state` that Seti issued
+to the same browser session in the last 10 minutes, once, and acts only on the server and the
+repository or agent that `state` was issued for. A wrong, reused, expired or foreign `state`
+changes nothing. The code is spent at once, and the browser moves to a clean address before
+anything shows, so the code is not left in the address bar or history; it never reaches the
+logs, the audit detail or a transcript. The result page is Seti's own, with no script. Calls
+are rate limited per client. The EA and agents can neither finish such a sign-in nor start one:
+a sign-in they start ends with pasting the address, as before.
+
+The tokens land in Claude Code's own credentials file, in its format and under its key, so
+Claude Code and the egress proxy use and refresh them as if Claude Code had signed in. A server
+that refuses Seti's address keeps the paste box, with one line saying why.
 
 ## MCP servers that run on the host
 

@@ -340,39 +340,39 @@ Seti would refuse.
 
 ### Server
 
-| Variable                                           | Default                      | Purpose                                                           |
-| -------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------- |
-| `SETI_HOME`                                        | `~/.seti`                    | Seti's data directory                                             |
-| `SETI_CREDENTIALS_DIR`                             | `SETI_HOME/credentials`      | Secrets outside systemd; under systemd, `LoadCredential=` wins    |
-| `SETI_DATABASE_URL`                                | `seti` on the local socket   | PostgreSQL database as a libpq URL                                |
-| `SETI_REDIS_URL`                                   | `/run/seti-redis/redis.sock` | Redis socket or `redis://` URL; `off` runs without Redis          |
-| `SETI_HOST`, `SETI_PORT`                           | `127.0.0.1`, `3006`          | Listen address                                                    |
-| `SETI_PUBLIC_URL`                                  | unset                        | Public origin, such as `https://seti.example.com`                 |
-| `SETI_ACCESS_TEAM`, `SETI_ACCESS_AUD`              | unset                        | Access team domain and application audience tag                   |
-| `SETI_ACCESS_EMAILS`                               | unset                        | Access identities allowed in; unset allows all Access admits      |
-| `SETI_AUTH_IDLE_DAYS`, `SETI_AUTH_MAX_DAYS`        | `7`, `30`                    | Passkey session idle and absolute limits                          |
-| `SETI_ANDROID_PACKAGE`, `SETI_ANDROID_CERT_SHA256` | unset                        | A self-built Android app to trust until Settings sets one         |
-| `SETI_CLAUDE_HOME`, `SETI_CLAUDE_BIN`              | `~/.claude`, see below       | Claude Code config, and the binary sessions run                   |
-| `SETI_SCRATCH_ROOT`                                | `~/work`                     | Where each new agent gets its own folder                          |
-| `SETI_SOURCE_DIR`                                  | the clone Seti runs from     | The checkout whose git history What's new reads                   |
-| `SETI_SESSION_IDLE_MINUTES`                        | `15`                         | How long an idle agent's process stays open                       |
-| `SETI_NODE`                                        | unset                        | `split` runs agents in a separate node process (`start-node`)     |
-| `SETI_MEMORY_SCOPES`                               | on                           | `off` runs agents without systemd memory and CPU caps             |
-| `SETI_AUDIT_RETENTION_DAYS`                        | `365`                        | Days the audit log keeps events                                   |
-| `SETI_TASK_RETENTION_DAYS`                         | unset                        | Days idle before a task is deleted; unset keeps all               |
-| `SETI_POLLER_WORKERS`                              | `2`                          | Worker threads for poller scripts, 1 to 3                         |
-| `SETI_MOD_WORKERS`                                 | `1`                          | Locked-down processes for third-party mod logic, 1 to 3           |
-| `SETI_BACKUP_PUBLIC_KEY`                           | unset                        | Key backups are encrypted to; unset turns backups off             |
-| `SETI_BACKUP_KEEP`, `SETI_BACKUP_INTERVAL_HOURS`   | `14`, `24`                   | Backups kept and hours between them                               |
-| `SETI_EA_URL`                                      | `http://127.0.0.1:3007`      | Where `/api/ea` forwards to                                       |
-| `SETI_EA_ENV`                                      | `SETI_HOME/ea.env`           | Env file Seti reads `OPENAI_API_KEY` from, as a fallback          |
-| `OPENAI_API_KEY`                                   | unset                        | Embeddings for EA search, when the `openai-api-key` file is empty |
-| `SETI_WEATHER_URL`                                 | Open-Meteo                   | Weather mod's forecast, on api.open-meteo.com; `off` disables     |
-| `SETI_MCP_REGISTRY_URL`                            | MCP Registry                 | Where Add server searches, registry.modelcontextprotocol.io       |
-| `SETI_SAFE_MODE`                                   | unset                        | `1` keeps every third-party mod off, whatever Settings, Mods says |
-| `NODE_ENV`                                         | unset                        | `development` makes a run create its own secrets (see below)      |
-| `SETI_DEV_CREDENTIALS_DIR`                         | `SETI_HOME/dev-credentials`  | Secrets of a development or test run                              |
-| `SETI_TEST_MODS`                                   | unset                        | `1` loads the mods Seti's own tests use, in a development run     |
+| Variable                                           | Default                      | Purpose                                                                      |
+| -------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------- |
+| `SETI_HOME`                                        | `~/.seti`                    | Seti's data directory                                                        |
+| `SETI_CREDENTIALS_DIR`                             | `SETI_HOME/credentials`      | Secrets outside systemd; under systemd, `LoadCredential=` wins               |
+| `SETI_DATABASE_URL`                                | `seti` on the local socket   | PostgreSQL database as a libpq URL                                           |
+| `SETI_REDIS_URL`                                   | `/run/seti-redis/redis.sock` | Redis socket or `redis://` URL; `off` runs without Redis                     |
+| `SETI_HOST`, `SETI_PORT`                           | `127.0.0.1`, `3006`          | Listen address                                                               |
+| `SETI_PUBLIC_URL`                                  | unset                        | Public origin, such as `https://seti.example.com`; MCP sign-ins return to it |
+| `SETI_ACCESS_TEAM`, `SETI_ACCESS_AUD`              | unset                        | Access team domain and application audience tag                              |
+| `SETI_ACCESS_EMAILS`                               | unset                        | Access identities allowed in; unset allows all Access admits                 |
+| `SETI_AUTH_IDLE_DAYS`, `SETI_AUTH_MAX_DAYS`        | `7`, `30`                    | Passkey session idle and absolute limits                                     |
+| `SETI_ANDROID_PACKAGE`, `SETI_ANDROID_CERT_SHA256` | unset                        | A self-built Android app to trust until Settings sets one                    |
+| `SETI_CLAUDE_HOME`, `SETI_CLAUDE_BIN`              | `~/.claude`, see below       | Claude Code config, and the binary sessions run                              |
+| `SETI_SCRATCH_ROOT`                                | `~/work`                     | Where each new agent gets its own folder                                     |
+| `SETI_SOURCE_DIR`                                  | the clone Seti runs from     | The checkout whose git history What's new reads                              |
+| `SETI_SESSION_IDLE_MINUTES`                        | `15`                         | How long an idle agent's process stays open                                  |
+| `SETI_NODE`                                        | unset                        | `split` runs agents in a separate node process (`start-node`)                |
+| `SETI_MEMORY_SCOPES`                               | on                           | `off` runs agents without systemd memory and CPU caps                        |
+| `SETI_AUDIT_RETENTION_DAYS`                        | `365`                        | Days the audit log keeps events                                              |
+| `SETI_TASK_RETENTION_DAYS`                         | unset                        | Days idle before a task is deleted; unset keeps all                          |
+| `SETI_POLLER_WORKERS`                              | `2`                          | Worker threads for poller scripts, 1 to 3                                    |
+| `SETI_MOD_WORKERS`                                 | `1`                          | Locked-down processes for third-party mod logic, 1 to 3                      |
+| `SETI_BACKUP_PUBLIC_KEY`                           | unset                        | Key backups are encrypted to; unset turns backups off                        |
+| `SETI_BACKUP_KEEP`, `SETI_BACKUP_INTERVAL_HOURS`   | `14`, `24`                   | Backups kept and hours between them                                          |
+| `SETI_EA_URL`                                      | `http://127.0.0.1:3007`      | Where `/api/ea` forwards to                                                  |
+| `SETI_EA_ENV`                                      | `SETI_HOME/ea.env`           | Env file Seti reads `OPENAI_API_KEY` from, as a fallback                     |
+| `OPENAI_API_KEY`                                   | unset                        | Embeddings for EA search, when the `openai-api-key` file is empty            |
+| `SETI_WEATHER_URL`                                 | Open-Meteo                   | Weather mod's forecast, on api.open-meteo.com; `off` disables                |
+| `SETI_MCP_REGISTRY_URL`                            | MCP Registry                 | Where Add server searches, registry.modelcontextprotocol.io                  |
+| `SETI_SAFE_MODE`                                   | unset                        | `1` keeps every third-party mod off, whatever Settings, Mods says            |
+| `NODE_ENV`                                         | unset                        | `development` makes a run create its own secrets (see below)                 |
+| `SETI_DEV_CREDENTIALS_DIR`                         | `SETI_HOME/dev-credentials`  | Secrets of a development or test run                                         |
+| `SETI_TEST_MODS`                                   | unset                        | `1` loads the mods Seti's own tests use, in a development run                |
 
 `SETI_CLAUDE_BIN` defaults to a working `claude` on PATH, else the binary the Agent SDK ships.
 Without `SETI_DATABASE_URL`, a `SETI_HOME` other than `~/.seti` gets its own database, named after
@@ -658,6 +658,15 @@ Add server opens a catalog of common connectors and searches the
 fills the form, and the values stay yours to enter. Google Workspace servers take your own OAuth
 client; Seti passes its secret to `claude mcp add` through `MCP_CLIENT_SECRET`, never on the
 command line. Servers that sign in with OAuth show Sign in once added.
+
+With `SETI_PUBLIC_URL` set, Sign in sends you to the provider and the provider sends you straight
+back to Seti, on the phone app too, with nothing to paste. A server that offers client
+registration needs nothing more. A server with your own OAuth client, such as Google's, shows
+Redirect URI on its card: add that address, `https://<your Seti host>/api/mcp/auth/callback`, to
+the client's authorized redirect URIs at the provider (for Google, a client of type Web
+application). A VPN-only address works, since only your own browser follows the redirect. Without
+`SETI_PUBLIC_URL`, or for a server that accepts only `localhost` addresses, the sign-in ends with
+pasting the address you land on, and Paste instead in the sign-in dialog does the same on demand.
 
 ### An MCP server that needs your machine
 

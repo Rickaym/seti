@@ -43,6 +43,11 @@ export interface McpServer {
   client_secret_missing?: boolean
   /** True when the host's sign-in holds no refresh token, so it ends with its access token. */
   short_sign_in?: boolean
+  /**
+   * For a server with its own OAuth client: the redirect URI to register with its provider so a
+   * sign-in returns to Seti, or null while Seti has no address of its own (SETI_PUBLIC_URL).
+   */
+  redirect_uri?: string | null
   /** The runtimes whose agents can use it; absent from a probe as stored or of unknown transport. */
   runtimes?: StoredRuntime[]
 }

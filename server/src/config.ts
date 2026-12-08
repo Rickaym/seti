@@ -184,6 +184,11 @@ export const PR_POLL_MS = DEV_MODE
   ? (readCount('SETI_PR_POLL_MS', process.env.SETI_PR_POLL_MS, 'milliseconds') ?? 60_000)
   : 60_000
 
+/** How long a direct MCP sign-in waits for its callback; tests shorten it to see one expire. */
+export const MCP_SIGN_IN_TTL_MS = DEV_MODE
+  ? (readCount('SETI_MCP_SIGN_IN_TTL_MS', process.env.SETI_MCP_SIGN_IN_TTL_MS, 'milliseconds') ?? 600_000)
+  : 600_000
+
 /** No focused page and no live call for this long counts as away; tests shorten it to see a brief. */
 export const AWAY_AFTER_MS = DEV_MODE
   ? (readCount('SETI_AWAY_MS', process.env.SETI_AWAY_MS, 'milliseconds') ?? AWAY_MS)

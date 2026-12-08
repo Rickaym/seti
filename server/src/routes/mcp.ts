@@ -26,6 +26,7 @@ import {
 } from '../mcp-actions.js'
 import { mcpAuth } from '../mcp-auth.js'
 import { listConnectors } from '../mcp-connectors.js'
+import { mcpCallback } from '../mcp-direct-callback.js'
 import { setHostServer } from '../mcp-host.js'
 import { mcpCatalog, setMcpDefault } from '../mcp-selection.js'
 import { noteSignedIn } from '../mcp-session-status.js'
@@ -71,6 +72,7 @@ export const mcpRoutes = new Hono()
     const { scope, repo_id } = c.req.valid('query')
     return ok(c, await removeMcpServer(c.req.valid('param').name, scope, repo_id))
   })
+  .get('/auth/callback', mcpCallback)
   .post('/auth/:session_id/complete', notEa('finish an OAuth sign-in'), validJson(mcpAuthCompleteInput), async (c) => {
     const id = c.req.param('session_id')
     const server = mcpAuth.serverOf(id)
@@ -90,8 +92,12 @@ export const mcpRoutes = new Hono()
     return c.body(null, 204)
   })
   .post('/:server/auth/start', validJson(mcpSignInInput), async (c) => {
-    const { repo_id, task_id } = c.req.valid('json')
-    return ok(c, await startMcpSignIn(c.req.param('server'), repo_id, task_id))
+    const { repo_id, task_id, return_to, paste } = c.req.valid('json')
+    const options = {
+      ...(return_to === undefined ? {} : { returnTo: return_to }),
+      ...(paste === true ? { paste } : {}),
+    }
+    return ok(c, await startMcpSignIn(c.req.param('server'), repo_id, task_id, options))
   })
   .put(
     '/:server/client-secret',

@@ -155,6 +155,7 @@ describe('withSignIn', () => {
       tokens: new Set(['signed']),
       secretsMissing: new Set(['fresh']),
       shortLived: new Set(['signed']),
+      redirectUri: 'https://seti.example.com/api/mcp/auth/callback',
     })
     expect(served.servers.map((s) => [s.name, s.status, s.sign_in])).toEqual([
       ['fresh', 'needs-auth', 'required'],
@@ -164,6 +165,8 @@ describe('withSignIn', () => {
     ])
     expect(served.servers.map((s) => s.client_secret_missing ?? false)).toEqual([true, false, false, false])
     expect(served.servers.map((s) => s.short_sign_in ?? false)).toEqual([false, true, false, false])
+    const callback = 'https://seti.example.com/api/mcp/auth/callback'
+    expect(served.servers.map((s) => s.redirect_uri)).toEqual([callback, callback, undefined, callback])
     expect(snapshot.servers[0]?.status).toBe('connected')
     expect(summarizeCapabilities(served).servers).toMatchObject({ connected: 3, 'needs-auth': 1 })
   })
