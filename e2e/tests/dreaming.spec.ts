@@ -13,6 +13,7 @@ test('the agent settings hold only the nightly switch; the Dreams log shows the 
   await dreamt(request, id)
   await page.goto(`/#agents/${id}`)
   await page.getByRole('main').getByRole('button', { name: 'Agent settings' }).click()
+  await page.getByRole('tab', { name: 'Session' }).click()
   await expect(dreams(page).getByRole('switch', { name: 'Nightly' })).toBeVisible()
   await expect(dreams(page)).toContainText('each change can be undone in Dreams')
   await expect(page.getByRole('button', { name: /Dream now|Dreaming|Last dream/ })).toHaveCount(0)
