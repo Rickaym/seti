@@ -9,8 +9,12 @@ test('a long press on an agent row shows its hint and opens nothing; a tap opens
   await holdDown(page, row)
   expect((await hintText(page)).split('\n')).toEqual(expect.arrayContaining(['idle']))
   await expect(page).toHaveURL(/#agents$/)
+  await page.evaluate(async () => {
+    await new Promise((settle) => requestAnimationFrame(() => requestAnimationFrame(settle)))
+  })
+  await expect(openHint(page), 'the hint stays after the finger lifts').toHaveAttribute('data-state', /open/)
 
-  await page.getByRole('heading', { name: 'Agents' }).tap()
+  await page.getByRole('heading', { name: 'Agents' }).first().tap()
   await expect(openHint(page)).toBeHidden()
   await row.tap()
   await expect(page).toHaveURL(new RegExp(`#agents/${id}$`))

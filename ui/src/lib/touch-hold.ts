@@ -15,12 +15,13 @@ interface Cancelable {
   stopPropagation: () => void
 }
 
-/** Pointer handlers that call `onHold` when a finger rests on the element, and swallow the tap. */
+/** Calls `onHold` when a finger rests on the element, swallows that tap, keeps it open on lift. */
 export interface HoldHandlers {
   onPointerDown: (event: PointerLike) => void
   onPointerMove: (event: PointerLike) => void
   onPointerUp: () => void
   onPointerCancel: () => void
+  onPointerLeave: (event: PointerLike & Cancelable) => void
   onContextMenu: (event: Cancelable) => void
   onClickCapture: (event: Cancelable) => void
 }
@@ -56,6 +57,11 @@ export function holdHandlers(onHold: () => void): HoldHandlers {
     },
     onPointerUp: cancel,
     onPointerCancel: cancel,
+    onPointerLeave: (event) => {
+      if (event.pointerType === 'touch') {
+        event.preventDefault()
+      }
+    },
     onContextMenu: (event) => {
       if (start !== null) {
         fire()

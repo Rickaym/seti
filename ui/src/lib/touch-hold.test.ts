@@ -33,6 +33,16 @@ describe('holdHandlers', () => {
     expect(next.preventDefault).not.toHaveBeenCalled()
   })
 
+  it('keeps the hint open when the finger lifts, and leaves a mouse leaving alone', () => {
+    const hold = holdHandlers(vi.fn())
+    const lift = { ...touch, ...click() }
+    hold.onPointerLeave(lift)
+    expect(lift.preventDefault).toHaveBeenCalled()
+    const away = { ...touch, pointerType: 'mouse', ...click() }
+    hold.onPointerLeave(away)
+    expect(away.preventDefault).not.toHaveBeenCalled()
+  })
+
   it('leaves a quick tap, a drag and a mouse press alone', () => {
     const onHold = vi.fn()
     const hold = holdHandlers(onHold)
