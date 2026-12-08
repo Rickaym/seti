@@ -1,50 +1,51 @@
 import { defineMod, type ModViewProps, type ModWindowPlace, type UiModApi } from '@seti/mod-api'
 import { NotepadText, SquareTerminal } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react'
+import { PadTabsBar } from './PadTabsBar.js'
 import { RunbookOverlay } from './RunbookPalette.js'
-import { PadStore } from './pad-store.js'
+import type { PadStore } from './pad-store.js'
+import { PadTabs } from './pad-tabs.js'
 import { PAD_MAX } from './pad-text.js'
 import { runbookClient, RunbookPaletteState } from './runbook-client.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
-const BACKUP_KEY = 'seti.text-pad.unsaved'
-
-/** This browser's copy of text a save has not stored yet; storage that throws keeps nothing. */
-const backup = {
-  read: () => {
+/** This browser's own values; storage that throws keeps nothing, so the text stays in memory only. */
+const local = {
+  read: (key: string) => {
     try {
-      return localStorage.getItem(BACKUP_KEY)
+      return localStorage.getItem(key)
     } catch {
       return null
     }
   },
-  write: (text: string | null) => {
+  write: (key: string, value: string | null) => {
     try {
-      if (text === null) {
-        localStorage.removeItem(BACKUP_KEY)
+      if (value === null) {
+        localStorage.removeItem(key)
       } else {
-        localStorage.setItem(BACKUP_KEY, text)
+        localStorage.setItem(key, value)
       }
     } catch {
-      // A browser without storage keeps the unsaved text in memory only.
+      // A browser without storage keeps the open tab and unsaved text in memory only.
     }
   },
 }
 
-interface PadParts {
+interface FieldProps {
   store: PadStore
   api: UiModApi
+  fieldRef?: Ref<HTMLTextAreaElement> | undefined
 }
 
-/** The text area itself: saves as typing pauses and on blur, and says so only when a save fails. */
-function PadField({
-  store,
-  api,
-  className,
-  fieldRef,
-}: PadParts & { className?: string; fieldRef?: Ref<HTMLTextAreaElement> }) {
+const FIELD_CLASS =
+  'field-sizing-fixed min-h-0 flex-1 resize-none border-0 px-4 py-2 text-base focus-visible:ring-inset md:text-sm dark:bg-transparent'
+
+const FULL = `This pad is full at ${PAD_MAX.toLocaleString('en')} characters.`
+
+/** One pad's text area: saves as typing pauses and on blur, and says so only when a save fails. */
+function PadField({ store, api, fieldRef }: FieldProps) {
   const state = useSyncExternalStore(store.subscribe, store.get)
-  const { PlainTextarea, cn } = api.kit
+  const { PlainTextarea } = api.kit
   return (
     <>
       <PlainTextarea
@@ -56,7 +57,7 @@ function PadField({
         maxLength={PAD_MAX}
         spellCheck
         aria-invalid={state.failure !== null}
-        className={cn('field-sizing-fixed min-h-0 flex-1 resize-none', className)}
+        className={FIELD_CLASS}
         onChange={(event) => {
           store.edit(event.target.value)
         }}
@@ -64,6 +65,7 @@ function PadField({
           void store.flush()
         }}
       />
+      {state.text.length >= PAD_MAX && <p className="shrink-0 px-4 py-1 text-xs text-muted-foreground">{FULL}</p>}
       {state.failure !== null && (
         <p role="alert" className="shrink-0 px-4 py-1 text-xs text-destructive">
           Not saved, retrying: {state.failure}
@@ -73,12 +75,47 @@ function PadField({
   )
 }
 
-const FIELD_CLASS = 'border-0 px-4 py-2 text-base focus-visible:ring-inset md:text-sm dark:bg-transparent'
+interface PaneProps {
+  tabs: PadTabs
+  api: UiModApi
+  touch: boolean
+  fieldRef?: Ref<HTMLTextAreaElement> | undefined
+}
+
+/** The tabs across the top and the open pad's text under them. */
+function PadPane({ tabs, api, touch, fieldRef }: PaneProps) {
+  const { active, failure } = useSyncExternalStore(tabs.subscribe, tabs.get)
+  return (
+    <>
+      <PadTabsBar kit={api.kit} tabs={tabs} touch={touch} />
+      {active === null ? (
+        <api.kit.PlainTextarea aria-label="Pad" placeholder="Notes" readOnly value="" className={FIELD_CLASS} />
+      ) : (
+        <PadField key={active} store={tabs.store(active)} api={api} fieldRef={fieldRef} />
+      )}
+      {failure !== null && (
+        <p role="alert" className="shrink-0 px-4 py-1 text-xs text-destructive">
+          The pads did not load: {failure}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Whether the open pad's last save failed, for the dot on the rail's icon. */
+function useFailed(tabs: PadTabs): boolean {
+  const { active } = useSyncExternalStore(tabs.subscribe, tabs.get)
+  const store = active === null ? null : tabs.store(active)
+  return useSyncExternalStore(
+    useCallback((listener: () => void) => store?.subscribe(listener) ?? (() => undefined), [store]),
+    () => store !== null && store.get().failure !== null,
+  )
+}
 
 /** On the rail, which is too narrow for text, the pad is an icon that opens it as a window. */
-function RailPad({ store, api, place }: PadParts & { place: ModWindowPlace }) {
+function RailPad({ tabs, api, place }: { tabs: PadTabs; api: UiModApi; place: ModWindowPlace }) {
   const open = useSyncExternalStore(place.subscribe, place.isOpen)
-  const failed = useSyncExternalStore(store.subscribe, () => store.get().failure !== null)
+  const failed = useFailed(tabs)
   const [clicked, setClicked] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -106,7 +143,7 @@ function RailPad({ store, api, place }: PadParts & { place: ModWindowPlace }) {
           onClick={() => {
             setClicked(!open)
             place.setOpen(!open)
-            void store.refresh()
+            void tabs.refresh()
           }}
         >
           <NotepadText className="size-[18px]" />
@@ -115,28 +152,28 @@ function RailPad({ store, api, place }: PadParts & { place: ModWindowPlace }) {
       </Hint>
       {open && (
         <FloatingWindow title="Pad" place={place} onClose={close}>
-          <PadField store={store} api={api} fieldRef={field} className={FIELD_CLASS} />
+          <PadPane tabs={tabs} api={api} touch={false} fieldRef={field} />
         </FloatingWindow>
       )}
     </>
   )
 }
 
-const padView = (api: UiModApi, store: PadStore, place: ModWindowPlace) =>
+const padView = (api: UiModApi, tabs: PadTabs, place: ModWindowPlace) =>
   function Pad({ layout }: ModViewProps) {
     useEffect(() => {
-      void store.refresh()
+      void tabs.refresh()
     }, [])
     if (layout === 'rail') {
-      return <RailPad store={store} api={api} place={place} />
+      return <RailPad tabs={tabs} api={api} place={place} />
     }
-    return <PadField store={store} api={api} className={FIELD_CLASS} />
+    return <PadPane tabs={tabs} api={api} touch={layout === 'drawer'} />
   }
 
 /** Opens the runbook palette from its chord, the palette and a terminal's bar. */
-function registerRunbook(api: UiModApi, store: PadStore): void {
+function registerRunbook(api: UiModApi, tabs: PadTabs): void {
   const palette = new RunbookPaletteState()
-  const client = runbookClient(api, async () => store.flush())
+  const client = runbookClient(api, async () => tabs.firstText())
   api.registerCommand({
     id: 'runbook',
     icon: SquareTerminal,
@@ -152,39 +189,32 @@ function registerRunbook(api: UiModApi, store: PadStore): void {
   })
 }
 
-/** A text pad at the bottom of the navigation, kept on the server and saved as the user types. */
+/** Pads as tabs at the bottom of the navigation, kept on the server and saved as the user types. */
 export const textPadUi = defineMod({
   manifest,
   ui: (api) => {
-    const store = new PadStore({
-      load: async () => (await api.request<{ text: string }>('GET', '/text')).text,
-      save: async (text) => {
-        await api.request('PUT', '/text', { text })
-      },
-      backup,
-      errorText: api.kit.errorText,
-    })
+    const tabs = new PadTabs({ request: api.request, errorText: api.kit.errorText, local })
     const refresh = () => {
       if (document.visibilityState === 'visible') {
-        void store.refresh()
+        void tabs.refresh()
       } else {
-        void store.flush()
+        void tabs.flush()
       }
     }
     const flush = () => {
-      void store.flush()
+      void tabs.flush()
     }
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
     window.addEventListener('pagehide', flush)
-    api.registerView({ id: 'pad', view: padView(api, store, api.kit.windowPlace('seti.text-pad.window')) })
-    registerRunbook(api, store)
+    api.registerView({ id: 'pad', view: padView(api, tabs, api.kit.windowPlace('seti.text-pad.window')) })
+    registerRunbook(api, tabs)
     api.onDispose(() => {
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', refresh)
       window.removeEventListener('pagehide', flush)
-      void store.flush()
-      store.dispose()
+      void tabs.flush()
+      tabs.dispose()
     })
   },
 })

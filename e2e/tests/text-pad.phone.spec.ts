@@ -36,7 +36,9 @@ test('the pad fills the drawer under the sections, saves itself and is there aft
   await field.tap()
   const slot = drawer.locator('[data-slot="nav-bottom"]')
   await expect(slot.getByRole('textbox')).toHaveCount(1)
-  await expect(slot.getByRole('button'), 'the pad holds nothing but its text area').toHaveCount(0)
+  await expect(slot.getByRole('tab'), 'the single pad shows as one tab').toHaveCount(1)
+  const buttons = await slot.getByRole('button').evaluateAll((all) => all.map((b) => b.ariaLabel))
+  expect(buttons, 'besides its tabs the pad holds New pad and the tab menu').toEqual(['New pad', 'Pad actions'])
 
   await field.fill('pick up keys')
   await expectSaved(request, 'pick up keys')

@@ -2714,11 +2714,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   NOT press Enter or send control characters, and MUST refuse several lines unless the shell
   turned on bracketed paste. No route, agent, EA tool or background code of a mod pastes into a
   terminal.
-- MOD-30: The Pad mod keeps a runbook of the user's commands (command, optional title and tags) in
-  its own storage. An entry in which the share secret scan finds a credential is saved only at the
-  user's word, flagged, masked in the list until picked, and never shown to the EA or agents. The
-  EA MAY search the runbook and add an entry without a credential; agents reach none of it. The
-  audit records each entry added, changed or deleted by its id, never its text.
+- MOD-30: The Pad mod keeps up to 20 pads of up to 20,000 characters each, shown as tabs, and at
+  least one pad always exists. Only the user's own devices add, rename, move, close or write a pad;
+  closing one deletes it, and Undo brings it back with its name, text and place for a short while.
+  The EA MAY read a pad and add a line to one by its name, the first pad when it names none; agents
+  reach no pad. The mod also keeps a runbook of the user's commands (command, optional title and
+  tags) in its own storage. An entry in which the share secret scan finds a credential is saved
+  only at the user's word, flagged, masked in the list until picked, and never shown to the EA or
+  agents. The EA MAY search the runbook and add an entry without a credential; agents reach none of
+  it. The audit records each pad added, changed or deleted, each line the EA adds and each runbook
+  entry added, changed or deleted by its id, never its text.
 - MOD-31: A runbook blank is `<name>` or `{{name}}`, the name a letter then up to 39 letters,
   digits, `_`, `.` or `-`. `<name>` right after `<`, `{{name}}` right after `$` and a Go template
   word such as `{{end}}` are not blanks, nor is anything in single braces; a backslash right
