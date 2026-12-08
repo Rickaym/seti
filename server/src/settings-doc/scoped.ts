@@ -64,6 +64,7 @@ export async function agentSettingsDoc(taskId: string): Promise<SettingsDoc> {
     access: choices(access.items, ['mcp', 'plugin', 'pack']),
     sandbox: task.sandbox,
     home_access: task.home_access,
+    unsandboxed_proxy: task.unsandboxed_proxy,
     credential: access.profile.name,
     seti_control: task.seti_control,
     workers: task.workers,

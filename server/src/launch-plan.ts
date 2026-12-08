@@ -10,6 +10,7 @@ import { versionDir } from './gemini-fetch.js'
 import { GEMINI_PIN } from './gemini-pin.js'
 import { geminiEntry } from './gemini-status.js'
 import { agentTokenStamp } from './github-token.js'
+import { hostProxyEnv } from './host-proxy.js'
 import { launcherFrom, sandboxFrom } from './launcher.js'
 import { taskBorrowedServers } from './mcp-borrowed.js'
 import { hostedNames } from './mcp-host.js'
@@ -69,6 +70,11 @@ export interface LaunchPlan {
   sandbox: SandboxPlan | null
   /** Connection variables an unsandboxed process holds, set to their placeholders. */
   grant: ProxyGrant
+  /**
+   * Outside the sandbox with Seti's proxy on: its processes get the proxy's loopback URL, and
+   * GitHub's placeholder where the credential has a token. Null otherwise.
+   */
+  hostProxy: { github: boolean } | null
 }
 
 async function sshPlan(taskId: string): Promise<SshPlan | null> {
@@ -170,16 +176,26 @@ export async function sandboxPlanFor(
   }
 }
 
+/** An unsandboxed agent's grant, with the loopback listener when Seti's proxy is on for it. */
+async function hostGrant(task: Task, runtime: RuntimeId) {
+  const { grant } = await proxyGrant(task, runtime)
+  if (!task.unsandboxed_proxy) {
+    return { grant, hostProxy: null }
+  }
+  const github = (await agentTokenStamp(task.profile_id)) !== null
+  return { grant: { ...grant, loopback: true as const }, hostProxy: { github } }
+}
+
 /** The agent's launch plan, read from the store and the host's settings. */
 export async function launchPlan(task: Task, runtime: RuntimeId = task.runtime): Promise<LaunchPlan> {
   const policy = await sandboxPolicy.get()
   const sandbox = policy.enabled && task.sandbox ? await sandboxPlanFor(task, policy, runtime) : null
-  return {
-    memory: await effectiveCap(task.id),
-    cpu: await effectiveCpuCap(task.id),
-    sandbox,
-    grant: sandbox?.grant ?? (await proxyGrant(task, runtime)).grant,
+  const memory = await effectiveCap(task.id)
+  const cpu = await effectiveCpuCap(task.id)
+  if (sandbox !== null) {
+    return { memory, cpu, sandbox, grant: sandbox.grant, hostProxy: null }
   }
+  return { memory, cpu, sandbox, ...(await hostGrant(task, runtime)) }
 }
 
 /**
@@ -192,11 +208,22 @@ export async function oneShotPlan(task: Task, runtime: RuntimeId): Promise<Launc
     return null
   }
   const sandbox = await sandboxPlanFor(task, policy, runtime)
-  return { memory: await effectiveCap(task.id), cpu: await effectiveCpuCap(task.id), sandbox, grant: sandbox.grant }
+  const memory = await effectiveCap(task.id)
+  return { memory, cpu: await effectiveCpuCap(task.id), sandbox, grant: sandbox.grant, hostProxy: null }
 }
 
 /** The task's sandbox, from a plan read now; null when it runs unsandboxed. */
 export const sandboxFor = async (task: Task) => sandboxFrom(task, await launchPlan(task))
+
+/**
+ * Where a command of the task runs, from a plan read now: its sandbox, or outside it the
+ * variables of its proxy when Seti's proxy is on for it.
+ */
+export async function placeFor(task: Task) {
+  const plan = await launchPlan(task)
+  const sandbox = await sandboxFrom(task, plan)
+  return { sandbox, hostEnv: sandbox === null ? await hostProxyEnv(task.id, plan) : {} }
+}
 
 /** Where a task's process starts, from a plan read now. */
 export const taskLauncher = async (task: Task, kind: ScopeKind, connections: boolean) =>

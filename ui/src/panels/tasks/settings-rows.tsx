@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import { AccessSummary } from '@/panels/access/TaskAccess'
 import { AgentPermissions } from '@/panels/tasks/AgentPermissions'
 import { TaskBypass } from '@/panels/tasks/BypassToggle'
+import { HostProxyToggle } from '@/panels/tasks/HostProxyToggle'
 import { RolePicker, type RoleOwner } from '@/panels/tasks/RolePicker'
 import { TaskIsolation } from '@/panels/tasks/SandboxToggle'
 import { CompactionRow } from '@/panels/tasks/SessionFields'
@@ -70,6 +71,8 @@ const ACCESS: Rows<'access'> = {
     body: <TaskIsolation task={task} running={running} onChanged={onChanged} caps={caps} />,
     warn: !sandboxed,
   }),
+  proxy: ({ task, sandboxed, running, onChanged }) =>
+    sandboxed ? null : { body: <HostProxyToggle task={task} running={running} onChanged={onChanged} /> },
   home: ({ task, sandboxed, onChanged }) =>
     task.home_access && sandboxed ? { body: <TaskHomeAccess task={task} onChanged={onChanged} /> } : null,
   bypass: ({ task, caps, onChanged }) => ({ body: <TaskBypass task={task} caps={caps} onChanged={onChanged} /> }),

@@ -251,6 +251,9 @@ export const tasks = {
   setSandbox: async (id: string, sandbox: boolean) => {
     await sql`UPDATE task SET sandbox = ${sandbox ? 1 : 0} WHERE id = ${id}`
   },
+  setUnsandboxedProxy: async (id: string, on: boolean) => {
+    await sql`UPDATE task SET unsandboxed_proxy = ${on} WHERE id = ${id}`
+  },
   /** Takes the user's home folders out of the task's sandbox; nothing turns them back on. */
   dropHomeAccess: async (id: string) => {
     await sql`UPDATE task SET home_access = FALSE WHERE id = ${id}`

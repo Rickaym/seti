@@ -80,11 +80,27 @@ async function headersLine(task: Task): Promise<string[]> {
   return [`Seti's proxy also signs requests to ${hosts}: call them without a token and do not look for one.`]
 }
 
+const HOST_PROXY_LINES = [
+  "You run outside Seti's sandbox, with Seti's proxy on: HTTPS_PROXY and the CA variables send your " +
+    'HTTP through it, and it adds the credentials for GitHub and your connections. Keep those variables, ' +
+    'use https remotes, and do not use or look for tokens of your own.',
+  "Where Seti's proxy set or swapped in a credential, the answer's x-seti-proxy header says which; read it " +
+    '(curl -i) before guessing about a 401 or 403.',
+]
+
+/** Tells an agent with Seti's proxy outside the sandbox what goes through it. */
+async function hostProxyPrompt(task: Task): Promise<string> {
+  return [...HOST_PROXY_LINES, ...(await headersLine(task))].join('\n')
+}
+
 /** Tells a sandboxed agent where its code is, what the sandbox leaves out and what it adds. */
 export async function sandboxPrompt(taskId: string): Promise<string | null> {
   const task = await tasks.get(taskId)
-  if (task?.sandbox !== true || !(await sandboxPolicy.get()).enabled) {
+  if (task === undefined) {
     return null
+  }
+  if (!task.sandbox || !(await sandboxPolicy.get()).enabled) {
+    return task.unsandboxed_proxy ? hostProxyPrompt(task) : null
   }
   const ssh = await taskSsh(task.id)
   const aws = await taskAws(task.id)

@@ -43,6 +43,7 @@ function world(author: CommandAuthor = 'user', runtime: 'claude' | 'codex' = 'cl
       title: 'Fixer',
       sandbox: true,
       home_access: true,
+      unsandboxed_proxy: false,
       profile_id: 'default',
       seti_control: 'self',
       bypass_until: null,

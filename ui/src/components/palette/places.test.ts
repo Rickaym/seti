@@ -23,6 +23,7 @@ function task(id: string, extra: Partial<TaskListEntry> = {}): TaskListEntry {
     worktree: false,
     sandbox: true,
     home_access: false,
+    unsandboxed_proxy: false,
     profile_id: 'default',
     runtime: 'claude',
     requested_model: null,

@@ -121,6 +121,8 @@ export const proxyGrant = z.object({
   deniedConnectors: z.array(z.string()),
   /** Every host the sandbox CA must sign for the agent's proxy. */
   caHosts: z.array(z.string()),
+  /** The agent runs outside the sandbox with Seti's proxy on: the proxy also listens on loopback. */
+  loopback: z.literal(true).optional(),
 })
 export type ProxyGrant = z.infer<typeof proxyGrant>
 

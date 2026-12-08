@@ -167,6 +167,8 @@ export const updateTaskInput = z.object({
   notifications_muted: z.boolean().optional(),
   /** Only false: takes the user's home folders out of an older agent's sandbox for good. */
   home_access: z.literal(false).optional(),
+  /** Points the agent's processes at its egress proxy while it runs outside the sandbox. */
+  unsandboxed_proxy: z.boolean().optional(),
   /** Only true: drops the agent's own access choices, after a credential change when both come. */
   reset_access: z.literal(true).optional(),
 })
@@ -295,6 +297,8 @@ export interface Task {
   sandbox: boolean
   /** An agent from before private sandboxes: its sandbox shows the user's home folders, writable. */
   home_access: boolean
+  /** Outside the sandbox, its processes use its egress proxy through proxy variables; not enforced. */
+  unsandboxed_proxy: boolean
   /** The credential profile a sandboxed task's proxy takes GitHub, AWS and header credentials from. */
   profile_id: string
   /** How far the agent's seti MCP tools reach: nothing, the agent itself, or Seti as the EA. */
@@ -481,7 +485,7 @@ export const RESENT_NOTE =
 export type SessionRestart = 'restarted' | 'fresh' | 'continued'
 
 /** The setting a note in the transcript is about. */
-export const SETTING_NOTES = ['sandbox', 'credential', 'access', 'home', 'workers'] as const
+export const SETTING_NOTES = ['sandbox', 'credential', 'access', 'home', 'workers', 'proxy'] as const
 export type SettingNote = (typeof SETTING_NOTES)[number]
 
 export type TaskEvent =
@@ -534,6 +538,7 @@ export const taskFields = {
   worktree: flag('worktree'),
   sandbox: flag('sandbox', true),
   home_access: flag('home_access'),
+  unsandboxed_proxy: flag('unsandboxed_proxy'),
   profile_id: text('profile_id', DEFAULT_PROFILE_ID),
   seti_control: orDefault<SetiControlLevel>('seti_control', setiControlLevel, 'off'),
   workers: flag('workers'),

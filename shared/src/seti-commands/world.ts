@@ -17,6 +17,7 @@ export interface CommandWorld {
     | 'title'
     | 'sandbox'
     | 'home_access'
+    | 'unsandboxed_proxy'
     | 'profile_id'
     | 'seti_control'
     | 'bypass_until'
