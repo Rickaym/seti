@@ -9,6 +9,7 @@ const SCOPE_LABEL: Record<MemoryScope['kind'], string> = {
   dream: 'Dream',
   shell: 'Shell command',
   terminal: 'Terminal',
+  containers: 'Containers',
 }
 
 /** What a scope of the agent uses against its cap, with the throttle point marked on the bar. */

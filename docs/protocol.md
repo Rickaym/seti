@@ -895,6 +895,56 @@ interrupted only for that.
   Why: a runtime that keys memory by repository would give an agent in a worktree the memory
   every session of the repository shares, the user's own included, and not the folder its dreams
   tidy.
+- SBX-18: Docker is a per-agent switch, off by default. Only the user turns it on or off; the
+  server MUST refuse the EA, agents and mods, and an agent may only propose it with
+  `request_change` (`/seti:access docker on`), which the user's own Allow applies. Each change is
+  audited. With it on and the host able to run it, a sandboxed agent gets a container engine of
+  its own and `DOCKER_HOST` names its socket; the host's Docker daemon and socket are never used.
+  It MUST NOT apply to a maintenance session. An unsandboxed agent reaches Docker as the user
+  does, so the switch is not a control there and the access dialog says so. Where the host lacks
+  `newuidmap` and `newgidmap`, a subordinate id range of 65536 for the user, the engine's
+  programs or systemd user scopes, the switch is disabled and names what is missing. While other
+  agents hold every id slice on the host, or Seti keeps the agent's engine stopped for its disk
+  budget, the switch MUST NOT read as running: it names the holders ("Docker is in use by <agent>;
+  this host allows one at a time") or the stop and what starts it again.
+- SBX-19: The engine MUST run as the user, in a user namespace that maps the user to root and a
+  slice of 65536 of the user's subordinate ids after it, mapped by the host's setuid helpers,
+  behind the agent's own sandbox mounts; dockerd runs one user namespace deeper, so those mounts
+  are locked against it and its containers. No two running engines on a host map the same slice,
+  whichever Seti of the user runs them: a slice is marked in a folder every Seti of the user on the
+  host shares, and a mark whose process no longer runs is taken over. With every slice held, the
+  agent's sandbox starts without Docker and its engine log says why. A slice is freed when the
+  switch goes off or the agent is archived even if the clean-up fails, and Seti frees the slices
+  of agents that are gone, archived or switched off as it starts.
+  The agent's sandboxes start from the engine's first user namespace, beside dockerd's rather
+  than inside it, so container root holds no capability over the agent's user, mount or pid
+  namespace. Seti MUST NOT filter the Engine API. The engine's network holds only loopback, its
+  bridges and a bridge to the agent's egress proxy, so image pulls, builds and containers reach
+  only the agent's allowlist; the docker CLI passes that proxy into containers and builds. Every
+  sandbox of the agent joins that network, so published ports and `network_mode: host` are the
+  agent's own localhost. A container or exec that shares that network MUST NOT hold
+  `CAP_NET_ADMIN`, `CAP_NET_RAW` or `CAP_SYS_ADMIN`, whatever it asks for, so it cannot change the
+  addresses, routes or filters of the agent's loopback or read its traffic to the proxy; the
+  engine's runtime drops them from every capability set before runc starts it, refuses what it
+  cannot read, and builds get no host network. The engine's scope and every scope of the agent share one systemd slice
+  held to the agent's memory, CPU and task caps, whose limits the engine cannot see.
+- SBX-20: The engine starts with the agent's first sandbox while the switch is on, and stops when
+  the switch goes off, the agent is archived or Seti stops, taking its containers with it. Other
+  sandboxes of the agent, such as a terminal or a one-off command, MUST join the running engine
+  and never restart it. Only the agent's own session, which starts while the agent is idle, MUST
+  restart it when the agent's folders, home access, SSH or hidden paths changed since it started;
+  the switch says so before Docker goes on. The old engine has exited before the new one starts.
+  It MUST NOT start, and its pulls MUST be refused before they connect, while the disk has less
+  free space than Seti's warning level or its free space cannot be read. It stops when the disk
+  falls under that level (checked every 15 s) or its storage stays over 20 GB after Seti prunes
+  unused images and build cache (checked every minute). An engine stopped for the disk starts
+  again once the disk has room; one stopped for its storage stays stopped until the switch goes
+  off. Its storage lives in the agent's sandbox home and `/tmp`. Turning the switch off,
+  archiving the agent and Clean MUST first give the user back every entry in the agent's writable
+  folders that a container handed to an id of the agent's slice; then switch-off and archive
+  remove the storage from inside the slice.
+  Why: a filter in front of the host's root daemon is a parser against the daemon's, with root
+  on the host as the prize; a rootless engine behind the sandbox has no such parser.
 
 ### 7.3 Egress
 

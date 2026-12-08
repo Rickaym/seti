@@ -108,6 +108,9 @@ export async function connectNode(): Promise<void> {
     sshReload: async () => {
       await controlLink.command('ssh.reload', {})
     },
+    containers: async (agent) => {
+      await controlLink.command('containers.end', { agent })
+    },
   })
   reachNode({
     command: async (type, body) => client.command(type, body),

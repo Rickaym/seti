@@ -15,6 +15,8 @@ interface ProxyOwner {
   sshOpen: (taskId: string) => Promise<void>
   /** Reloads the keys of the ssh agents it runs. */
   sshReload: () => Promise<void>
+  /** Stops the agent's container engine where sandboxes run and removes its storage. */
+  containers: (taskId: string) => Promise<void>
 }
 
 let owner: ProxyOwner | null = null
@@ -69,4 +71,9 @@ export async function sshKeysChanged(): Promise<void> {
 /** The sandbox CA: loaded here when proxies run here, else only located, so one process writes it. */
 export async function proxyCa<T>(load: () => Promise<T>, locate: () => T): Promise<T> {
   return owner === null ? load() : locate()
+}
+
+/** Ends the agent's container engine where proxies run too, when another process owns them. */
+export async function containersThere(taskId: string): Promise<void> {
+  await owner?.containers(taskId)
 }

@@ -5,6 +5,7 @@ import { profileAws, taskAws } from './aws-access.js'
 import { connectorCredential } from './claude-credential.js'
 import { codexProgram } from './codex-status.js'
 import { GEMINI_ROOT } from './config.js'
+import { containersUnavailable } from './containers/prereqs.js'
 import { effectiveCpuCap } from './cpu-cap.js'
 import { versionDir } from './gemini-fetch.js'
 import { GEMINI_PIN } from './gemini-pin.js'
@@ -35,6 +36,12 @@ export interface SshPlan {
 }
 
 /** What a sandbox around the agent's process is made of, with no value in it. */
+/** The caps the agent's container engine runs under, the agent's own. */
+export interface ContainersPlan {
+  cap: MemoryCap
+  cpu: CpuCap
+}
+
 export interface SandboxPlan {
   policy: SandboxPolicy
   /** Plugin or runtime program, tool server and shared tool folders the sandbox mounts read-only. */
@@ -50,6 +57,8 @@ export interface SandboxPlan {
   github: boolean
   connectors: boolean
   aws: { region: string } | null
+  /** The caps of the agent's container engine while its Docker switch is on and the host can run it. */
+  docker?: ContainersPlan | null
   /**
    * Present for a Codex agent, whose sandbox holds no Claude configuration: the variable of the
    * connection that carries its OpenAI key, or null when it has none.
@@ -81,6 +90,14 @@ async function sshPlan(taskId: string): Promise<SshPlan | null> {
     knownHosts: await knownHostsText(reach.knownHosts),
     publicKeys: await publicKeys(reach.hosts),
   }
+}
+
+/** The caps of the agent's container engine when its Docker switch is on and the host can run one. */
+async function dockerPlan(task: Task): Promise<ContainersPlan | null> {
+  if (!task.docker || (await containersUnavailable()) !== null) {
+    return null
+  }
+  return { cap: await effectiveCap(task.id), cpu: await effectiveCpuCap(task.id) }
 }
 
 /** The folder of the program a Codex agent runs, which its sandbox mounts read-only. */
@@ -166,6 +183,7 @@ export async function sandboxPlanFor(
     github: (await agentTokenStamp(task.profile_id)) !== null,
     connectors: connectorCredential() !== null,
     aws: (await taskAws(task.id)) ? { region: (await profileAws(task.profile_id)).region } : null,
+    docker: await dockerPlan(task),
     ...(await runtimePart(task, runtime)),
   }
 }
