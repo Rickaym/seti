@@ -33,6 +33,7 @@ export function TrashCard() {
   const total = (items ?? []).reduce((sum, item) => sum + item.bytes, 0)
   return (
     <SettingsCard
+      fold
       title={TITLE}
       actions={
         <Button size="sm" variant="outline" disabled={(items?.length ?? 0) === 0} onClick={() => void empty()}>

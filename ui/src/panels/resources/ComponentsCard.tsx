@@ -91,7 +91,7 @@ function ComponentTable({ components }: { components: readonly ComponentResource
 export function ComponentsCard({ components }: { components: readonly ComponentResources[] }) {
   const narrow = useNarrow()
   return (
-    <SettingsCard title="Seti components">
+    <SettingsCard fold title="Seti components">
       {narrow ? <ComponentList components={components} /> : <ComponentTable components={components} />}
     </SettingsCard>
   )

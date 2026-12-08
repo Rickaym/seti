@@ -90,6 +90,7 @@ export function OrphansCard({ orphans }: { orphans: readonly Orphan[] }) {
 
   return (
     <SettingsCard
+      fold
       title="Orphans"
       actions={
         <Button variant="destructive" size="sm" disabled={busy || chosen.length === 0} onClick={() => void remove()}>

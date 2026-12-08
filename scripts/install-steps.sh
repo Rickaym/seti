@@ -62,7 +62,7 @@ detect_platform() {
 }
 
 APT_REQUIRED=(git curl ca-certificates build-essential python3 bubblewrap socat openssl util-linux openssh-client)
-APT_OPTIONAL=(gh jq ripgrep fd-find libnss3-tools)
+APT_OPTIONAL=(gh jq ripgrep fd-find libnss3-tools uidmap)
 APT_PREVIEW=(poppler-utils ffmpeg resvg librsvg2-bin libreoffice-writer-nogui libreoffice-calc-nogui
   libreoffice-impress-nogui)
 
@@ -111,6 +111,26 @@ system_packages() {
   done
   DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y -qq "${missing[@]}" </dev/null >/dev/null
   ok "installed ${missing[*]}"
+}
+
+# An agent's Docker switch runs a rootless engine of its own: newuidmap, subordinate ids, dockerd.
+container_prerequisites() {
+  [[ $OS == Linux ]] || return 0
+  step 'Agent containers'
+  local user missing=()
+  user="$(id -un)"
+  command -v newuidmap >/dev/null 2>&1 || missing+=('uidmap (newuidmap, newgidmap)')
+  awk -F: -v u="$user" -v id="$(id -u)" '($1 == u || $1 == id) && $3 >= 65536 { f = 1 } END { exit !f }' \
+    /etc/subuid 2>/dev/null || missing+=("a subordinate id range of 65536 for ${user} in /etc/subuid")
+  local bin
+  for bin in dockerd containerd runc docker-proxy docker; do
+    command -v "$bin" >/dev/null 2>&1 || { missing+=('Docker Engine (docs/setup.md, Containers)'); break; }
+  done
+  if [[ ${#missing[@]} -eq 0 ]]; then
+    ok "agents can run a container engine of their own"
+  else
+    note "the per-agent Docker switch stays unavailable without: ${missing[*]}"
+  fi
 }
 
 # Share previews of PDFs, Office files, media and SVG; without them a share shows the source.

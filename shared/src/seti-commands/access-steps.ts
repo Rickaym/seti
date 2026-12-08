@@ -131,6 +131,9 @@ function itemState(target: AccessTarget, key: string, world: CommandWorld): Item
   if (target === 'home') {
     return { item: null, enabled: world.task.home_access }
   }
+  if (target === 'docker') {
+    return { item: null, enabled: world.task.docker }
+  }
   if (target === 'host') {
     const hosts = world.access?.hosts ?? []
     return { item: null, enabled: hosts.includes(key) || hosts.includes(`${key}:${String(HTTPS_PORT)}`) }
@@ -190,7 +193,7 @@ function effectiveRule(target: AccessTargetRule, op: AccessOp, state: ItemState)
 function opStep(name: AccessTarget, key: string, world: CommandWorld): GrammarStep {
   const target = ACCESS_RULES[name]
   const state = itemState(name, key, world)
-  const label = name === 'aws' || name === 'home' ? target.label : `this ${target.label}`
+  const label = target.item === 'single' ? target.label : `this ${target.label}`
   const ops = Object.entries(target.ops).flatMap(([op, rule]) => (isOp(op) ? [{ op, rule }] : []))
   const options = ops.map(({ op, rule }) =>
     option({
@@ -248,7 +251,7 @@ function credentialTarget(
 }
 
 function singleTarget(name: AccessTarget, second: string | undefined, third: string | undefined, world: CommandWorld) {
-  const key = name === 'aws' ? 'aws' : 'home'
+  const key = name
   if (second === undefined) {
     return opStep(name, key, world)
   }

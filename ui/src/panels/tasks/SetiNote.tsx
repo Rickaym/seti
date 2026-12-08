@@ -2,6 +2,7 @@ import type { SettingNote } from '@seti/shared'
 import {
   ArrowRightLeft,
   CircleStop,
+  Container,
   Eraser,
   FastForward,
   FolderX,
@@ -32,6 +33,7 @@ const SETTING_ICONS: Record<SettingNote, LucideIcon> = {
   access: Plug,
   home: FolderX,
   workers: Network,
+  docker: Container,
 }
 
 /** A note from Seti: memory, restart, a setting, timeout, refused host, edit or failure. */
