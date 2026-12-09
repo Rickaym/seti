@@ -109,6 +109,7 @@ export function serverEnv(): NodeJS.ProcessEnv {
     NODE_ENV: 'test',
     SETI_DEV_CREDENTIALS_DIR: paths.credentials,
     AWS_EC2_METADATA_DISABLED: 'true',
+    SETI_DOCKER_SOCKET: 'off',
   }
 }
 

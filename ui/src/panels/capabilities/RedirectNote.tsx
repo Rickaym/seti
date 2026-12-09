@@ -23,7 +23,7 @@ export function RedirectNote({ server }: { server: McpServer }) {
       <code className="min-w-0 truncate" title={uri}>
         {uri}
       </code>
-      <CopyButton text={uri} label="Redirect URI" />
+      <CopyButton text={uri} label="Copy redirect URI" />
     </div>
   )
 }

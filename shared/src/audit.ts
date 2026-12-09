@@ -283,6 +283,7 @@ export const AUDIT_KINDS = [
   'system.auto_archive_changed',
   'system.repeat_guard_changed',
   'system.orphans_removed',
+  'system.docker_pruned',
   'system.storage_schedule_changed',
   'system.memory_cap_changed',
   'system.cpu_cap_changed',
