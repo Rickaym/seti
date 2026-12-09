@@ -1,3 +1,4 @@
+import { COMPACT_DEFAULTS, type CompactRule } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import type { CodexToolServer } from '../../codex-tool-servers.js'
 import type { Launcher } from '../../launcher.js'
@@ -108,6 +109,13 @@ describe('realising a Codex session', () => {
     expect(
       loose.filter((setting) => setting.startsWith('model_auto_compact') || setting.startsWith('compact_prompt')),
     ).toEqual([])
+  })
+
+  it("starts with the built-in default rule exactly as with Claude Code's own window", () => {
+    const realise = (compaction: CompactRule) =>
+      realiseCodex({ ...spec, compaction }, launcher({ SETI_MODEL_KEY: 'p' }), { ...answering, binary: '/c' }).args
+    expect(realise(COMPACT_DEFAULTS)).toEqual(realise({ ...COMPACT_DEFAULTS, window_k: null }))
+    expect(realise(COMPACT_DEFAULTS).some((arg) => arg.startsWith('model_auto_compact_token_limit'))).toBe(false)
   })
 
   it("reads a folder's CLAUDE.md when it has no AGENTS.md, as a Claude Code agent reads it", () => {

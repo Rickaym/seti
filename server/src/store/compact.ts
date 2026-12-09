@@ -23,7 +23,7 @@ function instructionsOf(rule: CompactRule): string | null {
 }
 
 export const compactSettings = {
-  /** The default rule of every agent and when it was saved; null while Claude Code's own applies. */
+  /** The default rule of every agent and when it was saved; null while the built-in default applies. */
   get: async (): Promise<{ rule: CompactRule; updated_at: string | null }> => {
     const [row] = await sql<RuleRow[]>`SELECT auto, window_k, threshold_pct, instructions, updated_at
       FROM compact_settings WHERE id = 1`

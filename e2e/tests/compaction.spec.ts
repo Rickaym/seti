@@ -9,7 +9,9 @@ test('preferences set what every compaction keeps and go back to the defaults', 
   await page.goto('/#settings/agents')
   const card = page.getByRole('region', { name: 'Compaction' })
   await expect(card.getByRole('switch', { name: 'Auto compact', exact: true })).toHaveAttribute('aria-checked', 'true')
-  await expect(card.getByRole('spinbutton', { name: 'Compact at' })).toBeDisabled()
+  await expect(card.getByRole('spinbutton', { name: 'Context window' })).toHaveValue('400')
+  await expect(card.getByRole('spinbutton', { name: 'Compact at' })).toHaveValue('')
+  await expect(card.getByRole('button', { name: 'Defaults' })).toBeDisabled()
 
   await card.getByRole('textbox', { name: 'Compact instructions' }).fill('Keep the files changed.')
   await card.getByRole('button', { name: 'Save' }).click()
@@ -34,7 +36,7 @@ test('an agent gets a compaction rule of its own from its settings, and the defa
   await page.goto(`/#agents/${id}`)
   await openAgentSettings(page, 'Session')
   const details = page.getByRole('dialog').getByLabel('Agent details')
-  await expect(details).toContainText('Auto, with instructions (default)')
+  await expect(details).toContainText('Auto, 400k window, with instructions (default)')
 
   await details.getByRole('button', { name: 'Change compaction' }).click()
   await details.getByRole('spinbutton', { name: 'Context window' }).fill('200')
@@ -53,6 +55,6 @@ test('an agent gets a compaction rule of its own from its settings, and the defa
 
   await details.getByRole('button', { name: 'Change compaction' }).click()
   await details.getByRole('button', { name: 'Default' }).click()
-  await expect(details).toContainText('Auto, with instructions (default)')
+  await expect(details).toContainText('Auto, 400k window, with instructions (default)')
   expect((await apiData<TaskCompactRule>(request, `/tasks/${id}/compact`)).override).toBeNull()
 })
