@@ -1,4 +1,4 @@
-import { COMPACT_INSTRUCTIONS_MAX } from '@seti/shared'
+import { COMPACT_DEFAULT_WINDOW_K, COMPACT_INSTRUCTIONS_MAX } from '@seti/shared'
 import { useId } from 'react'
 import { Hint } from '@/components/Hint'
 import { SettingSwitch } from '@/components/SettingSwitch'
@@ -7,8 +7,7 @@ import { Input } from '@/components/ui/input'
 import type { CompactForm } from './compact-form'
 
 const EXPLAIN = {
-  window:
-    'Context window: the size to compact against, 100k to 1000k tokens; compaction starts about 33k short of it. Blank leaves it to Claude Code, which for most models waits until the conversation is too long to send.',
+  window: `Context window: the size to compact against, 100k to 1000k tokens, ${String(COMPACT_DEFAULT_WINDOW_K)}k by default; a model with a smaller window compacts against its own. Compaction starts about 33k short of it. Blank leaves it to Claude Code, which compacts near the model's full window.`,
   pct: 'Compact at: earlier, at this share of the window; needs a context window.',
   off: 'Off, the conversation compacts only when you send /compact.',
 }

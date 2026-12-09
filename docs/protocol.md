@@ -307,6 +307,14 @@ between two steps; an interrupt; a hook at subagent start.
   estimated tokens, largest first. A turn that any model refuses for its window MUST show a plain
   line naming the window when the error states it, the largest parts and what to do, with the
   raw error folded under it.
+- RT-19: The built-in compaction rule MUST compact automatically against a 400k-token context
+  window, with no Compact at and Seti's summary sections as its instructions. It applies while
+  the user has saved no rule of their own: an install that never saved one follows it, and a saved
+  default rule and an agent's own rule are kept as they are. Claude Code takes the window as
+  `autoCompactWindow` and caps it at the model's own window, so a model with a smaller window
+  compacts against its own. A runtime that takes no window without Compact at (RT-13) MUST start
+  under the built-in rule exactly as under a rule that leaves the window to it, and a declared
+  window (RT-17) keeps its own limit.
 
 ### 3.6 What an agent is given
 

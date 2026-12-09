@@ -845,6 +845,18 @@ it on, or when its credential bundles the host, and every jump host needs a key 
 agent's credential. An install upgraded from free-text ssh config had its hosts made from that
 config; the audit log's `system.ssh_migrated` event lists every guess and every dropped line.
 
+### Compaction
+
+Settings, Lifecycle, Compaction sets when agents summarise their conversation as the context
+fills and what each summary keeps; an agent's settings can give it a rule of its own. By default a
+Claude Code agent compacts against a 400k-token context window, starting about 33k short of it,
+and each summary keeps the sections Seti lists. Claude Code never compacts against more than the
+model holds, so a model with a 200k window compacts against its own window as before. Clear
+Context window to leave the point to Claude Code, which compacts near the model's full window. An
+install that never saved a rule follows the default, and agents take a change at their next turn;
+a rule you saved, and an agent's own rule, stay as they are. Codex agents take no window without
+Compact at, as [Codex agents](#codex-agents) says.
+
 ### Docker for an agent
 
 An agent that runs a repository's containers, such as an end-to-end suite started with

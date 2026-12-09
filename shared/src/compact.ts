@@ -5,6 +5,8 @@ export const COMPACT_WINDOW_MAX_K = 1000
 export const COMPACT_PCT_MIN = 10
 export const COMPACT_PCT_MAX = 95
 export const COMPACT_INSTRUCTIONS_MAX = 2000
+/** The default context window; Claude Code caps it at the model's own. */
+export const COMPACT_DEFAULT_WINDOW_K = 400
 
 /**
  * When Claude Code compacts an agent's conversation, through its own settings: `auto` is
@@ -54,10 +56,13 @@ export const COMPACT_TEMPLATE = [
   'Drop raw tool output and logs.',
 ].join('\n')
 
-/** Compact automatically, where Claude Code picks, into the sections of `COMPACT_TEMPLATE`. */
+/**
+ * Compact automatically in a 400k window, or the model's own when smaller, into the sections of
+ * `COMPACT_TEMPLATE`. A runtime that takes no window alone compacts where it picks.
+ */
 export const COMPACT_DEFAULTS: CompactRule = {
   auto: true,
-  window_k: null,
+  window_k: COMPACT_DEFAULT_WINDOW_K,
   threshold_pct: null,
   instructions: COMPACT_TEMPLATE,
 }

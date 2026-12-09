@@ -46,7 +46,7 @@ function CompactEditor({ initial }: { initial: CompactSettings }) {
       title={TITLE}
       actions={
         <>
-          <Hint text="Back to Claude Code's own: auto compact, at the context window it picks, no instructions">
+          <Hint text="Back to the defaults: auto compact in a 400k window, or the model's own when smaller, with the summary sections">
             <Button
               variant="outline"
               size="sm"

@@ -66,7 +66,7 @@ afterAll(() => {
 })
 
 describe('the default compaction rule', () => {
-  it("starts as Claude Code's own, saves a rule with blank instructions as none, and audits it", async () => {
+  it('starts in a 400k window, saves a rule with blank instructions as none, and audits it', async () => {
     expect((await send<CompactSettings>('GET', '/compact')).data.rule).toEqual(COMPACT_DEFAULTS)
     const saved = await send<CompactSettings>('PUT', '/compact', { ...RULE, instructions: '   ' })
     expect(saved.status).toBe(200)
@@ -100,8 +100,7 @@ describe('the compaction rule of an agent', () => {
   it('starts the session with the rule through Claude Code settings, env and a PreCompact hook', async () => {
     const task = await newTask()
     const plain = await sessionOptions(task, new AbortController())
-    expect(settingsOf(plain)).toMatchObject({ autoCompactEnabled: true })
-    expect(settingsOf(plain)).not.toHaveProperty('autoCompactWindow')
+    expect(settingsOf(plain)).toMatchObject({ autoCompactEnabled: true, autoCompactWindow: 400_000 })
     expect(plain.env).not.toHaveProperty('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE')
     expect(await preCompact(plain)).toEqual({ systemMessage: COMPACT_TEMPLATE })
 
@@ -111,6 +110,14 @@ describe('the compaction rule of an agent', () => {
     expect(ruled.env).toMatchObject({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: '70' })
     expect(ruled.hooks?.PreToolUse?.length).toBeGreaterThan(0)
     expect(await preCompact(ruled)).toEqual({ systemMessage: 'Keep the files changed.' })
+  })
+
+  it("keeps a saved rule that leaves the window to Claude Code, and an agent's own window wins", async () => {
+    const task = await newTask()
+    await compactSettings.set({ ...COMPACT_DEFAULTS, window_k: null })
+    expect(settingsOf(await sessionOptions(task, new AbortController()))).not.toHaveProperty('autoCompactWindow')
+    await send('PUT', `/tasks/${task.id}/compact`, { rule: { ...RULE, auto: true, threshold_pct: null } })
+    expect(settingsOf(await sessionOptions(task, new AbortController()))).toMatchObject({ autoCompactWindow: 200_000 })
   })
 
   it('restarts the session for a new window, but hands new instructions to the running one', async () => {

@@ -1,3 +1,4 @@
+import { COMPACT_DEFAULTS, type CompactRule } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import type { Launcher } from '../../launcher.js'
 import type { SessionSpec } from '../../session-spec.js'
@@ -54,6 +55,15 @@ describe('a Codex session on a custom endpoint', () => {
       )
     expect(limits(rule)).toEqual(['model_auto_compact_token_limit=44800'])
     expect(limits({ ...rule, threshold_pct: 95 })).toEqual(['model_auto_compact_token_limit=51200'])
+  })
+
+  it("keeps the endpoint's own limit under the built-in default rule", () => {
+    const env = { sandboxed: true, env: { SETI_MODEL_KEY: 'seti-placeholder' }, spawn }
+    const args = (compaction: CompactRule) => realiseCodex({ ...spec, compaction }, env, answering).args
+    expect(args(COMPACT_DEFAULTS)).toEqual(args({ ...COMPACT_DEFAULTS, window_k: null }))
+    expect(settingsOf(args(COMPACT_DEFAULTS))).toEqual(
+      expect.arrayContaining(['model_context_window=64000', 'model_auto_compact_token_limit=51200']),
+    )
   })
 
   it('names the missing key as the endpoint, not OpenAI', () => {
