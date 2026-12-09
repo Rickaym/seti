@@ -187,6 +187,16 @@ export interface ModKit {
     iconOnly?: boolean
   }>
   CopyButton: ComponentType<{ text: string; label: string }>
+  /** A value edited in place: Enter or leaving keeps it, Esc puts it back; null for no change. */
+  InlineEdit: ComponentType<{
+    value: string
+    label: string
+    onDone: (next: string | null) => void
+    maxLength?: number
+    /** Elements matching this may take focus without ending the edit. */
+    keepFocusFrom?: string
+    className?: string
+  }>
   Markdown: ComponentType<{ text: string; className?: string }>
   /** A short uppercase label in a tone, as a PR row shows its CI state. */
   Tag: ComponentType<{ tone: 'success' | 'failure' | 'warning' | 'muted'; children: ReactNode }>

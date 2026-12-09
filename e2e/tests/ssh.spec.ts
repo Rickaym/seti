@@ -214,11 +214,11 @@ test.describe('sandboxed ssh', () => {
     await main.getByRole('heading', { name: 'e2e shared', level: 2 }).dblclick()
     const rename = main.getByLabel('New name')
     await rename.fill('e2e discarded')
-    await rename.blur()
+    await rename.press('Escape')
     await expect(main.getByRole('heading', { name: 'e2e shared', level: 2 })).toBeVisible()
     await main.getByRole('button', { name: 'Rename key' }).click()
     await rename.fill('e2e rotated')
-    await rename.press('Enter')
+    await rename.blur()
     await expect(toasts(page).filter({ hasText: 'Renamed to e2e rotated' })).toBeVisible()
     await expect(main.getByRole('heading', { name: 'e2e rotated', level: 2 })).toBeVisible()
 

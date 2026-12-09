@@ -1,6 +1,7 @@
 import type { ModKit } from '@seti/mod-api'
 import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { InlineEdit } from '@/components/InlineEdit'
 import { Markdown } from '@/components/Markdown'
 import { NewsDot } from '@/components/NewsDot'
 import { ToggleButton } from '@/components/ToggleButton'
@@ -40,6 +41,7 @@ export const MOD_KIT: ModKit = {
   Hint,
   ToggleButton,
   CopyButton: KitCopyButton,
+  InlineEdit,
   Markdown,
   Tag,
   AgentText,

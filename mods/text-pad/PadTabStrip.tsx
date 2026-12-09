@@ -1,5 +1,5 @@
 import type { ModKit } from '@seti/mod-api'
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import type { PadTab } from './pad-index.js'
 import { NAME_MAX } from './pad-text.js'
 
@@ -26,63 +26,14 @@ interface RenameProps {
 
 /** A pad's new name in place of its tab: Enter or leaving the field keeps it, Esc does not. */
 function RenameField({ kit, pad, touch, onDone }: RenameProps) {
-  const [name, setName] = useState(pad.name)
-  const field = useRef<HTMLInputElement>(null)
-  const done = useRef(false)
-  useEffect(() => {
-    field.current?.focus()
-    field.current?.select()
-  }, [])
-  useEffect(() => {
-    const input = field.current
-    if (input === null) {
-      return undefined
-    }
-    // Esc stops here, before the floating window's own listener closes the window.
-    const cancel = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        if (!done.current) {
-          done.current = true
-          onDone(null)
-        }
-      }
-    }
-    input.addEventListener('keydown', cancel)
-    return () => {
-      input.removeEventListener('keydown', cancel)
-    }
-  }, [onDone])
-  const finish = (value: string) => {
-    if (!done.current) {
-      done.current = true
-      onDone(value)
-    }
-  }
   return (
-    <kit.Input
-      ref={field}
-      aria-label="Pad name"
-      data-pad-rename=""
-      value={name}
+    <kit.InlineEdit
+      value={pad.name}
+      label="Pad name"
       maxLength={NAME_MAX}
+      keepFocusFrom="[data-pad-menu]"
       className={kit.cn('my-1 w-36 shrink-0', touch ? 'h-9' : 'h-6 text-xs md:text-xs')}
-      onChange={(event) => {
-        setName(event.target.value)
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          finish(name)
-        }
-      }}
-      onBlur={(event) => {
-        // The menu hands focus back to its button as it closes; the field takes it back.
-        if (event.relatedTarget instanceof HTMLElement && event.relatedTarget.closest('[data-pad-menu]') !== null) {
-          event.currentTarget.focus()
-          return
-        }
-        finish(name)
-      }}
+      onDone={onDone}
     />
   )
 }
@@ -195,7 +146,7 @@ export function PadTabStrip({ kit, pads, active, renaming, touch, onSelect, onRe
             touch={touch}
             onDone={(name) => {
               onRename(null)
-              if (name !== null && name.trim() !== pad.name) {
+              if (name !== null) {
                 onRenamed(pad.id, name)
               }
             }}
