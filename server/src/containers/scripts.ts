@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { CONTAINER_PROXY_URL, SANDBOX_DOCKER_SOCKET } from '@seti/shared'
-import { FLOOR_PERCENT } from './budget.js'
+import { FLOOR_MIN_BYTES, FLOOR_PERCENT } from './budget.js'
 import { RUNTIME_GUARD, RUNTIME_WRAPPER } from './runtime-guard.js'
 
 /** Where the engine keeps its run state and socket: the agent's own /tmp, shared by its sandboxes. */
@@ -80,6 +80,12 @@ const PULL_GATE = `${ENGINE_PRIVATE}/pull-gate`
 /** The port dockerd's own proxy settings name: the pull gate in front of the agent's proxy. */
 export const PULL_PORT = 3129
 
+/** The pull gate's 507 answer instead of the proxy, with `printf` arguments for the reason. */
+const refuse = (reason: string, args = '') => [
+  `  printf 'HTTP/1.1 507 Seti paused pulls: ${reason}\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n'${args}`,
+  '  exit 0',
+]
+
 /**
  * Runs once per connection dockerd makes for a pull or a build's base image: under the disk
  * floor, or when the disk cannot be read, it answers with the reason instead of the proxy.
@@ -87,10 +93,14 @@ export const PULL_PORT = 3129
 export const pullGate = (tools: EngineTools, home: string) =>
   [
     '#!/bin/sh',
-    `set -- $(${tools.stat} -f -c '%a %b' "${engineDataDir(home)}" 2>/dev/null)`,
-    `if [ "$#" -ne 2 ] || [ $(($1 * 100)) -lt $(($2 * ${String(FLOOR_PERCENT)})) ]; then`,
-    `  printf 'HTTP/1.1 507 Seti paused pulls: the disk that holds its storage has under ${String(FLOOR_PERCENT)} percent free\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n'`,
-    '  exit 0',
+    `set -- $(${tools.stat} -f -c '%a %b %S' "${engineDataDir(home)}" 2>/dev/null)`,
+    'if [ "$#" -ne 3 ]; then',
+    ...refuse('the free space of the disk that holds its storage cannot be read'),
+    'fi',
+    `floor=$(($2 * $3 / 100 * ${String(FLOOR_PERCENT)}))`,
+    `if [ "$floor" -lt ${String(FLOOR_MIN_BYTES)} ]; then floor=${String(FLOOR_MIN_BYTES)}; fi`,
+    'if [ $(($1 * $3)) -lt "$floor" ]; then',
+    ...refuse('the disk that holds its storage has under %s GB free', ` $((floor / ${String(1024 ** 3)}))`),
     'fi',
     `exec ${tools.socat} - UNIX-CONNECT:/run/seti/proxy.sock`,
   ].join('\n')

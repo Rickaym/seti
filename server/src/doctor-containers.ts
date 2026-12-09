@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { binaryPath } from './binaries.js'
+import { SANDBOX_ROOT } from './config.js'
+import { diskRoom, wholeGb } from './containers/budget.js'
 import { ENGINE_BINARIES, SUBID_COUNT, subidSlices } from './containers/prereqs.js'
 import type { Check } from './doctor.js'
 import { detectScopeHost } from './memory-scope.js'
@@ -109,15 +111,33 @@ async function scopesCheck(): Promise<Check> {
   return { section: SECTION, state: 'info', label, fix: 'scripts/install.sh --service' }
 }
 
+/** The nearest folder of `dir` that exists, so a fresh install reads the disk it will use. */
+function existingAncestor(dir: string): string {
+  return fs.existsSync(dir) || path.dirname(dir) === dir ? dir : existingAncestor(path.dirname(dir))
+}
+
+function floorCheck(): Check {
+  const room = diskRoom(existingAncestor(SANDBOX_ROOT))
+  if (room === null) {
+    return { section: SECTION, state: 'info', label: `cannot read the free space of the disk under ${SANDBOX_ROOT}` }
+  }
+  const has = `the disk under ${SANDBOX_ROOT} has ${wholeGb(room.free)} GB free`
+  const label = `${has}; agents' Docker engines stop under ${wholeGb(room.floor)} GB free on it`
+  return room.free >= room.floor
+    ? { section: SECTION, state: 'ok', label }
+    : { section: SECTION, state: 'info', label, fix: 'free space on that disk (Settings, Storage)' }
+}
+
 /**
  * Whether agents can get a container engine of their own, one line per part: the setuid id
  * mappers, the user's subordinate ranges and how many agents they allow, the engine's programs
- * and where they come from, the CLI plugins and systemd user scopes. Missing parts are info,
- * since the Docker switch is off by default and shows the same reason.
+ * and where they come from, the CLI plugins, systemd user scopes and the free space of the disk
+ * that holds the engines' storage. Missing parts are info, since the Docker switch is off by
+ * default and shows the same reason.
  */
 export async function containerChecks(): Promise<Check[]> {
   if (process.platform !== 'linux') {
     return [{ section: SECTION, state: 'info', label: 'agent containers need Linux' }]
   }
-  return [mapperCheck(), slicesCheck(), binariesCheck(), pluginsCheck(), await scopesCheck()]
+  return [mapperCheck(), slicesCheck(), binariesCheck(), pluginsCheck(), await scopesCheck(), floorCheck()]
 }

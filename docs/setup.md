@@ -864,8 +864,9 @@ its own, so this machine needs:
 
 `scripts/install.sh` offers `uidmap`. `seti doctor` reports each part under Containers: the id
 mappers, how many Docker agents your subordinate ids allow at once and the grant that adds one,
-where each engine program was found and whether it comes from the host's Docker install, and the
-compose and buildx plugins. Without them the switch is disabled and its tooltip names what is
+where each engine program was found and whether it comes from the host's Docker install, the
+compose and buildx plugins, and the free space of the disk that holds the engines' storage beside
+the floor under which they stop. Without them the switch is disabled and its tooltip names what is
 missing.
 
 Open the agent's Access, turn on Docker and read the confirmation; it applies from the next
@@ -878,8 +879,8 @@ binds are writable, and image pulls go through its allowlist, so add the registr
 too; `docker build` passes it as build arguments. Each Docker agent's engine maps its own slice of 65536 subordinate ids, so the user's grant
 sets how many agents can run Docker at once: 65536 ids give one; add more with
 `usermod --add-subuids` and `--add-subgids` for more. While other agents hold every slice, the
-switch says which. An engine does not start, and refuses pulls, on a disk under Seti's warning
-level of free space, and keeps at most 20 GB of images, containers and volumes; the switch says
+switch says which. An engine does not start, and refuses pulls, on a disk with less free space
+than 5 percent of the disk or 30 GB, whichever is larger (50 GB on a 1 TB disk), and keeps at most 20 GB of images, containers and volumes; the switch says
 when Seti stopped it and what starts it again. A change to the agent's folders, home access, SSH
 or hidden paths restarts its engine at its next turn, which stops running containers.
 Turning Docker off, or archiving the agent, stops its engine, gives the user back anything its

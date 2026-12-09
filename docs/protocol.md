@@ -942,8 +942,10 @@ interrupted only for that.
   restart it when the agent's folders, home access, SSH or hidden paths changed since it started;
   the switch says so before Docker goes on. The old engine has exited before the new one starts.
   It MUST NOT start, and its pulls MUST be refused before they connect, while the disk has less
-  free space than Seti's warning level or its free space cannot be read. It stops when the disk
-  falls under that level (checked every 15 s) or its storage stays over 20 GB after Seti prunes
+  free space than its floor or its free space cannot be read. The floor is the larger of Seti's
+  failure level for the disk (5% free) and the engine's 20 GB storage cap plus 10 GB, so 30 GB on
+  a small disk and 50 GB on a 1 TB disk; the switch, the log and `seti doctor` state it in GB. It
+  stops when the disk falls under that floor (checked every 15 s) or its storage stays over 20 GB after Seti prunes
   unused images and build cache (checked every minute). An engine stopped for the disk starts
   again once the disk has room; one stopped for its storage stays stopped until the switch goes
   off. Its storage lives in the agent's sandbox home and `/tmp`. Turning the switch off,
