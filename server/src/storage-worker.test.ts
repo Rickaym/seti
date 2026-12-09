@@ -37,7 +37,7 @@ function misbehaving(): URL {
 const heapUsed = () => v8.getHeapStatistics().used_heap_size
 
 const size = (dir: string) =>
-  ({ kind: 'size', dir, caps: { entries: 1_000_000, ms: 60_000 }, sliceEntries: null }) as const
+  ({ kind: 'size', dir, caps: { entries: 1_000_000, ms: 60_000 }, sliceEntries: null, known: [] }) as const
 
 describe('the storage worker', () => {
   it('walks a tree larger than its own heap cap without raising the server heap', async () => {

@@ -8,42 +8,73 @@ interface Job {
   run: () => Promise<void>
 }
 
-/** One job at a time; each hands its looks into folders to the storage worker. */
-const jobs: Job[] = []
-const queued = new Set<string>()
-let draining: Promise<void> | null = null
+/**
+ * Background jobs run `parallel` at a time; each hands its looks into folders to the storage
+ * worker. A lane of its own keeps short safety checks from waiting behind long plans.
+ */
+export class JobLane {
+  private readonly jobs: Job[] = []
+  private readonly queued = new Set<string>()
+  private readonly runners = new Set<Promise<void>>()
+  /** Runners still taking jobs; one stops counting the moment it finds the queue empty. */
+  private active = 0
+  private readonly parallel: number
 
-async function drain(): Promise<void> {
-  for (let job = jobs.shift(); job !== undefined; job = jobs.shift()) {
-    try {
-      await runJob(`storage ${job.key}`, job.run)
-    } catch (e) {
-      process.stderr.write(`storage: ${job.key} failed: ${errorText(e)}\n`)
-    } finally {
-      queued.delete(job.key)
+  constructor(parallel = 1) {
+    this.parallel = parallel
+    lanes.add(this)
+  }
+
+  get busy(): boolean {
+    return this.runners.size > 0
+  }
+
+  /** Queues a job unless the same one waits already; a full queue drops it until the next read. */
+  schedule(key: string, run: () => Promise<void>): void {
+    if (this.queued.has(key) || this.jobs.length >= JOBS_MAX) {
+      return
+    }
+    this.queued.add(key)
+    this.jobs.push({ key, run })
+    while (this.active < this.parallel && this.jobs.length > 0) {
+      this.active += 1
+      const runner: Promise<void> = this.drain().finally(() => this.runners.delete(runner))
+      this.runners.add(runner)
     }
   }
+
+  async settled(): Promise<void> {
+    while (this.runners.size > 0) {
+      await Promise.all([...this.runners])
+    }
+  }
+
+  private async drain(): Promise<void> {
+    for (let job = this.jobs.shift(); job !== undefined; job = this.jobs.shift()) {
+      try {
+        await runJob(`storage ${job.key}`, job.run)
+      } catch (e) {
+        process.stderr.write(`storage: ${job.key} failed: ${errorText(e)}\n`)
+      } finally {
+        this.queued.delete(job.key)
+      }
+    }
+    this.active -= 1
+  }
 }
 
-/** Queues a job unless the same one waits already; a full queue drops it until the next read. */
-function schedule(key: string, run: () => Promise<void>): void {
-  if (queued.has(key) || jobs.length >= JOBS_MAX) {
-    return
-  }
-  queued.add(key)
-  jobs.push({ key, run })
-  draining ??= drain().finally(() => {
-    draining = null
-  })
-}
+const lanes = new Set<JobLane>()
+
+/** The lane for plans and looks into the roots, one job at a time. */
+const shared = new JobLane()
 
 /** Whether background values are being worked out. */
-export const memosBusy = (): boolean => draining !== null
+export const memosBusy = (): boolean => [...lanes].some((lane) => lane.busy)
 
-/** Resolves once the queue is empty. */
+/** Resolves once every lane is empty. */
 export async function memosSettled(): Promise<void> {
-  while (draining !== null) {
-    await draining
+  while (memosBusy()) {
+    await Promise.all([...lanes].map(async (lane) => lane.settled()))
   }
 }
 
@@ -54,10 +85,12 @@ export class BackgroundMemo<T> {
   private readonly tried = new Map<string, number>()
   private readonly name: string
   private readonly ttlMs: number
+  private readonly lane: JobLane
 
-  constructor(name: string, ttlMs: number) {
+  constructor(name: string, ttlMs: number, lane: JobLane = shared) {
     this.name = name
     this.ttlMs = ttlMs
+    this.lane = lane
   }
 
   /**
@@ -69,7 +102,7 @@ export class BackgroundMemo<T> {
     const tried = this.tried.get(key)
     if ((entry === undefined || at - entry.at > this.ttlMs) && (tried === undefined || at - tried > this.ttlMs)) {
       this.tried.set(key, at)
-      schedule(`${this.name}:${key}`, async () => {
+      this.lane.schedule(`${this.name}:${key}`, async () => {
         this.values.set(key, { value: await compute(), at: Date.now() })
       })
     }
@@ -97,11 +130,13 @@ export class LatestMemo<T> {
   private readonly name: string
   private readonly ttlMs: number
   private readonly gapMs: number
+  private readonly lane: JobLane
 
-  constructor(name: string, ttlMs: number, gapMs: number) {
+  constructor(name: string, ttlMs: number, gapMs: number, lane: JobLane = shared) {
     this.name = name
     this.ttlMs = ttlMs
     this.gapMs = gapMs
+    this.lane = lane
   }
 
   get(signature: string, compute: () => Promise<T>, at = Date.now()): T | null {
@@ -111,15 +146,23 @@ export class LatestMemo<T> {
       tried !== null && (at - tried.at < this.gapMs || (tried.signature === signature && at - tried.at <= this.ttlMs))
     if (!fresh && !waiting) {
       this.tried = { signature, at }
-      schedule(this.name, async () => {
+      this.lane.schedule(this.name, async () => {
         this.latest = { value: await compute(), signature, at: Date.now() }
       })
     }
     return latest?.value ?? null
   }
 
-  forget(): void {
-    this.latest = null
+  /** Whether the last value was worked out for another signature, or none was yet. */
+  behind(signature: string): boolean {
+    return this.latest?.signature !== signature
+  }
+
+  /** Changes the last value to what a caller knows changed, and works it out again on the next read. */
+  revise(change: (value: T) => T): void {
+    if (this.latest !== null) {
+      this.latest = { value: change(this.latest.value), signature: this.latest.signature, at: 0 }
+    }
     this.tried = null
   }
 }

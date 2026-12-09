@@ -19,6 +19,10 @@ const RETRY_MS = 10 * 60_000
 /** A background walk works within its cap and rests as long again; past this it is stopped. */
 const FULL_TIMEOUT_MS = FULL_CAPS.ms * 3
 const SIZES_MAX = 50_000
+/** A full map drops its oldest sizes until this many are left. */
+const SIZES_KEEP = 45_000
+/** A walk's floor is saved at most this often, so a restart shows it before the walk is done. */
+const FLOOR_SAVE_MS = 60_000
 
 interface Entry {
   size: FolderSize
@@ -46,14 +50,22 @@ function rows(dir: string, walked: WalkedWire, at: number, ttl: number): StoredS
   return [row(dir, walked.size), ...walked.children.map(([name, size]) => row(path.join(dir, name), size))]
 }
 
-/** Keeps a walk's sizes; a full map starts again, as sizes are measured afresh when read. */
-function keep(stored: readonly StoredSize[]): void {
-  if (sizes.size + stored.length > SIZES_MAX) {
-    sizes.clear()
-    track(folderSizes.clear())
+/** Drops the oldest sizes, here and saved, until the map holds `left` of them. */
+function evictOldest(left: number): void {
+  const oldest = [...sizes].sort(([, a], [, b]) => a.at - b.at).slice(0, Math.max(0, sizes.size - left))
+  for (const [dir] of oldest) {
+    sizes.delete(dir)
   }
+  track(folderSizes.drop(oldest.map(([dir]) => dir)))
+}
+
+/** Keeps a walk's sizes; a full map drops its oldest, which are measured again when read. */
+function keep(stored: readonly StoredSize[]): void {
   for (const { dir, bytes, files, capped, measured_at, at_ms, ttl_ms } of stored) {
     sizes.set(dir, { size: { bytes, files, capped, measured_at }, at: at_ms, ttl: ttl_ms })
+  }
+  if (sizes.size > SIZES_MAX) {
+    evictOldest(SIZES_KEEP)
   }
 }
 
@@ -86,6 +98,46 @@ function whenLoaded(then: () => void): void {
 
 const stale = (entry: Entry | undefined, at: number) => entry === undefined || at - entry.at > entry.ttl
 
+/** The folders directly in `dir` measured to the end and still standing, which a walk skips. */
+function measuredWithin(dir: string, at: number): [string, FolderSize][] {
+  const found: [string, FolderSize][] = []
+  for (const [key, entry] of sizes) {
+    if (path.dirname(key) === dir && !entry.size.capped && !stale(entry, at)) {
+      found.push([path.basename(key), entry.size])
+    }
+  }
+  return found
+}
+
+/**
+ * Keeps a walk cut short by its time or the worker's heap: its floor shows, and each folder in it
+ * is walked on its own, so the next walk of `dir` counts those and goes on from there.
+ */
+async function keepCut(dir: string, walked: WalkedWire, at: number): Promise<void> {
+  const floor = rows(dir, { ...walked, children: [] }, at, RETRY_MS)
+  keep(floor)
+  await folderSizes.save(floor)
+  for (const [name] of walked.children) {
+    walkInBackground(path.join(dir, name))
+  }
+}
+
+/** Keeps a walk's floor as it goes, and saves it now and then so a restart shows it too. */
+function floorKeeper(dir: string, at: number): (partial: WalkedWire) => void {
+  let saved = 0
+  return (partial) => {
+    if (sizes.get(dir)?.size.capped === false) {
+      return
+    }
+    const floor = rows(dir, { ...partial, children: [] }, at, SIZE_TTL_MS)
+    keep(floor)
+    if (Date.now() - saved >= FLOOR_SAVE_MS) {
+      saved = Date.now()
+      track(folderSizes.save(floor.map((row) => ({ ...row, ttl_ms: 0 }))))
+    }
+  }
+}
+
 /** Walks a folder to the end in the worker; until it ends, a folder never measured shows a floor. */
 function walkInBackground(dir: string): void {
   const at = Date.now()
@@ -94,21 +146,21 @@ function walkInBackground(dir: string): void {
     return
   }
   walking.add(dir)
-  const onSlice = (partial: WalkedWire) => {
-    if (sizes.get(dir)?.size.capped !== false) {
-      keep(rows(dir, partial, at, SIZE_TTL_MS))
-    }
-  }
   const caps = { entries: FULL_CAPS.entries, ms: FULL_CAPS.ms }
+  const known = sizes.get(dir)?.size.capped === true ? measuredWithin(dir, at) : []
   track(
     storageWorker
       .run(
         `size ${dir}`,
-        { kind: 'size', dir, caps, sliceEntries: SLICE_ENTRIES },
-        { timeoutMs: FULL_TIMEOUT_MS, onSlice },
+        { kind: 'size', dir, caps, sliceEntries: SLICE_ENTRIES, known },
+        { timeoutMs: FULL_TIMEOUT_MS, onSlice: floorKeeper(dir, at) },
       )
       .then(async (walked) => {
         failed.delete(dir)
+        if (walked.size.capped) {
+          await keepCut(dir, walked, Date.now())
+          return
+        }
         await keepFinished(dir, walked, Date.now(), Math.max(SIZE_TTL_MS, walked.took_ms * TTL_PER_WALK))
       })
       .catch((e: unknown) => {
@@ -125,7 +177,13 @@ function walkInBackground(dir: string): void {
 
 /** Walks a folder now in the worker, within `caps`, and keeps its size and its direct folders'. */
 export async function measureNow(dir: string, caps: WalkCaps = SIZE_CAPS): Promise<FolderSize> {
-  const job = { kind: 'size', dir, caps: { entries: caps.entries, ms: caps.ms }, sliceEntries: null } as const
+  const job = {
+    kind: 'size',
+    dir,
+    caps: { entries: caps.entries, ms: caps.ms },
+    sliceEntries: null,
+    known: [],
+  } as const
   const walked = await storageWorker.run(`size now ${dir}`, job, { timeoutMs: caps.ms * 3 })
   await keepFinished(dir, walked, Date.now(), SIZE_TTL_MS)
   return walked.size
@@ -141,6 +199,9 @@ export function cachedSize(dir: string, at = Date.now()): FolderSize | null {
   }
   return entry?.size ?? null
 }
+
+/** A folder's last measured size however old, or null; it never starts a walk. */
+export const lastSize = (dir: string): FolderSize | null => sizes.get(dir)?.size ?? null
 
 /** A size measured within its TTL, else one measured now; for what a removal frees. */
 export async function freshSize(dir: string): Promise<FolderSize> {

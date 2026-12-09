@@ -1,5 +1,5 @@
 import type { AgentStorage, AgentStorageState, FolderSize, StorageOverview, Task } from '@seti/shared'
-import { BackgroundMemo, LatestMemo } from './background-memo.js'
+import { BackgroundMemo, JobLane, LatestMemo } from './background-memo.js'
 import { tasks } from './db.js'
 import { diskHealthWithin } from './disk-watch.js'
 import { dockerUsage } from './docker-usage.js'
@@ -13,8 +13,8 @@ import {
   rootsSignature,
   scanRoots,
   workNow,
+  type CachedWorkCheck,
   type OrphanLooks,
-  type WorkCheck,
 } from './storage-orphans.js'
 import { trashItems } from './store/dream-proposals.js'
 import { modDocuments } from './store/mod-documents.js'
@@ -29,17 +29,20 @@ const LOOK_TTL_MS = 60_000
 const LOOK_GAP_MS = 3000
 /** Opening Storage reads the disks afresh when the last reading is older than this. */
 const DISK_FRESH_MS = 60_000
+/** Orphans checked for unsaved work at once, apart from plans, so removal never waits on them. */
+const WORK_CHECKS_PARALLEL = 4
 
 /** Each agent's rebuildable folders, worked out in the background, since that walks and runs git. */
 const plans = new BackgroundMemo<string[]>('plan', PLAN_TTL_MS)
 /** Whether an orphan holds work git has not saved, checked in the background since it runs git. */
-const workChecks = new BackgroundMemo<{ reason: string | null }>('work', WORK_CHECK_TTL_MS)
+const workChecks = new BackgroundMemo<{ reason: string | null }>(
+  'work',
+  WORK_CHECK_TTL_MS,
+  new JobLane(WORK_CHECKS_PARALLEL),
+)
 
-const cachedWork: WorkCheck = async (dir) =>
-  Promise.resolve(
-    workChecks.get(dir, async () => ({ reason: await workNow(dir) }))?.reason ??
-      (workChecks.has(dir) ? null : 'it is being checked for unsaved work'),
-  )
+const cachedWork: CachedWorkCheck = async (dir) =>
+  Promise.resolve(workChecks.get(dir, async () => ({ reason: await workNow(dir) }))?.reason)
 
 interface Looks {
   scanned: OrphanLooks['scanned']
@@ -51,8 +54,8 @@ const orphanLooks = (looks: Looks): OrphanLooks => ({
   clones: [...looks.clones.values()].flat(),
 })
 
-/** The claimed clones by agent and the folders in Seti's roots, read by the storage worker. */
-const looks = new LatestMemo<Looks>('looks', LOOK_TTL_MS, LOOK_GAP_MS)
+/** The claimed clones by agent and the folders in Seti's roots, read apart from plans. */
+const looks = new LatestMemo<Looks>('looks', LOOK_TTL_MS, LOOK_GAP_MS, new JobLane())
 
 /** Looks into the roots, and queues each orphan's work check now so the next read has it. */
 async function lookIntoRoots(): Promise<Looks> {
@@ -66,9 +69,10 @@ export function forgetStorage(taskId: string): void {
   plans.forget(taskId)
 }
 
-/** Drops the looks into the roots after orphans were removed, so the list shows them gone. */
-export function forgetOrphanLooks(): void {
-  looks.forget()
+/** Drops removed orphans from the last look into the roots, and looks again on the next read. */
+export function forgetOrphanLooks(removed: readonly string[]): void {
+  const gone = new Set(removed)
+  looks.revise((last) => ({ ...last, scanned: last.scanned.filter((entry) => !gone.has(entry.dir)) }))
 }
 
 /** The sum of sizes, a floor when any was capped or is not measured yet; null when none is. */
@@ -126,7 +130,8 @@ async function listedOrphans(found: Looks | null) {
  */
 export async function storageOverview(): Promise<StorageOverview> {
   const worktrees = await taskLocation.worktreeDirsByTask()
-  const found = looks.get(await rootsSignature(), lookIntoRoots)
+  const signature = await rootsSignature()
+  const found = looks.get(signature, lookIntoRoots)
   const clones = found?.clones ?? new Map<string, string[]>()
   const agents = await Promise.all(
     (await tasks.listAll()).map(async (task) =>
@@ -139,7 +144,8 @@ export async function storageOverview(): Promise<StorageOverview> {
   })
   const orphans = await listedOrphans(found)
   const counted = new Map<string, FolderSize | null>()
-  for (const item of [...agents.flatMap((agent) => agent.folders), ...orphans]) {
+  const folders = orphans.filter((orphan) => orphan.kind === 'folder')
+  for (const item of [...agents.flatMap((agent) => agent.folders), ...folders]) {
     counted.set(item.path, item.size)
   }
   const total = sumSizes([...counted.values()])
@@ -154,7 +160,8 @@ export async function storageOverview(): Promise<StorageOverview> {
     rebuildable_bytes: agents.reduce((sum, agent) => sum + (agent.rebuildable_bytes ?? 0), 0),
     agents,
     orphans,
-    measuring: measuring(),
+    measuring: measuring() || looks.behind(signature),
+    unmeasured: [...counted.values()].filter((size) => size === null).length,
     schedule: await storageSettings.get(),
     docker: await dockerUsage(health.disks),
   }

@@ -13,7 +13,11 @@ interface Queued {
   job: StorageJob
 }
 
-/** Short jobs run first and in a walk's rests; background walks run one after another. */
+/** Safety checks and root scans, which run within a walk's slices too, ahead of every other job. */
+const URGENT = new Set<StorageJob['kind']>(['scan', 'repos'])
+
+/** Urgent jobs run every few entries of a walk, short ones in its rests, walks one after another. */
+const urgent: Queued[] = []
 const quick: Queued[] = []
 const walks: Queued[] = []
 const cancelled = new Set<number>()
@@ -53,12 +57,27 @@ function scan(roots: readonly string[]): ScanEntry[] {
   return found
 }
 
-/** Rests as long as the walk asks, running the short jobs that came in meanwhile first. */
+/** Whether the heap stays pressed once its garbage is collected; garbage is no reason to stop. */
+function pressedAfterCollecting(): boolean {
+  if (!heapPressed()) {
+    return false
+  }
+  globalThis.gc?.()
+  return heapPressed()
+}
+
+/** Runs the urgent jobs that came in, then the short ones when `all`. */
+async function serve(all: boolean): Promise<void> {
+  for (let next = urgent.shift() ?? (all ? quick.shift() : undefined); next !== undefined;) {
+    await runOne(next)
+    next = urgent.shift() ?? (all ? quick.shift() : undefined)
+  }
+}
+
+/** Rests as long as the walk asks, running the jobs that came in meanwhile first. */
 async function restServing(ms: number): Promise<void> {
   const until = Date.now() + ms
-  for (let next = quick.shift(); next !== undefined; next = quick.shift()) {
-    await runOne(next)
-  }
+  await serve(true)
   const left = until - Date.now()
   if (left > 0) {
     await sleep(left)
@@ -68,17 +87,19 @@ async function restServing(ms: number): Promise<void> {
 async function walk(id: number, job: Extract<StorageJob, { kind: 'size' }>): Promise<WalkedWire> {
   const started = Date.now()
   let rested = 0
-  const caps = { ...job.caps, pressed: () => cancelled.has(id) || heapPressed() }
+  const caps = { ...job.caps, pressed: () => cancelled.has(id) || pressedAfterCollecting(), known: new Map(job.known) }
+  const resting = async (run: () => Promise<void>) => {
+    const from = Date.now()
+    await run()
+    rested += Date.now() - from
+  }
   const pacing =
     job.sliceEntries === null
       ? null
       : {
           sliceEntries: job.sliceEntries,
-          rest: async (ms: number) => {
-            const from = Date.now()
-            await restServing(ms)
-            rested += Date.now() - from
-          },
+          rest: async (ms: number) => resting(async () => restServing(ms)),
+          serve: async () => resting(async () => serve(false)),
           onSlice: (partial: Walked) => {
             send({ type: 'slice', id, walked: wire(partial, Date.now() - started - rested) })
           },
@@ -88,7 +109,7 @@ async function walk(id: number, job: Extract<StorageJob, { kind: 'size' }>): Pro
 }
 
 async function perform({ id, job }: Queued): Promise<unknown> {
-  const stop = () => cancelled.has(id) || heapPressed()
+  const stop = () => cancelled.has(id) || pressedAfterCollecting()
   switch (job.kind) {
     case 'size':
       return walk(id, job)
@@ -131,11 +152,23 @@ async function pump(): Promise<void> {
   }
   pumping = true
   try {
-    for (let next = quick.shift() ?? walks.shift(); next !== undefined; next = quick.shift() ?? walks.shift()) {
+    const take = () => urgent.shift() ?? quick.shift() ?? walks.shift()
+    for (let next = take(); next !== undefined; next = take()) {
       await runOne(next)
     }
   } finally {
     pumping = false
+  }
+}
+
+function push(queued: Queued): void {
+  const { job } = queued
+  if (job.kind === 'size' && job.sliceEntries !== null) {
+    walks.push(queued)
+  } else if (URGENT.has(job.kind)) {
+    urgent.push(queued)
+  } else {
+    quick.push(queued)
   }
 }
 
@@ -144,8 +177,7 @@ process.on('message', (message: ToWorker) => {
     cancelled.add(message.id)
     return
   }
-  const background = message.job.kind === 'size' && message.job.sliceEntries !== null
-  ;(background ? walks : quick).push({ id: message.id, job: message.job })
+  push({ id: message.id, job: message.job })
   void pump()
 })
 process.on('disconnect', () => {

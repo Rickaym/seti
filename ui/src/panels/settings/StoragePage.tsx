@@ -1,3 +1,4 @@
+import { Hint } from '@/components/Hint'
 import { useStorage } from '@/hooks/useStorage'
 import { bytesLabel, sizeLabel } from '@/panels/resources/format'
 import { DisksSection } from './DisksSection'
@@ -6,6 +7,19 @@ import { StorageAgentsCard } from './StorageAgentsCard'
 import { StorageScheduleCard } from './StorageScheduleCard'
 import { TrashCard } from './TrashCard'
 import { SettingsBody, SettingsHeader } from './layout'
+
+/** How far sizes are measured; every size shown is the last one measured, with its time. */
+function MeasureNote({ measuring, unmeasured }: { measuring: boolean; unmeasured: number }) {
+  if (unmeasured === 0 && !measuring) {
+    return null
+  }
+  const text = unmeasured === 0 ? 'Updating sizes' : `${String(unmeasured)} not measured yet`
+  return (
+    <Hint text="Sizes fill in folder by folder, slowly so agents keep the disk; removing orphans does not wait for them">
+      <span className="text-xs text-muted-foreground">{text}</span>
+    </Hint>
+  )
+}
 
 /** What each agent's folders take on disk, what Clean can free, and folders no agent owns. */
 export function StoragePage() {
@@ -49,7 +63,7 @@ export function StoragePage() {
                 documents
               </span>
             )}
-            {data.measuring && <span className="text-xs text-muted-foreground">Measuring...</span>}
+            <MeasureNote measuring={data.measuring} unmeasured={data.unmeasured} />
           </section>
           <DisksSection health={data.health} docker={data.docker} />
           <StorageScheduleCard schedule={data.schedule} />

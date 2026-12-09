@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, toasts, unique } from './support/fixtures.js'
 import { pickOption } from './support/select.js'
-import { seedOrphans, seedStorageAgent } from './support/storage.js'
+import { seedOrphans, seedPlainOrphans, seedStorageAgent } from './support/storage.js'
 
 test('Clean shows what it frees and removes only the rebuildable folder', async ({ page }) => {
   const title = unique('Storage clean')
@@ -38,6 +38,24 @@ test('Orphans lists folders no agent owns, removes them and keeps unsaved work',
   expect(fs.existsSync(plain)).toBe(false)
   expect(fs.existsSync(path.join(dirty, 'README.md'))).toBe(true)
   await expect(orphans.getByRole('listitem').filter({ hasText: plain })).toHaveCount(0)
+})
+
+test('Orphans removes a large choice in batches and shows sizes or that they are not measured', async ({ page }) => {
+  const dirs = seedPlainOrphans(unique('batch'), 12)
+  await page.goto('/#settings/storage')
+  const orphans = page.getByRole('main').getByRole('region', { name: 'Orphans' })
+  for (const dir of dirs) {
+    const row = orphans.getByRole('listitem').filter({ hasText: dir })
+    await expect(row).toContainText(/KB|Not measured/)
+    await expect(row).not.toContainText('Measuring')
+    await orphans.getByRole('checkbox', { name: `Remove ${dir}` }).click()
+  }
+  await orphans.getByRole('button', { name: 'Remove 12' }).click()
+  await page.getByRole('dialog', { name: 'Remove orphans' }).getByRole('button', { name: 'Remove' }).click()
+
+  await expect(toasts(page).filter({ hasText: 'Removed 12 orphans' })).toBeVisible()
+  expect(dirs.filter((dir) => fs.existsSync(dir))).toEqual([])
+  await expect(orphans.getByRole('button', { name: 'Remove 0' })).toBeDisabled()
 })
 
 test('the automatic clean starts off and turns on with a choice of idle days', async ({ page }) => {

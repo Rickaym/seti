@@ -132,6 +132,8 @@ export interface Orphan {
   modified_at: string | null
   /** Why removing orphans leaves it, such as unpushed commits; null when it goes. */
   kept: string | null
+  /** Its check for unsaved work has not answered yet, so it stays for now. */
+  checking: boolean
 }
 
 export const SCHEDULE_IDLE_DAYS = [7, 14, 30] as const
@@ -183,6 +185,8 @@ export interface StorageOverview {
   orphans: Orphan[]
   /** Some sizes are still being measured; ask again shortly. */
   measuring: boolean
+  /** Folders listed here whose size is not measured yet; each shows once its walk ends. */
+  unmeasured: number
   schedule: StorageSchedule
   /** Docker's disk use when a daemon answers the Seti user; null when none does or before a read. */
   docker: DockerUsage | null
@@ -218,6 +222,9 @@ const pathList = z.array(z.string().min(1).max(4096)).min(1, 'pick at least one 
 /** Removal cannot be undone, so the caller names what it saw and says it means it. */
 export const cleanInput = z.object({ dirs: pathList, confirm: z.literal(true, 'confirm the clean') })
 export type CleanInput = z.input<typeof cleanInput>
+
+/** Orphans one removal request names; the page sends a larger choice in batches of this many. */
+export const ORPHANS_REMOVE_BATCH = 5
 
 export const removeOrphansInput = z.object({ paths: pathList, confirm: z.literal(true, 'confirm the removal') })
 export type RemoveOrphansInput = z.input<typeof removeOrphansInput>

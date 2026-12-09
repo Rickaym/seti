@@ -41,7 +41,10 @@ export const folderSizes = {
     await sql`DELETE FROM folder_sizes WHERE dir = ${dir} OR starts_with(dir, ${inside})
       OR dir = ANY(${above(dir)})`
   },
-  clear: async (): Promise<void> => {
-    await sql`DELETE FROM folder_sizes`
+  /** Drops exactly these folders' sizes. */
+  drop: async (dirs: readonly string[]): Promise<void> => {
+    if (dirs.length > 0) {
+      await sql`DELETE FROM folder_sizes WHERE dir = ANY(${dirs})`
+    }
   },
 }
