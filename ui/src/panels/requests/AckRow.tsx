@@ -115,7 +115,7 @@ export function AckRow({ ack }: { ack: RequestAck }) {
             type="button"
             aria-expanded={open}
             aria-label={`${ackSentence(ack)}: ${ack.what}, ${ack.task_title}`}
-            className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+            className="focus-ring flex min-h-9 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm hover:bg-accent pointer-coarse:min-h-11"
             onClick={() => {
               setOpen((was) => !was)
             }}

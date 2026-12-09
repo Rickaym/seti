@@ -71,7 +71,7 @@ function RuleRow({ entry }: { entry: RuleEntry }) {
         <button
           type="button"
           aria-expanded={open}
-          className="min-w-0 flex-1 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="focus-ring min-w-0 flex-1 py-1 text-left"
           onClick={() => {
             setOpen(!open)
           }}

@@ -7,7 +7,7 @@ import { nameOf, parentOf } from '@/panels/files/files-api'
 const CHIP = cn(
   'relative inline-flex max-w-full cursor-pointer items-baseline rounded-sm px-[0.3em] align-baseline',
   'bg-primary/10 leading-snug font-medium text-primary transition-colors hover:bg-primary/20',
-  'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+  'focus-ring',
   'pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:inset-y-[calc(50%-22px)]',
 )
 

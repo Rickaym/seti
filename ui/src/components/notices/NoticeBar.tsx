@@ -170,7 +170,7 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
     >
       <button
         type="button"
-        className="flex h-full min-w-0 flex-1 items-center gap-2 pr-2 pl-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="focus-ring flex h-full min-w-0 flex-1 items-center gap-2 pr-2 pl-3 text-left text-sm"
         aria-label={name}
         onClick={onOpen}
       >
@@ -208,7 +208,7 @@ export function NoticeChip({ count, onOpen }: { count: number; onOpen: () => voi
       data-notice-chip
       aria-label={`${String(count)} notifications`}
       className={cn(
-        'fixed top-[env(safe-area-inset-top)] right-[calc(0.25rem+env(safe-area-inset-right))] hidden size-11 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'focus-ring fixed top-[env(safe-area-inset-top)] right-[calc(0.25rem+env(safe-area-inset-right))] hidden size-11 items-center justify-center',
         count > 0 && 'typing:flex',
       )}
       style={{ zIndex: Z_NOTICES }}

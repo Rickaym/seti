@@ -82,7 +82,7 @@ function PadTabButton({ kit, pad, at, selected, touch, onDrag, onDropHere, onSel
         tabIndex={selected ? 0 : -1}
         draggable={!touch}
         className={kit.cn(
-          'max-w-40 shrink-0 truncate border-b-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+          'focus-ring-inset max-w-40 shrink-0 truncate border-b-2',
           touch ? 'h-11 px-4 text-sm' : 'h-full px-3 text-xs',
           selected
             ? 'border-primary text-foreground'

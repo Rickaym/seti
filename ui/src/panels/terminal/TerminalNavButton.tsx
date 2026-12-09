@@ -43,7 +43,7 @@ export function TerminalDrawerItem({ onOpen }: { onOpen: () => void }) {
         onOpen()
         void open()
       }}
-      className="flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm text-foreground/80 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+      className="focus-ring flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm text-foreground/80 hover:bg-accent"
     >
       <Terminal className="size-[18px] shrink-0" />
       Terminal

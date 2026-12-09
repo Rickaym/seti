@@ -147,7 +147,7 @@ export function MessageEditor({ draft, shown, tool, clamp = false, onRead, onSub
         <Hint text="Edit the message before it goes">
           <button
             type="button"
-            className="group flex min-w-0 cursor-text items-start gap-1 text-left outline-none focus-visible:ring-1 focus-visible:ring-ring pointer-coarse:min-h-11"
+            className="focus-ring group flex min-w-0 cursor-text items-start gap-1 text-left pointer-coarse:min-h-11"
             onClick={start}
           >
             <span className="sr-only">Edit message: </span>

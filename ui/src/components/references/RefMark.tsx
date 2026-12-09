@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 const MARK = cn(
   'relative -top-[0.45em] mx-px inline-flex cursor-pointer items-center px-px align-baseline',
   'text-[max(0.75em,11px)] leading-none font-medium text-primary tabular-nums no-underline',
-  'hover:underline focus-visible:outline-2 focus-visible:outline-ring',
+  'focus-ring hover:underline',
   'pointer-coarse:-my-4 pointer-coarse:min-h-11 pointer-coarse:px-0.5',
 )
 

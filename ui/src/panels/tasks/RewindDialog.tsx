@@ -59,7 +59,7 @@ function TargetList({ targets, onPick }: { targets: RewindTarget[] | null; onPic
       tabIndex={0}
       aria-label="Earlier prompts"
       aria-activedescendant={`${listId}-${String(active)}`}
-      className="max-h-80 overflow-y-auto py-1 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      className="focus-ring max-h-80 overflow-y-auto py-1"
       onKeyDown={onKeyDown}
     >
       {targets.map((target, index) => (

@@ -27,7 +27,7 @@ export function NeedsYouStrip({ tasks }: { tasks: readonly TaskListEntry[] }) {
       <button
         type="button"
         onClick={open}
-        className="flex shrink-0 items-center gap-1.5 font-semibold text-destructive outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        className="focus-ring flex shrink-0 items-center gap-1.5 font-semibold text-destructive hover:underline"
       >
         <CircleAlert className="size-3.5" aria-hidden />
         {waiting.length} need you
@@ -40,7 +40,7 @@ export function NeedsYouStrip({ tasks }: { tasks: readonly TaskListEntry[] }) {
           onClick={() => {
             openAgent(task.id)
           }}
-          className="agent-stripe flex min-w-0 items-center gap-2 border border-border py-1 pr-2 pl-3 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:max-w-80"
+          className="focus-ring agent-stripe flex min-w-0 items-center gap-2 border border-border py-1 pr-2 pl-3 text-left hover:bg-accent md:max-w-80"
         >
           <StatusLight status={status} place="home" />
           <span className="shrink-0 font-medium">{task.title}</span>
@@ -48,11 +48,7 @@ export function NeedsYouStrip({ tasks }: { tasks: readonly TaskListEntry[] }) {
         </button>
       ))}
       {waiting.length > SHOWN && (
-        <button
-          type="button"
-          onClick={open}
-          className="shrink-0 text-muted-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-        >
+        <button type="button" onClick={open} className="focus-ring shrink-0 text-muted-foreground hover:underline">
           and {waiting.length - SHOWN} more
         </button>
       )}

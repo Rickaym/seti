@@ -39,7 +39,7 @@ function GroupHeader({ group, task }: { group: RequestGroup; task: TaskListEntry
     <button
       type="button"
       {...agentColorAttr(task?.color ?? null)}
-      className={`${frame} outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11`}
+      className={`focus-ring ${frame} hover:bg-accent pointer-coarse:min-h-11`}
       aria-label={`Open ${group.title}`}
       onClick={() => {
         navigate('agents', taskId)

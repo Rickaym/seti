@@ -8,6 +8,21 @@
 
 @source '../../mods';
 
+/* The keyboard focus ring of every hand-built control; the ui primitives carry shadcn's own. */
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    @apply ring-2 ring-ring;
+  }
+}
+
+@utility focus-ring-inset {
+  outline: none;
+  &:focus-visible {
+    @apply ring-2 ring-ring ring-inset;
+  }
+}
+
 @variant dark (&:where(.dark, .dark *));
 
 /* Phones in landscape are wide but short, so they get the one-pane phone layout too. */

@@ -111,7 +111,7 @@ function SettingsNav({ selected, opened, nested }: { selected: string; opened: b
                   }
                 }}
                 className={cn(
-                  'flex min-h-8 w-full items-center gap-2.5 px-3 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-md:min-h-11',
+                  'focus-ring-inset flex min-h-8 w-full items-center gap-2.5 px-3 text-left text-sm hover:bg-accent max-md:min-h-11',
                   current && 'bg-accent font-medium',
                 )}
               >

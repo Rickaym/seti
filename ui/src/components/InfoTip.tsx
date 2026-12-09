@@ -22,7 +22,7 @@ export function InfoTip({
       <PopoverTrigger
         aria-label={label}
         className={cn(
-          'relative inline-flex shrink-0 items-center gap-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:-inset-3',
+          'focus-ring relative inline-flex shrink-0 items-center gap-1 text-muted-foreground hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-3',
           className,
         )}
       >

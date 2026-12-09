@@ -40,7 +40,7 @@ function Choice({
         aria-label={label}
         aria-pressed={pressed}
         onClick={onPick}
-        className="flex size-7 items-center justify-center border border-transparent outline-none hover:border-border focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-foreground pointer-coarse:size-11"
+        className="focus-ring flex size-7 items-center justify-center border border-transparent hover:border-border aria-pressed:border-foreground pointer-coarse:size-11"
       >
         {children}
       </button>
@@ -85,7 +85,7 @@ function NativePicker({
         onChange={(event) => {
           onDraft(event.target.value)
         }}
-        className="size-7 shrink-0 cursor-pointer dark:scheme-dark border border-border bg-transparent p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11 [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
+        className="focus-ring size-7 shrink-0 cursor-pointer dark:scheme-dark border border-border bg-transparent p-0.5 pointer-coarse:size-11 [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
       />
     </Hint>
   )
@@ -112,7 +112,7 @@ function ColorChip({
         aria-expanded={expanded}
         aria-controls={controls}
         onClick={onToggle}
-        className="inline-flex h-7 max-w-full items-center gap-1.5 border border-border px-1.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+        className="focus-ring inline-flex h-7 max-w-full items-center gap-1.5 border border-border px-1.5 hover:bg-muted pointer-coarse:h-11"
       >
         {color === null ? (
           <NoneMark className="size-3.5" />
