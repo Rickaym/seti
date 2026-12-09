@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { DOCKER_CAP_LEVER, DOCKER_FLOOR_LEVER, type DockerStop } from '@seti/shared'
-import { WARNING_FREE_SHARE } from '../disk-trend.js'
+import { FAILURE_FREE_SHARE } from '../disk-trend.js'
 
 const run = promisify(execFile)
 const FLOOR_MS = 15_000
@@ -13,8 +13,19 @@ const CAP_MS = 60_000
  * 1 to 2 GB, so 20 GB leaves room for several without letting one agent fill a shared disk. */
 const STORAGE_CAP_BYTES = 20 * 1024 ** 3
 
-/** The free share of the disk, in percent, under which the engine neither starts nor pulls. */
-export const FLOOR_PERCENT = Math.round(100 * WARNING_FREE_SHARE)
+const GB = 1024 ** 3
+
+/** Free space no engine starts or pulls under, on any disk: its cap and 10 GB to spare. */
+export const FLOOR_MIN_BYTES = STORAGE_CAP_BYTES + 10 * GB
+
+/** The share of a disk, in percent, under which Seti pauses its own work, and the engine too. */
+export const FLOOR_PERCENT = Math.round(100 * FAILURE_FREE_SHARE)
+
+/** Whole GB in `bytes`, rounded down, as the floor's messages state it. */
+export const wholeGb = (bytes: number) => String(Math.floor(bytes / GB))
+
+/** Free space under which the engine neither starts nor pulls on a disk of `total` bytes. */
+const floorBytes = (total: number) => Math.max((total * FLOOR_PERCENT) / 100, FLOOR_MIN_BYTES)
 
 const UNITS: Readonly<Record<string, number>> = { B: 1, kB: 1e3, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 }
 
@@ -52,21 +63,28 @@ export const clearStop = (dir: string) => {
   fs.rmSync(path.dirname(stopFile(dir)), { recursive: true, force: true })
 }
 
-/** True when the disk under `dir` has less free than the floor, or its free space cannot be read. */
-export function underFloor(dir: string): boolean {
+/** The free space of the disk under `dir` and the engine's floor on it, or null when unread. */
+export function diskRoom(dir: string): { free: number; floor: number } | null {
   try {
     const stats = fs.statfsSync(dir)
-    return stats.bavail * 100 < stats.blocks * FLOOR_PERCENT
+    return { free: stats.bavail * stats.bsize, floor: floorBytes(stats.blocks * stats.bsize) }
   } catch {
-    return true
+    return null
   }
 }
 
-const floorStop = (): DockerStop => ({
-  kind: 'floor',
-  why: `The disk that holds its storage has under ${String(FLOOR_PERCENT)} percent free`,
-  lever: DOCKER_FLOOR_LEVER,
-})
+/** Why the engine may not run for the disk under `dir`, or null while that disk has room. */
+export function underFloor(dir: string): DockerStop | null {
+  const room = diskRoom(dir)
+  if (room !== null && room.free >= room.floor) {
+    return null
+  }
+  const why =
+    room === null
+      ? 'Seti cannot read the free space of the disk that holds its storage'
+      : `The disk that holds its storage has under ${wholeGb(room.floor)} GB free`
+  return { kind: 'floor', why, lever: DOCKER_FLOOR_LEVER }
+}
 
 const capStop = (): DockerStop => ({
   kind: 'cap',
@@ -83,8 +101,8 @@ export function admitStart(dir: string): void {
   if (stopped?.kind === 'cap') {
     throw new Error(`${stopped.why}. ${stopped.lever}`)
   }
-  if (underFloor(dir)) {
-    const stop = floorStop()
+  const stop = underFloor(dir)
+  if (stop !== null) {
     recordStop(dir, stop)
     throw new Error(`${stop.why}. ${stop.lever}`)
   }
@@ -129,8 +147,9 @@ export function watchBudget(watched: Watched, stop: (why: DockerStop) => void): 
     stop(why)
   }
   const timer = setInterval(() => {
-    if (underFloor(watched.dir)) {
-      over(floorStop())
+    const floor = underFloor(watched.dir)
+    if (floor !== null) {
+      over(floor)
       return
     }
     ticks += 1

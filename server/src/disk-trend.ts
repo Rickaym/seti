@@ -3,9 +3,9 @@ import type { DiskLevel } from '@seti/shared'
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Free space this close to full fills within a day at the rates agents' clones are made. */
-const FAILURE_FREE_SHARE = 0.05
+export const FAILURE_FREE_SHARE = 0.05
 /** Under this share free there is room for a few days of clones, so it warns before the failure. */
-export const WARNING_FREE_SHARE = 0.1
+const WARNING_FREE_SHARE = 0.1
 /** A disk the trend fills within this many days warns, leaving time to clean before it is full. */
 const WARNING_DAYS_LEFT = 3
 /** The trend looks back a week, so a weekly rhythm of work shows as one rate. */

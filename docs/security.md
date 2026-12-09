@@ -671,8 +671,8 @@ access, SSH or hidden paths, its engine restarts with the new view as the agent'
 starts, which stops its running containers; until then its containers keep the old view, as the
 agent's running session does. A terminal or a `!` command joins the running engine and never
 restarts it. The engine refuses to start, and refuses pulls before they connect, while the disk
-has under Seti's warning level free (or its free space cannot be read). It stops when the disk
-falls under that level or its storage passes 20 GB after pruning, and stays stopped for the
+has less free space than 5 percent of the disk or 30 GB, whichever is larger (or its free space
+cannot be read). It stops when the disk falls under that floor or its storage passes 20 GB after pruning, and stays stopped for the
 storage cap until you turn Docker off, which removes its storage.
 Containers run without an AppArmor profile: an engine in a user namespace cannot load
 docker-default, so their confinement is the user namespace, seccomp, Docker's default
