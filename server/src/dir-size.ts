@@ -9,6 +9,8 @@ export interface WalkCaps {
   ms: number
   /** Whether the server's heap is too full to go on; the live heap when left out. */
   pressed?: () => boolean
+  /** Folders directly in the walked one measured already, counted there without entering them. */
+  known?: ReadonlyMap<string, FolderSize>
 }
 
 /** A walk on a request's path: quick, and a floor for a folder larger than this. */
@@ -28,6 +30,8 @@ const LINKS_MAX = 1_000_000
 const CHILDREN_MAX = 10_000
 /** How often, in entries, a walk asks whether the server's heap is under pressure. */
 const PRESSURE_EVERY = 4096
+/** Entries between two turns of a pacing's urgent work, so a safety check waits about a second. */
+const SERVE_ENTRIES = 1000
 
 /** A folder's size and the size of each folder directly in it, from one walk. */
 export interface Walked {
@@ -108,6 +112,13 @@ class Walk {
   readonly deferred: { dir: string; top: string | null }[] = []
   files: Pending[] = []
   entries = 0
+  private servedMark = 0
+  /** Folders directly in the walked one measured before, counted without entering them. */
+  private readonly known: ReadonlyMap<string, FolderSize>
+
+  constructor(known: ReadonlyMap<string, FolderSize> = new Map()) {
+    this.known = known
+  }
 
   async enter(dir: string, top: string | null): Promise<void> {
     if (this.stack.length >= OPEN_MAX) {
@@ -145,6 +156,12 @@ class Walk {
   private async take(frame: Frame, dirent: fs.Dirent): Promise<void> {
     const full = path.join(frame.dir, dirent.name)
     if (dirent.isDirectory()) {
+      const measured = frame.top === null ? this.known.get(dirent.name) : undefined
+      if (measured !== undefined) {
+        this.total = { bytes: this.total.bytes + measured.bytes, files: this.total.files + measured.files }
+        this.children.set(dirent.name, { bytes: measured.bytes, files: measured.files })
+        return
+      }
       if (frame.top === null && this.children.size < CHILDREN_MAX) {
         this.children.set(dirent.name, { bytes: 0, files: 0 })
       }
@@ -175,6 +192,17 @@ class Walk {
     }
   }
 
+  /** Gives the pacing's urgent work a turn once enough entries passed; returns the time it took. */
+  async serveTurn(pacing: Pacing | null, clock: () => number): Promise<number> {
+    if (pacing?.serve === undefined || this.entries - this.servedMark < SERVE_ENTRIES) {
+      return 0
+    }
+    this.servedMark = this.entries
+    const from = clock()
+    await pacing.serve()
+    return clock() - from
+  }
+
   async close(): Promise<void> {
     await Promise.all(this.stack.splice(0).map(async (frame) => closeQuietly(frame.handle)))
   }
@@ -192,6 +220,8 @@ export interface Pacing {
   rest: (ms: number) => Promise<void>
   /** The floor so far, after each slice. */
   onSlice?: (walked: Walked) => void
+  /** Runs urgent work every few entries within a slice; its time is not the walk's. */
+  serve?: () => Promise<void>
 }
 
 /** Whether the walk must stop here: its entry or time cap, or a heap the server cannot spare. */
@@ -214,7 +244,7 @@ export async function walkSize(
   pacing: Pacing | null = null,
 ): Promise<Walked> {
   const pressed = caps.pressed ?? heapPressed
-  const walk = new Walk()
+  const walk = new Walk(caps.known)
   let worked = 0
   let sliceStart = clock()
   let sliceMark = 0
@@ -222,6 +252,7 @@ export async function walkSize(
     await walk.enter(dir, null)
     let capped = false
     while (!capped && (await walk.step())) {
+      sliceStart += await walk.serveTurn(pacing, clock)
       capped = mustStop(walk, caps, worked + clock() - sliceStart, pressed)
       if (!capped && pacing !== null && walk.entries - sliceMark >= pacing.sliceEntries) {
         await walk.flush()

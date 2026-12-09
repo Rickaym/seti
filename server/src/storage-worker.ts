@@ -131,7 +131,7 @@ export class StorageWorker {
 
   private spawn(): ChildProcess {
     const child = fork(fileURLToPath(this.entry), [], {
-      execArgv: [`--max-old-space-size=${String(this.heapMb)}`],
+      execArgv: [`--max-old-space-size=${String(this.heapMb)}`, '--expose-gc'],
       stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
       serialization: 'json',
     })

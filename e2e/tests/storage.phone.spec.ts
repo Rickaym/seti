@@ -27,6 +27,7 @@ test('Storage fits a phone: Clean an agent and remove an orphan by touch', async
   expect(fs.existsSync(path.join(dir, 'node_modules'))).toBe(false)
 
   const orphans = main.getByRole('region', { name: 'Orphans' })
+  await expect(orphans.getByRole('listitem').filter({ hasText: plain })).toContainText(/KB|Not measured/)
   await orphans.getByRole('checkbox', { name: `Remove ${plain}` }).tap()
   await orphans.getByRole('button', { name: 'Remove 1' }).tap()
   await page.getByRole('dialog', { name: 'Remove orphans' }).getByRole('button', { name: 'Remove' }).tap()

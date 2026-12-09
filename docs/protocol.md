@@ -2453,7 +2453,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   file contents.
 - RES-17: An orphan is a folder in a control-room root that no agent, live or archived, owns, or a
   worktree record whose folder is gone. One that changed within `orphan_grace`, is in use, or holds
-  unsaved work (RES-25) MUST NOT be removed; it is listed with the reason.
+  unsaved work (RES-25) MUST NOT be removed; it is listed with the reason. One whose check has not
+  answered yet is listed as being checked and stays until it answers.
 - RES-18: The automatic clean is off by default. When on, it cleans agents idle past 7, 14 or 30
   days and archived agents, never a running one, and records what it freed.
 - RES-19: Sizes are measured in the background; a read MUST NOT wait for a walk. The background walk
@@ -2462,8 +2463,12 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   request's path stops at `size_walk`. A size from a walk that has not ended is a floor and MUST be
   shown as "at least", never as a total; each size carries when its walk ended. However often a
   folder is read, it has at most one walk waiting or running, and a walk that failed is not tried
-  again within `size_retry`. Sizes are kept across restarts, so a restart walks only the folders
-  whose size has run out.
+  again within `size_retry`. Sizes are kept across restarts, each saved as its walk ends, and a
+  walk's floor is saved at least every `floor_save` while it runs, so a restart walks only the
+  folders whose size has run out and shows the floors meanwhile. A walk stopped by its time cap or
+  its heap (RES-26) keeps its floor for `size_retry`, and each folder directly in it is walked on
+  its own; the next walk of it counts those measured since without entering them. The cache holds
+  at most `size_cache` sizes and drops the oldest first.
 - RES-20: An agent's size counts every folder of it: its sandbox, including the sandbox's own `/tmp`,
   its scratch folder, clones it made (RES-24), worktrees the control room made, its workspace, its
   archive and the folders it was given.
@@ -2497,8 +2502,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   keeps the folder.
 - RES-26: A size walk, and every other look into a folder that storage makes, MUST hold memory
   bounded by the tree's depth and small fixed batches, never by how many entries one folder holds.
-  A walk stops where it is and keeps a floor (RES-19) when the heap it runs in passes 75% of its
-  limit. When the server's heap passes 60% of its limit, the server logs one line naming the
+  A walk stops where it is and keeps a floor (RES-19) when the heap it runs in stays past 75% of
+  its limit after its garbage is collected. When the server's heap passes 60% of its limit, the server logs one line naming the
   background jobs running, and does so again only after the heap fell under 50%. When the heap
   grows by 512 MB or more within one 5-second check, the server logs a line with the growth, the
   heap spaces that took most of it and the jobs running. When the event loop stalls for 10 s, a
@@ -2510,7 +2515,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   rebuildable folders, and the dream tidy's look for long-unused files, its checks of when a
   folder was last used and its look at each proposed path (DRM-9, DRM-10) MUST run in a worker
   process apart from the server, with its own heap cap of
-  `storage_worker_heap`, at the lowest CPU priority, one job at a time. A job a crash or the cap
+  `storage_worker_heap`, at the lowest CPU priority, one job at a time. The roots look and the
+  repository search run ahead of every other job and get a turn every 1,000 entries of a walk;
+  other short jobs run in a walk's rests. A job a crash or the cap
   stopped fails alone and is logged with its name; jobs it had not started go to a fresh worker,
   and the server keeps running. Reading Storage MUST only read what was measured: each look it
   needs is scheduled in the background at most once per its interval. The Storage page asks every
@@ -2524,6 +2531,12 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   no build uses, never volumes, containers or an image a container uses, only after the user
   confirms the amount, and is audited; the EA and agents MUST NOT prune, and nothing prunes on
   its own. No daemon, or no permission to reach it, shows nothing.
+- RES-29: Listing and removing orphans MUST NOT wait for sizes. The orphans' unsaved-work checks
+  run apart from Clean plans, `orphan_checks` at a time, and an orphan can be picked as soon as its
+  check answers; one not measured yet shows "Not measured". Storage states how many listed folders
+  are not measured yet, and each size shows when it was measured. A removal checks again only the
+  orphans it names, counts what each frees by its last measured size, and the page sends a larger
+  choice in batches of `orphans_batch`, showing how far it got.
 
 ### 15.1 A separate node
 
@@ -3165,7 +3178,7 @@ others.
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.                                                                                                                                                                                 |
 | Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s. `docker_check` 10 min.                                                                                                                                                                                                                                                                        |
+| Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `floor_save` 1 min. `size_cache` 50,000. `orphan_checks` 4. `orphans_batch` 10. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s. `docker_check` 10 min.                                                                                                                                                                                        |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Update delay 24 h. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |

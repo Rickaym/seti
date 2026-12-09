@@ -25,7 +25,7 @@ export const storageRoutes = new Hono()
   })
   .post('/orphans/remove', validJson(removeOrphansInput), async (c) => {
     const result = await removeOrphans(c.req.valid('json').paths)
-    forgetOrphanLooks()
+    forgetOrphanLooks(result.removed.map((removed) => removed.path))
     return ok(c, result)
   })
   .post('/docker/prune', validJson(dockerPruneInput), async (c) => ok(c, await pruneDocker()))

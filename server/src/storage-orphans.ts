@@ -9,7 +9,7 @@ import { folderUnsavedWork } from './git-state.js'
 import { forgetWorktree } from './git.js'
 import { githubMergedPr } from './merged-prs.js'
 import { busyReason, OWNED_ROOTS, removalRefusal, removeOwnedDir, type OwnedRoot } from './owned-dirs.js'
-import { bySize, cachedSize, forgetSizes, freshSize } from './size-cache.js'
+import { bySize, cachedSize, forgetSizes, lastSize } from './size-cache.js'
 import type { ScanEntry } from './storage-worker-protocol.js'
 import { storageWorker } from './storage-worker.js'
 import { folderClaims } from './store/folder-claims.js'
@@ -33,6 +33,11 @@ export interface FoundOrphan extends Orphan {
 
 /** Why a folder holds work removing it would lose, or is in use now; null when neither. */
 export type WorkCheck = (dir: string) => Promise<string | null>
+
+/** A work check whose answer is not in yet: undefined until the folder was checked. */
+export type CachedWorkCheck = (dir: string) => Promise<string | null | undefined>
+
+const CHECKING = 'it is being checked for unsaved work'
 
 /** How long a look into Seti's roots or into one folder may run in the storage worker. */
 const LOOK_TIMEOUT_MS = 5 * 60_000
@@ -62,18 +67,19 @@ export async function scanRoots(): Promise<ScanEntry[]> {
 }
 
 /** Why removing orphans leaves a folder: its path, a recent change, a process or unsaved work. */
-async function keptBecause(dir: string, root: OwnedRoot, changedAgo: number, work: WorkCheck) {
+async function keptBecause(dir: string, root: OwnedRoot, changedAgo: number, work: CachedWorkCheck) {
   const refusal = removalRefusal(dir, root, [])
   if (refusal !== null) {
-    return refusal
+    return { kept: refusal, checking: false }
   }
   if (changedAgo < GRACE_MS) {
-    return 'it changed in the last hour, so an agent may be starting in it'
+    return { kept: 'it changed in the last hour, so an agent may be starting in it', checking: false }
   }
-  return work(dir)
+  const reason = await work(dir)
+  return reason === undefined ? { kept: CHECKING, checking: true } : { kept: reason, checking: false }
 }
 
-async function orphanFolders(scanned: readonly ScanEntry[], who: Owners, at: number, work: WorkCheck) {
+async function orphanFolders(scanned: readonly ScanEntry[], who: Owners, at: number, work: CachedWorkCheck) {
   const found: FoundOrphan[] = []
   for (const { root: rootDir, dir, changed_ms: changed } of scanned) {
     const root = ORPHAN_ROOTS.find((name) => OWNED_ROOTS[name] === rootDir)
@@ -86,7 +92,7 @@ async function orphanFolders(scanned: readonly ScanEntry[], who: Owners, at: num
       where: rootDir,
       size: cachedSize(dir),
       modified_at: new Date(changed).toISOString(),
-      kept: await keptBecause(dir, root, at - changed, work),
+      ...(await keptBecause(dir, root, at - changed, work)),
       root,
       record: null,
     })
@@ -105,6 +111,7 @@ async function staleRecords(): Promise<FoundOrphan[]> {
       size: null,
       modified_at: null,
       kept: null,
+      checking: false,
       root: null,
       record,
     }))
@@ -118,13 +125,19 @@ export interface OrphanLooks {
 
 /**
  * Folders no agent owns in Seti's roots, and worktree records whose folder is gone. `work` says
- * why a folder must stay; a listing passes a cached check and cached looks, a removal neither.
+ * why a folder must stay; a listing passes a cached check and cached looks, a removal neither and
+ * names the paths it asks about in `only`, so it checks no other folder.
  */
-export async function findOrphans(work: WorkCheck = workNow, looks?: OrphanLooks): Promise<FoundOrphan[]> {
+export async function findOrphans(
+  work: CachedWorkCheck = workNow,
+  looks?: OrphanLooks,
+  only?: ReadonlySet<string>,
+): Promise<FoundOrphan[]> {
   const at = Date.now()
   const clones = looks?.clones ?? [...(await ownedClones()).keys()]
-  const scanned = looks?.scanned ?? (await scanRoots())
-  const found = [...(await orphanFolders(scanned, await owners(clones), at, work)), ...(await staleRecords())]
+  const scanned = (looks?.scanned ?? (await scanRoots())).filter((entry) => only?.has(entry.dir) ?? true)
+  const records = (await staleRecords()).filter((record) => only?.has(record.path) ?? true)
+  const found = [...(await orphanFolders(scanned, await owners(clones), at, work)), ...records]
   return found.sort((a, b) => {
     const order = bySize(a.size, b.size)
     return order !== 0 ? order : a.path.localeCompare(b.path)
@@ -145,7 +158,7 @@ async function removeOne(
   if (orphan.root === null) {
     return { refusal: 'it lies in no root of Seti', bytes: null }
   }
-  const bytes = (await freshSize(orphan.path)).bytes
+  const bytes = lastSize(orphan.path)?.bytes ?? null
   const refusal = await removeOwnedDir(orphan.path, orphan.root, all)
   forgetSizes(orphan.path)
   if (refusal === null) {
@@ -174,14 +187,16 @@ async function auditRemoval(result: RemovalResult): Promise<void> {
 
 /**
  * Removes the named orphans that are still orphans now and that nothing keeps, each checked again
- * just before; anything else is refused with its reason. Folders go through owned-dirs.
+ * just before; anything else is refused with its reason. Folders go through owned-dirs. What each
+ * frees is its last measured size, so a removal never waits for a folder to be measured.
  */
 export async function removeOrphans(paths: readonly string[]): Promise<RemovalResult> {
   refuseDelegates('remove orphan folders')
-  const now = new Map((await findOrphans()).map((orphan) => [orphan.path, orphan]))
+  const wanted = new Set(paths)
+  const now = new Map((await findOrphans(workNow, undefined, wanted)).map((orphan) => [orphan.path, orphan]))
   const all = await tasks.listAll()
   const result: RemovalResult = { removed: [], refused: [], freed_bytes: 0 }
-  for (const target of new Set(paths)) {
+  for (const target of wanted) {
     const orphan = now.get(target)
     if (orphan === undefined) {
       result.refused.push({ path: target, reason: 'it is not an orphan now' })

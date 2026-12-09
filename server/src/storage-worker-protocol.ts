@@ -12,6 +12,8 @@ export type StorageJob =
       caps: { entries: number; ms: number }
       /** Entries between rests for a background walk; null walks without resting. */
       sliceEntries: number | null
+      /** Folders directly in `dir` measured already, which the walk counts without entering. */
+      known: readonly (readonly [string, FolderSize])[]
     }
   | { kind: 'scan'; roots: readonly string[] }
   | { kind: 'born'; dirs: readonly string[] }
