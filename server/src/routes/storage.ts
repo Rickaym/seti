@@ -1,6 +1,7 @@
-import { cleanInput, removeOrphansInput, storageScheduleInput } from '@seti/shared'
+import { cleanInput, dockerPruneInput, removeOrphansInput, storageScheduleInput } from '@seti/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
+import { pruneDocker } from '../docker-usage.js'
 import { ok, valid, validJson } from '../http.js'
 import { cleanAgent, planClean } from '../storage-clean.js'
 import { removeOrphans } from '../storage-orphans.js'
@@ -10,7 +11,7 @@ import { requireTask } from '../tasks.js'
 
 const taskParam = z.object({ id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/) })
 
-/** Sizes, Clean, orphans and the schedule; orphans and the schedule are the user's alone. */
+/** Sizes, Clean, orphans, Docker and the schedule; removals and the schedule are the user's. */
 export const storageRoutes = new Hono()
   .get('/', async (c) => ok(c, await storageOverview()))
   .get('/agents/:id/clean', valid('param', taskParam), async (c) =>
@@ -27,6 +28,7 @@ export const storageRoutes = new Hono()
     forgetOrphanLooks()
     return ok(c, result)
   })
+  .post('/docker/prune', validJson(dockerPruneInput), async (c) => ok(c, await pruneDocker()))
   .put('/schedule', validJson(storageScheduleInput), async (c) =>
     ok(c, await updateStorageSchedule(c.req.valid('json'))),
   )

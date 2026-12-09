@@ -14,7 +14,7 @@ import {
   expectNoSentToast,
 } from './support/questions.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV })
+test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'questions.phone' })
 
 test('on a phone the Requests page goes back, and one Submit all answers two agents and closes it', async ({
   page,

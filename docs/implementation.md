@@ -191,6 +191,11 @@ with another top-level folder.
   records of agents not archived whose folder is gone. It runs the git check for uncommitted or
   unpushed work in the background and again before a removal, which records
   `system.orphans_removed` (RES-17).
+- **Docker.** `server/src/docker-engine.ts` talks to the Docker Engine API on its unix socket
+  (`SETI_DOCKER_SOCKET`) with no shell and works out `docker system df`'s numbers; the storage
+  worker runs the read (`docker` job) and `server/src/docker-usage.ts` keeps the last reading for
+  10 minutes, places it on its disk row and names Docker in disk lines. Its prune calls only the
+  image and build-cache prunes, refuses delegates and records `system.docker_pruned` (RES-28).
 - **Automatic clean.** `server/src/storage-schedule.ts` keeps its settings in `storage_settings`;
   an hourly sweep cleans agents idle past the chosen days and archived agents, skips running ones
   and stores the time and bytes of its last run (RES-18). `refuseDelegates` guards orphan removal

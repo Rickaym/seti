@@ -1,4 +1,4 @@
-import { diskHoldsText, diskTrendText } from '@seti/shared'
+import { diskDockerText, diskHoldsText, diskTrendText } from '@seti/shared'
 import { HardDrive } from 'lucide-react'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { diskTone } from '@/components/status-bar/tone'
@@ -25,10 +25,11 @@ export function DiskItem() {
         <ItemHint title={TITLE[disk.level]}>
           {worst.map((entry) => {
             const trend = diskTrendText(entry)
+            const docker = diskDockerText(entry)
             return (
               <span key={entry.path}>
                 {diskHoldsText(entry.holds)}: {bytesLabel(entry.free_bytes)} free
-                {trend === null ? '' : `, ${trend}`}.
+                {trend === null ? '' : `, ${trend}`}.{docker === null ? '' : ` ${docker}.`}
               </span>
             )
           })}

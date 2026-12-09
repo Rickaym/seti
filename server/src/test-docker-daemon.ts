@@ -1,0 +1,71 @@
+import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+
+/** One call the fake daemon got: its method and path with the query. */
+interface DaemonCall {
+  method: string
+  url: string
+}
+
+export interface FakeDaemon {
+  socket: string
+  calls: DaemonCall[]
+  close: () => Promise<void>
+}
+
+/** `docker system df` of a host whose build cache and unused images fill most of its disk. */
+export const DF_SAMPLE = {
+  LayersSize: 9000,
+  Images: [
+    { Containers: 1, Size: 3000, SharedSize: 1000 },
+    { Containers: 0, Size: 4000, SharedSize: 1000 },
+    { Containers: 0, Size: 2000, SharedSize: 0 },
+  ],
+  Containers: [
+    { State: 'running', SizeRw: 100 },
+    { State: 'exited', SizeRw: 50 },
+  ],
+  Volumes: [{ UsageData: { Size: 700, RefCount: 1 } }, { UsageData: { Size: 300, RefCount: 0 } }],
+  BuildCache: [
+    { Size: 5000, InUse: false, Shared: false },
+    { Size: 1000, InUse: true, Shared: false },
+    { Size: 800, InUse: false, Shared: true },
+  ],
+}
+
+/** A Docker Engine on a unix socket that answers info, df and the two prunes, and notes each call. */
+export async function startFakeDaemon(rootDir: string): Promise<FakeDaemon> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-docker-'))
+  const socket = path.join(dir, 'docker.sock')
+  const calls: DaemonCall[] = []
+  const answers: Record<string, unknown> = {
+    'GET /info': { DockerRootDir: rootDir },
+    'GET /system/df': DF_SAMPLE,
+    'POST /images/prune': { ImagesDeleted: [{ Deleted: 'sha256:a' }, { Untagged: 'b:latest' }], SpaceReclaimed: 6000 },
+    'POST /build/prune': { CachesDeleted: ['c1'], SpaceReclaimed: 5000 },
+  }
+  const server = http.createServer((req, res) => {
+    const url = req.url ?? '/'
+    calls.push({ method: req.method ?? '', url })
+    const body = answers[`${req.method ?? ''} ${url.split('?')[0] ?? ''}`]
+    res.writeHead(body === undefined ? 404 : 200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify(body ?? { message: 'page not found' }))
+  })
+  await new Promise<void>((resolve) => {
+    server.listen(socket, resolve)
+  })
+  return {
+    socket,
+    calls,
+    close: async () => {
+      await new Promise<void>((resolve) => {
+        server.close(() => {
+          resolve()
+        })
+      })
+      fs.rmSync(dir, { recursive: true, force: true })
+    },
+  }
+}

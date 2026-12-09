@@ -532,6 +532,15 @@ The tokens land in Claude Code's own credentials file, in its format and under i
 Claude Code and the egress proxy use and refresh them as if Claude Code had signed in. A server
 that refuses Seti's address keeps the paste box, with one line saying why.
 
+## Docker's socket
+
+Whoever can use the Docker socket can run anything as root on the host, so Seti's use of it is
+narrow. When the Seti user may reach a daemon (`SETI_DOCKER_SOCKET`, `off` turns it off), Storage
+reads its info and disk use through the storage worker. The only write is Prune unused, which
+removes images no container uses and build cache no build uses after you confirm the amount. The
+EA, agents and mods are refused it, and each prune is audited with the count and bytes freed.
+Seti never starts, stops or removes containers or volumes.
+
 ## MCP servers that run on the host
 
 A stdio MCP server normally runs inside each agent's sandbox, where it cannot reach the host's

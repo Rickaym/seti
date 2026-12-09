@@ -1,4 +1,5 @@
 import { expectAnswerStyles } from './support/answer-buttons.js'
+import { stopAndArchive } from './support/archive-agents.js'
 import { test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { BENIGN_COMMAND, commandAgent, notice } from './support/request-notices.js'
@@ -18,4 +19,5 @@ test('a request is answered with a filled Allow and an outline Deny in its card 
     'Allow',
     'Deny',
   )
+  await stopAndArchive(request, [agent.id])
 })

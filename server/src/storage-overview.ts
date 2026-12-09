@@ -2,6 +2,7 @@ import type { AgentStorage, AgentStorageState, FolderSize, StorageOverview, Task
 import { BackgroundMemo, LatestMemo } from './background-memo.js'
 import { tasks } from './db.js'
 import { diskHealthWithin } from './disk-watch.js'
+import { dockerUsage } from './docker-usage.js'
 import { isRunning } from './runner.js'
 import { bySize, cachedSize, measuring } from './size-cache.js'
 import { planClean } from './storage-clean.js'
@@ -143,8 +144,9 @@ export async function storageOverview(): Promise<StorageOverview> {
   }
   const total = sumSizes([...counted.values()])
   const trash = await trashItems.bytes()
+  const health = await diskHealthWithin(DISK_FRESH_MS)
   return {
-    health: await diskHealthWithin(DISK_FRESH_MS),
+    health,
     total_bytes: (total?.bytes ?? 0) + trash,
     trash_bytes: trash,
     mod_documents_bytes: await modDocuments.totalBytes(),
@@ -154,5 +156,6 @@ export async function storageOverview(): Promise<StorageOverview> {
     orphans,
     measuring: measuring(),
     schedule: await storageSettings.get(),
+    docker: await dockerUsage(health.disks),
   }
 }

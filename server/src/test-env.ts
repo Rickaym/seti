@@ -22,6 +22,8 @@ delete process.env.GITHUB_TOKEN
 process.env.AWS_EC2_METADATA_DISABLED = 'true'
 /** Agents run without systemd scopes; the scope tests start their own. */
 process.env.SETI_MEMORY_SCOPES = 'off'
+/** Tests never read the host's Docker daemon; the Docker tests start a fake one. */
+process.env.SETI_DOCKER_SOCKET = 'off'
 /** Unit tests run scripted models, so their proof file proves every model those stand in for. */
 const proof = path.join(root, 'proof.json')
 const proven = [

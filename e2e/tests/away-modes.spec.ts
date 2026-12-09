@@ -3,7 +3,7 @@ import { COMMAND_PROMPT, PERMISSION_PROMPT } from './support/fake-permission.js'
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV })
+test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'away-modes' })
 
 test.afterEach(async ({ request }) => {
   await clearAway(request)
