@@ -106,7 +106,9 @@ function PadMenu({ kit, pads, at, touch, onRename, onMove, onClose }: MenuProps)
             data-pad-menu=""
             className={kit.cn('shrink-0 p-0', touch ? 'size-11' : 'size-8')}
             onFocus={(event) => {
-              event.currentTarget.parentElement?.querySelector<HTMLInputElement>('input[data-pad-rename]')?.focus()
+              event.currentTarget.parentElement
+                ?.querySelector<HTMLInputElement>('input[aria-label="Pad name"]')
+                ?.focus()
             }}
           >
             <Ellipsis />

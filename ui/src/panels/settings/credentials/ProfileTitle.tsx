@@ -1,11 +1,11 @@
 import type { CredentialProfile } from '@seti/shared'
 import { Pencil } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { apiPatch, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { InlineEdit } from '@/components/InlineEdit'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { toast } from '@/lib/toast'
 import { validName } from './summary'
 
@@ -21,25 +21,15 @@ export function BuiltinBadge() {
 
 /** A profile's name as its page title, renamed in place unless it is the built-in one. */
 export function ProfileTitle({ profile, onRenamed }: { profile: CredentialProfile; onRenamed: () => void }) {
-  const [draft, setDraft] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
-  const editing = draft !== null
-  useEffect(() => {
-    if (editing) {
-      input.current?.select()
-    }
-  }, [editing])
 
-  const commit = async () => {
-    if (draft === null || saving) {
+  const commit = async (next: string | null) => {
+    if (next === null) {
+      setEditing(false)
       return
     }
-    if (draft.trim() === profile.name) {
-      setDraft(null)
-      return
-    }
-    const valid = validName(draft)
+    const valid = validName(next)
     if (valid === null) {
       return
     }
@@ -47,7 +37,7 @@ export function ProfileTitle({ profile, onRenamed }: { profile: CredentialProfil
     try {
       await apiPatch<CredentialProfile>(`/credentials/profiles/${profile.id}`, { name: valid })
       toast.success(`Renamed to ${valid}`, { phoneQuiet: true })
-      setDraft(null)
+      setEditing(false)
       onRenamed()
     } catch (e) {
       toast.error(errorText(e))
@@ -56,29 +46,15 @@ export function ProfileTitle({ profile, onRenamed }: { profile: CredentialProfil
     }
   }
 
-  if (draft !== null) {
+  if (editing) {
     return (
-      <Input
-        ref={input}
-        aria-label="Name"
-        disabled={saving}
+      <InlineEdit
+        value={profile.name}
+        label="Name"
+        readOnly={saving}
         maxLength={40}
-        className="h-8 w-80 min-w-0 text-lg font-semibold max-md:w-full max-md:text-base md:text-lg"
-        value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value)
-        }}
-        onBlur={() => void commit()}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            void commit()
-          } else if (event.key === 'Escape') {
-            event.preventDefault()
-            event.stopPropagation()
-            setDraft(null)
-          }
-        }}
+        className="w-80 text-lg font-semibold max-md:w-full max-md:text-base md:text-lg"
+        onDone={(next) => void commit(next)}
       />
     )
   }
@@ -95,7 +71,7 @@ export function ProfileTitle({ profile, onRenamed }: { profile: CredentialProfil
             aria-label="Rename credential"
             className="-ml-1 shrink-0 text-muted-foreground"
             onClick={() => {
-              setDraft(profile.name)
+              setEditing(true)
             }}
           >
             <Pencil />
