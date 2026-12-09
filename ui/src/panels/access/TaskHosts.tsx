@@ -1,9 +1,12 @@
-import { Globe, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Globe, X } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
+
+/** Past this many hosts the list folds, so the settings under it stay a short scroll away. */
+const FOLDED = 12
 
 /** Hosts the user allowed for this agent alone, beside the shared allowlist; each can go again. */
 export function TaskHostsRow({
@@ -16,6 +19,9 @@ export function TaskHostsRow({
   onChanged: (hosts: string[]) => void
 }) {
   const [busy, setBusy] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
+  const folds = hosts.length > FOLDED
+  const shown = folds && !all ? hosts.slice(0, FOLDED) : hosts
   const remove = async (entry: string) => {
     setBusy(entry)
     try {
@@ -37,7 +43,7 @@ export function TaskHostsRow({
         </span>
       </Hint>
       <ul className="flex min-w-0 flex-wrap gap-1">
-        {hosts.map((entry) => (
+        {shown.map((entry) => (
           <li key={entry} className="flex min-w-0 items-center border border-border pl-1.5 text-2xs">
             <span className="truncate font-mono">{entry}</span>
             <Button
@@ -53,6 +59,20 @@ export function TaskHostsRow({
           </li>
         ))}
       </ul>
+      {folds && (
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-expanded={all}
+          className="text-muted-foreground pointer-coarse:min-h-11"
+          onClick={() => {
+            setAll(!all)
+          }}
+        >
+          {all ? <ChevronUp /> : <ChevronDown />}
+          {all ? 'Show fewer' : `Show all ${String(hosts.length)}`}
+        </Button>
+      )}
     </section>
   )
 }

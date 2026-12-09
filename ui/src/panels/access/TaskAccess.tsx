@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useCapabilities } from '@/hooks/useCapabilities'
+import { useScrollEdges } from '@/hooks/useScrollEdges'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { McpAuthDialog } from '@/panels/capabilities/McpAuthDialog'
@@ -220,6 +221,7 @@ export function TaskAccessDialog({
   const unavailable = unavailableKinds(caps)
 
   const [bulk, setBulk] = useState(false)
+  const { ref: scroller, edges } = useScrollEdges('y')
 
   const setAll = async (items: readonly AccessItem[], enabled: boolean) => {
     setBulk(true)
@@ -262,78 +264,83 @@ export function TaskAccessDialog({
       }}
     >
       <DialogContent
-        className="flex max-h-[85dvh] flex-col gap-3 overflow-hidden sm:max-w-lg md:max-w-3xl max-md:overflow-hidden"
+        className="flex max-h-[85dvh] flex-col gap-3 overflow-hidden sm:max-w-lg md:max-w-3xl max-md:max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-md:overflow-hidden"
         aria-describedby={undefined}
       >
-        <DialogHeader>
+        <DialogHeader className="shrink-0">
           <DialogTitle className="truncate">Access of {task.title}</DialogTitle>
         </DialogHeader>
-        <p className="-mt-1 flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
-          Applies next turn.
-          {view?.sandboxed === false && sandboxNeeds(task.unsandboxed_proxy)}
-          <InfoTip
-            label="About access"
-            text="Each item follows its default unless this agent has its own choice. Changes apply from the next turn; MCP servers and plugins load as soon as the agent is idle, keeping the conversation."
-          />
-        </p>
-        <CredentialsRow task={task} onChanged={onChanged} />
-        {view !== null && (
-          <SetiControlRow
-            task={task}
-            level={view.seti_control}
-            onSaved={(level) => {
-              setView({ ...view, seti_control: level })
-              onChanged()
-            }}
-          />
-        )}
-        {view !== null && (
-          <WorkersRow
-            task={task}
-            level={view.seti_control}
-            on={view.workers}
-            onSaved={(workers) => {
-              setView({ ...view, workers })
-              onChanged()
-            }}
-          />
-        )}
-        {view !== null && (
-          <div className="grid gap-3 md:grid-cols-2">
-            <ProxyRow task={task} sandboxed={view.sandboxed} onSaved={onChanged} />
-            <DockerRow
+        <div
+          ref={scroller}
+          data-fade-top={edges.start ? '' : undefined}
+          data-fade-bottom={edges.end ? '' : undefined}
+          className="-mx-4 -mt-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pb-1"
+        >
+          <p className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
+            Applies next turn.
+            {view?.sandboxed === false && sandboxNeeds(task.unsandboxed_proxy)}
+            <InfoTip
+              label="About access"
+              text="Each item follows its default unless this agent has its own choice. Changes apply from the next turn; MCP servers and plugins load as soon as the agent is idle, keeping the conversation."
+            />
+          </p>
+          <CredentialsRow task={task} onChanged={onChanged} />
+          {view !== null && (
+            <SetiControlRow
               task={task}
-              docker={view.docker}
-              onSaved={(on) => {
-                setView({ ...view, docker: { ...view.docker, on } })
+              level={view.seti_control}
+              onSaved={(level) => {
+                setView({ ...view, seti_control: level })
                 onChanged()
               }}
             />
+          )}
+          {view !== null && (
+            <WorkersRow
+              task={task}
+              level={view.seti_control}
+              on={view.workers}
+              onSaved={(workers) => {
+                setView({ ...view, workers })
+                onChanged()
+              }}
+            />
+          )}
+          {view !== null && (
+            <div className="grid gap-3 md:grid-cols-2">
+              <ProxyRow task={task} sandboxed={view.sandboxed} onSaved={onChanged} />
+              <DockerRow
+                task={task}
+                docker={view.docker}
+                onSaved={(on) => {
+                  setView({ ...view, docker: { ...view.docker, on } })
+                  onChanged()
+                }}
+              />
+            </div>
+          )}
+          {view !== null && view.hosts.length > 0 && (
+            <TaskHostsRow
+              taskId={task.id}
+              hosts={view.hosts}
+              onChanged={(hosts) => {
+                setView({ ...view, hosts })
+              }}
+            />
+          )}
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              aria-label="Search access"
+              placeholder="Search hosts, servers, packs, plugins"
+              className="pl-7"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+              }}
+            />
           </div>
-        )}
-        {view !== null && view.hosts.length > 0 && (
-          <TaskHostsRow
-            taskId={task.id}
-            hosts={view.hosts}
-            onChanged={(hosts) => {
-              setView({ ...view, hosts })
-            }}
-          />
-        )}
-        <div className="relative shrink-0">
-          <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            aria-label="Search access"
-            placeholder="Search hosts, servers, packs, plugins"
-            className="pl-7"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-            }}
-          />
-        </div>
-        <div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 pb-1">
           {view === null ? (
             <p className="text-muted-foreground">Loading...</p>
           ) : (
