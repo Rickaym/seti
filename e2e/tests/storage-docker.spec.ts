@@ -1,0 +1,44 @@
+import { diskHealth, serveDiskHealth } from './support/disk.js'
+import { DOCKER_ENV, dockerCalls } from './support/fake-docker.js'
+import { expect, test } from './support/fixtures.js'
+
+test.use({ serverEnv: DOCKER_ENV })
+
+const GB = 1024 ** 3
+
+test("Storage shows Docker's use on its disk, and Prune unused removes only what is unused", async ({ page }) => {
+  await page.goto('/#settings/storage')
+  const docker = page.getByRole('main').getByRole('region', { name: 'Disks' }).getByLabel('Docker')
+  await expect(docker).toContainText('Docker 128.0 GB', { timeout: 20_000 })
+  await expect(docker).toContainText('108.0 GB unused')
+  await expect(docker).toContainText('images 90.0 GB, build cache 30.0 GB, containers 2.0 GB, volumes 6.0 GB')
+  await expect(docker).toContainText(/measured \d+s ago|measured \d+m ago/)
+
+  await docker.getByRole('button', { name: 'Prune unused' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Prune Docker' })
+  await expect(dialog).toContainText('Remove about 108.0 GB of unused Docker images and build cache?')
+  await expect(dialog).toContainText('Both are rebuildable')
+  await dialog.getByRole('button', { name: 'Prune' }).click()
+
+  await expect(page.getByText('Pruned Docker, freed 108.0 GB')).toBeVisible()
+  const posts = dockerCalls.filter((call) => call.startsWith('POST'))
+  expect(posts).toEqual(['POST /images/prune?filters={"dangling":["false"]}', 'POST /build/prune?all=true'])
+  await expect(docker).toContainText('Docker 20.0 GB', { timeout: 20_000 })
+})
+
+test('the disk warning names Docker when it holds a large share of the disk', async ({ page }) => {
+  const health = diskHealth('warning')
+  const [data, postgres] = health.disks
+  if (data === undefined || postgres === undefined) {
+    throw new Error('the disk health fixture has two disks')
+  }
+  await serveDiskHealth(page, { ...health, disks: [{ ...data, docker_bytes: 128 * GB }, postgres] })
+  await page.goto('/#settings/storage')
+  const item = page.getByRole('contentinfo').getByRole('button', { name: 'Disk filling up' })
+  await item.hover()
+  await expect(page.getByRole('tooltip')).toContainText('Docker holds 128 GB of it.')
+  const disks = page.getByRole('main').getByRole('region', { name: 'Disks' })
+  await expect(disks.getByRole('listitem').filter({ hasText: "Seti's data" })).toContainText(
+    'Docker holds 128 GB of it.',
+  )
+})

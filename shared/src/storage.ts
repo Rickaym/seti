@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { DiskHealth } from './disk.js'
+import type { DockerUsage } from './docker.js'
 import { fileListQuery } from './files.js'
 
 /** Folders a reinstall, a build or the tool that made them makes again; rebuildable by name. */
@@ -183,6 +184,8 @@ export interface StorageOverview {
   /** Some sizes are still being measured; ask again shortly. */
   measuring: boolean
   schedule: StorageSchedule
+  /** Docker's disk use when a daemon answers the Seti user; null when none does or before a read. */
+  docker: DockerUsage | null
 }
 
 /** One rebuildable folder Clean removes, inside one of the agent's own folders. */

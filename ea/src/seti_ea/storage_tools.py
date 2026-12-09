@@ -70,7 +70,36 @@ def disk_line(disk: Mapping[str, Any]) -> str:
         line += f", losing about {size_words(int(loss))} a day"
         if isinstance(days, (int, float)) and days <= _DAYS_SHOWN:
             line += "; full within a day" if days < 1 else f"; full in about {plural(round(days), 'day')}"
-    return f"{line}.{_LEVELS.get(str(disk.get('level')), '')}"
+    return f"{line}.{_docker_share(disk)}{_LEVELS.get(str(disk.get('level')), '')}"
+
+
+_DOCKER_SHARE = 0.2
+
+
+def _docker_share(disk: Mapping[str, Any]) -> str:
+    """Names Docker when it takes a large share of the disk's used space, as the Storage page does."""
+    docker = disk.get("docker_bytes")
+    used = int(disk.get("total_bytes") or 0) - int(disk.get("free_bytes") or 0)
+    if not isinstance(docker, int) or used <= 0 or docker < used * _DOCKER_SHARE:
+        return ""
+    return f" Docker holds {size_words(docker)} of it."
+
+
+def docker_line(docker: Mapping[str, Any], now: datetime) -> str:
+    """Docker's disk use by kind, and what only the user's prune frees."""
+    parts = [
+        ("images", "images"),
+        ("build cache", "build_cache"),
+        ("containers", "containers"),
+        ("volumes", "volumes"),
+    ]
+    named = ", ".join(f"{label} {size_words(_dict(docker.get(key)).get('bytes'))}" for label, key in parts)
+    where = "" if docker.get("disk_path") else " on a disk Seti does not watch"
+    return (
+        f"Docker takes {size_words(docker.get('total_bytes'))}{where}: {named}, measured "
+        f"{ago(docker.get('measured_at'), now)}. Pruning its unused images and build cache would free "
+        f"{size_words(docker.get('prunable_bytes'))}; only the user prunes, in Settings, Storage."
+    )
 
 
 def _git_words(git: Any) -> str:
@@ -133,6 +162,9 @@ class StorageTools:
         ]
         health = _dict(data.get("health"))
         lines.extend(disk_line(disk) for disk in dicts(health.get("disks")))
+        docker = data.get("docker")
+        if isinstance(docker, dict):
+            lines.append(docker_line(docker, self._now()))
         paused = [str(job) for job in health.get("paused") or []]
         if paused:
             lines.append(f"Seti paused {and_list(paused)} until a disk has room again.")

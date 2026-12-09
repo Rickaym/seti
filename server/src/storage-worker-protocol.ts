@@ -1,9 +1,10 @@
 import type { FolderSize } from '@seti/shared'
+import type { DockerProbe } from './docker-engine.js'
 import type { Candidate } from './folder-scans.js'
 import type { Look, UnusedAsk, UnusedList, UseKind } from './idle-walk.js'
 import type { NestedIn } from './owned-dirs.js'
 
-/** What the storage worker can be asked to look into; every job only reads the disk. */
+/** What the storage worker can be asked to look into; every job only reads, the disk or Docker. */
 export type StorageJob =
   | {
       kind: 'size'
@@ -19,6 +20,7 @@ export type StorageJob =
   | { kind: 'unused'; ask: UnusedAsk }
   | { kind: 'look'; target: string }
   | { kind: 'used'; dirs: readonly string[]; use: UseKind }
+  | { kind: 'docker'; socket: string; timeoutMs: number }
 
 export type StorageJobKind = StorageJob['kind']
 
@@ -46,6 +48,7 @@ export interface StorageJobResults {
   unused: UnusedList
   look: Look
   used: number[]
+  docker: DockerProbe | null
 }
 
 export type ToWorker = { type: 'run'; id: number; job: StorageJob } | { type: 'cancel'; id: number }

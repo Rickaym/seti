@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { androidAppSchema, AWAY_MS, MOD_LIMITS, POLLER_LIMITS, SETI_HOSTNAMES, type AndroidApp } from '@seti/shared'
+import { dockerSocket } from './docker-engine.js'
 import { socketUrl } from './pg.js'
 import { findClaudeBin } from './runtimes/claude/bin.js'
 
@@ -183,6 +184,9 @@ export function readCount(name: string, value: string | undefined, unit: string)
 export const PROBE_DELAY_MS = DEV_MODE
   ? (readCount('SETI_PROBE_DELAY_MS', process.env.SETI_PROBE_DELAY_MS, 'milliseconds') ?? 0)
   : 0
+
+/** The Docker Engine socket whose disk use Storage shows; null when it is off or a TCP host. */
+export const DOCKER_SOCKET = dockerSocket(process.env)
 
 /** How often the PR poller asks GitHub; tests shorten it to see updates arrive. */
 export const PR_POLL_MS = DEV_MODE

@@ -3,7 +3,7 @@ import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { pickOption } from './support/select.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV })
+test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'away' })
 
 test.afterEach(async ({ request }) => {
   await clearAway(request)

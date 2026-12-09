@@ -51,7 +51,7 @@ export function StoragePage() {
             )}
             {data.measuring && <span className="text-xs text-muted-foreground">Measuring...</span>}
           </section>
-          <DisksSection health={data.health} />
+          <DisksSection health={data.health} docker={data.docker} />
           <StorageScheduleCard schedule={data.schedule} />
           <StorageAgentsCard agents={data.agents} />
           <OrphansCard orphans={data.orphans} />

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { walkSize, type Walked } from './dir-size.js'
+import { probeDocker } from './docker-engine.js'
 import { errorText } from './error-text.js'
 import { bornMs, findCandidates, lastChange, reposWithin } from './folder-scans.js'
 import { heapPressed } from './heap-watch.js'
@@ -105,6 +106,8 @@ async function perform({ id, job }: Queued): Promise<unknown> {
       return lookAt(job.target, stop)
     case 'used':
       return lastUses(job.dirs, job.use, stop)
+    case 'docker':
+      return probeDocker(job.socket, job.timeoutMs)
   }
 }
 
