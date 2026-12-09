@@ -96,6 +96,17 @@ describe('unseen agents', () => {
     expect(await unseen(id)).toBe(true)
   })
 
+  it('clears it on an archived agent, since opening one is a look too', async () => {
+    const id = await newTask()
+    await finishTurn(id)
+    await sendOk('POST', `/${id}/archive`, { remove_worktree: false })
+
+    const seen = await sendOk<Task>('POST', `/${id}/seen`)
+
+    expect(seen.archived_at).not.toBeNull()
+    expect(seen.unseen).toBe(false)
+  })
+
   it('answers 404 for an agent that does not exist', async () => {
     const res = await api.sendRaw('POST', '/tasks/no-such-agent/seen')
     expect(res.status).toBe(404)

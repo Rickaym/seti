@@ -4,7 +4,7 @@ import { PERMISSION_COMMAND } from './support/fake-permission.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { deployingAgent } from './support/requests.js'
+import { acknowledgeMissed, deployingAgent } from './support/requests.js'
 import { tapOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -13,6 +13,7 @@ const MINUTE = 60_000
 
 test.afterEach(async ({ request }) => {
   await request.put('/api/permissions/timeout', { data: { request_timeout_minutes: 60 } })
+  await acknowledgeMissed(request)
 })
 
 test('the request timeout is set, counts down and denies on a phone', async ({ page, request }) => {

@@ -40,6 +40,10 @@ async function posted(request: APIRequestContext, url: string, data: object): Pr
   expect(response.ok(), `POST ${url}`).toBe(true)
 }
 
+/** Acknowledges every Missed row, so a later spec's Requests page can close. */
+export const acknowledgeMissed = async (request: APIRequestContext) =>
+  posted(request, '/requests/acks/acknowledge', { all: true })
+
 /** Settles, as the user, every pending request of agents besides `keep` that earlier specs left. */
 export async function settleOthers(request: APIRequestContext, keep: readonly string[]): Promise<void> {
   const pending = await pendingRequests(request)

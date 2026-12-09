@@ -50,7 +50,7 @@ export const archiveRoutes = new Hono()
   })
   .post('/sweep', async (c) => ok(c, await sweepAutoArchive('user')))
 
-const OPEN_WHILE_ARCHIVED = /\/(?:archive|unarchive)$/
+const OPEN_WHILE_ARCHIVED = /\/(?:archive|unarchive|seen)$/
 
 /** A change that only moves the agent to another workspace; Hono keeps the body for the route. */
 async function onlyMoves(c: Context): Promise<boolean> {
@@ -58,7 +58,7 @@ async function onlyMoves(c: Context): Promise<boolean> {
   return isRecord(body) && Object.keys(body).length === 1 && 'workspace_id' in body
 }
 
-/** Refuses every change to an archived task except restoring, moving and deleting it; reads pass. */
+/** Refuses every change to an archived task except restoring, moving, deleting and seeing it. */
 export const archivedGuard: MiddlewareHandler = async (c, next) => {
   const method = c.req.method
   const onTask = c.req.path === `/api/tasks/${c.req.param('id') ?? ''}`

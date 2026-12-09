@@ -76,7 +76,8 @@ between two steps; an interrupt; a hook at subagent start.
   `unseen` MUST read false while running and MUST clear only when the user views the agent while
   it is not running. `closing_line` is the first non-empty line of the result, else of the turn's
   last text, redacted, at most 120 characters, null while running.
-- ENT-7: An archived agent MUST refuse every write but delete, restore and a workspace move (409).
+- ENT-7: An archived agent MUST refuse every write but delete, restore, a workspace move and the user
+  marking it seen (409).
 - ENT-8: `home_access` MUST be false for every new agent and MUST only ever change to false.
 
 ### 3.2 Turn, session, workspace
