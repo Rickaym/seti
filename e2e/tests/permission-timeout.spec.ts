@@ -5,7 +5,7 @@ import { PERMISSION_COMMAND } from './support/fake-permission.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { deployingAgent } from './support/requests.js'
+import { acknowledgeMissed, deployingAgent } from './support/requests.js'
 import { pickOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -29,6 +29,7 @@ async function ageRequest(request: APIRequestContext, taskId: string, minutes: n
 
 test.afterEach(async ({ request }) => {
   await request.put('/api/permissions/timeout', { data: { request_timeout_minutes: 60 } })
+  await acknowledgeMissed(request)
 })
 
 test('a request counts down on its card and is denied as timed out once its time is up', async ({ page, request }) => {

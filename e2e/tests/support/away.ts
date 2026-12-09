@@ -4,6 +4,7 @@ import { setiPrompt } from './fake-claude.js'
 import { PERMISSION_PROMPT } from './fake-permission.js'
 import { PUSH_PROMPT } from './fake-question.js'
 import { apiData, expect, unique } from './fixtures.js'
+import { acknowledgeMissed } from './requests.js'
 
 export const AWAY_WORDS = '[Away]'
 
@@ -57,5 +58,5 @@ export async function clearAway(request: APIRequestContext): Promise<void> {
       await request.post(`/api/tasks/${task.id}/change-requests/${pending.id}`, { data: { decision: 'deny' } })
     }
   }
-  await request.post('/api/requests/acks/acknowledge', { data: { all: true } })
+  await acknowledgeMissed(request)
 }
