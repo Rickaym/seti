@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { memosSettled } from './background-memo.js'
+import { JobLane, memosSettled } from './background-memo.js'
 import { SCRATCH_ROOT } from './config.js'
 import { removeOrphans } from './storage-orphans.js'
 import { storageOverview } from './storage-overview.js'
@@ -87,5 +87,29 @@ describe('orphans on a host whose sizes take hours', () => {
     expect(result.removed.map((removed) => removed.path)).toEqual([named])
     expect(checked).toEqual([named])
     expect(fs.existsSync(other)).toBe(true)
+  })
+})
+
+describe('a lane of background jobs', () => {
+  it('runs jobs scheduled one by one side by side, up to its width', async () => {
+    const lane = new JobLane(2)
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const started: string[] = []
+    for (const key of ['a', 'b', 'c']) {
+      lane.schedule(key, async () => {
+        started.push(key)
+        await gate
+      })
+    }
+    await vi.waitFor(() => {
+      expect(started).toEqual(['a', 'b'])
+    })
+    release()
+    await lane.settled()
+    expect(started).toEqual(['a', 'b', 'c'])
+    expect(lane.busy).toBe(false)
   })
 })

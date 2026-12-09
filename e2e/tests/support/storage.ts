@@ -54,7 +54,7 @@ export function seedOrphans(tag: string): { plain: string; dirty: string } {
 /** `count` month-old folders no agent owns, each with a 3 KB log. */
 export function seedPlainOrphans(tag: string, count: number): string[] {
   return Array.from({ length: count }, (_, n) => {
-    const dir = path.join(workRoot(), `left-behind-${tag}-${String(n)}`)
+    const dir = path.join(workRoot(), `left-behind-${tag}-${String(n).padStart(2, '0')}`)
     write(path.join(dir, 'output.log'), 'x'.repeat(3000))
     aged(dir)
     return dir

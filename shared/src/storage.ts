@@ -224,7 +224,7 @@ export const cleanInput = z.object({ dirs: pathList, confirm: z.literal(true, 'c
 export type CleanInput = z.input<typeof cleanInput>
 
 /** Orphans one removal request names; the page sends a larger choice in batches of this many. */
-export const ORPHANS_REMOVE_BATCH = 10
+export const ORPHANS_REMOVE_BATCH = 5
 
 export const removeOrphansInput = z.object({ paths: pathList, confirm: z.literal(true, 'confirm the removal') })
 export type RemoveOrphansInput = z.input<typeof removeOrphansInput>

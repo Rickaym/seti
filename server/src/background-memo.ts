@@ -16,6 +16,8 @@ export class JobLane {
   private readonly jobs: Job[] = []
   private readonly queued = new Set<string>()
   private readonly runners = new Set<Promise<void>>()
+  /** Runners still taking jobs; one stops counting the moment it finds the queue empty. */
+  private active = 0
   private readonly parallel: number
 
   constructor(parallel = 1) {
@@ -34,7 +36,8 @@ export class JobLane {
     }
     this.queued.add(key)
     this.jobs.push({ key, run })
-    while (this.runners.size < Math.min(this.parallel, this.jobs.length)) {
+    while (this.active < this.parallel && this.jobs.length > 0) {
+      this.active += 1
       const runner: Promise<void> = this.drain().finally(() => this.runners.delete(runner))
       this.runners.add(runner)
     }
@@ -56,6 +59,7 @@ export class JobLane {
         this.queued.delete(job.key)
       }
     }
+    this.active -= 1
   }
 }
 
@@ -147,6 +151,11 @@ export class LatestMemo<T> {
       })
     }
     return latest?.value ?? null
+  }
+
+  /** Whether the last value was worked out for another signature, or none was yet. */
+  behind(signature: string): boolean {
+    return this.latest?.signature !== signature
   }
 
   /** Changes the last value to what a caller knows changed, and works it out again on the next read. */

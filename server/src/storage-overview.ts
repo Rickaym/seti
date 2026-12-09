@@ -130,7 +130,8 @@ async function listedOrphans(found: Looks | null) {
  */
 export async function storageOverview(): Promise<StorageOverview> {
   const worktrees = await taskLocation.worktreeDirsByTask()
-  const found = looks.get(await rootsSignature(), lookIntoRoots)
+  const signature = await rootsSignature()
+  const found = looks.get(signature, lookIntoRoots)
   const clones = found?.clones ?? new Map<string, string[]>()
   const agents = await Promise.all(
     (await tasks.listAll()).map(async (task) =>
@@ -159,7 +160,7 @@ export async function storageOverview(): Promise<StorageOverview> {
     rebuildable_bytes: agents.reduce((sum, agent) => sum + (agent.rebuildable_bytes ?? 0), 0),
     agents,
     orphans,
-    measuring: measuring(),
+    measuring: measuring() || looks.behind(signature),
     unmeasured: [...counted.values()].filter((size) => size === null).length,
     schedule: await storageSettings.get(),
     docker: await dockerUsage(health.disks),
