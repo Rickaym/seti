@@ -120,9 +120,19 @@ calls more:
 
 A server counts only when it is declared in the user scope of your Claude Code config
 (`claude mcp add --scope user`) or by an installed plugin. The same service in project or local
-scope, or as a claude.ai connector, gets the generic card. Any other Slack, mail or chat server,
-such as Outlook, Telegram, Discord or Microsoft Teams, also gets the generic card: its sends ask
-you like any outward call, and nothing follows the threads they start.
+scope, or as a claude.ai connector, is not recognised, and neither is any other Slack, mail, chat
+or SMS server, such as Outlook, Telegram, Discord or Microsoft Teams. Its sends ask you like any
+outward call, and nothing follows the threads they start.
+
+A held send of a server Seti does not recognise still gets the message card when Seti can read it
+with confidence from what the tool declares and what the call sets: a name or description that
+says it sends, exactly one text argument that holds the message, and at least one argument that
+names who receives it. The card names the recipient and the server, lets you edit the message in
+place, shows an email's To, Cc and Subject when the send has a subject and goes to an address, and
+says "Read as a message to ...; Seti does not know this server". A call Seti reads only partway,
+such as a send with no recipient argument or with two arguments that could hold the message, keeps
+the generic card with a line that says why. The reading only changes how a held call looks; the
+call is held by the same rules either way.
 
 ### Slack
 
@@ -148,8 +158,8 @@ with an OAuth client of your own:
 3. Turn on Mail replies on the Channels page. It starts off.
 
 Seti reads only the Gmail threads its agents started, and only while Mail replies is on
-(THR-11 and THR-12 in [the protocol](protocol.md#10-inbound-events)). No other mail provider gets the
-email card or reply following.
+(THR-11 and THR-12 in [the protocol](protocol.md#10-inbound-events)). Another mail server's sends
+get the email card when Seti can read them as messages, as above; none gets reply following.
 
 ### WhatsApp
 

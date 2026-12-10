@@ -6,6 +6,7 @@ import { callHostServer, closeHostServers, isHostServer, openHostServers } from 
 import { refusal } from './relay-gate.js'
 import { CALL_ID_META, inProcessServer, type HostTool } from './runtimes/claude/tool-server.js'
 import { forgetApproved, gateSessionCall, noteApproved } from './session-gate.js'
+import { noteListedTools } from './tool-declarations.js'
 
 /**
  * Builds the tools Seti serves a task's session itself, keyed by MCP server name.
@@ -72,6 +73,9 @@ export async function listSessionTools(task: Task): Promise<NodeAnswer<'tools.li
     }
   }
   const hosted = await openHostServers(task, new Set(clients.keys()))
+  hosted.forEach((server) => {
+    noteListedTools(server.name, server.tools)
+  })
   return { servers: [...servers, ...hosted.map((server) => ({ ...server, decided: true }))] }
 }
 

@@ -1411,7 +1411,8 @@ interrupted only for that.
   as a call of its own.
   Why: agents wrapped most merges and pushes in substitutions, heredocs and loops, so the
   whole-line rule worded 13 of 83 merges and 1 of 28 pushes.
-- PERM-23: An MCP call that no entry of PERM-20 knows gets a generic `plain`: the tool's action
+- PERM-23: An MCP call that no entry of PERM-20 knows, and that PERM-31 does not read as a
+  message, gets a generic `plain`: the tool's action
   in words without the server's own prefix and the server's display name ("Save issue in
   Linear"), a `note` with up to three telling arguments by key (title, name, subject, query, id,
   team, project, channel, recipient and the like, each on one short clean line) and the count of
@@ -1420,7 +1421,7 @@ interrupted only for that.
   cannot account for shows as written instead. On a server Seti does not recognise as a messaging
   service (TOOL-17) the generic form carries `unrecognised`, and a request that is not `quick`
   says in one muted line that Seti does not recognise the server as a messaging service, so it
-  shows the call's own fields. The generic form is `accounted` false, so its
+  shows the call's own fields; a `reading` line of PERM-31 takes that line's place. The generic form is `accounted` false, so its
   answers read Allow and Deny; it is `quick` only when its name starts with a read verb and holds
   no write word, and it carries no text. Every argument stays under Details. A change request's
   notification and card read as what the change does ("Let this agent reach api.example.com",
@@ -1437,9 +1438,9 @@ interrupted only for that.
   those and never moves them. The rules are added in one transaction, all or none, by the user
   only (the EA and agents are refused), each change audited as its own rule's addition or
   removal. While the behavior is allow, a rule is tagged `sends` when Seti's Slack, WhatsApp or
-  Gmail entries know its tool as a send on a server known as that service, or `deletes` when the
-  server's own annotations mark the tool destructive; a tool nothing tells about gets no tag, and
-  names alone are never read. The notice after adding offers Undo, which in one transaction
+  Gmail entries know its tool as a send on a server known as that service, or a listed tool of
+  another server declares a send (PERM-31), or `deletes` when the server's own annotations mark
+  the tool destructive; a tool no entry, probe or listing tells about gets no tag. The notice after adding offers Undo, which in one transaction
   removes the rules the batch made and puts back each mode it changed, audited the same way.
   Why: a server's tools came one paste at a time, and an Ask rule under a new Allow kept asking.
 - PERM-26: A send or reaction of a server marked as the user's Slack (TOOL-16) carries `plain`
@@ -1572,6 +1573,39 @@ text/plain`), the message quoted as written and the note then; the card offers i
   `heap:` line with the call's tool and size, never its text.
   Why: one command shaped to blow up the reader stalled the server's event loop until its heap
   ran out, and padding must never carry a command past a deny rule.
+- PERM-31: A call of an MCP server Seti does not recognise as a messaging service (TOOL-17),
+  other than Seti's own `seti` and `shared` servers, is read as a message to
+  people before it falls back to the generic form (PERM-23). Seti reads the tool's declaration:
+  the description and annotations the capability probe lists, and the input schema where Seti
+  serves the server itself (Host on); for a tool no listing names, the call's own arguments stand
+  in for the schema. The reading holds only when all of these do: the server does not mark the
+  tool read-only; a word of its name (send, post, reply, respond, forward, message, comment,
+  notify, dm, sms, mms, email, mail) says it sends and no read word does, or its description
+  starts with such a verb, and its name has no `draft`; exactly one text argument the call sets
+  holds the message, by its name's last word (body, message, text, content, comment, markdown,
+  msg) or, when no name says so, by its own description ("The text to send"), and when several
+  do, the one whose description says so; at least one argument the call sets names who receives
+  it (to, recipient, phone, jid, chat, channel, conversation, room, contact and the like; cc and
+  bcc; or, with none of those, what it is posted on: an issue, ticket, thread, post or the
+  message it answers), never a sender, reply address or filter; and every other argument is text,
+  a number, a flag or a list of them, at most six. A read call carries `plain` (PERM-19) that
+  reads "<action> to <first recipient> and N others in <server>" ("on" for what it is posted on),
+  quotes the message, lists every other argument as a fact, `sends` true, `quick` false and
+  `accounted` true, with an `edit` (GRD-13) of the message argument, at most the schema's
+  `maxLength` characters (else 100,000). With a subject or title argument and an address among
+  its recipients it carries `email` (To, Cc, Bcc, Subject), the subject editable too, and an HTML
+  argument beside the text is written again from an edited text; any other title shows as a
+  fact. Its `reading` line says "Read as a message to <recipient>; Seti does not know this
+  server". When exactly two of the three signs hold (it says it sends, a message, a recipient),
+  or the reading stops at several message arguments, an argument that is not plain or too many
+  arguments, the generic form carries a `reading` line saying why ("Seti does not know this
+  server and did not read this as a message: no argument names who receives it"). The reading
+  only words a call that rules already hold; it never allows, holds or quickens one. A rule for
+  such a tool is tagged `sends` (PERM-24) when a probe or listing names it, it is not marked
+  read-only, its name or description says it sends, and its schema, where Seti has one, declares
+  a message argument and a recipient.
+  Why: friends' mail, chat and SMS servers got the field-by-field card with no editor, while the
+  four recognised servers got the message card.
 
 ### 7.5 Guards
 

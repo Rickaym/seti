@@ -46,6 +46,13 @@ describe('ruleEffects', () => {
     ])
   })
 
+  it('marks a send that a listed tool of an unrecognised server declares', async () => {
+    const pager: McpServer = { ...files, name: 'pager', tools: [tool('send_sms', false), tool('list_numbers', false)] }
+    const listed = new Map([...servers, ['mcp__pager', pager]])
+    const rules = ['mcp__pager__send_sms', 'mcp__pager__list_numbers', 'mcp__unlisted__send_sms']
+    expect(await ruleEffects(rules, identify, listed)).toEqual([{ rule: 'mcp__pager__send_sms', effect: 'sends' }])
+  })
+
   it('leaves tools nothing tells about unmarked, whatever their names say', async () => {
     const gmail = ['mcp__gmail__send_message', 'mcp__gmail__trash_thread', 'mcp__gmail__forward']
     expect(await ruleEffects(gmail, identify, servers)).toEqual([])
