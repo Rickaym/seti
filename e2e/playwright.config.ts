@@ -35,7 +35,7 @@ export default defineConfig({
   forbidOnly: CI,
   timeout: 30_000,
   expect: { timeout: 10_000 },
-  reporter: [[CI ? 'github' : 'list'], ['html', { open: 'never' }]],
+  reporter: [[CI ? 'github' : 'list'], ['html', { open: 'never' }], ['./tests/support/shard-by-time.ts']],
   use: {
     browserName: 'chromium',
     viewport: { width: 1440, height: 900 },
