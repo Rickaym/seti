@@ -43,6 +43,30 @@ export function mergeBriefs(prev: readonly SubtaskBrief[], next: readonly Subtas
   return unchanged ? prev : merged
 }
 
+/** What a stream sends after the whole list: the subtasks that changed and those that went. */
+export interface BriefChanges {
+  changed: SubtaskBrief[]
+  removed: string[]
+}
+
+/** The list with changed subtasks replaced in place, new ones appended and removed ones dropped. */
+export function applyBriefChanges(prev: readonly SubtaskBrief[], { changed, removed }: BriefChanges) {
+  if (changed.length === 0 && removed.length === 0) {
+    return prev
+  }
+  const updates = new Map(changed.map((subtask) => [subtask.tool_use_id, subtask]))
+  const gone = new Set(removed)
+  const next = prev.flatMap((subtask) => {
+    if (gone.has(subtask.tool_use_id)) {
+      return []
+    }
+    const update = updates.get(subtask.tool_use_id)
+    updates.delete(subtask.tool_use_id)
+    return [update ?? subtask]
+  })
+  return [...next, ...updates.values()]
+}
+
 interface SubtaskNode {
   subtask: SubtaskBrief
   depth: number
@@ -55,7 +79,12 @@ export function subtaskTree(subtasks: readonly SubtaskBrief[]): SubtaskNode[] {
   for (const subtask of subtasks) {
     const parent =
       subtask.parent_tool_use_id !== null && known.has(subtask.parent_tool_use_id) ? subtask.parent_tool_use_id : null
-    children.set(parent, [...(children.get(parent) ?? []), subtask])
+    const siblings = children.get(parent)
+    if (siblings === undefined) {
+      children.set(parent, [subtask])
+    } else {
+      siblings.push(subtask)
+    }
   }
   const live = new Map<string, boolean>()
   const isLive = (subtask: SubtaskBrief): boolean => {

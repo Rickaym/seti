@@ -1,6 +1,6 @@
 import type { SubtaskBrief } from '@seti/shared'
 import { ChevronRight, Network } from 'lucide-react'
-import { memo, useId, useState } from 'react'
+import { memo, useCallback, useId, useState } from 'react'
 import { CountBadge } from '@/components/CountBadge'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
@@ -115,6 +115,9 @@ interface SubagentsButtonProps {
 export function SubagentsButton({ taskId, subtasks, compact = false }: SubagentsButtonProps) {
   const [open, setOpen] = useState(false)
   const rows = useSubagentRows(taskId, subtasks)
+  const close = useCallback(() => {
+    setOpen(false)
+  }, [])
   if (rows.length === 0) {
     return null
   }
@@ -146,15 +149,7 @@ export function SubagentsButton({ taskId, subtasks, compact = false }: Subagents
         <div className="flex h-7 items-center gap-1.5 border-b border-border/60 px-3 text-2xs text-muted-foreground">
           <SubagentCounts rows={rows} />
         </div>
-        <SubagentList
-          taskId={taskId}
-          rows={rows}
-          selected={null}
-          className="max-h-72 [&_button]:px-3"
-          onPick={() => {
-            setOpen(false)
-          }}
-        />
+        <SubagentList taskId={taskId} rows={rows} selected={null} className="max-h-72 [&_button]:px-3" onPick={close} />
       </PopoverContent>
     </Popover>
   )

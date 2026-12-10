@@ -11,10 +11,14 @@ import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useBatches } from '@/hooks/useBatches'
 import { relativeTime } from '@/lib/time'
 import { bytesLabel, sizeLabel } from '@/panels/resources/format'
 import { CleanDialog } from './CleanDialog'
 import { SettingsCard } from './layout'
+
+/** Rows mounted at first and added each time the end of the list scrolls into view. */
+const BATCH = 50
 
 const STATE_WORDS = { running: 'Running', idle: 'Idle', archived: 'Archived' } as const
 
@@ -110,22 +114,26 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
 /** One row per agent, largest first, each linking to its tree and offering Clean. */
 export function StorageAgentsCard({ agents }: { agents: readonly AgentStorage[] }) {
   const [cleaning, setCleaning] = useState<AgentStorage | null>(null)
+  const { shown, sentinel } = useBatches(agents.length, BATCH)
   return (
     <SettingsCard fold title="Agents">
       {agents.length === 0 ? (
         <CardNote>No agents yet.</CardNote>
       ) : (
-        <ul aria-label="Agents by size" className="divide-y divide-border">
-          {agents.map((agent) => (
-            <AgentRow
-              key={agent.task_id}
-              agent={agent}
-              onClean={() => {
-                setCleaning(agent)
-              }}
-            />
-          ))}
-        </ul>
+        <>
+          <ul aria-label="Agents by size" className="divide-y divide-border">
+            {agents.slice(0, shown).map((agent) => (
+              <AgentRow
+                key={agent.task_id}
+                agent={agent}
+                onClean={() => {
+                  setCleaning(agent)
+                }}
+              />
+            ))}
+          </ul>
+          {shown < agents.length && <div ref={sentinel} className="h-8" />}
+        </>
       )}
       {cleaning !== null && (
         <CleanDialog

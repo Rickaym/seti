@@ -885,8 +885,9 @@ interrupted only for that.
   audited. With the sandbox unavailable an agent MUST fail to start; there is no fallback.
 - SBX-2: A sandbox has its own process, network, IPC and host-name namespaces, loopback to its
   egress proxy as its only network, and placeholders instead of credentials. It mounts its own
-  folder, platform workspace, a private home, `/tmp` and package caches read-write, and system,
-  toolchains, runtime configuration and approved shared tool folders read-only. Other agents'
+  folder, platform workspace, a private home and `/tmp` read-write, and system, toolchains,
+  runtime configuration and approved shared tool folders read-only. No package cache of the user's
+  is mounted: each agent's tools keep their caches in its own home. Other agents'
   folders, credential stores, SSH and cloud configuration, database and cache sockets and the
   control room's data MUST NOT be visible. A rooted agent's sandbox is laid out as SBX-22 says.
 - SBX-7: `home_access` adds the user's top-level non-dot home folders read-write, with their
@@ -906,8 +907,8 @@ interrupted only for that.
   approvals no looser than its own (PERM-13); what was withheld is recorded. Every item outside its
   starter's access is the new agent's own off choice, so no default or credential set lifts it.
 - SBX-12: A maintenance session of an agent, such as a dream, runs in a sandbox of its own, with its
-  own home, `/tmp` and proxy. It mounts the agent's folders, workspace, package caches and session
-  folder read-only, except the agent's own memory folder and the folders the session names; a
+  own home, `/tmp` and proxy. It mounts the agent's folders, workspace and session folder
+  read-only, except the agent's own memory folder and the folders the session names; a
   named folder under a hidden path MUST be refused.
 - SBX-13: A Codex agent MUST NOT be able to change how its runtime runs commands or asks about
   them. Codex's settings, environment file, sign-in, execution environments, command rules, agent
@@ -3158,6 +3159,13 @@ Optional and off by default: a maintenance session per agent that consolidates i
   replay together with it, so a chat shows the rows it missed in one step. A chat that was at its
   newest row shows the new newest row with no scroll in between; one scrolled up keeps its place
   and counts the new rows.
+- API-24: A list whose length the user does not choose MUST stay cheap at any length. The agent
+  stream sends the agent's subagents whole when it opens and after that only the ones that changed
+  (`subtask-changes`: the changed subagents and the ids of any that went). A list of more than 100
+  rows mounts only the rows near its viewport; its counts stay exact, each row tells screen
+  readers its place in the whole list, and Up, Down, Home and End move focus to any row. A list
+  on a settings page that grows with use, such as storage's agents or the shared files, mounts
+  50 rows and 50 more each time its end scrolls into view.
 - API-7: Lenient reads: a client MUST fail only on a wrong outer shape. A bad field takes a
   default, a bad list item is dropped, an unknown enum value takes a safe default (`idle` for
   status), and each repair is reported.

@@ -1,18 +1,22 @@
-import type { SubtaskBrief } from '@seti/shared'
+import { runningSubtasks, type SubtaskBrief } from '@seti/shared'
 import { useSyncExternalStore } from 'react'
 
-/** Subtasks the open task's stream reported, fresher than the polled task list. */
+/** How many subtasks run in the open task, as its stream reported, fresher than the task list. */
 export interface LiveSubtasks {
   taskId: string
-  subtasks: readonly SubtaskBrief[]
+  running: number
 }
 
 let live: LiveSubtasks | null = null
 const listeners = new Set<() => void>()
 
-/** Keeps what the open agent's stream says of its subtasks, for its row in the agent list. */
+/** Keeps the open agent's running subtask count; the agent list renders only when it changes. */
 export function reportSubtasks(taskId: string, subtasks: readonly SubtaskBrief[]): void {
-  live = { taskId, subtasks }
+  const running = runningSubtasks(subtasks)
+  if (live?.taskId === taskId && live.running === running) {
+    return
+  }
+  live = { taskId, running }
   for (const listener of listeners) {
     listener()
   }
