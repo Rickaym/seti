@@ -5,6 +5,7 @@ import { FAIL_PROMPT } from './support/fake-claude.js'
 import { fakeEa } from './support/fake-ea.js'
 import { PUSH_PROMPT, PUSH_QUESTION } from './support/fake-question.js'
 import { armed, expect, test, unique } from './support/fixtures.js'
+import { eaItem, statusItem } from './support/frame.js'
 import { startAgent } from './support/grid.js'
 import {
   archiveBurst,
@@ -205,7 +206,7 @@ test('the open agent raises nothing, its own question included, and a finished t
   const asker = await askingAgent(request, 'Own question', PUSH_PROMPT)
   agents.push(asker.id)
   await page.goto(`/#agents/${asker.id}`)
-  await expect(page.getByRole('contentinfo').getByRole('button', { name: /needs? you/ })).toBeVisible()
+  await expect(statusItem(page, /needs? you/)).toBeVisible()
   await expect(bar(page)).toBeHidden()
   agents.push(await startAgent(request, unique('Finisher')))
   await expect(page.locator('[data-notice]')).toHaveCount(0)
@@ -221,11 +222,7 @@ test('during an EA call the bar stays clear of the call controls', async ({ page
   await page.goto('/#agents')
   agents.push(...(await askers(request, 2)))
   await expect(bar(page)).toBeVisible()
-  await page
-    .getByRole('contentinfo')
-    .getByRole('group', { name: 'EA', exact: true })
-    .getByRole('button', { name: 'EA', exact: true })
-    .tap()
+  await eaItem(page).getByRole('button', { name: 'EA', exact: true }).tap()
   const call = page.getByRole('region', { name: 'EA call' })
   await call.getByRole('button', { name: 'Call', exact: true }).tap()
   await expect(call.getByTestId('ea-status')).toHaveText('Listening')

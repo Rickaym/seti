@@ -1,6 +1,7 @@
 import type { Repo } from '@seti/shared'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { settingsPageButton } from './support/frame.js'
 
 test('adding a repo shows up in the audit log and filters by area', async ({ page, request }) => {
   const slug = `e2e/${unique('audited')}`
@@ -13,7 +14,7 @@ test('adding a repo shows up in the audit log and filters by area', async ({ pag
   await add.getByRole('button', { name: 'Save' }).click()
   await expect(add).toBeHidden()
 
-  await page.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'Audit log' }).click()
+  await settingsPageButton(page, 'Audit log').click()
   await expect(page).toHaveURL(/#settings\/audit$/)
   const main = page.getByRole('main')
   await expect(main.getByRole('status', { name: 'Audit chain intact' })).toHaveText('Chain intact')

@@ -17,14 +17,13 @@ import {
 } from './support/background.js'
 import { botDrops, botPings, fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
+import { eaItem } from './support/frame.js'
 
 test.use({ permissions: ['microphone'] })
 
 const CALL_AUDIO = /^\d+(\.\d)?% lost, \d+(\.\d)? s filled in, direct over UDP$/
 
 const READY: EaHealth = { ok: true, configured: true, missing: [], model: 'gpt-4.1-mini', turn: true }
-
-const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 
 test('a phone call stays live after switching apps, and the media controls hang it up', async ({ page }) => {
   await backgroundable(page)

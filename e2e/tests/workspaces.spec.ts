@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import type { Task, WorkspaceEntry } from '@seti/shared'
 import { openAgentSettings, settingsDialog } from './support/agent-settings.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { needsYouItem, needsYouList } from './support/frame.js'
 import { pickOption } from './support/select.js'
 import {
   agentRow,
@@ -149,9 +150,9 @@ test('the switcher marks other workspaces that need you and the status bar count
   const failed = await seedAgent(`Failed ${tag}`, { workspaceId: failing.id, status: 'error' })
   await page.goto('/#agents')
   await switchWorkspace(page, quiet.name)
-  await expect(page.getByRole('main').getByRole('region', { name: 'Needs you' })).toHaveCount(0)
+  await expect(needsYouList(page)).toHaveCount(0)
 
-  const item = page.getByRole('contentinfo').getByRole('button', { name: /agents? needs? you$/ })
+  const item = needsYouItem(page)
   await expect(item).toHaveCount(0)
 
   await workspaceSwitcher(page).click()
@@ -160,9 +161,7 @@ test('the switcher marks other workspaces that need you and the status bar count
   await workspaceItem(page, failing.name).click()
   await expect(workspaceSwitcher(page)).toHaveAccessibleName(`Workspace: ${failing.name}`)
   await expect(item).toHaveText(/^\d+ need you$/)
-  await expect(
-    page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${failed}"]`),
-  ).toBeVisible()
+  await expect(needsYouList(page).locator(`[data-task-id="${failed}"]`)).toBeVisible()
 })
 
 test.describe('deleting a workspace', () => {

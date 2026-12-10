@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { statusBar } from './support/frame.js'
 
 test.use({ allowedConsoleErrors: [/ERR_INTERNET_DISCONNECTED/] })
 
-const bar = (page: Page) => page.getByRole('contentinfo')
+const bar = (page: Page) => statusBar(page)
 
 const isTasksPoll = (url: string) => new URL(url).pathname === '/api/tasks'
 

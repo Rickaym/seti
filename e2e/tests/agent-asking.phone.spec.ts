@@ -2,6 +2,7 @@ import type { Envelope, MessagePage, Task } from '@seti/shared'
 import { paths } from './support/env.js'
 import { ASK_PROMPT, CHOICE_OPTIONS, CHOICE_PROMPT } from './support/fake-replies.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -19,7 +20,7 @@ test('an agent asking a question sits in Needs you on the phone and says so in i
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).asking).toBe(true)
 
   await page.goto('/#agents')
-  const row = page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${id}"]`)
+  const row = needsYouList(page).locator(`[data-task-id="${id}"]`)
   await expect(row.getByRole('img', { name: 'asks you' })).toBeVisible()
   await row.getByRole('button').tap()
   const header = page.getByTestId('agent-header')
@@ -37,7 +38,7 @@ test('quick replies fit the phone and send the whole answer on a tap', async ({ 
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).asking).toBe(true)
 
   await page.goto('/#agents')
-  const row = page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${id}"]`)
+  const row = needsYouList(page).locator(`[data-task-id="${id}"]`)
   await expect(row).toContainText('Asked in its reply')
   await row.getByRole('button').tap()
 

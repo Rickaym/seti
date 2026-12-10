@@ -1,6 +1,7 @@
 import { awayItem, clearAway, started, transcriptText } from './support/away.js'
 import { COMMAND_PROMPT, PERMISSION_PROMPT } from './support/fake-permission.js'
 import { expect, test } from './support/fixtures.js'
+import { statusItem } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'away-modes' })
@@ -20,7 +21,7 @@ test('Away in Flow allows a low-stakes call once, holds the rest and shows both 
   await expect(pick.getByRole('radio', { name: 'Flow' })).toHaveAttribute('aria-checked', 'true')
   await page.screenshot({ path: test.info().outputPath('desktop-flow-pick.png') })
   await pick.getByRole('button', { name: 'Turn on' }).click()
-  const on = page.getByRole('contentinfo').getByRole('button', { name: /^Away Flow on/ })
+  const on = statusItem(page, /^Away Flow on/)
   await expect(on).toBeVisible()
 
   const reads = await started(request, 'Flow read', `${COMMAND_PROMPT} git log --oneline`)

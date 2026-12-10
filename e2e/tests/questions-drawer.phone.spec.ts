@@ -1,6 +1,7 @@
 import type { Question } from '@seti/shared'
 import { CHECKS_PROMPT, PUSH_PROMPT } from './support/fake-question.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions, askingAgent, lastReply, requestsDrawer, expectNoSentToast } from './support/questions.js'
@@ -38,7 +39,7 @@ test('on a phone the Requests drawer covers the screen, holds one agent and clos
   await expect.poll(async () => lastReply(request, checker.id)).toContain('E2E')
 
   await page.getByRole('button', { name: 'Back to agents' }).tap()
-  const needsYou = page.getByRole('main').getByRole('region', { name: 'Needs you' })
+  const needsYou = needsYouList(page)
   await needsYou.locator(`[data-task-id="${pusher.id}"]`).tap()
   await expect(page).toHaveURL(new RegExp(`#agents/${pusher.id}$`))
   await expect(drawer).toBeVisible()

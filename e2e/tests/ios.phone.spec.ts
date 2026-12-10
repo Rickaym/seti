@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { menu, menuButton, menuItem, needsYouList, statusBar } from './support/frame.js'
 import { expectClear, homeScreenApp, PORTRAIT, recordBadges, safeAreas } from './support/ios.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -27,7 +28,6 @@ test.afterEach(async ({ request }) => {
 
 const main = (page: Page) => page.getByRole('main')
 const pushToggle = (page: Page) => main(page).getByRole('switch', { name: 'Push', exact: true })
-const statusBar = (page: Page) => page.getByRole('contentinfo')
 
 /** Seeds an agent whose failed turn the user has not seen, so it waits in Needs you. */
 async function seedFailedAgent(): Promise<string> {
@@ -83,12 +83,12 @@ test('the Home Screen app asks for push on the tap, and the pressed switch says 
 test('the header, drawer and status bar clear the notch and the home indicator', async ({ page }) => {
   await safeAreas(page, PORTRAIT)
   await page.goto('/#agents')
-  const menu = page.getByRole('banner').getByRole('button', { name: 'Menu' })
-  await expectClear(page, menu, PORTRAIT, 'menu button')
+  const button = menuButton(page)
+  await expectClear(page, button, PORTRAIT, 'menu button')
   await expectClear(page, statusBar(page).getByRole('button').first(), PORTRAIT, 'status bar item')
 
-  await menu.tap()
-  const drawer = page.getByRole('dialog')
+  await button.tap()
+  const drawer = menu(page)
   await expectClear(page, drawer.getByRole('button').first(), PORTRAIT, 'first drawer item')
   await expectClear(page, drawer.getByRole('button').last(), PORTRAIT, 'last drawer item')
 })
@@ -96,8 +96,8 @@ test('the header, drawer and status bar clear the notch and the home indicator',
 test('the terminal key bar sits on the status bar without a second inset', async ({ page }) => {
   await safeAreas(page, PORTRAIT)
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Terminal' }).tap()
+  await menuButton(page).tap()
+  await menuItem(page, 'Terminal').tap()
   const terminal = terminalIn(page)
   await expect(terminalInput(terminal)).toBeAttached()
   const keys = terminal.getByRole('toolbar', { name: 'Terminal keys' })
@@ -133,7 +133,7 @@ test('the Needs you shortcut opens Seti on the Needs you group', async ({ page }
       localStorage.setItem('seti.agents.needs-you.collapsed', '1')
     })
     await page.goto('/?view=needs-you')
-    const group = main(page).getByRole('region', { name: 'Needs you' })
+    const group = needsYouList(page)
     await expect(group.getByRole('button', { name: /^Needs you/ })).toHaveAttribute('aria-expanded', 'true')
     await expect(group.locator(`[data-task-id="${id}"]`)).toBeVisible()
     expect(new URL(page.url()).search).toBe('')

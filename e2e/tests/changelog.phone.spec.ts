@@ -1,6 +1,7 @@
 import { seeChangelogBefore } from './support/changelog-news.js'
 import { SOURCE_RELEASE } from './support/changelog.js'
 import { expect, test } from './support/fixtures.js'
+import { menuButton, menuItem, settingsPageButton } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 
 test('on a phone the menu carries the news dot to the About page in Settings that fits the screen', async ({
@@ -9,16 +10,16 @@ test('on a phone the menu carries the news dot to the About page in Settings tha
 }) => {
   await seeChangelogBefore(request)
   await page.goto('/#agents')
-  const menu = page.getByRole('button', { name: 'Menu' })
+  const menu = menuButton(page)
   await expect(menu.locator('[data-news]')).toBeVisible()
   await menu.click()
 
-  const settings = page.getByRole('dialog').getByRole('button', { name: 'Settings' })
+  const settings = menuItem(page, 'Settings')
   await expect(settings.locator('[data-news]')).toBeVisible()
   await settings.click()
 
   const main = page.getByRole('main')
-  const item = main.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'About' })
+  const item = settingsPageButton(page, 'About')
   await expect(item.locator('[data-news]')).toBeVisible()
   await item.click()
   await expect(page).toHaveURL(/#settings\/about$/)

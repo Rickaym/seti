@@ -1,6 +1,7 @@
 import type { AuditPage, ChangeRequest, TaskMemoryCap } from '@seti/shared'
 import { seedChangeRequest } from './support/change-requests.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 
 const MEMORY = {
   kind: 'command',
@@ -20,7 +21,7 @@ test("an agent's proposed Seti command shows on the same card, and Allow runs it
   const { taskId, requestId } = await seedChangeRequest(MEMORY, blocked, 'The build runs out of memory at link time.')
 
   await page.goto('/#agents')
-  const row = page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${taskId}"]`)
+  const row = needsYouList(page).locator(`[data-task-id="${taskId}"]`)
   await expect(row).toContainText('memory cap to 1 GB')
   await row.getByRole('button').first().click()
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })

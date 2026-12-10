@@ -3,6 +3,7 @@ import { EA_CONFIRM_QUESTION, type AuditPage, type EaHealth, type EaHistoryPage,
 import { EA_HEADERS } from './support/env.js'
 import { fakeEaChat, type FakeChat } from './support/fake-ea.js'
 import { apiData, expect, nextApiResponse, test, toasts } from './support/fixtures.js'
+import { sectionButton } from './support/frame.js'
 
 const READY: EaHealth = {
   ok: true,
@@ -147,9 +148,9 @@ test('spoken turns are marked, a question to act offers yes, and a draft survive
   await expect(spoken.getByRole('img', { name: 'Spoken on a call' })).toHaveCount(2)
 
   await composer(page).fill('Remember the demo at four')
-  await page.getByRole('complementary').getByRole('button', { name: 'Agents', exact: true }).click()
+  await sectionButton(page, 'Agents', { exact: true }).click()
   await expect(page).toHaveURL(/#agents$/)
-  await page.getByRole('complementary').getByRole('button', { name: 'EA', exact: true }).click()
+  await sectionButton(page, 'EA', { exact: true }).click()
   await expect(composer(page)).toHaveValue('Remember the demo at four')
   await page.reload()
   await expect(composer(page)).toHaveValue('Remember the demo at four')

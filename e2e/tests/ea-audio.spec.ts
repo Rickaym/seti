@@ -3,6 +3,7 @@ import type { EaHealth } from '@seti/shared'
 import { announceDeviceChange, audioSpy, deviceId, spyOnAudio, unplug } from './support/audio.js'
 import { fakeEa } from './support/fake-ea.js'
 import { expect, test, toasts } from './support/fixtures.js'
+import { eaItem } from './support/frame.js'
 import { closeList, openList, pickOption } from './support/select.js'
 
 test.use({ permissions: ['microphone'] })
@@ -37,7 +38,6 @@ async function hideLabelsUntilAllowed(page: Page) {
 }
 
 const audioCard = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Audio' })
-const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 const details = (page: Page) => eaItem(page).getByRole('region', { name: 'EA call' })
 const chosen = (page: Page, name: string, scope = audioCard(page)) => scope.getByRole('combobox', { name })
 

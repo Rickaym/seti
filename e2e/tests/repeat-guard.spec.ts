@@ -2,11 +2,12 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import type { AutoArchiveStatus, Envelope, Task } from '@seti/shared'
 import { REPEAT_COMMAND, REPEAT_DONE, REPEAT_PROMPT, REPEAT_REASON } from './support/fake-repeat.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-const needsYou = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Needs you' })
+const needsYou = (page: Page) => needsYouList(page)
 const card = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })
 const guard = (page: Page) =>
   page.getByRole('main').getByRole('region', { name: 'Repeats' }).getByRole('switch', { name: 'Ask first' })

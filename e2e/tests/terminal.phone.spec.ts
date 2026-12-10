@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Task, WorkspaceEntry } from '@seti/shared'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { menuButton, menuItem } from './support/frame.js'
 import { mainGrid } from './support/grid.js'
 import { tapMoreAction } from './support/phone-agent.js'
 import { expectFitsPhone } from './support/phone-layout.js'
@@ -72,8 +73,8 @@ test('terminal tiles from the desktop grid open alone, since phones have no grid
   const layout = { panels: [{ i: 'p1', agent: null, terminal: tile, x: 0, y: 0, w: 12, h: 24 }], locked: false }
   expect((await request.put(`/api/mods/grid/layouts/${main?.id ?? ''}`, { data: { layout } })).ok()).toBe(true)
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Terminal' }).tap()
+  await menuButton(page).tap()
+  await menuItem(page, 'Terminal').tap()
   const terminal = terminalIn(page)
   await expect(terminal.getByRole('button', { name: 'Switch terminal' })).toHaveText('Grid shell')
   await expect(terminal.getByRole('button', { name: 'Restart', exact: true })).toHaveCount(0)
@@ -92,8 +93,8 @@ test('Shift+Enter on the input line sends a new line, and an OSC 52 copy reaches
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const sent = typedInput(page)
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Terminal' }).tap()
+  await menuButton(page).tap()
+  await menuItem(page, 'Terminal').tap()
   const terminal = terminalIn(page)
   await run(terminal, 'echo ready-$((1+1))')
   await expect(screenOf(terminal)).toContainText('ready-2')

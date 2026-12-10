@@ -80,7 +80,3 @@ export const requestsGroup = (page: Page, title: string) =>
 
 /** The filter by kind above the requests. */
 export const kindFilter = (page: Page) => page.getByRole('main').getByRole('group', { name: 'Kinds' })
-
-/** The status bar's count of agents that need the user. */
-export const needsYouItem = (page: Page) =>
-  page.getByRole('contentinfo').getByRole('button', { name: /agents? needs? you$/ })

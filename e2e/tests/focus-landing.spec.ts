@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { expect, test } from './support/fixtures.js'
+import { sectionButton } from './support/frame.js'
 
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Search Seti' })
 const main = (page: Page) => page.getByRole('main')
@@ -22,7 +23,7 @@ test('Ctrl+K to an agent focuses its reply box with the caret after the draft', 
   await page.goto(`/#agents/${id}`)
   await reply(page).click()
   await page.keyboard.type('draft')
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Context' }).click()
+  await sectionButton(page, 'Context').click()
   await expect(page).toHaveURL(/#context$/)
 
   await pick(page, `Landing agent ${tag}`)
@@ -110,7 +111,7 @@ test('mouse navigation leaves focus where it was', async ({ page }) => {
   await expect(reply(page)).toBeVisible()
   await expect(reply(page)).not.toBeFocused()
 
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Context' }).click()
+  await sectionButton(page, 'Context').click()
   await page.keyboard.press('Control+k')
   await page.keyboard.type(`Landing mouse ${tag}`)
   await palette(page)

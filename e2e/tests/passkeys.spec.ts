@@ -1,5 +1,6 @@
 import type { AuditPage, PasskeyInfo } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
+import { statusBar } from './support/frame.js'
 import { onLocalhost, setupCode, virtualAuthenticator } from './support/setup-code.js'
 
 test.describe('passkey sign-in', () => {
@@ -21,14 +22,14 @@ test.describe('passkey sign-in', () => {
     await page.getByLabel('Setup code').fill(setupCode().toLowerCase())
     await page.getByRole('button', { name: 'Add passkey' }).click()
     await expect(page.getByRole('heading', { name: 'Sign in to Seti' })).toHaveCount(0)
-    await expect(page.getByRole('contentinfo')).toBeVisible()
+    await expect(statusBar(page)).toBeVisible()
 
     await context.clearCookies()
     await page.reload()
     await page.getByRole('button', { name: 'Passkey' }).click()
-    await expect(page.getByRole('contentinfo')).toBeVisible()
+    await expect(statusBar(page)).toBeVisible()
     await page.reload()
-    await expect(page.getByRole('contentinfo')).toBeVisible()
+    await expect(statusBar(page)).toBeVisible()
 
     await page.goto(`${home}/#settings/signin`)
     const sessions = page.getByRole('region', { name: 'Browsers' })

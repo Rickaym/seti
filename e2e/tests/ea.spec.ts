@@ -5,6 +5,7 @@ import { openSeedDb } from './support/db.js'
 import { EA_HEADERS, paths } from './support/env.js'
 import { botClosed, botReceived, botSays, fakeEa } from './support/fake-ea.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { eaItem, sectionButton, sectionGroup, statusBar } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 
 test.use({ permissions: ['microphone'], ownSeti: 'ea' })
@@ -19,7 +20,6 @@ async function mockIce(page: Page) {
   await page.route('**/api/ea/ice', async (route) => route.fulfill({ json: { iceServers: [] } }))
 }
 
-const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 const details = (page: Page) => eaItem(page).getByRole('region', { name: 'EA call' })
 
 async function saysBot(page: Page, segment: number, text: string) {
@@ -46,14 +46,14 @@ test('the EA leads the sidebar as its chat and the status bar as its call', asyn
   await mockHealth(page, READY)
   await page.goto('/#ea')
   await expect(page.getByRole('main').getByRole('heading', { name: 'EA', level: 1 })).toBeVisible()
-  const work = page.getByRole('complementary').getByRole('group', { name: 'Work' }).getByRole('button')
+  const work = sectionGroup(page, 'Work').getByRole('button')
   await expect(work).toHaveCount(4)
   await expect(work.first()).toHaveAccessibleName('EA')
   await expect(work.first()).toHaveAttribute('aria-current', 'page')
   await expect(work.nth(1)).toHaveAccessibleName('Home')
   await expect(work.nth(3)).toHaveAccessibleName(/^Requests/)
 
-  const start = page.getByRole('contentinfo').getByRole('button').first()
+  const start = statusBar(page).getByRole('button').first()
   await expect(start).toHaveAccessibleName('Start an EA call')
   await expect(start).toHaveText('EA')
   await expect(start).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+E')
@@ -87,7 +87,7 @@ test('a press in the status bar starts a call that the bar mutes and ends on any
   await expect(item.getByTestId('ea-bar-caption')).toHaveText('EA: Good evening.')
   await botSays(page, 'bot-stopped-speaking')
 
-  await page.getByRole('complementary').getByRole('button', { name: 'Settings', exact: true }).click()
+  await sectionButton(page, 'Settings', { exact: true }).click()
   await expect(page).toHaveURL(/#settings$/)
   await item.getByRole('button', { name: 'Mute microphone' }).click()
   await expect(status).toHaveText('Mic muted')

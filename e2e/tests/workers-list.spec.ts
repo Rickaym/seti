@@ -1,6 +1,7 @@
 import { seedWorker, WORKER_BLOCKED } from './support/delegates.js'
 import { paths } from './support/env.js'
 import { expect, test, unique } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { SEEDS, seedTask } from './support/subtasks.js'
 
 test("a worker shows in its parent's subagents list like a subagent and opens its own chat", async ({ page }) => {
@@ -11,7 +12,7 @@ test("a worker shows in its parent's subagents list like a subagent and opens it
   const idle = await seedWorker(parent, idleTitle)
   await page.goto(`/#agents/${parent}`)
   const main = page.getByRole('main')
-  const needsYou = main.getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${waiting}"]`)
+  const needsYou = needsYouList(page).locator(`[data-task-id="${waiting}"]`)
   await expect(needsYou).toContainText(WORKER_BLOCKED)
   await expect(main.locator(`[data-task-id="${parent}"]`)).toBeVisible()
   await expect(main.locator(`[data-task-id="${idle}"]`)).toHaveCount(0)

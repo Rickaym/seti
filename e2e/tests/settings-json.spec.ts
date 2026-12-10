@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import type { Page } from '@playwright/test'
 import type { SettingsDoc } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
+import { settingsPageButton } from './support/frame.js'
 
 const main = (page: Page) => page.getByRole('main')
 const section = (page: Page, path: string) => main(page).getByRole('region', { name: path, exact: true })
@@ -10,7 +11,7 @@ const clipboard = async (page: Page) => page.evaluate(async () => navigator.clip
 test('the JSON page shows every setting, finds a key and copies a section', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/#settings')
-  await page.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'JSON' }).click()
+  await settingsPageButton(page, 'JSON').click()
   await expect(main(page).getByRole('heading', { name: 'JSON', level: 2, exact: true })).toBeVisible()
   for (const path of ['app.general', 'agents.lifecycle', 'security.sandbox', 'security.connections']) {
     await expect(section(page, path)).toBeVisible()

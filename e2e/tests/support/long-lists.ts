@@ -46,6 +46,7 @@ const agentStorage = (n: number): AgentStorage => ({
   rebuildable_bytes: 0,
   folders: [],
   root: null,
+  move: null,
 })
 
 /** Opens a folded settings card, which stays open once this browser opened it. */

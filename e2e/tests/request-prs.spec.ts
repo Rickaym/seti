@@ -1,6 +1,7 @@
 import { fakeGhEnv } from './support/fake-gh-env.js'
 import { PERMISSION_PROMPT } from './support/fake-permission.js'
 import { expect, test, unique } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
   addAskRule,
@@ -95,7 +96,7 @@ test("the agent's description reads first, then the command and a merged PR, and
   const command = 'gh pr view 2140 -R acme/tool --json state'
   const id = await startAsking(request, described(command, MERGE_DESCRIPTION))
   await page.goto('/#agents')
-  const row = page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${id}"]`)
+  const row = needsYouList(page).locator(`[data-task-id="${id}"]`)
   await expect(row).toContainText(`Asks to use Bash: ${MERGE_DESCRIPTION}`)
   await page.goto(`/#agents/${id}`)
   const card = requestCard(page)

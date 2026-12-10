@@ -1,15 +1,16 @@
 import { diskHealth, serveDiskHealth } from './support/disk.js'
 import { expect, test } from './support/fixtures.js'
+import { healthButton, healthSheet } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 
 test('on a phone a nearly full disk turns Health red and its row opens Storage', async ({ page }) => {
   await serveDiskHealth(page, diskHealth('failure'))
   await page.goto('/#agents')
 
-  const health = page.getByRole('contentinfo').getByRole('button', { name: /^Health:/ })
+  const health = healthButton(page)
   await expect(health).toHaveAttribute('data-tone', 'danger')
   await health.tap()
-  const sheet = page.getByRole('dialog', { name: 'Health' })
+  const sheet = healthSheet(page)
   await sheet.getByRole('button', { name: 'Disk nearly full' }).tap()
   await expect(page).toHaveURL(/#settings\/storage$/)
 
@@ -23,8 +24,5 @@ test('on a phone a nearly full disk turns Health red and its row opens Storage',
 test('on a phone a filling disk turns Health amber', async ({ page }) => {
   await serveDiskHealth(page, diskHealth('warning'))
   await page.goto('/#agents')
-  await expect(page.getByRole('contentinfo').getByRole('button', { name: /^Health:/ })).toHaveAttribute(
-    'data-tone',
-    'warning',
-  )
+  await expect(healthButton(page)).toHaveAttribute('data-tone', 'warning')
 })

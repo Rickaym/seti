@@ -13,6 +13,7 @@ import {
 import { openSeedDb, type SeedValue } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
+import { settingsPageButton, statusBar } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 
 const DEFAULT_POLICY: SandboxPolicyInput = {
@@ -20,8 +21,6 @@ const DEFAULT_POLICY: SandboxPolicyInput = {
   allowed_domains: [...DEFAULT_ALLOWED_DOMAINS],
   hidden_paths: [],
 }
-
-const statusBar = (page: Page) => page.getByRole('contentinfo')
 
 async function openSettings(page: Page) {
   await page.goto('/')
@@ -154,7 +153,7 @@ test.describe('task sandbox', () => {
   test('unsaved sandbox edits ask before leaving the page', async ({ page }) => {
     const main = await openSettings(page)
     await main.getByRole('textbox', { name: 'Hidden paths' }).fill('~/draft.conf')
-    await page.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'General' }).click()
+    await settingsPageButton(page, 'General').click()
     const confirm = page.getByRole('dialog', { name: 'Confirm' })
     await expect(confirm).toContainText('Discard unsaved changes?')
     await confirm.getByRole('button', { name: 'Cancel' }).click()
