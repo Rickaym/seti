@@ -30,7 +30,7 @@ test('the Calm layout is off until turned on, brings its palette and type, and s
   await expect(html(page)).not.toHaveAttribute('data-layout')
   expect(await fontOf(html(page))).toMatch(/^"JetBrains Mono Variable"/)
   const classicPrimary = await tokenColour(page, '--primary')
-  expect(await tokenColour(page, '--running')).toBe(classicPrimary)
+  expect(await tokenColour(page, '--attention')).toBe(classicPrimary)
 
   await calmSwitch(page).click()
   await expect(html(page)).toHaveAttribute('data-layout', 'calm')
@@ -39,8 +39,11 @@ test('the Calm layout is off until turned on, brings its palette and type, and s
   expect(await facesLoaded(page, 'Instrument Sans Variable')).toBeGreaterThan(0)
   const primary = await tokenColour(page, '--primary')
   expect(primary).not.toBe(classicPrimary)
-  expect(await tokenColour(page, '--running')).not.toBe(primary)
-  expect(await tokenColour(page, '--ring')).toBe(await tokenColour(page, '--running'))
+  const foreground = await tokenColour(page, '--foreground')
+  expect(primary).toBe(foreground)
+  expect(await tokenColour(page, '--running')).toBe(foreground)
+  expect(await tokenColour(page, '--ring')).toBe(foreground)
+  expect(await tokenColour(page, '--attention')).not.toBe(foreground)
 
   await page.reload()
   await expect(html(page)).toHaveAttribute('data-layout', 'calm')
