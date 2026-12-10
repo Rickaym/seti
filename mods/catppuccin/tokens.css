@@ -66,6 +66,8 @@
   --border: var(--ctp-surface0);
   --input: var(--ctp-surface1);
   --ring: var(--ctp-accent-deep);
+  --running: var(--primary);
+  --sidebar: var(--ctp-mantle);
   --daylight-night: color-mix(in srgb, var(--ctp-lavender) 30%, var(--ctp-base));
   --daylight-twilight: color-mix(in srgb, var(--ctp-mauve) 22%, var(--ctp-base));
   --daylight-dawn: color-mix(in srgb, var(--ctp-peach) 25%, var(--ctp-base));
@@ -178,6 +180,8 @@
   --border: var(--ctp-surface0);
   --input: var(--ctp-surface1);
   --ring: var(--ctp-accent);
+  --running: var(--primary);
+  --sidebar: var(--ctp-mantle);
   --daylight-night: color-mix(in srgb, var(--ctp-lavender) 8%, var(--ctp-crust));
   --daylight-twilight: color-mix(in srgb, var(--ctp-mauve) 22%, var(--ctp-base));
   --daylight-dawn: color-mix(in srgb, var(--ctp-peach) 25%, var(--ctp-base));

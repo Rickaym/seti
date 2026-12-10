@@ -1,0 +1,63 @@
+:root[data-layout='calm'][data-theme='default']:not(.dark) {
+  --background: oklch(0.985 0.004 85);
+  --foreground: oklch(0.25 0.012 70);
+  --card-foreground: oklch(0.25 0.012 70);
+  --popover-foreground: oklch(0.25 0.012 70);
+  --primary: oklch(0.53 0.13 48);
+  --primary-foreground: oklch(0.99 0.005 80);
+  --secondary: oklch(0.935 0.008 80);
+  --secondary-foreground: oklch(0.25 0.012 70);
+  --muted: oklch(0.935 0.008 80);
+  --muted-foreground: oklch(0.5 0.012 70);
+  --accent: oklch(0.915 0.01 80);
+  --accent-foreground: oklch(0.25 0.012 70);
+  --destructive: oklch(0.54 0.17 27);
+  --success: oklch(0.52 0.11 150);
+  --warning: oklch(0.52 0.11 75);
+  --warning-fill: oklch(0.55 0.11 75);
+  --border: oklch(0.9 0.008 80);
+  --input: oklch(0.84 0.01 80);
+  --running: oklch(0.53 0.09 245);
+  --ring: var(--running);
+  --sidebar: oklch(0.962 0.006 85);
+  --code: oklch(0.955 0.007 80);
+}
+
+:root[data-layout='calm'][data-theme='default'].dark {
+  --background: oklch(0.205 0.005 70);
+  --foreground: oklch(0.93 0.008 80);
+  --card: oklch(0.245 0.006 70);
+  --card-foreground: oklch(0.93 0.008 80);
+  --popover: oklch(0.245 0.006 70);
+  --popover-foreground: oklch(0.93 0.008 80);
+  --primary: oklch(0.74 0.12 58);
+  --primary-foreground: oklch(0.2 0.02 55);
+  --secondary: oklch(0.255 0.006 70);
+  --secondary-foreground: oklch(0.93 0.008 80);
+  --muted: oklch(0.255 0.006 70);
+  --muted-foreground: oklch(0.71 0.01 75);
+  --accent: oklch(0.285 0.007 70);
+  --accent-foreground: oklch(0.93 0.008 80);
+  --destructive: oklch(0.7 0.15 27);
+  --success: oklch(0.74 0.11 150);
+  --warning: oklch(0.8 0.1 80);
+  --warning-fill: oklch(0.8 0.1 80);
+  --border: oklch(0.3 0.006 70);
+  --input: oklch(0.36 0.007 70);
+  --running: oklch(0.74 0.08 240);
+  --ring: var(--running);
+  --sidebar: oklch(0.178 0.005 70);
+  --code: oklch(0.17 0.005 70);
+}
+
+:root[data-layout='calm']:not(.dark) {
+  --swatch-default-background: oklch(0.985 0.004 85);
+  --swatch-default-primary: oklch(0.53 0.13 48);
+  --swatch-default-foreground: oklch(0.25 0.012 70);
+}
+
+:root[data-layout='calm'].dark {
+  --swatch-default-background: oklch(0.205 0.005 70);
+  --swatch-default-primary: oklch(0.74 0.12 58);
+  --swatch-default-foreground: oklch(0.93 0.008 80);
+}

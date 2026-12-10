@@ -44,6 +44,8 @@
   --border: var(--claude-line);
   --input: var(--claude-line-strong);
   --ring: var(--claude-rust);
+  --running: var(--primary);
+  --sidebar: var(--claude-cloud);
   --daylight-night: color-mix(in srgb, var(--claude-blue) 22%, var(--claude-ivory));
   --daylight-twilight: color-mix(in srgb, var(--claude-violet) 18%, var(--claude-ivory));
   --daylight-dawn: color-mix(in srgb, var(--claude-orange) 26%, var(--claude-ivory));
@@ -146,6 +148,8 @@
   --border: var(--claude-line);
   --input: var(--claude-line-strong);
   --ring: var(--claude-orange);
+  --running: var(--primary);
+  --sidebar: var(--claude-sidebar);
   --daylight-night: color-mix(in srgb, var(--claude-blue) 8%, var(--claude-well));
   --daylight-twilight: color-mix(in srgb, var(--claude-violet) 18%, var(--claude-charcoal));
   --daylight-dawn: color-mix(in srgb, var(--claude-orange) 24%, var(--claude-charcoal));

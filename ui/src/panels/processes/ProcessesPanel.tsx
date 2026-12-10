@@ -33,7 +33,7 @@ import { OPEN_POLL_MS, processesLabel, type AgentProcessesState } from './useAge
 import { usePolledGet } from './usePolledGet'
 
 const SHELL_VARIANT: Record<BackgroundShellStatus, BadgeVariant> = {
-  running: 'primary',
+  running: 'running',
   completed: 'success',
   failed: 'destructive',
   killed: 'muted',
