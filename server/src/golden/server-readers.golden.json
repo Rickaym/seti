@@ -80,9 +80,13 @@
         "shells": []
       }
     ],
-    "outward": ["toolu_checkout-0023"],
+    "outward": [
+      "toolu_checkout-0023"
+    ],
     "prs": {
-      "created": ["https://github.com/acme/storefront/pull/482"],
+      "created": [
+        "https://github.com/acme/storefront/pull/482"
+      ],
       "pushedTo": [],
       "pushes": []
     },
@@ -282,7 +286,11 @@
         "Render the badge only once the currency is known. Fixes the flash too, and touches 3 components."
       ]
     },
-    "labels": ["pnpm playwright test cart.spec.ts --repeat-each=20", "Grep src/cart", "Read src/cart/PriceBadge.tsx"]
+    "labels": [
+      "pnpm playwright test cart.spec.ts --repeat-each=20",
+      "Grep src/cart",
+      "Read src/cart/PriceBadge.tsx"
+    ]
   },
   "guide": {
     "digest": [
@@ -1213,7 +1221,13 @@
       "options": [],
       "closed": false
     },
-    "labels": ["pnpm dev", "Monitor Watch", "pnpm build", "BashOutput", "KillShell"]
+    "labels": [
+      "pnpm dev",
+      "Monitor Watch",
+      "pnpm build",
+      "BashOutput",
+      "KillShell"
+    ]
   },
   "subagents": {
     "digest": [
@@ -1265,7 +1279,9 @@
         "subtasks": [
           {
             "tool_use_id": "toolu_rev",
-            "tool_use_ids": ["toolu_rev"],
+            "tool_use_ids": [
+              "toolu_rev"
+            ],
             "parent_tool_use_id": null,
             "message_id": 3,
             "sdk_task_id": "ag1",
@@ -1290,7 +1306,9 @@
           },
           {
             "tool_use_id": "toolu_sync",
-            "tool_use_ids": ["toolu_sync"],
+            "tool_use_ids": [
+              "toolu_sync"
+            ],
             "parent_tool_use_id": null,
             "message_id": 6,
             "sdk_task_id": "ag2",
@@ -1311,7 +1329,9 @@
           },
           {
             "tool_use_id": "toolu_bad",
-            "tool_use_ids": ["toolu_bad"],
+            "tool_use_ids": [
+              "toolu_bad"
+            ],
             "parent_tool_use_id": null,
             "message_id": 13,
             "sdk_task_id": null,
@@ -1335,7 +1355,9 @@
         "subtasks": [
           {
             "tool_use_id": "toolu_rev",
-            "tool_use_ids": ["toolu_rev"],
+            "tool_use_ids": [
+              "toolu_rev"
+            ],
             "parent_tool_use_id": null,
             "message_id": 3,
             "sdk_task_id": "ag1",
@@ -1360,7 +1382,9 @@
           },
           {
             "tool_use_id": "toolu_sync",
-            "tool_use_ids": ["toolu_sync"],
+            "tool_use_ids": [
+              "toolu_sync"
+            ],
             "parent_tool_use_id": null,
             "message_id": 6,
             "sdk_task_id": "ag2",
@@ -1381,7 +1405,9 @@
           },
           {
             "tool_use_id": "toolu_bad",
-            "tool_use_ids": ["toolu_bad"],
+            "tool_use_ids": [
+              "toolu_bad"
+            ],
             "parent_tool_use_id": null,
             "message_id": 13,
             "sdk_task_id": null,
@@ -1412,7 +1438,12 @@
       "options": [],
       "closed": false
     },
-    "labels": ["Agent Review the API", "Agent Check the docs", "ls docs", "Agent Broken agent"]
+    "labels": [
+      "Agent Review the API",
+      "Agent Check the docs",
+      "ls docs",
+      "Agent Broken agent"
+    ]
   },
   "todos": {
     "digest": [
@@ -1500,7 +1531,14 @@
       "options": [],
       "closed": false
     },
-    "labels": ["TodoWrite", "TodoWrite", "TaskCreate d", "TaskUpdate", "TaskUpdate", "TaskList"]
+    "labels": [
+      "TodoWrite",
+      "TodoWrite",
+      "TaskCreate d",
+      "TaskUpdate",
+      "TaskUpdate",
+      "TaskList"
+    ]
   },
   "turns": {
     "digest": [
@@ -1626,9 +1664,15 @@
         "shells": []
       }
     ],
-    "outward": ["toolu_push", "toolu_pr", "toolu_mcp"],
+    "outward": [
+      "toolu_push",
+      "toolu_pr",
+      "toolu_mcp"
+    ],
     "prs": {
-      "created": ["https://github.com/acme/api/pull/42"],
+      "created": [
+        "https://github.com/acme/api/pull/42"
+      ],
       "pushedTo": [],
       "pushes": [
         {
