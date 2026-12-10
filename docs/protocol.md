@@ -3007,6 +3007,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   or offline and fired at once on return.
 - API-6: Streams are server-sent events with a keepalive every `sse_keepalive`. The agent stream
   resumes from a cursor (`after` or `Last-Event-ID`); too large a gap sends a fresh backlog.
+- API-23: A resumed agent stream ends what it replays with `resumed`, and the client applies the
+  replay together with it, so a chat shows the rows it missed in one step. A chat that was at its
+  newest row shows the new newest row with no scroll in between; one scrolled up keeps its place
+  and counts the new rows.
 - API-7: Lenient reads: a client MUST fail only on a wrong outer shape. A bad field takes a
   default, a bad list item is dropped, an unknown enum value takes a safe default (`idle` for
   status), and each repair is reported.
