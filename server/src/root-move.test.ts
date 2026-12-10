@@ -123,11 +123,13 @@ describe('moving an idle agent of the older layout into a root', () => {
   })
 
   it('tells the agent once at its first turn, and its resumed turn lets more agents move', async () => {
-    expect((await rootMovePreface(agent.task.id))?.text).toBe(
+    const until = new Date(Date.parse((await rootMoves.get(agent.task.id))?.at ?? '') + 14 * 86_400_000)
+    const line = (await rootMovePreface(agent.task.id))?.text ?? ''
+    expect(line).toContain(
       `Seti moved your folders into your root ${root} while you were idle: your working directory is ` +
-        `${path.join(rw, 'work', 'widget')}, your files are in ${path.join(root, 'files')}, and your old ` +
-        'paths link to the new ones.',
+        `${path.join(rw, 'work', 'widget')} and your files are in ${path.join(root, 'files')}.`,
     )
+    expect(line).toContain(`stay as they are until ${until.toISOString().slice(0, 10)}`)
     expect(movesAllowed(await rootMoves.all())).toBe(0)
     await checkMovedTurn(agent.task.id, 'error')
     expect((await rootMoves.get(agent.task.id))?.first_turn_at).toBeNull()

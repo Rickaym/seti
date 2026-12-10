@@ -1,7 +1,8 @@
 /**
  * Agents of the older layout moved into a root: where and when, the session they resume, the
- * links left at their old paths, and how their first turn after the move went. A move whose undo
- * failed is kept as `stuck`, which stops every further move.
+ * links left at their old paths, how their first turn after the move went, and what the move
+ * changed, for an undo. A move whose undo failed is kept as `stuck`, which stops every further
+ * move; one the operator took back is kept as `undone`.
  */
 export const AGENT_ROOT_MOVES = `
 CREATE TABLE agent_root_move (
@@ -12,6 +13,7 @@ CREATE TABLE agent_root_move (
   session_id TEXT,
   links JSONB NOT NULL,
   first_turn_at TEXT,
-  resumed BOOLEAN
+  resumed BOOLEAN,
+  record JSONB
 );
 `

@@ -108,6 +108,7 @@ import { repoRoutes } from './routes/repos.js'
 import { requestRoutes } from './routes/requests.js'
 import { resourceRoutes } from './routes/resources.js'
 import { revisionRoutes } from './routes/revisions.js'
+import { rootMoveRoutes } from './routes/root-moves.js'
 import { runtimeRoutes } from './routes/runtimes.js'
 import { sandboxRoutes } from './routes/sandbox.js'
 import { secretRoutes } from './routes/secrets.js'
@@ -304,6 +305,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/repos', repoRoutes)
   app.route('/api/resources', resourceRoutes)
   app.route('/api/storage', storageRoutes)
+  app.route('/api/root-moves', rootMoveRoutes)
   app.route('/api/tasks', taskArchiveRoutes)
   app.route('/api/tasks', taskRoutes)
   app.route('/api/tasks', taskFolderRoutes)

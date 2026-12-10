@@ -391,6 +391,25 @@ or mount than `SETI_AGENTS_ROOT` stays where it is; Settings, Storage marks each
 layout" and its hint says whether and when it moves, or why it stays. Each old folder is left as a
 symlink to its new place until the agent is archived or deleted. The audit log has every move,
 refusal and failure with its paths; a failed move takes all its changes back.
+
+To move agents yourself instead of waiting for the sweep, use `seti roots` while Seti runs:
+
+```sh
+seti roots plan [<agent id>]   # dry run: what each move renames, with sizes, or why it waits
+seti roots move <agent id>     # move one idle agent now
+seti roots verify <agent id>   # check a moved agent without running a turn
+seti roots move-all            # move every ready agent, stopping at the first failure
+seti roots undo <agent id>     # take one agent's move back to its old folders
+```
+
+Before each move Seti writes a manifest of the agent's old layout to
+`SETI_HOME/root-moves/<id>.json`. A move a stop cut off is taken back when Seti starts again; an
+agent whose move could not be taken back waits in Needs you until `seti roots undo` puts it back.
+For a backup that lets you restore an agent by hand, copy its work folder in `SETI_SCRATCH_ROOT`,
+`SETI_HOME/workspace/<id>`, `SETI_HOME/sandbox/<id>`, its Claude Code project folders in
+`~/.claude/projects` and a dump of Seti's database, with `cp -a` or `tar`, which keep symlinks as
+they are. A moved root's `/tmp` and caches stay as they are for 14 days before the nightly sweep
+treats them as any root's.
 Without `SETI_DATABASE_URL`, a `SETI_HOME` other than `~/.seti` gets its own database, named after
 the directory, so a scratch instance never shares the live one.
 

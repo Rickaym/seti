@@ -13,6 +13,16 @@ export interface MoveAction {
   make: () => Undo | Promise<Undo>
 }
 
+/** A change that failed after a partial effect it could not take back, naming what is left. */
+export class PartialFailure extends Error {
+  readonly left: string[]
+
+  constructor(message: string, left: string[]) {
+    super(left.length === 0 ? message : `${message}; could not take back ${left.join(', ')}`)
+    this.left = left
+  }
+}
+
 /** How a run of changes went: all made, or one failed and those before it were undone. */
 export type MoveRun =
   { ok: true; made: string[] } | { ok: false; failed: string; error: string; undone: string[]; undoFailures: string[] }
@@ -96,16 +106,17 @@ async function undoAll(
  */
 export async function runActions(
   actions: readonly MoveAction[],
-  before: (index: number, what: string) => void = () => undefined,
+  before: (index: number, what: string) => void | Promise<void> = () => undefined,
 ): Promise<MoveRun> {
   const done: { what: string; undo: Undo }[] = []
   for (const [index, action] of actions.entries()) {
     try {
-      before(index, action.what)
+      await before(index, action.what)
       done.push({ what: action.what, undo: await action.make() })
     } catch (e) {
       const { undone, failures } = await undoAll(done)
-      return { ok: false, failed: action.what, error: errorText(e), undone, undoFailures: failures }
+      const left = e instanceof PartialFailure ? e.left.map((file) => `${action.what}: ${file}`) : []
+      return { ok: false, failed: action.what, error: errorText(e), undone, undoFailures: [...left, ...failures] }
     }
   }
   return { ok: true, made: done.map((change) => change.what) }

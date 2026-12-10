@@ -284,18 +284,14 @@
       "grant": {
         "login": "host-login",
         "anthropic": true,
-        "modelHosts": [
-          "api.anthropic.com"
-        ],
+        "modelHosts": ["api.anthropic.com"],
         "connections": [
           {
             "id": "stripe",
             "name": "stripe",
             "env": "STRIPE_KEY",
             "placeholder": "seti-placeholder-stripe",
-            "hosts": [
-              "api.stripe.com"
-            ],
+            "hosts": ["api.stripe.com"],
             "header": {
               "name": "Authorization",
               "template": "Bearer {value}"
@@ -308,9 +304,7 @@
             "name": "openai",
             "env": "OPENAI_API_KEY",
             "placeholder": "seti-placeholder-openai",
-            "hosts": [
-              "api.openai.com"
-            ],
+            "hosts": ["api.openai.com"],
             "header": {
               "name": "Authorization",
               "template": "Bearer {value}"
@@ -323,46 +317,30 @@
             "name": "docs",
             "env": "DOCS_TOKEN",
             "placeholder": "seti-placeholder-docs",
-            "hosts": [
-              "*.docs.example.test"
-            ],
+            "hosts": ["*.docs.example.test"],
             "header": null,
             "minted": false,
             "body": false
           }
         ],
-        "mcp": [
-          "https://mcp.example.test/mcp"
-        ],
+        "mcp": ["https://mcp.example.test/mcp"],
         "deniedConnectors": [],
-        "caHosts": [
-          "mcp.example.test",
-          "api.stripe.com",
-          "api.openai.com",
-          "docs.example.test"
-        ]
+        "caHosts": ["mcp.example.test", "api.stripe.com", "api.openai.com", "docs.example.test"]
       },
-      "denied": [
-        "claude.ai Gmail",
-        "srv_off"
-      ]
+      "denied": ["claude.ai Gmail", "srv_off"]
     },
     "codex": {
       "grant": {
         "login": null,
         "anthropic": false,
-        "modelHosts": [
-          "api.openai.com"
-        ],
+        "modelHosts": ["api.openai.com"],
         "connections": [
           {
             "id": "stripe",
             "name": "stripe",
             "env": "STRIPE_KEY",
             "placeholder": "seti-placeholder-stripe",
-            "hosts": [
-              "api.stripe.com"
-            ],
+            "hosts": ["api.stripe.com"],
             "header": {
               "name": "Authorization",
               "template": "Bearer {value}"
@@ -375,9 +353,7 @@
             "name": "openai",
             "env": "OPENAI_API_KEY",
             "placeholder": "seti-placeholder-openai",
-            "hosts": [
-              "api.openai.com"
-            ],
+            "hosts": ["api.openai.com"],
             "header": {
               "name": "Authorization",
               "template": "Bearer {value}"
@@ -390,46 +366,30 @@
             "name": "docs",
             "env": "DOCS_TOKEN",
             "placeholder": "seti-placeholder-docs",
-            "hosts": [
-              "*.docs.example.test"
-            ],
+            "hosts": ["*.docs.example.test"],
             "header": null,
             "minted": false,
             "body": false
           }
         ],
-        "mcp": [
-          "https://mcp.example.test/mcp"
-        ],
+        "mcp": ["https://mcp.example.test/mcp"],
         "deniedConnectors": [],
-        "caHosts": [
-          "mcp.example.test",
-          "api.stripe.com",
-          "api.openai.com",
-          "docs.example.test"
-        ]
+        "caHosts": ["mcp.example.test", "api.stripe.com", "api.openai.com", "docs.example.test"]
       },
-      "denied": [
-        "claude.ai Gmail",
-        "srv_off"
-      ]
+      "denied": ["claude.ai Gmail", "srv_off"]
     },
     "gemini": {
       "grant": {
         "login": null,
         "anthropic": false,
-        "modelHosts": [
-          "generativelanguage.googleapis.com"
-        ],
+        "modelHosts": ["generativelanguage.googleapis.com"],
         "connections": [
           {
             "id": "stripe",
             "name": "stripe",
             "env": "STRIPE_KEY",
             "placeholder": "seti-placeholder-stripe",
-            "hosts": [
-              "api.stripe.com"
-            ],
+            "hosts": ["api.stripe.com"],
             "header": {
               "name": "Authorization",
               "template": "Bearer {value}"
@@ -442,9 +402,7 @@
             "name": "openai",
             "env": "OPENAI_API_KEY",
             "placeholder": "seti-placeholder-openai",
-            "hosts": [
-              "api.openai.com"
-            ],
+            "hosts": ["api.openai.com"],
             "header": {
               "name": "Authorization",
               "template": "Bearer {value}"
@@ -457,29 +415,17 @@
             "name": "docs",
             "env": "DOCS_TOKEN",
             "placeholder": "seti-placeholder-docs",
-            "hosts": [
-              "*.docs.example.test"
-            ],
+            "hosts": ["*.docs.example.test"],
             "header": null,
             "minted": false,
             "body": false
           }
         ],
-        "mcp": [
-          "https://mcp.example.test/mcp"
-        ],
+        "mcp": ["https://mcp.example.test/mcp"],
         "deniedConnectors": [],
-        "caHosts": [
-          "mcp.example.test",
-          "api.stripe.com",
-          "api.openai.com",
-          "docs.example.test"
-        ]
+        "caHosts": ["mcp.example.test", "api.stripe.com", "api.openai.com", "docs.example.test"]
       },
-      "denied": [
-        "claude.ai Gmail",
-        "srv_off"
-      ]
+      "denied": ["claude.ai Gmail", "srv_off"]
     }
   },
   "declared": {
@@ -508,13 +454,7 @@
       "dream": true,
       "oneShot": true,
       "tools": {
-        "userServers": [
-          "stdio",
-          "sse",
-          "http",
-          "sdk",
-          "claudeai-proxy"
-        ],
+        "userServers": ["stdio", "sse", "http", "sdk", "claudeai-proxy"],
         "serverNames": null,
         "plugins": true
       }
@@ -544,10 +484,7 @@
       "dream": false,
       "oneShot": true,
       "tools": {
-        "userServers": [
-          "stdio",
-          "http"
-        ],
+        "userServers": ["stdio", "http"],
         "serverNames": "letters, digits, - and _ only",
         "plugins": false
       }
@@ -584,13 +521,7 @@
     "claude": {
       "label": "Claude Code",
       "mcp_servers": true,
-      "mcp_transports": [
-        "stdio",
-        "sse",
-        "http",
-        "sdk",
-        "claudeai-proxy"
-      ],
+      "mcp_transports": ["stdio", "sse", "http", "sdk", "claudeai-proxy"],
       "plugins": true,
       "unsandboxed": true,
       "compaction": true,
@@ -605,17 +536,11 @@
     "codex": {
       "label": "Codex",
       "mcp_servers": true,
-      "mcp_transports": [
-        "stdio",
-        "http"
-      ],
+      "mcp_transports": ["stdio", "http"],
       "plugins": false,
       "unsandboxed": false,
       "compaction": true,
-      "compaction_ignores": [
-        "off",
-        "window"
-      ],
+      "compaction_ignores": ["off", "window"],
       "side_chat": false,
       "dreams": false,
       "rewind": false,

@@ -17,9 +17,9 @@ const SOCKET_PATH_MAX = 107
  * agents root so deep that the agent's sockets in its root would not fit a socket path.
  */
 export function createAgentRoot(taskId: string): string {
-  const longest = agentPaths({ id: taskId, root: newAgentRoot(taskId) }).sshAgent
-  if (Buffer.byteLength(path.join(longest, SSH_AGENT_SOCKET)) > SOCKET_PATH_MAX) {
-    throw new Error(`${AGENTS_ROOT} is too deep for an agent's sockets; set SETI_AGENTS_ROOT to a shorter path`)
+  const deep = socketDepthProblem(taskId)
+  if (deep !== null) {
+    throw new Error(deep)
   }
   const root = makeOwnedDir('agents', taskId)
   const folders = agentPaths({ id: taskId, root })
@@ -29,6 +29,14 @@ export function createAgentRoot(taskId: string): string {
     fs.mkdirSync(dir, { mode: 0o700 })
   }
   return root
+}
+
+/** Why the agent's root would be too deep for its sockets, or null when they fit. */
+export function socketDepthProblem(taskId: string): string | null {
+  const longest = agentPaths({ id: taskId, root: newAgentRoot(taskId) }).sshAgent
+  return Buffer.byteLength(path.join(longest, SSH_AGENT_SOCKET)) > SOCKET_PATH_MAX
+    ? `${AGENTS_ROOT} is too deep for an agent's sockets; set SETI_AGENTS_ROOT to a shorter path`
+    : null
 }
 
 /** The working folder of a rooted agent, `rw/work`, where it starts. */

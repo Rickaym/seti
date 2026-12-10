@@ -122,6 +122,13 @@ describe('agents that stay where they are, with the reason listed', () => {
     await refusedWith(slugged.task.id, `${taken} already exists`)
   })
 
+  it('skips an agent whose folder another agent works in, listing which', async () => {
+    const owner = await oldAgent('Shared owner')
+    const child = await oldAgent('Child')
+    await sql`UPDATE task SET cwd = ${path.join(owner.work, 'notes')} WHERE id = ${child.task.id}`
+    await refusedWith(owner.task.id, `agent "Child" uses ${path.join(owner.work, 'notes')}`)
+  })
+
   it('skips an archived agent and one whose sandbox shows the home folders', async () => {
     const archived = await oldAgent('Archived')
     await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE id = ${archived.task.id}`

@@ -6493,9 +6493,7 @@
           "num_turns": 3,
           "total_cost_usd": 1.2,
           "seti_turn_cost_usd": 0.4,
-          "errors": [
-            "aborted"
-          ]
+          "errors": ["aborted"]
         }
       },
       {

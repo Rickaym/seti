@@ -1,4 +1,7 @@
-import { sql, transaction, type Db } from '../db.js'
+import { sql, transaction } from '../db.js'
+import { restoreRows, rewriteRows, type MoveRecord, type Rewrite } from './root-move-rows.js'
+
+export type { MoveRecord } from './root-move-rows.js'
 
 /** A symlink the move left at an old path, to the folder's new place. */
 export interface MoveLink {
@@ -6,8 +9,11 @@ export interface MoveLink {
   target: string
 }
 
-/** How one agent's move went: done, or stuck when undoing a failed one failed too. */
-type MoveState = 'moved' | 'stuck'
+/**
+ * Where one agent's move stands: running (or cut off by a stop), done, stuck when taking a failed
+ * one back failed too, or taken back by the operator.
+ */
+type MoveState = 'moving' | 'moved' | 'stuck' | 'undone'
 
 export interface RootMoveRow {
   task_id: string
@@ -20,56 +26,31 @@ export interface RootMoveRow {
   first_turn_at: string | null
   /** That turn carried on the session it had before the move; null until then. */
   resumed: boolean | null
+  /** What the move changes or changed, for an undo and for start-up recovery. */
+  record: MoveRecord | null
 }
 
-/** What the database records of a move, in the one transaction that makes it count. */
-export interface MoveCommit {
+/** What a move starts with: its plan as a record whose rows are not rewritten yet. */
+export interface MoveStart {
   taskId: string
+  root: string
+  at: string
+  links: MoveLink[]
+  record: MoveRecord
+}
+
+/** What the database records when a move counts, in one transaction. */
+export interface MoveCommit extends Rewrite {
   root: string
   cwd: string
   at: string
   sessionId: string | null
-  links: MoveLink[]
-  /** A stored path's new value; a path outside the moved folders comes back unchanged. */
-  rewrite: (target: string) => string
-  /** A Files root id that names a moved folder, such as a share's, and the id it has now. */
-  rootIds: ReadonlyMap<string, string>
+  pointers: MoveRecord['pointers']
 }
 
-const COLUMNS = sql`task_id, state, root, at, session_id, links, first_turn_at, resumed`
+const COLUMNS = sql`task_id, state, root, at, session_id, links, first_turn_at, resumed, record`
 
-async function rewriteDirs(tx: Db, move: MoveCommit): Promise<void> {
-  const dirs = await tx<{ dir: string }[]>`SELECT dir FROM task_dir WHERE task_id = ${move.taskId}`
-  for (const { dir } of dirs.filter((row) => move.rewrite(row.dir) !== row.dir)) {
-    await tx`UPDATE task_dir SET dir = ${move.rewrite(dir)} WHERE task_id = ${move.taskId} AND dir = ${dir}`
-  }
-  const repos = await tx<{ repo_id: string; dir: string }[]>`SELECT repo_id, dir FROM task_repo
-    WHERE task_id = ${move.taskId}`
-  for (const { repo_id: repoId, dir } of repos.filter((row) => move.rewrite(row.dir) !== row.dir)) {
-    await tx`UPDATE task_repo SET dir = ${move.rewrite(dir)} WHERE task_id = ${move.taskId} AND repo_id = ${repoId}`
-  }
-}
-
-/** Shares keep serving and following their files: real paths and moved roots' ids rewritten. */
-async function rewriteShares(tx: Db, move: MoveCommit): Promise<void> {
-  const shares = await tx<{ id: string; root: string; real_path: string }[]>`SELECT id, root, real_path FROM share
-    WHERE task_id = ${move.taskId}`
-  for (const share of shares) {
-    const real = move.rewrite(share.real_path)
-    const root = move.rootIds.get(share.root) ?? share.root
-    if (real !== share.real_path || root !== share.root) {
-      await tx`UPDATE share SET real_path = ${real}, root = ${root} WHERE id = ${share.id}`
-    }
-  }
-}
-
-/** The clone sweep's records of clones in the moved folders follow them, streaks kept. */
-async function rewriteSweep(tx: Db, move: MoveCommit): Promise<void> {
-  const rows = await tx<{ path: string }[]>`SELECT path FROM clone_sweep`
-  for (const { path } of rows.filter((row) => move.rewrite(row.path) !== row.path)) {
-    await tx`UPDATE clone_sweep SET path = ${move.rewrite(path)} WHERE path = ${path}`
-  }
-}
+const json = (value: unknown) => sql.json(JSON.parse(JSON.stringify(value)) as Parameters<typeof sql.json>[0])
 
 /** Agents moved from the older layout into a root, and the record that stages further moves. */
 export const rootMoves = {
@@ -77,30 +58,85 @@ export const rootMoves = {
   get: async (taskId: string): Promise<RootMoveRow | undefined> =>
     (await sql<RootMoveRow[]>`SELECT ${COLUMNS} FROM agent_root_move WHERE task_id = ${taskId}`).at(0),
   /**
-   * Makes the move count, all or nothing: the agent's root and working directory, its folders,
-   * repos, shares and swept clones at their new paths, and the record of the move. Refuses an
-   * agent that has a root by now.
+   * Records a move as running, with its whole plan, before its first change, so a stop at any
+   * point leaves what start-up needs to take it back. Throws when the agent has a move recorded
+   * that is not undone; returns whether it had an undone one.
+   */
+  begin: async (start: MoveStart): Promise<{ wasUndone: boolean }> => {
+    const before = (await rootMoves.get(start.taskId))?.state
+    const written = await sql`INSERT INTO agent_root_move (task_id, state, root, at, links, record)
+      VALUES (${start.taskId}, 'moving', ${start.root}, ${start.at}, ${json(start.links)}, ${json(start.record)})
+      ON CONFLICT (task_id) DO UPDATE SET state = 'moving', root = excluded.root, at = excluded.at,
+        links = excluded.links, record = excluded.record, session_id = NULL, first_turn_at = NULL, resumed = NULL
+      WHERE agent_root_move.state = 'undone'
+      RETURNING task_id`
+    if (written.length === 0) {
+      throw new Error('the agent has a move recorded already')
+    }
+    return { wasUndone: before === 'undone' }
+  },
+  /** Keeps the git pointer files as they were, before the move rewrites them. */
+  notePointers: async (taskId: string, pointers: MoveRecord['pointers']): Promise<void> => {
+    await sql`UPDATE agent_root_move SET record = jsonb_set(record, '{pointers}', ${json(pointers)})
+      WHERE task_id = ${taskId} AND state = 'moving'`
+  },
+  /**
+   * Makes the move count, all or nothing: the agent's root and working directory, every row that
+   * names a path in the moved folders, and the record with what each was. Refuses an agent that
+   * has a root by now or whose move is not running.
    */
   commit: async (move: MoveCommit): Promise<void> => {
     await transaction(async (tx) => {
       const [task] = await tx<{ root: string | null }[]>`SELECT root FROM task WHERE id = ${move.taskId} FOR UPDATE`
-      if (task?.root !== null) {
-        throw new Error('the agent is gone or has a root already')
+      const [row] = await tx<{ record: MoveRecord; state: string }[]>`SELECT record, state FROM agent_root_move
+        WHERE task_id = ${move.taskId} FOR UPDATE`
+      if (task?.root !== null || row?.state !== 'moving') {
+        throw new Error('the agent is gone, has a root already or has no move running')
       }
       await tx`UPDATE task SET root = ${move.root}, cwd = ${move.cwd} WHERE id = ${move.taskId}`
-      await rewriteDirs(tx, move)
-      await rewriteShares(tx, move)
-      await rewriteSweep(tx, move)
-      await tx`INSERT INTO agent_root_move (task_id, state, root, at, session_id, links)
-        VALUES (${move.taskId}, 'moved', ${move.root}, ${move.at}, ${move.sessionId},
-          ${sql.json(move.links.map((link) => ({ ...link })))})`
+      const record: MoveRecord = { ...row.record, pointers: move.pointers, ...(await rewriteRows(tx, move)) }
+      await tx`UPDATE agent_root_move SET state = 'moved', at = ${move.at}, session_id = ${move.sessionId},
+        record = ${json(record)} WHERE task_id = ${move.taskId}`
     })
   },
-  /** Records a move whose undo failed, with the links it may have left; no move runs after it. */
-  stuck: async (taskId: string, root: string, at: string, links: readonly MoveLink[]): Promise<void> => {
-    await sql`INSERT INTO agent_root_move (task_id, state, root, at, links)
-      VALUES (${taskId}, 'stuck', ${root}, ${at}, ${sql.json(links.map((link) => ({ ...link })))})
-      ON CONFLICT (task_id) DO UPDATE SET state = 'stuck', at = excluded.at, links = excluded.links`
+  /** Forgets a move taken back before it counted; an agent undone before stays undone. */
+  abandon: async (taskId: string, wasUndone: boolean): Promise<void> => {
+    await (wasUndone
+      ? sql`UPDATE agent_root_move SET state = 'undone', links = '[]'::jsonb WHERE task_id = ${taskId}
+          AND state = 'moving'`
+      : sql`DELETE FROM agent_root_move WHERE task_id = ${taskId} AND state = 'moving'`)
+  },
+  /**
+   * Takes a move back in the database, all or nothing: the agent loses its root and every row the
+   * move changed gets its old value; the record stays, marked undone, so no sweep moves it again.
+   */
+  undo: async (taskId: string, record: MoveRecord): Promise<void> => {
+    await transaction(async (tx) => {
+      const [row] = await tx<{ state: string }[]>`SELECT state FROM agent_root_move
+        WHERE task_id = ${taskId} FOR UPDATE`
+      if (row?.state !== 'moved') {
+        throw new Error('the agent has no move to take back')
+      }
+      await restoreRows(tx, taskId, record)
+      await tx`UPDATE agent_root_move SET state = 'undone', links = '[]'::jsonb WHERE task_id = ${taskId}`
+    })
+  },
+  /**
+   * Records a half-done move taken back from the disk: the rows get their old values when the
+   * move had counted, and the agent is marked undone, which the sweep leaves alone.
+   */
+  rolledBack: async (taskId: string, record: MoveRecord): Promise<void> => {
+    await transaction(async (tx) => {
+      const [task] = await tx<{ root: string | null }[]>`SELECT root FROM task WHERE id = ${taskId} FOR UPDATE`
+      if (task !== undefined && task.root !== null) {
+        await restoreRows(tx, taskId, record)
+      }
+      await tx`UPDATE agent_root_move SET state = 'undone', links = '[]'::jsonb WHERE task_id = ${taskId}`
+    })
+  },
+  /** Marks a move or an undo that could not be taken back; no move runs and the agent waits. */
+  stuck: async (taskId: string): Promise<void> => {
+    await sql`UPDATE agent_root_move SET state = 'stuck' WHERE task_id = ${taskId}`
   },
   /** Records the first turn after the move, once; true when this call recorded it. */
   firstTurn: async (taskId: string, at: string, resumed: boolean): Promise<boolean> =>

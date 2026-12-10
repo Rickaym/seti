@@ -61,6 +61,15 @@ function namedPath(text: string): string | null {
 const movedPath = (named: string, move: Move) =>
   within(named, move.from) ? path.join(move.to, path.relative(move.from, named)) : named
 
+/** Whether a file's real path lies in the folder, so no link an agent planted leads elsewhere. */
+function realWithin(file: string, folder: string): boolean {
+  try {
+    return within(fs.realpathSync(file), fs.realpathSync(folder))
+  } catch {
+    return false
+  }
+}
+
 /** The worktree records of a main checkout, and the `.git` files of its worktrees moved with it. */
 async function pointersOf(main: string, move: Move): Promise<string[]> {
   const admin = path.join(main, '.git', 'worktrees')
@@ -70,9 +79,12 @@ async function pointersOf(main: string, move: Move): Promise<string[]> {
     if (lstat(record)?.isFile() !== true) {
       return []
     }
+    if (!realWithin(record, move.to)) {
+      return []
+    }
     const named = namedPath(fs.readFileSync(record, 'utf8'))
     const dotGit = named === null ? null : movedPath(named, move)
-    const moved = dotGit !== null && within(dotGit, move.to) && lstat(dotGit)?.isFile() === true
+    const moved = dotGit !== null && lstat(dotGit)?.isFile() === true && realWithin(dotGit, move.to)
     return moved ? [record, dotGit] : [record]
   })
 }
@@ -96,13 +108,18 @@ export function rewritePointers(pointers: readonly Pointer[], move: Move): void 
   }
 }
 
-/** Writes every pointer file back as it was before the move. */
-export function restorePointers(pointers: readonly Pointer[]): void {
-  for (const { file, before } of pointers) {
-    if (fs.readFileSync(file, 'utf8') !== before) {
-      fs.writeFileSync(file, before)
+/** Writes every pointer file back as it was before the move, each tried; those it could not. */
+export function restorePointers(pointers: readonly Pointer[]): string[] {
+  return pointers.flatMap(({ file, before }) => {
+    try {
+      if (fs.readFileSync(file, 'utf8') !== before) {
+        fs.writeFileSync(file, before)
+      }
+      return []
+    } catch {
+      return [file]
     }
-  }
+  })
 }
 
 /** The worktrees of a main checkout in `work` that git says lost their folder. */

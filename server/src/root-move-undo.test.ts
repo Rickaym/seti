@@ -46,7 +46,7 @@ describe('a move that fails takes every change back', () => {
     for (let at = 0; at < changes; at += 1) {
       await ageAll()
       const before = await stateOf(agent)
-      const outcome = await moveIntoRoot(agent.task.id, failAt(at))
+      const outcome = await moveIntoRoot(agent.task.id, { before: failAt(at) })
       expect(outcome, `change ${String(at)}`).toMatchObject({ moved: false, lasting: false })
       expect(await stateOf(agent), `change ${String(at)}`).toEqual(before)
     }
@@ -87,12 +87,13 @@ describe('a move that fails takes every change back', () => {
     const linkAt = plan?.steps.findIndex((step) => step.kind === 'link') ?? -1
     expect(linkAt).toBeGreaterThan(0)
     await ageAll()
-    const outcome = await moveIntoRoot(agent.task.id, (index) => {
+    const before = (index: number) => {
       if (index === linkAt) {
         fs.mkdirSync(agent.work)
         throw new Error('a failure after the work folder moved')
       }
-    })
+    }
+    const outcome = await moveIntoRoot(agent.task.id, { before })
     expect(outcome).toMatchObject({ moved: false, lasting: true })
     expect(await rootMoves.get(agent.task.id)).toMatchObject({ state: 'stuck' })
     expect(movesAllowed(await rootMoves.all())).toBe(0)

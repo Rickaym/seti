@@ -10,6 +10,7 @@ import { removeNestedDir, type NestedIn } from '../owned-dirs.js'
 import { forgetSizes, freshSize } from '../size-cache.js'
 import { cleanRefusal } from '../storage-clean.js'
 import { cloneSweep } from '../store/clone-sweep.js'
+import { rootMoves } from '../store/root-moves.js'
 import { sweepJob, sweptAgents } from './clone-places.js'
 import { heldMerged, heldPrs } from './clone-prs.js'
 import { DAY_MS, lastUses, REBUILDABLE_IDLE_DAYS } from './idle.js'
@@ -162,6 +163,24 @@ async function report(sweep: RootSweep, kind: Kind, removed: Removed, where: str
   })
 }
 
+/** `move_grace`: a root moved from the older layout keeps its /tmp and caches this long. */
+export const MOVE_GRACE_MS = 14 * DAY_MS
+
+/** The dream log's line for a root the sweep leaves alone after its move. */
+async function keptAfterMove(task: Task, root: string, night: string, arrived: string): Promise<void> {
+  const until = new Date(Date.parse(arrived) + MOVE_GRACE_MS).toISOString().slice(0, 10)
+  await cloneSweep.record({
+    night,
+    task_id: task.id,
+    path: path.join(root, 'rw', 'tmp'),
+    action: 'kept',
+    why: 'moved into its root lately',
+    bytes: 0,
+    folders: 0,
+    reason: `its /tmp and caches stay as they are until ${until}, ${String(MOVE_GRACE_MS / DAY_MS)} days after its move`,
+  })
+}
+
 export interface RootSweepInput {
   night: string
   deadline: number
@@ -177,11 +196,19 @@ export async function sweepRoots(input: RootSweepInput): Promise<void> {
   const now = input.now ?? Date.now
   const all = await tasks.listAll()
   const merged = heldMerged(await heldPrs())
+  const moved = new Map(
+    (await rootMoves.all()).filter((row) => row.state === 'moved').map((row) => [row.task_id, row.at]),
+  )
   for (const task of await sweptAgents()) {
     if (now() >= input.deadline) {
       return
     }
     if (typeof task.root !== 'string' || cleanRefusal(task) !== null) {
+      continue
+    }
+    const arrived = moved.get(task.id)
+    if (arrived !== undefined && now() - Date.parse(arrived) < MOVE_GRACE_MS) {
+      await keptAfterMove(task, task.root, input.night, arrived)
       continue
     }
     const others = all.filter((other) => other.id !== task.id)

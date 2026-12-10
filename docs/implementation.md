@@ -227,7 +227,10 @@ out every step without changing anything, which Storage also shows, `root-move.t
 agent and its folders in its lane and runs the steps through `root-move-steps.ts`, which takes
 each back when a later one fails, `root-move-git.ts` points checkouts at their new paths,
 `store/root-moves.ts` records the move in one transaction, and `dreams/root-moves.ts` stages the
-nightly moves by the first moved agent's resumed turn (`root-move-turn.ts`).
+nightly moves by the first moved agent's resumed turn (`root-move-turn.ts`). The operator's path
+(ENT-28) is `routes/root-moves.ts` over `root-move-operator.ts`, with the manifest in
+`root-move-manifest.ts`, the undo in `root-move-undo.ts` and the check in `root-move-verify.ts`;
+`seti roots` runs `root-move-cli.ts`, which calls those routes with the local user token.
 Reading the host for that list (home folders, every repository's worktrees, the covers it makes)
 runs once per sandbox in a worker thread (`sandbox-view.ts`); the server then assembles the mounts
 from that view without touching the disk.

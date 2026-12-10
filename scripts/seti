@@ -13,6 +13,8 @@ Commands:
   upgrade --check                 print the latest release and the upgrade notes before it
   rollback [--force]              go back to the release that ran before
   doctor                          check the install and say what to fix
+  roots <plan|move|move-all|verify|undo> [<agent id>]
+                                  move agents made before roots into one root each
   logs                            follow Seti's logs
   help                            show this help
 
@@ -80,6 +82,7 @@ main() {
     upgrade) exec "${root}/scripts/upgrade.sh" "$@" ;;
     rollback) exec "${root}/scripts/upgrade.sh" --rollback "$@" ;;
     doctor) use_node && cd "$root" && exec pnpm --silent seti:doctor ;;
+    roots) use_node && cd "$root" && exec pnpm --silent --filter @seti/server run roots "$@" ;;
     logs) logs ;;
     help | -h | --help) usage ;;
     *) printf 'Unknown command: %s\n\n' "$command" >&2; usage >&2; exit 2 ;;

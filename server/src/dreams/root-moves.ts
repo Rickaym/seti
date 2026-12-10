@@ -7,12 +7,13 @@ import { sweptAgents } from './clone-places.js'
 export const MOVES_PER_NIGHT = 3
 
 /**
- * How many agents may move tonight, staged by evidence: none after a move that could not be
- * taken back or a moved agent that did not carry on its session; one in all until a moved agent
- * ran a turn that carried on its session; then `root_moves` a night.
+ * How many agents may move tonight, staged by evidence: none while a move is cut off, after a
+ * move that could not be taken back, or after a moved agent did not carry on its session; one in
+ * all until a moved agent ran a turn that carried on its session; then `root_moves` a night.
  */
-export function movesAllowed(rows: readonly RootMoveRow[]): number {
-  if (rows.some((row) => row.state === 'stuck' || row.resumed === false)) {
+export function movesAllowed(all: readonly RootMoveRow[]): number {
+  const rows = all.filter((row) => row.state !== 'undone')
+  if (rows.some((row) => row.state === 'stuck' || row.state === 'moving' || row.resumed === false)) {
     return 0
   }
   if (rows.some((row) => row.resumed === true)) {
@@ -29,8 +30,8 @@ export interface RootMoveNight {
 /**
  * Moves idle agents of the older layout into their roots at the nightly sweep, as many as
  * movesAllowed lets, the most recently active first. The first agent to move must have a session
- * to carry on, so that its first turn after the move proves or disproves the move. Returns the
- * ids of the agents moved.
+ * to carry on, so that its first turn after the move proves or disproves the move. An agent whose
+ * move the operator took back stays where it is. Returns the ids of the agents moved.
  */
 export async function moveIdleAgents(night: RootMoveNight): Promise<string[]> {
   const now = night.now ?? Date.now
@@ -39,8 +40,11 @@ export async function moveIdleAgents(night: RootMoveNight): Promise<string[]> {
   if (allowed === 0) {
     return []
   }
-  const first = rows.length === 0
-  const candidates = (await sweptAgents()).filter((task) => task.root === null && (!first || task.session_id !== null))
+  const first = rows.every((row) => row.state === 'undone')
+  const recorded = new Set(rows.map((row) => row.task_id))
+  const candidates = (await sweptAgents()).filter(
+    (task) => task.root === null && !recorded.has(task.id) && (!first || task.session_id !== null),
+  )
   const moved: string[] = []
   for (const task of candidates) {
     if (moved.length >= allowed || now() >= night.deadline) {

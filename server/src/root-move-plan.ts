@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { RootMovePreview, RootMoveStep, Task } from '@seti/shared'
 import { newAgentRoot } from './agent-paths.js'
+import { socketDepthProblem } from './agent-root.js'
 import { AGENTS_ROOT, CLAUDE_HOME } from './config.js'
 import { errorText } from './error-text.js'
 import { readMounts, sameMount, type MountPoint } from './mount-of.js'
@@ -205,7 +206,7 @@ function agentProblem(task: Task): string | null {
     return 'its sandbox shows your home folders, which a root does not hold'
   }
   const root = newAgentRoot(task.id)
-  return lstat(root) === undefined ? null : `${root} already exists`
+  return lstat(root) === undefined ? socketDepthProblem(task.id) : `${root} already exists`
 }
 
 /**

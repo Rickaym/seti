@@ -1,0 +1,105 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import type { Task } from '@seti/shared'
+import { SETI_HOME } from './config.js'
+import { agentGitWithin } from './git.js'
+import { mainCheckouts } from './root-move-git.js'
+import type { RootMovePlan } from './root-move-plan.js'
+import { freshSize } from './size-cache.js'
+
+/** Where the manifests of agents' old layouts are kept, one file per agent. */
+const MANIFEST_DIR = path.join(SETI_HOME, 'root-moves')
+
+const GIT_TIMEOUT_MS = 20_000
+
+/** One path of the old layout: its kind, its size and, for a git checkout, where it stood. */
+interface ManifestEntry {
+  path: string
+  kind: 'dir' | 'file' | 'link' | 'other'
+  bytes: number
+  /** The size is a floor: the walk stopped at its cap. */
+  capped: boolean
+  git?: { head: string; branch: string }
+}
+
+/** The old layout of one agent as it was just before its move. */
+export interface Manifest {
+  task_id: string
+  title: string
+  written_at: string
+  root: string
+  cwd: string
+  /** Each folder the move renames, where it goes, and the paths directly in it. */
+  folders: { from: string; to: string; entries: ManifestEntry[] }[]
+  /** Every main checkout in the working folder, wherever it lies below it. */
+  checkouts: ManifestEntry[]
+}
+
+const manifestPath = (taskId: string) => path.join(MANIFEST_DIR, `${taskId}.json`)
+
+const kindOf = (stat: fs.Stats): ManifestEntry['kind'] => {
+  if (stat.isSymbolicLink()) {
+    return 'link'
+  }
+  if (stat.isDirectory()) {
+    return 'dir'
+  }
+  return stat.isFile() ? 'file' : 'other'
+}
+
+async function gitPlace(dir: string): Promise<{ head: string; branch: string }> {
+  const read = async (...args: string[]) => agentGitWithin(GIT_TIMEOUT_MS, dir, ...args).catch(() => '')
+  return { head: await read('rev-parse', 'HEAD'), branch: await read('rev-parse', '--abbrev-ref', 'HEAD') }
+}
+
+async function entryOf(target: string): Promise<ManifestEntry> {
+  const stat = fs.lstatSync(target)
+  const kind = kindOf(stat)
+  const size = kind === 'dir' ? await freshSize(target) : { bytes: stat.size, capped: false }
+  const git = kind === 'dir' && fs.existsSync(path.join(target, '.git')) ? { git: await gitPlace(target) } : {}
+  return { path: target, kind, bytes: size.bytes, capped: size.capped, ...git }
+}
+
+async function folderOf(from: string, to: string) {
+  const names = (await fs.promises.readdir(from)).toSorted((a, b) => a.localeCompare(b, 'en'))
+  const entries: ManifestEntry[] = [await entryOf(from)]
+  for (const name of names) {
+    entries.push(await entryOf(path.join(from, name)))
+  }
+  return { from, to, entries }
+}
+
+/** Reads the old layout of the folders a move renames, without changing anything. */
+async function readManifest(task: Task, plan: RootMovePlan): Promise<Manifest> {
+  const folders = []
+  for (const step of plan.steps) {
+    if (step.kind === 'rename') {
+      folders.push(await folderOf(step.from, step.to))
+    }
+  }
+  const mains = plan.work === null ? [] : ((await mainCheckouts(plan.work.from)) ?? [])
+  const checkouts: ManifestEntry[] = []
+  for (const main of mains) {
+    checkouts.push({ path: main, kind: 'dir', bytes: 0, capped: false, git: await gitPlace(main) })
+  }
+  const head = { task_id: task.id, title: task.title, written_at: new Date().toISOString() }
+  return { ...head, root: plan.root, cwd: task.cwd, folders, checkouts }
+}
+
+/**
+ * Writes the manifest of the agent's old layout to Seti's data folder before its move, so the
+ * move can be checked against it afterwards; a manifest of an earlier try is replaced.
+ */
+export async function writeManifest(task: Task, plan: RootMovePlan): Promise<string> {
+  const manifest = await readManifest(task, plan)
+  fs.mkdirSync(MANIFEST_DIR, { recursive: true, mode: 0o700 })
+  const file = manifestPath(task.id)
+  fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 })
+  return file
+}
+
+/** The manifest written before the agent's move, or null when there is none. */
+export function loadManifest(taskId: string): Manifest | null {
+  const file = manifestPath(taskId)
+  return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as Manifest) : null
+}

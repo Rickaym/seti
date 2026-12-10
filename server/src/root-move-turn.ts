@@ -2,6 +2,7 @@ import path from 'node:path'
 import type { TaskStatus } from '@seti/shared'
 import { audit } from './audit.js'
 import { now, tasks } from './db.js'
+import { MOVE_GRACE_MS } from './dreams/root-sweep.js'
 import { rootMoves } from './store/root-moves.js'
 import { rootSizes } from './store/root-sizes.js'
 import type { TurnPreface } from './turn-prompt.js'
@@ -16,9 +17,13 @@ export async function rootMovePreface(taskId: string): Promise<TurnPreface | nul
   if (task === undefined) {
     return null
   }
+  const until = new Date(Date.parse(row.at) + MOVE_GRACE_MS).toISOString().slice(0, 10)
   const text =
     `Seti moved your folders into your root ${row.root} while you were idle: your working directory is ` +
-    `${task.cwd}, your files are in ${path.join(row.root, 'files')}, and your old paths link to the new ones.`
+    `${task.cwd} and your files are in ${path.join(row.root, 'files')}. Your old paths link to the new ` +
+    'ones on the host but not inside your sandbox, so rebuild a venv or a script that names an old path. ' +
+    `Your /tmp and caches stay as they are until ${until}; after that the nightly sweep empties /tmp ` +
+    'entries nobody touched for two days.'
   return { text, count: 0 }
 }
 

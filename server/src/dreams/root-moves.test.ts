@@ -19,6 +19,7 @@ const row = (fields: Partial<RootMoveRow>): RootMoveRow => ({
   links: [],
   first_turn_at: null,
   resumed: null,
+  record: null,
   ...fields,
 })
 

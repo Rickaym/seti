@@ -19,7 +19,7 @@ import { onAnyTaskEvent, publish } from './task-events.js'
 const LINE_CHARS = 120
 
 /** Why an agent waits on the user besides a permission request; the order is their priority. */
-const STALL_SOURCES = ['mcp', 'silent'] as const
+const STALL_SOURCES = ['move', 'mcp', 'silent'] as const
 export type StallSource = (typeof STALL_SOURCES)[number]
 
 /** Each task's stalls by source, held in memory: a restart ends the sessions they come from. */
