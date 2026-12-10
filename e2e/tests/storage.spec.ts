@@ -2,7 +2,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, toasts, unique } from './support/fixtures.js'
 import { pickOption } from './support/select.js'
-import { seedOrphans, seedPlainOrphans, seedStorageAgent, showRunningRemoval } from './support/storage.js'
+import {
+  seedOrphans,
+  seedPlainOrphans,
+  seedRootedAgent,
+  seedRootOrphan,
+  seedStorageAgent,
+  showRunningRemoval,
+} from './support/storage.js'
 
 test('Clean shows what it frees and removes only the rebuildable folder', async ({ page }) => {
   const title = unique('Storage clean')
@@ -102,4 +109,27 @@ test('the automatic clean starts off and turns on with a choice of idle days', a
   await expect(card.getByRole('combobox', { name: 'Idle days' })).toHaveText('30 days')
   await toggle.click()
   await expect(toggle).not.toBeChecked()
+})
+
+test('an agent with a root is one row with its split, marked over the soft quota', async ({ page }) => {
+  const title = unique('Rooted agent')
+  await seedRootedAgent(title)
+  await page.goto('/#settings/storage')
+  const agents = page.getByRole('main').getByRole('list', { name: 'Agents by size' })
+  const row = agents.getByRole('listitem').filter({ hasText: title })
+  await expect(row).toContainText(/26\.0 GB rebuildable, \d+ K?B to keep/)
+  const mark = row.getByText('Over 25.0 GB')
+  await mark.hover()
+  await expect(page.getByRole('tooltip')).toContainText('Biggest: rw/home/.cache 26.0 GB, rw/work/widget')
+})
+
+test('a folder in the agents root that no agent id names is an orphan, and goes', async ({ page }) => {
+  const stray = seedRootOrphan(unique('deleted'))
+  await page.goto('/#settings/storage')
+  const orphans = page.getByRole('main').getByRole('region', { name: 'Orphans' })
+  await orphans.getByRole('checkbox', { name: `Remove ${stray}` }).click()
+  await orphans.getByRole('button', { name: 'Remove 1' }).click()
+  await page.getByRole('dialog', { name: 'Remove orphans' }).getByRole('button', { name: 'Remove' }).click()
+  await expect(toasts(page).filter({ hasText: 'Removed 1 orphan' })).toBeVisible()
+  expect(fs.existsSync(stray)).toBe(false)
 })

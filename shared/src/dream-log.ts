@@ -50,7 +50,7 @@ export interface DreamLogRun {
   undo: DreamUndoItem[]
 }
 
-/** What one night's sweep of finished clones did in one agent's folders, or in orphans. */
+/** What one night's sweep did in one agent's folders, or in orphans: clones, /tmp and caches. */
 export interface DreamCloneLine {
   /** The agent whose folders they were; null for folders no agent owns. */
   task_id: string | null
@@ -59,6 +59,12 @@ export interface DreamCloneLine {
   removed_bytes: number
   slimmed: number
   slimmed_bytes: number
+  /** Entries of the agent's /tmp nobody touched for two days, removed while it was idle. */
+  tmp: number
+  tmp_bytes: number
+  /** Package caches in its home, pruned while it was idle. */
+  caches: number
+  cache_bytes: number
   /** Finished clones that stayed, by why: unsaved work, in use, main checkout, changed today. */
   kept: Record<string, number>
 }

@@ -28,7 +28,8 @@ async function processCwds(): Promise<{ pid: string; cwd: string }[]> {
 /** The git directory of a checkout or worktree at `dir`, or null when it is neither. */
 export function gitDirOf(dir: string): string | null {
   const dotGit = path.join(dir, '.git')
-  const stat = fs.lstatSync(dotGit, { throwIfNoEntry: false })
+  const folder = fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() === true
+  const stat = folder ? fs.lstatSync(dotGit, { throwIfNoEntry: false }) : undefined
   if (stat?.isDirectory() === true) {
     return dotGit
   }

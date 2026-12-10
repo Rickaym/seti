@@ -1,8 +1,15 @@
-import { FILES_TREE_ROOT, filesLinkHash, type AgentStorage } from '@seti/shared'
-import { BrushCleaning, FolderTree } from 'lucide-react'
+import {
+  FILES_TREE_ROOT,
+  filesLinkHash,
+  ROOT_SOFT_QUOTA_BYTES,
+  type AgentStorage,
+  type RootStorage,
+} from '@seti/shared'
+import { BrushCleaning, FolderTree, HardDrive } from 'lucide-react'
 import { useState } from 'react'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { relativeTime } from '@/lib/time'
 import { bytesLabel, sizeLabel } from '@/panels/resources/format'
@@ -14,7 +21,19 @@ const STATE_WORDS = { running: 'Running', idle: 'Idle', archived: 'Archived' } a
 const treeLink = (taskId: string) =>
   `#${filesLinkHash({ task_id: taskId, root: FILES_TREE_ROOT, path: '', type: 'dir' })}`
 
+/** A root's split from its walk: what a reinstall, a build or a cache makes again, and the rest. */
+function rootWords(root: RootStorage): string {
+  if (root.size === null || root.rebuildable_bytes === null) {
+    return 'rebuildable: measuring'
+  }
+  const kept = Math.max(0, root.size.bytes - root.rebuildable_bytes)
+  return `${bytesLabel(root.rebuildable_bytes)} rebuildable, ${bytesLabel(kept)} to keep`
+}
+
 function rebuildableWords(agent: AgentStorage): string {
+  if (agent.root !== null) {
+    return rootWords(agent.root)
+  }
   if (agent.rebuildable_bytes === null) {
     return 'rebuildable: measuring'
   }
@@ -35,16 +54,34 @@ function measuredWords(agent: AgentStorage): string {
   return at === null ? '' : `, measured ${relativeTime(at)}`
 }
 
+const QUOTA = bytesLabel(ROOT_SOFT_QUOTA_BYTES)
+
+/** Marks a root over its soft quota; its hint names the biggest folders the agent was told of. */
+function QuotaMark({ root }: { root: RootStorage }) {
+  const biggest = root.biggest.map((folder) => `${folder.path} ${bytesLabel(folder.bytes)}`).join(', ')
+  return (
+    <Hint text={`Over the ${QUOTA} soft quota; the agent is told at its next turn. Biggest: ${biggest}`}>
+      <Badge variant="warning" className="shrink-0">
+        <HardDrive />
+        Over {QUOTA}
+      </Badge>
+    </Hint>
+  )
+}
+
 function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void }) {
   const running = agent.state === 'running'
   const nothing = agent.rebuildable_bytes === 0
   return (
     <li className="flex min-h-11 items-center gap-3 px-3 py-2">
       <div className="min-w-0 flex-1">
-        <a href={treeLink(agent.task_id)} className="flex min-w-0 items-center gap-1.5 hover:underline">
-          <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate text-sm">{agent.title}</span>
-        </a>
+        <div className="flex min-w-0 items-center gap-2">
+          <a href={treeLink(agent.task_id)} className="flex min-w-0 items-center gap-1.5 hover:underline">
+            <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="truncate text-sm">{agent.title}</span>
+          </a>
+          {agent.root?.over_quota === true && <QuotaMark root={agent.root} />}
+        </div>
         <div className="text-2xs text-muted-foreground">
           {STATE_WORDS[agent.state]}, active {relativeTime(agent.last_activity)}, {rebuildableWords(agent)}
           {clonesWords(agent)}

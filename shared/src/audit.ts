@@ -85,6 +85,7 @@ export const AUDIT_KINDS = [
   'task.files_archived',
   'task.file_saved',
   'task.storage_cleaned',
+  'task.storage_over_quota',
   'task.folder_claimed',
   'task.file_shared',
   'task.share_updated',

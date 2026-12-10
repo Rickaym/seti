@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- Each agent's line also says what the sweep cleared from its /tmp and the caches it pruned while
+  the agent was idle.
+
 ## 1.2.0
 
 - Each night lists, per agent, the finished clones its sweep removed or slimmed and why it kept

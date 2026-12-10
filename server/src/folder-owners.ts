@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
+import { AGENTS_ROOT } from './config.js'
 import { tasks } from './db.js'
 import { usedDirs } from './owned-dirs.js'
 import { within } from './path-within.js'
@@ -37,9 +38,15 @@ export async function owners(claimed: readonly string[] = []): Promise<Owners> {
   }
 }
 
-/** Whether an agent, live or archived, is named in the folder, uses it or works inside it. */
+/**
+ * Whether an agent, live or archived, is named in the folder, uses it or works inside it. In the
+ * agents root a folder is owned only by the agent whose id it is named.
+ */
 export function owned(dir: string, who: Owners): boolean {
   const name = path.basename(dir)
+  if (path.dirname(dir) === AGENTS_ROOT) {
+    return who.ids.has(name)
+  }
   const short = TASK_SUFFIX.exec(name)?.[1]
   const real = realOrSelf(dir)
   return (

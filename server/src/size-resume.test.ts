@@ -87,6 +87,7 @@ describe('measuring resumes', () => {
       const wire = (size: FolderSize, children: [string, FolderSize][] = [], took = 1): WalkedWire => ({
         size,
         children,
+        split: null,
         took_ms: took,
       })
       if (job.dir !== dir) {

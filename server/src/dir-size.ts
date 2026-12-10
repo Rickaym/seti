@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { FolderSize } from '@seti/shared'
 import { heapPressed } from './heap-watch.js'
+import { SplitTally, type FilePlace, type Place, type SplitSpec, type SplitWire } from './root-split.js'
 
 /** How far one walk goes before it stops and reports a floor: entries seen and time spent. */
 export interface WalkCaps {
@@ -11,6 +12,8 @@ export interface WalkCaps {
   pressed?: () => boolean
   /** Folders directly in the walked one measured already, counted there without entering them. */
   known?: ReadonlyMap<string, FolderSize>
+  /** Splits the walk into rebuildable bytes and its largest folders; it then enters every folder. */
+  split?: SplitSpec
 }
 
 /** A walk on a request's path: quick, and a floor for a folder larger than this. */
@@ -37,6 +40,8 @@ const SERVE_ENTRIES = 1000
 export interface Walked {
   size: FolderSize
   children: Map<string, FolderSize>
+  /** The split the caps asked for, null without one. */
+  split: SplitWire | null
 }
 
 interface Tally {
@@ -80,11 +85,20 @@ interface Frame {
   dir: string
   /** The folder directly in the walked one that this one lies in; null for the walked one. */
   top: string | null
+  place: Place | null
 }
 
 interface Pending {
   file: string
   top: string | null
+  place: FilePlace | null
+}
+
+/** A folder waiting to be entered. */
+interface Waiting {
+  dir: string
+  top: string | null
+  place: Place | null
 }
 
 async function open(dir: string): Promise<fs.Dir | null> {
@@ -109,25 +123,27 @@ class Walk {
   readonly links = new LinkSet()
   readonly stack: Frame[] = []
   /** Folders past the open limit, walked once the stack above them is done. */
-  readonly deferred: { dir: string; top: string | null }[] = []
+  readonly deferred: Waiting[] = []
   files: Pending[] = []
   entries = 0
   private servedMark = 0
   /** Folders directly in the walked one measured before, counted without entering them. */
   private readonly known: ReadonlyMap<string, FolderSize>
+  private readonly split: SplitTally | null
 
-  constructor(known: ReadonlyMap<string, FolderSize> = new Map()) {
-    this.known = known
+  constructor(caps: WalkCaps) {
+    this.split = caps.split === undefined ? null : new SplitTally(caps.split)
+    this.known = this.split === null ? (caps.known ?? new Map()) : new Map()
   }
 
-  async enter(dir: string, top: string | null): Promise<void> {
+  async enter({ dir, top, place }: Waiting): Promise<void> {
     if (this.stack.length >= OPEN_MAX) {
-      this.deferred.push({ dir, top })
+      this.deferred.push({ dir, top, place })
       return
     }
     const handle = await open(dir)
     if (handle !== null) {
-      this.stack.push({ handle, dir, top })
+      this.stack.push({ handle, dir, top, place })
     }
   }
 
@@ -139,7 +155,7 @@ class Walk {
       if (next === undefined) {
         return false
       }
-      await this.enter(next.dir, next.top)
+      await this.enter(next)
       return true
     }
     const dirent = await readNext(frame)
@@ -165,9 +181,10 @@ class Walk {
       if (frame.top === null && this.children.size < CHILDREN_MAX) {
         this.children.set(dirent.name, { bytes: 0, files: 0 })
       }
-      await this.enter(full, frame.top ?? dirent.name)
+      const place = this.split?.folder(frame.place, dirent.name) ?? null
+      await this.enter({ dir: full, top: frame.top ?? dirent.name, place })
     } else if (dirent.isFile()) {
-      this.files.push({ file: full, top: frame.top })
+      this.files.push({ file: full, top: frame.top, place: this.split?.file(frame.place, dirent.name) ?? null })
       if (this.files.length >= STAT_BATCH) {
         await this.flush()
       }
@@ -184,6 +201,10 @@ class Walk {
         continue
       }
       this.total = tallied(this.total, stat.size)
+      const place = batch[index]?.place ?? null
+      if (place !== null) {
+        this.split?.add(place, stat.size)
+      }
       const top = batch[index]?.top ?? null
       const child = top === null ? undefined : this.children.get(top)
       if (top !== null && child !== undefined) {
@@ -210,7 +231,8 @@ class Walk {
   result(capped: boolean, at: number): Walked {
     const measured = new Date(at).toISOString()
     const sized = (tally: Tally): FolderSize => ({ ...tally, capped, measured_at: measured })
-    return { size: sized(this.total), children: new Map([...this.children].map(([name, t]) => [name, sized(t)])) }
+    const children = new Map([...this.children].map(([name, t]): [string, FolderSize] => [name, sized(t)]))
+    return { size: sized(this.total), children, split: this.split?.result() ?? null }
   }
 }
 
@@ -244,12 +266,12 @@ export async function walkSize(
   pacing: Pacing | null = null,
 ): Promise<Walked> {
   const pressed = caps.pressed ?? heapPressed
-  const walk = new Walk(caps.known)
+  const walk = new Walk(caps)
   let worked = 0
   let sliceStart = clock()
   let sliceMark = 0
   try {
-    await walk.enter(dir, null)
+    await walk.enter({ dir, top: null, place: null })
     let capped = false
     while (!capped && (await walk.step())) {
       sliceStart += await walk.serveTurn(pacing, clock)

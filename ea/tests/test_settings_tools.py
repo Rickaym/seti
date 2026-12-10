@@ -1581,6 +1581,40 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
     ]
 
 
+async def test_an_agent_root_is_read_as_one_row_with_its_split_and_quota(
+    tools: EaTools, fake: SettingsFake
+) -> None:
+    rooted = {
+        "task_id": TASK_LOGOUT,
+        "title": "Fix the logout button",
+        "state": "idle",
+        "last_activity": "2026-09-27T10:00:00.000Z",
+        "size": {"bytes": 30_000_000_000, "files": 400_000, "capped": False},
+        "rebuildable_bytes": 2_000_000_000,
+        "folders": [{"kind": "root", "path": "/home/u/.seti/agents/a1", "size": None, "owned": True}],
+        "root": {
+            "path": "/home/u/.seti/agents/a1",
+            "size": {"bytes": 30_000_000_000, "files": 400_000, "capped": False},
+            "rebuildable_bytes": 12_000_000_000,
+            "over_quota": True,
+            "biggest": [
+                {"path": "rw/work/widget", "bytes": 15_000_000_000},
+                {"path": "rw/home", "bytes": 9_000_000_000},
+            ],
+        },
+    }
+    fake.storage = {**STORAGE, "agents": [rooted]}
+    lines = (await tools.call("resource_usage", {"storage": True})).text.splitlines()
+    assert (
+        "Largest agents: Fix the logout button 30 GB, 12 GB of it rebuildable and 18 GB to keep "
+        "(idle, last active 2 hours ago)."
+    ) in lines
+    assert (
+        "Over the 25 GB soft quota per agent root: Fix the logout button, biggest rw/work/widget (15 GB) "
+        "and rw/home (9 GB). Each is told at its next turn; nothing stops it."
+    ) in lines
+
+
 async def test_a_running_orphan_removal_is_read_with_its_progress(tools: EaTools, fake: SettingsFake) -> None:
     fake.storage = {
         **STORAGE,

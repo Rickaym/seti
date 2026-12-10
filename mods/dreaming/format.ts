@@ -96,7 +96,7 @@ function keptText(kept: Record<string, number>): string {
 /** Whose folders a line of the clone sweep is about. */
 export const cloneOwner = (line: DreamCloneLine): string => line.title ?? 'Folders no agent owns'
 
-/** One night's sweep of one agent's finished clones in a line: removed, slimmed and kept. */
+/** One night's sweep of one agent's folders in a line: its clones, /tmp and caches. */
 export function cloneLine(line: DreamCloneLine): string {
   const parts = [
     ...(line.removed > 0
@@ -105,6 +105,8 @@ export function cloneLine(line: DreamCloneLine): string {
         ]
       : []),
     ...(line.slimmed > 0 ? [`slimmed ${String(line.slimmed)}, ${bytesText(line.slimmed_bytes)}`] : []),
+    ...(line.tmp > 0 ? [`cleared ${plural(line.tmp, 'item')} from /tmp, ${bytesText(line.tmp_bytes)}`] : []),
+    ...(line.caches > 0 ? [`pruned ${plural(line.caches, 'cache')}, ${bytesText(line.cache_bytes)}`] : []),
     ...(Object.keys(line.kept).length > 0 ? [keptText(line.kept)] : []),
   ]
   return parts.join('; ')
