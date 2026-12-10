@@ -892,7 +892,11 @@ file of token values, with no code. `mods/claude-theme/` is the one to copy, and
 
 The theme's id is `<mod>.<theme>`, such as `dusk.dusk`, and every rule in `tokens.css` starts with
 `:root[data-theme='dusk.dusk']`, adding `.dark` for dark values. It defines every token
-`ui/src/components/theme/themes/default.css` defines. A theme may offer `flavours` (dark palettes,
+`ui/src/components/theme/themes/default.css` defines, the layout's tokens included: `--attention`
+for what needs the user and `--attention-foreground` for text on it, `--running` for what runs,
+`--sidebar` for the sidebar surface and `--destructive-foreground` for text on a failure. A theme
+that leaves these five out gets its own `--primary`, `--primary-foreground`, `--foreground`,
+`--card` and `--success-foreground` in their place. A theme may offer `flavours` (dark palettes,
 set as `data-flavour`) and `accents` (set as `data-accent`), each a list of options with a
 fallback; `mods/catppuccin/` shows both. `schemes` pins a theme to light or dark alone.
 
