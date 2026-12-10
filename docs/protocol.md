@@ -2537,7 +2537,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   caches in its home, its `/tmp`, and dependency and build folders by name) and what is not; the
   split, the root's size and its three biggest folders (each entry of `rw/work`, `rw/home` and
   `rw/tmp`, and each other first-level folder) come from that one walk, run in the background as
-  RES-19 says and kept across restarts.
+  RES-19 says and kept across restarts. A hard-linked file counts in the first of its names'
+  folders by path, and as kept rather than rebuildable when two of its names in one folder
+  differ, so the order folders are read in never changes the split or the folders named.
 - RES-21: The control room reads the free space of the disks holding its data, the work root and
   PostgreSQL's data every `disk_check`, and again when Storage is read and the last reading is
   older than `disk_fresh`. It keeps a week of readings, and states a daily loss and the

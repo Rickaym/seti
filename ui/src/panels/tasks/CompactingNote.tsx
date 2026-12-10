@@ -11,7 +11,7 @@ export function CompactingNote({ since }: { since: string }) {
       aria-label="Compacting"
       className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground"
     >
-      <LoaderCircle className="size-3.5 shrink-0 animate-spin text-primary" aria-hidden />
+      <LoaderCircle className="size-3.5 shrink-0 animate-spin text-running" aria-hidden />
       <span className="font-semibold text-foreground">Compacting the conversation</span>
       <span className="tabular-nums">{elapsedLabel(now - Date.parse(since))}</span>
       <span>The agent is summarising earlier messages, which can take a few minutes.</span>

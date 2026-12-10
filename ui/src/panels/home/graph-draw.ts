@@ -67,7 +67,7 @@ function drawEdges(ctx: CanvasRenderingContext2D, scene: Scene): void {
 
 function ringColour(status: TaskDisplayStatus, ink: GraphInk): string | null {
   if (status === 'running') {
-    return ink.primary
+    return ink.running
   }
   if (status === 'error') {
     return ink.destructive
