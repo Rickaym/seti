@@ -5,6 +5,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { Terminal } from '@xterm/xterm'
 import { MonitorUp, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefCallback } from 'react'
+import { useCalmLayout } from '@/components/theme/layout'
 import { useTheme } from '@/components/theme/theme-context'
 import { Button } from '@/components/ui/button'
 import { useCoarsePointer } from '@/hooks/useMedia'
@@ -218,7 +219,8 @@ export function TerminalSession({
   findRequest = 0,
 }: TerminalSessionProps) {
   const { scheme, themeId, flavour, accent } = useTheme()
-  const { ref, term } = useXterm([scheme, themeId, flavour, accent].join('/'))
+  const [calm] = useCalmLayout()
+  const { ref, term } = useXterm([scheme, themeId, flavour, accent, calm].join('/'))
   const modifiers = useModifiers()
   const take = modifiers.take
   const transform = useRef((data: string) => (isOneChar(data) ? withModifiers(data, take()) : data))

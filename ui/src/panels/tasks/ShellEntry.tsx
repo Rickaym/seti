@@ -124,7 +124,7 @@ export function ShellLive({ progress }: { progress: ShellProgress }) {
     <Frame
       command={progress.command}
       badge={
-        <Badge variant="primary" strong className="animate-pulse">
+        <Badge variant="running" strong className="animate-pulse">
           running {seconds(elapsed)}
         </Badge>
       }

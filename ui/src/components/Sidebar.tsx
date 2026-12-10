@@ -42,12 +42,17 @@ function SectionButton({ item, current, dot, onSelect }: SectionButtonProps) {
           className={cn(
             'focus-ring relative flex size-9 items-center justify-center rounded-none transition-colors',
             current
-              ? 'bg-primary text-primary-foreground'
+              ? 'bg-primary text-primary-foreground calm:bg-accent calm:text-accent-foreground'
               : 'text-foreground/70 hover:bg-accent hover:text-accent-foreground',
           )}
         >
           <Icon className="size-[18px]" />
-          {dot && <NewsDot id={newsId} className={cn('absolute top-1 right-1', current && 'bg-primary-foreground')} />}
+          {dot && (
+            <NewsDot
+              id={newsId}
+              className={cn('absolute top-1 right-1', current && 'bg-primary-foreground calm:bg-primary')}
+            />
+          )}
           {badge !== null && <SectionCount {...badge} id={countId} className="translate-x-0" />}
         </button>
       </TooltipTrigger>

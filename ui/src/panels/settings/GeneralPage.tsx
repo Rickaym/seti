@@ -1,6 +1,7 @@
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
 import { SettingSwitch } from '@/components/SettingSwitch'
 import { ToggleButton } from '@/components/ToggleButton'
+import { useCalmLayout } from '@/components/theme/layout'
 import { useTheme, type Mode } from '@/components/theme/theme-context'
 import { useToolGrouping } from '@/hooks/useToolGrouping'
 import { NameCard } from './NameCard'
@@ -15,8 +16,17 @@ const MODES: { mode: Mode; label: string; icon: LucideIcon; hint: string }[] = [
 
 function AppearanceCard() {
   const { mode, setMode } = useTheme()
+  const [calm, setCalm] = useCalmLayout()
   return (
     <SettingsCard title="Appearance">
+      <SettingRow label="Calm layout" description="Seti's new look, arriving a part at a time. Kept per browser.">
+        <SettingSwitch
+          checked={calm}
+          onCheckedChange={setCalm}
+          label="Calm layout"
+          hint={calm ? 'Back to the classic layout' : 'Try the Calm layout in this browser'}
+        />
+      </SettingRow>
       <SettingRow
         label="Color mode"
         stack

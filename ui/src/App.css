@@ -2,8 +2,11 @@
 @import 'tw-animate-css';
 @import './styles/shadcn-tailwind.css';
 @import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource-variable/instrument-sans/wght.css';
+@import '@fontsource-variable/source-serif-4/wght.css';
 @import './components/theme/themes/default.css';
 @import './components/theme/themes/swatches.css';
+@import './components/theme/themes/calm.css';
 @import './styles/hype.css';
 
 @source '../../mods';
@@ -32,6 +35,9 @@
   }
 }
 
+/* The Calm layout switch on Settings, General; the cutover keeps only these classes. */
+@custom-variant calm (&:where([data-layout='calm'] *));
+
 /* Set on <html> while a phone's keyboard is up for the agent view; see useTypingMode. */
 @custom-variant typing (&:where([data-typing] *));
 
@@ -52,13 +58,27 @@
   }
 }
 
-@theme inline {
+/* Not inline, so the Calm layout can swap the families below by setting the variables. */
+@theme static {
   --font-heading: var(--font-mono);
   /* Seti Emoji is the family a mod's style may declare to draw emoji; without it the platform's do. */
   --font-mono: 'JetBrains Mono Variable', 'Seti Emoji', monospace;
   --font-sans:
     ui-sans-serif, system-ui, 'Seti Emoji', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
     'Noto Color Emoji';
+  --font-prose: 'Source Serif 4 Variable', Georgia, serif;
+}
+
+:root[data-layout='calm'] {
+  --font-heading: var(--font-prose);
+  --font-sans:
+    'Instrument Sans Variable', ui-sans-serif, system-ui, 'Seti Emoji', sans-serif, 'Apple Color Emoji',
+    'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+@theme inline {
+  --color-running: var(--running);
+  --color-sidebar: var(--sidebar);
   --color-actor-user: var(--actor-user);
   --color-actor-agent: var(--actor-agent);
   --color-shell: var(--shell);
@@ -116,6 +136,10 @@
   html {
     @apply font-mono;
     overflow-wrap: break-word;
+  }
+
+  html[data-layout='calm'] {
+    @apply font-sans;
   }
 
   /* Ligatures redraw -> and => under the caret while typing; fields show what was typed. */

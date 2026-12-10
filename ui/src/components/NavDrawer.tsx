@@ -41,12 +41,14 @@ function DrawerItem({ item, current, dot, onSelect }: DrawerItemProps) {
       onClick={onSelect}
       className={cn(
         'focus-ring flex min-h-11 items-center gap-3 px-4 text-left text-sm',
-        current ? 'bg-primary text-primary-foreground' : 'text-foreground/80 hover:bg-accent',
+        current
+          ? 'bg-primary text-primary-foreground calm:bg-accent calm:text-accent-foreground'
+          : 'text-foreground/80 hover:bg-accent',
       )}
     >
       <Icon className="size-[18px] shrink-0" />
       <span className="flex-1">{item.label}</span>
-      {dot && <NewsDot id={newsId} className={cn(current && 'bg-primary-foreground')} />}
+      {dot && <NewsDot id={newsId} className={cn(current && 'bg-primary-foreground calm:bg-primary')} />}
       {badge !== null && <SectionCount {...badge} id={countId} className="static translate-x-0" />}
     </button>
   )
