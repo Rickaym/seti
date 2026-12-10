@@ -405,15 +405,26 @@ credentials() {
 }
 
 # Adds a setting to seti.env unless the file already sets it; never changes an existing value.
-add_setting() {
-  local file="${SETI_HOME_DIR}/seti.env" key=$1 value=$2 current
+# Appends KEY=value to an env file, creating it owner-only, unless the file sets KEY already.
+add_env() {
+  local file=$1 key=$2 value=$3 current
   current="$(env_value "$file" "$key")"
-  if grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}=" "$file"; then
+  if [[ -f $file ]] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}=" "$file"; then
     [[ $current == "$value" ]] || warn "kept the ${key} that ${file} sets; the installer chose another value"
     return 0
   fi
+  [[ -f $file ]] || (umask 077 && : >"$file")
   printf '%s=%s\n' "$key" "$value" >>"$file"
   ok "set ${key} in ${file}"
+}
+
+add_setting() { add_env "${SETI_HOME_DIR}/seti.env" "$1" "$2"; }
+
+# The EA finds Seti at SETI_API, which assumes port 3006, so another port goes into ea.env too.
+ea_api_setting() {
+  local port
+  port="$(env_value "${SETI_HOME_DIR}/seti.env" SETI_PORT)"
+  [[ -z $port || $port == 3006 ]] || add_env "${SETI_HOME_DIR}/ea.env" SETI_API "http://127.0.0.1:${port}"
 }
 
 settings_file() {
@@ -432,6 +443,7 @@ settings_file() {
   else
     add_setting SETI_REDIS_URL off
   fi
+  ea_api_setting
 }
 
 SERVICE_STARTED=0

@@ -57,7 +57,7 @@ beforeEach(async () => {
 describe('names', () => {
   it('keeps safe names and buckets the rest as other', () => {
     expect(safeName('Bash')).toBe('Bash')
-    expect(safeName('freya-dev:postmortem')).toBe('freya-dev:postmortem')
+    expect(safeName('acme-dev:postmortem')).toBe('acme-dev:postmortem')
     expect(safeName('x'.repeat(65))).toBe('other')
     expect(safeName('rm -rf /')).toBe('other')
     expect(safeName('/home/user/secret')).toBe('other')
@@ -78,11 +78,11 @@ describe('live counting', () => {
     await call('c3', 'mcp__seti__set_status', { status: 'busy' })
     await call('c4', 'Skill', { skill: 'dataviz', args: 'a chart of revenue' })
     await call('c5', 'mcp__bad server__x', {})
-    await send({ kind: 'prompt', payload: { text: '/freya:release now' } })
+    await send({ kind: 'prompt', payload: { text: '/acme:release now' } })
     await send({ kind: 'prompt', payload: { text: '/compact', auto: true } })
     expect(await counted()).toEqual([
       { ...ZERO, kind: 'builtin', name: 'Bash', calls: 1 },
-      { ...ZERO, kind: 'command', name: 'freya:release', calls: 1 },
+      { ...ZERO, kind: 'command', name: 'acme:release', calls: 1 },
       { ...ZERO, kind: 'mcp', name: 'other/x', calls: 1 },
       { ...ZERO, kind: 'mcp', name: 'plugin_slack_slack/slack_send_message', calls: 1 },
       { ...ZERO, kind: 'seti', name: 'set_status', calls: 1 },
