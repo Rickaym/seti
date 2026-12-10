@@ -78,6 +78,23 @@ export function withoutWorkers(rows: readonly AgentRow[], listed: readonly Agent
   })
 }
 
+/** The groups the list shows under a query; with none, workers stay under their caller. */
+export function listedGroups(rows: readonly AgentRow[], query: string): { needsYou: AgentRow[]; others: AgentRow[] } {
+  const groups = groupAgents(filterAgents(rows, query))
+  return {
+    needsYou: groups.needsYou,
+    others: query.trim() === '' ? withoutWorkers(groups.others, rows) : groups.others,
+  }
+}
+
+/** The agents outside Needs you split into those running a turn and those at rest, in order. */
+export function byState(others: readonly AgentRow[]): { running: AgentRow[]; idle: AgentRow[] } {
+  return {
+    running: others.filter((row) => row.status === 'running'),
+    idle: others.filter((row) => row.status !== 'running'),
+  }
+}
+
 /** The unseen agent to open next, newest first, other than the one open now; null for none. */
 export function nextUnseen(
   tasks: readonly Pick<TaskListEntry, 'id' | 'unseen' | 'updated_at'>[],
