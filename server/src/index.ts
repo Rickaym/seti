@@ -57,6 +57,7 @@ import { watchDevMods } from './mods/dev.js'
 import { startModUpdates } from './mods/updates.js'
 import { connectNode } from './node-split.js'
 import { notifyInterrupted } from './notifications.js'
+import { finishLeftRemovals } from './orphan-removal.js'
 import { resumePermissionTimeouts } from './permission-timeout.js'
 import { enforcePrivateHome } from './permissions.js'
 import { loadPlannerModule } from './planner.js'
@@ -259,6 +260,7 @@ startTaskRetention(TASK_RETENTION_DAYS)
 startAutoArchive()
 startArchiveLifecycle()
 startStorageSchedule()
+inBackground('left removals', finishLeftRemovals)
 startDiskWatch()
 startHeapWatch()
 startLoopWatch()

@@ -15,12 +15,12 @@ import {
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { binaryPath } from './binaries.js'
+import { busyReason } from './busy-dirs.js'
 import { ARCHIVE_ROOT } from './config.js'
 import { now, tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { directoryBytes } from './git.js'
 import {
-  busyReason,
   OWNED_ROOTS,
   removalRefusal,
   removeOwnedDir,

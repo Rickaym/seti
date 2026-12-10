@@ -3,7 +3,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { JobLane, memosSettled } from './background-memo.js'
 import { SCRATCH_ROOT } from './config.js'
-import { removeOrphans } from './storage-orphans.js'
+import { removeOrphans } from './orphan-removal.js'
 import { storageOverview } from './storage-overview.js'
 import { storageWorker } from './storage-worker.js'
 
@@ -65,7 +65,7 @@ describe('orphans on a host whose sizes take hours', () => {
 
     const walks = sizes.started
     const result = await removeOrphans([dir])
-    expect(result.removed).toEqual([{ path: dir, bytes: null }])
+    expect(result).toMatchObject({ removed: 1, unsized: 1, freed_bytes: 0 })
     expect(fs.existsSync(dir)).toBe(false)
     expect(sizes.started).toBe(walks)
   })
@@ -84,7 +84,7 @@ describe('orphans on a host whose sizes take hours', () => {
 
     const result = await removeOrphans([named])
 
-    expect(result.removed.map((removed) => removed.path)).toEqual([named])
+    expect(result).toMatchObject({ removed: 1, refused: [] })
     expect(checked).toEqual([named])
     expect(fs.existsSync(other)).toBe(true)
   })

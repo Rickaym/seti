@@ -2,16 +2,24 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { CleanPlan, RemovalResult, StorageOverview, StorageSchedule, Task, TreeListing } from '@seti/shared'
-import { describe, expect, it } from 'vitest'
+import type {
+  CleanPlan,
+  OrphanRemoval,
+  RemovalResult,
+  StorageOverview,
+  StorageSchedule,
+  Task,
+  TreeListing,
+} from '@seti/shared'
+import { describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
 import { SCRATCH_ROOT, WORKTREE_ROOT } from './config.js'
 import { repos, sql, tasks } from './db.js'
+import { removeOrphans } from './orphan-removal.js'
 import { nestedRefusal, sandboxDirOf } from './owned-dirs.js'
 import { settled } from './size-cache.js'
 import { cleanAgent } from './storage-clean.js'
-import { removeOrphans } from './storage-orphans.js'
 import { dueForClean, sweepIdleClean } from './storage-schedule.js'
 import { auditEvents } from './store/audit.js'
 import { createScratchDir } from './task-location.js'
@@ -220,12 +228,20 @@ describe('orphans', () => {
     expect((await sendRaw('POST', '/storage/orphans/remove', { paths: [gone], confirm: true }, EA_AUTH)).status).toBe(
       403,
     )
-    const result = await data<RemovalResult>(
+    const started = await data<OrphanRemoval>(
       await request('POST', '/storage/orphans/remove', { paths: [gone, unpushed, fresh, owned], confirm: true }),
     )
+    expect(started).toMatchObject({ total: 4, finished_at: null })
+    const result = await vi.waitFor(async () => {
+      const { removal } = await data<StorageOverview>(await request('GET', '/storage'))
+      expect(removal?.finished_at).not.toBeNull()
+      return removal
+    })
 
-    expect(result.removed).toEqual([{ path: gone, bytes: 10_000 }])
-    expect(result.refused.map((refused) => refused.path)).toEqual([unpushed, fresh, owned])
+    expect(result).toMatchObject({ total: 4, done: 4, removed: 1, freed_bytes: 10_000, pending: [] })
+    expect(result?.refused.map((refused) => refused.path).toSorted(byText)).toEqual(
+      [unpushed, fresh, owned].toSorted(byText),
+    )
     expect(fs.existsSync(gone)).toBe(false)
     expect(fs.existsSync(path.join(unpushed, 'repo', 'README.md')) && fs.existsSync(owned)).toBe(true)
     expect((await auditEvents.latest('system.orphans_removed'))?.detail).toMatchObject({
@@ -250,7 +266,7 @@ describe('orphans', () => {
 
     const result = await removeOrphans([lost])
 
-    expect(result.removed).toEqual([{ path: lost, bytes: null }])
+    expect(result).toMatchObject({ removed: 1, unsized: 0, refused: [] })
     expect(await sql`SELECT 1 FROM task_worktree WHERE dir = ${lost}`).toHaveLength(0)
   })
 

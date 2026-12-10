@@ -192,6 +192,27 @@ export interface StorageOverview {
   schedule: StorageSchedule
   /** Docker's disk use when a daemon answers the Seti user; null when none does or before a read. */
   docker: DockerUsage | null
+  /** The orphan removal running now or finished in the last few minutes; null when none. */
+  removal: OrphanRemoval | null
+}
+
+/** A removal of orphans: it runs on the server, so it goes on when the page closes. */
+export interface OrphanRemoval {
+  total: number
+  /** Orphans moved out of the list or refused so far; their bytes may still be being freed. */
+  done: number
+  /** Orphans deleted for good so far. */
+  removed: number
+  /** What the deleted folders measured last; a floor when `unsized` is more than nothing. */
+  freed_bytes: number
+  /** Removed folders that were never measured. */
+  unsized: number
+  refused: { path: string; reason: string }[]
+  /** Named orphans not deleted or refused yet, which the list leaves out meanwhile. */
+  pending: string[]
+  started_at: string
+  /** When the last folder was deleted or refused. */
+  finished_at: string | null
 }
 
 /** One rebuildable folder Clean removes, inside one of the agent's own folders. */
@@ -225,10 +246,13 @@ const pathList = z.array(z.string().min(1).max(4096)).min(1, 'pick at least one 
 export const cleanInput = z.object({ dirs: pathList, confirm: z.literal(true, 'confirm the clean') })
 export type CleanInput = z.input<typeof cleanInput>
 
-/** Orphans one removal request names; the page sends a larger choice in batches of this many. */
-export const ORPHANS_REMOVE_BATCH = 5
+/** Orphans one removal may name: a whole selection goes in one request. */
+const ORPHANS_REMOVE_MAX = 2000
 
-export const removeOrphansInput = z.object({ paths: pathList, confirm: z.literal(true, 'confirm the removal') })
+export const removeOrphansInput = z.object({
+  paths: z.array(z.string().min(1).max(4096)).min(1, 'pick at least one folder').max(ORPHANS_REMOVE_MAX),
+  confirm: z.literal(true, 'confirm the removal'),
+})
 export type RemoveOrphansInput = z.input<typeof removeOrphansInput>
 
 export interface RemovalResult {
