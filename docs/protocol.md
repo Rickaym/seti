@@ -1417,7 +1417,10 @@ interrupted only for that.
   team, project, channel, recipient and the like, each on one short clean line) and the count of
   the arguments it does not name ("2 more arguments under Details"), and a text it writes (body,
   description, content, text, message, comment) as its `message`. A call an entry knows but
-  cannot account for shows as written instead. The generic form is `accounted` false, so its
+  cannot account for shows as written instead. On a server Seti does not recognise as a messaging
+  service (TOOL-17) the generic form carries `unrecognised`, and a request that is not `quick`
+  says in one muted line that Seti does not recognise the server as a messaging service, so it
+  shows the call's own fields. The generic form is `accounted` false, so its
   answers read Allow and Deny; it is `quick` only when its name starts with a read verb and holds
   no write word, and it carries no text. Every argument stays under Details. A change request's
   notification and card read as what the change does ("Let this agent reach api.example.com",
@@ -1915,6 +1918,17 @@ text/plain`), the message quoted as written and the note then; the card offers i
   Each change is audited ("Marked MCP server slack-user as your Slack").
   Why: a third-party Slack server proves nothing by its name or host, so only the user can vouch
   for the program the entry runs.
+- TOOL-17: Each MCP server of a probe that `GET /api/capabilities` and its refresh return carries
+  `recognised_as`: the messaging service Seti knows it as by the identity of PERM-20, PERM-25 and
+  TOOL-16 (`slack`, `slack-client`, `gmail` or `whatsapp`), or null for any other server. Settings,
+  MCP servers shows it on the server's row as a quiet one- or two-word label with an icon (Slack,
+  Slack client, Gmail, WhatsApp or Generic), and its tooltip says what that brings: names, the
+  message editor and thread or mail reply following for a messaging service, and the call's own
+  fields with no thread following for Generic. Generic is a normal state, never styled as an
+  error. The EA's `list_mcp_servers` reports the same field for each server. No setting changes
+  it.
+  Why: a server Seti does not recognise loses thread following and the message editor without
+  any other signal.
 
 ## 10. Inbound events
 
@@ -3104,6 +3118,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   answers. After a deploy, a view that fails to load reloads once per build if the server answers
   and no form is unsaved, else offers Update (API-20). A failure toast stays until dismissed.
 - API-17: Every flow, full configuration included, MUST work on a phone-sized client.
+- API-24: The web client has two layouts, classic by default and Calm, chosen per browser on
+  Settings, General or from the palette; the choice is a display preference of that browser, so
+  no tool sets it. Calm draws a sky bar across the top of every screen with the wordmark, the
+  day's band and the status items, which stand in for the status bar wherever this document names
+  it. Under it a sidebar holds New agent, search, Home, Requests and the EA, the agent list, and at
+  its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
+  Context, the sections mods add and Settings, each with its count and a mark on the open page.
+  Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
+  1100 px wide it starts as a rail. Opening Settings or Context puts that area's list in the
+  sidebar in place of its content, under a Back row that returns to the page open before. On a
+  phone a strip with the band and the status items sits under the system bar, and a tab bar holds
+  Agents, Home, Requests and More, which holds the tools, the EA, group chat and the mods'
+  navigation views; an open agent or settings page takes the screen without the tab bar.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

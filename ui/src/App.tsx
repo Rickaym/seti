@@ -24,6 +24,7 @@ import { armLanding, useFocusLanding } from '@/components/shortcuts/landing'
 import { StatusBar } from '@/components/status-bar/StatusBar'
 import { TeamChatPanel } from '@/components/team/TeamChatPanel'
 import { TeamChatToggle } from '@/components/team/TeamChatToggle'
+import { useCalmLayout } from '@/components/theme/layout'
 import { useThemeSync } from '@/components/theme/theme-choice'
 import { Button } from '@/components/ui/button'
 import { useAppHeight } from '@/hooks/useAppHeight'
@@ -48,6 +49,8 @@ import { useOwnStepChords } from '@/panels/tasks/own-steps'
 import { useNextUnseen } from '@/panels/tasks/useNextUnseen'
 import { WorkspaceCommands } from '@/panels/tasks/workspaces/WorkspaceCommands'
 import { TerminalCommands, TerminalNavButton } from '@/panels/terminal/TerminalNavButton'
+import { CalmFrame } from '@/shell/calm/CalmFrame'
+import { toggleCalmSidebar } from '@/shell/calm/sidebar-state'
 
 const HomePanel = lazy(async () => import('@/panels/HomePanel').then((m) => ({ default: m.HomePanel })))
 const EaPanel = lazy(async () => import('@/panels/EaPanel').then((m) => ({ default: m.EaPanel })))
@@ -153,7 +156,8 @@ const APP_BINDINGS = [
   },
 ]
 
-function useShellCommands(toggleSidebar: () => void): void {
+/** `calm` binds the sidebar toggle to its chord, which only the Calm frame has. */
+function useShellCommands(toggleSidebar: () => void, calm: boolean): void {
   const settings = useSettingsGroups()
   useChords(APP_BINDINGS)
   useOwnStepChords()
@@ -185,7 +189,8 @@ function useShellCommands(toggleSidebar: () => void): void {
       title: 'Toggle sidebar',
       icon: PanelLeft,
       group: 'View',
-      keywords: 'hide show menu navigation',
+      keywords: 'hide show menu navigation rail collapse',
+      ...(calm ? { shortcut: chordLabel(CHORDS.sidebar) } : {}),
       run: toggleSidebar,
     },
     {
@@ -219,6 +224,23 @@ function settleHash(): Route {
   return parseHash()
 }
 
+/** The palette, toasts and other layers over either frame, with the commands they serve. */
+function Layers({ route }: { route: Route }) {
+  return (
+    <>
+      <CommandPalette route={route} />
+      <WorkspaceCommands />
+      <TerminalCommands />
+      <FailureToasts openId={route.section === 'agents' ? route.id : null} />
+      <TurnNotices route={route} />
+      <EaReplyToasts />
+      <ModAskToasts />
+      <ModViewSheet />
+      <InputHookOverlays />
+    </>
+  )
+}
+
 export function App() {
   const [route, setRoute] = useState<Route>(settleHash)
   const [share, setShare] = useState(() => ({ open: isShareHash(), arrival: 0 }))
@@ -229,7 +251,8 @@ export function App() {
   const main = useRef<HTMLElement>(null)
   useFocusLanding(main, 'page', route)
   useWindowControlsOverlay()
-  useShellCommands(sidebar.toggle)
+  const [calm] = useCalmLayout()
+  useShellCommands(calm ? toggleCalmSidebar : sidebar.toggle, calm)
   useNextUnseen(route)
   useModHost()
   useInputHookKeys()
@@ -269,6 +292,24 @@ export function App() {
     navigate(section)
   }
 
+  const page = (
+    <ErrorBoundary name={shown.name} resetKey={shown.key}>
+      <Suspense key={shown.key} fallback={<div className="p-6 text-sm text-muted-foreground">Loading...</div>}>
+        {shown.view}
+      </Suspense>
+    </ErrorBoundary>
+  )
+
+  if (calm) {
+    return (
+      <CalmFrame route={route} narrow={narrow} main={main} page={page} chatOver={chatOverLayout}>
+        <NoticeStack route={route} narrow={narrow} main={main} />
+        <Layers route={route} />
+        <ShortcutGuideSheet narrow={narrow} />
+      </CalmFrame>
+    )
+  }
+
   return (
     <div className="flex h-[var(--app-height,100dvh)] flex-col bg-background max-md:overflow-hidden pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] typing:pt-[env(safe-area-inset-top)]">
       <header
@@ -304,26 +345,14 @@ export function App() {
       <div className="relative flex min-h-0 flex-1">
         {!narrow && !sidebar.hidden && <Sidebar active={route.section} onSelect={select} />}
         <main ref={main} {...PANEL} className="min-h-0 min-w-0 flex-1 overflow-hidden">
-          <ErrorBoundary name={shown.name} resetKey={shown.key}>
-            <Suspense key={shown.key} fallback={<div className="p-6 text-sm text-muted-foreground">Loading...</div>}>
-              {shown.view}
-            </Suspense>
-          </ErrorBoundary>
+          {page}
         </main>
         <TeamChatPanel overlay={chatOverLayout} />
       </div>
       <NoticeStack route={route} narrow={narrow} main={main} />
       <StatusBar />
-      <CommandPalette route={route} />
-      <WorkspaceCommands />
-      <TerminalCommands />
-      <FailureToasts openId={route.section === 'agents' ? route.id : null} />
-      <TurnNotices route={route} />
-      <EaReplyToasts />
-      <ModAskToasts />
-      <ModViewSheet />
+      <Layers route={route} />
       {(narrow || sidebar.hidden) && <ShortcutGuideSheet narrow={narrow} />}
-      <InputHookOverlays />
     </div>
   )
 }
