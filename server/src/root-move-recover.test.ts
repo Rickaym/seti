@@ -7,8 +7,10 @@ import { DAY_MS } from './dreams/idle.js'
 import { movesAllowed } from './dreams/root-moves.js'
 import { sweepRoots } from './dreams/root-sweep.js'
 import { midMoveReason, refuseMidMove } from './root-move-guard.js'
+import { operatorUndo } from './root-move-operator.js'
 import { planRootMove } from './root-move-plan.js'
 import { recoverRootMove, recoverRootMoves } from './root-move-recover.js'
+import { undoRootMove } from './root-move-undo.js'
 import { moveIntoRoot } from './root-move.js'
 import { setSharing } from './shares.js'
 import { rootMoves } from './store/root-moves.js'
@@ -56,7 +58,7 @@ describe('a move a stop cut off', () => {
       await killedAt(agent, at)
       expect((await rootMoves.get(agent.task.id))?.state, `change ${String(at)}`).toBe('moving')
       expect(movesAllowed(await rootMoves.all())).toBe(0)
-      expect(await recoverRootMove(agent.task.id), `change ${String(at)}`).toBe(true)
+      expect(await recoverRootMoves(), `change ${String(at)}`).toContain(agent.task.id)
       expect(await stateOf(agent), `change ${String(at)}`).toEqual(before)
       expect((await rootMoves.get(agent.task.id))?.state).toBe('undone')
     }
@@ -89,6 +91,43 @@ describe('an agent with a move cut off', () => {
     await expect(refuseMidMove(agent.task.id)).rejects.toThrow(reason)
     expect(await recoverRootMoves()).toContain(agent.task.id)
     await expect(refuseMidMove(agent.task.id)).resolves.toBeUndefined()
+  })
+})
+
+describe('an undo a stop cut off, and an undo during a move', () => {
+  it('is finished at start-up from its record, whichever change it stopped before', async () => {
+    for (const at of [0, 4, 12]) {
+      const agent = await oldAgent(`Undo cut ${String(at)}`)
+      await ageAll()
+      const before = await stateOf(agent)
+      expect(await moveIntoRoot(agent.task.id)).toMatchObject({ moved: true })
+      await new Promise<void>((reached) => {
+        void undoRootMove(agent.task.id, async (index) => {
+          if (index === at) {
+            reached()
+            await new Promise(() => undefined)
+          }
+        })
+      })
+      expect((await rootMoves.get(agent.task.id))?.state).toBe('undoing')
+      expect(await recoverRootMoves()).toContain(agent.task.id)
+      const after = await stateOf(agent)
+      expect({ ...after, task: { ...after.task, updated_at: '' } }, `change ${String(at)}`).toEqual({
+        ...before,
+        task: { ...before.task, updated_at: '' },
+      })
+    }
+  }, 300_000)
+
+  it('is refused while a move of the agent runs, never raced', async () => {
+    const agent = await oldAgent('Undo during move')
+    await ageAll()
+    await killedAt(agent, 5)
+    expect(await operatorUndo(agent.task.id)).toEqual({
+      undone: false,
+      reason: 'a move or an undo of this agent is running; try again when it ends',
+      changes: [],
+    })
   })
 })
 

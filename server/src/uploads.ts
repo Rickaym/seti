@@ -20,6 +20,7 @@ import { audit } from './audit.js'
 import { SETI_HOME } from './config.js'
 import { tasks } from './db.js'
 import { HttpError } from './http.js'
+import { refuseMidMove } from './root-move-guard.js'
 import { agentPathsById } from './store/agent-roots.js'
 import { extensionOf, showable, sniff, SNIFF_BYTES } from './upload-sniff.js'
 import { moveInto } from './workspace/files.js'
@@ -219,6 +220,7 @@ export async function placeAttachments(
   if (refs.length === 0) {
     return { prompt, attachments: [] }
   }
+  await refuseMidMove(taskId)
   const staged = checkStaged(refs)
   const root = (await agentPathsById(taskId)).files
   fs.mkdirSync(root, { recursive: true, mode: 0o700 })

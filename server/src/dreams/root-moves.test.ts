@@ -20,6 +20,7 @@ const row = (fields: Partial<RootMoveRow>): RootMoveRow => ({
   first_turn_at: null,
   resumed: null,
   record: null,
+  verified_at: null,
   ...fields,
 })
 

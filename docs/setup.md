@@ -405,9 +405,14 @@ To move agents yourself instead of waiting for the sweep, use `seti roots` while
 seti roots plan [<agent id>]   # dry run: what each move renames, with sizes, or why it waits
 seti roots move <agent id>     # move one idle agent now
 seti roots verify <agent id>   # check a moved agent without running a turn
-seti roots move-all            # move every ready agent, stopping at the first failure
+seti roots move-all            # move every ready agent without Docker, stopping at the first failure
 seti roots undo <agent id>     # take one agent's move back to its old folders
 ```
+
+`move-all` is refused until one moved agent passed `verify`; type
+`--before-any-agent-is-verified` to move without that. Verify never starts an agent's Docker
+engine. A moved agent's sandbox keeps its old paths working through links, so venvs and tools
+that name an old path run.
 
 Before each move Seti writes a manifest of the agent's old layout to
 `SETI_HOME/root-moves/<id>.json`. A move a stop cut off is taken back when Seti starts again; an
@@ -415,8 +420,9 @@ agent whose move could not be taken back waits in Needs you until `seti roots un
 For a backup that lets you restore an agent by hand, copy its work folder in `SETI_SCRATCH_ROOT`,
 `SETI_HOME/workspace/<id>`, `SETI_HOME/sandbox/<id>`, its Claude Code project folders in
 `~/.claude/projects` and a dump of Seti's database, with `cp -a` or `tar`, which keep symlinks as
-they are. A moved root's `/tmp` and caches stay as they are for 14 days before the nightly sweep
-treats them as any root's.
+they are. A moved root's `/tmp` and caches stay as they are for 14 days. The night before that
+ends, the dream log names each `/tmp` entry the next night will remove (entries nobody touched
+for two days); from then on the sweep treats the root as any other.
 Without `SETI_DATABASE_URL`, a `SETI_HOME` other than `~/.seti` gets its own database, named after
 the directory, so a scratch instance never shares the live one.
 

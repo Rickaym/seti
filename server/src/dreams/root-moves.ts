@@ -13,7 +13,11 @@ export const MOVES_PER_NIGHT = 3
  */
 export function movesAllowed(all: readonly RootMoveRow[]): number {
   const rows = all.filter((row) => row.state !== 'undone')
-  if (rows.some((row) => row.state === 'stuck' || row.state === 'moving' || row.resumed === false)) {
+  if (
+    rows.some(
+      (row) => row.state === 'stuck' || row.state === 'moving' || row.state === 'undoing' || row.resumed === false,
+    )
+  ) {
     return 0
   }
   if (rows.some((row) => row.resumed === true)) {

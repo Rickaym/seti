@@ -24,10 +24,21 @@ export interface RootMoveFolder {
 export interface RootMoveCheck {
   task_id: string
   title: string
-  state: RootMoveState | 'moved' | 'undone' | 'stuck' | 'moving'
+  state: RootMoveState | 'moved' | 'undone' | 'stuck' | 'moving' | 'undoing'
   reason: string | null
   root: string
   cwd: string
+  /** It runs in Seti's sandbox. */
+  sandboxed: boolean
+  /** Its Docker switch is on. */
+  docker: boolean
+  /** It works in a folder of its own that the move leaves where it is. */
+  keeps_cwd: boolean
+  /** Its move passed the operator's check. */
+  verified: boolean
+  /** The size of what its move renames, or of its root once moved; a floor when `capped`. */
+  bytes: number
+  capped: boolean
   /** Its working directory after the move; null unless it is ready or waiting. */
   cwd_after: string | null
   folders: RootMoveFolder[]

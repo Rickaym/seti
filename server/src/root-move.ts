@@ -286,7 +286,10 @@ export async function sharedFolderProblem(task: Task, plan: RootMovePlan): Promi
   const folders = renamedFolders(plan)
   const inside = (dir: string) => folders.some((folder) => within(dir, folder))
   for (const other of await tasks.listAll()) {
-    const used = other.id === task.id || other.archived_at !== null ? undefined : usedDirs(other).find(inside)
+    const used =
+      other.id === task.id || other.archived_at !== null
+        ? undefined
+        : [...usedDirs(other), ...other.read_dirs].find(inside)
     if (used !== undefined) {
       return `agent "${other.title}" uses ${used}`
     }

@@ -7,6 +7,7 @@ import { errorText } from '../error-text.js'
 import { folderUnsavedWork, reposIn } from '../git-state.js'
 import type { MergedPrCheck } from '../merged-prs.js'
 import { removeNestedDir, type NestedIn } from '../owned-dirs.js'
+import { midMoveReason } from '../root-move-guard.js'
 import { forgetSizes, freshSize } from '../size-cache.js'
 import { cleanRefusal } from '../storage-clean.js'
 import { cloneSweep } from '../store/clone-sweep.js'
@@ -167,18 +168,31 @@ async function report(sweep: RootSweep, kind: Kind, removed: Removed, where: str
 export const MOVE_GRACE_MS = 14 * DAY_MS
 
 /** The dream log's line for a root the sweep leaves alone after its move. */
-async function keptAfterMove(task: Task, root: string, night: string, arrived: string): Promise<void> {
-  const until = new Date(Date.parse(arrived) + MOVE_GRACE_MS).toISOString().slice(0, 10)
+async function keptAfterMove(task: Task, root: string, night: string, times: { arrived: string; now: number }) {
+  const ends = Date.parse(times.arrived) + MOVE_GRACE_MS
+  const until = new Date(ends).toISOString().slice(0, 10)
+  const tmp = path.join(root, 'rw', 'tmp')
+  const row = { night, task_id: task.id, action: 'kept' as const, bytes: 0, folders: 0 }
   await cloneSweep.record({
-    night,
-    task_id: task.id,
-    path: path.join(root, 'rw', 'tmp'),
-    action: 'kept',
+    ...row,
+    path: tmp,
     why: 'moved into its root lately',
-    bytes: 0,
-    folders: 0,
     reason: `its /tmp and caches stay as they are until ${until}, ${String(MOVE_GRACE_MS / DAY_MS)} days after its move`,
   })
+  if (ends - times.now > DAY_MS) {
+    return
+  }
+  const entries = await entriesOf(tmp)
+  const used = await lastUses(entries, 'clone', sweepJob(`tmp ${tmp}`))
+  const due = entries.filter((_, i) => times.now + DAY_MS - (used[i] ?? times.now) >= TMP_IDLE_MS)
+  for (const entry of due) {
+    await cloneSweep.record({
+      ...row,
+      path: entry,
+      why: 'goes the next night',
+      reason: `the ${String(MOVE_GRACE_MS / DAY_MS)} days after its move end on ${until}; nobody touched it for two days by then`,
+    })
+  }
 }
 
 export interface RootSweepInput {
@@ -203,12 +217,12 @@ export async function sweepRoots(input: RootSweepInput): Promise<void> {
     if (now() >= input.deadline) {
       return
     }
-    if (typeof task.root !== 'string' || cleanRefusal(task) !== null) {
+    if (typeof task.root !== 'string' || cleanRefusal(task) !== null || (await midMoveReason(task.id)) !== null) {
       continue
     }
     const arrived = moved.get(task.id)
     if (arrived !== undefined && now() - Date.parse(arrived) < MOVE_GRACE_MS) {
-      await keptAfterMove(task, task.root, input.night, arrived)
+      await keptAfterMove(task, task.root, input.night, { arrived, now: now() })
       continue
     }
     const others = all.filter((other) => other.id !== task.id)

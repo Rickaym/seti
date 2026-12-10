@@ -5,9 +5,11 @@ import { tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { removeEmptyDir, removeLink } from './owned-dirs.js'
 import { within } from './path-within.js'
-import { clearMoveStall, showMoveStall } from './root-move-guard.js'
+import { backOf } from './root-move-back.js'
+import { clearMoveStall, showMoveStall, whileMoving } from './root-move-guard.js'
 import { auditMove } from './root-move.js'
 import { rootMoves, type MoveRecord, type RootMoveRow } from './store/root-moves.js'
+import { inLane } from './task-lane.js'
 
 const lstat = (target: string) => fs.lstatSync(target, { throwIfNoEntry: false })
 
@@ -82,7 +84,7 @@ async function rollBack(record: MoveRecord): Promise<string[]> {
 async function recoverOne(row: RootMoveRow, task: Task): Promise<boolean> {
   const problems = row.record === null ? ['the move left no record'] : await rollBack(row.record)
   if (problems.length === 0 && row.record !== null) {
-    await rootMoves.rolledBack(task.id, row.record)
+    await rootMoves.rolledBack(task.id, row.record, backOf(task, row.record))
   } else {
     await rootMoves.stuck(task.id)
   }
@@ -99,12 +101,15 @@ async function recoverOne(row: RootMoveRow, task: Task): Promise<boolean> {
 }
 
 /**
- * Takes back a move a stop cut off (a `moving` record) or one recorded as stuck, from the
- * record and what the disk shows: the folders go back to their old paths, the rows the move
- * rewrote get their old values, and the agent is marked undone, which the sweep leaves alone.
- * What cannot go back keeps it stuck, shown in Needs you. Returns the agents put back.
+ * Takes back a move or an undo a stop cut off (a `moving` or `undoing` record) or one recorded as
+ * stuck, from the record and what the disk shows: the folders go back to their old paths, every
+ * row of the agent that names a path in its root gets its old path, and the agent is marked
+ * undone, which the sweep leaves alone. What cannot go back keeps it stuck, shown in Needs you.
+ * Returns the agents put back.
  */
-export async function recoverRootMoves(states: readonly ('moving' | 'stuck')[] = ['moving']): Promise<string[]> {
+export async function recoverRootMoves(
+  states: readonly ('moving' | 'undoing' | 'stuck')[] = ['moving', 'undoing'],
+): Promise<string[]> {
   const recovered: string[] = []
   for (const row of await rootMoves.all()) {
     const task = await tasks.get(row.task_id)
@@ -118,13 +123,19 @@ export async function recoverRootMoves(states: readonly ('moving' | 'stuck')[] =
   return recovered
 }
 
-/** Takes back one agent's half-done move, as the operator's undo of a stuck agent does. */
+/**
+ * Takes back one agent's half-done move or undo, as the operator's undo of a stuck agent does,
+ * holding the agent's lane so a move still running finishes first.
+ */
 export async function recoverRootMove(taskId: string): Promise<boolean> {
-  const row = await rootMoves.get(taskId)
-  const task = await tasks.get(taskId)
-  return row !== undefined && task !== undefined && (row.state === 'stuck' || row.state === 'moving')
-    ? recoverOne(row, task)
-    : false
+  return inLane(taskId, async () =>
+    whileMoving(taskId, async () => {
+      const row = await rootMoves.get(taskId)
+      const task = await tasks.get(taskId)
+      const half = row?.state === 'stuck' || row?.state === 'moving' || row?.state === 'undoing'
+      return row !== undefined && task !== undefined && half ? recoverOne(row, task) : false
+    }),
+  )
 }
 
 /** At start-up, before any turn: shows agents a move left stuck, and takes back cut-off moves. */
@@ -134,5 +145,5 @@ export async function recoverAtStart(): Promise<void> {
       await showMoveStall(row.task_id)
     }
   }
-  await recoverRootMoves(['moving'])
+  await recoverRootMoves(['moving', 'undoing'])
 }

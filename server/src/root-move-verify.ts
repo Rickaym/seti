@@ -1,35 +1,31 @@
 import fs from 'node:fs'
 import type { Task } from '@seti/shared'
 import { rootEntriesProblem } from './agent-root.js'
-import { tasks } from './db.js'
+import { now as stamp, tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { agentGitAcross } from './git.js'
-import { sandboxFor } from './launch-plan.js'
+import { movedFromOf } from './root-move-links.js'
 import { loadManifest, type Manifest } from './root-move-manifest.js'
 import { rewritten } from './root-move-plan.js'
+import {
+  check,
+  inSandboxChecks,
+  projectChecks,
+  runInSandbox,
+  sessionCheck,
+  type SandboxRun,
+  type VerifyCheck,
+} from './root-move-verify-sandbox.js'
 import { auditMove } from './root-move.js'
 import { fileContext } from './share-content.js'
 import { takeSnapshot } from './share-files.js'
 import { rootMoves, type RootMoveRow } from './store/root-moves.js'
 import { publicShares, shareRows } from './store/shares.js'
 import { inLane } from './task-lane.js'
-import { stopTaskSandbox } from './task-sandbox.js'
-
-/** One check of a moved agent: what it looked at and what it found wrong, if anything. */
-export interface VerifyCheck {
-  check: string
-  problem: string | null
-}
-
-/** Whether a no-op runs in the agent's sandbox: null when it does or the agent runs without one. */
-export type SandboxProbe = (task: Task) => Promise<string | null>
 
 const GIT_TIMEOUT_MS = 30_000
-const PROBE_TIMEOUT_MS = 60_000
 
 const lstat = (target: string) => fs.lstatSync(target, { throwIfNoEntry: false })
-
-const check = (name: string, problem: string | null): VerifyCheck => ({ check: name, problem })
 
 function linkChecks(row: RootMoveRow): VerifyCheck[] {
   return row.links.map((link) => {
@@ -114,32 +110,7 @@ async function shareChecks(task: Task): Promise<VerifyCheck[]> {
   return checks
 }
 
-/** Builds the agent's sandbox as its next turn would and runs `true` in it; stops it after. */
-const probeSandbox: SandboxProbe = async (task) => {
-  const sandbox = await sandboxFor(task)
-  if (sandbox === null) {
-    return null
-  }
-  try {
-    const child = sandbox.spawn('true', [], { stdin: 'ignore' })
-    const code = await new Promise<number | null>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        child.kill('SIGKILL')
-        reject(new Error('the no-op did not end within a minute'))
-      }, PROBE_TIMEOUT_MS)
-      child.once('error', reject)
-      child.once('exit', (exit) => {
-        clearTimeout(timer)
-        resolve(exit)
-      })
-    })
-    return code === 0 ? null : `the no-op exited with ${String(code)}`
-  } finally {
-    await stopTaskSandbox(task.id)
-  }
-}
-
-async function verifyNow(taskId: string, probe: SandboxProbe): Promise<VerifyCheck[]> {
+async function verifyNow(taskId: string, run: SandboxRun): Promise<VerifyCheck[]> {
   const task = await tasks.get(taskId)
   const row = await rootMoves.get(taskId)
   if (task === undefined || row?.state !== 'moved' || task.root === null) {
@@ -152,10 +123,17 @@ async function verifyNow(taskId: string, probe: SandboxProbe): Promise<VerifyChe
     ...(manifest === null ? [check('the manifest', 'no manifest was written before the move')] : []),
     ...(manifest === null ? [] : manifestChecks(manifest)),
     ...(manifest === null ? [] : await gitChecks(manifest, row)),
+    sessionCheck(task),
+    ...(await projectChecks(manifest)),
     ...(await shareChecks(task)),
-    check('the sandbox', await probe(task).catch((e: unknown) => errorText(e))),
+    ...(await inSandboxChecks(task, { manifest, movedFrom: (await movedFromOf(task)) ?? null, run }).catch(
+      (e: unknown) => [check('the sandbox', errorText(e))],
+    )),
   ]
   const failed = checks.filter((each) => each.problem !== null)
+  if (failed.length === 0) {
+    await rootMoves.verified(task.id, stamp())
+  }
   const verdict = failed.length === 0 ? 'all good' : `${String(failed.length)} problem(s)`
   await auditMove(task, 'user', {
     kind: 'task.root_move_verified',
@@ -172,9 +150,12 @@ async function verifyNow(taskId: string, probe: SandboxProbe): Promise<VerifyChe
 /**
  * Checks a moved agent without running a turn, holding its lane: its root's folders are real,
  * every old path resolves through its link, every path of the manifest is at its new place
- * (transcripts no smaller), git works in each clone and stands where it stood, each share reads
- * its file, and a no-op runs in its sandbox.
+ * (transcripts no smaller), git works in each clone and stands where it stood, the transcript
+ * the next turn resumes is where the runner looks, every project folder moved, each share reads
+ * its file, and in its own sandbox, built without its Docker engine, the old paths resolve, its
+ * venvs run and a hard link from its home cache into its working folder works. A pass of every
+ * check is recorded, which `move-all` asks for.
  */
-export async function verifyRootMove(taskId: string, probe: SandboxProbe = probeSandbox): Promise<VerifyCheck[]> {
-  return inLane(taskId, async () => verifyNow(taskId, probe))
+export async function verifyRootMove(taskId: string, run: SandboxRun = runInSandbox): Promise<VerifyCheck[]> {
+  return inLane(taskId, async () => verifyNow(taskId, run))
 }

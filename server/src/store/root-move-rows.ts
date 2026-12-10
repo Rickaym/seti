@@ -106,26 +106,3 @@ export async function rewriteRows(
 ): Promise<Pick<MoveRecord, 'dirs' | 'repos' | 'shares' | 'sweep' | 'watch' | 'trash'>> {
   return { ...(await rewriteDirs(tx, move)), shares: await rewriteShares(tx, move), ...(await rewritePaths(tx, move)) }
 }
-
-/** Puts every row the move changed back as the record says it was. */
-export async function restoreRows(tx: Db, taskId: string, record: MoveRecord): Promise<void> {
-  await tx`UPDATE task SET root = NULL, cwd = ${record.cwd.from} WHERE id = ${taskId}`
-  for (const dir of record.dirs) {
-    await tx`UPDATE task_dir SET dir = ${dir.from} WHERE task_id = ${taskId} AND dir = ${dir.to}`
-  }
-  for (const repo of record.repos) {
-    await tx`UPDATE task_repo SET dir = ${repo.from} WHERE task_id = ${taskId} AND repo_id = ${repo.repo_id}`
-  }
-  for (const share of record.shares) {
-    await tx`UPDATE share SET real_path = ${share.real_path.from}, root = ${share.root.from} WHERE id = ${share.id}`
-  }
-  for (const row of record.sweep) {
-    await tx`UPDATE clone_sweep SET path = ${row.from} WHERE path = ${row.to}`
-  }
-  for (const row of record.watch) {
-    await tx`UPDATE folder_settings_watch SET path = ${row.from} WHERE path = ${row.to}`
-  }
-  for (const row of record.trash) {
-    await tx`UPDATE trash_item SET original_path = ${row.from} WHERE id = ${row.id}`
-  }
-}

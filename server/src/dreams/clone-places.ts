@@ -1,3 +1,4 @@
+import path from 'node:path'
 import type { Task } from '@seti/shared'
 import { tasks } from '../db.js'
 import { remoteSlugs, reposIn } from '../git-state.js'
@@ -5,6 +6,7 @@ import { agentGitWithin } from '../git.js'
 import { githubSlug } from '../merged-prs.js'
 import type { NestedIn } from '../owned-dirs.js'
 import { within } from '../path-within.js'
+import { midMoveReason } from '../root-move-guard.js'
 import { agentFolders } from '../storage-folders.js'
 import { findOrphans, scanRoots } from '../storage-orphans.js'
 import { storageWorker } from '../storage-worker.js'
@@ -24,6 +26,9 @@ const USUAL_DEFAULTS = ['main', 'master']
 const AGENT_KINDS = new Set(['root', 'scratch', 'clone', 'worktree', 'sandbox'])
 /** The roots whose orphans are looked into: the work root and Seti's worktrees. */
 const ORPHAN_ROOTS = new Set(['scratch', 'worktrees'])
+
+/** The folders of an agent's root the clone sweep leaves alone: its files and secrets. */
+const ROOT_KEPT = ['files', 'secrets']
 
 /** The name the sweep's jobs in the storage worker go by. */
 export const sweepJob = (what: string) => dreamJob('clones', what)
@@ -58,6 +63,9 @@ export async function sweepBases(): Promise<SweepBase[]> {
   const clones = await clonesByTask()
   const bases: SweepBase[] = []
   for (const task of await sweptAgents()) {
+    if ((await midMoveReason(task.id)) !== null) {
+      continue
+    }
     const known = { worktrees: worktrees.get(task.id) ?? [], clones: clones.get(task.id) ?? [] }
     for (const folder of await agentFolders(task, known)) {
       if (folder.owned !== null && AGENT_KINDS.has(folder.kind)) {
@@ -88,8 +96,10 @@ async function repositoryOf(repo: string): Promise<string | null> {
 
 /** The repositories in a base, each with its origin's repository and its age. */
 export async function checkoutsIn(base: SweepBase): Promise<FoundCheckout[]> {
-  const repos = await reposIn(base.inside.base, sweepJob(`repos ${base.inside.base}`))
-  if (repos === null || repos.length === 0) {
+  const found = await reposIn(base.inside.base, sweepJob(`repos ${base.inside.base}`))
+  const kept = base.inside.root === 'agents' ? ROOT_KEPT.map((name) => path.join(base.inside.base, name)) : []
+  const repos = (found ?? []).filter((dir) => !kept.some((folder) => within(dir, folder)))
+  if (repos.length === 0) {
     return []
   }
   const born = await storageWorker.run(
@@ -97,9 +107,9 @@ export async function checkoutsIn(base: SweepBase): Promise<FoundCheckout[]> {
     { kind: 'born', dirs: repos },
     { timeoutMs: BORN_TIMEOUT_MS },
   )
-  const found: FoundCheckout[] = []
+  const checkouts: FoundCheckout[] = []
   for (const [i, dir] of repos.entries()) {
-    found.push({
+    checkouts.push({
       dir,
       inside: base.inside,
       owner: base.owner?.id ?? null,
@@ -108,7 +118,7 @@ export async function checkoutsIn(base: SweepBase): Promise<FoundCheckout[]> {
       repos: repos.filter((repo) => within(repo, dir)),
     })
   }
-  return found
+  return checkouts
 }
 
 /** What ties the clone to a PR: its remotes, branch, HEAD and default branches. */

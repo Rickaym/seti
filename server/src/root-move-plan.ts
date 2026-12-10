@@ -3,12 +3,13 @@ import path from 'node:path'
 import type { RootMovePreview, RootMoveStep, Task } from '@seti/shared'
 import { newAgentRoot } from './agent-paths.js'
 import { socketDepthProblem } from './agent-root.js'
-import { AGENTS_ROOT, CLAUDE_HOME } from './config.js'
+import { AGENTS_ROOT } from './config.js'
 import { errorText } from './error-text.js'
 import { readMounts, sameMount, type MountPoint } from './mount-of.js'
 import { sandboxDirOf, scratchDirOf } from './owned-dirs.js'
 import { within } from './path-within.js'
-import { projectSlug } from './sandbox-mounts.js'
+import { Lasting, lstat, requireFolder } from './root-move-folders.js'
+import { localMcpProblem, projectMoves } from './root-move-projects.js'
 import { SECRETS, workspaceDir } from './workspace/dir.js'
 
 /** `move_quiet`: an agent moves only once it, and its folders, stayed unchanged this long. */
@@ -47,24 +48,6 @@ export type PlanOutcome = { plan: RootMovePlan; refusal: MoveRefusal | null } | 
 /** Names the root keeps for itself, which an entry of the old sandbox folder must not take. */
 const RESERVED = new Set(['rw', 'files', 'secrets'])
 
-const lstat = (target: string) => fs.lstatSync(target, { throwIfNoEntry: false })
-
-/** Why `dir` cannot be renamed as one of the agent's folders, or null when it can. */
-function folderProblem(dir: string): string | null {
-  const stat = lstat(dir)
-  if (stat === undefined) {
-    return `${dir} is missing`
-  }
-  if (stat.isSymbolicLink()) {
-    return `${dir} is a symlink`
-  }
-  if (!stat.isDirectory()) {
-    return `${dir} is not a folder`
-  }
-  const uid = process.getuid?.()
-  return uid !== undefined && stat.uid !== uid ? `${dir} belongs to another user` : null
-}
-
 /** The folders of the older layout the agent has, each checked; `entries` are the sandbox's. */
 interface Sources {
   work: string | null
@@ -74,19 +57,7 @@ interface Sources {
   entries: string[]
 }
 
-/** A reason the agent cannot move until the user changes something. */
-class Lasting extends Error {}
-
 const lasting = (reason: string): PlanOutcome => ({ plan: null, refusal: { reason, lasting: true } })
-
-/** Throws when a folder is not a plain folder of Seti's user. */
-function requireFolder(dir: string): string {
-  const problem = folderProblem(dir)
-  if (problem !== null) {
-    throw new Lasting(problem)
-  }
-  return dir
-}
 
 /** The folder if it exists, refused when it is not a plain folder of Seti's user; else null. */
 const optional = (dir: string): string | null => (lstat(dir) === undefined ? null : requireFolder(dir))
@@ -175,28 +146,6 @@ export function rewritten(target: string, rewrites: readonly Move[]): string {
   return move === undefined ? target : path.join(move.to, path.relative(move.from, target))
 }
 
-/** Claude Code's project folders of the paths in the moved working folder, each to its new slug. */
-function projectMoves(task: Task, work: Move | null, rewrites: readonly Move[]): RootMoveStep[] {
-  if (work === null) {
-    return []
-  }
-  const projects = path.join(CLAUDE_HOME, 'projects')
-  const inWork = [work.from, task.cwd, ...task.dirs, ...task.read_dirs, ...task.repos.map((repo) => repo.dir)]
-  const paths = [...new Set(inWork.filter((dir) => within(dir, work.from)))]
-  return paths.flatMap((dir): RootMoveStep[] => {
-    const from = path.join(projects, projectSlug(dir))
-    if (lstat(from) === undefined) {
-      return []
-    }
-    const to = path.join(projects, projectSlug(rewritten(dir, rewrites)))
-    requireFolder(from)
-    if (lstat(to) !== undefined) {
-      throw new Lasting(`${to} already exists`)
-    }
-    return [{ kind: 'rename', from, to }]
-  })
-}
-
 /** Why the agent cannot have a root at all, or null when it may. */
 function agentProblem(task: Task): string | null {
   if (task.archived_at !== null) {
@@ -255,10 +204,15 @@ async function planned(task: Task, at: number, mounts: readonly MountPoint[] | n
   const { steps, moves } = folderMoves(root, sources)
   const rewrites = moves.toSorted((a, b) => b.from.length - a.from.length)
   const work = moves.find((move) => move.from === sources.work) ?? null
+  const mcp = localMcpProblem(work)
+  if (mcp !== null) {
+    return lasting(mcp)
+  }
+  const projects = await projectMoves(task, work, (dir) => rewritten(dir, rewrites))
   const plan: RootMovePlan = {
     taskId: task.id,
     root,
-    steps: [...steps, ...links(moves, sources.secrets), ...projectMoves(task, work, rewrites)],
+    steps: [...steps, ...links(moves, sources.secrets), ...projects],
     rewrites,
     work,
     cwd: rewritten(task.cwd, rewrites),

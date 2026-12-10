@@ -44,6 +44,7 @@ async function lateAgent(title: string): Promise<OldAgent> {
 }
 
 const sandboxOk = async () => Promise.resolve(null)
+const sandboxFails = async () => Promise.resolve({ code: 1, out: '' })
 
 const watched = async () =>
   (await sql<{ path: string }[]>`SELECT path FROM folder_settings_watch`).map((row) => row.path)
@@ -124,13 +125,13 @@ describe("the operator's moves", () => {
     fs.unlinkSync(agent.workspace)
     const transcript = path.join(CLAUDE_HOME, 'projects', projectSlug(task.cwd), `${agent.sessionId}.jsonl`)
     fs.writeFileSync(transcript, '')
-    const checks = await verifyRootMove(agent.task.id, async () => Promise.resolve('bwrap failed'))
+    const checks = await verifyRootMove(agent.task.id, sandboxFails)
     const problems = checks.filter((check) => check.problem !== null).map((check) => check.problem)
     expect(problems).toEqual(
       expect.arrayContaining([
         `${agent.workspace} is not the link to ${path.join(task.root ?? '', 'files')}`,
         `${transcript} is smaller than before`,
-        'bwrap failed',
+        'failed in the sandbox',
       ]),
     )
     expect((await sendOk<RootVerifyCheck[]>('POST', `/root-moves/${agent.task.id}/verify`)).length).toBeGreaterThan(5)
@@ -141,12 +142,12 @@ describe("the operator's moves", () => {
     await sendOk('POST', `/root-moves/${agent.task.id}/move`)
     const root = (await reload(agent.task.id)).root ?? ''
     write(path.join(root, 'rw', 'work', 'widget', 'later.txt'), 'written after the move\n')
-    write(path.join(root, 'stray', 'x'), 'x')
+    write(path.join(root, 'rw', 'stray', 'x'), 'x')
     expect(await undoRootMove(agent.task.id)).toEqual({
       undone: false,
-      reason: `${path.join(root, 'stray')} is not from the move`,
+      reason: `${path.join(root, 'rw', 'stray')} is not from the move`,
     })
-    fs.rmSync(path.join(root, 'stray'), { recursive: true })
+    fs.rmSync(path.join(root, 'rw', 'stray'), { recursive: true })
     await sql`UPDATE task SET cwd = ${path.join(root, 'rw', 'work')} WHERE id = ${agent.task.id}`
     expect((await undoRootMove(agent.task.id)).undone).toBe(false)
     await sql`UPDATE task SET cwd = ${path.join(root, 'rw', 'work', 'widget')} WHERE id = ${agent.task.id}`

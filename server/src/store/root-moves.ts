@@ -1,5 +1,5 @@
 import { sql, transaction } from '../db.js'
-import { restoreRows, rewriteRows, type MoveRecord, type Rewrite } from './root-move-rows.js'
+import { rewriteRows, type MoveRecord, type Rewrite } from './root-move-rows.js'
 
 export type { MoveRecord } from './root-move-rows.js'
 
@@ -11,9 +11,9 @@ export interface MoveLink {
 
 /**
  * Where one agent's move stands: running (or cut off by a stop), done, stuck when taking a failed
- * one back failed too, or taken back by the operator.
+ * one back failed too, being taken back (or cut off doing so), or taken back by the operator.
  */
-type MoveState = 'moving' | 'moved' | 'stuck' | 'undone'
+type MoveState = 'moving' | 'moved' | 'stuck' | 'undoing' | 'undone'
 
 export interface RootMoveRow {
   task_id: string
@@ -28,6 +28,8 @@ export interface RootMoveRow {
   resumed: boolean | null
   /** What the move changes or changed, for an undo and for start-up recovery. */
   record: MoveRecord | null
+  /** When the operator's check of the moved agent last passed; null until then. */
+  verified_at: string | null
 }
 
 /** What a move starts with: its plan as a record whose rows are not rewritten yet. */
@@ -48,7 +50,7 @@ export interface MoveCommit extends Rewrite {
   pointers: MoveRecord['pointers']
 }
 
-const COLUMNS = sql`task_id, state, root, at, session_id, links, first_turn_at, resumed, record`
+const COLUMNS = sql`task_id, state, root, at, session_id, links, first_turn_at, resumed, record, verified_at`
 
 const json = (value: unknown) => sql.json(JSON.parse(JSON.stringify(value)) as Parameters<typeof sql.json>[0])
 
@@ -110,26 +112,45 @@ export const rootMoves = {
    * Takes a move back in the database, all or nothing: the agent loses its root and every row the
    * move changed gets its old value; the record stays, marked undone, so no sweep moves it again.
    */
-  undo: async (taskId: string, record: MoveRecord): Promise<void> => {
+  undo: async (taskId: string, record: MoveRecord, back: Omit<Rewrite, 'taskId'>): Promise<void> => {
     await transaction(async (tx) => {
       const [row] = await tx<{ state: string }[]>`SELECT state FROM agent_root_move
         WHERE task_id = ${taskId} FOR UPDATE`
-      if (row?.state !== 'moved') {
-        throw new Error('the agent has no move to take back')
+      if (row?.state !== 'undoing') {
+        throw new Error('the agent has no move being taken back')
       }
-      await restoreRows(tx, taskId, record)
+      await tx`UPDATE task SET root = NULL, cwd = ${record.cwd.from} WHERE id = ${taskId}`
+      await rewriteRows(tx, { taskId, ...back })
       await tx`UPDATE agent_root_move SET state = 'undone', links = '[]'::jsonb WHERE task_id = ${taskId}`
     })
+  },
+  /**
+   * Marks a move being taken back, with the record its undo follows, before the undo's first
+   * change, so start-up finishes an undo a stop cut off; false when the move is not done.
+   */
+  undoing: async (taskId: string, record: MoveRecord): Promise<boolean> =>
+    (
+      await sql`UPDATE agent_root_move SET state = 'undoing', record = ${json(record)}
+        WHERE task_id = ${taskId} AND state = 'moved'`
+    ).count > 0,
+  /** Marks a move whose undo took all its own changes back as moved again. */
+  stillMoved: async (taskId: string): Promise<void> => {
+    await sql`UPDATE agent_root_move SET state = 'moved' WHERE task_id = ${taskId} AND state = 'undoing'`
+  },
+  /** Records that the operator's check of the moved agent passed. */
+  verified: async (taskId: string, at: string): Promise<void> => {
+    await sql`UPDATE agent_root_move SET verified_at = ${at} WHERE task_id = ${taskId} AND state = 'moved'`
   },
   /**
    * Records a half-done move taken back from the disk: the rows get their old values when the
    * move had counted, and the agent is marked undone, which the sweep leaves alone.
    */
-  rolledBack: async (taskId: string, record: MoveRecord): Promise<void> => {
+  rolledBack: async (taskId: string, record: MoveRecord, back: Omit<Rewrite, 'taskId'>): Promise<void> => {
     await transaction(async (tx) => {
       const [task] = await tx<{ root: string | null }[]>`SELECT root FROM task WHERE id = ${taskId} FOR UPDATE`
       if (task !== undefined && task.root !== null) {
-        await restoreRows(tx, taskId, record)
+        await tx`UPDATE task SET root = NULL, cwd = ${record.cwd.from} WHERE id = ${taskId}`
+        await rewriteRows(tx, { taskId, ...back })
       }
       await tx`UPDATE agent_root_move SET state = 'undone', links = '[]'::jsonb WHERE task_id = ${taskId}`
     })

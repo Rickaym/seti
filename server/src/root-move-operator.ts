@@ -2,14 +2,17 @@ import type { RootMoveCheck, RootMoveFolder, RootMoveResult, RootUndoResult, Tas
 import { busyReasons } from './busy-dirs.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
-import { midMoveReason } from './root-move-guard.js'
+import { midMoveReason, movingNow } from './root-move-guard.js'
 import { planRootMove } from './root-move-plan.js'
 import { recoverRootMove } from './root-move-recover.js'
 import { undoRootMove } from './root-move-undo.js'
-import { verifyRootMove, type VerifyCheck } from './root-move-verify.js'
+import type { VerifyCheck } from './root-move-verify-sandbox.js'
+import { verifyRootMove } from './root-move-verify.js'
 import { moveIntoRoot, renamedFolders, sharedFolderProblem, working } from './root-move.js'
 import { freshSize } from './size-cache.js'
 import { rootMoves } from './store/root-moves.js'
+import { sandboxPolicy } from './store/sandbox.js'
+import { inLane } from './task-lane.js'
 import { requireTask } from './tasks.js'
 
 const WHAT = "move agents between Seti's folder layouts"
@@ -25,29 +28,49 @@ async function sizes(steps: Awaited<ReturnType<typeof planRootMove>>['plan']): P
   return folders
 }
 
+/** What every line of the dry run says of the agent, whatever its state. */
+async function headOf(task: Task) {
+  const row = await rootMoves.get(task.id)
+  return {
+    task_id: task.id,
+    title: task.title,
+    cwd: task.cwd,
+    sandboxed: task.sandbox && (await sandboxPolicy.get()).enabled,
+    docker: task.docker,
+    keeps_cwd: row?.record === undefined || row.record === null ? true : row.record.work === null,
+    verified: row?.verified_at !== null && row?.verified_at !== undefined,
+    bytes: 0,
+    capped: false,
+  }
+}
+
+/** Where an agent with a move recorded, or a root, stands; null for one still to move. */
+async function recordedCheck(task: Task): Promise<RootMoveCheck | null> {
+  const head = { ...(await headOf(task)), cwd_after: null, folders: [] }
+  const row = await rootMoves.get(task.id)
+  if (row !== undefined && row.state !== 'moved') {
+    const reason = row.state === 'undone' ? null : await midMoveReason(task.id)
+    return { ...head, state: row.state, reason, root: row.root }
+  }
+  if (task.root === null) {
+    return null
+  }
+  const size = await freshSize(task.root)
+  return { ...head, state: 'moved', reason: null, root: task.root, bytes: size.bytes, capped: size.capped }
+}
+
 /**
  * Where one agent stands for the operator, read without changing anything: moved or undone with
  * its root, else what its move would rename with sizes, or why it waits or is skipped. The day of
  * quiet the sweep waits for does not hold the operator; a turn, an open session or a process in
  * its folders does.
  */
-/** Where an agent with a move recorded, or a root, stands; null for one still to move. */
-async function recordedCheck(task: Task): Promise<RootMoveCheck | null> {
-  const head = { task_id: task.id, title: task.title, cwd: task.cwd, cwd_after: null, folders: [] }
-  const row = await rootMoves.get(task.id)
-  if (row !== undefined && row.state !== 'moved') {
-    const reason = row.state === 'undone' ? null : await midMoveReason(task.id)
-    return { ...head, state: row.state, reason, root: row.root }
-  }
-  return task.root === null ? null : { ...head, state: 'moved', reason: null, root: task.root }
-}
-
 async function checkOf(task: Task): Promise<RootMoveCheck> {
   const recorded = await recordedCheck(task)
   if (recorded !== null) {
     return recorded
   }
-  const head = { task_id: task.id, title: task.title, cwd: task.cwd }
+  const head = await headOf(task)
   const { plan, refusal } = await planRootMove(task)
   const shared = plan === null ? null : await sharedFolderProblem(task, plan)
   if (plan === null || shared !== null) {
@@ -56,8 +79,18 @@ async function checkOf(task: Task): Promise<RootMoveCheck> {
   }
   const busy = working(task) ?? (await busyReasons(renamedFolders(plan))).find((reason) => reason !== null) ?? null
   const reason = busy ?? (refusal?.lasting === true ? refusal.reason : null)
-  const state = reason === null ? 'ready' : 'waiting'
-  return { ...head, state, reason, root: plan.root, cwd_after: plan.cwd, folders: await sizes(plan) }
+  const folders = await sizes(plan)
+  return {
+    ...head,
+    keeps_cwd: plan.work === null,
+    state: reason === null ? 'ready' : 'waiting',
+    reason,
+    root: plan.root,
+    cwd_after: plan.cwd,
+    folders,
+    bytes: folders.reduce((sum, folder) => sum + folder.bytes, 0),
+    capped: folders.some((folder) => folder.capped),
+  }
 }
 
 /** The operator's dry run for one agent or every unarchived one; refused to the EA and agents. */
@@ -71,7 +104,10 @@ export async function operatorChecks(taskId: string | null): Promise<RootMoveChe
   return checks
 }
 
-/** Moves one agent now, as the operator asks; refused to the EA and agents. */
+/**
+ * Moves one agent now, as the operator asks; refused to the EA and agents. The move runs to its
+ * end on the server even when the client goes away, holding the agent's lane.
+ */
 export async function operatorMove(taskId: string): Promise<RootMoveResult> {
   refuseDelegates(WHAT)
   await requireTask(taskId)
@@ -82,12 +118,10 @@ export async function operatorMove(taskId: string): Promise<RootMoveResult> {
   return { moved: false, reason: outcome.reason, failed: outcome.failed === true, changes: [] }
 }
 
-/** Takes one agent's move back, as the operator asks; refused to the EA and agents. */
-export async function operatorUndo(taskId: string): Promise<RootUndoResult> {
-  refuseDelegates(WHAT)
-  await requireTask(taskId)
+/** Takes back a move done, or one left half done, inside the agent's lane. */
+async function undoInLane(taskId: string): Promise<RootUndoResult> {
   const state = (await rootMoves.get(taskId))?.state
-  if (state === 'stuck' || state === 'moving') {
+  if (state === 'stuck' || state === 'moving' || state === 'undoing') {
     const undone = await recoverRootMove(taskId)
     return { undone, reason: undone ? null : 'some changes could not be taken back; see the audit log', changes: [] }
   }
@@ -95,6 +129,19 @@ export async function operatorUndo(taskId: string): Promise<RootUndoResult> {
   return outcome.undone
     ? { undone: true, reason: null, changes: outcome.changes }
     : { undone: false, reason: outcome.reason, changes: [] }
+}
+
+/**
+ * Takes one agent's move back, as the operator asks; refused to the EA and agents, and refused
+ * while a move or an undo of the agent runs, which it never races.
+ */
+export async function operatorUndo(taskId: string): Promise<RootUndoResult> {
+  refuseDelegates(WHAT)
+  await requireTask(taskId)
+  if (movingNow(taskId)) {
+    return { undone: false, reason: 'a move or an undo of this agent is running; try again when it ends', changes: [] }
+  }
+  return inLane(taskId, async () => undoInLane(taskId))
 }
 
 /** Checks one moved agent without running a turn; refused to the EA and agents. */

@@ -3,7 +3,21 @@ import path from 'node:path'
 import type { Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { removeEmptyDir, removeLink, sandboxDirOf } from './owned-dirs.js'
+import type { MovedFrom } from './sandbox-moved.js'
 import { rootMoves } from './store/root-moves.js'
+
+/**
+ * Where a moved agent's working folder and workspace were, for the links its sandbox keeps at
+ * those paths until it is archived; undefined for any other agent.
+ */
+export async function movedFromOf(task: Pick<Task, 'id' | 'root'>): Promise<MovedFrom | undefined> {
+  const row = await rootMoves.get(task.id)
+  if (task.root === null || row?.state !== 'moved' || row.links.length === 0) {
+    return undefined
+  }
+  const from = (target: string) => row.links.find((link) => link.target === target)?.path ?? null
+  return { work: from(path.join(task.root, 'rw', 'work')), workspace: from(path.join(task.root, 'files')) }
+}
 
 const isEmptyDir = async (dir: string) =>
   fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() === true && (await fs.promises.readdir(dir)).length === 0

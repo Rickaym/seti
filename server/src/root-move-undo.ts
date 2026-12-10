@@ -3,12 +3,13 @@ import path from 'node:path'
 import type { RootMoveStep, Task } from '@seti/shared'
 import { tasks } from './db.js'
 import { errorText } from './error-text.js'
-import { makeOwnedDir, removeEmptyDir, removeLink } from './owned-dirs.js'
+import { makeOwnedDir, removeEmptyDir, removeLink, sandboxDirOf } from './owned-dirs.js'
+import { backOf } from './root-move-back.js'
 import { whileMoving } from './root-move-guard.js'
 import { runActions, type MoveAction } from './root-move-steps.js'
 import { auditMove, folderUser, working } from './root-move.js'
 import { forgetStorage } from './storage-overview.js'
-import { rootMoves, type MoveRecord } from './store/root-moves.js'
+import { rootMoves, type MoveRecord, type RootMoveRow } from './store/root-moves.js'
 import { inLane } from './task-lane.js'
 import { stopTaskSandbox } from './task-sandbox.js'
 
@@ -45,6 +46,33 @@ async function strayIn(steps: readonly RootMoveStep[]): Promise<string | null> {
     }
   }
   return null
+}
+
+/** Names directly in the root that are the root's own folders, never sandbox state. */
+const ROOT_OWN = new Set(['rw', 'files', 'secrets'])
+
+/**
+ * The sandbox state a start of the moved agent's sandbox wrote beside `rw/` (such as plugin
+ * data or the ssh agent's folder), as renames back into the old sandbox folder, where the older
+ * layout keeps that state; a problem when there is nowhere to put one.
+ */
+async function stateBack(task: Task, record: MoveRecord): Promise<{ steps: RootMoveStep[]; problem: string | null }> {
+  const root = task.root
+  if (root === null || !record.steps.some((step) => step.kind === 'root')) {
+    return { steps: [], problem: null }
+  }
+  const placed = placedIn(root, record.steps)
+  const extra = (await fs.promises.readdir(root)).filter((name) => !placed.has(name))
+  const sandbox = sandboxDirOf(task.id)
+  const steps: RootMoveStep[] = []
+  for (const name of extra) {
+    const from = path.join(sandbox, name)
+    if (ROOT_OWN.has(name) || lstat(sandbox)?.isDirectory() !== true || lstat(from) !== undefined) {
+      return { steps: [], problem: `${path.join(root, name)} is not from the move` }
+    }
+    steps.push({ kind: 'rename', from, to: path.join(root, name) })
+  }
+  return { steps, problem: null }
 }
 
 /** Why the move of this agent cannot be taken back now, or null when it can. */
@@ -131,14 +159,25 @@ function pointersAction(record: MoveRecord): MoveAction[] {
   return [{ what: 'wrote the git pointer files back', make }]
 }
 
-async function undoNow(taskId: string, before: ((index: number, what: string) => void) | undefined) {
+/** The agent and the record of its done move, or null when it has none to take back. */
+async function movedAgent(taskId: string): Promise<{ task: Task; row: RootMoveRow; record: MoveRecord } | null> {
   const task = await tasks.get(taskId)
   const row = await rootMoves.get(taskId)
-  if (task?.root === null || task === undefined || row?.state !== 'moved' || row.record === null) {
+  if (task === undefined || task.root === null || row?.state !== 'moved' || row.record === null) {
+    return null
+  }
+  return { task, row, record: row.record }
+}
+
+async function undoNow(taskId: string, before: ((index: number, what: string) => void | Promise<void>) | undefined) {
+  const found = await movedAgent(taskId)
+  if (found === null) {
     return { undone: false, reason: 'it has no move to take back' } as const
   }
-  const { record } = row
-  const refusal = await undoRefusal(task, record)
+  const { task, row } = found
+  const state = await stateBack(task, found.record)
+  const record = { ...found.record, steps: [...found.record.steps, ...state.steps] }
+  const refusal = state.problem ?? (await undoRefusal(task, record))
   if (refusal !== null) {
     await auditMove(task, 'user', {
       kind: 'task.root_move_refused',
@@ -150,15 +189,18 @@ async function undoNow(taskId: string, before: ((index: number, what: string) =>
   const database: MoveAction = {
     what: 'restored the agent in the database',
     make: async () => {
-      await rootMoves.undo(task.id, record)
+      await rootMoves.undo(task.id, record, backOf(task, record))
       return () => undefined
     },
+  }
+  if (!(await rootMoves.undoing(task.id, record))) {
+    return { undone: false, reason: 'it has no move to take back' } as const
   }
   const actions = [...pointersAction(record), ...record.steps.toReversed().map(backAction), database]
   const run = await runActions(actions, before)
   forgetStorage(task.id)
-  if (!run.ok && run.undoFailures.length > 0) {
-    await rootMoves.stuck(task.id)
+  if (!run.ok) {
+    await (run.undoFailures.length > 0 ? rootMoves.stuck(task.id) : rootMoves.stillMoved(task.id))
   }
   const detail = run.ok ? { root: row.root, changes: run.made } : { root: row.root, ...run }
   await auditMove(task, 'user', {
@@ -180,7 +222,7 @@ async function undoNow(taskId: string, before: ((index: number, what: string) =>
  */
 export async function undoRootMove(
   taskId: string,
-  before?: (index: number, what: string) => void,
+  before?: (index: number, what: string) => void | Promise<void>,
 ): Promise<UndoOutcome> {
   return inLane(taskId, async () => whileMoving(taskId, async () => undoNow(taskId, before))).catch((e: unknown) => ({
     undone: false,
