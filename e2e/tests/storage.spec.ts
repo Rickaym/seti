@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, toasts, unique } from './support/fixtures.js'
 import { pickOption } from './support/select.js'
-import { seedOrphans, seedPlainOrphans, seedStorageAgent } from './support/storage.js'
+import { seedOrphans, seedPlainOrphans, seedStorageAgent, showRunningRemoval } from './support/storage.js'
 
 test('Clean shows what it frees and removes only the rebuildable folder', async ({ page }) => {
   const title = unique('Storage clean')
@@ -40,8 +40,16 @@ test('Orphans lists folders no agent owns, removes them and keeps unsaved work',
   await expect(orphans.getByRole('listitem').filter({ hasText: plain })).toHaveCount(0)
 })
 
-test('Orphans removes a large choice in batches and shows sizes or that they are not measured', async ({ page }) => {
+test('Orphans removes a large choice in one request and shows sizes or that they are not measured', async ({
+  page,
+}) => {
   const dirs = seedPlainOrphans(unique('batch'), 12)
+  const posts: string[] = []
+  page.on('request', (sent) => {
+    if (sent.method() === 'POST' && sent.url().endsWith('/api/storage/orphans/remove')) {
+      posts.push(sent.url())
+    }
+  })
   await page.goto('/#settings/storage')
   const orphans = page.getByRole('main').getByRole('region', { name: 'Orphans' })
   for (const dir of dirs) {
@@ -53,9 +61,34 @@ test('Orphans removes a large choice in batches and shows sizes or that they are
   await orphans.getByRole('button', { name: 'Remove 12' }).click()
   await page.getByRole('dialog', { name: 'Remove orphans' }).getByRole('button', { name: 'Remove' }).click()
 
+  await expect(orphans.getByRole('listitem').filter({ hasText: dirs[0] ?? '' })).toHaveCount(0)
   await expect(toasts(page).filter({ hasText: 'Removed 12 orphans' })).toBeVisible()
   expect(dirs.filter((dir) => fs.existsSync(dir))).toEqual([])
+  expect(posts).toHaveLength(1)
   await expect(orphans.getByRole('button', { name: 'Remove 0' })).toBeDisabled()
+})
+
+test('a removal shows one progress line that survives a reload and leaves its rows out', async ({ page }) => {
+  const [going = '', staying = ''] = seedPlainOrphans(unique('progress'), 2)
+  await page.goto('/#settings/storage')
+  const orphans = page.getByRole('main').getByRole('region', { name: 'Orphans' })
+  await expect(orphans.getByRole('listitem').filter({ hasText: staying })).toBeVisible()
+  const release = await showRunningRemoval(page, [going])
+
+  await page.reload()
+  const line = orphans.getByRole('status')
+  await expect(line).toHaveText('Removing 136: 80 done, 4 GB freed')
+  await expect(orphans.getByRole('listitem').filter({ hasText: going })).toHaveCount(0)
+  await expect(orphans.getByRole('listitem').filter({ hasText: staying })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('removal-progress.png') })
+
+  await page.goto('/#settings/ea')
+  await page.goto('/#settings/storage')
+  await expect(line).toHaveText('Removing 136: 80 done, 4 GB freed')
+
+  await release()
+  await expect(line).toHaveCount(0)
+  await expect(orphans.getByRole('listitem').filter({ hasText: going })).toBeVisible()
 })
 
 test('the automatic clean starts off and turns on with a choice of idle days', async ({ page }) => {

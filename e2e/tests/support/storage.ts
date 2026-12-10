@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import type { Page } from '@playwright/test'
+import type { OrphanRemoval } from '@seti/shared'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 
@@ -78,4 +80,33 @@ export async function seedAgentClone(taskId: string, tag: string): Promise<strin
   )
   await db.close()
   return dir
+}
+
+/** 4 GB as the page counts it, so a removal's line reads "4 GB freed". */
+const FOUR_GB = 4 * 1024 ** 3
+
+/**
+ * Answers every reading of Storage as if the server were removing 136 orphans, 80 done, with
+ * `pending` still to go; returns a call that lets the real answers through again.
+ */
+export async function showRunningRemoval(page: Page, pending: readonly string[]): Promise<() => Promise<void>> {
+  const removal: OrphanRemoval = {
+    total: 136,
+    done: 80,
+    removed: 80,
+    freed_bytes: FOUR_GB,
+    unsized: 0,
+    refused: [],
+    pending: [...pending],
+    started_at: new Date().toISOString(),
+    finished_at: null,
+  }
+  const overview = /\/api\/storage(\?.*)?$/
+  await page.route(overview, async (route) => {
+    const answer = await route.fetch()
+    const body = (await answer.json()) as { data: { orphans: { path: string }[] } & Record<string, unknown> }
+    const orphans = body.data.orphans.filter((orphan) => !pending.includes(orphan.path))
+    await route.fulfill({ status: 200, json: { ...body, data: { ...body.data, orphans, removal } } })
+  })
+  return async () => page.unroute(overview)
 }

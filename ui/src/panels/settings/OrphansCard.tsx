@@ -1,5 +1,5 @@
-import type { Orphan } from '@seti/shared'
-import { Copy, Trash2 } from 'lucide-react'
+import type { Orphan, OrphanRemoval } from '@seti/shared'
+import { Copy, LoaderCircle, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
@@ -10,7 +10,7 @@ import { copyText } from '@/lib/copy'
 import { relativeTime } from '@/lib/time'
 import { bytesLabel, sizeLabel } from '@/panels/resources/format'
 import { SettingRow, SettingsCard } from './layout'
-import { orphanCount, useOrphanRemoval, type RemovalProgress } from './orphan-removal'
+import { orphanCount, progressWords, useOrphanRemoval } from './orphan-removal'
 
 /** Where it lies, and when its size was measured. */
 function whereWords(orphan: Orphan): string {
@@ -68,63 +68,63 @@ function OrphanRow({ orphan, picked, onToggle }: { orphan: Orphan; picked: boole
 }
 
 /** What the chosen orphans free: the measured bytes, and how many are not measured yet. */
-function chosenWords(chosen: readonly Orphan[]): { text: string; unsized: number } {
+function chosenWords(chosen: readonly Orphan[]): string {
   const folders = chosen.filter((orphan) => orphan.kind === 'folder')
   const unsized = folders.filter((orphan) => orphan.size === null).length
   const bytes = bytesLabel(folders.reduce((sum, orphan) => sum + (orphan.size?.bytes ?? 0), 0))
-  const text = unsized === 0 ? bytes : `at least ${bytes}, ${String(unsized)} not measured yet`
-  return { text, unsized }
+  return unsized === 0 ? bytes : `at least ${bytes}, ${String(unsized)} not measured yet`
 }
 
-function RemoveButton({
-  count,
-  progress,
-  onClick,
-}: {
-  count: number
-  progress: RemovalProgress | null
-  onClick: () => void
-}) {
+function RemoveButton({ count, onClick }: { count: number; onClick: () => void }) {
   return (
-    <Button variant="destructive" size="sm" disabled={progress !== null || count === 0} onClick={onClick}>
+    <Button variant="destructive" size="sm" disabled={count === 0} onClick={onClick}>
       <Trash2 />
-      {progress === null ? `Remove ${String(count)}` : `Removing ${String(progress.done)}/${String(progress.total)}`}
+      {`Remove ${String(count)}`}
     </Button>
   )
 }
 
+/** How far a removal got; it runs on the server, so it shows again after a reload. */
+function RemovalLine({ removal }: { removal: OrphanRemoval }) {
+  return (
+    <p role="status" className="flex items-center gap-2 px-3 py-3 text-xs text-muted-foreground">
+      <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />
+      {progressWords(removal)}
+    </p>
+  )
+}
+
 /** Folders no agent owns and worktree records whose folder is gone; work git has not saved stays. */
-export function OrphansCard({ orphans }: { orphans: readonly Orphan[] }) {
+export function OrphansCard({
+  orphans: listed,
+  removal,
+}: {
+  orphans: readonly Orphan[]
+  removal: OrphanRemoval | null
+}) {
   const confirm = useConfirm()
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
-  const { progress, remove: removeAll } = useOrphanRemoval((removed) => {
-    setPicked((before) => new Set([...before].filter((dir) => !removed.includes(dir))))
-  })
+  const { running, hidden, remove: removeAll } = useOrphanRemoval(removal)
+  const orphans = listed.filter((orphan) => !hidden.has(orphan.path))
   const chosen = orphans.filter((orphan) => orphan.kept === null && picked.has(orphan.path))
   const removable = orphans.filter((orphan) => orphan.kept === null)
   const checking = orphans.filter((orphan) => orphan.checking).length
 
   const remove = async () => {
-    const { text, unsized } = chosenWords(chosen)
-    const message = `Remove ${orphanCount(chosen.length)}, ${text}, for good?`
+    const message = `Remove ${orphanCount(chosen.length)}, ${chosenWords(chosen)}, for good?`
     const detail = 'Folders that hold uncommitted changes or unpushed commits are never removed.'
     if (
       !(await confirm({ title: 'Remove orphans', message, detail, confirmLabel: 'Remove', variant: 'destructive' }))
     ) {
       return
     }
-    await removeAll(
-      chosen.map((orphan) => orphan.path),
-      unsized,
-    )
+    const paths = chosen.map((orphan) => orphan.path)
+    setPicked((before) => new Set([...before].filter((dir) => !paths.includes(dir))))
+    await removeAll(paths)
   }
 
   return (
-    <SettingsCard
-      fold
-      title="Orphans"
-      actions={<RemoveButton count={chosen.length} progress={progress} onClick={() => void remove()} />}
-    >
+    <SettingsCard fold title="Orphans" actions={<RemoveButton count={chosen.length} onClick={() => void remove()} />}>
       <SettingRow
         label="No agent owns these"
         stack
@@ -141,14 +141,14 @@ export function OrphansCard({ orphans }: { orphans: readonly Orphan[] }) {
           Select all
         </Button>
       </SettingRow>
+      {running !== null && <RemovalLine removal={running} />}
       {checking > 0 && (
         <CardNote>
           Checking {orphanCount(checking)} for unsaved work; each can be picked once its check answers.
         </CardNote>
       )}
-      {orphans.length === 0 ? (
-        <CardNote>No orphans; every folder belongs to an agent.</CardNote>
-      ) : (
+      {orphans.length === 0 && running === null && <CardNote>No orphans; every folder belongs to an agent.</CardNote>}
+      {orphans.length > 0 && (
         <ul aria-label="Orphans" className="divide-y divide-border">
           {orphans.map((orphan) => (
             <OrphanRow

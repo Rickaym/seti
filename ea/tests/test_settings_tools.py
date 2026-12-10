@@ -116,6 +116,7 @@ class SettingsFake(FakeSeti):
         self.archive = {"enabled": True, "days": 3, "updated_at": None}
         self.unseen: list[dict[str, Any]] = []
         self.clean_plan: dict[str, Any] = dict(CLEAN_PLAN)
+        self.storage: dict[str, Any] = dict(STORAGE)
         self.revisions: dict[tuple[str, str], list[dict[str, Any]]] = {}
         self.dreams: list[dict[str, Any]] = []
         self.cleanups: list[dict[str, Any]] = []
@@ -355,7 +356,7 @@ class SettingsFake(FakeSeti):
                 }
                 return ok({"settings": self.archive, "preview": preview, "archived": archived})
             case "GET", ["storage"]:
-                return ok(STORAGE)
+                return ok(self.storage)
             case "GET", ["tasks", task_id, "files", "roots"]:
                 return ok(ROOTS) if task_id == TASK_LOGOUT else None
             case "GET", ["tasks", task_id, "files", "tree"]:
@@ -1578,6 +1579,25 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
         "orphans, in Settings, Storage.",
         "The automatic clean is off; only the user turns it on.",
     ]
+
+
+async def test_a_running_orphan_removal_is_read_with_its_progress(tools: EaTools, fake: SettingsFake) -> None:
+    fake.storage = {
+        **STORAGE,
+        "removal": {
+            "total": 136,
+            "done": 80,
+            "removed": 78,
+            "freed_bytes": 4_000_000_000,
+            "unsized": 0,
+            "refused": [{"path": "/home/u/work/kept", "reason": "it has uncommitted changes"}],
+            "pending": [],
+            "started_at": "2026-09-27T11:58:00.000Z",
+            "finished_at": None,
+        },
+    }
+    read = await tools.call("resource_usage", {"storage": True})
+    assert "The user is removing 136 orphans: 80 done, 4 GB freed so far, 1 stayed." in read.text.splitlines()
 
 
 async def test_an_agents_tree_is_read_with_sizes_and_git(tools: EaTools) -> None:

@@ -187,11 +187,14 @@ describe('removing many orphans', () => {
     // eslint-disable-next-line sonarjs/file-permissions -- a read-only folder rm cannot empty
     fs.chmodSync(locked, 0o555)
     age(dir)
+    await listed([dir])
     try {
       const result = await removeOrphans([dir])
       expect(result.removed).toBe(0)
       expect(result.refused[0]?.reason).toMatch(/Permission denied/)
       expect(fs.existsSync(path.join(locked, 'kept.txt'))).toBe(true)
+      const row = (await storageOverview()).orphans.find((orphan) => orphan.path === dir)
+      expect(row?.kept).toMatch(/Permission denied/)
     } finally {
       // eslint-disable-next-line sonarjs/file-permissions -- writable again so the test folder goes
       fs.chmodSync(locked, 0o755)
