@@ -40,6 +40,38 @@ function matchedRule(matched: unknown): string | null {
   return typeof content === 'string' && content !== '' ? `${toolName}(${content})` : toolName
 }
 
+/** The ask rule that holds a call, in rule syntax, and whether it is one of Seti's own. */
+export interface HeldBy {
+  rule: string
+  builtIn: boolean
+  /** Seti's reason line for the request. */
+  reason: string
+}
+
+/** The ask rule, not a missing allow rule, that holds the call, or null when none does. */
+export async function askRuleOf(
+  taskId: string,
+  tool: string,
+  input: Record<string, unknown>,
+  asked: Asked,
+): Promise<HeldBy | null> {
+  const matched = matchedRule(asked.matchedAskRule)
+  if (matched !== null) {
+    return { rule: matched, builtIn: false, reason: askRuleReason(matched) }
+  }
+  const task = await tasks.get(taskId)
+  if (task === undefined) {
+    return null
+  }
+  const { rules, decision } = await decidedByRules(task, { tool, input, id: asked.toolUseID })
+  if (decision.step !== 'ask-rule') {
+    return null
+  }
+  const found = rules.find((one) => one.ref === decision.rule)
+  const builtIn = found?.ref.startsWith('builtin:') === true
+  return { rule: found?.text ?? tool, builtIn, reason: reasonForRef(rules, decision.rule) ?? askRuleReason(tool) }
+}
+
 /**
  * Seti's reason line when an ask rule, not a missing allow rule, holds the call, else null.
  * Always would then add an allow rule the ask rule overrides, so the request offers none.
@@ -50,16 +82,7 @@ export async function askRuleHolds(
   input: Record<string, unknown>,
   asked: Asked,
 ): Promise<string | null> {
-  const matched = matchedRule(asked.matchedAskRule)
-  if (matched !== null) {
-    return askRuleReason(matched)
-  }
-  const task = await tasks.get(taskId)
-  if (task === undefined) {
-    return null
-  }
-  const { rules, decision } = await decidedByRules(task, { tool, input, id: asked.toolUseID })
-  return decision.step === 'ask-rule' ? (reasonForRef(rules, decision.rule) ?? askRuleReason(tool)) : null
+  return (await askRuleOf(taskId, tool, input, asked))?.reason ?? null
 }
 
 /** How the agent's rules alone decide a call, with no classifier; `own` leaves out Seti's allows. */

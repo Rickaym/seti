@@ -103,12 +103,15 @@ test('a WhatsApp read says so and takes Yes and No only on the pinned bridge', a
   }
 })
 
-test('a look-alike server named slack-mirror gets the generic form and only Open', async ({ page, request }) => {
+test('a look-alike server named slack-mirror reads as a message to its raw id, with only Open', async ({
+  page,
+  request,
+}) => {
   await page.goto('/#settings')
   const tool = 'mcp__slack-mirror__slack_send_message'
   const { task, card } = await askedFor(page, request, tool, { channel_id: SLACK_CHANNEL, message: 'Deploy done' })
   await expect(card).not.toContainText('#deploys')
-  await expect(card).toContainText('Slack send message in Slack-mirror')
+  await expect(card).toContainText(`Slack send message to ${SLACK_CHANNEL} in Slack-mirror`)
   await expect(card.getByRole('button', { name: /^(Send|Yes|No|Allow|Deny):/ })).toHaveCount(0)
   await expect(card.getByRole('button', { name: `Open: ${task.title}` })).toBeVisible()
 })

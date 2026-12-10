@@ -1,16 +1,19 @@
-import { idsIn, type RequestPlain } from '@seti/shared'
+import { idsIn, SHARED_TOOL_SERVER, type RequestPlain } from '@seti/shared'
 import { now } from './db.js'
 import { seenMessage } from './gmail/reads.js'
 import { messagingService, type MessagingService } from './mcp-identity.js'
 import { plainGmail } from './policy/plain-gmail-manage.js'
 import { plainMcp } from './policy/plain-mcp.js'
+import { plainUnknown } from './policy/plain-read-send.js'
 import { clientTarget, plainSlackClient, slackClientTool } from './policy/plain-slack-client.js'
 import { plainSlack, slackTool } from './policy/plain-slack.js'
 import { plainWhatsapp, whatsappKnows } from './policy/plain-whatsapp.js'
+import type { ToolDeclaration } from './policy/send-reading.js'
 import { misfitPlain } from './policy/slack-client-misfit.js'
 import { NAME_STALE_MS } from './slack/destination.js'
 import { uploadName } from './slack/uploads.js'
 import { slackNames } from './store/slack-names.js'
+import { declarationOf } from './tool-declarations.js'
 import { whatsappLookup } from './whatsapp/lookup.js'
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -53,10 +56,36 @@ async function slackClientWords(tool: string, input: Record<string, unknown>): P
   return plainSlackClient(tool, input, { names, resolved, staleSince: await staleSince(id) })
 }
 
-/** The generic form, marked unrecognised when Seti knows no messaging service for the server. */
-function genericCall(tool: string, input: Record<string, unknown>, service: MessagingService | null) {
-  const generic = plainMcp(tool, input)
-  return service === null && generic !== null ? { ...generic, unrecognised: true } : generic
+/** Seti's own servers, whose tools Seti words itself and never reads as another server's send. */
+const OWN_SERVERS = new Set(['seti', SHARED_TOOL_SERVER])
+
+/** How Seti tells what a server is and what a tool declares; tests pass their own. */
+interface Known {
+  identify?: (server: string) => Promise<MessagingService | null>
+  declare?: (tool: string) => ToolDeclaration
+}
+
+/** A call of a recognised service from its entries; undefined when no entry knows the tool. */
+async function serviceWords(
+  taskId: string,
+  service: MessagingService,
+  tool: string,
+  input: Record<string, unknown>,
+): Promise<RequestPlain | null | undefined> {
+  if (service === 'slack' && slackTool(tool) !== undefined) {
+    return slackWords(taskId, tool, input)
+  }
+  if (service === 'slack-client' && slackClientTool(tool) !== undefined) {
+    return (await slackClientWords(tool, input)) ?? plainMcp(tool, input)
+  }
+  if (service === 'whatsapp' && whatsappKnows(tool)) {
+    return plainWhatsapp(tool, input, await whatsappLookup(input))
+  }
+  if (service === 'gmail') {
+    const look = { message: (id: string) => seenMessage(taskId, id) }
+    return plainGmail(tool, input, look) ?? plainMcp(tool, input)
+  }
+  return undefined
 }
 
 /**
@@ -65,32 +94,31 @@ function genericCall(tool: string, input: Record<string, unknown>, service: Mess
  * so it shows as written, when an entry cannot account for it); a send or reaction of a Slack
  * server the user marked as theirs, or a Gmail call, from its table, or in the generic form when
  * an argument is one the table lacks, led by a caution when the Slack tool does not define it;
- * any other call, a look-alike server's included, in the tidy generic form, marked unrecognised
- * when Seti does not know its server as a messaging service.
+ * a call of a server Seti does not recognise read as a message where it can be; any other call,
+ * a look-alike server's included, in the tidy generic form, marked unrecognised when Seti does
+ * not know its server as a messaging service.
  */
 export async function plainCall(
   taskId: string,
   tool: string,
   input: Record<string, unknown>,
-  identify: (server: string) => Promise<MessagingService | null> = messagingService,
+  { identify = messagingService, declare = declarationOf }: Known = {},
 ): Promise<RequestPlain | null> {
   try {
     const [prefix, server = ''] = tool.split('__')
     const service = prefix === 'mcp' ? await identify(server) : null
-    if (service === 'slack' && slackTool(tool) !== undefined) {
-      return await slackWords(taskId, tool, input)
+    const known = service === null ? undefined : await serviceWords(taskId, service, tool, input)
+    if (known !== undefined) {
+      return known
     }
-    if (service === 'slack-client' && slackClientTool(tool) !== undefined) {
-      return (await slackClientWords(tool, input)) ?? plainMcp(tool, input)
+    if (service !== null) {
+      return plainMcp(tool, input)
     }
-    if (service === 'whatsapp' && whatsappKnows(tool)) {
-      return plainWhatsapp(tool, input, await whatsappLookup(input))
+    if (prefix === 'mcp' && !OWN_SERVERS.has(server)) {
+      return plainUnknown(tool, input, declare(tool))
     }
-    if (service === 'gmail') {
-      const look = { message: (id: string) => seenMessage(taskId, id) }
-      return plainGmail(tool, input, look) ?? plainMcp(tool, input)
-    }
-    return genericCall(tool, input, service)
+    const generic = plainMcp(tool, input)
+    return generic === null ? null : { ...generic, unrecognised: true }
   } catch (e) {
     process.stderr.write(`permissions: no plain words for ${tool}: ${e instanceof Error ? e.name : 'error'}\n`)
     return null

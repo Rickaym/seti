@@ -34,6 +34,7 @@ function writeConfig(servers: Record<string, unknown>): void {
 }
 
 const SEND = 'mcp__slack-user__conversations_add_message'
+const UNKNOWN_READING = 'Read as a message to #team-core; Seti does not know this server'
 const input = { channel_id: '#team-core', text: 'hi', content_type: 'text/plain' }
 
 beforeEach(async () => {
@@ -51,7 +52,7 @@ describe('marking a server as your Slack', () => {
       { name: 'slack-mirror', state: 'off' },
     ])
     expect(await messagingService('slack-user')).toBeNull()
-    expect((await plainCall('t', SEND, input))?.accounted).toBe(false)
+    expect((await plainCall('t', SEND, input))?.reading).toBe(UNKNOWN_READING)
   })
 
   it('words the marked server as Slack and leaves an unmarked look-alike generic', async () => {
@@ -60,7 +61,7 @@ describe('marking a server as your Slack', () => {
     expect(await messagingService('slack-mirror')).toBeNull()
     expect((await plainCall('t', SEND, input))?.actions[0]?.text).toBe('Send to #team-core')
     const mirror = await plainCall('t', 'mcp__slack-mirror__conversations_add_message', input)
-    expect(mirror?.accounted).toBe(false)
+    expect(mirror?.reading).toBe(UNKNOWN_READING)
     const { text, ...rest } = input
     const misnamed = { ...rest, payload: text }
     expect((await plainCall('t', SEND, misnamed))?.denyNote).toContain('no "payload" argument')

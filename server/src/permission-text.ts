@@ -1,6 +1,14 @@
-import { emailHtml, type AnswerPermissionInput, type MessageEdit, type PermissionRequest } from '@seti/shared'
+import {
+  emailHtml,
+  type AnswerPermissionInput,
+  type CommandArgument,
+  type MessageEdit,
+  type PermissionRequest,
+} from '@seti/shared'
 import { HttpError } from './http.js'
 import { withFields } from './permission-edits.js'
+import { withArgument } from './policy/command-argv.js'
+import { plainCliSend } from './policy/plain-cli-send.js'
 import { plainCall } from './request-plain-call.js'
 
 const count = (n: number) => n.toLocaleString('en-US')
@@ -27,6 +35,15 @@ function checkText(text: string | undefined, max: number): void {
   }
 }
 
+/** The edited call in plain words: a sender's command read again, or any other call. */
+async function editedPlain(request: PermissionRequest, call: Record<string, unknown>, edit: MessageEdit) {
+  const command = call[edit.field]
+  if (edit.argv === undefined) {
+    return plainCall(request.task_id, request.tool_name, call)
+  }
+  return plainCliSend(typeof command === 'string' ? command : '', edit.argv)
+}
+
 /**
  * The checks a send's edited text gets before it goes: not empty, within the destination's
  * length, a subject on one line, still wholly accounted for, and no new careful read unless the
@@ -35,20 +52,29 @@ function checkText(text: string | undefined, max: number): void {
 async function checkSend(
   request: PermissionRequest,
   call: Record<string, unknown>,
-  { input, max }: { input: AnswerPermissionInput; max: number },
+  { input, edit }: { input: AnswerPermissionInput; edit: MessageEdit },
 ): Promise<void> {
-  checkText(input.text, max)
+  checkText(input.text, edit.max)
   if (input.subject !== undefined && /[\r\n]/.test(input.subject)) {
     throw new HttpError(400, 'A subject is one line')
   }
-  const plain = await plainCall(request.task_id, request.tool_name, call)
-  if (plain?.accounted !== true) {
+  const plain = await editedPlain(request, call, edit)
+  if (plain?.accounted !== true || plain.edit?.argv?.word !== edit.argv?.word) {
     throw new HttpError(409, 'Seti cannot put the edited send in plain words; change it with Edit instead')
   }
   if (request.plain?.quick === true && !plain.quick && input.careful !== true) {
     const why = plain.note === null ? '' : ` (${plain.note})`
     throw new HttpError(409, `Your edit needs a careful read${why}; send it from its card`)
   }
+}
+
+/** The command with only its message argument changed, built as arguments, never pasted. */
+function rewrittenCommand(command: unknown, argv: CommandArgument, text: string): string {
+  const rewritten = typeof command === 'string' ? withArgument(command, argv.word, `${argv.flag}${text}`) : null
+  if (rewritten === null) {
+    throw new HttpError(409, 'Seti cannot change the message of this command; allow or deny it as it is')
+  }
+  return rewritten
 }
 
 /**
@@ -70,7 +96,9 @@ function editedFields(
     throw new HttpError(400, "This request's message keeps its line breaks already")
   }
   const fields: Record<string, string> = input.keep_breaks === true ? { ...breaks?.args } : {}
-  if (input.text !== undefined) {
+  if (input.text !== undefined && edit.argv !== undefined) {
+    fields[edit.field] = rewrittenCommand(original[edit.field], edit.argv, input.text)
+  } else if (input.text !== undefined) {
     fields[edit.field] = input.text
     if (edit.html !== null && original[edit.field] !== input.text) {
       fields[edit.html] = emailHtml(input.text)
@@ -92,6 +120,9 @@ export async function answerFields(
   original: Record<string, unknown>,
   input: AnswerPermissionInput,
 ): Promise<Record<string, string>> {
+  if (input.fields !== undefined && Object.keys(input.fields).length > 0 && !request.tool_name.startsWith('mcp__')) {
+    throw new HttpError(409, "A command's own text cannot be edited; edit its message or allow or deny it as it is")
+  }
   if (input.text === undefined && input.subject === undefined && input.keep_breaks !== true) {
     return input.fields ?? {}
   }
@@ -105,7 +136,7 @@ export async function answerFields(
   const fields = editedFields(request, edit, original, input)
   const changed = Object.keys(fields).some((key) => original[key] !== fields[key])
   if (input.decision !== 'deny' && changed) {
-    await checkSend(request, withFields(original, fields, editAdds(request)), { input, max: edit.max })
+    await checkSend(request, withFields(original, fields, editAdds(request)), { input, edit })
   }
   return fields
 }

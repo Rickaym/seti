@@ -34,7 +34,7 @@ const WRITE_WORDS =
   /\b(and|send|share|post|publish|create|add|save|set|update|edit|delete|remove|trash|move|transfer|merge|run|invite)\b/
 
 /** A tool's action as words: `save_issue` and `saveIssue` read as `Save issue`. */
-function actionWords(action: string): string {
+export function actionWords(action: string): string {
   const words = action
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .split(/[_\-\s]+/)

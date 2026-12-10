@@ -619,6 +619,18 @@ directory anywhere, and shows the names only in your own Seti and the EA's summa
 request. Anyone can set a WhatsApp name, so a request always shows the number beside it, and a
 name that changed in the last week or reads like another chat's gets no Send on the notification.
 
+## Editing the message of a sender command
+
+An Ask rule of your own that names a command prefix, such as `Bash(chat-cli send:*)`, marks that
+command as a sender, and its request lets you edit the message in place
+([PERM-32](protocol.md#74-permission-rules-and-requests)). The edit changes one argument and
+nothing else. Seti reads the command only when it is one plain program call, with no pipe,
+redirection, second command, variable or substitution, writes your text back as one single-quoted
+argument, and refuses the edit unless the new line reads back as the same arguments with only the
+message changed. The rest of the command is never editable from a request, so an edit cannot add a
+command the agent did not ask to run. The marker is your own rule: Seti's rules never mark a
+command, and only you add rules.
+
 ## Who decides a call of Seti's tools
 
 Agents reach Seti through its tools: the seti tools their Seti control level gives, the mods'
