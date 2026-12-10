@@ -1445,7 +1445,12 @@ interrupted only for that.
   with `channel_id`, `timestamp` and `emoji`. Any other argument (`blocks` among them), a
   `content_type` other than `text/plain` or `text/markdown`, an emoji with colons or a destination
   that is neither a Slack id nor a `#name` or `@name` of letters, digits, `_`, `.` and `-` gets
-  the generic form (PERM-23), as do its reads and every call of an unmarked server. A destination
+  the generic form (PERM-23), as do its reads and every call of an unmarked server. An argument
+  the tool does not define at all leads that generic form with a `note` in the warning tone that
+  names it, "This tool has no "payload" argument; its message goes in "text"", the second half
+  when a send lacks `text` and the argument holds text, which the card then quotes as the
+  message; the same sentence fills the card's note for the agent if the user denies, so one tap
+  tells the agent how to send again. Seti never moves the value to `text` itself. A destination
   given by name shows exactly as given, since the server, not Seti, resolves it: Seti looks the
   name up among the names it learned (CHN-33), and exactly one id shows in the line's tooltip;
   none or several add "Seti does not know this channel" (or person) and the request gets only
@@ -1460,8 +1465,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   breaks toggle, and an answer with `keep_breaks` sends those arguments and nothing else
   changes, the text byte for byte included. Seti never rewrites the text to keep its breaks.
   `keep_breaks` is an edit (GRD-13): the EA is refused it, and an agent with the server reads one
-  line saying that Markdown joins single line breaks and naming `text/plain` or blank lines
-  between paragraphs. The send takes notes, `quick` and broadcasts as PERM-20 and edits as
+  line saying that the message goes in `text`, that Markdown joins single line breaks, and
+  naming `text/plain` or blank lines between paragraphs. The send takes notes, `quick` and broadcasts as PERM-20 and edits as
   GRD-13. A reaction
   reads "React :eyes: to a message in #team-core" or "Remove your :eyes: reaction from a message
   in #team-core", answers Yes or No and has nothing to edit. A rule for these tools is tagged
@@ -3064,6 +3069,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   or offline and fired at once on return.
 - API-6: Streams are server-sent events with a keepalive every `sse_keepalive`. The agent stream
   resumes from a cursor (`after` or `Last-Event-ID`); too large a gap sends a fresh backlog.
+- API-23: A resumed agent stream ends what it replays with `resumed`, and the client applies the
+  replay together with it, so a chat shows the rows it missed in one step. A chat that was at its
+  newest row shows the new newest row with no scroll in between; one scrolled up keeps its place
+  and counts the new rows.
 - API-7: Lenient reads: a client MUST fail only on a wrong outer shape. A bad field takes a
   default, a bad list item is dropped, an unknown enum value takes a safe default (`idle` for
   status), and each repair is reported.

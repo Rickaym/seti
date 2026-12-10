@@ -193,7 +193,7 @@ export function useTaskStream(taskId: string): TaskStream {
           },
         },
       },
-      { after: cached?.cursor ?? null, parkWhenHidden: true },
+      { after: cached?.cursor ?? null, parkWhenHidden: true, caughtUpEvent: 'resumed' },
     )
     live.current = stream
     return () => {
