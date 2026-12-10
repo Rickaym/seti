@@ -61,6 +61,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const wanted = mode === 'system' ? system : mode
   const scheme = schemeFor(shown.schemes, wanted)
   const { id: themeId, flavour, accent } = shown
+  const [calm, setCalm] = useCalmLayout()
 
   useEffect(() => {
     applyTheme(window.document.documentElement, { themeId, scheme, flavour, accent })
@@ -69,7 +70,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (chosen !== undefined && synced) {
       rememberShown({ id: themeId, flavour, accent })
     }
-  }, [scheme, themeId, flavour, accent, chosen, synced])
+  }, [scheme, themeId, flavour, accent, chosen, synced, calm])
 
   const value = useMemo(() => {
     const base = chosen ?? { id: themeId, flavour, accent }
@@ -90,7 +91,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [mode, scheme, themeId, flavour, accent, chosen])
 
   const other: Scheme = scheme === 'dark' ? 'light' : 'dark'
-  const [calm, setCalm] = useCalmLayout()
   useCommands([
     {
       id: 'view.theme',

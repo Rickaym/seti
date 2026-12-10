@@ -1,6 +1,4 @@
 import { useSyncExternalStore } from 'react'
-import { refitAgentColors } from '@/lib/agent-color-sheet'
-import { syncThemeColor } from './theme-color'
 
 const LAYOUT_KEY = 'seti.layout'
 
@@ -28,8 +26,6 @@ function applyLayout(calm: boolean): void {
   } else {
     root.removeAttribute('data-layout')
   }
-  syncThemeColor()
-  refitAgentColors()
 }
 
 function setCalmLayout(calm: boolean): void {
