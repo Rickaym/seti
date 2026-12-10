@@ -254,6 +254,13 @@ MCP_WORDS = {
     "pending": "still connecting",
     "disabled": "disabled",
 }
+# What Seti recognises a server as, from recognised_as on /capabilities; null is the generic form.
+RECOGNISED_WORDS = {
+    "slack": "recognised as Slack",
+    "slack-client": "marked as the user's Slack",
+    "gmail": "recognised as Gmail",
+    "whatsapp": "recognised as WhatsApp",
+}
 MERGEABLE_WORDS = {"mergeable": "no merge conflicts", "conflicting": "has merge conflicts"}
 
 
@@ -571,7 +578,8 @@ TOOL_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "list_mcp_servers",
-        "List the MCP servers agents get, with connection and sign-in state and tool counts; or, with "
+        "List the MCP servers agents get, with connection and sign-in state, tool counts and the "
+        "messaging service Seti recognises each as (or generic); or, with "
         "find, search common connectors and the MCP Registry for servers to add.",
         {
             "refresh": {"type": "boolean", "description": "Probe them again first, after a change."},
@@ -994,6 +1002,14 @@ async def _attempt[T](job: Awaitable[T]) -> T | SetiError:
         return await job
     except SetiError as e:
         return e
+
+
+def recognised_words(server: Mapping[str, Any]) -> str:
+    """ ", recognised as Slack" and the like, ", generic" for none, "" when Seti did not say."""
+    if "recognised_as" not in server:
+        return ""
+    kind = server.get("recognised_as")
+    return f", {RECOGNISED_WORDS.get(str(kind), 'generic') if kind else 'generic'}"
 
 
 def runtime_note(usable: object, on: list[str], caps: Mapping[str, Any]) -> str:
@@ -2018,7 +2034,10 @@ class EaTools:
             tool_text = f", {plural(tools, 'tool')}" if status == "connected" else ""
             error = f": {clip(str(s.get('error')), 100)}" if s.get("error") and status != "connected" else ""
             only = runtime_note(s.get("runtimes"), on, caps)
-            lines.append(f"- {name_of(s)}: {MCP_WORDS.get(status, status)}{scope}{tool_text}{only}{error}")
+            kind = recognised_words(s)
+            lines.append(
+                f"- {name_of(s)}: {MCP_WORDS.get(status, status)}{scope}{tool_text}{kind}{only}{error}"
+            )
         if len(servers) > 20:
             lines.append(f"And {len(servers) - 20} more not listed.")
         return ToolResult("\n".join(lines), f"Listed {plural(len(servers), 'MCP server')}")

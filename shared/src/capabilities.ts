@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { RecognisedAs } from './mcp-recognised.js'
 import type { StoredRuntime } from './runtimes/stored.js'
 
 export const MCP_STATUSES = ['connected', 'needs-auth', 'failed', 'pending', 'disabled'] as const
@@ -47,6 +48,8 @@ export interface McpServer {
   own_client?: boolean
   /** The runtimes whose agents can use it; absent from a probe as stored or of unknown transport. */
   runtimes?: StoredRuntime[]
+  /** The messaging service Seti recognises it as, null for none; absent from a probe as stored. */
+  recognised_as?: RecognisedAs
 }
 
 export interface CommandInfo {
