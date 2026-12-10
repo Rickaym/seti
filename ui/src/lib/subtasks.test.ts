@@ -1,6 +1,7 @@
 import type { SubtaskBrief } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import {
+  applyBriefChanges,
   mergeBriefs,
   progressLine,
   runningBadge,
@@ -43,6 +44,13 @@ describe('subtaskTree', () => {
     expect(ids(subtaskTree(list))).toEqual(['a@0', 'a1@1', 'a1x@2', 'b@0'])
   })
 
+  it('builds the tree of a long flat list in linear time', () => {
+    const many = Array.from({ length: 20_000 }, (_, i) => brief(`s${String(i)}`))
+    const started = performance.now()
+    expect(subtaskTree(many)).toHaveLength(20_000)
+    expect(performance.now() - started).toBeLessThan(500)
+  })
+
   it('shows a subtask whose parent is unknown at the top level', () => {
     expect(ids(subtaskTree([brief('orphan', { parent_tool_use_id: 'gone' })]))).toEqual(['orphan@0'])
   })
@@ -67,6 +75,22 @@ describe('mergeBriefs', () => {
     const next = mergeBriefs(prev, [brief('a'), brief('b', { status: 'failed' })])
     expect(next[0]).toBe(prev[0])
     expect(next[1]?.status).toBe('failed')
+  })
+})
+
+describe('applyBriefChanges', () => {
+  it('replaces changed subtasks in place, appends new ones and drops removed ones', () => {
+    const [a, b, c] = [brief('a'), brief('b'), brief('c')]
+    const running = brief('b', { status: 'running' })
+    const next = applyBriefChanges([a, b, c], { changed: [running, brief('d')], removed: ['c'] })
+    expect(next.map((s) => s.tool_use_id)).toEqual(['a', 'b', 'd'])
+    expect(next[0]).toBe(a)
+    expect(next[1]).toBe(running)
+  })
+
+  it('keeps the list itself when nothing changed', () => {
+    const list = [brief('a')]
+    expect(applyBriefChanges(list, { changed: [], removed: [] })).toBe(list)
   })
 })
 
