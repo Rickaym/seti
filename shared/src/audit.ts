@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { ModActor, ModAuditKind } from './audit-mod.js'
 
 export const AUDIT_ACTORS = ['user', 'agent', 'system'] as const
 export type AuditActor = (typeof AUDIT_ACTORS)[number]
@@ -294,6 +295,8 @@ export const AUDIT_KINDS = [
   'system.notifications_changed',
   'system.permission_rule_added',
   'system.permission_rule_removed',
+  'system.starter_rules_applied',
+  'system.starter_rules_declined',
   'system.permission_timeout_changed',
   'system.away_changed',
   'system.secret_set',
@@ -377,19 +380,6 @@ export type AuditDetail = Record<string, AuditDetailValue>
 
 /** Values only past events carry: routines, and stale folders before orphans replaced them. */
 type RetiredKind = `routine.${string}` | 'seti.routine_updated' | 'system.stale_folders_deleted'
-
-/**
- * A kind a mod declared, recorded as `mod.<id>.<kind>`. Seti records only kinds an enabled mod
- * declares; past events keep theirs after the mod is gone, as retired kinds do.
- */
-export type ModAuditKind = `mod.${string}.${string}`
-
-/** What a mod did through the mod API is recorded as `mod:<id>`. */
-export type ModActor = `mod:${string}`
-
-export const modAuditKind = (mod: string, kind: string): ModAuditKind => `mod.${mod}.${kind}`
-
-export const modActor = (mod: string): ModActor => `mod:${mod}`
 
 export interface AuditEvent {
   id: number

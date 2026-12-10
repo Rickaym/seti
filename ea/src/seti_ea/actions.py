@@ -424,13 +424,19 @@ ACTION_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "create_context_pack",
-        "Create a context pack: reusable instructions agents can include.",
+        "Create a context pack: reusable instructions agents can include. Or pass example alone to add "
+        "one of Seti's example roles, which list_context_packs names, as a role pack of the user's.",
         {
             "name": {"type": "string", "description": "A short name."},
             "description": {"type": "string", "description": "One line on what it is for."},
             "body": {"type": "string", "description": "The instructions, in markdown."},
+            "example": {
+                "type": "string",
+                "enum": ["reviewer", "researcher"],
+                "description": "An example role to add instead of writing a pack.",
+            },
         },
-        ["name", "body"],
+        [],
     ),
     ToolSpec(
         "update_context_pack",
@@ -1404,6 +1410,15 @@ class AgentActions:
         )
 
     async def create_context_pack(self, args: Mapping[str, Any]) -> ToolResult:
+        example = arg_str(args, "example", required=False)
+        if example:
+            role = await self._seti.post(f"/context/examples/{example}")
+            added = name_of(role) if isinstance(role, dict) else example
+            return ToolResult(
+                f"Added the example role {added} as a role pack the user can change or delete. "
+                "Give it to an agent with set_agent_role.",
+                clip(f"Added example role {added}", 70),
+            )
         name = arg_str(args, "name")
         body = {
             "name": name,

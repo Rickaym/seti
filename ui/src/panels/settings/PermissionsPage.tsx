@@ -4,15 +4,17 @@ import {
   type BuiltInScope,
   type PermissionPolicy,
   type PermissionRequest,
+  type StarterRuleSet,
 } from '@seti/shared'
 import { Hand } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { apiGetValid, errorText } from '@/api'
+import { apiGet, apiGetValid, errorText } from '@/api'
 import { useTasks } from '@/hooks/useTasks'
 import { navigate } from '@/lib/route'
 import { toolLabel } from '@/lib/tool-label'
 import { InheritedRules, RuleEditor, RuleGroups } from './PermissionRules'
 import { RequestTimeout } from './RequestTimeout'
+import { StarterRules } from './StarterRules'
 import { SettingsBody, SettingsCard, SettingsHeader } from './layout'
 
 const APPLIES: Record<BuiltInScope, string> = {
@@ -20,6 +22,9 @@ const APPLIES: Record<BuiltInScope, string> = {
   sandboxed: 'sandboxed',
   unsandboxed: 'unsandboxed',
 }
+
+const NO_RULES =
+  'Rules decide which calls agents make without asking, which wait for you and which are refused. None yet: Always allow on a request adds one, you can add one here, and Seti offers starter rules when it sees a chat or mail server.'
 
 function Waiting({ requests }: { requests: readonly PermissionRequest[] }) {
   const titles = new Map(useTasks().tasks.map((task) => [task.id, task.title]))
@@ -52,16 +57,19 @@ function Waiting({ requests }: { requests: readonly PermissionRequest[] }) {
 export function PermissionsPage() {
   const [policy, setPolicy] = useState<PermissionPolicy | null>(null)
   const [waiting, setWaiting] = useState<readonly PermissionRequest[]>([])
+  const [starters, setStarters] = useState<readonly StarterRuleSet[]>([])
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
     Promise.all([
       apiGetValid('/permissions', permissionPolicySchema),
       apiGetValid('/permissions/requests', permissionRequestsSchema),
+      apiGet<StarterRuleSet[]>('/permissions/starter-rules'),
     ])
-      .then(([nextPolicy, requests]) => {
+      .then(([nextPolicy, requests, sets]) => {
         setPolicy(nextPolicy)
         setWaiting(requests)
+        setStarters(sets)
         setError('')
       })
       .catch((e: unknown) => {
@@ -91,14 +99,20 @@ export function PermissionsPage() {
       <div className="flex flex-col gap-4">
         {waiting.length > 0 && <Waiting requests={waiting} />}
         <RequestTimeout onChange={load} />
+        {starters.length > 0 && <StarterRules sets={starters} onChange={load} />}
         <SettingsCard title="Global rules">
           <RuleEditor
             rules={policy.rules}
             path="/permissions/rules"
             gaps={policy.review_gaps}
-            empty="No rules yet. Always allow on a request adds one, or add one here."
+            empty={NO_RULES}
             onChange={load}
           />
+          <p data-testid="cli-sender-hint" className="px-3 pb-2.5 text-2xs text-muted-foreground">
+            A chat or mail command counts as a sender once an Ask rule names it, such as{' '}
+            <code className="font-mono">Bash(chat-cli send:*)</code>: you then read and edit its message before it
+            sends.
+          </p>
         </SettingsCard>
         {policy.inherited.length > 0 && (
           <SettingsCard fold title="Claude Code rules">

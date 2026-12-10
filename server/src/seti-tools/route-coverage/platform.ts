@@ -79,6 +79,8 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'GET /api/context/files': ea('list_context_files'),
   'GET /api/context/files/:key': ea('read_context_file'),
   'PUT /api/context/files/:key': ea('write_context_file'),
+  'GET /api/context/examples': ea('list_context_packs'),
+  'POST /api/context/examples/:id': ea('create_context_pack'),
   'GET /api/context/packs': ea('list_context_packs'),
   'POST /api/context/packs': ea('create_context_pack'),
   'DELETE /api/context/packs/:id': ea('delete_context_pack'),

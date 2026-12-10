@@ -1,7 +1,7 @@
-import type { ContextFile, ContextPack } from '@seti/shared'
+import type { ContextFile, ContextPack, ExampleRoleId } from '@seti/shared'
 import { RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { apiGet, errorText } from '@/api'
+import { apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { DetailPane, ListPane } from '@/components/SplitPane'
 import { Button } from '@/components/ui/button'
@@ -66,7 +66,25 @@ export function ContextPanel({ selectedId }: { selectedId: string | null }) {
       </Button>
     </Hint>
   )
-  const list = <ContextList files={files} packs={packs} selected={selected} onSelect={select} agentChanged={isUnseen} />
+  const addExample = (id: ExampleRoleId) => {
+    apiPost<ContextPack>(`/context/examples/${id}`)
+      .then((pack) => {
+        load()
+        navigate('context', packSelection(pack.id), { force: true })
+      })
+      .catch((e: unknown) => toast.error(errorText(e)))
+  }
+
+  const list = (
+    <ContextList
+      files={files}
+      packs={packs}
+      selected={selected}
+      onSelect={select}
+      onAddExample={addExample}
+      agentChanged={isUnseen}
+    />
+  )
 
   return (
     <div className="flex h-full min-h-0">

@@ -801,7 +801,11 @@ message back, while its row reads "Waiting on" and the helper's title; past the 
 is interrupted, the helper's end arrives as an update instead. A helper cannot start agents, and
 an agent may have 4 helpers running and spend $10 on helpers a day.
 
-Seti ships no roles; you write your own on the Context page under Roles. A role can name the
+Seti ships no roles; you write your own on the Context page under Roles, or start from one of
+two examples there: PR reviewer, which reads a pull request and comments on it, and Researcher,
+which investigates a question and writes a report to its Seti workspace. Seti adds an example only
+when you pick it, never over a pack of the same name, and it is then your own role to change or
+delete (ENT-27 in [the protocol](protocol.md#32-turn-session-workspace)). A role can name the
 model its agents run on: open the role and pick one under Runs on. A start that names the role,
 such as `start_task` with `role: "Release lead"`, then runs on that model unless it names its own;
 while that runtime is off the agent runs on your default and its setup says why. A Codex agent's
@@ -940,6 +944,16 @@ Settings, Permissions holds the permission rules and the Request timeout, 1 h by
 nobody answers in that time is denied as timed out (PERM-7 and PERM-8 in
 [the protocol](protocol.md#74-permission-rules-and-requests)). Off keeps a request waiting until
 you answer it.
+
+A fresh install has no rules of yours, so every call outside an agent's own folders asks. When a
+probe lists an MCP server with a tool that sends, such as a chat or mail server, the same page
+offers a starter set for it, read from the server's own tools: Allow for its reads, Review for its
+sends and Ask for its deletes, each part shown in words with the tools it names. Apply adds the set
+as global rules in one step, with Undo in its notice; Decline stops the offer for that server. A
+server that any rule names already gets no offer, and nothing applies without your Apply (PERM-33).
+Pushes and GitHub writes outside your organisations already ask on their own, so no set covers
+them. A chat or mail command-line tool becomes a sender once an Ask rule names it, such as
+`Bash(chat-cli send:*)` (see [Command-line senders](providers.md#command-line-senders)).
 
 ### Backups
 
