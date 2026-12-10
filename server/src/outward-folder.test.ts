@@ -11,7 +11,7 @@ vi.mock('./aws-access.js', () => ({ sandboxed: async () => Promise.resolve(state
 
 const home = os.homedir()
 const cwd = path.join(home, 'work', 'agent')
-const task = { id: 'view', cwd, dirs: [], repos: [], home_access: false } as unknown as Task
+const task = { id: 'view', root: null, cwd, dirs: [], repos: [], home_access: false } as unknown as Task
 const box = sandboxDirOf('view')
 
 describe("how the host sees an agent's git", () => {

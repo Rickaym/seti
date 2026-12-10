@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { binaryPath } from './binaries.js'
-import { CLAUDE_HOME, SETI_HOME, WORKTREE_ROOT } from './config.js'
+import { AGENTS_ROOT, CLAUDE_HOME, SETI_HOME, WORKTREE_ROOT } from './config.js'
 import { gitBadge, unsavedWork } from './git-state.js'
 import {
   agentGit,
@@ -323,6 +323,7 @@ function inSandbox(cwd: string, script: string): string {
     setiHome: SETI_HOME,
     worktreeRoot: WORKTREE_ROOT,
     claudeHome: CLAUDE_HOME,
+    agents: { root: AGENTS_ROOT, own: [] },
     taskDir,
     cwd,
     dirs: [],

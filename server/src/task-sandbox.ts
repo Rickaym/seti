@@ -2,47 +2,43 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { AWS_CREDENTIALS_PATH, extraDirs, type MemoryCap, type Task } from '@seti/shared'
-import { agentPaths, type AgentRef } from './agent-paths.js'
+import { type MemoryCap, type Task, AWS_CREDENTIALS_PATH } from '@seti/shared'
+import { agentPathsOnDisk } from './agent-paths.js'
+import { ownInRoot } from './agent-root.js'
 import { findBinary } from './binaries.js'
 import { CONNECTOR_SCOPE } from './claude-login-file.js'
-import { CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME, WORKTREE_ROOT } from './config.js'
+import { AGENTS_ROOT, CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME, WORKTREE_ROOT } from './config.js'
 import { connectionEnv } from './egress-connections.js'
-import { SANDBOX_SHIMS, shimmedPath, writeGitShim } from './git-shim.js'
+import { SANDBOX_SHIMS, shimmedPath } from './git-shim.js'
 import type { SandboxPlan, SshPlan } from './launch-plan.js'
-import { borrowedServers, ownProjects, readHostConfig } from './mcp-borrowed.js'
 import { launch, type ScopePlan } from './memory-scope.js'
 import { memoryEnv } from './node-heap.js'
-import { sandboxDirOf } from './owned-dirs.js'
 import { modelProxyHere, proxyAwsToken, proxyGone, proxyHere, sshAgentHere } from './proxy-owner.js'
 import { GEMINI_KEY_ENV } from './runtimes/gemini/launch.js'
 import { awsToken } from './sandbox-aws-token.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
-import { headerCovers, sandboxClaudeJson } from './sandbox-claude-json.js'
-import { CODEX_DIR, codexMountPoints, EMPTY_DIR, EMPTY_FILE, MODEL_KEY_ENV, SKILLS_HOME } from './sandbox-codex.js'
+import { CODEX_DIR, MODEL_KEY_ENV } from './sandbox-codex.js'
 import { DOCKER_ENV, endSandboxEngine, engineEntry, sandboxDocker } from './sandbox-docker.js'
 import { SANDBOX_ENV_FILE, writeSandboxEnv } from './sandbox-env-file.js'
-import { prepareGemini } from './sandbox-gemini.js'
 import { gitEnv } from './sandbox-git.js'
-import { forgetSandboxSignIns, mcpTokens, proxiedServers, signedInServers } from './sandbox-mcp.js'
-import {
-  checkoutOf,
-  mountProblem,
-  SANDBOX_CA,
-  SANDBOX_RUN,
-  SANDBOX_SSH_AGENT,
-  sandboxMounts,
-  type Maintenance,
-  type SandboxLayout,
-} from './sandbox-mounts.js'
+import { homeInside, SANDBOX_SSH_AGENT } from './sandbox-home.js'
+import { SANDBOX_CA, SANDBOX_RUN, sandboxMounts, type Maintenance, type SandboxLayout } from './sandbox-mounts.js'
 import { sandboxBrowserDb } from './sandbox-nssdb.js'
 import { sandboxDirs, type SandboxDirs } from './sandbox-own-dirs.js'
+import {
+  prepareDirs,
+  prepareRuntime,
+  prepareWork,
+  SANDBOX_TOOL_SHELL,
+  sandboxFolders,
+  workOf,
+} from './sandbox-prepare.js'
 import { prepareSandboxSsh } from './sandbox-ssh-files.js'
 import { sandboxView } from './sandbox-view.js'
 import { homeExcluded, type SandboxContext, sandboxHiddenPaths } from './sandbox.js'
 import { SSH_AGENT_SOCKET, stopSshAgent } from './ssh-agent.js'
 import { closeTaskProxy, openModelProxy, openTaskSsh, sandboxCaPublic, startProxy } from './task-proxy.js'
-import { toolShellEnv, writeToolShell } from './tool-shell.js'
+import { toolShellEnv } from './tool-shell.js'
 
 /** The loopback port inside a sandbox where socat hands connections to the task's proxy socket. */
 const PROXY_PORT = 3128
@@ -108,10 +104,15 @@ export interface SandboxEnvOptions {
   codex?: { modelKey: string | null }
   /** A Gemini agent: the connection variable that holds its Gemini API key. */
   gemini?: { modelKey: string | null }
+  /**
+   * A rooted agent: its home holds its caches, so PNPM_HOME, which names the user's pnpm folder,
+   * stays outside and pnpm keeps its store in the agent's home.
+   */
+  rooted?: boolean
 }
 
-/** Where the sandbox sees the prefix its tools start through, in its read-only run directory. */
-const SANDBOX_TOOL_SHELL = `${SANDBOX_RUN}/tool-shell`
+/** The server's variables a rooted agent's sandbox leaves out, since they name the user's home. */
+const NOT_ROOTED = new Set(['PNPM_HOME'])
 
 /** The placeholder of the connection variable that holds the agent's model key, if it has one. */
 const keyPlaceholder = (options: SandboxEnvOptions, modelKey: string | null) =>
@@ -158,8 +159,10 @@ export function sandboxEnv(
   options: SandboxEnvOptions,
 ): Record<string, string> {
   const env: Record<string, string> = {}
+  const passed = (key: string) =>
+    (PASSED_ENV.includes(key) || key.startsWith('LC_')) && !(options.rooted === true && NOT_ROOTED.has(key))
   for (const [key, value] of Object.entries(source)) {
-    if (value !== undefined && (PASSED_ENV.includes(key) || key.startsWith('LC_'))) {
+    if (value !== undefined && passed(key)) {
       env[key] = value
     }
   }
@@ -199,21 +202,22 @@ export function sandboxEnv(
   }
 }
 
-const taskDir = sandboxDirOf
-
 /** The host directory a task's sandbox sees as /tmp. */
-export const sandboxTmpDir = (taskId: string) => path.join(taskDir(taskId), 'tmp')
+export const sandboxTmpDir = (taskId: string) => agentPathsOnDisk(taskId).tmp
 
 /** Stops a task's proxy and ssh-agent, as when it is archived; its next session starts them again. */
 export async function stopTaskSandbox(taskId: string): Promise<void> {
   await proxyGone(taskId, async () => closeTaskProxy(taskId))
 }
 
-/** Stops a deleted task's proxy and removes its sandbox state. */
+/** Stops a deleted task's proxy and removes its sandbox state; a root goes with its folders. */
 export async function removeTaskSandbox(taskId: string): Promise<void> {
   await stopTaskSandbox(taskId)
-  await endSandboxEngine(taskId, taskDir(taskId))
-  fs.rmSync(taskDir(taskId), { recursive: true, force: true })
+  const folders = agentPathsOnDisk(taskId)
+  await endSandboxEngine(taskId, folders)
+  if (folders.root === null) {
+    fs.rmSync(folders.state, { recursive: true, force: true })
+  }
 }
 
 interface SpawnInSandbox {
@@ -271,18 +275,10 @@ async function sandboxSsh(taskId: string, plan: SshPlan | null, at: { dir: strin
     await stopSshAgent(taskId)
     return null
   }
-  const ssh = prepareSandboxSsh({ taskDir: at.dir, home: at.home, proxy: { socat: at.socat, port: PROXY_PORT }, plan })
+  const proxy = { socat: at.socat, port: PROXY_PORT }
+  const ssh = prepareSandboxSsh({ taskDir: at.dir, home: at.home, proxy, plan })
   await sshAgentHere(taskId, async () => openTaskSsh(taskId))
   return ssh
-}
-
-function prepareDirs(dir: string): void {
-  for (const sub of ['home', 'tmp', 'run']) {
-    fs.mkdirSync(path.join(dir, sub), { recursive: true, mode: 0o700 })
-  }
-  fs.chmodSync(dir, 0o700)
-  writeToolShell(path.join(dir, 'run', path.basename(SANDBOX_TOOL_SHELL)))
-  writeGitShim(path.join(dir, 'run', path.basename(SANDBOX_SHIMS)))
 }
 
 interface Reach {
@@ -327,65 +323,6 @@ async function modelReach(task: Task, request: SandboxRequest): Promise<Reach> {
   return { ssh: null, options: { ...own, codex, connections: connectionEnv(key === null ? [] : [key]) } }
 }
 
-/** Where a bare maintenance session of the agent works: an empty folder of its own. */
-export const bareWorkDir = (agent: AgentRef) => path.join(agentPaths(agent).maintenance, 'work')
-
-/** The folders a sandbox works in: the agent's, or for a bare session only its empty folder. */
-function workOf(task: Task, maintenance: Maintenance | undefined) {
-  if (maintenance?.bare === true) {
-    return { cwd: bareWorkDir(task), dirs: [], readDirs: [], homeAccess: false, workspace: null }
-  }
-  const { cwd, read_dirs: readDirs, home_access: homeAccess } = task
-  return { cwd, dirs: extraDirs(task), readDirs, homeAccess, workspace: agentPaths(task).files }
-}
-
-/** Checks the work folders can be mounted and makes the ones Seti owns. */
-function prepareWork(layout: SandboxLayout, readDirs: readonly string[]): void {
-  if (layout.maintenance?.bare === true) {
-    fs.mkdirSync(layout.cwd, { recursive: true, mode: 0o700 })
-    return
-  }
-  for (const workDir of [layout.cwd, ...layout.dirs, ...readDirs]) {
-    const problem = mountProblem(workDir, layout)
-    if (problem !== null) {
-      throw new Error(`The sandbox cannot run this agent: ${problem}. Start it without the sandbox instead.`)
-    }
-  }
-  if (layout.workspace !== undefined && layout.workspace !== null) {
-    fs.mkdirSync(layout.workspace, { recursive: true, mode: 0o700 })
-  }
-}
-
-/**
- * Claude Code's configuration in the agent's private home, filtered to what the agent may use;
- * a server Seti runs on the host reaches it through the relay instead.
- */
-function prepareClaude(task: Task, plan: SandboxPlan, layout: SandboxLayout): void {
-  const projects = [task.cwd, checkoutOf(task.cwd, layout) ?? task.cwd]
-  const denied = new Set(plan.denied)
-  const hostConfig = readHostConfig()
-  sandboxClaudeJson(hostConfig, path.join(layout.taskDir, 'home', '.claude.json'), {
-    signedIn: signedInServers(),
-    projects: [...new Set(projects)],
-    denied: new Set([...denied, ...plan.hosted]),
-    covered: headerCovers(plan.grant.connections),
-    borrowed: borrowedServers(hostConfig, ownProjects(task.cwd), (name) => plan.borrowed.includes(name)),
-  })
-  forgetSandboxSignIns(path.join(layout.taskDir, 'home', '.claude'), proxiedServers(mcpTokens, denied))
-}
-
-/** Codex's home in the agent's private home, with the places its locked files are mounted on. */
-function prepareCodex(dir: string): void {
-  const { files, dirs } = codexMountPoints(path.join(dir, 'home'))
-  const skillsHome = [path.join(dir, SKILLS_HOME), path.join(dir, SKILLS_HOME, 'skills')]
-  for (const folder of [path.join(dir, 'home', CODEX_DIR), path.join(dir, EMPTY_DIR), ...skillsHome, ...dirs]) {
-    fs.mkdirSync(folder, { recursive: true, mode: 0o700 })
-  }
-  for (const file of [...files, path.join(dir, EMPTY_FILE)]) {
-    fs.closeSync(fs.openSync(file, 'a', 0o600))
-  }
-}
-
 /**
  * Prepares a task's sandbox: its state directories, filtered Claude Code config and egress
  * proxy. Throws when a sandbox tool is missing or a task directory cannot be mounted.
@@ -398,9 +335,10 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const { ctx, plan } = request
   const { policy } = plan
   const maintenance = request.maintenance
-  const folders = agentPaths(task)
-  const dir = maintenance === undefined ? folders.state : folders.maintenance
+  const folders = sandboxFolders(task, maintenance)
+  const { dir } = folders
   const { readDirs, ...work } = workOf(task, maintenance)
+
   const layout: SandboxLayout = {
     home: ctx.home,
     setiHome: SETI_HOME,
@@ -408,7 +346,9 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
     claudeHome: CLAUDE_HOME,
     taskDir: dir,
     ...work,
-    ownRoot: SCRATCH_ROOT,
+    ownRoot: folders.rw ?? SCRATCH_ROOT,
+    ...(folders.rw === undefined ? {} : { rw: folders.rw }),
+    agents: { root: AGENTS_ROOT, own: ownInRoot(task) },
     readOnly: [...plan.readOnly, ...readDirs],
     caDir: '',
     systemBundle: null,
@@ -422,14 +362,8 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
     ...(plan.gemini === undefined ? {} : { gemini: true }),
   }
   prepareWork(layout, readDirs)
-  prepareDirs(dir)
-  if (plan.codex !== undefined) {
-    prepareCodex(dir)
-  } else if (plan.gemini !== undefined) {
-    prepareGemini(dir, layout)
-  } else if (maintenance?.bare !== true) {
-    prepareClaude(task, plan, layout)
-  }
+  prepareDirs(task, folders)
+  prepareRuntime(task, plan, layout, folders)
   const reach =
     maintenance === undefined
       ? await grantedReach(task, request, { dir, home: ctx.home, socat })
@@ -441,7 +375,8 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   writeSandboxEnv(path.join(dir, 'run'), reach.options.connections ?? {})
   const view = await sandboxView(ready)
   const engine = await sandboxDocker(task, request, ready, { mounts: sandboxMounts(ready, view), readDirs })
-  const env = { ...sandboxEnv(process.env, ctx.home, reach.options), ...(engine === null ? {} : DOCKER_ENV) }
+  const envOptions = { ...reach.options, ...(folders.rw === undefined ? {} : { rooted: true }) }
+  const env = { ...sandboxEnv(process.env, homeInside(layout), envOptions), ...(engine === null ? {} : DOCKER_ENV) }
   const command = (program: string, args: readonly string[], options: SandboxCommandOptions = {}) => {
     const mounts = sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : [])
     const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat, engine !== null), 'seti', program]

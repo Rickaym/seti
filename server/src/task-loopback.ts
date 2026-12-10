@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
-import { sandboxDirOf } from './owned-dirs.js'
+import { agentPathsOnDisk } from './agent-paths.js'
 
 /** Where an unsandboxed agent's proxy listens on loopback, and the token its URL carries. */
 export interface LoopbackAt {
@@ -12,7 +12,7 @@ export interface LoopbackAt {
 const loopbackAt = z.object({ port: z.int().min(1).max(65535), token: z.string().regex(/^[0-9a-f]{32}$/) })
 
 /** The agent's state folder for its proxy; the node and the control plane both read it. */
-const runDir = (taskId: string) => path.join(sandboxDirOf(taskId), 'run')
+const runDir = (taskId: string) => agentPathsOnDisk(taskId).run
 
 const loopbackFile = (taskId: string) => path.join(runDir(taskId), 'loopback.json')
 

@@ -352,9 +352,9 @@ Report a vulnerability through GitHub's private vulnerability reporting on
 - A name renamed in place (an agent, a terminal, a pad, a page title) uses `InlineEdit`: Enter or
   leaving the field keeps it, Esc puts it back, and a blank or unchanged name changes nothing.
 - A short state or kind on a row (running, failed, Built-in, installed) is a `Badge`
-  (`ui/src/components/ui/badge.tsx`): muted or outline for a kind, success, warning or destructive
-  for a state, primary for Seti's own; `strong` fills it for the state that needs the eye, such as
-  a running agent. Names, links and counts are not badges.
+  (`ui/src/components/ui/badge.tsx`): muted or outline for a kind, running, success, warning or
+  destructive for a state, primary for Seti's own; `strong` fills it for the state that needs the
+  eye, such as a running agent. Names, links and counts are not badges.
 - Components come from `ui/src/components/ui` (shadcn) and colours from the theme tokens, so every
   theme and both modes work.
 

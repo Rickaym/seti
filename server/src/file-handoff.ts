@@ -33,7 +33,7 @@ const EXT_MAX = 16
 
 /** The folders the task's agent works in, as the Files view and its sandbox see them. */
 export async function reachOf(task: Task): Promise<FileContext> {
-  const rules = fileRules(task.id, await sandboxPolicy.get(), sandboxContext())
+  const rules = fileRules(task, await sandboxPolicy.get(), sandboxContext())
   return { task, rules, roots: taskRoots(task, rules) }
 }
 

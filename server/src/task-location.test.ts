@@ -3,9 +3,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { AuditEvent, AuditPage, Task } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { agentPaths } from './agent-paths.js'
 import { createApp } from './app.js'
 import { capabilityCache } from './capabilities.js'
-import { CLAUDE_HOME, SCRATCH_ROOT } from './config.js'
+import { AGENTS_ROOT, CLAUDE_HOME, SCRATCH_ROOT } from './config.js'
 import { sql, tasks } from './db.js'
 import type { FakeSession } from './fake-sdk.js'
 import { projectSlug } from './sandbox-mounts.js'
@@ -16,7 +17,6 @@ import { callSetiTool } from './seti-tools/server.js'
 import { taskFolderContext, titleSlug } from './task-location.js'
 import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
-import { workspaceDir } from './workspace/dir.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -120,10 +120,17 @@ async function moveTo(taskId: string, target: string) {
 }
 
 describe('starting an agent', () => {
-  it('gives it a fresh working directory of its own under the work folder', async () => {
+  it('gives it a root of its own, mode 700, and works in the working folder inside it', async () => {
     const task = await settledTask({ title: 'Plan the Q4 offsite!' })
-    expect(task.cwd).toBe(path.join(SCRATCH_ROOT, `plan-the-q4-offsite-${task.id.slice(0, 8)}`))
+    const root = path.join(AGENTS_ROOT, task.id)
+    expect(task.root).toBe(root)
+    expect(task.cwd).toBe(path.join(root, 'rw', 'work'))
     expect(task).toMatchObject({ repo_id: null, repos: [], dirs: [], worktree: false, home_access: false })
+    expect(fs.statSync(root).mode & 0o777).toBe(0o700)
+    for (const dir of ['rw', 'rw/home', 'rw/tmp', 'rw/work', 'files', 'run', 'ssh', 'secrets']) {
+      expect(fs.lstatSync(path.join(root, dir)).isDirectory()).toBe(true)
+    }
+    expect(fs.existsSync(SCRATCH_ROOT) ? fs.readdirSync(SCRATCH_ROOT) : []).toEqual([])
     expect(fs.statSync(task.cwd).isDirectory()).toBe(true)
     expect(fs.existsSync(path.join(task.cwd, '.git'))).toBe(false)
     expect(sdk.fake.last?.options.cwd).toBe(task.cwd)
@@ -142,13 +149,13 @@ describe('starting an agent', () => {
       ref: 'dev',
     }
     const task = await settledTask({ title: 'Old fields', ...old })
-    expect(task.cwd).toBe(path.join(SCRATCH_ROOT, `old-fields-${task.id.slice(0, 8)}`))
+    expect(task.cwd).toBe(path.join(AGENTS_ROOT, task.id, 'rw', 'work'))
     expect(task).toMatchObject({ repo_id: null, repos: [], dirs: [], worktree: false })
 
     const planned = await send('POST', '/tasks/start', { prompt: 'Look around', ...old, repo_id: undefined })
     expect(planned.status).toBe(200)
     await waitIdle(planned.body.data.id)
-    expect(path.dirname(planned.body.data.cwd)).toBe(SCRATCH_ROOT)
+    expect(planned.body.data.cwd).toBe(path.join(AGENTS_ROOT, planned.body.data.id, 'rw', 'work'))
     expect(planned.body.data.repos).toEqual([])
   })
 
@@ -164,6 +171,7 @@ describe('starting an agent', () => {
     expect(context).toContain(`Your own working folder is ${task.cwd}.`)
     expect(context).toContain('git clone or gh repo clone')
     expect(context).toContain('make worktrees inside it')
+    expect(context).toContain('Never clone into /tmp or anywhere else.')
     expect(context).toContain('git fetch --refetch --no-filter origin')
     expect(context).toContain('seti set_working_directory')
     expect(JSON.stringify(sdk.fake.last?.options.systemPrompt)).toContain('Your own working folder is')
@@ -205,7 +213,7 @@ describe('an agent moving its session into a clone', () => {
     expect(session.options).toMatchObject({
       cwd: clone,
       resume: sessionId,
-      additionalDirectories: [task.cwd, workspaceDir(task.id)],
+      additionalDirectories: [task.cwd, agentPaths(task).files],
     })
     const newProject = path.join(CLAUDE_HOME, 'projects', projectSlug(clone))
     expect(fs.existsSync(path.join(newProject, `${sessionId}.jsonl`))).toBe(true)
@@ -256,7 +264,7 @@ describe('an agent from before agents cloned for themselves', () => {
     const task = await settledTask({ title: 'Reads notes' })
     await sql`INSERT INTO task_dir (task_id, dir) VALUES (${task.id}, ${notes})`
     expect((await required(task.id)).dirs).toEqual([notes])
-    expect((await nextTurn(task.id)).options).toMatchObject({ additionalDirectories: [notes, workspaceDir(task.id)] })
+    expect((await nextTurn(task.id)).options).toMatchObject({ additionalDirectories: [notes, agentPaths(task).files] })
     expect(await taskFolderContext(task.id)).toContain(`Your own working folder is ${task.cwd}.`)
 
     const id = `old-dir-${crypto.randomUUID().slice(0, 8)}`
@@ -274,7 +282,7 @@ describe('an agent from before agents cloned for themselves', () => {
 
   it('always gives the agent its workspace as a working directory, once and never as cwd', async () => {
     const task = await settledTask({ title: 'Keeps notes' })
-    const workspace = workspaceDir(task.id)
+    const workspace = agentPaths(task).files
     expect((await nextTurn(task.id)).options.additionalDirectories).toEqual([workspace])
     const listed = await sessionOptions({ ...task, sandbox: false, dirs: [workspace, notes] }, new AbortController())
     expect(listed.additionalDirectories).toEqual([workspace, notes])

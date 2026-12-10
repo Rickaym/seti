@@ -93,6 +93,22 @@ function shapeRefusal(dir: string, rootPath: string): string | null {
   return dir === rootPath || path.dirname(dir) !== rootPath ? `${dir} is not directly inside ${rootPath}` : null
 }
 
+/**
+ * Makes a new folder `name` exactly one level below an owned root, mode 700, making the root
+ * first when it is missing; refuses a name that is not one plain level or a folder already there.
+ */
+export function makeOwnedDir(root: OwnedRoot, name: string): string {
+  const rootPath = OWNED_ROOTS[root]
+  const dir = path.join(rootPath, name)
+  const shape = shapeRefusal(dir, rootPath)
+  if (shape !== null) {
+    throw new Error(shape)
+  }
+  fs.mkdirSync(rootPath, { recursive: true, mode: 0o700 })
+  fs.mkdirSync(dir, { mode: 0o700 })
+  return dir
+}
+
 /** Why `dir` is not a real directory whose real path stays in the root; else that real path. */
 function entryRefusal(dir: string, rootPath: string): { refusal: string } | { real: string } {
   const stat = fs.lstatSync(dir, { throwIfNoEntry: false })

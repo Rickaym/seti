@@ -197,19 +197,31 @@ class Walk {
     this.files = []
     const stats = await Promise.all(batch.map(async ({ file }) => fs.promises.lstat(file).catch(() => null)))
     for (const [index, stat] of stats.entries()) {
-      if (stat === null || (stat.nlink > 1 && this.links.seen(stat.dev, stat.ino))) {
+      if (stat === null) {
+        continue
+      }
+      const place = batch[index]?.place ?? null
+      const link = stat.nlink > 1 ? `${String(stat.dev)}:${String(stat.ino)}` : null
+      if (link !== null && this.links.seen(stat.dev, stat.ino)) {
+        this.splitAgain(place, link)
         continue
       }
       this.total = tallied(this.total, stat.size)
-      const place = batch[index]?.place ?? null
       if (place !== null) {
-        this.split?.add(place, stat.size)
+        this.split?.add(place, stat.size, link)
       }
       const top = batch[index]?.top ?? null
       const child = top === null ? undefined : this.children.get(top)
       if (top !== null && child !== undefined) {
         this.children.set(top, tallied(child, stat.size))
       }
+    }
+  }
+
+  /** A further name of a hard-linked file: the split may move it to the place that owns it. */
+  private splitAgain(place: FilePlace | null, link: string): void {
+    if (place !== null) {
+      this.split?.relink(link, place)
     }
   }
 

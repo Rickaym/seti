@@ -9,7 +9,7 @@ import { ModStatusMarker } from './ModStatusMarker'
 import { GLYPH_COLOUR, statusLabel, statusLightTitle, subagentsHint } from './status-label'
 
 const STATUS_STYLE: Record<TaskDisplayStatus, { variant: BadgeVariant; strong?: boolean }> = {
-  running: { variant: 'primary', strong: true },
+  running: { variant: 'running', strong: true },
   idle: { variant: 'success' },
   complete: { variant: 'success', strong: true },
   error: { variant: 'destructive' },
@@ -171,7 +171,7 @@ export function TodoLight({ status, agent }: { status: TodoStatus; agent: TaskDi
 }
 
 const SUBTASK_VARIANT: Record<SubtaskStatus, BadgeVariant> = {
-  running: 'primary',
+  running: 'running',
   completed: 'success',
   failed: 'destructive',
   stopped: 'muted',

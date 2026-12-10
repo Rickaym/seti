@@ -8,7 +8,7 @@ export const statusLabel = (status: TaskDisplayStatus): string => LABELS[status]
 
 /** Success and warning lean toward the text colour so every glyph keeps 3:1 on its row. */
 export const GLYPH_COLOUR: Readonly<Record<TaskDisplayStatus, string>> = {
-  running: 'text-primary',
+  running: 'text-running',
   idle: 'text-[color-mix(in_srgb,var(--success)_70%,var(--foreground))]',
   complete: 'text-[color-mix(in_srgb,var(--success)_70%,var(--foreground))]',
   error: 'text-destructive',

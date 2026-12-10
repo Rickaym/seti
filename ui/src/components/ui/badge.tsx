@@ -10,6 +10,7 @@ const badgeVariants = cva(
         muted: 'bg-muted text-muted-foreground',
         outline: 'border-border text-muted-foreground',
         primary: 'bg-primary/15 text-primary',
+        running: 'bg-running/15 text-running',
         success: 'bg-success/20 text-foreground',
         warning: 'bg-warning/20 text-foreground',
         destructive: 'bg-destructive/20 text-destructive',
@@ -18,6 +19,7 @@ const badgeVariants = cva(
     },
     compoundVariants: [
       { variant: 'primary', strong: true, className: 'bg-primary text-primary-foreground' },
+      { variant: 'running', strong: true, className: 'bg-running text-primary-foreground' },
       { variant: 'success', strong: true, className: 'bg-success text-success-foreground' },
       { variant: 'warning', strong: true, className: 'bg-warning/40' },
     ],

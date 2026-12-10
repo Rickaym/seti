@@ -230,7 +230,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const seen = useSeenCard<HTMLElement>(permissionCardKey(request.id))
   const [busy, flight] = useSingleFlight()
   const [everyAgent, setEveryAgent] = useState(false)
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(request.plain?.denyNote ?? '')
   const plain = usePlainAnswers(request.task_id)
   const scopeId = useId()
   const edits = useCardEdits(request)

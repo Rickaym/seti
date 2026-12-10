@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import { StringDecoder } from 'node:string_decoder'
 import type { ShellProgress, ShellResult, Task } from '@seti/shared'
+import { hostRootEnv } from './agent-root.js'
 import { inBackground } from './background.js'
 import { now, tasks } from './db.js'
 import { HttpError } from './http.js'
@@ -186,7 +187,7 @@ async function startShell(task: Task, command: string): Promise<ChildProcess> {
     return sandbox.spawn('/bin/bash', ['-lc', command], { detached: true, stdin: 'ignore', scope })
   }
   const runtime = scope === null ? {} : { XDG_RUNTIME_DIR: scope.host.runtimeDir }
-  const env = { ...agentEnv(scope?.cap ?? null), ...(await hostEnvFor(task)), ...runtime }
+  const env = { ...agentEnv(scope?.cap ?? null), ...hostRootEnv(task), ...(await hostEnvFor(task)), ...runtime }
   return launch(scope, '/bin/bash', ['-lc', command], (program, args) =>
     spawn(program, args, { cwd: task.cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true }),
   )

@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
 import { AGENTS_ROOT } from './config.js'
@@ -53,6 +54,16 @@ export function agentPaths(agent: AgentRef): AgentPaths {
   const rw = path.join(root, RW)
   const own = { home: path.join(rw, 'home'), tmp: path.join(rw, 'tmp') }
   return { root, files: path.join(root, 'files'), secrets: path.join(root, 'secrets'), ...own, ...stateFolders(root) }
+}
+
+/**
+ * The agent's folders when only its id is at hand and the database is not, as in the process that
+ * runs proxies: a root in the agents root counts, since Seti makes every root there.
+ */
+export function agentPathsOnDisk(taskId: string): AgentPaths {
+  const root = newAgentRoot(taskId)
+  const made = fs.lstatSync(root, { throwIfNoEntry: false })?.isDirectory() === true
+  return agentPaths({ id: taskId, root: made ? root : null })
 }
 
 /** The one folder the sandbox binds writable, holding home, tmp and work; null without a root. */

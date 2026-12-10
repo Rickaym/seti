@@ -241,6 +241,22 @@ clone fetches old file versions from the remote when a command needs them, so `g
 an old commit, `git log -p` and `git blame` need the agent's access to that host, as later fetches
 do.
 
+## One root per agent
+
+A new agent keeps everything in one root, `SETI_AGENTS_ROOT/<task>` ([ENT-26](protocol.md#31-agent)),
+mode 700. Its sandbox binds only the root's `rw/` folder writable, holding the agent's home, `/tmp`
+and working folder, and its `files/` folder; the root, its `secrets/` folder and every other
+agent's root stay out of the sandbox, and `run/` and `ssh/`, which Seti writes, are read-only at
+their sandbox places ([SBX-22](protocol.md#72-sandbox)). A rooted agent gets none of the package
+caches older agents share: every tool's cache lives in its own home, so one agent cannot plant a
+package another installs, and a hard link from its cache reaches only its own files.
+
+The agent can rename its home, `/tmp` or working folder inside `rw/` and leave a link in its
+place. Seti checks each is a real folder before every start, archive and Files view of the agent,
+and refuses to go on otherwise, naming the folder ([SBX-23](protocol.md#72-sandbox)); move the
+link aside and the agent starts again. An unsandboxed agent gets the same folders and is told to
+keep its clones in its working folder, but nothing holds it there.
+
 ## The egress CA inside a sandbox
 
 The proxy signs the hosts where it adds a credential with CAs Seti makes, each name-constrained to

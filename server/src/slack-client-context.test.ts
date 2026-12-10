@@ -20,8 +20,9 @@ beforeEach(() => {
 })
 
 describe('slackClientContext', () => {
-  it('tells an agent with the marked Slack server how Markdown joins lines', async () => {
+  it('tells an agent with the marked Slack server the message argument and how Markdown joins lines', async () => {
     expect(await slackClientContext(TASK)).toBe(SLACK_CLIENT_NOTE)
+    expect(SLACK_CLIENT_NOTE).toContain('message in its text argument')
     expect(SLACK_CLIENT_NOTE).toContain('text/plain')
   })
 

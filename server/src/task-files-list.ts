@@ -10,6 +10,7 @@ import {
   type RecentFiles,
   type ResolvedPath,
 } from '@seti/shared'
+import { AGENTS_ROOT } from './config.js'
 import { HttpError } from './http.js'
 import { withinFolder } from './path-within.js'
 import {
@@ -252,12 +253,22 @@ function locateExisting(files: FileContext, candidate: Candidate): Located | nul
   }
 }
 
-/** The id of the task whose workspace holds an absolute path, by its folder name; else null. */
+/**
+ * The id of the task whose workspace holds an absolute path, by its folder name in the workspace
+ * root or by its root's name for the files folder of a root; else null.
+ */
 export function workspaceOwner(raw: string, home: string): string | null {
   const expanded = path.normalize(expandHome(raw.trim(), home))
-  for (const base of new Set([WORKSPACE_ROOT, realOr(WORKSPACE_ROOT)])) {
-    const [owner = ''] = path.relative(base, expanded).split(path.sep)
-    if (path.isAbsolute(expanded) && withinFolder(expanded, base) && owner !== '') {
+  if (!path.isAbsolute(expanded)) {
+    return null
+  }
+  const bases = [
+    ...[WORKSPACE_ROOT, realOr(WORKSPACE_ROOT)].map((base) => ({ base, inside: null })),
+    ...[AGENTS_ROOT, realOr(AGENTS_ROOT)].map((base) => ({ base, inside: 'files' })),
+  ]
+  for (const { base, inside } of bases) {
+    const [owner = '', folder = ''] = path.relative(base, expanded).split(path.sep)
+    if (withinFolder(expanded, base) && owner !== '' && (inside === null || folder === inside)) {
       return owner
     }
   }

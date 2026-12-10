@@ -11,6 +11,7 @@ import {
   type Task,
 } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { agentPathsOnDisk } from './agent-paths.js'
 import { createApp } from './app.js'
 import { removeTaskFiles } from './archive-files.js'
 import { tasks } from './db.js'
@@ -18,7 +19,6 @@ import { sessionOptions, setupKey } from './session-spec.js'
 import { renderGuide, workspaceLine } from './seti-guide.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
-import { workspaceDir } from './workspace/dir.js'
 import { openWorkspace } from './workspace/engine.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -178,7 +178,7 @@ describe("an agent's role pack", () => {
     await setRole(task.id, own.id)
     const append = await appendOf(task.id)
     const at = (text: string) => append.indexOf(text)
-    expect(at(workspaceLine(workspaceDir(task.id)))).toBe(0)
+    expect(at(workspaceLine(agentPathsOnDisk(task.id).files))).toBe(0)
     expect(at(renderGuide({ mode: task.input_mode }).trim())).toBeGreaterThan(0)
     expect(append).toContain(
       '## Your role\nThe user gave you this standing role; it holds on every turn.\n\nRelease lead: delegate the work.',
@@ -201,7 +201,7 @@ describe("an agent's role pack", () => {
     const peer = await newTask('Role peer')
     await openWorkspace(peer.id)
     await openWorkspace(task.id)
-    const read = (id: string, rel: string) => fs.readFileSync(path.join(workspaceDir(id), rel), 'utf8')
+    const read = (id: string, rel: string) => fs.readFileSync(path.join(agentPathsOnDisk(id).files, rel), 'utf8')
     expect(read(task.id, 'task.md')).toContain('## Role\n')
     expect(read(task.id, 'task.md')).toMatch(/## Role\n\n.*\n.*\n\n- none\n/)
 

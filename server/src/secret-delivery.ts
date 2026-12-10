@@ -1,16 +1,17 @@
 import fs from 'node:fs'
+import path from 'node:path'
 import type { QuestionSecret, Task } from '@seti/shared'
+import { agentPathsOnDisk } from './agent-paths.js'
 import { HttpError } from './http.js'
 import { placeKeyRequest } from './key-requests.js'
 import { gitCheckoutAbove, writePrivateFile } from './private-file.js'
 import { liveVariableText } from './sandbox-env-file.js'
 import { connectionRows } from './store/connections.js'
-import { secretsDir, workspaceDir } from './workspace/dir.js'
 
 /** Makes the secrets folder mode 700, refusing a symlink or a file in its place. */
 function ensureSecretsDir(taskId: string): string {
-  const dir = secretsDir(taskId)
-  fs.mkdirSync(workspaceDir(taskId), { recursive: true, mode: 0o700 })
+  const dir = agentPathsOnDisk(taskId).secrets
+  fs.mkdirSync(path.dirname(dir), { recursive: true, mode: 0o700 })
   const stat = fs.lstatSync(dir, { throwIfNoEntry: false })
   if (stat === undefined) {
     fs.mkdirSync(dir, { mode: 0o700 })
@@ -22,12 +23,12 @@ function ensureSecretsDir(taskId: string): string {
 }
 
 /**
- * Writes the value to `<workspace>/secrets/<name>`, mode 600 in a folder of mode 700, through a
+ * Writes the value to the agent's secrets folder, mode 600 in a folder of mode 700, through a
  * new temporary file renamed over the old one, so a reader never sees half a value. Returns the
  * file's path; refuses a workspace inside a git checkout, where the file could be committed.
  */
 export function writeSecretFile(taskId: string, name: string, value: string): string {
-  const checkout = gitCheckoutAbove(workspaceDir(taskId))
+  const checkout = gitCheckoutAbove(agentPathsOnDisk(taskId).files)
   if (checkout !== null) {
     throw new HttpError(409, `The agent's workspace is inside the git checkout ${checkout}; Seti wrote no secret there`)
   }

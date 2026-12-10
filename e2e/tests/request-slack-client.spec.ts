@@ -127,6 +127,34 @@ test('a reaction reads as React :emoji: with Yes and No and nothing to edit', as
   expect(asked.map((one) => one.state)).toEqual(['allowed'])
 })
 
+const NO_PAYLOAD = 'This tool has no "payload" argument; its message goes in "text"'
+
+test('a send with an argument the tool lacks says so, quotes its message, and Deny tells the agent', async ({
+  page,
+  request,
+}) => {
+  const server = await marked()
+  await page.goto('/#settings')
+  const input = { channel_id: '#team-core', payload: LINES, thread_ts: '1796235705.689969', content_type: 'text/plain' }
+  const { task, card } = await askedFor(page, request, clientTool(server, 'conversations_add_message'), input)
+  await expect(card).toContainText(NO_PAYLOAD)
+  await page.goto(`/#agents/${task.id}`)
+  const chat = sendCard(page)
+  await expect(chat).toContainText(NO_PAYLOAD)
+  await expect(chat.getByTestId('plain-message')).toHaveText(LINES)
+  await expect(chat.getByRole('button', { name: /^Edit message/ })).toHaveCount(0)
+  const note = chat.getByRole('textbox', { name: 'Note for the agent if you deny' })
+  await expect(note).toHaveValue(`${NO_PAYLOAD}.`)
+  await chat.screenshot({ path: test.info().outputPath('unknown-argument.png') })
+  await chat.getByRole('button', { name: 'Deny', exact: true }).click()
+  await expect(chat).toHaveCount(0)
+
+  const asked = await apiData<PermissionRequest[]>(request, `/tasks/${task.id}/permission-requests`)
+  expect(asked.map((one) => [one.state, one.message])).toEqual([['denied', `${NO_PAYLOAD}.`]])
+  const { messages } = await apiData<MessagePage>(request, `/tasks/${task.id}/messages?limit=100`)
+  expect(JSON.stringify(messages)).not.toContain('ran with')
+})
+
 test('an unmarked server with the same tools stays in the generic form', async ({ page, request }) => {
   const server = addSlackClient()
   servers.push(server)

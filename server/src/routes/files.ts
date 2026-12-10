@@ -64,7 +64,7 @@ async function resolveAnywhere(files: FileContext | null, raw: string): Promise<
   if (own !== null || task === undefined) {
     return own
   }
-  const rules = fileRules(task.id, await sandboxPolicy.get(), sandboxContext())
+  const rules = fileRules(task, await sandboxPolicy.get(), sandboxContext())
   const roots = taskRoots(task, rules).filter((root) => root.kind === 'workspace')
   const found = resolvePath({ task, rules, roots }, raw, home)
   return found === null ? null : { ...found, task_id: task.id }
@@ -79,7 +79,7 @@ async function resolveUrl(files: FileContext | null, raw: string, link: FileUrlT
   if (task === undefined) {
     return null
   }
-  const rules = fileRules(task.id, await sandboxPolicy.get(), sandboxContext())
+  const rules = fileRules(task, await sandboxPolicy.get(), sandboxContext())
   const found = resolveLinked({ task, rules, roots: taskRoots(task, rules) }, raw, link.root, link.path)
   return found === null ? null : { ...found, task_id: task.id }
 }

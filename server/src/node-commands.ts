@@ -1,9 +1,9 @@
 import type { NodeCommand, NodeReply } from '@seti/shared'
+import { agentPathsOnDisk } from './agent-paths.js'
 import type { LiveSession } from './agent-session.js'
 import { endEngine } from './containers/engine.js'
 import { liveScopes } from './memory-scope.js'
 import { serveControl } from './node-link.js'
-import { sandboxDirOf } from './owned-dirs.js'
 import type { DefaultShapes } from './runtimes/registry.js'
 import { awsToken } from './sandbox-aws-token.js'
 import { applyCaps, applyCpuCaps, scopeCpu, scopeMemory } from './scope-limits.js'
@@ -113,7 +113,7 @@ serveControl({
   },
   'aws.token': ({ agent }) => ({ token: awsToken(agent) }),
   'containers.end': async ({ agent }) => {
-    await endEngine(agent, sandboxDirOf(agent))
+    await endEngine(agent, agentPathsOnDisk(agent))
     return {}
   },
   'proxy.close': async ({ agent }) => {

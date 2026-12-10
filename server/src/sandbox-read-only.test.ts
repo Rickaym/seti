@@ -33,6 +33,7 @@ const layout = (patch: Partial<SandboxLayout> = {}, maintenance = true): Sandbox
   setiHome,
   worktreeRoot: path.join(setiHome, 'worktrees'),
   claudeHome,
+  agents: { root: path.join(setiHome, 'agents'), own: [] },
   taskDir,
   cwd,
   dirs: [extra],

@@ -79,6 +79,11 @@ between two steps; an interrupt; a hook at subagent start.
 - ENT-7: An archived agent MUST refuse every write but delete, restore, a workspace move and the user
   marking it seen (409).
 - ENT-8: `home_access` MUST be false for every new agent and MUST only ever change to false.
+- ENT-26: Every new agent gets a root of its own, `<agents root>/<id>/`, mode 700, made by the
+  control room before the agent's first turn and stored as its `root`; every first-level entry of
+  the agents root is an agent's id. The root holds `rw/` with the agent's `home/`, `tmp/` and
+  `work/`, and beside it `files/` (its workspace), `run/`, `ssh/` and `secrets/`. The agent
+  starts in `rw/work`. An agent without a root keeps the folders it had.
 
 ### 3.2 Turn, session, workspace
 
@@ -883,7 +888,7 @@ interrupted only for that.
   folder, platform workspace, a private home, `/tmp` and package caches read-write, and system,
   toolchains, runtime configuration and approved shared tool folders read-only. Other agents'
   folders, credential stores, SSH and cloud configuration, database and cache sockets and the
-  control room's data MUST NOT be visible.
+  control room's data MUST NOT be visible. A rooted agent's sandbox is laid out as SBX-22 says.
 - SBX-7: `home_access` adds the user's top-level non-dot home folders read-write, with their
   repository config and hooks read-only.
 - SBX-17: A folder the user gave an agent read only (KIT-4) MUST be mounted read-only in its
@@ -980,6 +985,26 @@ interrupted only for that.
   remove the storage from inside the slice.
   Why: a filter in front of the host's root daemon is a parser against the daemon's, with root
   on the host as the prize; a rootless engine behind the sandbox has no such parser.
+- SBX-22: A rooted agent's (ENT-26) sandbox binds its `rw/` read-write as one mount at its host
+  path, with `$HOME` at `rw/home` and `/tmp` a link to `rw/tmp`, so hard links and renames work
+  between its home, `/tmp` and working folder; `/tmp` is a bind of `rw/tmp` instead only where a
+  folder the sandbox mounts lies under `/tmp`. `files/` is read-write and `run/` and `ssh/` are
+  read-only at their sandbox places; the root itself, `secrets/` and every other agent's root
+  MUST NOT be visible. No folder inside `rw/` is mounted again and no shared package cache is
+  mounted, so every tool's cache stays in the agent's own home; toolchains are read-only at their
+  host paths and again at the same places under `rw/home`, and the ssh files at both homes, since
+  ssh reads the home of the user's account. Outside the sandbox the agent gets the same folders,
+  its runtime process and `!` commands get `TMPDIR` at `rw/tmp`, and it keeps the user's home;
+  nothing holds it there, and its prompt says so.
+  Why: two bind mounts of one disk are two mounts, and a link across them fails, so a tool that
+  links from its cache copied every package into every checkout.
+- SBX-23: Before every start of a rooted agent's sandbox the control room MUST check that `rw/`,
+  `rw/home`, `rw/tmp` and `rw/work` are each a real folder, not a link, and refuse to start
+  otherwise, naming the folder. Inside the agents root a sandbox MAY mount only the agent's own
+  `rw/` and `files/`; a folder above the agents root MUST be refused for a rooted agent and is
+  covered over it for an older one.
+  Why: the agent can rename those folders and plant a link that the control room would then
+  follow on the host.
 - SBX-21: The user MAY turn on Seti's proxy for an agent while it runs unsandboxed; it is off for
   every agent until then, only the user changes it (ACT-3), and each change is audited and noted
   (ACT-7). While on, the agent's egress proxy also listens on the host's loopback, on a random
@@ -1420,7 +1445,12 @@ interrupted only for that.
   with `channel_id`, `timestamp` and `emoji`. Any other argument (`blocks` among them), a
   `content_type` other than `text/plain` or `text/markdown`, an emoji with colons or a destination
   that is neither a Slack id nor a `#name` or `@name` of letters, digits, `_`, `.` and `-` gets
-  the generic form (PERM-23), as do its reads and every call of an unmarked server. A destination
+  the generic form (PERM-23), as do its reads and every call of an unmarked server. An argument
+  the tool does not define at all leads that generic form with a `note` in the warning tone that
+  names it, "This tool has no "payload" argument; its message goes in "text"", the second half
+  when a send lacks `text` and the argument holds text, which the card then quotes as the
+  message; the same sentence fills the card's note for the agent if the user denies, so one tap
+  tells the agent how to send again. Seti never moves the value to `text` itself. A destination
   given by name shows exactly as given, since the server, not Seti, resolves it: Seti looks the
   name up among the names it learned (CHN-33), and exactly one id shows in the line's tooltip;
   none or several add "Seti does not know this channel" (or person) and the request gets only
@@ -1435,8 +1465,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   breaks toggle, and an answer with `keep_breaks` sends those arguments and nothing else
   changes, the text byte for byte included. Seti never rewrites the text to keep its breaks.
   `keep_breaks` is an edit (GRD-13): the EA is refused it, and an agent with the server reads one
-  line saying that Markdown joins single line breaks and naming `text/plain` or blank lines
-  between paragraphs. The send takes notes, `quick` and broadcasts as PERM-20 and edits as
+  line saying that the message goes in `text`, that Markdown joins single line breaks, and
+  naming `text/plain` or blank lines between paragraphs. The send takes notes, `quick` and broadcasts as PERM-20 and edits as
   GRD-13. A reaction
   reads "React :eyes: to a message in #team-core" or "Remove your :eyes: reaction from a message
   in #team-core", answers Yes or No and has nothing to edit. A rule for these tools is tagged
@@ -1736,6 +1766,9 @@ text/plain`), the message quoted as written and the note then; the card offers i
   and the runtime's and control room's data are refused. The workspace and the sandbox roots are
   read-only. The user MAY save text naming the content it replaces; delegates only read, and the
   EA never key or env files.
+- HST-14: For a rooted agent the Files view shows two roots: Files, its `files/` under the root id
+  `workspace`, and Folder, `rw/work`, beside the folder it moved into when it moved; nothing else
+  of its root is served. A working folder the agent swapped for a link is not shown.
 - HST-10: Attachments are staged outside every sandbox and land in the agent's workspace under a
   new name; a link planted at the target is replaced, never followed.
 - HST-11: A tool server whose own OAuth client signs in with a secret that the runtime does not
@@ -2466,6 +2499,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - RES-15: Archive packs the agent's folders and transcript; restore puts them back; delete removes
   them, without a shell, and only a real directory one level below an owned root that no other
   agent uses.
+- RES-32: For a rooted agent archive first removes clones in `rw/work` whose work is on a remote
+  (RES-25), then packs `rw/work` and `files/`, leaving out its home, `/tmp`, secrets and
+  rebuildable folders, and removes the whole root; restore makes the root again and unpacks both;
+  delete removes the root. Each acts only on a root whose folders pass SBX-23, that no other agent
+  uses and no process works in.
 - RES-16: Clean removes only rebuildable folders (dependencies, virtualenvs, caches by name; build
   output only where its repository ignores it) inside folders the control room made for one agent,
   and only those both its preview and the confirm name. In an agent's root it also empties the
@@ -2501,7 +2539,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   caches in its home, its `/tmp`, and dependency and build folders by name) and what is not; the
   split, the root's size and its three biggest folders (each entry of `rw/work`, `rw/home` and
   `rw/tmp`, and each other first-level folder) come from that one walk, run in the background as
-  RES-19 says and kept across restarts.
+  RES-19 says and kept across restarts. A hard-linked file counts in the first of its names'
+  folders by path, and as kept rather than rebuildable when two of its names in one folder
+  differ, so the order folders are read in never changes the split or the folders named.
 - RES-21: The control room reads the free space of the disks holding its data, the work root and
   PostgreSQL's data every `disk_check`, and again when Storage is read and the last reading is
   older than `disk_fresh`. It keeps a week of readings, and states a daily loss and the
@@ -3034,6 +3074,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   or offline and fired at once on return.
 - API-6: Streams are server-sent events with a keepalive every `sse_keepalive`. The agent stream
   resumes from a cursor (`after` or `Last-Event-ID`); too large a gap sends a fresh backlog.
+- API-23: A resumed agent stream ends what it replays with `resumed`, and the client applies the
+  replay together with it, so a chat shows the rows it missed in one step. A chat that was at its
+  newest row shows the new newest row with no scroll in between; one scrolled up keeps its place
+  and counts the new rows.
 - API-7: Lenient reads: a client MUST fail only on a wrong outer shape. A bad field takes a
   default, a bad list item is dropped, an unknown enum value takes a safe default (`idle` for
   status), and each repair is reported.
@@ -3184,7 +3228,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-31                                                                       |
+| Storage       | RES-16 to RES-32                                                                       |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.

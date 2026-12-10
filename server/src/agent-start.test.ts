@@ -4,7 +4,6 @@ import path from 'node:path'
 import { auditQuery, type ContextPackSummary, type Task, type TaskAccessView, type UserSettings } from '@seti/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
-import { SCRATCH_ROOT } from './config.js'
 import { setPlannerModel, type PlannerRequest } from './planner.js'
 import { auditEvents } from './store/audit.js'
 import { userApi } from './test-api.js'
@@ -78,7 +77,7 @@ describe('POST /api/tasks/start', () => {
     expect(status).toBe(200)
     expect(requests[0]?.prompt).not.toContain('Repos:')
     expect(task).toMatchObject({ title: 'Fix invoice rounding', sandbox: true, repos: [], worktree: false })
-    expect(path.dirname(task.cwd)).toBe(SCRATCH_ROOT)
+    expect(task.cwd).toBe(path.join(task.root ?? '', 'rw', 'work'))
     const packs = (await send<ContextPackSummary[]>('GET', `/tasks/${task.id}/context-packs`)).data
     expect(packs.filter((pack) => pack.kind === 'role')).toEqual([])
     expect(task.setup).toMatchObject({ planner: 'model', withheld: [] })

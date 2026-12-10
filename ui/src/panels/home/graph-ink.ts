@@ -8,7 +8,7 @@ const TOKENS = [
   '--muted-foreground',
   '--border',
   '--card',
-  '--primary',
+  '--running',
   '--warning',
   '--destructive',
   '--success',
@@ -21,7 +21,7 @@ export interface GraphInk {
   muted: string
   border: string
   card: string
-  primary: string
+  running: string
   warning: string
   destructive: string
   success: string
@@ -43,7 +43,7 @@ export function readGraphInk(): GraphInk | null {
     muted,
     border: hexOf(tokens['--border']),
     card: hexOf(tokens['--card']),
-    primary: hexOf(tokens['--primary']),
+    running: hexOf(tokens['--running']),
     warning: hexOf(tokens['--warning']),
     destructive: hexOf(tokens['--destructive']),
     success: hexOf(tokens['--success']),

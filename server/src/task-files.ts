@@ -13,15 +13,15 @@ import {
   type SandboxPolicy,
   type Task,
 } from '@seti/shared'
-import { agentPaths } from './agent-paths.js'
-import { CLAUDE_HOME, WORKTREE_ROOT } from './config.js'
+import { agentPaths, workFolderOf, writableBindOf, type AgentRef } from './agent-paths.js'
+import { rootEntriesProblem } from './agent-root.js'
+import { AGENTS_ROOT, CLAUDE_HOME, WORKTREE_ROOT } from './config.js'
 import { contentType } from './content-type.js'
 import { fromEa } from './ea-guard.js'
 import { HttpError } from './http.js'
-import { sandboxDirOf } from './owned-dirs.js'
 import { withinFolder } from './path-within.js'
 import { filesHiddenPaths, sandboxHomeHidden, setiHomePaths, type SandboxContext } from './sandbox.js'
-import { CHAT, SECRETS, SETI_FILES, workspaceDir } from './workspace/dir.js'
+import { CHAT, SECRETS, SETI_FILES } from './workspace/dir.js'
 
 /** What decides which paths of a task the Files view serves. */
 export interface FileRules {
@@ -32,9 +32,10 @@ export interface FileRules {
   claudeHome: string
   /** The task's own workspace, the one part of Seti's home besides worktrees that opens. */
   workspace: string
-  /** The task's sandbox home and /tmp, which open read-only. */
-  sandboxHome: string
-  sandboxTmp: string
+  /** The task's own folders in Seti's data: its workspace, sandbox home and /tmp, and its rw. */
+  own: readonly string[]
+  /** Where agents' roots lie; in there only the task's own folders open. */
+  agentsRoot: string
 }
 
 export interface TaskRoot extends FileRoot {
@@ -61,19 +62,20 @@ export const realOr = (file: string) => {
 }
 
 /** The rules for one task, with each path also as its real path so symlinked homes still match. */
-export function fileRules(taskId: string, policy: SandboxPolicy, ctx: SandboxContext): FileRules {
+export function fileRules(task: AgentRef, policy: SandboxPolicy, ctx: SandboxContext): FileRules {
   const both = (entries: readonly string[]) => [
     ...new Set(entries.flatMap((entry) => (isGlob(entry) ? [entry] : [entry, realOr(entry)]))),
   ]
-  const sandbox = sandboxDirOf(taskId)
+  const { files, home, tmp } = agentPaths(task)
+  const rw = writableBindOf(task)
   return {
-    hidden: both([...filesHiddenPaths(policy, ctx), ...sandboxHomeHidden(path.join(sandbox, 'home'))]),
+    hidden: both([...filesHiddenPaths(policy, ctx), ...sandboxHomeHidden(home)]),
     setiHomes: both(setiHomePaths(ctx)),
     worktreeRoot: realOr(WORKTREE_ROOT),
     claudeHome: realOr(CLAUDE_HOME),
-    workspace: realOr(workspaceDir(taskId)),
-    sandboxHome: realOr(path.join(sandbox, 'home')),
-    sandboxTmp: realOr(path.join(sandbox, 'tmp')),
+    workspace: realOr(files),
+    own: [files, home, tmp, ...(rw === null ? [] : [rw])].map(realOr),
+    agentsRoot: realOr(AGENTS_ROOT),
   }
 }
 
@@ -98,10 +100,9 @@ export function pathProblem(real: string, rules: FileRules): string | null {
     return "is the agent's chat.md, which holds its direct messages; read the group chat instead"
   }
   const setiData = rules.setiHomes.some((home) => withinFolder(real, home))
-  const ownPart =
-    [rules.workspace, rules.sandboxHome, rules.sandboxTmp].some((own) => withinFolder(real, own)) ||
-    (withinFolder(real, rules.worktreeRoot) && real !== rules.worktreeRoot)
-  if (setiData && !ownPart) {
+  const own = rules.own.some((folder) => withinFolder(real, folder))
+  const ownPart = own || (withinFolder(real, rules.worktreeRoot) && real !== rules.worktreeRoot)
+  if ((setiData || withinFolder(real, rules.agentsRoot)) && !ownPart) {
     return "is part of Seti's own data"
   }
   return null
@@ -130,8 +131,11 @@ function rootOf(spec: RootSpec, rules: FileRules): TaskRoot {
   return { ...spec, exists: allowed, writable, real: allowed ? real : null }
 }
 
-/** A sandboxed task's private home and /tmp, read-only, when they exist. */
+/** A sandboxed task's private home and /tmp, read-only, when they exist; none for a root's. */
 function sandboxRoots(task: Task, rules: FileRules): TaskRoot[] {
+  if (task.root !== null) {
+    return []
+  }
   const { home, tmp } = agentPaths(task)
   const specs: RootSpec[] = [
     { id: 'sandbox-home', label: 'Sandbox home', path: home, kind: 'sandbox' },
@@ -140,16 +144,33 @@ function sandboxRoots(task: Task, rules: FileRules): TaskRoot[] {
   return specs.map((spec) => rootOf(spec, rules)).filter((root) => root.exists)
 }
 
+/**
+ * A rooted agent's working folder, named Folder: as its working directory while it works there,
+ * else as a root of its own beside the one it moved into. None while the agent swapped it away.
+ */
+function workRoots(task: Task, cwd: RootSpec): RootSpec[] {
+  const work = task.root === null ? null : workFolderOf(task)
+  if (work === null) {
+    return [cwd]
+  }
+  if (rootEntriesProblem(task) !== null) {
+    return []
+  }
+  const folder: RootSpec = { id: 'folder', label: 'Folder', path: work, kind: 'cwd' }
+  return cwd.path === work ? [{ ...cwd, label: 'Folder' }] : [cwd, folder]
+}
+
 /** The task's working directory, its other repos and directories, its Seti workspace and sandbox. */
 export function taskRoots(task: Task, rules: FileRules): TaskRoot[] {
   const spec = (dir: string, id: string, fallback: TaskRoot['kind']): RootSpec => {
     const slug = task.repos.find((repo) => repo.dir === dir)?.slug
     return { id, label: slug ?? path.basename(dir), path: dir, kind: slug === undefined ? fallback : 'repo' }
   }
+  const files = task.root === null ? 'Workspace' : 'Files'
   return [
-    rootOf(spec(task.cwd, 'cwd', 'cwd'), rules),
+    ...workRoots(task, spec(task.cwd, 'cwd', 'cwd')).map((root) => rootOf(root, rules)),
     ...extraDirs(task).map((dir) => rootOf(spec(dir, rootId(dir), 'dir'), rules)),
-    rootOf({ id: 'workspace', label: 'Workspace', path: agentPaths(task).files, kind: 'workspace' }, rules),
+    rootOf({ id: 'workspace', label: files, path: agentPaths(task).files, kind: 'workspace' }, rules),
     ...sandboxRoots(task, rules),
   ]
 }

@@ -1,9 +1,9 @@
-import type { McpSlackClient, MessagePage } from '@seti/shared'
+import type { McpSlackClient, MessagePage, PermissionRequest } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import type { HostServer } from './support/host-mcp.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { archiveSenders, askedFor } from './support/request-sends.js'
+import { archiveSenders, askedFor, sendCard } from './support/request-sends.js'
 import { addSlackClient, clientTool, markedSlackClient, removeSlackClient } from './support/slack-client.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
@@ -78,6 +78,35 @@ test('on a phone a Markdown send keeps its line breaks with one tap before Send'
       return JSON.stringify(messages).includes(ranWith({ ...input, content_type: 'text/plain' }))
     })
     .toBe(true)
+})
+
+test('on a phone a send with an argument the tool lacks says so and Deny sends that back', async ({
+  page,
+  request,
+}) => {
+  const server = await markedSlackClient()
+  servers.push(server)
+  await page.goto('/#settings')
+  const words = 'This tool has no "payload" argument; its message goes in "text"'
+  const payload = 'Release 91 is live\nThanks all'
+  const input = { channel_id: '#team-core', payload, thread_ts: '1796235705.689969', content_type: 'text/plain' }
+  const { task } = await askedFor(page, request, clientTool(server, 'conversations_add_message'), input)
+  await page.goto(`/#agents/${task.id}`)
+  const chat = sendCard(page)
+  await expect(chat).toContainText(words)
+  await expect(chat.getByTestId('plain-message')).toHaveText(payload)
+  await expect(chat.getByRole('textbox', { name: 'Note for the agent if you deny' })).toHaveValue(`${words}.`)
+  const deny = chat.getByRole('button', { name: 'Deny', exact: true })
+  await expectTouchTarget(deny, 'Deny')
+  await expectFitsPhone(page, 'a send with an argument the tool lacks')
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await chat.screenshot({ path: test.info().outputPath(`phone-unknown-argument-${scheme}.png`) })
+  }
+  await deny.tap()
+  await expect(chat).toHaveCount(0)
+  const asked = await apiData<PermissionRequest[]>(request, `/tasks/${task.id}/permission-requests`)
+  expect(asked.map((one) => [one.state, one.message])).toEqual([['denied', `${words}.`]])
 })
 
 test('on a phone a reaction takes Yes from the notification', async ({ page, request }) => {

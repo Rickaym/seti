@@ -10,6 +10,7 @@ import {
   type Task,
 } from '@seti/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { agentPathsOnDisk } from './agent-paths.js'
 import { createApp } from './app.js'
 import { SETI_HOME } from './config.js'
 import { messages, tasks } from './db.js'
@@ -20,7 +21,6 @@ import { USER_AUTH } from './test-auth.js'
 import { imageSize, sniff } from './upload-sniff.js'
 import { checkStaged, safeName, stageUpload } from './uploads.js'
 import { waitIdle } from './wait-idle.js'
-import { workspaceDir } from './workspace/dir.js'
 
 const sdk = await vi.hoisted(async () => {
   const fakes = await import('./fake-sdk.js')
@@ -222,7 +222,7 @@ describe('attachments on messages', () => {
     expect(sent.status).toBe(200)
     await waitIdle(id)
 
-    const uploads = path.join(workspaceDir(id), 'uploads')
+    const uploads = path.join(agentPathsOnDisk(id).files, 'uploads')
     const [payload] = await prompts(id)
     const files = payload?.attachments ?? []
     const [json, shot, report] = files.map((file) => file.path)
@@ -288,17 +288,16 @@ describe('attachments on messages', () => {
       })
       await waitIdle(id)
     }
-    expect(fs.readdirSync(path.join(workspaceDir(id), 'uploads')).toSorted((a, b) => a.localeCompare(b))).toEqual([
-      'report-2.pdf',
-      'report.pdf',
-    ])
+    expect(
+      fs.readdirSync(path.join(agentPathsOnDisk(id).files, 'uploads')).toSorted((a, b) => a.localeCompare(b)),
+    ).toEqual(['report-2.pdf', 'report.pdf'])
   })
 
   it('replaces a planted uploads link with a real folder, so nothing lands outside', async () => {
     const id = await newTask()
     const outside = fs.mkdtempSync(path.join(SETI_HOME, 'outside-'))
-    fs.mkdirSync(workspaceDir(id), { recursive: true })
-    fs.symlinkSync(outside, path.join(workspaceDir(id), 'uploads'))
+    fs.mkdirSync(agentPathsOnDisk(id).files, { recursive: true })
+    fs.symlinkSync(outside, path.join(agentPathsOnDisk(id).files, 'uploads'))
     const pdf = (await upload(new Uint8Array(PDF), 'report.pdf')).data
     await post(`/tasks/${id}/messages`, {
       prompt: '[report.pdf]',
@@ -306,7 +305,7 @@ describe('attachments on messages', () => {
     })
     await waitIdle(id)
     expect(fs.readdirSync(outside)).toEqual([])
-    expect(fs.lstatSync(path.join(workspaceDir(id), 'uploads')).isDirectory()).toBe(true)
+    expect(fs.lstatSync(path.join(agentPathsOnDisk(id).files, 'uploads')).isDirectory()).toBe(true)
   })
 
   it('refuses gone attachments, attachments with commands and bad requests', async () => {
@@ -361,7 +360,7 @@ describe('attachments on a new agent', () => {
     await waitIdle(task.id)
     const [first] = await prompts(task.id)
     const file = first?.attachments?.[0]
-    expect(file?.path.startsWith(path.join(workspaceDir(task.id), 'uploads'))).toBe(true)
+    expect(file?.path.startsWith(path.join(agentPathsOnDisk(task.id).files, 'uploads'))).toBe(true)
     expect(first?.text).toBe(`Sum Pasted as ${file?.path ?? ''} (CSV, 3 lines, 12 B)`)
     expect(fs.readFileSync(file?.path ?? '', 'utf8')).toBe('a,b\n1,2\n3,4\n')
     expect(sdk.fake.last?.prompts.at(-1)).toContain(file?.path ?? 'missing')

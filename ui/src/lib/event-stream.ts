@@ -16,6 +16,11 @@ interface StreamOptions {
   after?: string | null
   /** Closes the stream once the page has been hidden a while, and resumes it when shown again. */
   parkWhenHidden?: boolean
+  /**
+   * The event a resumed stream sends after replaying what it missed. The replayed events reach
+   * their handlers together with it, in one go, so a view shows the gap filled in a single step.
+   */
+  caughtUpEvent?: string
 }
 
 export interface LiveEventStream {
@@ -35,6 +40,23 @@ export function openEventStream(path: string, handlers: StreamHandlers, options:
   let timer: number | undefined
   let parkTimer: number | undefined
   let closed = false
+  /** Events of a resumed stream held until its caught-up event, or null while none are held. */
+  let held: { name: string; event: MessageEvent<string> }[] | null = null
+
+  const deliver = (name: string, event: MessageEvent<string>) => {
+    if (event.lastEventId !== '') {
+      lastId = event.lastEventId
+    }
+    handlers.events[name]?.(event)
+  }
+
+  const release = () => {
+    const events = held ?? []
+    held = null
+    for (const { name, event } of events) {
+      deliver(name, event)
+    }
+  }
 
   const url = () => {
     if (lastId === null) {
@@ -54,24 +76,31 @@ export function openEventStream(path: string, handlers: StreamHandlers, options:
   function open() {
     window.clearTimeout(timer)
     source?.close()
+    release()
     const next = new EventSource(url())
     source = next
     next.addEventListener('open', () => {
       attempt = 0
+      held = options.caughtUpEvent !== undefined && lastId !== null ? [] : null
       handlers.onConnected?.(true)
     })
     next.addEventListener('error', () => {
+      release()
       handlers.onConnected?.(false)
       if (next.readyState === EventSource.CLOSED && !closed && source === next) {
         schedule()
       }
     })
-    for (const [name, handler] of Object.entries(handlers.events)) {
+    for (const name of Object.keys(handlers.events)) {
       next.addEventListener(name, (event: MessageEvent<string>) => {
-        if (event.lastEventId !== '') {
-          lastId = event.lastEventId
+        if (held === null) {
+          deliver(name, event)
+          return
         }
-        handler(event)
+        held.push({ name, event })
+        if (name === options.caughtUpEvent) {
+          release()
+        }
       })
     }
   }
@@ -87,6 +116,7 @@ export function openEventStream(path: string, handlers: StreamHandlers, options:
   const park = () => {
     window.clearTimeout(timer)
     source?.close()
+    release()
     handlers.onConnected?.(false)
   }
 
@@ -121,6 +151,7 @@ export function openEventStream(path: string, handlers: StreamHandlers, options:
       window.removeEventListener('online', reviveIfClosed)
       window.removeEventListener('offline', park)
       source?.close()
+      held = null
       handlers.onConnected?.(false)
     },
   }

@@ -35,8 +35,8 @@ const PROXY = `http://127.0.0.1:${String(PULL_PORT)}`
 /** What an agent's engine starts from: its sandbox's folders, mounts and scope. */
 export interface EngineSpec {
   task: SliceAgent
-  /** The agent's sandbox folder on the host, whose home and tmp the sandbox mounts. */
-  dir: string
+  /** The agent's sandbox state folder and the host folders behind its home and /tmp. */
+  folders: EngineFolders
   /** The home path inside the sandbox. */
   home: string
   /** The agent's sandbox mounts, so the engine sees exactly what the agent sees. */
@@ -68,10 +68,17 @@ export interface EngineTarget {
 const engines = new Map<string, Engine>()
 const starting = new Map<string, Promise<EngineTarget>>()
 
+/** The agent's sandbox state folder and the host folders behind its home and /tmp. */
+export interface EngineFolders {
+  state: string
+  home: string
+  tmp: string
+}
+
 /** The engine's folders on the host: its run state in the agent's /tmp and its storage. */
-export const engineDirs = (dir: string) => ({
-  tmp: path.join(dir, 'tmp', path.basename(ENGINE_TMP)),
-  data: path.join(dir, 'home', engineDataDir('').replace(/^\//, '')),
+export const engineDirs = (folders: Pick<EngineFolders, 'home' | 'tmp'>) => ({
+  tmp: path.join(folders.tmp, path.basename(ENGINE_TMP)),
+  data: path.join(folders.home, engineDataDir('').replace(/^\//, '')),
 })
 
 function hostOrThrow(): EngineHost {
@@ -132,8 +139,9 @@ const writableOf = (mounts: readonly Mount[]) => mounts.flatMap((mount) => (moun
 
 async function start(spec: EngineSpec): Promise<EngineTarget> {
   const host = hostOrThrow()
-  const dirs = engineDirs(spec.dir)
-  admitStart(spec.dir)
+  const dirs = engineDirs(spec.folders)
+  const dir = spec.folders.state
+  admitStart(dir)
   const slice = claimSlice(host, spec.task, writableOf(spec.mounts))
   await removeInRange({ host, slice }, fs.existsSync(dirs.tmp) ? [dirs.tmp] : [])
   fs.mkdirSync(dirs.tmp, { recursive: true, mode: 0o700 })
@@ -156,7 +164,7 @@ async function start(spec: EngineSpec): Promise<EngineTarget> {
   try {
     await mapRange(child, host, slice)
     const ready = await waitReady(child, path.join(dirs.tmp, 'docker.sock'), log)
-    const stopWatch = watchBudget({ dir: spec.dir, socket: path.join(dirs.tmp, 'docker.sock'), log }, (over) => {
+    const stopWatch = watchBudget({ dir, socket: path.join(dirs.tmp, 'docker.sock'), log }, (over) => {
       fs.appendFileSync(log, `Seti stopped the engine: ${over.why}. ${over.lever}.\n`)
       child.kill('SIGTERM')
     })
@@ -230,7 +238,7 @@ export async function ensureEngine(spec: EngineSpec): Promise<{ target: EngineTa
  * its containers handed to the agent's ids in the folders it could write, removes its storage and
  * frees its id slice, even when the clean-up fails. Resolves to why the clean-up failed, or null.
  */
-export async function endEngine(taskId: string, dir: string): Promise<string | null> {
+export async function endEngine(taskId: string, folders: EngineFolders): Promise<string | null> {
   const engine = engines.get(taskId)
   engines.delete(taskId)
   if (engine !== undefined) {
@@ -238,7 +246,7 @@ export async function endEngine(taskId: string, dir: string): Promise<string | n
   }
   setAgentSlice(taskId, null)
   await endSliceUnit(taskId)
-  clearStop(dir)
+  clearStop(folders.state)
   const { host } = engineHost()
   const held = host === null ? null : heldSlice(host, taskId)
   if (host === null || held === null) {
@@ -247,7 +255,7 @@ export async function endEngine(taskId: string, dir: string): Promise<string | n
   const range = { host, slice: held.slice }
   try {
     await repairOwnership(range, held.writable)
-    const { tmp, data } = engineDirs(dir)
+    const { tmp, data } = engineDirs(folders)
     await removeInRange(
       range,
       [tmp, data].filter((each) => fs.existsSync(each)),

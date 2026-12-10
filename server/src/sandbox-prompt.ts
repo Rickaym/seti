@@ -8,17 +8,23 @@ import { connectionRows } from './store/connections.js'
 import { profiles } from './store/credentials.js'
 import { sandboxPolicy } from './store/sandbox.js'
 
-/** Where a sandboxed agent's files live: a private home, or for an older agent the user's too. */
-const homeLines = (task: Task) =>
-  task.home_access
-    ? [
-        "You run in Seti's sandbox. The home directory shows the user's code checkouts at their usual paths.",
-        'Create new worktrees or clones under ~/work/<name>; other new folders in ~ stay inside the sandbox.',
-      ]
-    : [
-        "You run in Seti's sandbox, in a private home that holds none of the user's files or checkouts.",
-        'Only your own folders reach the host; anything else you write in ~ stays inside the sandbox.',
-      ]
+const PRIVATE_HOME = "You run in Seti's sandbox, in a private home that holds none of the user's files or checkouts."
+
+/**
+ * Where a sandboxed agent's files live: a private home, or for an older agent the user's too. A
+ * rooted agent's home is one of its own folders, so what it writes there stays.
+ */
+function homeLines(task: Task): string[] {
+  if (task.home_access) {
+    return [
+      "You run in Seti's sandbox. The home directory shows the user's code checkouts at their usual paths.",
+      'Create new worktrees or clones under ~/work/<name>; other new folders in ~ stay inside the sandbox.',
+    ]
+  }
+  return task.root === null
+    ? [PRIVATE_HOME, 'Only your own folders reach the host; anything else you write in ~ stays inside the sandbox.']
+    : [PRIVATE_HOME]
+}
 
 const SANDBOX_LINES = [
   'Dotfiles, ~/.seti, ~/.ssh, cloud credentials and the Docker socket are not available.',
