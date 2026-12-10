@@ -2,8 +2,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
+import { agentPaths } from './agent-paths.js'
 import { sandboxed } from './aws-access.js'
-import { sandboxDirOf, usedDirs } from './owned-dirs.js'
+import { usedDirs } from './owned-dirs.js'
 import { within } from './path-within.js'
 
 /** Where an agent's git finds a folder it names, and the global config it reads, on the host. */
@@ -26,8 +27,7 @@ export async function agentGitView(task: Task): Promise<AgentGitView> {
     const xdg = process.env.XDG_CONFIG_HOME ?? path.join(home, '.config')
     return { folder: (dir) => dir, globals: [path.join(xdg, 'git', 'config'), path.join(home, '.gitconfig')] }
   }
-  const box = sandboxDirOf(task.id)
-  const own = path.join(box, 'home')
+  const { home: own, tmp } = agentPaths(task)
   const bound = usedDirs(task)
   const folder = (dir: string) => {
     if (bound.some((root) => within(dir, root))) {
@@ -38,7 +38,7 @@ export async function agentGitView(task: Task): Promise<AgentGitView> {
       const shared = task.home_access && top !== '' && !top.startsWith('.') && fs.existsSync(path.join(home, top))
       return shared ? dir : path.join(own, path.relative(home, dir))
     }
-    return within(dir, SANDBOX_TMP) ? path.join(box, 'tmp', path.relative(SANDBOX_TMP, dir)) : dir
+    return within(dir, SANDBOX_TMP) ? path.join(tmp, path.relative(SANDBOX_TMP, dir)) : dir
   }
   return { folder, globals: [path.join(own, '.config', 'git', 'config'), path.join(own, '.gitconfig')] }
 }

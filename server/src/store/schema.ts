@@ -133,6 +133,7 @@ import {
   TASK_DELEGATED_BY,
   TASK_SESSION,
   TASK_DOCKER,
+  TASK_ROOT,
   TASK_UNSANDBOXED_PROXY,
 } from './schema-tasks.js'
 import {
@@ -361,4 +362,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 186, name: 'task_docker', sql: TASK_DOCKER },
   { version: 187, name: 'task_unsandboxed_proxy', sql: TASK_UNSANDBOXED_PROXY },
   { version: 188, name: 'dream_clone_sweep', sql: DREAM_CLONE_SWEEP },
+  { version: 189, name: 'task_root', sql: TASK_ROOT },
 ]

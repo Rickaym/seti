@@ -20,8 +20,8 @@ import { audit } from './audit.js'
 import { SETI_HOME } from './config.js'
 import { tasks } from './db.js'
 import { HttpError } from './http.js'
+import { agentPathsById } from './store/agent-roots.js'
 import { extensionOf, showable, sniff, SNIFF_BYTES } from './upload-sniff.js'
-import { workspaceDir } from './workspace/dir.js'
 import { moveInto } from './workspace/files.js'
 
 const STAGING = path.join(SETI_HOME, 'uploads')
@@ -220,7 +220,7 @@ export async function placeAttachments(
     return { prompt, attachments: [] }
   }
   const staged = checkStaged(refs)
-  const root = workspaceDir(taskId)
+  const root = (await agentPathsById(taskId)).files
   fs.mkdirSync(root, { recursive: true, mode: 0o700 })
   let pastes = 0
   const attachments = staged.map((file): PromptAttachment => {

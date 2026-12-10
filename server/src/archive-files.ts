@@ -13,6 +13,7 @@ import {
   type Task,
   type TaskFilesBundle,
 } from '@seti/shared'
+import { agentPaths, workFolderOf } from './agent-paths.js'
 import { audit } from './audit.js'
 import { binaryPath } from './binaries.js'
 import { busyReason } from './busy-dirs.js'
@@ -20,20 +21,13 @@ import { ARCHIVE_ROOT } from './config.js'
 import { now, tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { directoryBytes } from './git.js'
-import {
-  OWNED_ROOTS,
-  removalRefusal,
-  removeOwnedDir,
-  removeWorktree,
-  scratchDirOf,
-  type OwnedRoot,
-} from './owned-dirs.js'
+import { OWNED_ROOTS, removalRefusal, removeOwnedDir, removeWorktree, type OwnedRoot } from './owned-dirs.js'
 import { stopTaskProbes } from './runtimes/claude/probe-launch.js'
 import { taskArchives } from './store/archive.js'
 import { taskLocation } from './store/task-location.js'
 import { inLane } from './task-lane.js'
 import { removeTaskSandbox } from './task-sandbox.js'
-import { releaseWorkspace, SECRETS, workspaceDir } from './workspace/dir.js'
+import { releaseWorkspace, SECRETS } from './workspace/dir.js'
 
 /** Dependencies, virtualenvs, build outputs and caches, which a reinstall or build remakes. */
 const BUNDLE_EXCLUDES = [...REBUILDABLE_DIRS, ...REBUILDABLE_IF_IGNORED]
@@ -56,13 +50,14 @@ interface Source {
 
 /** The folders Seti made for the task that are on disk now: its scratch folder and workspace. */
 function sourcesOf(task: Task): Source[] {
-  const scratch = scratchDirOf(task)
+  const scratch = workFolderOf(task)
+  const { files } = agentPaths(task)
   const sources: Source[] = []
   if (scratch !== null && fs.existsSync(scratch)) {
     sources.push({ kind: 'scratch', dir: scratch })
   }
-  if (fs.existsSync(workspaceDir(task.id))) {
-    sources.push({ kind: 'workspace', dir: workspaceDir(task.id) })
+  if (fs.existsSync(files)) {
+    sources.push({ kind: 'workspace', dir: files })
   }
   return sources
 }
@@ -233,7 +228,7 @@ async function finishEarlier(task: Task, file: string, sources: readonly Source[
   const names = await topNames(file)
   const folders: ArchivedFolder[] = [...names].map((name) =>
     name === task.id
-      ? { kind: 'workspace', dir: workspaceDir(task.id), bytes: null }
+      ? { kind: 'workspace', dir: agentPaths(task).files, bytes: null }
       : { kind: 'scratch', dir: path.join(OWNED_ROOTS.scratch, name), bytes: null },
   )
   const unpacked = sources.filter((source) => !names.has(path.basename(source.dir)))
@@ -404,14 +399,14 @@ export async function removeTaskFolders(task: Task): Promise<string[]> {
   return inLane(task.id, async () => {
     const rest = await others(task.id)
     const left: string[] = []
-    const scratch = scratchDirOf(task)
+    const scratch = workFolderOf(task)
     if (scratch !== null && fs.existsSync(scratch)) {
       const refusal = await removeOwnedDir(scratch, 'scratch', rest)
       left.push(...(refusal === null ? [] : [refusal]))
     }
     await releaseWorkspace(task.id)
     for (const [dir, root] of [
-      [workspaceDir(task.id), 'workspace'],
+      [agentPaths(task).files, 'workspace'],
       [bundleDir(task.id), 'archive'],
     ] as const) {
       if (fs.existsSync(dir)) {

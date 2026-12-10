@@ -13,6 +13,7 @@ import {
   type SandboxPolicy,
   type Task,
 } from '@seti/shared'
+import { agentPaths } from './agent-paths.js'
 import { CLAUDE_HOME, WORKTREE_ROOT } from './config.js'
 import { contentType } from './content-type.js'
 import { fromEa } from './ea-guard.js'
@@ -131,10 +132,10 @@ function rootOf(spec: RootSpec, rules: FileRules): TaskRoot {
 
 /** A sandboxed task's private home and /tmp, read-only, when they exist. */
 function sandboxRoots(task: Task, rules: FileRules): TaskRoot[] {
-  const sandbox = sandboxDirOf(task.id)
+  const { home, tmp } = agentPaths(task)
   const specs: RootSpec[] = [
-    { id: 'sandbox-home', label: 'Sandbox home', path: path.join(sandbox, 'home'), kind: 'sandbox' },
-    { id: 'sandbox-tmp', label: 'Sandbox /tmp', path: path.join(sandbox, 'tmp'), kind: 'sandbox' },
+    { id: 'sandbox-home', label: 'Sandbox home', path: home, kind: 'sandbox' },
+    { id: 'sandbox-tmp', label: 'Sandbox /tmp', path: tmp, kind: 'sandbox' },
   ]
   return specs.map((spec) => rootOf(spec, rules)).filter((root) => root.exists)
 }
@@ -148,7 +149,7 @@ export function taskRoots(task: Task, rules: FileRules): TaskRoot[] {
   return [
     rootOf(spec(task.cwd, 'cwd', 'cwd'), rules),
     ...extraDirs(task).map((dir) => rootOf(spec(dir, rootId(dir), 'dir'), rules)),
-    rootOf({ id: 'workspace', label: 'Workspace', path: workspaceDir(task.id), kind: 'workspace' }, rules),
+    rootOf({ id: 'workspace', label: 'Workspace', path: agentPaths(task).files, kind: 'workspace' }, rules),
     ...sandboxRoots(task, rules),
   ]
 }

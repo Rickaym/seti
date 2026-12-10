@@ -1,12 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { StorageFolderKind, Task } from '@seti/shared'
+import { agentPaths, workFolderOf } from './agent-paths.js'
 import { ARCHIVE_ROOT, WORKTREE_ROOT } from './config.js'
-import { sandboxDirOf, scratchDirOf, usedDirs, type NestedIn } from './owned-dirs.js'
+import { usedDirs, type NestedIn } from './owned-dirs.js'
 import { within } from './path-within.js'
 import { taskLocation } from './store/task-location.js'
 import { clonesOf } from './work-clones.js'
-import { workspaceDir } from './workspace/dir.js'
 
 /** One folder of an agent on disk; `owned` names where Clean may work for the folders Seti made. */
 export interface AgentFolder {
@@ -25,13 +25,12 @@ export interface KnownFolders {
 
 /** The folders Seti made or claimed for the agent, and its archive. */
 async function ownedFolders(task: Task, known?: KnownFolders): Promise<AgentFolder[]> {
-  const scratch = scratchDirOf(task)
+  const scratch = workFolderOf(task)
   const worktrees = (
     known?.worktrees ?? (await taskLocation.worktrees(task.id)).map((worktree) => worktree.dir)
   ).filter((dir) => path.dirname(dir) === WORKTREE_ROOT)
   const clones = known?.clones ?? (await clonesOf(task.id))
-  const sandbox = sandboxDirOf(task.id)
-  const workspace = workspaceDir(task.id)
+  const { state: sandbox, files: workspace } = agentPaths(task)
   return [
     ...(scratch === null
       ? []

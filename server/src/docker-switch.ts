@@ -1,11 +1,11 @@
 import { DOCKER_OFF_CONSEQUENCE, type Task } from '@seti/shared'
+import { agentPaths } from './agent-paths.js'
 import { audit } from './audit.js'
 import { endEngine } from './containers/engine.js'
 import { engineHost } from './containers/prereqs.js'
 import { claimedBy } from './containers/slices.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
-import { sandboxDirOf } from './owned-dirs.js'
 import { containersThere } from './proxy-owner.js'
 import { noteSetting } from './setting-notes.js'
 
@@ -16,10 +16,10 @@ import { noteSetting } from './setting-notes.js'
  * clean-up failed.
  */
 export async function endAgentDocker(
-  task: Pick<Task, 'id' | 'title'>,
+  task: Pick<Task, 'id' | 'title' | 'root'>,
   why: 'archived' | 'off' | 'collected',
 ): Promise<void> {
-  const failed = await endEngine(task.id, sandboxDirOf(task.id))
+  const failed = await endEngine(task.id, agentPaths(task).state)
   await containersThere(task.id)
   if (why === 'off' && failed === null) {
     return
@@ -45,7 +45,7 @@ export async function collectDockerSlices(): Promise<void> {
   for (const taskId of host === null ? [] : claimedBy(host)) {
     const task = await tasks.get(taskId)
     if (task?.docker !== true || task.archived_at !== null) {
-      await endAgentDocker({ id: taskId, title: task?.title ?? taskId }, 'collected')
+      await endAgentDocker({ id: taskId, title: task?.title ?? taskId, root: task?.root ?? null }, 'collected')
     }
   }
 }

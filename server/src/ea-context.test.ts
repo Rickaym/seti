@@ -75,6 +75,7 @@ function task(id: string, title: string, status: TaskStatus, extra: Partial<Task
     closing_line: null,
     blocked: null,
     delegated_by: null,
+    root: null,
     ...rest,
   }
 }

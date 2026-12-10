@@ -15,6 +15,7 @@ import {
   type TeamFileSent,
   type TeamPosted,
 } from '@seti/shared'
+import { agentPaths } from './agent-paths.js'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { HttpError } from './http.js'
@@ -24,7 +25,7 @@ import { sandboxPolicy } from './store/sandbox.js'
 import { teamMembers } from './store/team.js'
 import { fileRules, isHidden, openChecked, pathProblem, taskRoots, type FileContext } from './task-files.js'
 import { ensureMember, postTeamMessage } from './team.js'
-import { workspaceDir, WORKSPACE_ENV } from './workspace/dir.js'
+import { WORKSPACE_ENV } from './workspace/dir.js'
 import { copyInto } from './workspace/files.js'
 
 const NAME_MAX = 80
@@ -57,7 +58,7 @@ export function lexicalPath(raw: string, task: Task): string {
     throw refuse(403, raw, 'climbs with ..; give the path itself')
   }
   const variable = `$${WORKSPACE_ENV}`
-  const expanded = within(raw, variable) ? workspaceDir(task.id) + raw.slice(variable.length) : raw
+  const expanded = within(raw, variable) ? agentPaths(task).files + raw.slice(variable.length) : raw
   return path.isAbsolute(expanded) ? path.normalize(expanded) : path.join(task.cwd, expanded)
 }
 
@@ -227,7 +228,7 @@ interface Handed {
 async function handToAgent(from: Task, sender: string, input: TeamFileInput): Promise<Handed> {
   const recipient = await recipientOf(input.to, from)
   const sources = openSources(input.paths, await reachOf(from))
-  const root = workspaceDir(recipient.task.id)
+  const root = agentPaths(recipient.task).files
   let placed: string[]
   try {
     fs.mkdirSync(root, { recursive: true, mode: 0o700 })
