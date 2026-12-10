@@ -14,6 +14,8 @@ Commands:
   rollback [--force]              go back to the release that ran before
   doctor                          check the install and say what to fix
   setup-code                      print a one-time code that enrolls a passkey
+  roots <plan|move|move-all|verify|undo> [<agent id>]
+                                  move agents made before roots into one root each
   logs                            follow Seti's logs
   help                            show this help
 
@@ -82,6 +84,7 @@ main() {
     rollback) exec "${root}/scripts/upgrade.sh" --rollback "$@" ;;
     doctor) use_node && cd "$root" && exec pnpm --silent seti:doctor ;;
     setup-code) use_node && cd "$root" && exec pnpm --silent setup-code ;;
+    roots) use_node && cd "$root" && exec pnpm --silent --filter @seti/server run roots "$@" ;;
     logs) logs ;;
     help | -h | --help) usage ;;
     *) printf 'Unknown command: %s\n\n' "$command" >&2; usage >&2; exit 2 ;;

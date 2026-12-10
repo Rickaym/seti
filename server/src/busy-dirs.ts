@@ -148,5 +148,21 @@ export async function busyReasons(dirs: readonly string[]): Promise<(string | nu
   return Promise.all(dirs.map(async (dir) => busyIn(dir, view)))
 }
 
+/**
+ * A process whose command line names a path in one of the folders, such as a sandbox binding
+ * one: a process inside a sandbox shows the sandbox's own paths as its working folder.
+ */
+export async function namingProcess(dirs: readonly string[]): Promise<string | null> {
+  const named = [...new Set([...dirs, ...dirs.map((dir) => realOrNull(dir) ?? dir)])]
+  for (const pid of await processIds()) {
+    const line = await fs.promises.readFile(path.join(PROC, pid, 'cmdline'), 'utf8').catch(() => '')
+    const arg = line.split('\0').find((part) => path.isAbsolute(part) && named.some((dir) => within(part, dir)))
+    if (arg !== undefined) {
+      return `process ${pid} names ${arg}`
+    }
+  }
+  return null
+}
+
 /** Why a folder is in use now, as busyReasons says; else null. */
 export const busyReason = async (dir: string): Promise<string | null> => (await busyReasons([dir]))[0] ?? null

@@ -26,6 +26,7 @@ import { refuseDelegateSecretFile, searchForReader, textForReader } from '../ea-
 import { eaReadOnly } from '../ea-guard.js'
 import { htmlPreviewHeaders, previewBody, wantsHtmlPreview } from '../html-preview.js'
 import { HttpError, ok, valid, validJson } from '../http.js'
+import { refuseMidMove } from '../root-move-guard.js'
 import { sandboxContext } from '../session-options.js'
 import { sandboxPolicy } from '../store/sandbox.js'
 import { taskFileContext } from '../task-file-context.js'
@@ -189,6 +190,7 @@ function watchFile(c: Context, files: FileContext, query: FileQuery) {
 }
 
 async function save(c: Context, id: string, input: z.output<typeof saveFileInput>) {
+  await refuseMidMove(id)
   const files = await taskFileContext(id)
   const at = locate(files, input.root, input.path, { dotfiles: input.dotfiles, missing: true })
   let saved: { created: boolean; bytes: number }

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { DiskHealth } from './disk.js'
 import type { DockerUsage } from './docker.js'
 import { fileListQuery } from './files.js'
+import type { RootMovePreview } from './root-move.js'
 
 /** Folders a reinstall, a build or the tool that made them makes again; rebuildable by name. */
 export const REBUILDABLE_DIRS = [
@@ -160,6 +161,8 @@ export interface AgentStorage {
   folders: StorageFolder[]
   /** The agent's root; null for an agent in the older layout, which lists its folders. */
   root: RootStorage | null
+  /** For an agent in the older layout, what its move into a root would do; null with a root. */
+  move: RootMovePreview | null
 }
 
 export const ORPHAN_KINDS = ['folder', 'worktree_record'] as const

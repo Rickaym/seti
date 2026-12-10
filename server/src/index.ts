@@ -74,6 +74,7 @@ import { cutRunningTurns } from './restart-cut.js'
 import { markRestartCut, resumeInterrupted } from './restart-resume.js'
 import { keepLeftoverRequests } from './restart-waits.js'
 import { startArchiveLifecycle, startTaskRetention } from './retention.js'
+import { recoverAtStart } from './root-move-recover.js'
 import { TERMINAL_FRAME_MAX } from './routes/terminal.js'
 import { loadSdkModule } from './runtimes/registry.js'
 import { storeBox } from './secrets.js'
@@ -261,6 +262,7 @@ startAutoArchive()
 startArchiveLifecycle()
 startStorageSchedule()
 inBackground('left removals', finishLeftRemovals)
+inBackground('root moves', recoverAtStart)
 startDiskWatch()
 startHeapWatch()
 startLoopWatch()

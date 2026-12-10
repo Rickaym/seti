@@ -1,4 +1,5 @@
 import { shellIndex } from '../background-shells.js'
+import { midMoveReason } from '../root-move-guard.js'
 import { openQuerySince } from '../runner.js'
 import { isRunning, sessionState } from '../session-mirror.js'
 
@@ -10,6 +11,10 @@ import { isRunning, sessionState } from '../session-mirror.js'
  * runtime has not listed by kind counts as other work.
  */
 export async function atWork(taskId: string): Promise<string | null> {
+  const moving = await midMoveReason(taskId)
+  if (moving !== null) {
+    return moving
+  }
   if (isRunning(taskId)) {
     return 'The agent is in a turn; it dreams when the turn ends.'
   }
