@@ -64,36 +64,36 @@ async function migrateHosts(seed: string): Promise<Migrated> {
 
 const KEYS = `
   INSERT INTO ssh_key (id, name, type, public_key, fingerprint, source, created_at) VALUES
-    ('key-pbx', 'voip', 'ssh-ed25519', 'ssh-ed25519 AAAA voip', 'SHA256:pbx', 'generated', '2026-09-30T09:36:18.805Z'),
-    ('key-exp', 'experimental-1', 'ssh-ed25519', 'ssh-ed25519 BBBB e', 'SHA256:exp', 'generated',
+    ('key-web', 'web', 'ssh-ed25519', 'ssh-ed25519 AAAA web', 'SHA256:web', 'generated', '2026-09-30T09:36:18.805Z'),
+    ('key-spare', 'spare-1', 'ssh-ed25519', 'ssh-ed25519 BBBB e', 'SHA256:spare', 'generated',
       '2026-09-30T21:25:39.029Z');`
 
-const LIVE = `
+const SAVED = `
   INSERT INTO ssh_settings (id, config, updated_at) VALUES (1,
-    E'Host voip\\n    HostName 198.51.100.170\\n    User root\\n\\nHost gpu-box\\n    HostName 203.0.113.54\\n    User root',
+    E'Host web\\n    HostName 198.51.100.170\\n    User root\\n\\nHost build-box\\n    HostName 203.0.113.54\\n    User root',
     '2026-09-30T21:30:06.834Z');
   ${KEYS}
   INSERT INTO task (id, title, cwd, status, created_at, updated_at) VALUES
-    ('llm', 'LLM Test Setup', '/tmp', 'idle', 'x', 'x'), ('plain', 'Plain', '/tmp', 'idle', 'x', 'x');
-  INSERT INTO task_access (task_id, kind, item, enabled) VALUES ('llm', 'ssh', 'gpu-box', true), ('llm', 'ssh', 'voip', true);`
+    ('checks', 'Build checks', '/tmp', 'idle', 'x', 'x'), ('plain', 'Plain', '/tmp', 'idle', 'x', 'x');
+  INSERT INTO task_access (task_id, kind, item, enabled) VALUES ('checks', 'ssh', 'build-box', true), ('checks', 'ssh', 'web', true);`
 
 describe('the ssh hosts migration', () => {
-  it('moves the live config into hosts and Default logins, and the agent keeps both hosts', async () => {
-    const result = await migrateHosts(LIVE)
+  it('moves a saved config into hosts and Default logins, and the agent keeps both hosts', async () => {
+    const result = await migrateHosts(SAVED)
     expect(
       result.hosts.map(({ alias, hostname, port, jump, options }) => ({ alias, hostname, port, jump, options })),
     ).toEqual([
-      { alias: 'gpu-box', hostname: '203.0.113.54', port: 22, jump: null, options: [] },
-      { alias: 'voip', hostname: '198.51.100.170', port: 22, jump: null, options: [] },
+      { alias: 'build-box', hostname: '203.0.113.54', port: 22, jump: null, options: [] },
+      { alias: 'web', hostname: '198.51.100.170', port: 22, jump: null, options: [] },
     ])
     expect(result.logins).toEqual([
-      { profile_id: 'default', host: 'gpu-box', user: 'root', key_id: 'key-exp' },
-      { profile_id: 'default', host: 'voip', user: 'root', key_id: 'key-pbx' },
+      { profile_id: 'default', host: 'build-box', user: 'root', key_id: 'key-spare' },
+      { profile_id: 'default', host: 'web', user: 'root', key_id: 'key-web' },
     ])
     expect(result.reach).toEqual({
-      llm: {
-        usable: ['gpu-box', 'voip'],
-        hosts: ['gpu-box', 'voip'],
+      checks: {
+        usable: ['build-box', 'web'],
+        hosts: ['build-box', 'web'],
         firstHops: ['203.0.113.54:22', '198.51.100.170:22'],
       },
       plain: { usable: [], hosts: [], firstHops: [] },
@@ -102,11 +102,11 @@ describe('the ssh hosts migration', () => {
     expect(event?.actor).toBe('system')
     expect(event?.summary).toBe('Moved the ssh config into 2 hosts and 2 logins')
     expect(JSON.parse(event?.detail ?? '{}')).toEqual({
-      hosts: ['voip: 198.51.100.170:22', 'gpu-box: 203.0.113.54:22'],
-      logins: ['Default voip: root with voip', 'Default gpu-box: root with experimental-1'],
+      hosts: ['web: 198.51.100.170:22', 'build-box: 203.0.113.54:22'],
+      logins: ['Default web: root with web', 'Default build-box: root with spare-1'],
       guesses: [
-        'voip: the key voip is named after the host',
-        'gpu-box: experimental-1 is the only key not named after another host',
+        'web: the key web is named after the host',
+        'build-box: spare-1 is the only key not named after another host',
       ],
       dropped: [],
     })
@@ -118,7 +118,7 @@ describe('the ssh hosts migration', () => {
       '  HostName 203.0.113.9',
       '  User ops',
       '  ForwardAgent yes',
-      'Host k8s kube',
+      'Host node-a node-b',
       '  HostName 198.51.100.9',
       '  ProxyJump jump',
       '  ServerAliveInterval 30',
@@ -137,29 +137,33 @@ describe('the ssh hosts migration', () => {
         ('c', 'C', '/tmp', 'idle', 'x', 'x', 'client');
       INSERT INTO access_default (kind, item, enabled, updated_at) VALUES ('ssh', 'db', true, 'x');
       INSERT INTO task_access (task_id, kind, item, enabled) VALUES
-        ('a', 'ssh', 'kube', true), ('b', 'ssh', 'k8s', true), ('b', 'ssh', 'db', false);`)
+        ('a', 'ssh', 'node-b', true), ('b', 'ssh', 'node-a', true), ('b', 'ssh', 'db', false);`)
     const user = os.userInfo().username
     expect(result.hosts.map(({ alias, jump, options }) => [alias, jump, options])).toEqual([
       ['db', null, []],
       ['jump', null, []],
-      ['k8s', 'jump', [{ name: 'ServerAliveInterval', value: '30' }]],
-      ['kube', 'jump', [{ name: 'ServerAliveInterval', value: '30' }]],
+      ['node-a', 'jump', [{ name: 'ServerAliveInterval', value: '30' }]],
+      ['node-b', 'jump', [{ name: 'ServerAliveInterval', value: '30' }]],
     ])
     expect(result.logins.filter((login) => login.profile_id === 'client')).toEqual([
-      { profile_id: 'client', host: 'db', user, key_id: 'key-pbx' },
-      { profile_id: 'client', host: 'jump', user: 'ops', key_id: 'key-pbx' },
-      { profile_id: 'client', host: 'k8s', user, key_id: 'key-pbx' },
+      { profile_id: 'client', host: 'db', user, key_id: 'key-web' },
+      { profile_id: 'client', host: 'jump', user: 'ops', key_id: 'key-web' },
+      { profile_id: 'client', host: 'node-a', user, key_id: 'key-web' },
     ])
     expect(result.logins.filter((login) => login.profile_id === 'default').map((login) => login.host)).toEqual([
       'db',
       'jump',
-      'k8s',
-      'kube',
+      'node-a',
+      'node-b',
     ])
     expect(result.logins.some((login) => login.profile_id === 'idle')).toBe(false)
     expect(result.reach).toEqual({
-      a: { usable: ['db', 'kube'], hosts: ['db', 'jump', 'kube'], firstHops: ['198.51.100.7:2222', '203.0.113.9:22'] },
-      b: { usable: ['k8s'], hosts: ['jump', 'k8s'], firstHops: ['203.0.113.9:22'] },
+      a: {
+        usable: ['db', 'node-b'],
+        hosts: ['db', 'jump', 'node-b'],
+        firstHops: ['198.51.100.7:2222', '203.0.113.9:22'],
+      },
+      b: { usable: ['node-a'], hosts: ['jump', 'node-a'], firstHops: ['203.0.113.9:22'] },
       c: { usable: ['db'], hosts: ['db'], firstHops: ['198.51.100.7:2222'] },
     })
     const detail = JSON.parse(result.audit[0]?.detail ?? '{}') as { dropped: string[] }

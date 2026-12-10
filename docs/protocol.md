@@ -1411,13 +1411,17 @@ interrupted only for that.
   as a call of its own.
   Why: agents wrapped most merges and pushes in substitutions, heredocs and loops, so the
   whole-line rule worded 13 of 83 merges and 1 of 28 pushes.
-- PERM-23: An MCP call that no entry of PERM-20 knows gets a generic `plain`: the tool's action
+- PERM-23: An MCP call that no entry of PERM-20 knows, and that PERM-31 does not read as a
+  message, gets a generic `plain`: the tool's action
   in words without the server's own prefix and the server's display name ("Save issue in
   Linear"), a `note` with up to three telling arguments by key (title, name, subject, query, id,
   team, project, channel, recipient and the like, each on one short clean line) and the count of
   the arguments it does not name ("2 more arguments under Details"), and a text it writes (body,
   description, content, text, message, comment) as its `message`. A call an entry knows but
-  cannot account for shows as written instead. The generic form is `accounted` false, so its
+  cannot account for shows as written instead. On a server Seti does not recognise as a messaging
+  service (TOOL-17) the generic form carries `unrecognised`, and a request that is not `quick`
+  says in one muted line that Seti does not recognise the server as a messaging service, so it
+  shows the call's own fields; a `reading` line of PERM-31 takes that line's place. The generic form is `accounted` false, so its
   answers read Allow and Deny; it is `quick` only when its name starts with a read verb and holds
   no write word, and it carries no text. Every argument stays under Details. A change request's
   notification and card read as what the change does ("Let this agent reach api.example.com",
@@ -1434,9 +1438,9 @@ interrupted only for that.
   those and never moves them. The rules are added in one transaction, all or none, by the user
   only (the EA and agents are refused), each change audited as its own rule's addition or
   removal. While the behavior is allow, a rule is tagged `sends` when Seti's Slack, WhatsApp or
-  Gmail entries know its tool as a send on a server known as that service, or `deletes` when the
-  server's own annotations mark the tool destructive; a tool nothing tells about gets no tag, and
-  names alone are never read. The notice after adding offers Undo, which in one transaction
+  Gmail entries know its tool as a send on a server known as that service, or a listed tool of
+  another server declares a send (PERM-31), or `deletes` when the server's own annotations mark
+  the tool destructive; a tool no entry, probe or listing tells about gets no tag. The notice after adding offers Undo, which in one transaction
   removes the rules the batch made and puts back each mode it changed, audited the same way.
   Why: a server's tools came one paste at a time, and an Ask rule under a new Allow kept asking.
 - PERM-26: A send or reaction of a server marked as the user's Slack (TOOL-16) carries `plain`
@@ -1569,6 +1573,39 @@ text/plain`), the message quoted as written and the note then; the card offers i
   `heap:` line with the call's tool and size, never its text.
   Why: one command shaped to blow up the reader stalled the server's event loop until its heap
   ran out, and padding must never carry a command past a deny rule.
+- PERM-31: A call of an MCP server Seti does not recognise as a messaging service (TOOL-17),
+  other than Seti's own `seti` and `shared` servers, is read as a message to
+  people before it falls back to the generic form (PERM-23). Seti reads the tool's declaration:
+  the description and annotations the capability probe lists, and the input schema where Seti
+  serves the server itself (Host on); for a tool no listing names, the call's own arguments stand
+  in for the schema. The reading holds only when all of these do: the server does not mark the
+  tool read-only; a word of its name (send, post, reply, respond, forward, message, comment,
+  notify, dm, sms, mms, email, mail) says it sends and no read word does, or its description
+  starts with such a verb, and its name has no `draft`; exactly one text argument the call sets
+  holds the message, by its name's last word (body, message, text, content, comment, markdown,
+  msg) or, when no name says so, by its own description ("The text to send"), and when several
+  do, the one whose description says so; at least one argument the call sets names who receives
+  it (to, recipient, phone, jid, chat, channel, conversation, room, contact and the like; cc and
+  bcc; or, with none of those, what it is posted on: an issue, ticket, thread, post or the
+  message it answers), never a sender, reply address or filter; and every other argument is text,
+  a number, a flag or a list of them, at most six. A read call carries `plain` (PERM-19) that
+  reads "<action> to <first recipient> and N others in <server>" ("on" for what it is posted on),
+  quotes the message, lists every other argument as a fact, `sends` true, `quick` false and
+  `accounted` true, with an `edit` (GRD-13) of the message argument, at most the schema's
+  `maxLength` characters (else 100,000). With a subject or title argument and an address among
+  its recipients it carries `email` (To, Cc, Bcc, Subject), the subject editable too, and an HTML
+  argument beside the text is written again from an edited text; any other title shows as a
+  fact. Its `reading` line says "Read as a message to <recipient>; Seti does not know this
+  server". When exactly two of the three signs hold (it says it sends, a message, a recipient),
+  or the reading stops at several message arguments, an argument that is not plain or too many
+  arguments, the generic form carries a `reading` line saying why ("Seti does not know this
+  server and did not read this as a message: no argument names who receives it"). The reading
+  only words a call that rules already hold; it never allows, holds or quickens one. A rule for
+  such a tool is tagged `sends` (PERM-24) when a probe or listing names it, it is not marked
+  read-only, its name or description says it sends, and its schema, where Seti has one, declares
+  a message argument and a recipient.
+  Why: friends' mail, chat and SMS servers got the field-by-field card with no editor, while the
+  four recognised servers got the message card.
 
 ### 7.5 Guards
 
@@ -1915,6 +1952,17 @@ text/plain`), the message quoted as written and the note then; the card offers i
   Each change is audited ("Marked MCP server slack-user as your Slack").
   Why: a third-party Slack server proves nothing by its name or host, so only the user can vouch
   for the program the entry runs.
+- TOOL-17: Each MCP server of a probe that `GET /api/capabilities` and its refresh return carries
+  `recognised_as`: the messaging service Seti knows it as by the identity of PERM-20, PERM-25 and
+  TOOL-16 (`slack`, `slack-client`, `gmail` or `whatsapp`), or null for any other server. Settings,
+  MCP servers shows it on the server's row as a quiet one- or two-word label with an icon (Slack,
+  Slack client, Gmail, WhatsApp or Generic), and its tooltip says what that brings: names, the
+  message editor and thread or mail reply following for a messaging service, and the call's own
+  fields with no thread following for Generic. Generic is a normal state, never styled as an
+  error. The EA's `list_mcp_servers` reports the same field for each server. No setting changes
+  it.
+  Why: a server Seti does not recognise loses thread following and the message editor without
+  any other signal.
 
 ## 10. Inbound events
 
@@ -3109,6 +3157,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   answers. After a deploy, a view that fails to load reloads once per build if the server answers
   and no form is unsaved, else offers Update (API-20). A failure toast stays until dismissed.
 - API-17: Every flow, full configuration included, MUST work on a phone-sized client.
+- API-24: The web client has two layouts, classic by default and Calm, chosen per browser on
+  Settings, General or from the palette; the choice is a display preference of that browser, so
+  no tool sets it. Calm draws a sky bar across the top of every screen with the wordmark, the
+  day's band and the status items, which stand in for the status bar wherever this document names
+  it. Under it a sidebar holds New agent, search, Home, Requests and the EA, the agent list, and at
+  its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
+  Context, the sections mods add and Settings, each with its count and a mark on the open page.
+  Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
+  1100 px wide it starts as a rail. Opening Settings or Context puts that area's list in the
+  sidebar in place of its content, under a Back row that returns to the page open before. On a
+  phone a strip with the band and the status items sits under the system bar, and a tab bar holds
+  Agents, Home, Requests and More, which holds the tools, the EA, group chat and the mods'
+  navigation views; an open agent or settings page takes the screen without the tab bar.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

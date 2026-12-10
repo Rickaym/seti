@@ -40,6 +40,8 @@ import {
   type SettingsPageKey,
 } from '@/panels/settings/pages'
 import { SshPage } from '@/panels/settings/ssh/SshPage'
+import { SidebarTakeover } from '@/shell/calm/SidebarTakeover'
+import { useListsInSidebar } from '@/shell/calm/sidebar-state'
 
 const DEFAULT_PAGE = 'general'
 
@@ -132,14 +134,19 @@ export function SettingsPanel({ page, detail }: { page: string | null; detail: s
   useSyncExternalStore(settingsPages.subscribe, settingsPages.list)
   const opened = page !== null
   const selected = isSettingsPage(page) ? page : DEFAULT_PAGE
+  const nav = <SettingsNav selected={selected} opened={opened} nested={detail !== null} />
   return (
     <div className="flex h-full min-h-0">
-      <ListPane detailOpen={opened} pane={PANES.settings} label="Resize settings list" className="bg-card">
-        <div className="flex h-10 shrink-0 items-center border-b border-border px-3">
-          <h1 className="text-sm font-semibold">Settings</h1>
-        </div>
-        <SettingsNav selected={selected} opened={opened} nested={detail !== null} />
-      </ListPane>
+      {useListsInSidebar() ? (
+        <SidebarTakeover title="Settings">{nav}</SidebarTakeover>
+      ) : (
+        <ListPane detailOpen={opened} pane={PANES.settings} label="Resize settings list" className="bg-card">
+          <div className="flex h-10 shrink-0 items-center border-b border-border px-3">
+            <h1 className="text-sm font-semibold">Settings</h1>
+          </div>
+          {nav}
+        </ListPane>
+      )}
       <DetailPane detailOpen={opened}>
         <SettingsPageContext value={selected}>{pageFor(selected, detail)}</SettingsPageContext>
       </DetailPane>

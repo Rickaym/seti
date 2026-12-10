@@ -11,7 +11,7 @@ or a Cloudflare Tunnel gives (see [Setup](setup.md#exposing-seti-remotely)). Pus
 iPadOS 16.4 or later.
 
 1. Open your Seti address in Safari and sign in with a passkey. The first passkey takes the code
-   that `pnpm setup-code` prints on the host.
+   that `seti setup-code` prints on the host.
 2. Tap Share (on iOS 26 it is in the More menu), then Add to Home Screen, then Add.
 3. Open Seti from the Home Screen. It keeps its own cookies and storage, apart from Safari, so sign
    in once more; the passkey from step 1 works here too. Behind Cloudflare Access, the Access

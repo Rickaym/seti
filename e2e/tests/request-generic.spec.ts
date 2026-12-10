@@ -1,3 +1,4 @@
+import { UNRECOGNISED_NOTE } from '@seti/shared'
 import { seedChangeRequest } from './support/change-requests.js'
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -27,6 +28,7 @@ test('an MCP call no entry knows reads as its action and server, with its tellin
   await expect(card).toContainText('Save issue in Linear')
   await expect(card).toContainText('title: "Fix login on Safari", team: "ENG", 1 more argument under Details')
   await expect(card.getByTestId('plain-message')).toContainText('Steps to reproduce:')
+  await expect(card.getByTestId('plain-unrecognised')).toHaveText(UNRECOGNISED_NOTE)
   await expect(card.getByRole('button', { name: `Open: ${task.title}` })).toBeVisible()
   await expect(card.getByRole('button', { name: /^(Yes|No|Allow|Deny):/ })).toHaveCount(0)
   await card.getByRole('button', { name: 'Details' }).click()

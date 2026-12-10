@@ -24,6 +24,7 @@ export const CHORDS = {
   ownBack: altChord('BracketLeft', '['),
   ownForward: altChord('BracketRight', ']'),
   guide: { code: 'Slash', key: '/', modifier: 'primary' },
+  sidebar: { code: 'KeyB', key: 'B', modifier: 'primary' },
 } as const satisfies Record<string, Chord>
 
 /** Alt with a digit opens the sidebar section at that position, 1 to 9. */

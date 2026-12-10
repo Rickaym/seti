@@ -96,6 +96,10 @@ export interface RequestPlain {
   accounted: boolean
   /** The note a deny starts with, telling the agent how to make the call again; absent for none. */
   denyNote?: string
+  /** True on the generic form of a server Seti does not recognise as a messaging service. */
+  unrecognised?: boolean
+  /** How Seti read a call of a server it does not recognise, or why it did not read it as a send. */
+  reading?: string
 }
 
 const messageEditSchema = z.object({
@@ -150,6 +154,8 @@ export const requestPlainSchema = z.object({
   steps: orDefault('steps', z.array(plainStepSchema).nullable(), null),
   accounted: orDefault('accounted', z.boolean(), true),
   denyNote: z.string().exactOptional(),
+  unrecognised: z.boolean().exactOptional(),
+  reading: z.string().exactOptional(),
 }) satisfies ResponseSchema<RequestPlain>
 
 /** One action as a line: its text, then GitHub's title or the agent's quoted one. */

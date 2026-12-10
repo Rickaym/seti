@@ -6,6 +6,7 @@ import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { explainMcpError } from '@/lib/mcp-error'
 import { cn } from '@/lib/utils'
+import { RecognisedTag } from './RecognisedTag'
 import { RedirectNote } from './RedirectNote'
 import { RuntimeTag } from './RuntimeTag'
 import type { ServerView } from './filter'
@@ -198,6 +199,7 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-sm font-medium">{server.name}</span>
               <RuntimeTag usable={server.runtimes} />
+              <RecognisedTag recognised={server.recognised_as} />
             </span>
             {server.server_version !== null && (
               <span className="block truncate text-2xs text-muted-foreground">{server.server_version}</span>

@@ -40,7 +40,10 @@ async function read(path: string, as: Record<string, unknown> | null = null): Pr
   return ((await res.json()) as { data: Doc }).data
 }
 
-const texts = (doc: unknown, defaults: unknown) => modifiedPaths(doc, defaults).map((path) => path.join('.'))
+const texts = (doc: unknown, defaults: unknown) =>
+  modifiedPaths(doc, defaults)
+    .map((path) => path.join('.'))
+    .filter((path) => path !== 'revision')
 
 describe('settings that differ from their default', () => {
   it('serves defaults that parse against each section', async () => {
