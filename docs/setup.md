@@ -100,18 +100,21 @@ installer installs from the main branch.
 
 ## Requirements
 
-| Platform                     | Support                                                                                         |
-| ---------------------------- | ----------------------------------------------------------------------------------------------- |
-| Ubuntu 24.04 (x86_64)        | Reference platform. The installer sets up everything with apt and is tested on a clean system   |
-| Other apt-based Linux, arm64 | Expected to work, not tested: the installer uses the distribution's packages and PostgreSQL     |
-| Other Linux with systemd     | Install the packages below with your package manager, then run the installer                    |
-| macOS                        | Experimental and untested. No sandbox and no memory caps, so agents run as you; no service unit |
-| Windows                      | Not supported. WSL 2 with systemd enabled may behave like Linux                                 |
+| Platform                     | Support                                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| Ubuntu 24.04 (x86_64)        | Reference platform. The installer sets up everything with apt, and CI runs it there         |
+| Other apt-based Linux, arm64 | Expected to work, not tested: the installer uses the distribution's packages and PostgreSQL |
+| Other Linux with systemd     | Install the packages below with your package manager, then run the installer                |
+| macOS                        | Not supported. No sandbox and no memory caps, so agents run as you; no service unit         |
+| Windows                      | Not supported. WSL 2 with systemd enabled may behave like Linux                             |
 
-On macOS the installer uses Homebrew for PostgreSQL, sets `SETI_DATABASE_URL` to its `/tmp`
+On macOS the installer still uses Homebrew for PostgreSQL, sets `SETI_DATABASE_URL` to its `/tmp`
 socket, and leaves you to run `scripts/start.sh`. The sandbox needs bubblewrap and the memory caps
 need systemd, both Linux-only, so agents can only run with the sandbox turned off in Settings,
 Sandbox: as your user, with your files and credentials.
+
+[Supported providers](providers.md) lists the accounts, keys and services each part of Seti works
+with, and what a provider Seti does not support gets.
 
 What Seti needs, and what the installer does about each:
 
@@ -158,7 +161,7 @@ On loopback (`seti.localhost`, `localhost`, `127.0.0.1`) the local token always 
 the way back in. On the public hostname (`SETI_PUBLIC_URL`) Seti takes a passkey session, or a
 Cloudflare Access login it verifies itself when Access guards the hostname (API-9 in
 [the protocol](protocol.md#19-client-contract)). Add passkeys in Settings, Sign-in from a browser
-that is already signed in; `pnpm setup-code` on the host prints a one-time code that enrolls the
+that is already signed in; `seti setup-code` on the host prints a one-time code that enrolls the
 first passkey from anywhere.
 
 Scripts send the token with curl's `-K`, so it stays out of the process list:
@@ -190,6 +193,7 @@ can run commands as your user, so expose it only through one of these, never by 
 | SSH port forward           | Anyone with SSH access to the host          | `ssh -L 3006:127.0.0.1:3006 <host>`; nothing to set    |
 | Reverse proxy with TLS     | Only your passkeys                          | `SETI_PUBLIC_URL` and a proxy such as Caddy or nginx   |
 | Cloudflare Tunnel + Access | Identities Access admits, and your passkeys | `SETI_PUBLIC_URL` and the Access settings, cloudflared |
+| Private network with https | Devices on that network, and your passkeys  | `SETI_PUBLIC_URL` on its name, as for a reverse proxy  |
 
 ### Reverse proxy
 
@@ -202,10 +206,13 @@ SETI_PUBLIC_URL=https://seti.example.com
 ```
 
 Without the Access settings, Seti admits only passkey sessions on that hostname: enroll the first
-passkey with the code `pnpm setup-code` prints, or from a loopback browser in Settings, Sign-in.
+passkey with the code `seti setup-code` prints, or from a loopback browser in Settings, Sign-in.
 The session cookie is `Secure` and `__Host-` prefixed, writes must come from that origin, and
-responses carry HSTS. The URL must be https on a public name without a port. Every other `Host` is
-still refused. Caddy needs only this:
+responses carry HSTS. The URL must be https on a dotted hostname without a port, not a loopback
+name, and passkeys need a name rather than an IP address. Every other `Host` is still refused. Seti does not check that the name resolves
+on the internet, so a private network's https name, such as a tailnet's, works the same way when
+every device you use trusts its certificate; webhooks and share links then need
+[separate public hostnames](#separate-public-hostnames). Caddy needs only this:
 
 ```text
 seti.example.com {
@@ -335,7 +342,7 @@ setting to `null`.
 
 Settings Seti reads at start live in `~/.seti/seti.env` (one `NAME=value` per line) and secrets in
 `~/.seti/credentials`, one owner-only file each. Restart Seti after a change:
-`systemctl --user restart seti.service`. `pnpm seti:doctor` reads the same file and reports a value
+`systemctl --user restart seti.service`. `seti doctor` reads the same file and reports a value
 Seti would refuse.
 
 ### Server
@@ -536,7 +543,7 @@ process, and `seti.service` reaches them over `~/.seti/run/node.sock`, a socket 
 your user may enter. A restart of `seti.service` then keeps running turns going.
 `scripts/upgrade.sh` restarts the node only when the code the node runs or the package files
 changed (`pnpm --dir server run build-id` prints the id it compares), and Seti records the node's
-running turns before the node cuts them. `pnpm seti:doctor`
+running turns before the node cuts them. `seti doctor`
 checks the socket. Logs are in `journalctl --user -u seti-node.service`.
 
 Split mode still has gaps that a single process does not:
@@ -748,7 +755,7 @@ On a machine without network access, put a `codex` program of the pinned version
 the `codex-code-mode-host` program from the same package beside it, and name `codex` under
 Advanced, Own program, in the Codex card; the status says when it is missing or another version.
 Without the host, models newer than gpt-5.5 get no working tools and run nothing.
-`pnpm seti:doctor` shows a Codex line while Codex is on.
+`seti doctor` shows a Codex line while Codex is on.
 
 A Codex agent runs only in the sandbox. Seti's rules answer its calls: a guard or deny rule
 refuses at once, an allow rule or Seti's read-only list runs the call, and every other command,
@@ -1353,7 +1360,7 @@ login, `gh`, the ports, the units and the EA keys, and prints a fix under each p
 with 1 when Seti cannot work.
 
 ```sh
-cd ~/seti && pnpm seti:doctor
+seti doctor
 ```
 
 | Symptom                                                                 | Fix                                                                                                           |
@@ -1396,7 +1403,7 @@ and the system bundle. Chromium and Chrome, Playwright's and the Playwright MCP 
 read an NSS database instead: with `certutil` on the host (`sudo apt-get install libnss3-tools`,
 then restart Seti), each sandbox gets one at `~/.pki/nssdb` at its next start, and pages on hosts
 where the proxy adds a credential load with no certificate error and no `ignoreHTTPSErrors`.
-Without it those pages fail with `ERR_CERT_AUTHORITY_INVALID`; `pnpm seti:doctor` says when
+Without it those pages fail with `ERR_CERT_AUTHORITY_INVALID`; `seti doctor` says when
 certutil is missing. [Security](security.md#the-egress-ca-inside-a-sandbox) has what the sandbox
 sees.
 

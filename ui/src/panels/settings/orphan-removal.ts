@@ -19,10 +19,24 @@ function summary(removal: OrphanRemoval): string {
   return `Removed ${orphanCount(removal.removed)}, freed ${freedWords(removal)}${kept}`
 }
 
-/** Tells once when a removal this page saw running finishes; one that stayed in part warns. */
-function useFinishNotice(removal: OrphanRemoval | null) {
+function notifyFinished(removal: OrphanRemoval): void {
+  if (removal.refused.length > 0) {
+    toast.warning(summary(removal), { description: 'Each one that stayed shows why in the list.' })
+  } else {
+    toast.success(summary(removal))
+  }
+}
+
+/**
+ * Tells once when a removal this page saw running, or started itself, finishes; one that
+ * stayed in part warns. Returns how the page names a removal it started, which can end before a
+ * read shows it running.
+ */
+function useFinishNotice(removal: OrphanRemoval | null): (startedAt: string) => void {
   const seen = useRef<string | null>(null)
+  const last = useRef<OrphanRemoval | null>(null)
   useEffect(() => {
+    last.current = removal
     if (removal === null) {
       return
     }
@@ -34,12 +48,16 @@ function useFinishNotice(removal: OrphanRemoval | null) {
       return
     }
     seen.current = null
-    if (removal.refused.length > 0) {
-      toast.warning(summary(removal), { description: 'Each one that stayed shows why in the list.' })
-    } else {
-      toast.success(summary(removal))
-    }
+    notifyFinished(removal)
   }, [removal])
+  return (startedAt) => {
+    const shown = last.current
+    if (shown?.started_at === startedAt && shown.finished_at !== null) {
+      notifyFinished(shown)
+      return
+    }
+    seen.current = startedAt
+  }
 }
 
 /** Rows the page hides until a reading of Storage shows the removal that took them. */
@@ -59,7 +77,7 @@ const shows = (removal: OrphanRemoval | null, taken: Leaving['taken']) =>
  */
 export function useOrphanRemoval(removal: OrphanRemoval | null) {
   const [leaving, setLeaving] = useState<Leaving | null>(null)
-  useFinishNotice(removal)
+  const started = useFinishNotice(removal)
   const seen = leaving !== null && shows(removal, leaving.taken)
   if (seen) {
     setLeaving(null)
@@ -70,6 +88,7 @@ export function useOrphanRemoval(removal: OrphanRemoval | null) {
     try {
       const body: RemoveOrphansInput = { paths: [...paths], confirm: true }
       const answer = await apiPost<OrphanRemoval>('/storage/orphans/remove', body)
+      started(answer.started_at)
       setLeaving((before) =>
         before === null ? null : { ...before, taken: { started_at: answer.started_at, total: answer.total } },
       )
