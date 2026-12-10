@@ -3,6 +3,7 @@ import {
   ACCESS_DEFAULTS,
   CREDENTIAL_ACCESS,
   CREDENTIAL_PROFILES,
+  DEFAULT_CREDENTIAL_REGION,
   MCP_HOST_SERVERS,
   MCP_SELECTION,
   MCP_SLACK_CLIENTS,
@@ -365,5 +366,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 188, name: 'dream_clone_sweep', sql: DREAM_CLONE_SWEEP },
   { version: 189, name: 'task_root', sql: TASK_ROOT },
   { version: 190, name: 'root_sizes', sql: ROOT_SIZES },
-  { version: 191, name: 'agent_root_moves', sql: AGENT_ROOT_MOVES },
+  { version: 191, name: 'default_credential_region', sql: DEFAULT_CREDENTIAL_REGION },
+  { version: 192, name: 'agent_root_moves', sql: AGENT_ROOT_MOVES },
 ]

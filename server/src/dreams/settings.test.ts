@@ -39,7 +39,7 @@ describe('Dreaming settings', () => {
       window_start: '01:00',
       window_end: '05:00',
       zone: null,
-      model: 'claude-sonnet-5-5',
+      model: 'sonnet',
     })
     expect((await send('PUT', '/dreams/settings', { enabled: true })).error).toMatch(/Choose the zone/)
     expect((await send('PUT', '/dreams/settings', { zone: 'Mars/Olympus' })).error).toMatch(/Unknown zone/)
@@ -52,6 +52,16 @@ describe('Dreaming settings', () => {
     const changed = audit.data.events.find((event) => event.kind === 'dream.settings_changed')
     expect(changed).toMatchObject({ summary: 'Turned Dreaming on' })
     expect(changed?.detail).toMatchObject({ enabled: true, enabled_was: false, via: 'ea' })
+  })
+
+  it('keep a model id an earlier release saved, and take the aliases offered now', async () => {
+    await dreamSettings.set({ ...(await dreamSettings.get()), model: 'claude-sonnet-5-5' })
+    expect((await send<DreamSettings>('PUT', '/dreams/settings', { at_once: 2 })).data).toMatchObject({
+      at_once: 2,
+      model: 'claude-sonnet-5-5',
+    })
+    expect((await send<DreamSettings>('PUT', '/dreams/settings', { model: 'haiku' })).data.model).toBe('haiku')
+    expect((await send('PUT', '/dreams/settings', { model: 'claude-opus-5-5' })).status).toBe(400)
   })
 
   it("stay the user's and the EA's: agents cannot change them, whatever their level", async () => {

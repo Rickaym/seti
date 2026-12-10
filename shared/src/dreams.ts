@@ -68,9 +68,12 @@ export interface DreamRun {
 
 export const dreamNowInput = z.strictObject({})
 
-/** The models a nightly dream can run on; `agent` is the agent's own model. */
-export const DREAM_MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'agent'] as const
-export type DreamModel = (typeof DREAM_MODELS)[number]
+/** The models a nightly dream can run on: Claude Code's aliases, or `agent`, the agent's own. */
+export const DREAM_MODELS = ['sonnet', 'haiku', 'agent'] as const
+
+/** Model ids earlier releases offered; a saved one keeps running and stays a valid choice. */
+export const PINNED_DREAM_MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5'] as const
+export type DreamModel = (typeof DREAM_MODELS)[number] | (typeof PINNED_DREAM_MODELS)[number]
 
 const wallTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, 'Use a 24-hour time such as 01:00')
 
@@ -96,7 +99,7 @@ export const DREAM_SETTINGS_DEFAULTS: DreamSettings = {
   window_start: '01:00',
   window_end: '05:00',
   zone: null,
-  model: 'claude-sonnet-5-5',
+  model: 'sonnet',
   dream_budget_usd: 1,
   night_budget_usd: 5,
   at_once: 1,
@@ -109,7 +112,7 @@ export const dreamSettingsInput = z
     window_start: wallTime.optional(),
     window_end: wallTime.optional(),
     zone: z.string().trim().min(1).max(64).optional(),
-    model: z.enum(DREAM_MODELS).optional(),
+    model: z.enum([...DREAM_MODELS, ...PINNED_DREAM_MODELS]).optional(),
     dream_budget_usd: z.number().min(0.1).max(10).optional(),
     night_budget_usd: z.number().min(0.5).max(100).optional(),
     at_once: z.number().int().min(1).max(3).optional(),

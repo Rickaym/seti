@@ -51,7 +51,7 @@ curl -fsSL https://github.com/rickaym/seti/releases/latest/download/install.sh |
 | `--dir <path>`         | Where Seti lives; `~/seti` by default                                  |
 | `--ref <ref>`          | With `--channel main`: the branch or tag to clone; `main` by default   |
 | `--database-url <url>` | Uses an existing PostgreSQL database instead of installing one         |
-| `--port <port>`        | Listens on another port at `127.0.0.1`                                 |
+| `--port <port>`        | Listens on another port at `127.0.0.1`, and points the EA at it        |
 | `--service`            | Installs and starts the systemd units without asking                   |
 | `--no-service`         | Installs no units; run Seti with `scripts/start.sh`                    |
 | `--with-ea`            | Also sets up the Executive Assistant; asks for its keys unless `--yes` |
@@ -706,7 +706,9 @@ AWS or a host it lacks (SEC-15 to SEC-18 in [the protocol](protocol.md#8-secrets
 ### MCP servers for agents
 
 Settings, MCP servers turns each server off or on by default for every agent without its own
-choice, claude.ai connectors and plugin servers included. An agent can turn servers on or off for
+choice, claude.ai connectors and plugin servers included. Each row also says what Seti recognises
+the server as: Slack, Slack client, Gmail, WhatsApp, or Generic for every other server, with what
+that brings in its tooltip (TOOL-17). An agent can turn servers on or off for
 itself in the Access list of the New agent dialog or the agent's details, and Seti denies the rest
 to that agent (EGR-12 in [the protocol](protocol.md#73-egress)).
 

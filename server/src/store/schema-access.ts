@@ -167,3 +167,14 @@ CREATE TABLE mcp_slack_client (
   marked_at TEXT NOT NULL
 );
 `
+
+/**
+ * A fresh install's Default credential takes the AWS region new credentials take. Only a Default
+ * created in this same migration run, with no role, still on CREDENTIAL_PROFILES' fallback and
+ * never saved, changes; a region an existing install stored stays as it is.
+ */
+export const DEFAULT_CREDENTIAL_REGION = `
+UPDATE credential_profile SET aws_region = 'us-east-1'
+WHERE id = 'default' AND aws_role_arn IS NULL AND aws_region = 'eu-central-1' AND updated_at = created_at
+  AND created_at = to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+`

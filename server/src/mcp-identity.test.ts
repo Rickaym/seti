@@ -1,8 +1,9 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import type { CapabilitiesSnapshot, McpServer } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { messagingService } from './mcp-identity.js'
+import { messagingService, withRecognised } from './mcp-identity.js'
 
 /** A Claude home with one installed plugin that declares `servers` in its .mcp.json. */
 function pluginHome(plugin: string, servers: Record<string, unknown>): string {
@@ -50,5 +51,16 @@ describe('which messaging service a server is', () => {
   ])('does not take %s for Gmail', async (_case, url) => {
     const home = pluginHome('mail', { gmail: { type: 'http', url } })
     expect(await messagingService('plugin_mail_gmail', home)).toBeNull()
+  })
+
+  it('says what each server of a probe is recognised as, null for the generic form', async () => {
+    const home = pluginHome('slack', { slack: { type: 'http', url: 'https://mcp.slack.com/mcp' } })
+    const server = (name: string) => ({ name }) as McpServer
+    const snapshot = { servers: [server('plugin:slack:slack'), server('linear')] } as CapabilitiesSnapshot
+    const { servers } = await withRecognised(snapshot, home)
+    expect(servers.map(({ name, recognised_as }) => [name, recognised_as])).toEqual([
+      ['plugin:slack:slack', 'slack'],
+      ['linear', null],
+    ])
   })
 })

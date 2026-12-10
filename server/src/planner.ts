@@ -9,7 +9,7 @@ import { askOnce } from './runtimes/claude/probes.js'
 import { contextPacks } from './store/context.js'
 import { containTags } from './update-frames.js'
 
-const PLANNER_MODEL = 'claude-haiku-4-5'
+const PLANNER_MODEL = 'haiku'
 const PLANNER_TIMEOUT_MS = 8000
 
 /** One model call: the rendered prompt, and the message and catalog it came from. */

@@ -23,7 +23,7 @@ test('Dreaming is configured in full on a phone, on a night the clocks change', 
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await card.getByLabel('Window start').fill('02:30')
   await card.getByLabel('Window end').fill('04:30')
-  await tapOption(card.getByRole('combobox', { name: 'Model' }), 'Haiku 5.5')
+  await tapOption(card.getByRole('combobox', { name: 'Model' }), 'Haiku')
   await card.getByLabel('Per dream').fill('0.50')
   await card.getByLabel('Per night').fill('3')
   await tapOption(card.getByLabel('At once'), '2')
@@ -36,7 +36,7 @@ test('Dreaming is configured in full on a phone, on a night the clocks change', 
       zone: 'Europe/Berlin',
       window_start: '02:30',
       window_end: '04:30',
-      model: 'claude-haiku-5-5',
+      model: 'haiku',
       dream_budget_usd: 0.5,
       night_budget_usd: 3,
       at_once: 2,
