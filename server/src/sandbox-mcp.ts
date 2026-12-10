@@ -11,7 +11,7 @@ import {
   type McpLogin,
   type McpTokens,
 } from './mcp-oauth.js'
-import { remoteServer, secretFree } from './sandbox-claude-json.js'
+import { sandboxGap } from './sandbox-claude-json.js'
 
 /** The MCP tokens of the host's Claude Code login, which only the egress proxy reads. */
 export const mcpTokens: McpTokens = createMcpTokens(path.join(CLAUDE_HOME, '.credentials.json'))
@@ -120,15 +120,14 @@ function userServers(file: string): Record<string, unknown> {
 
 const NEEDS_LOGIN = 'Its sign-in expired and could not be refreshed: run /mcp in claude on the host.'
 
-function loginRow(login: McpLogin, tokens: McpTokens): SandboxMcpServer {
-  const state = tokens.state(login)
-  return {
-    name: login.name,
-    host: login.url.hostname,
-    auth: 'oauth',
-    state,
-    reason: state === 'ok' ? null : NEEDS_LOGIN,
+function loginRow(login: McpLogin, tokens: McpTokens, config: unknown): SandboxMcpServer {
+  const base = { name: login.name, host: login.url.hostname, auth: 'oauth' } as const
+  const gap = config === undefined ? null : sandboxGap(login.name, config, new Set([login.name]))
+  if (gap !== null) {
+    return { ...base, state: 'refused', reason: gap.reason }
   }
+  const state = tokens.state(login)
+  return { ...base, state, reason: state === 'ok' ? null : NEEDS_LOGIN }
 }
 
 function configRow(name: string, server: unknown, policy: SandboxPolicy): SandboxMcpServer | null {
@@ -137,11 +136,9 @@ function configRow(name: string, server: unknown, policy: SandboxPolicy): Sandbo
     return null
   }
   const host = URL.canParse(url) ? new URL(url).hostname : url
-  if (remoteServer(server) === null || !secretFree(server)) {
-    const reason =
-      'It is configured with keys or a URL query, which stay outside the sandbox. A connection with a header ' +
-      "for its host in the agent's credential lets the proxy add the keys instead."
-    return { name, host, auth: 'none', state: 'refused', reason }
+  const gap = sandboxGap(name, server, new Set())
+  if (gap !== null) {
+    return { name, host, auth: 'none', state: 'refused', reason: gap.reason }
   }
   if (!urlAllowed(url, policy.allowed_domains)) {
     return { name, host, auth: 'none', state: 'refused', reason: `${host} is not on the allowed hosts list.` }
@@ -161,7 +158,8 @@ export function sandboxMcpServers(
 ): SandboxMcpServer[] {
   const logins = tokens.logins()
   const signedIn = new Set(logins.map((login) => login.name))
-  const configured = Object.entries(userServers(configFile))
+  const servers = userServers(configFile)
+  const configured = Object.entries(servers)
     .filter(([name]) => !signedIn.has(name))
     .flatMap(([name, server]) => {
       const row = configRow(name, server, policy)
@@ -178,6 +176,6 @@ export function sandboxMcpServers(
         }
       : { state: 'ok', reason: null }),
   }
-  const rows = [...logins.map((login) => loginRow(login, tokens)), ...configured]
+  const rows = [...logins.map((login) => loginRow(login, tokens, servers[login.name])), ...configured]
   return [...rows.toSorted((a, b) => a.name.localeCompare(b.name, 'en')), connectors]
 }

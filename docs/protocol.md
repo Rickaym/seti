@@ -336,6 +336,12 @@ between two steps; an interrupt; a hook at subagent start.
   its server or tool from the control room, the user's settings, or a folder settings file the
   agent could not have written (SBX-14). A server definition the agent writes MUST NOT load. A server the
   agent's runtime cannot use MUST show in the agent's access with the reason, and never count as on.
+  A server URL has a value of its own when it holds a user name or password, or a query parameter
+  whose name says it holds a credential or whose value looks like one (a known credential shape,
+  or long and random); such a server MUST stay out of the sandbox even when the proxy signs it,
+  and any other query MUST pass unchanged. An enabled server the agent's sandbox leaves out MUST
+  show in the agent's access as not in the sandbox with the reason, whatever its latest session or
+  the host's probe reports; the reason names a parameter, never its value.
 - KIT-4: Only the user gives an agent a further folder or takes one off, from the agent's settings;
   the EA, agents and mods MUST be refused (403) in the server, and each change is audited with the
   folder, whether it is read only, and who made it. A folder is read only unless the user turns

@@ -52,7 +52,13 @@ vi.mock('./capabilities.js', async (importOriginal) => {
     duration_ms: 1,
     pending_timed_out: false,
     account: { email: null, organization: null, subscription_type: null, api_provider: null },
-    servers: [server('tracker', 'user'), server('staging', 'local'), server('staging-mine', 'local')],
+    servers: [
+      server('tracker', 'user'),
+      server('compact', 'user'),
+      server('keyed', 'user'),
+      server('staging', 'local'),
+      server('staging-mine', 'local'),
+    ],
     skill_groups: [],
     builtin_commands: [],
     subagents: [],
@@ -91,10 +97,16 @@ const { sendOk, sendRaw } = userApi(app)
 
 const staging = { type: 'http', url: 'https://staging.example.com/api/mcp' }
 
+const QUERY_KEY = 'q7Hk29xLmP4vR8sT1wZ6'
+
 fs.writeFileSync(
   hostClaudeJson(),
   JSON.stringify({
-    mcpServers: { tracker: { type: 'http', url: 'https://tracker.example.com/mcp' } },
+    mcpServers: {
+      tracker: { type: 'http', url: 'https://tracker.example.com/mcp' },
+      compact: { type: 'http', url: 'https://compact.example.com/api/mcp?mode=compact' },
+      keyed: { type: 'http', url: `https://keyed.example.com/mcp?api_key=${QUERY_KEY}` },
+    },
     projects: {
       '/home/me/dash': { mcpServers: { staging } },
       '/home/me': {
@@ -222,6 +234,15 @@ describe("the agent's access shows how its latest session has each server", () =
     expect(states['staging-mine']).toMatchObject({ status: 'not_loaded', sign_in: 'none' })
   })
 
+  it('says a sandboxed agent lacks a server whose URL query can carry a key, before any session', async () => {
+    const states = await mcpOf(await newTask(true))
+    expect(states.compact).toBeNull()
+    expect(states.keyed).toMatchObject({ status: 'not_in_sandbox', sign_in: 'none' })
+    expect(states.keyed?.reason).toMatch(/query parameter api_key/)
+    expect(JSON.stringify(states)).not.toContain(QUERY_KEY)
+    expect((await mcpOf(await newTask(false))).keyed).toBeNull()
+  })
+
   it('falls back to the recorded session start after a restart', async () => {
     const taskId = await newTask(true)
     const init = { type: 'system', subtype: 'init', mcp_servers: [{ name: 'tracker', status: 'connected' }] }
@@ -231,7 +252,7 @@ describe("the agent's access shows how its latest session has each server", () =
     expect(await sessionMcp(taskId)).toMatchObject({ servers: [{ name: 'tracker', status: 'connected' }] })
     const states = await mcpOf(taskId)
     expect(states.tracker).toMatchObject({ status: 'connected', reason: null })
-    expect(states['staging-mine']?.status).toBe('not_loaded')
+    expect(states['staging-mine']).toMatchObject({ status: 'not_in_sandbox', sign_in: 'required' })
     expect(states['staging-mine']?.reason).toMatch(/with keys/)
     expect(states.staging?.status).toBe('not_loaded')
     expect(states.staging?.reason).toMatch(/next turn/)
@@ -241,7 +262,7 @@ describe("the agent's access shows how its latest session has each server", () =
 
 describe('sessionState and watchSessionMcp', () => {
   const report = { at: 'now', servers: [] }
-  const context = { config: undefined, sandboxed: false, signedIn: false, tokenStored: false, inSetup: false }
+  const context = { config: undefined, gap: null, tokenStored: false, inSetup: false }
 
   it('names the plugin and config cases of a missing server', () => {
     expect(sessionState('plugin:acme:hub', report, context).reason).toBe('Its plugin is not loaded for this agent.')
@@ -290,6 +311,17 @@ describe('sessionState and watchSessionMcp', () => {
     })
   })
 
+  it("puts the sandbox's reason above a session that lists the server, from a stale start", () => {
+    const hub = { at: 'now', servers: [{ name: 'hub', status: 'connected' as const, error: null, transport: 'http' }] }
+    const gap = { reason: 'The sandbox leaves it out.', signIn: false }
+    expect(sessionState('hub', hub, { ...context, gap })).toEqual({
+      status: 'not_in_sandbox',
+      reason: 'The sandbox leaves it out.',
+      sign_in: 'none',
+      at: 'now',
+    })
+  })
+
   it('polls until no server is pending, keeping each answer', async () => {
     const answers: ToolServerState[][] = [
       [{ name: 'a', status: 'pending', transport: null }],
@@ -332,6 +364,7 @@ function writeLogins(logins: Record<string, { serverName: string; accessToken?: 
 
 describe("signing in from an agent's access, where its session and the host probe disagree", () => {
   it('starts the sign-in when the session needs auth although the host probe has it connected', async () => {
+    writeLogins({ 'staging-mine|1': { serverName: 'staging-mine' } })
     const taskId = await newTask(true)
     await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
     await sessionStarted(taskId, [{ name: 'staging-mine', status: 'needs-auth' }])
@@ -346,6 +379,7 @@ describe("signing in from an agent's access, where its session and the host prob
     expect(started).toMatchObject({ session_id: 's1' })
     expect(signIns).toEqual([{ server: 'staging-mine', cwd: '/home/me' }])
     await sql`DELETE FROM task_message WHERE task_id = ${taskId}`
+    fs.rmSync(credentials, { force: true })
   })
 
   it('offers the sign-in for a keyed server the sandbox leaves out, run where its config lives', async () => {
@@ -353,7 +387,7 @@ describe("signing in from an agent's access, where its session and the host prob
     await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
     await sessionStarted(taskId, [{ name: 'tracker', status: 'connected' }])
     const state = (await mcpOf(taskId))['staging-mine']
-    expect(state).toMatchObject({ status: 'not_loaded', sign_in: 'required' })
+    expect(state).toMatchObject({ status: 'not_in_sandbox', sign_in: 'required' })
     expect(state?.reason).toMatch(/with keys/)
 
     signIns.length = 0
@@ -363,6 +397,7 @@ describe("signing in from an agent's access, where its session and the host prob
   })
 
   it("leaves the host's answer when the agent's session has the server working", async () => {
+    writeLogins({ 'staging-mine|1': { serverName: 'staging-mine' } })
     const taskId = await newTask(true)
     await sendOk('PUT', `/tasks/${taskId}/access`, { kind: 'mcp', id: 'staging-mine', enabled: true })
     await sessionStarted(taskId, [{ name: 'staging-mine', status: 'connected' }])
@@ -372,6 +407,7 @@ describe("signing in from an agent's access, where its session and the host prob
     expect(signIns).toEqual([])
     expect((await request('POST', '/mcp/staging-mine/auth/start', { task_id: 'no-such-task' })).status).toBe(404)
     await sql`DELETE FROM task_message WHERE task_id = ${taskId}`
+    fs.rmSync(credentials, { force: true })
   })
 
   it('starts a new session at the next turn once a sign-in stores the token', async () => {

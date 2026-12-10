@@ -1,7 +1,7 @@
-import { hostMatches, isRecord, MCP_TRANSPORTS, type McpTransport, type ProxyGrant, type Task } from '@seti/shared'
+import { isRecord, MCP_TRANSPORTS, type McpTransport, type ProxyGrant, type Task } from '@seti/shared'
 import { ownProjects, readHostConfig, taskBorrowedServers } from './mcp-borrowed.js'
 import { serverProblem } from './runtimes/capabilities.js'
-import { sandboxServers } from './sandbox-claude-json.js'
+import { headerCovers, sandboxServers } from './sandbox-claude-json.js'
 import { signedInServers } from './sandbox-mcp.js'
 
 type Json = Record<string, unknown>
@@ -56,10 +56,7 @@ export function codexServersOf(
   host: Json,
   scope: { cwd: string; borrowed: Json; denied: ReadonlySet<string>; signedIn: ReadonlySet<string>; grant: ProxyGrant },
 ): { servers: CodexToolServer[]; unusable: UnusableServer[] } {
-  const covered = (hostname: string) =>
-    scope.grant.connections.some(
-      (each) => each.header !== null && each.hosts.some((pattern) => hostMatches(pattern, hostname)),
-    )
+  const covered = headerCovers(scope.grant.connections)
   const projects = isRecord(host.projects) ? host.projects : {}
   const serversOf = (entry: unknown): Json => (isRecord(entry) && isRecord(entry.mcpServers) ? entry.mcpServers : {})
   const local = ownProjects(scope.cwd).map((dir) => serversOf(projects[dir]))

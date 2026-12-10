@@ -1,6 +1,7 @@
 import fs from 'node:fs'
-import { isRecord } from '@seti/shared'
+import { hostMatches, isRecord, type GrantConnection } from '@seti/shared'
 import { replaceFile } from './mcp-oauth.js'
+import { urlSecret } from './mcp-url-secret.js'
 
 /** Keys of ~/.claude.json a sandbox gets: onboarding state and the account profile, no keys. */
 const KEPT_KEYS = [
@@ -25,26 +26,76 @@ function readJson(file: string): Json {
 
 const isEmpty = (value: unknown) => value === undefined || (isRecord(value) && Object.keys(value).length === 0)
 
-/** An MCP server that carries no secret of its own: no env, headers or URL query. */
-export function secretFree(server: unknown): boolean {
-  if (!isRecord(server) || !isEmpty(server.env) || !isEmpty(server.headers)) {
-    return false
-  }
-  return typeof server.url !== 'string' || !server.url.includes('?')
+const urlProblem = (server: Json) => (typeof server.url === 'string' ? urlSecret(server.url) : null)
+
+/** An MCP server that carries no secret of its own: no env, headers, or URL that can hold a key. */
+function secretFree(server: unknown): boolean {
+  return isRecord(server) && isEmpty(server.env) && isEmpty(server.headers) && urlProblem(server) === null
 }
 
-/** A remote server's transport and URL, when it is one and its URL has no query to leak. */
-export function remoteServer(server: unknown): { type: 'http' | 'sse'; url: string } | null {
+/** A remote server's transport and URL, when it is one and its URL holds nothing like a key. */
+function remoteServer(server: unknown): { type: 'http' | 'sse'; url: string } | null {
   if (!isRecord(server) || (server.type !== 'http' && server.type !== 'sse') || typeof server.url !== 'string') {
     return null
   }
-  return server.url.includes('?') ? null : { type: server.type, url: server.url }
+  return urlProblem(server) === null ? { type: server.type, url: server.url } : null
+}
+
+/** Whether a header of one of the connections covers a host, so the proxy adds its keys. */
+export const headerCovers =
+  (connections: readonly GrantConnection[]) =>
+  (host: string): boolean =>
+    connections.some((each) => each.header !== null && each.hosts.some((pattern) => hostMatches(pattern, host)))
+
+/** Why the sandbox leaves a configured server out, and whether a sign-in would let it in. */
+export interface SandboxGap {
+  reason: string
+  signIn: boolean
+}
+
+const KEYS_REASON =
+  'It is configured with keys, which stay outside the sandbox. Sign in to it with OAuth, or add a ' +
+  "connection with a header for its host to the agent's credential."
+
+const ENV_REASON =
+  'Its environment holds values, which stay outside the sandbox. Turn on Host beside it in Settings, MCP servers.'
+
+const MOVE_KEY = "Put the key in a connection with a header for its host in the agent's credential instead."
+
+const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).hostname : url)
+
+/**
+ * Why the sandbox leaves a configured MCP server out, or null when it gets the server: as it is
+ * when it carries no secret, else as transport and URL when the proxy adds its keys, by the
+ * host's OAuth sign-in or a header rule of the agent's credential. A URL that can carry a key
+ * keeps it out either way, since the URL itself would enter the sandbox.
+ */
+export function sandboxGap(
+  name: string,
+  server: unknown,
+  signedIn: ReadonlySet<string>,
+  covered: (host: string) => boolean = () => false,
+): SandboxGap | null {
+  if (!isRecord(server)) {
+    return { reason: 'Seti cannot read its config.', signIn: false }
+  }
+  const url = urlProblem(server)
+  if (url !== null) {
+    return { reason: `The sandbox leaves it out because ${url}. ${MOVE_KEY}`, signIn: false }
+  }
+  if (secretFree(server)) {
+    return null
+  }
+  const remote = remoteServer(server)
+  if (remote === null) {
+    return { reason: ENV_REASON, signIn: false }
+  }
+  return signedIn.has(name) || covered(hostOf(remote.url)) ? null : { reason: KEYS_REASON, signIn: true }
 }
 
 /**
  * The MCP servers a sandbox may start: those configured without secrets as they are, and as
- * transport and URL only those the proxy authenticates, by the host's OAuth sign-in or a header
- * rule of the task's profile. Servers the task turned off stay out.
+ * transport and URL only those the proxy authenticates. Servers the task turned off stay out.
  */
 export function sandboxServers(
   servers: unknown,
@@ -57,15 +108,10 @@ export function sandboxServers(
   }
   return Object.fromEntries(
     Object.entries(servers).flatMap(([name, server]): [string, unknown][] => {
-      if (denied.has(name)) {
+      if (denied.has(name) || sandboxGap(name, server, signedIn, covered) !== null) {
         return []
       }
-      if (secretFree(server)) {
-        return [[name, server]]
-      }
-      const remote = remoteServer(server)
-      const proxied = remote !== null && (signedIn.has(name) || covered(new URL(remote.url).hostname))
-      return proxied ? [[name, remote]] : []
+      return [[name, secretFree(server) ? server : remoteServer(server)]]
     }),
   )
 }
