@@ -3,6 +3,7 @@ import type { PermissionRequest, PermissionTimeoutSettings, Task } from '@seti/s
 import { openSeedDb } from './support/db.js'
 import { PERMISSION_COMMAND } from './support/fake-permission.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { acknowledgeMissed, deployingAgent } from './support/requests.js'
@@ -72,5 +73,5 @@ test('a request counts down on its card and is denied as timed out once its time
   await expect(note).toBeVisible()
   await expect(note.locator('time')).toHaveText(/\d{1,2}:\d{2}/)
   await page.goto('/#agents')
-  await expect(main.getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${task.id}"]`)).toHaveCount(0)
+  await expect(needsYouList(page).locator(`[data-task-id="${task.id}"]`)).toHaveCount(0)
 })

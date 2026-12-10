@@ -1,5 +1,6 @@
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { appHeader } from './support/frame.js'
 
 test.use({ serviceWorkers: 'allow', allowedHttpStatuses: [500] })
 
@@ -16,7 +17,7 @@ const ADDED = '/assets/e2e-added-Qx81Za2b.js'
 
 async function controlledPage(page: Page): Promise<void> {
   await page.goto('/')
-  await expect(page.getByRole('banner')).toBeVisible()
+  await expect(appHeader(page)).toBeVisible()
   await expect
     .poll(async () => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? null))
     .not.toBe(null)
@@ -113,5 +114,5 @@ test('a failed fetch fails the install and the old worker keeps its cache', asyn
   expect(await cacheNames(page)).toEqual(before)
   expect(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? '')).toMatch(/\/sw\.js\?build=/)
   await page.reload()
-  await expect(page.getByRole('banner')).toBeVisible()
+  await expect(appHeader(page)).toBeVisible()
 })

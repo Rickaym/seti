@@ -1,6 +1,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { type Envelope, isClaudeRow, type MessagePage, type Task } from '@seti/shared'
 import { apiData, expect, toasts, unique } from './fixtures.js'
+import { menuButton, sectionButton } from './frame.js'
 
 /** Starts an agent on a question prompt and waits until its questions hold it in Needs you. */
 export async function askingAgent(request: APIRequestContext, name: string, prompt: string): Promise<Task> {
@@ -57,14 +58,13 @@ export async function expectNoSentToast(page: Page): Promise<void> {
 }
 
 /** The Requests row in the sidebar, or in the phone menu while it is open. */
-export const requestsSection = (page: Page) =>
-  page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Requests', exact: true })
+export const requestsSection = (page: Page) => sectionButton(page, 'Requests', { exact: true })
 
 /** The number a section's row shows, absent while it counts nothing. */
 export const sectionCount = (row: Locator) => row.locator('[data-section-count] > [aria-hidden="true"]')
 
 /** Opens the phone menu and taps Requests in it. */
 export async function openRequestsFromMenu(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Menu' }).tap()
+  await menuButton(page).tap()
   await requestsSection(page).tap()
 }

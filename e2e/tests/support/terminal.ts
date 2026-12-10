@@ -1,6 +1,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
 import { apiData, expect } from './fixtures.js'
+import { sidebarButton } from './frame.js'
 
 /** Starts an unsandboxed agent on the fake Claude Code and waits for its first turn to end. */
 export async function startIdleAgent(request: APIRequestContext, title: string): Promise<string> {
@@ -70,8 +71,7 @@ export async function screenRows(scope: Locator): Promise<{ drawn: number; fit: 
 }
 
 /** The terminal button in the desktop sidebar. */
-export const terminalButton = (page: Page) =>
-  page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Terminal' })
+export const terminalButton = (page: Page) => sidebarButton(page, 'Terminal')
 
 /** Picks a terminal, or a new one, from the alone view's switcher. */
 export async function switchTo(page: Page, terminal: Locator, name: string): Promise<void> {

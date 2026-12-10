@@ -5,6 +5,7 @@ import type { ContextPack } from '@seti/shared'
 import { openAgentSettings } from './support/agent-settings.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique, waitForToastsToClear } from './support/fixtures.js'
+import { contextRegion } from './support/frame.js'
 import { removeAllRoles, rolesSection, seedKeptLead } from './support/roles.js'
 
 const SAVE = 'Control+s'
@@ -183,7 +184,7 @@ test('with no roles the section shows one line and Add, which makes a role that 
   await removeAllRoles(request)
   await page.goto('/#context')
   const roles = rolesSection(page)
-  const packs = page.getByRole('region', { name: 'Context packs' })
+  const packs = contextRegion(page, 'Context packs')
   const empty = roles.getByTestId('no-roles')
   await expect(empty).toHaveText(/^No roles yet\./)
   await expect(page.getByRole('main').getByRole('alert')).toBeHidden()

@@ -5,6 +5,7 @@ import { connect } from '../../../server/src/pg.js'
 import { RETIRED_ROLES, retireBuiltinRoles } from '../../../server/src/store/schema-roles.js'
 import { DATABASE_URL } from './env.js'
 import { apiData, expect, unique } from './fixtures.js'
+import { contextRegion } from './frame.js'
 
 /** A role of the user's own, named "<prefix>-<suffix>"; its text opens with "<name>: <line>". */
 export async function newRole(request: APIRequestContext, prefix: string, line: string): Promise<ContextPack> {
@@ -40,7 +41,7 @@ export async function removeAllRoles(request: APIRequestContext): Promise<void> 
   )
 }
 
-export const rolesSection = (page: Page) => page.getByRole('region', { name: 'Roles' })
+export const rolesSection = (page: Page) => contextRegion(page, 'Roles')
 
 /** Opens a role on the Context page and returns its "Runs on" picker. */
 export async function openRole(page: Page, name: string) {

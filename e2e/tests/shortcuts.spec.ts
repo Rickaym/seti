@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import type { Envelope, Repo } from '@seti/shared'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { settingsNav } from './support/frame.js'
 
 test.use({ allowedHttpStatuses: [400] })
 
@@ -42,7 +43,7 @@ test('icon buttons name their Alt chords and no control draws an access letter',
   expect(await mnemonicMarks(page)).toBe(0)
 
   await page.goto('/#settings/general')
-  await expect(page.getByRole('navigation', { name: 'Settings pages' })).toBeVisible()
+  await expect(settingsNav(page)).toBeVisible()
   expect(await mnemonicMarks(page)).toBe(0)
   const lettered = await page.evaluate(() =>
     [...document.querySelectorAll('[aria-keyshortcuts]')]

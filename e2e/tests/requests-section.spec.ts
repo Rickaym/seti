@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { CHECKS_PROMPT, PUSH_PROMPT } from './support/fake-question.js'
 import { expect, test } from './support/fixtures.js'
+import { sectionGroup } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions, askingAgent, requestsDrawer, requestsSection, sectionCount } from './support/questions.js'
 
@@ -10,7 +11,7 @@ const listHeader = (page: Page) => page.getByRole('heading', { name: 'Agents', l
 
 test('Requests sits below Agents in the sidebar with no digit, and stays while none are open', async ({ page }) => {
   await page.goto('/#home')
-  const work = page.getByRole('navigation', { name: 'Sections' }).getByRole('group', { name: 'Work' })
+  const work = sectionGroup(page, 'Work')
   const labels = await work.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.ariaLabel))
   expect(labels).toEqual(['EA', 'Home', 'Agents', 'Requests'])
   const row = requestsSection(page)

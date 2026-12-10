@@ -1,5 +1,6 @@
 import { AWAY_WORDS, askWhileAway, awayItem, clearAway, transcriptText } from './support/away.js'
 import { expect, test } from './support/fixtures.js'
+import { needsYouList, statusItem } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { pickOption } from './support/select.js'
 
@@ -21,7 +22,7 @@ test('Away answers every request kind, never grants, and leaves each answer in R
 
   const { deploy, ask, change } = await askWhileAway(request)
   expect(await transcriptText(request, deploy.id)).toContain(`Did not deploy: ${AWAY_WORDS}`)
-  const needsYou = page.getByRole('main').getByRole('region', { name: 'Needs you' })
+  const needsYou = needsYouList(page)
   for (const task of [deploy, ask, change]) {
     await expect(needsYou.locator(`[data-task-id="${task.id}"]`)).toHaveCount(0)
   }
@@ -42,7 +43,7 @@ test('Away answers every request kind, never grants, and leaves each answer in R
   await expect(askRow).toBeVisible()
   await expect(missed.getByRole('listitem')).toHaveCount(2)
   expect((await deployRow.boundingBox())?.height ?? 99).toBeLessThanOrEqual(40)
-  await expect(page.getByRole('contentinfo').getByRole('button', { name: /^2 missed/ })).toBeVisible()
+  await expect(statusItem(page, /^2 missed/)).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.screenshot({ path: test.info().outputPath('desktop-missed.png') })
 

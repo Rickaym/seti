@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { menuButton, settingsNav } from './support/frame.js'
 import { modToggle } from './support/mods.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { tapOption } from './support/select.js'
@@ -18,7 +19,7 @@ test('on a phone the Weather mod draws the band, sets it up, and turns off and o
   await page.goto('/#settings')
   await expect(band(page)).toHaveAccessibleName(/Light rain, 14 C$/)
   const main = page.getByRole('main')
-  const nav = main.getByRole('navigation', { name: 'Settings pages' })
+  const nav = settingsNav(page)
 
   await nav.getByRole('button', { name: 'Weather' }).click()
   await expect(main.getByRole('heading', { name: 'Weather', level: 2 })).toBeVisible()
@@ -31,7 +32,7 @@ test('on a phone the Weather mod draws the band, sets it up, and turns off and o
   await modToggle(page, 'Weather').click()
   await expect(modToggle(page, 'Weather')).toHaveAttribute('aria-pressed', 'false')
   await expect(band(page)).toHaveCount(0)
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Menu' })).toBeVisible()
+  await expect(menuButton(page)).toBeVisible()
 
   await modToggle(page, 'Weather').click()
   await expect(band(page)).toHaveAccessibleName(/Light rain, 56 F$/)

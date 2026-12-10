@@ -3,6 +3,7 @@ import type { MessagePage } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { sectionButton, statusBar } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 import { transcript } from './support/restart.js'
 import { sse } from './support/transcript-loading.js'
@@ -66,10 +67,10 @@ test('a linked PR with a null preview leaves the agent header and the rest of th
   await expect(main.getByRole('group', { name: 'Pull request resilience#1' })).toBeVisible()
   await expectHint(page, main.getByRole('link', { name: 'resilience#2' }), 'resilience change 2')
   await expect(main.getByRole('alert')).toHaveCount(0)
-  await expect(page.getByRole('contentinfo')).toBeVisible()
+  await expect(statusBar(page)).toBeVisible()
   expect(warnings.join('\n')).toMatch(/Seti repaired a malformed response from \/prs\/lookup: .*preview/)
 
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Agents' }).click()
+  await sectionButton(page, 'Agents').click()
   await expect(main.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
   await page.request.delete(`/api/tasks/${id}`)
 })
@@ -164,13 +165,13 @@ test('a crashed section offers a reload and the rest of the app keeps working', 
   const alert = main.getByRole('alert')
   await expect(alert).toContainText('Context could not be shown.')
   await expect(alert).toContainText('The rest of Seti still works.')
-  await expect(page.getByRole('contentinfo')).toBeVisible()
+  await expect(statusBar(page)).toBeVisible()
 
   broken = false
   await alert.getByRole('button', { name: 'Reload this panel' }).click()
   await expect(main.getByRole('alert')).toHaveCount(0)
   await expect(main.getByRole('heading', { name: 'Context', level: 1 })).toBeVisible()
 
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Agents' }).click()
+  await sectionButton(page, 'Agents').click()
   await expect(main.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
 })

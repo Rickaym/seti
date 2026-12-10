@@ -1,6 +1,7 @@
 import type { Question } from '@seti/shared'
 import { CHECKS_PROMPT, CHECKS_QUESTION, PUSH_PROMPT, PUSH_QUESTION, REPORT_QUESTION } from './support/fake-question.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { boxOf, grid, panelOf } from './support/grid.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions, askingAgent, lastReply, requestsDrawer, expectNoSentToast } from './support/questions.js'
@@ -48,7 +49,7 @@ test("an agent's header opens a drawer with only its questions, which takes turn
     .poll(async () => lastReply(request, checker.id))
     .toBe(`Got your answers. ${CHECKS_QUESTION} Unit | ${REPORT_QUESTION} Email me`)
 
-  const needsYou = page.getByRole('main').getByRole('region', { name: 'Needs you' })
+  const needsYou = needsYouList(page)
   await needsYou.locator(`[data-task-id="${pusher.id}"]`).click()
   await expect(page).toHaveURL(new RegExp(`#agents/${pusher.id}$`))
   await expect(drawer).toBeVisible()

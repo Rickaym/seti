@@ -3,13 +3,13 @@ import type { EaHealth } from '@seti/shared'
 import { backgroundable, phoneHooks, recordStatus, toBackground, zeroMic } from './support/background.js'
 import { botHeard, fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
+import { eaItem } from './support/frame.js'
 
 test.use({ permissions: ['microphone'] })
 
 const READY: EaHealth = { ok: true, configured: true, missing: [], model: 'gpt-4.1-mini', turn: true }
 
-const status = (page: Page) =>
-  page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true }).getByTestId('ea-bar-status')
+const status = (page: Page) => eaItem(page).getByTestId('ea-bar-status')
 
 async function call(page: Page, { zeros = false } = {}) {
   await backgroundable(page)
@@ -19,11 +19,7 @@ async function call(page: Page, { zeros = false } = {}) {
   const { offers } = await fakeEa(page)
   await page.goto('/#agents')
   await zeroMic(page, zeros)
-  await page
-    .getByRole('contentinfo')
-    .getByRole('group', { name: 'EA', exact: true })
-    .getByRole('button', { name: 'Start an EA call' })
-    .click()
+  await eaItem(page).getByRole('button', { name: 'Start an EA call' }).click()
   await expect(status(page)).toHaveText('Listening')
   const rebuilds = () =>
     offers.filter((offer) => (offer.postDataJSON() as { restart_pc?: boolean }).restart_pc === true).length

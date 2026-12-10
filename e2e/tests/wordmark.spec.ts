@@ -1,9 +1,10 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { appHeader } from './support/frame.js'
 
 const PHRASE = 'Swarms of Extra Tactical Individuals'
 
-const header = (page: Page) => page.getByRole('banner')
+const header = (page: Page) => appHeader(page)
 const logo = (page: Page) => header(page).getByRole('img', { name: 'SETI', exact: true })
 const phrase = (page: Page) => header(page).getByText(PHRASE, { exact: true }).filter({ visible: true })
 

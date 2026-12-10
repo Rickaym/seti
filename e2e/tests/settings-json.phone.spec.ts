@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { settingsPageButton } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 
 const main = (page: Page) => page.getByRole('main')
@@ -7,7 +8,7 @@ const section = (page: Page, path: string) => main(page).getByRole('region', { n
 
 test('the JSON page reads, searches and exports on a phone', async ({ page }) => {
   await page.goto('/#settings')
-  await main(page).getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'JSON' }).tap()
+  await settingsPageButton(page, 'JSON').tap()
   await expect(main(page).getByRole('heading', { name: 'JSON', level: 2, exact: true })).toBeVisible()
   await expect(section(page, 'security.sandbox')).toBeVisible()
   await expectFitsPhone(page, 'settings JSON')

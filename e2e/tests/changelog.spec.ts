@@ -3,17 +3,16 @@ import type { Changelog } from '@seti/shared'
 import { seeChangelogBefore } from './support/changelog-news.js'
 import { SOURCE_RELEASE } from './support/changelog.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { settingsPageButton, sidebarButton } from './support/frame.js'
 import { modToggle } from './support/mods.js'
 
 const NEWS = 'New in Seti since you last looked'
 
 const whatsNew = (page: Page) => page.getByRole('main')
 const entry = (page: Page, text: string) => whatsNew(page).getByRole('listitem').filter({ hasText: text })
-const settingsButton = (page: Page) =>
-  page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Settings' })
+const settingsButton = (page: Page) => sidebarButton(page, 'Settings')
 
-const navItem = (page: Page) =>
-  page.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'About' })
+const navItem = (page: Page) => settingsPageButton(page, 'About')
 
 test('About lists features and fixes by day, with upkeep behind All', async ({ page, request }) => {
   const commit = (await apiData<Changelog>(request, '/mods/whats-new/changelog')).version?.commit ?? 'none'

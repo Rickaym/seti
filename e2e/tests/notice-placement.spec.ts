@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test'
 import { fakeEa } from './support/fake-ea.js'
 import { expect, test, unique } from './support/fixtures.js'
+import { statusBar } from './support/frame.js'
 import { items, panelOf, startAgent, toolbar } from './support/grid.js'
-import { expectCoversNothing, expectSitsOn, failureShows, gapAbove, statusBar } from './support/notice-placement.js'
+import { expectCoversNothing, expectSitsOn, failureShows, gapAbove } from './support/notice-placement.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { clearScenario } from './support/workspace-notify.js'
 

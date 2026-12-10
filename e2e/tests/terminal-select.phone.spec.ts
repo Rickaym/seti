@@ -1,5 +1,6 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { menuButton, menuItem } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { run, screenOf, terminalIn, terminalInput, typedInput } from './support/terminal.js'
 
@@ -11,8 +12,8 @@ async function openTerminal(page: Page, context: BrowserContext): Promise<Locato
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await context.route('https://example.com/**', async (route) => route.fulfill({ body: 'docs' }))
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Terminal' }).tap()
+  await menuButton(page).tap()
+  await menuItem(page, 'Terminal').tap()
   return terminalIn(page)
 }
 

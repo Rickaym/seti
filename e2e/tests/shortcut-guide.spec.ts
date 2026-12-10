@@ -5,6 +5,7 @@ import { seedIdleAgent } from './support/agent-chrome.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
+import { sidebar, sidebarButton } from './support/frame.js'
 import { hintText } from './support/hint.js'
 
 const guide = (page: Page) => page.getByRole('dialog', { name: 'Shortcuts' })
@@ -18,7 +19,7 @@ const rows = async (region: Locator) =>
 
 test('the sidebar button opens a guide that lists every chord and no bare letter', async ({ page }) => {
   await page.goto('/#agents')
-  const button = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Shortcuts' })
+  const button = sidebarButton(page, 'Shortcuts')
   await expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+/')
   await button.click()
   await expect(guide(page)).toBeVisible()
@@ -101,7 +102,7 @@ test('Ctrl+/ opens and closes the guide from anywhere, and ? only types', async 
 
 test('the guide button hint closes with the guide and with the page', async ({ page }) => {
   await page.goto('/#agents')
-  const rail = page.getByRole('complementary', { name: 'Sidebar' })
+  const rail = sidebar(page)
   const button = rail.getByRole('button', { name: 'Shortcuts' })
   const hint = page.getByRole('tooltip', { name: /^Shortcuts/ })
 

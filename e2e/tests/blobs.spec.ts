@@ -17,6 +17,7 @@ import {
   titleStarts,
 } from './support/blobs.js'
 import { expect, test } from './support/fixtures.js'
+import { needsYouList, sidebarButton } from './support/frame.js'
 import { setModEnabled } from './support/mods.js'
 
 test.afterEach(async ({ request }) => {
@@ -35,7 +36,7 @@ test('Blobs puts a bookmark blob in place of each bar and marker, same names, an
   expect(await rowsOf(page, agents)).toEqual(rows)
   await expectInsideRows(page, agents, SIZE_PX.Medium.fine)
   const blocked = agents.find((agent) => agent.label === 'waits on you')
-  const needsYou = page.getByRole('main').getByRole('region', { name: 'Needs you' })
+  const needsYou = needsYouList(page)
   await expect(needsYou.locator(`[data-task-id="${blocked?.id ?? ''}"]`).getByTestId('blob-bookmark')).toBeVisible()
 
   const [running, ...still] = agents
@@ -111,7 +112,7 @@ test('the legend draws its statuses as blobs while the list shows them', async (
   await setModEnabled(request, 'blobs', true)
   await page.goto('/#agents')
   const open = async () => {
-    await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Shortcuts' }).click()
+    await sidebarButton(page, 'Shortcuts').click()
     return page.getByRole('dialog', { name: 'Shortcuts' }).getByRole('region', { name: 'Agent status' })
   }
   await expect((await open()).getByTestId('status-blob')).toHaveCount(8)

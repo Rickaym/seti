@@ -1,6 +1,7 @@
 import type { AuditPage } from '@seti/shared'
 import { EA_HEADERS } from './support/env.js'
 import { apiData, expect, test, toasts, unique, waitForToastsToClear } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { proposeTool, sharedTool, startToolsmith, TOOL_DESCRIPTION, TOOL_REASON } from './support/shared-tools.js'
 
@@ -18,7 +19,7 @@ test('an agent proposes a tool, its card shows arguments and code, and it is pub
   const { requestId, hash } = await proposeTool(request, agent, name, FIRST)
 
   await page.goto('/#agents')
-  const row = page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${agent.id}"]`)
+  const row = needsYouList(page).locator(`[data-task-id="${agent.id}"]`)
   await expect(row).toContainText(`Asks for the shared tool ${name}`)
   await row.getByRole('button').first().click()
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })
