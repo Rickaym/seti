@@ -6,19 +6,17 @@ import { CHORDS, useChords } from '@/components/shortcuts/chords'
 import { Button } from '@/components/ui/button'
 import { useNarrow } from '@/hooks/useMedia'
 import { useArchivedTasks, useTasks } from '@/hooks/useTasks'
-import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { onRevealNeedsYou, storeCollapsed, storedCollapsed } from '@/lib/needs-you'
 import { navigate } from '@/lib/route'
 import { openStartPage } from '@/lib/start-context'
 import { cn } from '@/lib/utils'
 import { useOpenFromNeedsYou } from '@/panels/requests/useRequestsPane'
-import { bytesLabel } from '@/panels/resources/format'
 import { AgentFilter } from '@/panels/tasks/AgentFilter'
 import { AgentListRow } from '@/panels/tasks/AgentListRow'
 import { AgentsHeader } from '@/panels/tasks/AgentsHeader'
+import { ArchivedRows } from '@/panels/tasks/ArchivedRows'
 import { ListFailure } from '@/panels/tasks/ListFailure'
-import { ArchivedLight } from '@/panels/tasks/StatusPill'
-import { filterAgents, groupAgents, ROW, rowHint, withoutWorkers, type AgentRow } from '@/panels/tasks/agent-list'
+import { filterAgents, groupAgents, withoutWorkers, type AgentRow } from '@/panels/tasks/agent-list'
 import { useActiveLayout } from '@/panels/tasks/agents-layouts'
 import { ImportSessionsDialog } from '@/panels/tasks/import/ImportSessionsDialog'
 import { useLiveSubtasks, type LiveSubtasks } from '@/panels/tasks/live-subtasks'
@@ -27,30 +25,6 @@ import { useShownWorkspace } from '@/panels/tasks/workspaces/useShownWorkspace'
 
 const showAgent = (taskId: string) => {
   navigate('agents', taskId)
-}
-
-function ArchivedListItem({ task, selected }: { task: ArchivedTaskEntry; selected: boolean }) {
-  const { files } = task.archive
-  const folders = files?.state === 'bundled' ? `, folders ${bytesLabel(files.bytes)}` : ''
-  return (
-    <Hint
-      slow
-      text={`${rowHint(task, task.archive.archived_at)}\n${bytesLabel(task.archive.stored_bytes)} compressed${folders}`}
-    >
-      <button
-        type="button"
-        data-task-id={task.id}
-        {...agentColorAttr(task.color)}
-        onClick={() => {
-          navigate('agents', task.id)
-        }}
-        className={cn(ROW, 'agent-stripe', selected && (task.color === null ? 'bg-accent' : 'agent-tint'))}
-      >
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-muted-foreground">{task.title}</span>
-        <ArchivedLight />
-      </button>
-    </Hint>
-  )
 }
 
 /** What the list shows now, above its rows, with the way back at its end. */
@@ -235,12 +209,7 @@ function ArchivedList({
           </Button>
         </Hint>
       </ListNote>
-      <div className="min-h-0 flex-1 overflow-y-auto" aria-label="Archived agents">
-        {loaded && tasks.length === 0 && <p className="p-4 text-sm text-muted-foreground">No archived agents.</p>}
-        {tasks.map((t) => (
-          <ArchivedListItem key={t.id} task={t} selected={t.id === selectedId} />
-        ))}
-      </div>
+      <ArchivedRows archived={tasks} selectedId={selectedId} loaded={loaded} />
     </>
   )
 }

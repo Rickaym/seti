@@ -3160,7 +3160,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   stream sends the agent's subagents whole when it opens and after that only the ones that changed
   (`subtask-changes`: the changed subagents and the ids of any that went). A list of more than 100
   rows mounts only the rows near its viewport; its counts stay exact, each row tells screen
-  readers its place in the whole list, and Up, Down, Home and End move focus to any row.
+  readers its place in the whole list, and Up, Down, Home and End move focus to any row. A list
+  on a settings page that grows with use, such as storage's agents or the shared files, mounts
+  50 rows and 50 more each time its end scrolls into view.
 - API-7: Lenient reads: a client MUST fail only on a wrong outer shape. A bad field takes a
   default, a bad list item is dropped, an unknown enum value takes a safe default (`idle` for
   status), and each repair is reported.

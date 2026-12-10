@@ -10,6 +10,8 @@ interface VirtualListProps<T> {
   /** The content of one row, which the list wraps in its `li`. */
   children: (item: T, index: number) => ReactNode
   id?: string | undefined
+  /** The list's accessible name. */
+  label?: string | undefined
   className?: string | undefined
 }
 
@@ -17,12 +19,16 @@ interface VirtualListProps<T> {
  * A scrolling list that mounts only the rows near its viewport once it is long. Screen readers
  * hear each row's place in the whole list, and Up, Down, Home and End reach rows not mounted.
  */
-export function VirtualList<T>({ items, itemKey, estimate, children, id, className }: VirtualListProps<T>) {
+export function VirtualList<T>({ items, itemKey, estimate, children, id, label, className }: VirtualListProps<T>) {
   const scroller = useRef<HTMLDivElement>(null)
   const rows = useVirtualRows({ count: items.length, estimate, scroller })
   return (
     <div ref={scroller} className={cn('overflow-y-auto', className)}>
-      <ul id={id} style={rows.virtual ? { paddingTop: rows.padStart, paddingBottom: rows.padEnd } : undefined}>
+      <ul
+        id={id}
+        aria-label={label}
+        style={rows.virtual ? { paddingTop: rows.padStart, paddingBottom: rows.padEnd } : undefined}
+      >
         {items.slice(rows.first, rows.last + 1).map((item, offset) => {
           const index = rows.first + offset
           return (
