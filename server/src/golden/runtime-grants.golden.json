@@ -1,7 +1,7 @@
 {
   "envs": {
     "claude": {
-      "PATH": "/usr/bin",
+      "PATH": "/run/seti/shims:/usr/bin",
       "LANG": "C.UTF-8",
       "LC_ALL": "C",
       "HOME": "/home/agent",
@@ -40,7 +40,7 @@
       "GIT_CONFIG_VALUE_3": "current"
     },
     "claudeWithConnectors": {
-      "PATH": "/usr/bin",
+      "PATH": "/run/seti/shims:/usr/bin",
       "LANG": "C.UTF-8",
       "LC_ALL": "C",
       "STRIPE_KEY": "seti-placeholder-stripe",
@@ -83,7 +83,7 @@
       "GIT_CONFIG_VALUE_3": "current"
     },
     "codex": {
-      "PATH": "/usr/bin",
+      "PATH": "/run/seti/shims:/usr/bin",
       "LANG": "C.UTF-8",
       "LC_ALL": "C",
       "STRIPE_KEY": "seti-placeholder-stripe",
@@ -125,7 +125,7 @@
       "GIT_CONFIG_VALUE_3": "current"
     },
     "codexKeyless": {
-      "PATH": "/usr/bin",
+      "PATH": "/run/seti/shims:/usr/bin",
       "LANG": "C.UTF-8",
       "LC_ALL": "C",
       "HOME": "/home/agent",
@@ -162,7 +162,7 @@
       "GIT_CONFIG_VALUE_3": "current"
     },
     "gemini": {
-      "PATH": "/usr/bin",
+      "PATH": "/run/seti/shims:/usr/bin",
       "LANG": "C.UTF-8",
       "LC_ALL": "C",
       "STRIPE_KEY": "seti-placeholder-stripe",
@@ -204,7 +204,7 @@
       "GIT_CONFIG_VALUE_3": "current"
     },
     "geminiKeyless": {
-      "PATH": "/usr/bin",
+      "PATH": "/run/seti/shims:/usr/bin",
       "LANG": "C.UTF-8",
       "LC_ALL": "C",
       "HOME": "/home/agent",
