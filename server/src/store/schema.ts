@@ -78,6 +78,7 @@ import { DROP_ROUTINES, REMINDER_CHANNELS, REMINDER_CRON } from './schema-remind
 import { SESSION_RESCRUB } from './schema-rescrub.js'
 import { RESTART_CUTS } from './schema-restart.js'
 import { PACK_KIND, retireBuiltinRoles, ROLE_RUNTIME, rolesToPacks } from './schema-roles.js'
+import { AGENT_ROOT_MOVES } from './schema-root-moves.js'
 import { MESSAGE_SEARCH, MESSAGE_SEARCH_TALK, MESSAGE_TIME } from './schema-search.js'
 import {
   CLAUDE_LOGINS,
@@ -364,4 +365,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 188, name: 'dream_clone_sweep', sql: DREAM_CLONE_SWEEP },
   { version: 189, name: 'task_root', sql: TASK_ROOT },
   { version: 190, name: 'root_sizes', sql: ROOT_SIZES },
+  { version: 191, name: 'agent_root_moves', sql: AGENT_ROOT_MOVES },
 ]

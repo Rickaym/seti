@@ -222,6 +222,12 @@ folder of an agent from its id and `root`, `agent-root.ts` makes the root and ch
 entries (SBX-23), `sandbox-home.ts` lays the home, `/tmp` and ssh mounts for either layout, and
 `sandbox-mount-rules.ts` holds `mountProblem`. Code that has only an agent's id and no database,
 such as the egress proxy's socket and the ssh agent, finds the root on disk (`agentPathsOnDisk`).
+An agent of the older layout moves into a root once (ENT-27, DRM-21): `root-move-plan.ts` works
+out every step without changing anything, which Storage also shows, `root-move.ts` checks the
+agent and its folders in its lane and runs the steps through `root-move-steps.ts`, which takes
+each back when a later one fails, `root-move-git.ts` points checkouts at their new paths,
+`store/root-moves.ts` records the move in one transaction, and `dreams/root-moves.ts` stages the
+nightly moves by the first moved agent's resumed turn (`root-move-turn.ts`).
 Reading the host for that list (home folders, every repository's worktrees, the covers it makes)
 runs once per sandbox in a worker thread (`sandbox-view.ts`); the server then assembles the mounts
 from that view without touching the disk.

@@ -144,6 +144,16 @@ export async function agentGitSeen(
   return runAgentGit({ cwd: at.dir, args, files, place: at.place }, timeoutMs)
 }
 
+/** Like agentGitWithin with `folders` also mounted, writable for a command that changes them. */
+export async function agentGitAcross(
+  timeoutMs: number,
+  cwd: string,
+  mount: { write: boolean; folders: readonly string[] },
+  ...args: string[]
+): Promise<string> {
+  return runAgentGit({ cwd, args, write: mount.write, folders: mount.folders }, timeoutMs)
+}
+
 /** Like agentGit for a command that changes the repository, such as deleting a branch. */
 export async function agentGitWrite(cwd: string, ...args: string[]): Promise<string> {
   return runAgentGit({ cwd, args, write: true })

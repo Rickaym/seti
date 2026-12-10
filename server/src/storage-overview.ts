@@ -13,6 +13,7 @@ import { diskHealthWithin } from './disk-watch.js'
 import { dockerUsage } from './docker-usage.js'
 import { orphanRemoval } from './orphan-removal.js'
 import { cachedWork } from './orphan-verdicts.js'
+import { previewRootMove } from './root-move-plan.js'
 import { rootStorage } from './root-size.js'
 import { isRunning } from './runner.js'
 import { bySize, cachedSize, measuring } from './size-cache.js'
@@ -111,6 +112,7 @@ async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStora
     rebuildable_bytes: targets !== null && targets.length === 0 ? 0 : (rebuildable?.bytes ?? null),
     folders,
     root,
+    move: await previewRootMove(task),
   }
 }
 

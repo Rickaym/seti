@@ -123,6 +123,18 @@ test('an agent with a root is one row with its split, marked over the soft quota
   await expect(page.getByRole('tooltip')).toContainText('Biggest: rw/home/.cache 26.0 GB, rw/work/widget')
 })
 
+test('an agent in the older layout is marked, its hint saying when it moves into a root', async ({ page }) => {
+  const title = unique('Older layout')
+  await seedStorageAgent(title)
+  await page.goto('/#settings/storage')
+  const agents = page.getByRole('main').getByRole('list', { name: 'Agents by size' })
+  const mark = agents.getByRole('listitem').filter({ hasText: title }).getByText('Old layout')
+  await mark.hover()
+  await expect(page.getByRole('tooltip')).toContainText(
+    'Moves into a root of its own at a nightly sweep, not yet: it was active in the last day',
+  )
+})
+
 test('a folder in the agents root that no agent id names is an orphan, and goes', async ({ page }) => {
   const stray = seedRootOrphan(unique('deleted'))
   await page.goto('/#settings/storage')

@@ -383,6 +383,14 @@ for clones and dependencies. Keep its path short: the agent's proxy and ssh-agen
 the root, and a Unix socket path takes at most 107 bytes, so Seti refuses to start an agent when
 the root is too deep. Keep it outside `/tmp`, where the sandbox links `/tmp` into each root. An
 agent keeps the root it was made with; changing the variable later leaves existing agents behind.
+
+Agents made before roots existed move into one by themselves, at the nightly sweep while they are
+idle, with no setting: first one agent, then, once that agent ran a turn that carried on its
+session, up to three a night. A move only renames, so an agent whose folders lie on another disk
+or mount than `SETI_AGENTS_ROOT` stays where it is; Settings, Storage marks each such agent "Old
+layout" and its hint says whether and when it moves, or why it stays. Each old folder is left as a
+symlink to its new place until the agent is archived or deleted. The audit log has every move,
+refusal and failure with its paths; a failed move takes all its changes back.
 Without `SETI_DATABASE_URL`, a `SETI_HOME` other than `~/.seti` gets its own database, named after
 the directory, so a scratch instance never shares the live one.
 

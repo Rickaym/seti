@@ -59,6 +59,7 @@ import { stoppedPreface } from './process-stop.js'
 import { knownPublicHosts, surfaceHost } from './public-addresses.js'
 import { noteTurnFinished } from './restart-resume.js'
 import { settleLeftoversOnTurnStart } from './restart-waits.js'
+import { checkMovedTurn, rootMovePreface } from './root-move-turn.js'
 import { quotaPreface } from './root-quota.js'
 import { accessRoutes } from './routes/access.js'
 import { accountRoutes } from './routes/account.js'
@@ -382,8 +383,10 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   registerTurnPreface(setiControlPreface)
   registerTurnPreface(dreamPreface)
   registerTurnPreface(quotaPreface)
+  registerTurnPreface(rootMovePreface)
   startToolsReach()
   onTurnEnd(watchTurnEnd)
+  onTurnEnd(checkMovedTurn)
   onTurnEnd(wakeAfterTurn)
   wakeWhenUnblocked()
   onTurnEnd((taskId) => {
