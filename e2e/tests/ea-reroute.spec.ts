@@ -4,6 +4,7 @@ import { announceDeviceChange, audioSpy, plugHeadset, spyOnAudio } from './suppo
 import { callEnds } from './support/background.js'
 import { fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
+import { eaItem } from './support/frame.js'
 
 test.use({ permissions: ['microphone'] })
 
@@ -16,7 +17,6 @@ async function mockEa(page: Page) {
   return fakeEa(page)
 }
 
-const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 const status = (page: Page) => eaItem(page).getByTestId('ea-bar-status')
 const sent = async (page: Page) => (await audioSpy(page)).sent
 const voices = async (page: Page) => (await audioSpy(page)).voices

@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test, unique } from './support/fixtures.js'
+import { appHeader, statusBar } from './support/frame.js'
 import { expectClear, PORTRAIT, safeAreas } from './support/ios.js'
 import { moreRow, tapMoreAction } from './support/phone-agent.js'
 import { edgesAtRest, expectFitsPhone, expectTouchTarget, settled } from './support/phone-layout.js'
@@ -74,10 +75,10 @@ async function heightOf(page: Page, locator: Locator): Promise<number> {
 
 test('the agent view keeps the status bar and still gives the chat most of the screen', async ({ page }) => {
   await openAgent(page, unique('Room budget'))
-  await expect(page.getByRole('banner')).toBeVisible()
-  const statusBar = page.getByRole('contentinfo')
-  await expect(statusBar).toBeVisible()
-  const [replyBox, barBox] = [await edgesAtRest(page, composer(page)), await edgesAtRest(page, statusBar)]
+  await expect(appHeader(page)).toBeVisible()
+  const bar = statusBar(page)
+  await expect(bar).toBeVisible()
+  const [replyBox, barBox] = [await edgesAtRest(page, composer(page)), await edgesAtRest(page, bar)]
   expect(barBox.top, 'the status bar sits right under the reply box').toBe(replyBox.bottom)
   expect(await heightOf(page, header(page))).toBeLessThanOrEqual(HEADER_MAX_PX)
   expect(await heightOf(page, composer(page))).toBeLessThanOrEqual(COMPOSER_MAX_PX)
@@ -90,8 +91,8 @@ test('the agent view keeps the status bar and still gives the chat most of the s
   await reply(page).fill('')
 
   await header(page).getByRole('button', { name: 'Back to agents' }).tap()
-  await expect(page.getByRole('banner')).toBeVisible()
-  await expect(page.getByRole('contentinfo')).toBeVisible()
+  await expect(appHeader(page)).toBeVisible()
+  await expect(statusBar(page)).toBeVisible()
 })
 
 test('the agent header matches the terminal bar, and the terminal opens from More', async ({ page }) => {
@@ -160,11 +161,11 @@ test('with the notch and home indicator the header, reply box and status bar sta
   await expectClear(page, header(page).getByRole('button', { name: 'More actions' }), PORTRAIT, 'more button')
   await expectClear(page, reply(page), PORTRAIT, 'reply box')
   await expectClear(page, page.getByRole('button', { name: 'Send' }), PORTRAIT, 'send button')
-  const item = page.getByRole('contentinfo').getByRole('button').first()
+  const item = statusBar(page).getByRole('button').first()
   await expectClear(page, item, PORTRAIT, 'status bar item')
   const [send, bar] = [
     await page.getByRole('button', { name: 'Send' }).boundingBox(),
-    await page.getByRole('contentinfo').boundingBox(),
+    await statusBar(page).boundingBox(),
   ]
   const gap = (bar?.y ?? 0) - ((send?.y ?? 0) + (send?.height ?? 0))
   expect(gap, 'no second inset between the reply box and the status bar').toBeLessThan(PORTRAIT.bottom / 2)

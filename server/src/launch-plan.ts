@@ -21,7 +21,9 @@ import { endpointOf } from './model-endpoints.js'
 import { taskPluginConfigs } from './plugins.js'
 import { providerKeyConnection } from './provider-key.js'
 import { proxyGrant } from './proxy-grant.js'
+import { movedFromOf } from './root-move-links.js'
 import type { RuntimeId } from './runtimes/adapter.js'
+import type { MovedFrom } from './sandbox-moved.js'
 import { sharedToolFolders, TOOL_SERVER } from './shared-tools.js'
 import { knownHostsText, publicKeys } from './ssh-files.js'
 import { connectionRows } from './store/connections.js'
@@ -67,6 +69,8 @@ export interface SandboxPlan {
   codex?: { modelKey: string | null }
   /** Present for a Gemini agent, likewise: the variable of the connection with its Gemini API key. */
   gemini?: { modelKey: string | null }
+  /** Present for an agent moved from the older layout, until it is archived: its old folders. */
+  movedFrom?: MovedFrom
 }
 
 /**
@@ -191,7 +195,14 @@ export async function sandboxPlanFor(
     aws: (await taskAws(task.id)) ? { region: (await profileAws(task.profile_id)).region } : null,
     docker: await dockerPlan(task),
     ...(await runtimePart(task, runtime)),
+    ...(await movedPart(task)),
   }
+}
+
+/** A moved agent's old folders, which its sandbox links to their new places. */
+async function movedPart(task: Task): Promise<{ movedFrom?: MovedFrom }> {
+  const movedFrom = await movedFromOf(task)
+  return movedFrom === undefined ? {} : { movedFrom }
 }
 
 /** An unsandboxed agent's grant, with the loopback listener when Seti's proxy is on for it. */

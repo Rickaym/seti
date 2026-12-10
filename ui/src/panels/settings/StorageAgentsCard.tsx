@@ -3,9 +3,10 @@ import {
   filesLinkHash,
   ROOT_SOFT_QUOTA_BYTES,
   type AgentStorage,
+  type RootMovePreview,
   type RootStorage,
 } from '@seti/shared'
-import { BrushCleaning, FolderTree, HardDrive } from 'lucide-react'
+import { BrushCleaning, FolderInput, FolderTree, HardDrive } from 'lucide-react'
 import { useState } from 'react'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
@@ -73,6 +74,29 @@ function QuotaMark({ root }: { root: RootStorage }) {
   )
 }
 
+/** What happens to an agent of the older layout: its move into a root, or why it waits or stays. */
+function moveWords(move: RootMovePreview): string {
+  if (move.state === 'ready') {
+    return `Moves into a root of its own at a nightly sweep while idle; it then works in ${move.cwd ?? ''}`
+  }
+  if (move.state === 'waiting') {
+    return `Moves into a root of its own at a nightly sweep, not yet: ${move.reason ?? ''}`
+  }
+  return `Stays in the older layout: ${move.reason ?? ''}`
+}
+
+/** Marks an agent whose folders are in the older layout; its hint says what happens to them. */
+function MoveMark({ move }: { move: RootMovePreview }) {
+  return (
+    <Hint text={moveWords(move)}>
+      <Badge variant="outline" className="shrink-0">
+        <FolderInput />
+        Old layout
+      </Badge>
+    </Hint>
+  )
+}
+
 function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void }) {
   const running = agent.state === 'running'
   const nothing = agent.rebuildable_bytes === 0
@@ -85,6 +109,7 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
             <span className="truncate text-sm">{agent.title}</span>
           </a>
           {agent.root?.over_quota === true && <QuotaMark root={agent.root} />}
+          {agent.move !== null && <MoveMark move={agent.move} />}
         </div>
         <div className="text-2xs text-muted-foreground">
           {STATE_WORDS[agent.state]}, active {relativeTime(agent.last_activity)}, {rebuildableWords(agent)}

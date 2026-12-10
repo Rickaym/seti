@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { settingsNav } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 
 const main = (page: Page) => page.getByRole('main')
-const list = (page: Page) => main(page).getByRole('navigation', { name: 'Settings pages' })
+const list = (page: Page) => settingsNav(page)
 
 async function openFromList(page: Page, label: string): Promise<void> {
   await page.goto('/#settings')

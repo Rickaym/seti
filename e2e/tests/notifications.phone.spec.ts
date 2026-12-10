@@ -1,5 +1,6 @@
 import { DEFAULT_TIERS } from '@seti/shared'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { settingsPageButton } from './support/frame.js'
 import { startAgent } from './support/grid.js'
 import { homeScreenApp } from './support/ios.js'
 import { expectFitsPhone } from './support/phone-layout.js'
@@ -28,7 +29,7 @@ test.afterEach(async ({ request }) => {
 test('the phone turns on push, sends a test and changes where a tier goes', async ({ page }) => {
   await page.goto('/#settings')
   const main = page.getByRole('main')
-  await main.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'Notifications' }).click()
+  await settingsPageButton(page, 'Notifications').click()
   await expect(main.getByRole('heading', { name: 'Notifications', level: 2 })).toBeVisible()
   await expectFitsPhone(page, 'notifications settings')
 

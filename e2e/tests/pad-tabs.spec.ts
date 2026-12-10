@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { armed, expect, test, toasts } from './support/fixtures.js'
+import { sidebarButton } from './support/frame.js'
 import { clearPad, expectSaved, pad, padTabs } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {
@@ -10,7 +11,7 @@ const padWindow = (page: Page) => page.getByRole('region', { name: 'Pad', exact:
 const tab = (page: Page, name: string) => padWindow(page).getByRole('tab', { name, exact: true })
 
 const openPad = async (page: Page) => {
-  await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Pad', exact: true }).click()
+  await sidebarButton(page, 'Pad', { exact: true }).click()
   await expect(pad(padWindow(page))).toBeEditable()
   return padWindow(page)
 }

@@ -7,6 +7,7 @@ import { folderSettingsGuards } from './sandbox-folder-settings.js'
 import { geminiLocks } from './sandbox-gemini.js'
 import { homeInside, inHomeInside, privateMounts, sshMounts } from './sandbox-home.js'
 import { mountProblem, type AgentsRule } from './sandbox-mount-rules.js'
+import { movedLinks, type MovedFrom } from './sandbox-moved.js'
 import { readOnlyWork } from './sandbox-read-only.js'
 
 export type Mount =
@@ -66,6 +67,8 @@ export interface SandboxLayout {
   codex?: boolean
   /** A Gemini CLI agent: no Claude Code configuration, and Gemini CLI's settings files covered. */
   gemini?: boolean
+  /** A rooted agent moved from the older layout: where its folders were, linked to where they are. */
+  movedFrom?: MovedFrom
 }
 
 /**
@@ -422,6 +425,18 @@ export interface HostView extends HostBinds {
   system: Mount[]
   runtime: Mount[]
   masks: Mount[]
+  /** A moved agent's links at its old paths (sandbox-moved.ts); none for any other. */
+  moved?: Mount[]
+}
+
+/** The links that keep a moved agent's old paths resolving inside its sandbox. */
+function movedOf(layout: SandboxLayout, binds: HostBinds): Mount[] {
+  const { rw, movedFrom } = layout
+  if (rw === undefined || movedFrom === undefined) {
+    return []
+  }
+  const mounted = [...binds.writable, ...binds.readOnly, ...binds.guards]
+  return movedLinks({ home: layout.home, rw, workspace: layout.workspace ?? null, movedFrom }, mounted)
 }
 
 /**
@@ -438,6 +453,7 @@ export function hostView(layout: SandboxLayout): HostView {
     system: systemMounts(),
     runtime: runtimeMounts(layout),
     masks: masks(layout, [...binds.writable, ...binds.readOnly]),
+    moved: movedOf(layout, binds),
   }
 }
 
@@ -466,6 +482,7 @@ export function sandboxMounts(layout: SandboxLayout, view: HostView, programs: r
     })),
     ...view.homeTools.map((src): Mount => ({ kind: 'ro-bind', src, dest: inHomeInside(layout, src) })),
     ...view.runtime,
+    ...(view.moved ?? []),
   ]
   const unique = [...new Map(maintained(user, layout).map((mount) => [mount.dest, mount])).values()].sort(byDest)
   const ca: Mount[] = [

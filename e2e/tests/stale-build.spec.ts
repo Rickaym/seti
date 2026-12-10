@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { statusBar, statusItem } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 import {
   CAUGHT_CRASH,
@@ -31,7 +32,7 @@ test('a panel that still fails after the reload offers Reload instead of the raw
   await expect(alert).toContainText('usually because Seti was updated')
   await expect(alert.getByText(RAW_MESSAGE)).toBeHidden()
   expect(build.loads()).toBe(2)
-  await expect(page.getByRole('contentinfo')).toBeVisible()
+  await expect(statusBar(page)).toBeVisible()
 
   build.serve()
   const reload = alert.getByRole('button', { name: 'Reload', exact: true })
@@ -52,7 +53,7 @@ test('unsaved changes keep the page and Update shows in the status bar', async (
   await name.fill('Unsaved name')
   await reportPreloadError(page)
 
-  await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Update', exact: true })).toBeVisible()
+  await expect(statusItem(page, 'Update', { exact: true })).toBeVisible()
   await expect(name).toHaveValue('Unsaved name')
   expect(loads).toBe(1)
 })

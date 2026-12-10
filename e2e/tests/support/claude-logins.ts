@@ -5,6 +5,7 @@ import type { AccountStatus, ClaudeLogin } from '@seti/shared'
 import { claudeConfigFile, editClaudeConfig } from './config-file.js'
 import { paths } from './env.js'
 import { apiData } from './fixtures.js'
+import { statusBar, statusItem } from './frame.js'
 import { FAKE_CLAUDE_ENV } from './processes.js'
 
 const BLACKHOLE = 'http://127.0.0.1:9'
@@ -98,7 +99,6 @@ export async function saveLogin(request: APIRequestContext, who: string, name: s
   throw new Error(`Saving ${name} failed: ${failure}`)
 }
 
-export const accountItem = (page: Page) =>
-  page.getByRole('contentinfo').getByRole('button', { name: /^Claude account/ })
+export const accountItem = (page: Page) => statusItem(page, /^Claude account/)
 
-export const activeLoginName = (page: Page) => page.getByRole('contentinfo').getByTestId('active-login')
+export const activeLoginName = (page: Page) => statusBar(page).getByTestId('active-login')

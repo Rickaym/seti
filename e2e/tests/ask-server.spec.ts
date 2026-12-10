@@ -1,6 +1,7 @@
 import type { AuditPage } from '@seti/shared'
 import { addOffServer, allowAndTime, askingForServer, removeServer, requestCard } from './support/ask-server.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -17,7 +18,7 @@ test('an agent told which server is off asks for it, and Allow gives its next tu
     const task = await askingForServer(request, SERVER)
 
     await page.goto('/#agents')
-    const row = page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${task.id}"]`)
+    const row = needsYouList(page).locator(`[data-task-id="${task.id}"]`)
     await expect(row).toContainText(`Asks for the MCP server ${SERVER}`)
     await row.getByRole('button').first().click()
     await expect(requestCard(page)).toContainText(`+ ${SERVER}`)

@@ -1,5 +1,6 @@
 import type { AuditPage, KnowledgeNote } from '@seti/shared'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { contextRegion, sectionButton } from './support/frame.js'
 import { newAgentIndex, proposeAsAgent } from './support/knowledge.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -19,12 +20,10 @@ test('an agent proposes notes, the user approves one from the Knowledge page and
   })
 
   await page.goto('/#agents')
-  const context = page
-    .getByRole('navigation', { name: 'Sections' })
-    .getByRole('button', { name: 'Context', exact: true })
+  const context = sectionButton(page, 'Context', { exact: true })
   await expect(context.locator('[data-section-count]')).toBeVisible()
   await context.click()
-  const notes = page.getByRole('region', { name: 'Knowledge' }).getByRole('button')
+  const notes = contextRegion(page, 'Knowledge').getByRole('button')
   await expect(notes).toContainText('waiting for you')
   await notes.click()
   await expect(page).toHaveURL(/#context\/knowledge:proposed$/)

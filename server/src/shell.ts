@@ -11,6 +11,7 @@ import { wakeTask } from './inputs.js'
 import { hostEnvFor, sandboxFor } from './launch-plan.js'
 import { planScope } from './memory-cap.js'
 import { launch } from './memory-scope.js'
+import { refuseMidMove } from './root-move-guard.js'
 import { agentEnv, appendMessage, isRunning, publish } from './runner.js'
 import { shellBusy } from './shell-context.js'
 import { inLane, outsideLane } from './task-lane.js'
@@ -204,6 +205,7 @@ export async function runShell(task: Task, command: string, timeoutMs = SHELL_TI
   if (runs.has(task.id)) {
     throw new HttpError(409, 'A shell command is already running for this agent')
   }
+  await refuseMidMove(task.id)
   if (!fs.existsSync(task.cwd)) {
     throw new HttpError(400, `Working directory ${task.cwd} no longer exists`)
   }

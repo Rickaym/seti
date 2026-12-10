@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test'
 import { NO_DISK_HEALTH, NO_LOGINS, PUSH_OK, type AccountStatus, type SystemInfo } from '@seti/shared'
 import { expect, test } from './support/fixtures.js'
+import { healthGroup, statusBar } from './support/frame.js'
 
 const MINUTE = 60_000
 
-const bar = (page: Page) => page.getByRole('contentinfo')
+const bar = (page: Page) => statusBar(page)
 const hint = (page: Page) => page.getByRole('tooltip')
 
 /** Radix keeps a hint open until the pointer moves again outside it, so leave in a few steps. */
@@ -253,7 +254,7 @@ test('warnings colour their item on the bar, only a critical one fills it, and i
 test('the bar keeps work on the left and health past a hairline, with no per-state agent counts', async ({ page }) => {
   await page.goto('/#agents')
   const work = bar(page).getByRole('group', { name: 'Work' })
-  const health = bar(page).getByRole('group', { name: 'Health' })
+  const health = healthGroup(page)
   await expect(work.getByRole('group', { name: 'EA', exact: true })).toBeVisible()
   await expect(health.getByRole('status', { name: 'API up' })).toBeVisible()
   await expect(health.getByRole('button', { name: /^Sandbox (on|off)$/ })).toBeVisible()

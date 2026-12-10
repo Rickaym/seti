@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { apiData, expect, test } from './support/fixtures.js'
+import { sectionNav, settingsPageButton, statusBar } from './support/frame.js'
 import { resetSampleMod, sampleToggle, setModEnabled } from './support/mods.js'
 import { filesPanel, openViewerFile, seedViewerAgent } from './support/viewer-files.js'
 
@@ -19,9 +20,8 @@ test('a mod turned on adds its section, status item, settings page and viewer, a
   )
   await main.getByRole('button', { name: 'Back to mods' }).click()
   await expect(main.getByRole('heading', { name: 'Mods', level: 2 })).toBeVisible()
-  const sections = page.getByRole('navigation', { name: 'Sections' })
-  const settingsNav = main.getByRole('navigation', { name: 'Settings pages' })
-  const footer = page.getByRole('contentinfo')
+  const sections = sectionNav(page)
+  const footer = statusBar(page)
   await expect(sampleToggle(page)).toHaveAttribute('aria-pressed', 'false')
   await expect(sections.getByRole('button', { name: 'Sample' })).toHaveCount(0)
 
@@ -30,7 +30,7 @@ test('a mod turned on adds its section, status item, settings page and viewer, a
   await expect(sections.getByRole('button', { name: 'Sample' })).toBeVisible()
   await expect(footer).toContainText('Sample on')
 
-  await settingsNav.getByRole('button', { name: 'Sample' }).click()
+  await settingsPageButton(page, 'Sample').click()
   await expect(main.getByRole('heading', { name: 'Sample', level: 2 })).toBeVisible()
   const greeting = main.getByRole('textbox', { name: 'Greeting' })
   await greeting.fill('Good morning')
@@ -49,7 +49,7 @@ test('a mod turned on adds its section, status item, settings page and viewer, a
   await sampleToggle(page).click()
   await expect(sampleToggle(page)).toHaveAttribute('aria-pressed', 'false')
   await expect(sections.getByRole('button', { name: 'Sample' })).toHaveCount(0)
-  await expect(settingsNav.getByRole('button', { name: 'Sample' })).toHaveCount(0)
+  await expect(settingsPageButton(page, 'Sample')).toHaveCount(0)
   await expect(footer).not.toContainText('Sample on')
 })
 

@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { appHeader, settingsPageButton } from './support/frame.js'
 import { modToggle } from './support/mods.js'
 import { pickOption } from './support/select.js'
 import { band, mockWeather, NOW, resetWeatherMod, weatherOn } from './support/weather.js'
@@ -40,7 +41,7 @@ test("the Weather mod's settings turn the lookups off, name Fahrenheit and move 
   await page.clock.setFixedTime(NOW)
   await page.goto('/#settings/weather.settings')
   const main = page.getByRole('main')
-  const navItem = main.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'Weather' })
+  const navItem = settingsPageButton(page, 'Weather')
   await expect(navItem.locator('svg.lucide-cloud-sun'), 'the page carries the mod icon').toHaveCount(1)
   const toggle = main.getByRole('region', { name: 'Settings' }).getByRole('switch', { name: 'Weather', exact: true })
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
@@ -97,7 +98,7 @@ test('turning the Weather mod off takes the band and its route away, and on brin
   await mockWeather(page)
   await page.clock.setFixedTime(NOW)
   await page.goto('/#settings/mods')
-  const header = page.getByRole('banner')
+  const header = appHeader(page)
   await expect(band(page)).toHaveAccessibleName(/Light rain, 14 C$/)
 
   await modToggle(page, 'Weather').click()
@@ -105,8 +106,7 @@ test('turning the Weather mod off takes the band and its route away, and on brin
   await expect(band(page)).toHaveCount(0)
   await expect(header.locator('[data-slot="header-gap"]')).toHaveCount(1)
   expect((await request.get('/api/mods/weather/forecast?lat=1&lon=2')).status()).toBe(404)
-  const settingsNav = page.getByRole('main').getByRole('navigation', { name: 'Settings pages' })
-  await expect(settingsNav.getByRole('button', { name: 'Weather' })).toHaveCount(0)
+  await expect(settingsPageButton(page, 'Weather')).toHaveCount(0)
 
   await modToggle(page, 'Weather').click()
   await expect(modToggle(page, 'Weather')).toHaveAttribute('aria-pressed', 'true')

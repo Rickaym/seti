@@ -3,13 +3,14 @@ import type { AuditPage, ChangeRequest, Connection, TaskAccessView } from '@seti
 import { openAgentSettings } from './support/agent-settings.js'
 import { expectKeyStaysSecret, seedChangeRequest } from './support/change-requests.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 
 test('a host request shows its exact change and is allowed for the agent with one click', async ({ page, request }) => {
   const change = { kind: 'allow_host', host: '*.fixtures.example.com', port: 443 }
   const { taskId, requestId, title } = await seedChangeRequest(change, 'Asks for access to *.fixtures.example.com:443')
 
   await page.goto('/#agents')
-  const row = page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${taskId}"]`)
+  const row = needsYouList(page).locator(`[data-task-id="${taskId}"]`)
   await expect(row).toContainText('Asks for access to *.fixtures.example.com:443')
   await row.getByRole('button').first().click()
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })

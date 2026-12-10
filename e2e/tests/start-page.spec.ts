@@ -7,6 +7,7 @@ import { openAgentSettings } from './support/agent-settings.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { addScratchRepos, apiData, expect, removeRepos, test } from './support/fixtures.js'
+import { sectionNav } from './support/frame.js'
 import { addHost, addKey } from './support/ssh.js'
 
 const main = (page: Page) => page.getByRole('main')
@@ -53,7 +54,7 @@ test('the agents page opens on the start page, which greets the user', async ({ 
 })
 
 test('the start page opens from another section, by address and from the sidebar', async ({ page }) => {
-  const sidebar = page.getByRole('navigation', { name: 'Sections' })
+  const sidebar = sectionNav(page)
   const greeting = main(page).getByRole('heading', { name: 'Your move, Ada' })
   for (const hash of ['#agents/new', '#agents']) {
     await page.goto('/#context')

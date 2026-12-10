@@ -1,11 +1,12 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { appHeader, menuButton, menuItem } from './support/frame.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 
 /** Phones have no Ctrl+K: the shortcut guide in the menu drawer offers the palette too. */
 async function openFromGuide(page: Page) {
-  await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Shortcuts' }).click()
+  await menuButton(page).click()
+  await menuItem(page, 'Shortcuts').click()
   const guide = page.getByRole('dialog', { name: 'Shortcuts' })
   await expect(guide).toBeVisible()
   await expect(guide.getByRole('region', { name: 'Agent status' })).toBeVisible()
@@ -18,7 +19,7 @@ async function openFromGuide(page: Page) {
 test('opens the palette as a full screen sheet with one tap on the header search', async ({ page }) => {
   await page.goto('/#agents')
   const viewport = page.viewportSize() ?? { width: 0, height: 0 }
-  const search = page.getByRole('banner').getByRole('button', { name: 'Search' })
+  const search = appHeader(page).getByRole('button', { name: 'Search' })
   await expectTouchTarget(search, 'Search', 'both')
   await search.tap()
   const palette = page.getByRole('dialog', { name: 'Search Seti' })

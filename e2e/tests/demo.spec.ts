@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { CART_AGENT, DEMO_WORKER, enterDemo, INFRA_AGENT } from './support/demo.js'
 import { expect, test } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 
 const main = (page: Page) => page.getByRole('main')
 
@@ -14,7 +15,7 @@ test.use(DEMO_WORKER)
 test('a visitor enters, answers a scripted permission prompt and gets a PR', async ({ page }) => {
   test.setTimeout(60_000)
   await enterDemo(page)
-  await expect(main(page).getByRole('region', { name: 'Needs you' })).toContainText(INFRA_AGENT)
+  await expect(needsYouList(page)).toContainText(INFRA_AGENT)
 
   await openAgent(page, INFRA_AGENT)
   const card = main(page).getByRole('region', { name: 'Permission request for Bash' })

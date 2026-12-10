@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import type { WorkspaceEntry } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
+import { sidebarButton } from './support/frame.js'
 import { screenOf, terminalButton, terminalIn, tileIn, typedInput } from './support/terminal.js'
 import { addRunbook, clearRunbook, runbookIn } from './support/text-pad.js'
 
@@ -26,7 +27,7 @@ async function opensRunbook(page: Page, where: string): Promise<void> {
 
 /** Waits until the pad mod's UI half runs, which binds the chord. */
 async function padReady(page: Page): Promise<void> {
-  await expect(page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Pad' })).toBeVisible()
+  await expect(sidebarButton(page, 'Pad')).toBeVisible()
 }
 
 async function shellReady(scope: Locator): Promise<Locator> {

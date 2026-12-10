@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { menuButton, menuItem } from './support/frame.js'
 import {
   seedViewTestAgent,
   VIEW_CONSOLE_ERRORS,
@@ -29,8 +30,8 @@ test.afterEach(async ({ request }) => {
 
 test("a mod's view fills the phone inside Seti's chrome, and its link asks in Seti's own dialog", async ({ page }) => {
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Board' }).tap()
+  await menuButton(page).tap()
+  await menuItem(page, 'Board').tap()
   const region = viewRegion(page, 'Board')
   await expect(region).toContainText('View test')
   const frame = viewFrame(page, 'Board')

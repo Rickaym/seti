@@ -1,8 +1,9 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { statusItem } from './support/frame.js'
 import { mockHost } from './support/resources.js'
 
-const item = (page: Page) => page.getByRole('contentinfo').getByRole('button', { name: 'Resources' })
+const item = (page: Page) => statusItem(page, 'Resources')
 const bar = (page: Page) => item(page).getByRole('meter', { name: 'Host CPU and memory' })
 const host = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Host' })
 

@@ -3,6 +3,7 @@ import type { PullRequest, Task } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, armed, expect, test, unique } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { openAgentPrs } from './support/phone-agent.js'
 import { expectTouchTarget, TARGET_PX } from './support/phone-layout.js'
 import { BURST, seedToolBurst } from './support/tool-groups.js'
@@ -66,7 +67,7 @@ test('the Needs you header reaches 44px', async ({ page }) => {
   const title = unique('Touch failed')
   const id = await seedTask(title, 'error')
   await page.goto('/#agents')
-  const header = page.getByRole('main').getByRole('region', { name: 'Needs you' }).getByRole('button').first()
+  const header = needsYouList(page).getByRole('button').first()
   await expect(header).toBeVisible()
   await expectTouchTarget(header, 'Needs you header')
   await page.request.delete(`/api/tasks/${id}`)

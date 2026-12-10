@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { sectionButton } from './support/frame.js'
 import {
   seedViewTestAgent,
   VIEW_CONSOLE_ERRORS,
@@ -29,7 +30,7 @@ test("a mod's section view runs in Seti's chrome, follows the theme and reaches 
   page,
 }) => {
   await page.goto('/#agents')
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Board' }).click()
+  await sectionButton(page, 'Board').click()
   const region = viewRegion(page, 'Board')
   await expect(region).toContainText('View test')
   await expect(region).toContainText('mod')

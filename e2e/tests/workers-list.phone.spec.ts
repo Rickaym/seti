@@ -1,6 +1,7 @@
 import { seedWorker, WORKER_BLOCKED } from './support/delegates.js'
 import { paths } from './support/env.js'
 import { expect, test, unique } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { tapMoreAction } from './support/phone-agent.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { SEEDS, seedTask } from './support/subtasks.js'
@@ -10,9 +11,8 @@ test("a phone lists a worker in its parent's Subagents sheet and opens its chat 
   const title = unique('Phone worker tests')
   const worker = await seedWorker(parent, title, WORKER_BLOCKED)
   await page.goto('/#agents')
-  const main = page.getByRole('main')
-  await expect(main.getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${worker}"]`)).toBeVisible()
-  await expect(main.getByRole('region', { name: 'Needs you' })).toContainText(WORKER_BLOCKED)
+  await expect(needsYouList(page).locator(`[data-task-id="${worker}"]`)).toBeVisible()
+  await expect(needsYouList(page)).toContainText(WORKER_BLOCKED)
 
   await page.goto(`/#agents/${parent}`)
   await tapMoreAction(page, 'Subagents')

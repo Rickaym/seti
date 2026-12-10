@@ -1,6 +1,7 @@
 import type { Envelope, Task } from '@seti/shared'
 import { PERMISSION_COMMAND, PERMISSION_DONE, PERMISSION_PROMPT } from './support/fake-permission.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -19,7 +20,7 @@ test('a permission request fits the phone and is answered with a tap', async ({ 
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).blocked).not.toBeNull()
 
   await page.goto('/#agents')
-  const row = page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${id}"]`)
+  const row = needsYouList(page).locator(`[data-task-id="${id}"]`)
   await row.getByRole('button').tap()
   const card = page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })
   await expect(card).toContainText(PERMISSION_COMMAND)

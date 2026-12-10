@@ -5,6 +5,7 @@ import { openAgentSettings } from './support/agent-settings.js'
 import { openSeedDb } from './support/db.js'
 import { EA_HEADERS, paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { sidebar } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 
 /** A handle no other task of the suite holds, since each run keeps earlier tasks. */
@@ -36,7 +37,7 @@ async function box(locator: Locator) {
   return found ?? { x: 0, y: 0, width: 0, height: 0 }
 }
 
-const toggle = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' }).getByTestId('team-chat-toggle')
+const toggle = (page: Page) => sidebar(page).getByTestId('team-chat-toggle')
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Group chat' })
 
 test('opens with the newest page and loads earlier messages on request', async ({ page }) => {

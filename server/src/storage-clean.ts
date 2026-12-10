@@ -8,6 +8,7 @@ import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { removeNestedDir, type NestedIn } from './owned-dirs.js'
 import { judgeCandidates } from './rebuildable.js'
+import { refuseMidMove } from './root-move-guard.js'
 import { isRunning, sessionState } from './runner.js'
 import { cachedSize, forgetSizes, freshSize, measuring } from './size-cache.js'
 import { agentFolders } from './storage-folders.js'
@@ -134,6 +135,7 @@ export async function cleanAgent(task: Task, options: CleanOptions): Promise<Rem
   if (refusal !== null) {
     throw new HttpError(409, refusal)
   }
+  await refuseMidMove(task.id)
   await repairAgentFolders(task.id)
   const planned = await planClean(task)
   const result = await removeTargets(task, planned, options.dirs === undefined ? null : new Set(options.dirs))

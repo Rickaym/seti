@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { drawingsIn, elementCount, EXCALIDRAW_UNLOAD, seedDrawingAgent, withDrawMod } from './support/drawings.js'
 import { expect, test } from './support/fixtures.js'
+import { appHeader } from './support/frame.js'
 import { modToggle, setModEnabled } from './support/mods.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
@@ -15,7 +16,7 @@ test('on a phone, Draw turned on in Settings offers New drawing at once and asks
     await page.goto('/#settings/mods')
     await modToggle(page, 'Draw').tap()
     await expect(modToggle(page, 'Draw')).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('banner').getByRole('button', { name: 'Search' }).tap()
+    await appHeader(page).getByRole('button', { name: 'Search' }).tap()
     const palette = page.getByRole('dialog', { name: 'Search Seti' })
     await palette.getByRole('combobox').fill('>new drawing')
     await palette.getByRole('option', { name: /^New drawing/ }).tap()

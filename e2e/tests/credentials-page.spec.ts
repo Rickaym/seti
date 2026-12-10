@@ -1,5 +1,6 @@
 import type { SshKey, SshStatus } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
+import { settingsNav } from './support/frame.js'
 
 const PAGES = [
   { label: 'Connections', hash: 'connections', regions: ['Connections'] },
@@ -19,7 +20,7 @@ test.afterEach(async ({ request }) => {
 
 test('connections, credentials and ssh each have their own page', async ({ page }) => {
   await page.goto('/#settings')
-  const nav = page.getByRole('navigation', { name: 'Settings pages' })
+  const nav = settingsNav(page)
   const security = nav.getByRole('group', { name: 'Security' })
   await expect(nav.getByRole('button', { name: 'Secrets & API keys', exact: true })).toHaveCount(0)
   await expect(nav.getByRole('button', { name: 'Named secrets', exact: true })).toHaveCount(0)

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { appHeader, menu, menuButton } from './support/frame.js'
 
 interface Strip {
   visible: boolean
@@ -48,7 +49,7 @@ test('the header keeps its height from the top edge, under the title bar, clear 
 }) => {
   await page.addInitScript(stubOverlay, WINDOWS)
   await page.goto('/')
-  const header = page.getByRole('banner')
+  const header = appHeader(page)
   const band = header.getByRole('img', { name: /^Daylight/ })
   await expect(page.locator('html')).toHaveAttribute('data-titlebar', 'overlay')
 
@@ -67,7 +68,7 @@ test('the header keeps its height from the top edge, under the title bar, clear 
 test('the header follows the strip as it changes and returns when the OS title bar does', async ({ page }) => {
   await page.addInitScript(stubOverlay, WINDOWS)
   await page.goto('/')
-  const header = page.getByRole('banner')
+  const header = appHeader(page)
   const logo = header.getByText('SETI', { exact: true })
   await expect(page.locator('html')).toHaveAttribute('data-titlebar', 'overlay')
 
@@ -84,7 +85,7 @@ test('the header follows the strip as it changes and returns when the OS title b
 
 test('a browser tab keeps the usual header', async ({ page }) => {
   await page.goto('/')
-  const header = page.getByRole('banner')
+  const header = appHeader(page)
   await expect(header.getByRole('img', { name: /^Daylight/ })).toBeVisible()
   await expect(page.locator('html')).not.toHaveAttribute('data-titlebar')
   expect((await rect(header)).height).toBe(48)
@@ -95,10 +96,10 @@ test('the menu and its drawer take clicks over the title bar in a narrow window'
   await page.setViewportSize({ width: 700, height: 800 })
   await page.addInitScript(stubOverlay, { ...WINDOWS, width: 562 })
   await page.goto('/')
-  const menu = page.getByRole('banner').getByRole('button', { name: 'Menu' })
-  expect(await appRegion(menu)).toBe('no-drag')
-  await menu.click()
-  const drawer = page.getByRole('dialog')
+  const button = menuButton(page)
+  expect(await appRegion(button)).toBe('no-drag')
+  await button.click()
+  const drawer = menu(page)
   await expect(drawer).toBeVisible()
   expect(await appRegion(drawer)).toBe('no-drag')
 })
