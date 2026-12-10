@@ -20,8 +20,8 @@ const BORN_TIMEOUT_MS = 60_000
 /** The branches that count as a repository's default when its clone records no `origin/HEAD`. */
 const USUAL_DEFAULTS = ['main', 'master']
 
-/** The agent folders clones are looked for in: work folder, clones, worktrees, sandbox. */
-const AGENT_KINDS = new Set(['scratch', 'clone', 'worktree', 'sandbox'])
+/** The agent folders clones are looked for in: root, work folder, clones, worktrees, sandbox. */
+const AGENT_KINDS = new Set(['root', 'scratch', 'clone', 'worktree', 'sandbox'])
 /** The roots whose orphans are looked into: the work root and Seti's worktrees. */
 const ORPHAN_ROOTS = new Set(['scratch', 'worktrees'])
 
@@ -42,7 +42,7 @@ export interface FoundCheckout extends Checkout {
 }
 
 /** Whether nightly Dreaming covers an agent: unarchived and neither it nor its workspace out. */
-async function sweptAgents(): Promise<Task[]> {
+export async function sweptAgents(): Promise<Task[]> {
   const off = await dreamOptOuts.get()
   return (await tasks.listAll()).filter(
     (task) => task.archived_at === null && !off.tasks.has(task.id) && !off.workspaces.has(task.workspace_id),

@@ -108,7 +108,7 @@ describe('the log in words', () => {
     expect(undoLabel({ kind: 'trash', id: 3, label: '/w/old.zip', state: 'open' })).toBe('Restore /w/old.zip')
   })
 
-  it("says a night's finished clones per agent: removed, slimmed and why the rest stayed", () => {
+  it("says a night's sweep per agent: clones removed, slimmed and kept, /tmp cleared, caches pruned", () => {
     const line = {
       task_id: 't',
       title: 'Builder',
@@ -116,6 +116,10 @@ describe('the log in words', () => {
       removed_bytes: 31 * 1024 ** 3,
       slimmed: 6,
       slimmed_bytes: 9 * 1024 ** 3,
+      tmp: 0,
+      tmp_bytes: 0,
+      caches: 0,
+      cache_bytes: 0,
       kept: { 'unsaved work': 3 },
     }
     expect(cloneLine(line)).toBe(
@@ -125,5 +129,9 @@ describe('the log in words', () => {
       'kept 3: 2 unsaved work, 1 in use',
     )
     expect(cloneOwner({ ...line, task_id: null, title: null })).toBe('Folders no agent owns')
+    const idle = { ...line, removed: 0, slimmed: 0, kept: {}, tmp: 3, tmp_bytes: 2 * 1024 ** 3, caches: 1 }
+    expect(cloneLine({ ...idle, cache_bytes: 512 * 1024 ** 2 })).toBe(
+      'cleared 3 items from /tmp, 2 GB; pruned 1 cache, 512 MB',
+    )
   })
 })

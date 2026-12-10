@@ -53,7 +53,7 @@ import {
 } from './schema-ea.js'
 import { MESSAGE_EVENTS } from './schema-events.js'
 import { FOLDER_SETTINGS_WATCH } from './schema-folder-settings.js'
-import { FOLDER_SIZES } from './schema-folder-sizes.js'
+import { FOLDER_SIZES, ROOT_SIZES } from './schema-folder-sizes.js'
 import { INITIAL } from './schema-initial.js'
 import { KNOWLEDGE } from './schema-knowledge.js'
 import { MEMORY_CAPS } from './schema-memory.js'
@@ -363,4 +363,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 187, name: 'task_unsandboxed_proxy', sql: TASK_UNSANDBOXED_PROXY },
   { version: 188, name: 'dream_clone_sweep', sql: DREAM_CLONE_SWEEP },
   { version: 189, name: 'task_root', sql: TASK_ROOT },
+  { version: 190, name: 'root_sizes', sql: ROOT_SIZES },
 ]

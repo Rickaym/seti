@@ -126,6 +126,11 @@ unchanged, the clone goes whole, without a trash copy, since its work is on the 
 Dreams view shows one line per agent per night with what was removed, slimmed and kept, and the
 Storage page what dreams removed this week.
 
+For an agent with a root, the same sweep first looks into the root while the agent is idle
+(`server/src/dreams/root-sweep.ts`, DRM-20). It removes `/tmp` entries nobody touched for two
+days, unless one holds unsaved work, and the package caches in the agent's home once the agent did
+no work for a week. The same line on the Dreams view says what it cleared and pruned.
+
 ## Tuning dreams
 
 Change the wording in `server/src/dreams/prompt.ts`, keep each change small, and compare reports

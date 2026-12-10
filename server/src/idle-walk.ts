@@ -62,7 +62,14 @@ function usedMs(stat: fs.Stats): number {
   return stat.isDirectory() ? stat.mtimeMs : Math.max(stat.mtimeMs, stat.atimeMs)
 }
 
-const lstat = (target: string) => fs.lstatSync(target, { throwIfNoEntry: false })
+/** A path's own stat, or undefined when it cannot be read, as past a file that is not a folder. */
+function lstat(target: string): fs.Stats | undefined {
+  try {
+    return fs.lstatSync(target, { throwIfNoEntry: false })
+  } catch {
+    return undefined
+  }
+}
 
 const rest = async () =>
   new Promise<void>((resolve) => {

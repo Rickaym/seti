@@ -30,6 +30,7 @@ const send = (message: FromWorker) => {
 const wire = (walked: Walked, tookMs: number): WalkedWire => ({
   size: walked.size,
   children: [...walked.children],
+  split: walked.split,
   took_ms: tookMs,
 })
 
@@ -87,7 +88,12 @@ async function restServing(ms: number): Promise<void> {
 async function walk(id: number, job: Extract<StorageJob, { kind: 'size' }>): Promise<WalkedWire> {
   const started = Date.now()
   let rested = 0
-  const caps = { ...job.caps, pressed: () => cancelled.has(id) || pressedAfterCollecting(), known: new Map(job.known) }
+  const caps = {
+    ...job.caps,
+    pressed: () => cancelled.has(id) || pressedAfterCollecting(),
+    known: new Map(job.known),
+    ...(job.split === undefined ? {} : { split: job.split }),
+  }
   const resting = async (run: () => Promise<void>) => {
     const from = Date.now()
     await run()

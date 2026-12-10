@@ -25,6 +25,25 @@ export const REBUILDABLE_DIRS = [
   '.npm',
 ] as const
 
+/**
+ * Package caches in a rooted agent's home, relative to it, which the nightly sweep prunes. Go's
+ * module cache is left out: its files are read-only, and `go clean -modcache` owns removing it.
+ */
+export const HOME_CACHES = [
+  '.cache',
+  '.npm',
+  '.bun/install/cache',
+  '.local/share/pnpm',
+  '.cargo/registry',
+  '.cargo/git',
+  '.yarn/berry/cache',
+  '.gradle/caches',
+  '.m2/repository',
+] as const
+
+/** Above this an agent's root is over its soft quota: its next turn and Storage say so. */
+export const ROOT_SOFT_QUOTA_BYTES = 25 * 1024 ** 3
+
 /** Build outputs that can also be source, so they are rebuildable only where git ignores them. */
 export const REBUILDABLE_IF_IGNORED = ['dist', 'build', 'target', 'coverage'] as const
 
@@ -85,10 +104,12 @@ export const AGENT_STORAGE_STATES = ['running', 'idle', 'archived'] as const
 export type AgentStorageState = (typeof AGENT_STORAGE_STATES)[number]
 
 /**
- * Where a folder of an agent comes from: one Seti made for it, a clone the agent made in the work
- * root, or a checkout the agent was given.
+ * Where a folder of an agent comes from: its root, which holds every folder Seti made for it; one
+ * Seti made for it in the older layout; a clone the agent made in the work root; or a checkout
+ * the agent was given.
  */
 export const STORAGE_FOLDER_KINDS = [
+  'root',
   'scratch',
   'clone',
   'worktree',
@@ -107,6 +128,26 @@ export interface StorageFolder {
   owned: boolean
 }
 
+/** A folder in an agent's root and its size, as one walk of the root counted it. */
+export interface RootFolder {
+  /** Relative to the root, such as rw/work/widget. */
+  path: string
+  bytes: number
+}
+
+/** An agent's root from one walk, hard links counted once inside it. */
+export interface RootStorage {
+  path: string
+  /** Null until its first walk ended or left a floor. */
+  size: FolderSize | null
+  /** Caches in its home, its /tmp, and dependency and build folders by name; null until measured. */
+  rebuildable_bytes: number | null
+  /** Over ROOT_SOFT_QUOTA_BYTES as last measured. */
+  over_quota: boolean
+  /** Its biggest folders, largest first. */
+  biggest: RootFolder[]
+}
+
 export interface AgentStorage {
   task_id: string
   title: string
@@ -117,6 +158,8 @@ export interface AgentStorage {
   /** What Clean would free; null until measured. */
   rebuildable_bytes: number | null
   folders: StorageFolder[]
+  /** The agent's root; null for an agent in the older layout, which lists its folders. */
+  root: RootStorage | null
 }
 
 export const ORPHAN_KINDS = ['folder', 'worktree_record'] as const

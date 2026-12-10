@@ -9,7 +9,7 @@ import {
 } from '@seti/shared'
 import { cloneSweep } from '../store/clone-sweep.js'
 import { dreamLogRows, type CleanupSum, type LogRunRow, type UndoRow } from '../store/dream-log.js'
-import { cloneFreed, cloneLines } from './clone-log.js'
+import { cloneLines, sweptFreed } from './clone-log.js'
 import { DAY_MS } from './idle.js'
 
 const NONE: DreamFreed = { rebuildable: 0, clone: 0, trash: 0 }
@@ -156,7 +156,7 @@ export async function dreamLog(days: number, at = Date.now()): Promise<DreamLog>
   const nights = names.map((name): DreamLogNight => {
     const runs = rows.filter((row) => row.night === name).map((row) => logRun(row, parts))
     const lines = clones.get(name) ?? []
-    const sweptFree = { ...NONE, clone: cloneFreed(lines) }
+    const sweptFree = { ...NONE, ...sweptFreed(lines) }
     return {
       night: name,
       state: plans.get(name)?.state ?? 'manual',

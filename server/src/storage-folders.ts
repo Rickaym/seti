@@ -30,16 +30,26 @@ async function ownedFolders(task: Task, known?: KnownFolders): Promise<AgentFold
     known?.worktrees ?? (await taskLocation.worktrees(task.id)).map((worktree) => worktree.dir)
   ).filter((dir) => path.dirname(dir) === WORKTREE_ROOT)
   const clones = known?.clones ?? (await clonesOf(task.id))
+  return [
+    ...ownFolders(task, scratch),
+    ...clones.map((dir) => ({ kind: 'clone', path: dir, owned: { base: dir, root: 'scratch' } }) as const),
+    ...worktrees.map((dir) => ({ kind: 'worktree', path: dir, owned: { base: dir, root: 'worktrees' } }) as const),
+    { kind: 'archive', path: path.join(ARCHIVE_ROOT, task.id), owned: null },
+  ]
+}
+
+/** The agent's root, holding every folder Seti made for it; else those folders, as before roots. */
+function ownFolders(task: Task, scratch: string | null): AgentFolder[] {
+  if (typeof task.root === 'string') {
+    return [{ kind: 'root', path: task.root, owned: { base: task.root, root: 'agents' } }]
+  }
   const { state: sandbox, files: workspace } = agentPaths(task)
   return [
     ...(scratch === null
       ? []
       : [{ kind: 'scratch', path: scratch, owned: { base: scratch, root: 'scratch' } } as const]),
-    ...clones.map((dir) => ({ kind: 'clone', path: dir, owned: { base: dir, root: 'scratch' } }) as const),
-    ...worktrees.map((dir) => ({ kind: 'worktree', path: dir, owned: { base: dir, root: 'worktrees' } }) as const),
     { kind: 'workspace', path: workspace, owned: { base: workspace, root: 'workspace' } },
     { kind: 'sandbox', path: sandbox, owned: { base: sandbox, root: 'sandbox' } },
-    { kind: 'archive', path: path.join(ARCHIVE_ROOT, task.id), owned: null },
   ]
 }
 

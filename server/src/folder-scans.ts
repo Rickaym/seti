@@ -125,6 +125,24 @@ export interface Candidate {
 
 /** What a sandbox folder keeps besides its home and /tmp: sockets, ssh files and run state. */
 const SANDBOX_OWN = new Set(['run', 'ssh', 'ssh-agent', 'tmp'])
+/** What an agent's root keeps beside its rw folder and files: Seti's state and its secrets. */
+const ROOT_OWN = new Set(['run', 'ssh', 'ssh-agent', 'secrets', 'maintenance'])
+const TMP = new Set(['tmp'])
+const NONE = new Set<string>()
+
+/** The folders in `dir` Clean never enters: Seti's own state, and the /tmp it empties whole. */
+function ownIn(dir: string, { base, root }: NestedIn): ReadonlySet<string> {
+  if (root === 'sandbox' && dir === base) {
+    return SANDBOX_OWN
+  }
+  if (root !== 'agents') {
+    return NONE
+  }
+  if (dir === base) {
+    return ROOT_OWN
+  }
+  return dir === path.join(base, 'rw') ? TMP : NONE
+}
 
 function readEntries(dir: string): fs.Dirent[] {
   try {
@@ -134,10 +152,13 @@ function readEntries(dir: string): fs.Dirent[] {
   }
 }
 
-/** A sandbox's /tmp, which Clean empties whole when it holds anything. */
-function sandboxTmp(inside: NestedIn): Candidate[] {
-  const tmp = path.join(inside.base, 'tmp')
-  return inside.root === 'sandbox' && readEntries(tmp).length > 0 ? [{ dir: tmp, kind: 'always' }] : []
+/** A sandbox's or an agent root's /tmp, which Clean empties whole when it holds anything. */
+function agentTmp({ base, root }: NestedIn): Candidate[] {
+  if (root !== 'sandbox' && root !== 'agents') {
+    return []
+  }
+  const tmp = root === 'sandbox' ? path.join(base, 'tmp') : path.join(base, 'rw', 'tmp')
+  return readEntries(tmp).length > 0 ? [{ dir: tmp, kind: 'always' }] : []
 }
 
 /**
@@ -146,7 +167,7 @@ function sandboxTmp(inside: NestedIn): Candidate[] {
  * folder held too many to look through.
  */
 export function findCandidates(inside: NestedIn, from = inside.base): { candidates: Candidate[]; capped: boolean } {
-  const candidates = from === inside.base ? sandboxTmp(inside) : []
+  const candidates = from === inside.base ? agentTmp(inside) : []
   const queue = [{ dir: from, depth: 0 }]
   let visited = 0
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
@@ -154,9 +175,9 @@ export function findCandidates(inside: NestedIn, from = inside.base): { candidat
     if (visited > FIND_DIRS_MAX) {
       return { candidates, capped: true }
     }
-    const sandboxTop = inside.root === 'sandbox' && next.dir === inside.base
+    const own = ownIn(next.dir, inside)
     for (const entry of readEntries(next.dir)) {
-      if (!entry.isDirectory() || entry.name === '.git' || (sandboxTop && SANDBOX_OWN.has(entry.name))) {
+      if (!entry.isDirectory() || entry.name === '.git' || own.has(entry.name)) {
         continue
       }
       const dir = path.join(next.dir, entry.name)
