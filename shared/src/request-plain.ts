@@ -94,6 +94,8 @@ export interface RequestPlain {
   steps: PlainScriptStep[] | null
   /** Whether the words state the whole call; a headline or the generic form does not. */
   accounted: boolean
+  /** The note a deny starts with, telling the agent how to make the call again; absent for none. */
+  denyNote?: string
 }
 
 const messageEditSchema = z.object({
@@ -147,6 +149,7 @@ export const requestPlainSchema = z.object({
   others: orDefault('others', z.number().int().nonnegative(), 0),
   steps: orDefault('steps', z.array(plainStepSchema).nullable(), null),
   accounted: orDefault('accounted', z.boolean(), true),
+  denyNote: z.string().exactOptional(),
 }) satisfies ResponseSchema<RequestPlain>
 
 /** One action as a line: its text, then GitHub's title or the agent's quoted one. */

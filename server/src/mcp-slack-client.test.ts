@@ -61,6 +61,10 @@ describe('marking a server as your Slack', () => {
     expect((await plainCall('t', SEND, input))?.actions[0]?.text).toBe('Send to #team-core')
     const mirror = await plainCall('t', 'mcp__slack-mirror__conversations_add_message', input)
     expect(mirror?.accounted).toBe(false)
+    const { text, ...rest } = input
+    const misnamed = { ...rest, payload: text }
+    expect((await plainCall('t', SEND, misnamed))?.denyNote).toContain('no "payload" argument')
+    expect((await plainCall('t', 'mcp__slack-mirror__conversations_add_message', misnamed))?.denyNote).toBeUndefined()
     const marked = await auditEvents.latest('mcp.slack_client_changed')
     expect(marked?.summary).toBe('Marked MCP server slack-user as your Slack')
   })

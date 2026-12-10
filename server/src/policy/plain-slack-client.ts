@@ -36,8 +36,16 @@ const REACTION: Readonly<Record<string, Check>> = {
   emoji: (value) => typeof value === 'string' && EMOJI.test(value),
 }
 
-/** Each tool Seti words, with every argument it accounts for; `blocks` and the rest are not. */
-export const SLACK_CLIENT_TOOLS: Readonly<Record<string, { kind: Kind; keys: Readonly<Record<string, Check>> }>> = {
+interface ClientTool {
+  kind: Kind
+  /** Every argument Seti accounts for, with the check its value must pass. */
+  keys: Readonly<Record<string, Check>>
+  /** The tool's other arguments, such as `blocks`, which leave a call in the generic form. */
+  unworded: readonly string[]
+}
+
+/** Each tool Seti words, with every argument the tool defines. */
+export const SLACK_CLIENT_TOOLS: Readonly<Record<string, ClientTool>> = {
   conversations_add_message: {
     kind: 'send',
     keys: {
@@ -46,9 +54,10 @@ export const SLACK_CLIENT_TOOLS: Readonly<Record<string, { kind: Kind; keys: Rea
       content_type: (value) => CONTENT_TYPES.has(value),
       thread_ts: isTs,
     },
+    unworded: ['blocks'],
   },
-  reactions_add: { kind: 'react', keys: REACTION },
-  reactions_remove: { kind: 'unreact', keys: REACTION },
+  reactions_add: { kind: 'react', keys: REACTION, unworded: [] },
+  reactions_remove: { kind: 'unreact', keys: REACTION, unworded: [] },
 }
 
 /** The client tool a call names; undefined for any other, reads included. */

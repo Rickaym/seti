@@ -26,13 +26,17 @@ const look = (over: Partial<SlackClientLookup> = {}): SlackClientLookup => ({
 const send = (input: Record<string, unknown>, lookup = look()) => plainSlackClient(SEND, input, lookup)
 
 describe('the slack-mcp-server table', () => {
-  it('accounts for every argument of the real schemas but blocks, which replaces the text', () => {
+  it('names every argument of the real schemas, accounting for all but blocks, which replaces the text', () => {
     for (const [name, spec] of Object.entries(SLACK_CLIENT_TOOLS)) {
       const schema = SCHEMAS.tools[name]
       expect(schema, name).toBeDefined()
-      const real = Object.keys(schema?.properties ?? {}).filter((key) => key !== 'blocks')
+      const real = Object.keys(schema?.properties ?? {})
       const sorted = (keys: string[]) => keys.toSorted((a, b) => a.localeCompare(b, 'en'))
-      expect(sorted(Object.keys(spec.keys)), name).toEqual(sorted(real))
+      expect(sorted([...Object.keys(spec.keys), ...spec.unworded]), name).toEqual(sorted(real))
+      expect(
+        spec.unworded.filter((key) => key !== 'blocks'),
+        name,
+      ).toEqual([])
     }
   })
 
