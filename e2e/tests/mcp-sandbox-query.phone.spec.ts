@@ -9,7 +9,7 @@ test('a phone shows a server left out of the sandbox with its reason', async ({ 
     const region = await mcpRows(page, id)
     const row = region.getByRole('listitem').filter({ hasText: keyed })
     await expect(row.getByLabel('Not in the sandbox')).toBeVisible()
-    await expect(row).toContainText('the query parameter api_key in its URL can carry a key')
+    await expect(row).toContainText('query parameter api_key in its URL can carry a key')
     await expect(page.locator('body')).not.toContainText(QUERY_KEY)
     await expectFitsPhone(page, 'the access list with a server left out of the sandbox')
   } finally {

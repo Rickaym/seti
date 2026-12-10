@@ -60,7 +60,7 @@ const KEYS_REASON =
 const ENV_REASON =
   'Its environment holds values, which stay outside the sandbox. Turn on Host beside it in Settings, MCP servers.'
 
-const MOVE_KEY = "Put the key in a connection with a header for its host in the agent's credential instead."
+const MOVE_KEY = "Move the key into a connection with a header for its host in the agent's credential."
 
 const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).hostname : url)
 
@@ -81,7 +81,7 @@ export function sandboxGap(
   }
   const url = urlProblem(server)
   if (url !== null) {
-    return { reason: `The sandbox leaves it out because ${url}. ${MOVE_KEY}`, signIn: false }
+    return { reason: `${url.charAt(0).toUpperCase()}${url.slice(1)}. ${MOVE_KEY}`, signIn: false }
   }
   if (secretFree(server)) {
     return null

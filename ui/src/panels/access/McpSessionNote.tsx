@@ -64,7 +64,12 @@ export function McpSessionNote({ item, onSignIn, onChange }: NoteProps) {
   const plugin = state.plugin_off
   const style = plugin === undefined ? STYLE[state.status] : OFF
   return (
-    <div className={cn('flex min-w-0 items-start gap-1.5 pt-0.5 text-2xs', plugin !== undefined && 'flex-wrap')}>
+    <div
+      className={cn(
+        'flex min-w-0 items-start gap-1.5 pt-0.5 text-2xs',
+        (plugin !== undefined || outOfSandbox(state)) && 'flex-wrap',
+      )}
+    >
       <Hint text={badgeHint(state)}>
         <Badge
           aria-label={outOfSandbox(state) ? 'Not in the sandbox' : `Latest session: ${style.label}`}

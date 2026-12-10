@@ -34,11 +34,11 @@ describe('a server URL with a query in the sandbox', () => {
   it('says why a server is left out, naming the parameter and never its value', () => {
     const named = sandboxGap('keyed', keyed, new Set(['keyed']))
     expect(named).toEqual({
-      reason: expect.stringContaining('the query parameter api_key in its URL can carry a key') as unknown,
+      reason: expect.stringContaining('query parameter api_key in its URL can carry a key') as unknown,
       signIn: false,
     })
     const valued = sandboxGap('random', random, new Set())
-    expect(valued?.reason).toContain('the value of the query parameter workspace')
+    expect(valued?.reason).toContain('The value of the query parameter workspace')
     expect(JSON.stringify([named, valued])).not.toContain(KEY)
     expect(sandboxGap('compact', compact, new Set())).toBeNull()
   })
