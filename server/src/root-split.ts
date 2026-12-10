@@ -30,6 +30,17 @@ export interface Place extends FilePlace {
 
 /** Folders a split names at most; files in further ones still count in the totals. */
 const GROUPS_MAX = 10_000
+/** Hard-linked files a split remembers the owner of; past this a further name moves nothing. */
+const LINKED_MAX = 1_000_000
+
+/** Whether `a` keeps a hard-linked file's bytes over `b`: its folder first, a kept name on a tie. */
+function ownsBefore(a: FilePlace, b: FilePlace): boolean {
+  if (a.group !== b.group) {
+    return a.group < b.group
+  }
+  return !a.rebuildable || b.rebuildable
+}
+
 /** The largest folders a split reports. */
 const BIGGEST = 3
 
@@ -47,6 +58,8 @@ export class SplitTally {
   private readonly names: ReadonlySet<string>
   private readonly paths: ReadonlySet<string>
   private readonly groups: ReadonlySet<string>
+  /** Each hard-linked file counted so far: the name that owns its bytes, and the bytes. */
+  private readonly linked = new Map<string, { place: FilePlace; bytes: number }>()
 
   constructor(spec: SplitSpec) {
     this.names = new Set(spec.names)
@@ -71,7 +84,7 @@ export class SplitTally {
     return { rebuildable: parent?.rebuildable === true || this.paths.has(rel), group: this.groupOf(parent, rel) }
   }
 
-  add(place: FilePlace, bytes: number): void {
+  private tally(place: FilePlace, bytes: number): void {
     if (place.rebuildable) {
       this.rebuildable += bytes
     }
@@ -81,8 +94,32 @@ export class SplitTally {
     }
   }
 
+  /** Counts a file once; `link` names a hard-linked one, whose bytes may move to another name. */
+  add(place: FilePlace, bytes: number, link: string | null = null): void {
+    this.tally(place, bytes)
+    if (link !== null && this.linked.size < LINKED_MAX) {
+      this.linked.set(link, { place, bytes })
+    }
+  }
+
+  /**
+   * Another name of a hard-linked file counted already. Its bytes belong to the first of its
+   * names by folder, then to a kept name before a rebuildable one, so read order never decides.
+   */
+  relink(link: string, place: FilePlace): void {
+    const owner = this.linked.get(link)
+    if (owner === undefined || ownsBefore(owner.place, place)) {
+      return
+    }
+    this.tally(owner.place, -owner.bytes)
+    this.tally(place, owner.bytes)
+    owner.place = place
+  }
+
   result(): SplitWire {
-    const biggest = [...this.sizes].sort(([, a], [, b]) => b - a).slice(0, BIGGEST)
+    const biggest = [...this.sizes]
+      .sort(([pathA, a], [pathB, b]) => (a === b ? pathA.localeCompare(pathB) : b - a))
+      .slice(0, BIGGEST)
     return { rebuildable_bytes: this.rebuildable, biggest }
   }
 }
