@@ -230,7 +230,11 @@ each back when a later one fails, `root-move-git.ts` points checkouts at their n
 nightly moves by the first moved agent's resumed turn (`root-move-turn.ts`). The operator's path
 (ENT-28) is `routes/root-moves.ts` over `root-move-operator.ts`, with the manifest in
 `root-move-manifest.ts`, the undo in `root-move-undo.ts` and the check in `root-move-verify.ts`;
-`seti roots` runs `root-move-cli.ts`, which calls those routes with the local user token.
+`seti roots` runs `root-move-cli.ts`, which calls those routes with the local user token. A moved
+agent's sandbox links its old paths through `sandbox-moved.ts` (ENT-29); `root-move-guard.ts` is
+the one guard every entry point asks (ENT-30), `root-move-recover.ts` takes back a cut-off move
+or undo at start-up, `root-move-projects.ts` finds every Claude Code project folder of the work
+folder, and `root-move-verify-sandbox.ts` runs the check's tests in the agent's sandbox.
 Reading the host for that list (home folders, every repository's worktrees, the covers it makes)
 runs once per sandbox in a worker thread (`sandbox-view.ts`); the server then assembles the mounts
 from that view without touching the disk.
