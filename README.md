@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://rickaym.dev/seti/">Website</a> &middot;
   <a href="docs/setup.md">Setup</a> &middot;
+  <a href="docs/providers.md">Providers</a> &middot;
   <a href="docs/security.md">Security</a> &middot;
   <a href="docs/mods.md">Mods</a> &middot;
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -138,8 +139,9 @@ shows what a new release brings and `seti upgrade` installs it; see
 3. Sign in with the token that `cat ~/.seti/credentials/local-token-user` prints.
 4. Start an agent: say what it should do and which repos to clone.
 
-[Setup](docs/setup.md) covers every option, remote access and upgrades. `pnpm seti:doctor` in
-`~/seti` says what is wrong and how to fix it.
+[Setup](docs/setup.md) covers every option, remote access and upgrades, and
+[Supported providers](docs/providers.md) what each integration needs. `seti doctor` says what is
+wrong and how to fix it.
 
 ## How it works
 
@@ -178,16 +180,20 @@ vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## FAQ
 
-**Does Seti run on macOS or Windows?** The server needs Linux with systemd, because the sandbox is
-built on bubblewrap. You can use it from any browser on any device.
+**Does Seti run on macOS or Windows?** No. The server needs Linux with systemd, because the
+sandbox is built on bubblewrap. You can use it from any browser on any device.
+
+**Which accounts do I need?** A Claude subscription for Claude Code agents and a GitHub.com account
+for pull requests; everything else is optional. [Supported providers](docs/providers.md) lists what
+each runtime, messaging service and the EA need.
 
 **Which agents does it run?** Claude Code by default, through the Claude Agent SDK and your own
 Claude account. OpenAI's Codex and Google's Gemini are off until you turn them on in Settings,
 Runtimes, and Seti offers a model on any runtime only once it passed the
 [model proof](docs/model-proof.md).
 
-**Do I need the voice assistant?** No. Seti works without it. Chat with the EA needs an OpenAI key,
-and voice also needs Deepgram and ElevenLabs keys.
+**Do I need the voice assistant?** No. Seti works without it. Chat with the EA needs an OpenAI key
+or another OpenAI-compatible endpoint, and voice also needs Deepgram and ElevenLabs keys.
 
 **Is there a phone app?** Seti is a web app that works in a phone browser, and you can add it to
 the Home Screen. [iPhone and iPad](docs/ios.md) shows how.
