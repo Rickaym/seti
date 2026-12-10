@@ -286,11 +286,31 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
       - if: steps.browsers.outputs.cache-hit != 'true'
         run: pnpm --filter @seti/e2e exec playwright install chromium
+      - if: matrix.shard == 1
+        working-directory: e2e
+        env:
+          SHARDS: ${{ matrix.shards }}
+          PROJECT: ${{ matrix.node == 'split' && '--project=desktop' || '' }}
+        run: |
+          list() { pnpm exec playwright test --list ${PROJECT:+"$PROJECT"} "$@" | grep '^  \[' | sort; }
+          all="$(list)"
+          parts="$(for shard in $(seq 1 "$SHARDS"); do list --shard="$shard/$SHARDS"; done | sort)"
+          test -n "$all"
+          test "$all" = "$parts"
+          printf '%s shards cover all %s tests\n' "$SHARDS" "$(printf '%s\n' "$all" | wc -l)"
       - run: pnpm build
       - run: pnpm e2e --shard=${{ matrix.shard }}/${{ matrix.shards }} ${{ matrix.node == 'split' && '--project=desktop' || '' }}
         env:
           SETI_E2E_WORKERS: 2
           SETI_E2E_NODE: ${{ matrix.node }}
+          SETI_E2E_TIMES: ${{ runner.temp }}/e2e-times/${{ matrix.node }}-${{ matrix.shard }}.json
+      - if: '!cancelled()'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: e2e-times-${{ matrix.node }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/e2e-times
+          if-no-files-found: ignore
+          retention-days: 7
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
