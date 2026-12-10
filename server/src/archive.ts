@@ -29,6 +29,7 @@ import { refuseAgent, refuseOnSelf } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { storedColumns } from './events/columns.js'
 import { HttpError } from './http.js'
+import { removeRootLinks } from './root-move-links.js'
 import { endSession, isRunning, publish, sessionState } from './runner.js'
 import { DIRECT, type SettingsWrite } from './settings-write.js'
 import { shellTurnGuard } from './shell-context.js'
@@ -234,6 +235,7 @@ export async function archiveTask(taskId: string, options: ArchiveOptions): Prom
   inBackground('archive files', async () => {
     const freed = options.removeWorktree && options.ruleDays === undefined ? await freeArchivedClones(task.id) : []
     await bundleTaskFiles(task.id)
+    await removeRootLinks(task)
     return freed
   })
   return report

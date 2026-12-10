@@ -5,6 +5,7 @@ import { tasks } from './db.js'
 import { HttpError } from './http.js'
 import type { NextMessage } from './next-message.js'
 import { controlLink } from './node-link.js'
+import { refuseMidMove } from './root-move-guard.js'
 import { checkSend } from './send-check.js'
 import { isRunning, mirrorClosed } from './session-mirror.js'
 import { inLane } from './task-lane.js'
@@ -35,6 +36,7 @@ async function sendTurn(
     throw new HttpError(404, 'Task not found')
   }
   refuseArchived(task)
+  await refuseMidMove(taskId)
   const count = await checkSend(taskId, message, isRunning(taskId))
   const { outcome } = await controlLink.command('turn.send', { agent: taskId, message, interrupt })
   return { count, outcome }
@@ -82,6 +84,7 @@ export async function stopTurn(taskId: string, { deliverQueued = false } = {}): 
  * start kept; with none, it waits for the next turn.
  */
 export async function openWarmSession(taskId: string): Promise<void> {
+  await refuseMidMove(taskId)
   await controlLink.command('session.open', { agent: taskId })
 }
 

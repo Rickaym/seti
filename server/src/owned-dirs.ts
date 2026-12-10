@@ -109,6 +109,24 @@ export function makeOwnedDir(root: OwnedRoot, name: string): string {
   return dir
 }
 
+/** Removes a folder Seti made that holds nothing again, as when undoing a move it began. */
+export function removeEmptyDir(dir: string): void {
+  fs.rmdirSync(dir)
+}
+
+/** Removes the symlink Seti left at `link` while it still points at `target`; else says why not. */
+export function removeLink(link: string, target: string): string | null {
+  const stat = fs.lstatSync(link, { throwIfNoEntry: false })
+  if (stat === undefined) {
+    return null
+  }
+  if (!stat.isSymbolicLink() || fs.readlinkSync(link) !== target) {
+    return `${link} is no longer the link to ${target}`
+  }
+  fs.unlinkSync(link)
+  return null
+}
+
 /** Why `dir` is not a real directory whose real path stays in the root; else that real path. */
 function entryRefusal(dir: string, rootPath: string): { refusal: string } | { real: string } {
   const stat = fs.lstatSync(dir, { throwIfNoEntry: false })

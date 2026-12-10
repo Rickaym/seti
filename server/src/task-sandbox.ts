@@ -350,6 +350,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
     ...(maintenance === undefined ? {} : { maintenance }),
     ...(plan.codex === undefined ? {} : { codex: true }),
     ...(plan.gemini === undefined ? {} : { gemini: true }),
+    ...(plan.movedFrom === undefined || folders.rw === undefined ? {} : { movedFrom: plan.movedFrom }),
   }
   prepareWork(layout, readDirs)
   prepareDirs(task, folders)

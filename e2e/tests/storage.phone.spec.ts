@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, toasts, unique } from './support/fixtures.js'
+import { holdDown, openHint } from './support/hint.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import {
   seedOrphans,
@@ -20,6 +21,19 @@ test('an agent with a root fits a phone as one row, its quota mark beside its na
   await expect(row.getByText('Over 25.0 GB')).toBeVisible()
   await expect(row.getByRole('button', { name: `Clean ${title}` })).toBeVisible()
   await expectFitsPhone(page, 'the Storage page with a root over its quota')
+})
+
+test('an agent in the older layout fits a phone, its mark explained by a long press', async ({ page }) => {
+  const title = unique('Phone older')
+  await seedStorageAgent(title)
+  await page.goto('/#settings/storage')
+  const agents = page.getByRole('main').getByRole('list', { name: 'Agents by size' })
+  const mark = agents.getByRole('listitem').filter({ hasText: title }).getByText('Old layout')
+  await expect(mark).toBeVisible()
+  await expectFitsPhone(page, 'the Storage page with an agent in the older layout')
+  await mark.scrollIntoViewIfNeeded()
+  await holdDown(page, mark)
+  await expect(openHint(page)).toContainText('not yet: it was active in the last day')
 })
 
 test('Storage fits a phone: Clean an agent and remove an orphan by touch', async ({ page }) => {

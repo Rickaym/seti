@@ -55,6 +55,7 @@ const LISTING_ALLOWED = {
   'server/src/permissions.ts': "Seti's own settings folders at start",
   'server/src/sandbox-ca.ts': "the operator's extra certificate folder at start",
   'server/src/sandbox-mounts.ts': "a home's top level and a repository's worktree records, one folder each",
+  'server/src/sandbox-moved.ts': "a moved agent's home, past the few folders Seti mounts into",
   'server/src/sandbox-nssdb.ts': "a browser database's few files",
   'server/src/sandbox-ssh-files.ts': "Seti's own public key folder",
   'server/src/session-files.ts': "the top of a sandbox home's session projects",

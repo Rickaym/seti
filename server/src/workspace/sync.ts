@@ -4,6 +4,7 @@ import { TEAM_TEXT_MAX, type WorkspaceInput } from '@seti/shared'
 import { agentPathsOnDisk } from '../agent-paths.js'
 import { inBackground } from '../background.js'
 import { HttpError } from '../http.js'
+import { midMoveReason } from '../root-move-guard.js'
 import { appendMessage } from '../runner.js'
 import { inLane, outsideLane } from '../task-lane.js'
 import { postTeamMessage, teamMemberOf, updateMember } from '../team.js'
@@ -81,9 +82,10 @@ export class Workspace {
     this.dir = agentPathsOnDisk(taskId).files
   }
 
-  /** Runs work on this workspace one piece at a time. */
+  /** Runs work on this workspace one piece at a time; none while its folders move (ENT-30). */
   async run(work: () => Promise<void>): Promise<void> {
-    const next = this.chain.then(work).catch((e: unknown) => {
+    const guarded = async () => ((await midMoveReason(this.taskId)) === null ? work() : undefined)
+    const next = this.chain.then(guarded).catch((e: unknown) => {
       process.stderr.write(`workspace: task ${this.taskId}: ${explain(e)}\n`)
     })
     this.chain = next

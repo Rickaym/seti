@@ -8,6 +8,7 @@ import {
   type ShareFinding,
   secretNameProblem,
 } from '@seti/shared'
+import { workFolderOf } from './agent-paths.js'
 import { SETI_HOME, WORKTREE_ROOT } from './config.js'
 import { contentType } from './content-type.js'
 import { HttpError } from './http.js'
@@ -21,14 +22,19 @@ import { locate, looksLikeText, openChecked, realOr, sha256, type FileContext } 
 
 const ASSETS_MAX = 50
 
-/** Seti's own home holds credentials; only the task's workspace and its worktrees share from it. */
+/**
+ * Seti's own home holds credentials; only the task's workspace, a rooted task's working folder
+ * and the worktrees share from it.
+ */
 function inSetiData(real: string, files: FileContext): boolean {
   const home = realOr(SETI_HOME)
   const worktrees = realOr(WORKTREE_ROOT)
   if (!withinFolder(real, home)) {
     return false
   }
-  return !withinFolder(real, files.rules.workspace) && !(withinFolder(real, worktrees) && real !== worktrees)
+  const work = files.task.root === null ? null : workFolderOf(files.task)
+  const own = [files.rules.workspace, ...(work === null ? [] : [realOr(work)])]
+  return !own.some((dir) => withinFolder(real, dir)) && !(withinFolder(real, worktrees) && real !== worktrees)
 }
 
 interface CheckedFile {

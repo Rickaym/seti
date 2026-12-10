@@ -20,6 +20,7 @@ import { now, tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { directoryBytes } from './git.js'
 import { OWNED_ROOTS, removalRefusal, removeOwnedDir, removeWorktree, type OwnedRoot } from './owned-dirs.js'
+import { removeRootLinks } from './root-move-links.js'
 import { stopTaskProbes } from './runtimes/claude/probe-launch.js'
 import { taskArchives } from './store/archive.js'
 import { taskLocation } from './store/task-location.js'
@@ -358,6 +359,7 @@ export async function removeTaskFolders(task: Task): Promise<string[]> {
  */
 export async function removeTaskFiles(task: Task): Promise<void> {
   await stopTaskProbes(task.id)
+  await removeRootLinks(task)
   await removeTaskSandbox(task.id)
   const left = await removeTaskFolders(task)
   const rest = await others(task.id)
