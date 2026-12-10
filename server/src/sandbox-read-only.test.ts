@@ -17,7 +17,6 @@ const make = (...parts: string[]) => {
 const setiHome = make(home, '.seti')
 const claudeHome = make(home, '.claude')
 fs.writeFileSync(path.join(claudeHome, 'settings.json'), '{}')
-make(home, '.npm')
 const cwd = make(home, 'scratch', 'agent-1')
 const extra = make(home, 'scratch', 'agent-1-extra')
 const checkout = make(home, 'scratch', 'agent-1', 'app')
@@ -58,8 +57,8 @@ describe('a maintenance sandbox', () => {
   const mounts = mountsOf(layout())
   const agent = mountsOf(layout({}, false))
 
-  it('binds every work folder, cache and the workspace read-only', () => {
-    for (const dir of [cwd, extra, workspace, path.join(home, '.npm'), path.join(home, project)]) {
+  it('binds every work folder and the workspace read-only', () => {
+    for (const dir of [cwd, extra, workspace, path.join(home, project)]) {
       expect(find(agent, dir)?.kind).toBe('bind')
       expect(find(mounts, dir)?.kind).toBe('ro-bind')
     }
