@@ -11,6 +11,7 @@ from seti_ea.seti import SetiClient, SetiError
 from seti_ea.toolkit import ToolError, ToolResult, arg_bool, arg_str, dicts, title_of
 
 SHOWN = 5
+ROOT_SOFT_QUOTA_GB = 25
 TREE_SHOWN = 20
 REFUSALS = (400, 403, 404, 409)
 
@@ -127,6 +128,40 @@ def entry_line(entry: Mapping[str, Any]) -> str:
     return f"- {entry.get('name')}/: {size_phrase(size)}{files}{rebuildable}{_git_words(entry.get('git'))}"
 
 
+def _rebuildable_words(agent: Mapping[str, Any]) -> str:
+    """What of an agent is rebuildable: its root's split when it has one, else what Clean frees."""
+    root = agent.get("root")
+    if isinstance(root, dict):
+        rebuildable = root.get("rebuildable_bytes")
+        size = _dict(root.get("size")).get("bytes")
+        if not isinstance(rebuildable, int) or not isinstance(size, int):
+            return ", its root not measured yet"
+        kept = size_words(max(0, size - rebuildable))
+        return f", {size_words(rebuildable)} of it rebuildable and {kept} to keep"
+    rebuildable = agent.get("rebuildable_bytes")
+    return f", {size_words(rebuildable)} rebuildable" if isinstance(rebuildable, int) else ""
+
+
+def _biggest_words(root: Mapping[str, Any]) -> str:
+    folders = dicts(root.get("biggest"))
+    return and_list([f"{f.get('path')} ({size_words(f.get('bytes'))})" for f in folders])
+
+
+def _over_quota_line(agents: list[dict[str, Any]]) -> str:
+    """The agents whose root is over the soft quota, each with its biggest folders; empty when none."""
+    over = [a for a in agents if _dict(a.get("root")).get("over_quota")]
+    if not over:
+        return ""
+    named = []
+    for agent in over:
+        biggest = _biggest_words(_dict(agent.get("root")))
+        named.append(f"{title_of(agent)}, biggest {biggest}" if biggest else title_of(agent))
+    return (
+        f"Over the {ROOT_SOFT_QUOTA_GB} GB soft quota per agent root: {'; '.join(named)}. "
+        "Each is told at its next turn; nothing stops it."
+    )
+
+
 class StorageTools:
     """Reads of the Storage page and an agent's tree, and Clean on one agent after the user's yes."""
 
@@ -171,6 +206,9 @@ class StorageTools:
         if paused:
             lines.append(f"Seti paused {and_list(paused)} until a disk has room again.")
         lines.append(self._agents_line(dicts(data.get("agents"))))
+        over = _over_quota_line(dicts(data.get("agents")))
+        if over:
+            lines.append(over)
         lines.append(self._orphans_line(dicts(data.get("orphans"))))
         removal = data.get("removal")
         if isinstance(removal, dict) and removal.get("finished_at") is None:
@@ -185,8 +223,7 @@ class StorageTools:
             return "No agent has folders on disk."
         named = []
         for agent in agents[:SHOWN]:
-            rebuildable = agent.get("rebuildable_bytes")
-            free = f", {size_words(rebuildable)} rebuildable" if isinstance(rebuildable, int) else ""
+            free = _rebuildable_words(agent)
             clones = sum(1 for folder in dicts(agent.get("folders")) if folder.get("kind") == "clone")
             made = f", {plural(clones, 'clone')} it made" if clones else ""
             named.append(

@@ -13,6 +13,7 @@ import { diskHealthWithin } from './disk-watch.js'
 import { dockerUsage } from './docker-usage.js'
 import { orphanRemoval } from './orphan-removal.js'
 import { cachedWork } from './orphan-verdicts.js'
+import { rootStorage } from './root-size.js'
 import { isRunning } from './runner.js'
 import { bySize, cachedSize, measuring } from './size-cache.js'
 import { planClean } from './storage-clean.js'
@@ -92,10 +93,11 @@ function stateOf(task: Task): AgentStorageState {
 }
 
 async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStorage> {
+  const root = typeof task.root === 'string' ? rootStorage({ id: task.id, title: task.title, root: task.root }) : null
   const folders = (await agentFolders(task, known)).map((folder) => ({
     kind: folder.kind,
     path: folder.path,
-    size: cachedSize(folder.path),
+    size: folder.kind === 'root' && root !== null ? root.size : cachedSize(folder.path),
     owned: folder.owned !== null,
   }))
   const targets = plans.get(task.id, async () => (await planClean(task)).plan.targets.map((target) => target.dir))
@@ -108,6 +110,7 @@ async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStora
     size: sumSizes(folders.map((folder) => folder.size)),
     rebuildable_bytes: targets !== null && targets.length === 0 ? 0 : (rebuildable?.bytes ?? null),
     folders,
+    root,
   }
 }
 

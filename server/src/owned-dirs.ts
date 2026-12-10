@@ -2,9 +2,10 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { REBUILDABLE_DIRS, REBUILDABLE_IF_IGNORED, type Task } from '@seti/shared'
+import { HOME_CACHES, REBUILDABLE_DIRS, REBUILDABLE_IF_IGNORED, type Task } from '@seti/shared'
 import { busyReason, busyReasons, gitDirOf } from './busy-dirs.js'
 import {
+  AGENTS_ROOT,
   ARCHIVE_ROOT,
   CODEX_ROOT,
   GEMINI_ROOT,
@@ -33,6 +34,7 @@ export const OWNED_ROOTS = {
   trash: TRASH_ROOT,
   codex: CODEX_ROOT,
   gemini: GEMINI_ROOT,
+  agents: AGENTS_ROOT,
 } as const
 
 export type OwnedRoot = keyof typeof OWNED_ROOTS
@@ -274,8 +276,24 @@ export interface NestedIn {
   root: OwnedRoot
 }
 
-/** The one folder with no rebuildable name that Clean empties: a sandbox's own /tmp. */
-const isSandboxTmp = (dir: string, { base, root }: NestedIn) => root === 'sandbox' && dir === path.join(base, 'tmp')
+/** An entry right in a rooted agent's /tmp, which the nightly sweep may remove, file or folder. */
+const isTmpEntry = (dir: string, { base, root }: NestedIn) =>
+  root === 'agents' && path.dirname(dir) === path.join(base, 'rw', 'tmp')
+
+/** Folders with no rebuildable name Seti may empty: an agent's /tmp, its entries, and its caches. */
+function rebuildableByPlace(dir: string, inside: NestedIn): boolean {
+  const { base, root } = inside
+  if (root === 'sandbox') {
+    return dir === path.join(base, 'tmp')
+  }
+  const rw = path.join(base, 'rw')
+  return (
+    root === 'agents' &&
+    (dir === path.join(rw, 'tmp') ||
+      isTmpEntry(dir, inside) ||
+      HOME_CACHES.some((cache) => dir === path.join(rw, 'home', cache)))
+  )
+}
 
 /**
  * Why Seti must not remove `dir`, a rebuildable folder in the agent folder `base`, or null
@@ -291,10 +309,10 @@ export function nestedRefusal(dir: string, inside: NestedIn, others: readonly Di
   if (plain !== null) {
     return plain
   }
-  if (!REBUILDABLE_NAMES.has(path.basename(dir)) && !isSandboxTmp(dir, inside)) {
+  if (!REBUILDABLE_NAMES.has(path.basename(dir)) && !rebuildableByPlace(dir, inside)) {
     return `${dir} is not a rebuildable folder`
   }
-  return realDirInside(dir, inside)
+  return realDirInside(dir, inside, isTmpEntry(dir, inside))
 }
 
 function plainInside(dir: string, inside: NestedIn): string | null {
@@ -304,14 +322,16 @@ function plainInside(dir: string, inside: NestedIn): string | null {
   return null
 }
 
-/** Why `dir` is not a directory reached from the base through no symlink, or null. */
-function realDirInside(dir: string, inside: NestedIn): string | null {
+/** Why `dir` is not a directory, or a file when `fileOk`, reached through no symlink, or null. */
+function realDirInside(dir: string, inside: NestedIn, fileOk = false): string | null {
   const stat = fs.lstatSync(dir, { throwIfNoEntry: false })
-  if (stat?.isDirectory() !== true) {
+  const file = fileOk && stat?.isFile() === true
+  if (stat?.isDirectory() !== true && !file) {
     return `${dir} is not a directory`
   }
   const realBase = realOrNull(inside.base)
-  if (realBase === null || realOrNull(dir) !== path.join(realBase, path.relative(inside.base, dir))) {
+  const reached = file ? path.dirname(dir) : dir
+  if (realBase === null || realOrNull(reached) !== path.join(realBase, path.relative(inside.base, reached))) {
     return `${dir} is reached through a symlink`
   }
   return null

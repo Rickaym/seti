@@ -3,6 +3,7 @@ import type { DockerProbe } from './docker-engine.js'
 import type { Candidate } from './folder-scans.js'
 import type { Look, UnusedAsk, UnusedList, UseKind } from './idle-walk.js'
 import type { NestedIn } from './owned-dirs.js'
+import type { SplitSpec, SplitWire } from './root-split.js'
 
 /** What the storage worker can be asked to look into; every job only reads, the disk or Docker. */
 export type StorageJob =
@@ -14,6 +15,8 @@ export type StorageJob =
       sliceEntries: number | null
       /** Folders directly in `dir` measured already, which the walk counts without entering. */
       known: readonly (readonly [string, FolderSize])[]
+      /** Splits the walk as an agent's root is split; it then counts no `known` folder. */
+      split?: SplitSpec
     }
   | { kind: 'scan'; roots: readonly string[] }
   | { kind: 'born'; dirs: readonly string[] }
@@ -30,6 +33,7 @@ export type StorageJobKind = StorageJob['kind']
 export interface WalkedWire {
   size: FolderSize
   children: [string, FolderSize][]
+  split: SplitWire | null
   /** How long the walk worked, rests left out. */
   took_ms: number
 }

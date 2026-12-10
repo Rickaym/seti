@@ -2,7 +2,25 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, toasts, unique } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
-import { seedOrphans, seedPlainOrphans, seedStorageAgent, showRunningRemoval } from './support/storage.js'
+import {
+  seedOrphans,
+  seedPlainOrphans,
+  seedRootedAgent,
+  seedStorageAgent,
+  showRunningRemoval,
+} from './support/storage.js'
+
+test('an agent with a root fits a phone as one row, its quota mark beside its name', async ({ page }) => {
+  const title = unique('Phone root')
+  await seedRootedAgent(title)
+  await page.goto('/#settings/storage')
+  const agents = page.getByRole('main').getByRole('list', { name: 'Agents by size' })
+  const row = agents.getByRole('listitem').filter({ hasText: title })
+  await expect(row).toContainText(/26\.0 GB rebuildable, \d+ K?B to keep/)
+  await expect(row.getByText('Over 25.0 GB')).toBeVisible()
+  await expect(row.getByRole('button', { name: `Clean ${title}` })).toBeVisible()
+  await expectFitsPhone(page, 'the Storage page with a root over its quota')
+})
 
 test('Storage fits a phone: Clean an agent and remove an orphan by touch', async ({ page }) => {
   const title = unique('Phone clean')

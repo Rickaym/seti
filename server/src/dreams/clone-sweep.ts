@@ -21,6 +21,7 @@ import { checkoutsIn, cloneHead, sweepBases, sweepJob, type FoundCheckout, type 
 import { heldMerged, heldPrs, prsOf, prStateOf, type CloneHead, type HeldPr } from './clone-prs.js'
 import { loadGate } from './gates.js'
 import { DAY_MS, lastUses } from './idle.js'
+import { sweepRoots } from './root-sweep.js'
 
 /** `clone_sweep_time`: the longest one night's sweep runs; what it misses goes first next night. */
 const CLONE_SWEEP_MS = 60 * 60_000
@@ -237,13 +238,18 @@ export async function sweepClones(input: SweepInput): Promise<SweepOutcome> {
 
 let sweeping: Promise<void> | null = null
 
-/** Runs the night's sweep to its own deadline or the window's end, whichever comes first. */
+/**
+ * Runs the night's sweep, agents' roots first and then finished clones, to its own deadline or
+ * the window's end, whichever comes first.
+ */
 async function nightSweep(night: string, windowEnd: number): Promise<void> {
   const until = await sweepNights.begin(night, new Date(Math.min(windowEnd, Date.now() + CLONE_SWEEP_MS)).toISOString())
   if (until === null) {
     return
   }
-  const outcome = await sweepClones({ night, deadline: Math.min(Date.parse(until), windowEnd) })
+  const deadline = Math.min(Date.parse(until), windowEnd)
+  await sweepRoots({ night, deadline })
+  const outcome = await sweepClones({ night, deadline })
   await sweepNights.end(night, outcome.cut)
 }
 
