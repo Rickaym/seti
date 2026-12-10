@@ -79,6 +79,9 @@
 @theme inline {
   --color-running: var(--running);
   --color-sidebar: var(--sidebar);
+  --color-attention: var(--attention);
+  --color-attention-foreground: var(--attention-foreground);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-actor-user: var(--actor-user);
   --color-actor-agent: var(--actor-agent);
   --color-shell: var(--shell);
