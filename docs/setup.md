@@ -34,8 +34,8 @@ curl -fsSL https://github.com/rickaym/seti/releases/latest/download/install.sh |
 4. Sign in with the local token: `cat ~/.seti/credentials/local-token-user` and paste it. The
    browser keeps an HttpOnly session cookie for 30 days.
 5. In Settings, check the Claude login under Runtimes and the sandbox under Sandbox. An agent
-   starts in a fresh folder of its own under `~/work` and clones the repos it needs, so there is
-   no repo or directory to pick first.
+   starts in a fresh root of its own under `~/.seti/agents` and clones the repos it needs into
+   its working folder there, so there is no repo or directory to pick first.
 
 Pass options after `bash -s --`:
 
@@ -354,7 +354,8 @@ Seti would refuse.
 | `SETI_AUTH_IDLE_DAYS`, `SETI_AUTH_MAX_DAYS`        | `7`, `30`                    | Passkey session idle and absolute limits                          |
 | `SETI_ANDROID_PACKAGE`, `SETI_ANDROID_CERT_SHA256` | unset                        | A self-built Android app to trust until Settings sets one         |
 | `SETI_CLAUDE_HOME`, `SETI_CLAUDE_BIN`              | `~/.claude`, see below       | Claude Code config, and the binary sessions run                   |
-| `SETI_SCRATCH_ROOT`                                | `~/work`                     | Where each new agent gets its own folder                          |
+| `SETI_AGENTS_ROOT`                                 | `SETI_HOME/agents`           | Where each new agent gets its root; set it before the first agent |
+| `SETI_SCRATCH_ROOT`                                | `~/work`                     | The folders of agents made before agents had a root               |
 | `SETI_SOURCE_DIR`                                  | the clone Seti runs from     | The checkout whose git history What's new reads                   |
 | `SETI_SESSION_IDLE_MINUTES`                        | `15`                         | How long an idle agent's process stays open                       |
 | `SETI_NODE`                                        | unset                        | `split` runs agents in a separate node process (`start-node`)     |
@@ -376,6 +377,12 @@ Seti would refuse.
 | `SETI_TEST_MODS`                                   | unset                        | `1` loads the mods Seti's own tests use, in a development run     |
 
 `SETI_CLAUDE_BIN` defaults to a working `claude` on PATH, else the binary the Agent SDK ships.
+`SETI_AGENTS_ROOT` may name a folder on another disk. Each agent's root, `<SETI_AGENTS_ROOT>/<id>`,
+holds its working folder, home, `/tmp`, workspace and sandbox state, so put it on a disk with room
+for clones and dependencies. Keep its path short: the agent's proxy and ssh-agent sockets live in
+the root, and a Unix socket path takes at most 107 bytes, so Seti refuses to start an agent when
+the root is too deep. Keep it outside `/tmp`, where the sandbox links `/tmp` into each root. An
+agent keeps the root it was made with; changing the variable later leaves existing agents behind.
 Without `SETI_DATABASE_URL`, a `SETI_HOME` other than `~/.seti` gets its own database, named after
 the directory, so a scratch instance never shares the live one.
 
@@ -950,9 +957,9 @@ A restored database also needs the secret store key; see [Security](security.md)
 ### Storage
 
 Settings, Storage shows what each agent's folders take on disk, largest first, with the total
-and the disk's free space at the top. Each agent's folders are its folder in `~/work`, its
-worktrees, its workspace and its sandbox (`~/.seti/sandbox/<task>`), plus any checkout it was
-given. Sizes come from a walk in the background that stops after 400,000 entries or 20 seconds
+and the disk's free space at the top. A new agent's folders are its root
+(`~/.seti/agents/<task>`); an older agent's are its folder in `~/work`, its worktrees, its
+workspace and its sandbox (`~/.seti/sandbox/<task>`), plus any checkout it was given. Sizes come from a walk in the background that stops after 400,000 entries or 20 seconds
 per folder; a size it cut short reads "about". An agent's name opens its Files view as a tree,
 one level at a time, with each folder's size, a git badge on repositories and a "rebuildable"
 mark.
@@ -1334,7 +1341,7 @@ rm -rf ~/.seti ~/seti              # data, secrets, agent worktrees, releases or
 Keep `~/.seti/credentials/secret-key` and a database dump if you might come back. Optional system
 pieces stay installed: `sudo systemctl disable --now seti-redis@$USER`, `sudo rm
 /etc/apparmor.d/bwrap`, `sudo loginctl disable-linger $USER`, and the apt packages. `~/work` holds
-the checkouts agents made; delete it once nothing there matters.
+the checkouts older agents made; delete it once nothing there matters.
 
 ## Troubleshooting
 
@@ -1466,14 +1473,15 @@ NODE_ENV=development SETI_HOME=/tmp/seti-scratch SETI_PORT=3106 SETI_REDIS_URL=o
 | `~/.seti/worktrees/`         | Worktrees of agents made before agents cloned for themselves    |
 | `~/.seti/archive/`           | Archived agents' folders, one bundle per archiving              |
 | `~/.seti/shared-tools/`      | Published shared tools, one folder per version                  |
-| `~/.seti/workspace/<task>/`  | Each agent's workspace of live Markdown files                   |
-| `~/.seti/sandbox/`           | Per-task sandbox homes, /tmp and each task's ssh-agent socket   |
+| `~/.seti/agents/<task>/`     | A new agent's root: `rw/` (home, /tmp, work), `files/` and more |
+| `~/.seti/workspace/<task>/`  | An older agent's workspace of live Markdown files               |
+| `~/.seti/sandbox/`           | Older agents' sandbox homes, /tmp and ssh-agent sockets         |
 | `~/.seti/sandbox-ca/`        | The name-constrained CAs the egress proxy signs with            |
 | `~/.seti/backups/`           | Encrypted database backups                                      |
 | `~/.seti/pre-credentials-*/` | Env files and units as `migrate-secrets.sh` found them          |
 | PostgreSQL database `seti`   | Tasks, transcripts, PRs, channels, the audit log, sealed tokens |
 | `~/.claude/projects/`        | Claude Code sessions, which Seti resumes                        |
-| `~/work/`                    | One folder per agent, holding its clones and worktrees          |
+| `~/work/`                    | One folder per older agent, holding its clones and worktrees    |
 
 Settings, Lifecycle lists folders under `~/work` and `~/.seti/worktrees` that no agent owns and
 that have not changed for 7 days, and deletes only the ones you pick.

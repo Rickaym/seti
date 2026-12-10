@@ -85,6 +85,13 @@ const envs = () => ({
   geminiKeyless: portable(
     sandboxEnv(HOST_ENV, '/home/agent', { github: false, connectors: false, gemini: { modelKey: null } }),
   ),
+  claudeRooted: portable(
+    sandboxEnv({ ...HOST_ENV, PNPM_HOME: '/home/user/.local/share/pnpm' }, '/agents/t1/rw/home', {
+      github: true,
+      connectors: false,
+      rooted: true,
+    }),
+  ),
 })
 
 /** What each runtime's adapter declares, with functions named rather than shown. */

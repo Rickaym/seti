@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { EGRESS_HOLD_MINUTES, type LiveGrant, type ModelReach, type NodeAsk, type ProxyGrant } from '@seti/shared'
+import { agentPathsOnDisk } from './agent-paths.js'
 import { askInTime } from './ask-in-time.js'
 import { SETI_HOME } from './config.js'
 import {
@@ -17,7 +18,6 @@ import { startEgressProxy, type EgressProxy, type Upstream } from './egress-prox
 import { refusalReporter } from './egress-refusals.js'
 import { ruleCaHosts, type EgressRule } from './egress-rules.js'
 import { nodeLink } from './node-link.js'
-import { sandboxDirOf } from './owned-dirs.js'
 import { proxyCa } from './proxy-owner.js'
 import { awsToken, forgetAwsToken } from './sandbox-aws-token.js'
 import { loadSandboxCa, sandboxCaFiles, type SandboxCa } from './sandbox-ca.js'
@@ -99,7 +99,7 @@ const reach = async (taskId: string) => askInTime(taskId, 'access.reach', {})
 
 /** Starts the agent's ssh agent, which asks for the keys of its usable hosts on every load. */
 export async function openTaskSsh(taskId: string): Promise<void> {
-  await sshAgentSocket(taskId, path.join(sandboxDirOf(taskId), 'ssh-agent'), async () => {
+  await sshAgentSocket(taskId, agentPathsOnDisk(taskId).sshAgent, async () => {
     return (await askInTime(taskId, 'ssh.keys', {})).keys
   })
 }
@@ -129,7 +129,7 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
     )
   })
   const started = startEgressProxy({
-    socketPath: path.join(sandboxDirOf(taskId), 'run', 'proxy.sock'),
+    socketPath: path.join(agentPathsOnDisk(taskId).run, 'proxy.sock'),
     allowed: async () => (await askInTime(taskId, 'sandbox.hosts', {})).hosts,
     ca: authority,
     credentials: {
@@ -204,7 +204,7 @@ export async function startProxy(taskId: string, grant: ProxyGrant): Promise<voi
   applyGrant(taskId, grant)
   const authority = await sandboxCa()
   await authority.cover(grant.caHosts)
-  fs.mkdirSync(path.join(sandboxDirOf(taskId), 'run'), { recursive: true, mode: 0o700 })
+  fs.mkdirSync(agentPathsOnDisk(taskId).run, { recursive: true, mode: 0o700 })
   await matchLoopback(taskId, await taskProxy(taskId, authority), grant.loopback === true)
 }
 
@@ -242,7 +242,7 @@ export async function regrantConnections(taskId: string, live: LiveGrant): Promi
   const caHosts = [...new Set([...current.caHosts, ...ruleCaHosts(connections)])]
   await (await sandboxCa()).cover(caHosts)
   applyGrant(taskId, withEndpointHost({ ...current, connections: [...connections], caHosts }, live.endpointHost))
-  return writeSandboxEnv(path.join(sandboxDirOf(taskId), 'run'), connectionEnv(connections))
+  return writeSandboxEnv(agentPathsOnDisk(taskId).run, connectionEnv(connections))
 }
 
 /**
@@ -259,7 +259,7 @@ export async function openTaskProxy(taskId: string, grant: ProxyGrant): Promise<
 }
 
 /** Where a maintenance sandbox of the agent keeps its own home, /tmp and proxy socket. */
-export const maintenanceDirOf = (taskId: string) => path.join(sandboxDirOf(taskId), 'maintenance')
+export const maintenanceDirOf = (taskId: string) => agentPathsOnDisk(taskId).maintenance
 
 /** The key connection of a model reach as the proxy applies it, its value asked for each request. */
 function keyRules(taskId: string) {

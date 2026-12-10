@@ -1,13 +1,14 @@
 import path from 'node:path'
 import type { McpServerConfig, Options, PermissionMode, SdkPluginConfig } from '@anthropic-ai/claude-agent-sdk'
 import type { CompactRule, EffortLevel } from '@seti/shared'
+import { agentPathsOnDisk } from '../../agent-paths.js'
 import { COMMAND_LIMIT_HOURS } from '../../house-rules.js'
 import type { Launcher } from '../../launcher.js'
 import { taskBorrowedServers } from '../../mcp-borrowed.js'
 import { projectSlug } from '../../sandbox-mounts.js'
 import type { SessionSpec } from '../../session-spec.js'
 import { sharedToolServer } from '../../shared-tools.js'
-import { workspaceDir, WORKSPACE_ENV } from '../../workspace/dir.js'
+import { WORKSPACE_ENV } from '../../workspace/dir.js'
 import type { SessionHost } from '../adapter.js'
 import type { ClaudeShapes } from './session.js'
 
@@ -158,7 +159,7 @@ export async function realise(
       ...sandbox.env,
       ...BASH_SHELL,
       ...compact.env,
-      [WORKSPACE_ENV]: workspaceDir(spec.taskId),
+      [WORKSPACE_ENV]: agentPathsOnDisk(spec.taskId).files,
     },
   }
 }

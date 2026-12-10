@@ -2,13 +2,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { extraDirs, type Task } from '@seti/shared'
+import { ownInRoot } from './agent-root.js'
 import { refuseArchived } from './archive-guard.js'
 import { audit } from './audit.js'
-import { CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME, WORKTREE_ROOT } from './config.js'
+import { AGENTS_ROOT, CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME, WORKTREE_ROOT } from './config.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { within } from './path-within.js'
-import { mountProblem } from './sandbox-mounts.js'
+import { mountProblem } from './sandbox-mount-rules.js'
 import { sandboxHiddenPaths } from './sandbox.js'
 import { sandboxContext } from './session-options.js'
 import { sandboxPolicy } from './store/sandbox.js'
@@ -27,7 +28,7 @@ const hiddenSegment = (dir: string) =>
   !within(dir, WORKTREE_ROOT) && dir.split(path.sep).some((part) => part.startsWith('.'))
 
 /** The real directory a path the user typed names; refused where no sandbox may mount it. */
-async function checkFolder(raw: string): Promise<string> {
+async function checkFolder(task: Task, raw: string): Promise<string> {
   const expanded = expandHome(raw.trim())
   if (!path.isAbsolute(expanded)) {
     throw new HttpError(400, 'Give an absolute path, or one under ~/')
@@ -47,6 +48,7 @@ async function checkFolder(raw: string): Promise<string> {
     worktreeRoot: WORKTREE_ROOT,
     claudeHome: CLAUDE_HOME,
     hidden: sandboxHiddenPaths(await sandboxPolicy.get(), ctx),
+    agents: { root: AGENTS_ROOT, own: ownInRoot(task) },
   })
   if (problem !== null) {
     throw new HttpError(400, problem)
@@ -69,7 +71,7 @@ function holderOf(task: Task, dir: string): string | undefined {
 export async function addTaskFolder(task: Task, input: { path: string; read_only: boolean }): Promise<string> {
   refuseDelegates(WHAT)
   refuseArchived(task)
-  const dir = await checkFolder(input.path)
+  const dir = await checkFolder(task, input.path)
   const holder = holderOf(task, dir)
   if (holder !== undefined) {
     throw new HttpError(409, holder === dir ? `${dir} is already one of its folders` : `${holder} already holds ${dir}`)

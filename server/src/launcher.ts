@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { Readable, Writable } from 'node:stream'
 import type { Task } from '@seti/shared'
+import { hostRootEnv } from './agent-root.js'
 import { connectionEnv } from './egress-connections.js'
 import { hostProxyEnv } from './host-proxy.js'
 import type { LaunchPlan } from './launch-plan.js'
@@ -146,7 +147,7 @@ export async function launcherFrom(
       sandboxDirs: sandbox.dirs,
     }
   }
-  const env = { ...agentEnv(scope?.cap ?? null), ...(await hostProxyEnv(task.id, plan)) }
+  const env = { ...agentEnv(scope?.cap ?? null), ...hostRootEnv(task), ...(await hostProxyEnv(task.id, plan)) }
   return {
     sandboxed: false,
     env: connections ? { ...env, ...connectionEnv(plan.grant.connections) } : env,

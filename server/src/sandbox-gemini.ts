@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { GEMINI_CONFIG_FILES } from './runtimes/gemini/launch.js'
 import { EMPTY_DIR, EMPTY_FILE, SHELL_STARTUP, userInstructions } from './sandbox-codex.js'
+import { homeInside } from './sandbox-home.js'
 import type { Mount, SandboxLayout } from './sandbox-mounts.js'
 
 /** Gemini CLI's home inside the agent's private home, and its folder in a working folder. */
@@ -53,10 +54,10 @@ const workFolderPoints = (layout: Pick<SandboxLayout, 'cwd' | 'dirs'>): string[]
 
 /** What covers a file in the home: Seti's empty object, an empty file, or the user's rules. */
 function coverOf(layout: SandboxLayout, dest: string): string {
-  if (LOCKED_JSON.some((name) => dest === path.join(layout.home, GEMINI_DIR, name))) {
+  if (LOCKED_JSON.some((name) => dest === path.join(homeInside(layout), GEMINI_DIR, name))) {
     return path.join(layout.taskDir, EMPTY_JSON)
   }
-  if (dest === path.join(layout.home, GEMINI_DIR, INSTRUCTIONS)) {
+  if (dest === path.join(homeInside(layout), GEMINI_DIR, INSTRUCTIONS)) {
     return userInstructions(layout) ?? path.join(layout.taskDir, EMPTY_FILE)
   }
   return path.join(layout.taskDir, EMPTY_FILE)
@@ -71,7 +72,7 @@ function coverOf(layout: SandboxLayout, dest: string): string {
  */
 export function geminiLocks(layout: SandboxLayout, hostConfig = HOST_CONFIG): Mount[] {
   const empty = path.join(layout.taskDir, EMPTY_DIR)
-  const { files, dirs } = geminiMountPoints(layout.home)
+  const { files, dirs } = geminiMountPoints(homeInside(layout))
   const host: Mount[] = fs.existsSync(hostConfig) ? [{ kind: 'ro-bind', src: empty, dest: hostConfig }] : []
   return [
     ...files.map((dest): Mount => ({ kind: 'ro-bind', src: coverOf(layout, dest), dest })),
@@ -86,10 +87,10 @@ export function geminiLocks(layout: SandboxLayout, hostConfig = HOST_CONFIG): Mo
  * working folders its covers are mounted on. A working folder gets an empty `.gemini` folder
  * when it has none, so the cover holds even for one the agent makes while it runs.
  */
-export function prepareGemini(dir: string, layout: Pick<SandboxLayout, 'cwd' | 'dirs'>): void {
-  const { files, dirs } = geminiMountPoints(path.join(dir, 'home'))
+export function prepareGemini(dir: string, home: string, layout: Pick<SandboxLayout, 'cwd' | 'dirs'>): void {
+  const { files, dirs } = geminiMountPoints(home)
   const config = path.join(dir, CONFIG_DIR)
-  for (const folder of [path.join(dir, 'home', GEMINI_DIR), path.join(dir, EMPTY_DIR), config, ...dirs]) {
+  for (const folder of [path.join(home, GEMINI_DIR), path.join(dir, EMPTY_DIR), config, ...dirs]) {
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 })
   }
   for (const folder of workFolderPoints(layout)) {

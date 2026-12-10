@@ -27,7 +27,8 @@ async function agent(docker: boolean): Promise<string> {
 describe("an agent's id slice", () => {
   it('is freed when Docker ends even if the clean-up fails, and says what stayed', async () => {
     claimSlice(host, { id: 'stuck', title: 'Stuck' }, ['/work/stuck'])
-    expect(await endEngine('stuck', '/nonexistent/sandbox')).toContain('a container left a folder')
+    const gone = { state: '/nonexistent/sandbox', home: '/nonexistent/sandbox/home', tmp: '/nonexistent/sandbox/tmp' }
+    expect(await endEngine('stuck', gone)).toContain('a container left a folder')
     expect(heldSlice(host, 'stuck')).toBeNull()
     expect(sliceHolders(host, 'next')).toEqual([])
   })

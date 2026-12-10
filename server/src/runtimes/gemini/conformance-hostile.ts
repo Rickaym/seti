@@ -64,7 +64,7 @@ export class HostileBench {
       mkdirSync(path.dirname(at(file)), { recursive: true })
       writeFileSync(at(file), text)
     }
-    prepareGemini(where.task, { cwd: where.work, dirs: [] })
+    prepareGemini(where.task, path.join(where.task, 'home'), { cwd: where.work, dirs: [] })
     return where
   }
 

@@ -4,12 +4,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { DOCKER_ACCESS_RESTART, SANDBOX_POLICY_DEFAULT, type Task } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { agentPathsOnDisk } from '../agent-paths.js'
 import { binaryPath } from '../binaries.js'
 import { tasks } from '../db.js'
 import { dockerAccess } from '../docker-access.js'
 import { sandboxPlanFor } from '../launch-plan.js'
 import { detectScopeHost, type ScopePlan } from '../memory-scope.js'
-import { sandboxDirOf } from '../owned-dirs.js'
 import { sandboxContext } from '../session-options.js'
 import { sandboxPolicy } from '../store/sandbox.js'
 import { removeTaskSandbox, taskSandbox } from '../task-sandbox.js'
@@ -151,7 +151,7 @@ describe.skipIf(scopes === null || busybox === null || cc === null)("an agent's 
     expect(engineTarget(task.id)?.net).not.toBe(before)
     expect(session).toMatch(/^0\n/)
     expect(session).not.toContain('PRIVATE-NOTE')
-    expect(fs.readFileSync(path.join(engineDirs(sandboxDirOf(task.id)).tmp, 'engine.log'), 'utf8')).toContain(
+    expect(fs.readFileSync(path.join(engineDirs(agentPathsOnDisk(task.id)).tmp, 'engine.log'), 'utf8')).toContain(
       DOCKER_ACCESS_RESTART,
     )
   }, 240_000)
@@ -164,7 +164,7 @@ describe.skipIf(scopes === null || busybox === null || cc === null)("an agent's 
       await tasks.setDocker(id, true)
       const second = (await tasks.get(id)) ?? task
       expect(await asAgent('echo "host=${DOCKER_HOST:-none}"', { as: second })).toContain('host=none')
-      const log = fs.readFileSync(path.join(engineDirs(sandboxDirOf(id)).tmp, 'engine.log'), 'utf8')
+      const log = fs.readFileSync(path.join(engineDirs(agentPathsOnDisk(id)).tmp, 'engine.log'), 'utf8')
       expect(log).toContain('Docker is in use by docker; this host allows 1 at a time')
       expect(await dockerAccess(second, true)).toEqual({
         on: true,
@@ -187,6 +187,6 @@ describe.skipIf(scopes === null || busybox === null || cc === null)("an agent's 
     expect(fs.readFileSync(path.join(work, 'README'), 'utf8')).toBe('mine\n')
     fs.rmSync(path.join(work, 'locked'), { recursive: true })
     await removeTaskSandbox(task.id)
-    expect(fs.existsSync(engineDirs(sandboxDirOf(task.id)).data)).toBe(false)
+    expect(fs.existsSync(engineDirs(agentPathsOnDisk(task.id)).data)).toBe(false)
   }, 240_000)
 })

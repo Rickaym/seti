@@ -3,10 +3,18 @@ import os from 'node:os'
 import path from 'node:path'
 import { CONTAINER_PROXY_URL, DOCKER_ACCESS_RESTART, SANDBOX_DOCKER_SOCKET, type Task } from '@seti/shared'
 import { findBinary } from './binaries.js'
-import { endEngine, engineDirs, engineTarget, ensureEngine, type EngineTarget } from './containers/engine.js'
+import {
+  endEngine,
+  engineDirs,
+  engineTarget,
+  ensureEngine,
+  type EngineFolders,
+  type EngineTarget,
+} from './containers/engine.js'
 import { errorText } from './error-text.js'
 import type { ContainersPlan } from './launch-plan.js'
 import { scopeHost } from './memory-scope.js'
+import { homeInside, ownHostFolders } from './sandbox-home.js'
 import type { Mount, SandboxLayout } from './sandbox-mounts.js'
 
 /** Hosts containers reach directly rather than through the proxy: loopback and private networks. */
@@ -19,8 +27,8 @@ const CLI_DIR = '.docker'
  * The docker CLI's settings, written at each sandbox start: they pass the proxy into every
  * container and build, so apt, pip and npm inside reach the allowlist like the agent does.
  */
-function writeDockerConfig(taskDir: string): void {
-  const dir = path.join(taskDir, 'tmp', CLI_DIR)
+function writeDockerConfig(tmp: string): void {
+  const dir = path.join(tmp, CLI_DIR)
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   const proxy = { httpProxy: CONTAINER_PROXY_URL, httpsProxy: CONTAINER_PROXY_URL, noProxy: NO_PROXY }
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ proxies: { default: proxy } }, null, 2))
@@ -63,7 +71,8 @@ export async function sandboxDocker(
     return null
   }
   const host = await scopeHost()
-  const log = path.join(engineDirs(layout.taskDir).tmp, 'engine.log')
+  const own = { state: layout.taskDir, ...ownHostFolders(layout) }
+  const log = path.join(engineDirs(own).tmp, 'engine.log')
   try {
     if (host === null) {
       throw new Error('this host has no systemd user scopes')
@@ -71,8 +80,8 @@ export async function sandboxDocker(
     const scope = { host, taskId: task.id, kind: 'containers' as const, cap: plan.cap, cpu: plan.cpu }
     const { target, restarted } = await ensureEngine({
       task,
-      dir: layout.taskDir,
-      home: layout.home,
+      folders: own,
+      home: homeInside(layout),
       mounts: view.mounts,
       access: engineAccess(layout, view.readDirs),
       restart: request.restartsEngine === true,
@@ -81,7 +90,7 @@ export async function sandboxDocker(
     if (restarted) {
       fs.appendFileSync(log, `${DOCKER_ACCESS_RESTART}\n`)
     }
-    writeDockerConfig(layout.taskDir)
+    writeDockerConfig(own.tmp)
     return target
   } catch (e) {
     fs.mkdirSync(path.dirname(log), { recursive: true, mode: 0o700 })
@@ -115,8 +124,8 @@ export function engineEntry(taskId: string, engine: EngineTarget | null, bwrap: 
 }
 
 /** Ends a removed agent's engine; storage a failed clean-up leaves is named on Seti's stderr. */
-export async function endSandboxEngine(taskId: string, dir: string): Promise<void> {
-  const failed = await endEngine(taskId, dir)
+export async function endSandboxEngine(taskId: string, folders: EngineFolders): Promise<void> {
+  const failed = await endEngine(taskId, folders)
   if (failed !== null) {
     process.stderr.write(`containers: task ${taskId} left some engine storage behind: ${failed}\n`)
   }

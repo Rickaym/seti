@@ -274,6 +274,7 @@ describe('sessions', () => {
       setiHome: path.join(scratch, 'seti'),
       worktreeRoot: path.join(scratch, 'seti', 'worktrees'),
       claudeHome: path.join(scratch, 'claude'),
+      agents: { root: path.join(scratch, 'seti', 'agents'), own: [] },
       taskDir: path.join(scratch, 'seti', 'sandbox', ME),
       cwd: scratch,
       dirs: [],

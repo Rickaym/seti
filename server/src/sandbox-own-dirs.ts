@@ -1,7 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { within } from './path-within.js'
-import { type Mount, privateMounts, type SandboxLayout } from './sandbox-mounts.js'
+import { homeInside, ownFolders } from './sandbox-home.js'
+import type { Mount, SandboxLayout } from './sandbox-mounts.js'
 
 /** Home entries that hold the agent's logins, memory or runtime state, never removed whole. */
 const KEPT_HOME = ['.claude', '.claude.json', '.codex', '.gemini', '.agents', '.ssh', '.aws', '.config', '.pki']
@@ -17,15 +18,19 @@ export interface SandboxDirs {
 }
 
 /** The sandbox's own folders as `mounts` leave them; a later mount over one takes it away. */
-export function sandboxDirs(mounts: readonly Mount[], layout: Pick<SandboxLayout, 'home' | 'taskDir'>): SandboxDirs {
-  const own = privateMounts(layout).map(({ src, dest }) => ({ src, dest }))
-  const last = Math.max(...own.map((entry) => mounts.findIndex((m) => 'src' in m && m.src === entry.src)))
+export function sandboxDirs(
+  mounts: readonly Mount[],
+  layout: Pick<SandboxLayout, 'home' | 'taskDir' | 'rw'>,
+): SandboxDirs {
+  const own = ownFolders(layout)
+  const sources = layout.rw === undefined ? own.map((entry) => entry.src) : [layout.rw]
+  const last = Math.max(...sources.map((src) => mounts.findIndex((m) => 'src' in m && m.src === src)))
   const later = mounts.slice(last + 1).map((mount) => mount.dest)
   const kept = own.filter((entry) => !later.some((dest) => within(entry.dest, dest)))
   return {
     own: kept,
     mounted: later.filter((dest) => kept.some((entry) => within(dest, entry.dest))),
-    kept: KEPT_HOME.map((name) => path.join(layout.home, name)),
+    kept: KEPT_HOME.map((name) => path.join(homeInside(layout), name)),
   }
 }
 

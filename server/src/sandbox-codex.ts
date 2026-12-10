@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { homeInside } from './sandbox-home.js'
 import type { Mount, SandboxLayout } from './sandbox-mounts.js'
 
 /** The variable a Codex agent's provider reads its key from: the key connection's placeholder. */
@@ -73,15 +74,16 @@ export const codexMountPoints = (home: string): { files: string[]; dirs: string[
  * any and the session is not bare; and Codex's own skills folder, a fresh one for each process.
  */
 function skillMounts(layout: SandboxLayout): Mount[] {
+  const home = homeInside(layout)
   const own = path.join(layout.claudeHome, 'skills')
   const mine: Mount[] =
     layout.maintenance?.bare !== true && fs.statSync(own, { throwIfNoEntry: false })?.isDirectory() === true
-      ? [{ kind: 'ro-bind', src: own, dest: path.join(layout.home, USER_SKILLS) }]
+      ? [{ kind: 'ro-bind', src: own, dest: path.join(home, USER_SKILLS) }]
       : []
   return [
-    { kind: 'ro-bind', src: path.join(layout.taskDir, SKILLS_HOME), dest: path.join(layout.home, HOME_SKILLS) },
+    { kind: 'ro-bind', src: path.join(layout.taskDir, SKILLS_HOME), dest: path.join(home, HOME_SKILLS) },
     ...mine,
-    { kind: 'tmpfs', dest: path.join(layout.home, CODEX_DIR, CODEX_SKILLS) },
+    { kind: 'tmpfs', dest: path.join(home, CODEX_DIR, CODEX_SKILLS) },
   ]
 }
 
@@ -106,9 +108,10 @@ export function userInstructions(layout: SandboxLayout): string | null {
 export function codexLocks(layout: SandboxLayout, hostConfig = HOST_CONFIG): Mount[] {
   const empty = path.join(layout.taskDir, EMPTY_DIR)
   const blank = path.join(layout.taskDir, EMPTY_FILE)
-  const { files } = codexMountPoints(layout.home)
+  const home = homeInside(layout)
+  const { files } = codexMountPoints(home)
   const host: Mount[] = fs.existsSync(hostConfig) ? [{ kind: 'ro-bind', src: empty, dest: hostConfig }] : []
-  const instructions = path.join(layout.home, CODEX_DIR, CODEX_INSTRUCTIONS)
+  const instructions = path.join(home, CODEX_DIR, CODEX_INSTRUCTIONS)
   const own = userInstructions(layout)
   return [
     // Not a mask: /dev/null in a user namespace cannot be opened, and Codex fails reading it.
@@ -116,7 +119,7 @@ export function codexLocks(layout: SandboxLayout, hostConfig = HOST_CONFIG): Mou
     ...LOCKED_DIRS.map((name): Mount => ({
       kind: 'ro-bind',
       src: empty,
-      dest: path.join(layout.home, CODEX_DIR, name),
+      dest: path.join(home, CODEX_DIR, name),
     })),
     ...skillMounts(layout),
     ...host,

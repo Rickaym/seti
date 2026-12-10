@@ -4,6 +4,7 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk'
 import type * as Sdk from '@anthropic-ai/claude-agent-sdk'
 import type { AuditPage, ContextPack, ContextPackSummary, Task } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { agentPathsOnDisk } from './agent-paths.js'
 import { createApp } from './app.js'
 import { binaryPath } from './binaries.js'
 import { tasks } from './db.js'
@@ -13,7 +14,6 @@ import { packForTask, renderGuide, workspaceLine } from './seti-guide.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH } from './test-auth.js'
 import { migrateWith } from './test-migration.js'
-import { workspaceDir } from './workspace/dir.js'
 import { openWorkspace } from './workspace/engine.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -169,13 +169,13 @@ describe('the built-in Seti guide pack', () => {
     expect(await linkedNames(task.id)).toEqual(['Seti guide'])
     const append = await appendOf(await fresh(task.id))
     const [line, guide] = append.split('\n\n# ')
-    expect(line).toBe(workspaceLine(workspaceDir(task.id)))
+    expect(line).toBe(workspaceLine(agentPathsOnDisk(task.id).files))
     expect(`# ${guide ?? ''}`.startsWith(renderGuide({ mode: task.input_mode }).trim())).toBe(true)
 
     const before = await setupKey(await fresh(task.id))
     expect((await send('PUT', `/tasks/${task.id}/context-packs`, { pack_ids: [] }, EA_AUTH)).status).toBe(200)
     const unlinked = await appendOf(await fresh(task.id))
-    expect(unlinked).toContain(workspaceLine(workspaceDir(task.id)))
+    expect(unlinked).toContain(workspaceLine(agentPathsOnDisk(task.id).files))
     expect(unlinked).not.toContain('# Seti guide')
     expect(await setupKey(await fresh(task.id))).not.toBe(before)
 
@@ -210,7 +210,7 @@ describe('the built-in Seti guide pack', () => {
   it('shows in the workspace as a read-only pack file whose linked line still works', async () => {
     const task = await newTask()
     await openWorkspace(task.id)
-    const file = path.join(workspaceDir(task.id), 'packs/seti-guide.md')
+    const file = path.join(agentPathsOnDisk(task.id).files, 'packs/seti-guide.md')
     const read = () => fs.readFileSync(file, 'utf8')
     expect(read()).toContain('linked: true')
     expect(read()).toContain(renderGuide({ mode: task.input_mode }).trim())

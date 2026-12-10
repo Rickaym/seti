@@ -41,6 +41,7 @@ function host(count: number): SandboxLayout {
     setiHome,
     worktreeRoot: path.join(setiHome, 'worktrees'),
     claudeHome: make(path.join(home, '.claude')),
+    agents: { root: path.join(setiHome, 'agents'), own: [] },
     taskDir: make(path.join(setiHome, 'sandbox', 'task')),
     cwd: path.join(home, 'wt-0'),
     dirs: [],

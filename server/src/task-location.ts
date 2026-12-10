@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { extraDirs, type Task } from '@seti/shared'
+import { workFolderOf } from './agent-paths.js'
 import { refuseArchived } from './archive-guard.js'
 import { audit } from './audit.js'
 import { capabilityCache } from './capabilities.js'
@@ -9,6 +10,7 @@ import { tasks } from './db.js'
 import { BLOBLESS_LINE } from './git-shim.js'
 import { HttpError } from './http.js'
 import { within } from './path-within.js'
+import { sandboxPolicy } from './store/sandbox.js'
 import { taskLocation } from './store/task-location.js'
 
 const SLUG_CHARS = 40
@@ -107,12 +109,21 @@ function spanLines(task: Task): string[] {
 }
 
 /** Tells an agent where its own folder is and how to bring repos into it. */
+/** Keeps a rooted agent's clones in its working folder, said plainly where no sandbox holds it. */
+async function rootLine(task: Task): Promise<string> {
+  const sandboxed = task.sandbox && (await sandboxPolicy.get()).enabled
+  return sandboxed
+    ? 'Never clone into /tmp or anywhere else.'
+    : 'Never clone into /tmp or anywhere else; outside the sandbox nothing enforces this, so keep to it.'
+}
+
 export async function taskFolderContext(taskId: string): Promise<string | null> {
   const task = await tasks.get(taskId)
   if (!task) {
     return null
   }
-  const folder = task.repos.length === 0 ? ownFolder(task) : null
+  const own = task.root === null ? ownFolder(task) : workFolderOf(task)
+  const folder = task.repos.length === 0 ? own : null
   const read = task.read_dirs.length === 0 ? [] : [`You can read but not change ${task.read_dirs.join(', ')}.`]
   if (folder === null) {
     const lines = [...(extraDirs(task).length === 0 ? [] : spanLines(task)), ...read]
@@ -120,6 +131,7 @@ export async function taskFolderContext(taskId: string): Promise<string | null> 
   }
   return [
     `Your own working folder is ${folder}. Clone the repos you need into it with git clone or gh repo clone, and make worktrees inside it.`,
+    ...(task.root === null ? [] : [await rootLine(task)]),
     BLOBLESS_LINE,
     "Claude Code loads a repo's own .mcp.json, settings, hooks and commands only from the directory your session runs in: once you cloned the repo you will work in, call seti set_working_directory with its folder, and your conversation carries on there from your next turn.",
     ...(task.cwd === folder ? [] : [`Your session runs in ${task.cwd}.`]),

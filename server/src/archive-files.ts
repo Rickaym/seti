@@ -1,21 +1,19 @@
-import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import readline from 'node:readline'
-import type { Readable, Writable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
-import zlib from 'node:zlib'
-import {
-  REBUILDABLE_DIRS,
-  REBUILDABLE_IF_IGNORED,
-  type ArchivedFolder,
-  type RestoredFolder,
-  type Task,
-  type TaskFilesBundle,
-} from '@seti/shared'
+import type { ArchivedFolder, RestoredFolder, Task, TaskFilesBundle } from '@seti/shared'
 import { agentPaths, workFolderOf } from './agent-paths.js'
+import {
+  freeInRoot,
+  isRooted,
+  removeRoot,
+  rootBlocker,
+  rootFolderNamed,
+  rootForRestore,
+  rootOfFolder,
+  undoRoot,
+} from './archive-root.js'
+import { pack, topNames, unpack } from './archive-tar.js'
 import { audit } from './audit.js'
-import { binaryPath } from './binaries.js'
 import { busyReason } from './busy-dirs.js'
 import { ARCHIVE_ROOT } from './config.js'
 import { now, tasks } from './db.js'
@@ -27,12 +25,7 @@ import { taskArchives } from './store/archive.js'
 import { taskLocation } from './store/task-location.js'
 import { inLane } from './task-lane.js'
 import { removeTaskSandbox } from './task-sandbox.js'
-import { releaseWorkspace, SECRETS } from './workspace/dir.js'
-
-/** Dependencies, virtualenvs, build outputs and caches, which a reinstall or build remakes. */
-const BUNDLE_EXCLUDES = [...REBUILDABLE_DIRS, ...REBUILDABLE_IF_IGNORED]
-
-const ZSTD_LEVEL = 6
+import { releaseWorkspace } from './workspace/dir.js'
 
 export const bundleDir = (taskId: string) => path.join(ARCHIVE_ROOT, taskId)
 export const patchesDir = (taskId: string) => path.join(bundleDir(taskId), 'patches')
@@ -86,111 +79,16 @@ function bytesIn(dir: string): number {
     .reduce((sum, entry) => sum + fs.statSync(path.join(entry.parentPath, entry.name)).size, 0)
 }
 
-function tarPath(): string {
-  const found = binaryPath('tar')
-  if (found === null) {
-    throw new Error('tar is not installed')
-  }
-  return found
-}
-
-const STDIN_CLOSED = new Set(['ERR_STREAM_PREMATURE_CLOSE', 'EPIPE'])
-
-/**
- * Feeds `input` to tar. Node destroys a child's stdin when it exits, which can land before the
- * last write settles, so a closed stdin is no failure: the caller judges tar by its exit code.
- */
-async function feedTar(stdin: Writable, input: readonly Readable[]): Promise<void> {
-  try {
-    await pipeline([...input, stdin])
-  } catch (e) {
-    const code = e instanceof Error && 'code' in e ? e.code : undefined
-    if (typeof code !== 'string' || !STDIN_CLOSED.has(code)) {
-      throw e
-    }
-  }
-}
-
-/** Runs tar with no shell, feeding `input` to it or `output` from it, and waits for it to exit. */
-async function runTar(args: string[], io: { input?: Readable[]; output?: Writable[] }): Promise<void> {
-  const child = spawn(tarPath(), args, { stdio: ['pipe', 'pipe', 'pipe'] })
-  let stderr = ''
-  child.stderr.setEncoding('utf8')
-  child.stderr.on('data', (chunk: string) => {
-    stderr = (stderr + chunk).slice(-2000)
-  })
-  const exited = new Promise<number | null>((resolve, reject) => {
-    child.on('error', reject)
-    child.on('close', resolve)
-  })
-  const streams: Promise<void>[] = []
-  if (io.input === undefined) {
-    child.stdin.end()
-  } else {
-    streams.push(feedTar(child.stdin, io.input))
-  }
-  if (io.output === undefined) {
-    child.stdout.resume()
-  } else {
-    streams.push(pipeline([child.stdout, ...io.output]))
-  }
-  const [code] = await Promise.all([exited, ...streams])
-  if (code !== 0) {
-    throw new Error(`tar exited with ${String(code)}: ${stderr.trim()}`)
-  }
-}
-
-const zstd = () => zlib.createZstdCompress({ params: { [zlib.constants.ZSTD_c_compressionLevel]: ZSTD_LEVEL } })
-
-async function pack(file: string, sources: readonly Source[]): Promise<void> {
-  const secrets = sources.flatMap((source) =>
-    source.kind === 'workspace' ? [`--exclude=${path.basename(source.dir)}/${SECRETS}`] : [],
-  )
-  const excludes = [...BUNDLE_EXCLUDES.map((name) => `--exclude=${name}`), ...secrets]
-  const members = sources.flatMap((source) => ['-C', path.dirname(source.dir), path.basename(source.dir)])
-  await runTar(['-c', '-f', '-', ...excludes, ...members], {
-    output: [zstd(), fs.createWriteStream(file, { mode: 0o600 })],
-  })
-}
-
-/** The top-level names a bundle holds; reading it through checks every member decompresses. */
-async function topNames(file: string): Promise<Set<string>> {
-  const names = new Set<string>()
-  const child = spawn(tarPath(), ['-t', '-f', '-'], { stdio: ['pipe', 'pipe', 'pipe'] })
-  const exited = new Promise<number | null>((resolve, reject) => {
-    child.on('error', reject)
-    child.on('close', resolve)
-  })
-  child.stderr.resume()
-  const listed = (async () => {
-    for await (const line of readline.createInterface({ input: child.stdout })) {
-      const [top = ''] = line.replace(/^\.\//, '').split('/')
-      if (top !== '') {
-        names.add(top)
-      }
-    }
-  })()
-  const feed = feedTar(child.stdin, [fs.createReadStream(file), zlib.createZstdDecompress()])
-  const [code] = await Promise.all([exited, feed, listed])
-  if (code !== 0) {
-    throw new Error(`the bundle ${file} cannot be read`)
-  }
-  return names
-}
-
-async function unpack(file: string, dir: string): Promise<void> {
-  await runTar(['-x', '-f', '-', '-C', path.dirname(dir), path.basename(dir)], {
-    input: [fs.createReadStream(file), zlib.createZstdDecompress()],
-  })
-}
-
 async function others(taskId: string): Promise<Task[]> {
   return (await tasks.listAll()).filter((task) => task.id !== taskId)
 }
 
 /** Why one of the folders must stay where it is now, or null when all of them may be packed. */
-async function blocker(sources: readonly Source[], taskId: string): Promise<string | null> {
-  const rest = await others(taskId)
+async function blocker(sources: readonly Source[], task: Task): Promise<string | null> {
+  const rest = await others(task.id)
+  if (isRooted(task)) {
+    return rootBlocker(task, rest)
+  }
   for (const source of sources) {
     if (path.basename(source.dir).startsWith('-')) {
       return `${source.dir} has a name tar would read as an option`
@@ -211,6 +109,9 @@ function record(state: TaskFilesBundle['state'], taskId: string, folders: Archiv
 
 async function removeSources(task: Task, sources: readonly Source[]): Promise<string | null> {
   const rest = await others(task.id)
+  if (isRooted(task)) {
+    return removeRoot(task, rest)
+  }
   for (const source of sources) {
     if (source.kind === 'workspace') {
       await releaseWorkspace(task.id)
@@ -226,21 +127,25 @@ async function removeSources(task: Task, sources: readonly Source[]): Promise<st
 /** A bundle left by an earlier try: its folders are packed already, so only the originals go. */
 async function finishEarlier(task: Task, file: string, sources: readonly Source[]): Promise<TaskFilesBundle> {
   const names = await topNames(file)
-  const folders: ArchivedFolder[] = [...names].map((name) =>
-    name === task.id
-      ? { kind: 'workspace', dir: agentPaths(task).files, bytes: null }
-      : { kind: 'scratch', dir: path.join(OWNED_ROOTS.scratch, name), bytes: null },
-  )
+  const folders: ArchivedFolder[] = [...names].flatMap((name): ArchivedFolder[] => {
+    if (isRooted(task)) {
+      const folder = rootFolderNamed(task, name)
+      return folder === null ? [] : [folder]
+    }
+    return name === task.id
+      ? [{ kind: 'workspace', dir: agentPaths(task).files, bytes: null }]
+      : [{ kind: 'scratch', dir: path.join(OWNED_ROOTS.scratch, name), bytes: null }]
+  })
   const unpacked = sources.filter((source) => !names.has(path.basename(source.dir)))
   if (unpacked.length > 0) {
     return record('pending', task.id, folders, `the bundle ${file} does not hold ${unpacked[0]?.dir ?? ''}`)
   }
-  const refusal = (await blocker(sources, task.id)) ?? (await removeSources(task, sources))
+  const refusal = (await blocker(sources, task)) ?? (await removeSources(task, sources))
   return record(refusal === null ? 'bundled' : 'pending', task.id, folders, refusal)
 }
 
 async function packSources(task: Task, file: string, sources: readonly Source[]): Promise<TaskFilesBundle> {
-  const refusal = await blocker(sources, task.id)
+  const refusal = await blocker(sources, task)
   if (refusal !== null) {
     return record(
       'pending',
@@ -361,19 +266,13 @@ export async function unpackTaskFiles(
   const folders: RestoredFolder[] = []
   const undo = async () => {
     for (const { dir, root } of made) {
-      await removeOwnedDir(dir, root, [])
+      await (root === 'agents' ? undoRoot(dir) : removeOwnedDir(dir, root, []))
     }
   }
   try {
     for (const folder of files.folders) {
-      const root = ROOT_OF[folder.kind]
-      const free = path.dirname(folder.dir) === OWNED_ROOTS[root] && !fs.existsSync(folder.dir)
-      if (free) {
-        fs.mkdirSync(OWNED_ROOTS[root], { recursive: true })
-        await unpack(file, folder.dir)
-        made.push({ dir: folder.dir, root })
-      }
-      folders.push({ dir: folder.dir, restored: free })
+      const restored = await unpackFolder(taskId, file, folder, made)
+      folders.push({ dir: folder.dir, restored })
     }
   } catch (e) {
     await undo()
@@ -391,30 +290,65 @@ export async function unpackTaskFiles(
   return { folders, undo, finish }
 }
 
+/** Removes an agent's scratch folder and workspace in the older layout; answers each refusal. */
+async function removeOlderFolders(task: Task, rest: readonly Task[]): Promise<(string | null)[]> {
+  const left: (string | null)[] = []
+  const scratch = workFolderOf(task)
+  if (scratch !== null && fs.existsSync(scratch)) {
+    left.push(await removeOwnedDir(scratch, 'scratch', rest))
+  }
+  await releaseWorkspace(task.id)
+  const { files } = agentPaths(task)
+  if (fs.existsSync(files)) {
+    left.push(await removeOwnedDir(files, 'workspace', rest))
+  }
+  return left
+}
+
+/**
+ * Unpacks one folder where it was when that place is free: right in its owned root, or in its
+ * agent's root, made again first when the agent's archiving removed it. Answers whether it did.
+ */
+async function unpackFolder(
+  taskId: string,
+  file: string,
+  folder: ArchivedFolder,
+  made: { dir: string; root: OwnedRoot }[],
+): Promise<boolean> {
+  const agentRoot = rootOfFolder(folder.dir)
+  if (agentRoot !== null) {
+    if (rootForRestore(taskId, agentRoot)) {
+      made.push({ dir: agentRoot, root: 'agents' })
+    }
+    const free = await freeInRoot(folder.dir)
+    if (free) {
+      await unpack(file, folder.dir)
+    }
+    return free
+  }
+  const root = ROOT_OF[folder.kind]
+  const free = path.dirname(folder.dir) === OWNED_ROOTS[root] && !fs.existsSync(folder.dir)
+  if (free) {
+    fs.mkdirSync(OWNED_ROOTS[root], { recursive: true })
+    await unpack(file, folder.dir)
+    made.push({ dir: folder.dir, root })
+  }
+  return free
+}
+
 /**
  * Removes a deleted task's scratch folder, workspace and archive bundle, each checked to be the
- * task's own first. Returns what it left and why, such as a folder another agent uses.
+ * task's own first, or a rooted task's whole root. Returns what it left and why, such as a folder
+ * another agent uses.
  */
 export async function removeTaskFolders(task: Task): Promise<string[]> {
   return inLane(task.id, async () => {
     const rest = await others(task.id)
-    const left: string[] = []
-    const scratch = workFolderOf(task)
-    if (scratch !== null && fs.existsSync(scratch)) {
-      const refusal = await removeOwnedDir(scratch, 'scratch', rest)
-      left.push(...(refusal === null ? [] : [refusal]))
+    const left = isRooted(task) ? [await removeRoot(task, rest)] : await removeOlderFolders(task, rest)
+    if (fs.existsSync(bundleDir(task.id))) {
+      left.push(await removeOwnedDir(bundleDir(task.id), 'archive', []))
     }
-    await releaseWorkspace(task.id)
-    for (const [dir, root] of [
-      [agentPaths(task).files, 'workspace'],
-      [bundleDir(task.id), 'archive'],
-    ] as const) {
-      if (fs.existsSync(dir)) {
-        const refusal = await removeOwnedDir(dir, root, root === 'archive' ? [] : rest)
-        left.push(...(refusal === null ? [] : [refusal]))
-      }
-    }
-    return left
+    return left.filter((refusal) => refusal !== null)
   })
 }
 

@@ -25,6 +25,7 @@ const layout = (patch: Partial<SandboxLayout> = {}): SandboxLayout => ({
   setiHome,
   worktreeRoot: path.join(setiHome, 'worktrees'),
   claudeHome,
+  agents: { root: path.join(setiHome, 'agents'), own: [] },
   taskDir,
   cwd: repo,
   dirs: [extra],
@@ -111,7 +112,7 @@ describe("a Gemini CLI agent's prepared state", () => {
   it("writes Seti's files and the covers, and makes the mount points in the home", () => {
     const dir = make(root, 'prepared')
     const work = { cwd: make(root, 'work-a'), dirs: [] }
-    prepareGemini(dir, work)
+    prepareGemini(dir, path.join(dir, 'home'), work)
     const settings = JSON.parse(fs.readFileSync(path.join(dir, 'gemini-config', 'settings.json'), 'utf8')) as {
       advanced: { ignoreLocalEnv: boolean }
       security: { disableYoloMode: boolean; disableAlwaysAllow: boolean }
@@ -131,7 +132,8 @@ describe("a Gemini CLI agent's prepared state", () => {
     fs.writeFileSync(path.join(shipped, 'settings.json'), '{"mcpServers":{}}')
     const linked = make(root, 'work-linked')
     fs.symlinkSync(path.join(root, 'nowhere'), path.join(linked, '.gemini'))
-    prepareGemini(make(root, 'prepared-2'), { cwd: fresh, dirs: [path.dirname(shipped), linked] })
+    const prepared = make(root, 'prepared-2')
+    prepareGemini(prepared, path.join(prepared, 'home'), { cwd: fresh, dirs: [path.dirname(shipped), linked] })
     expect(fs.readdirSync(path.join(fresh, '.gemini'))).toEqual([])
     expect(fs.readdirSync(shipped)).toEqual(['settings.json'])
     expect(fs.lstatSync(path.join(linked, '.gemini')).isSymbolicLink()).toBe(true)
