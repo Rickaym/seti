@@ -1606,6 +1606,37 @@ text/plain`), the message quoted as written and the note then; the card offers i
   a message argument and a recipient.
   Why: friends' mail, chat and SMS servers got the field-by-field card with no editor, while the
   four recognised servers got the message card.
+- PERM-32: A shell command that an Ask rule of the user's own holds, where the rule names a
+  literal command prefix (`Bash(chat-cli send:*)`, `Bash(mail-cli send *)`), is a sender, and its
+  request reads it as a message. Seti's own rules never mark one; no new rule kind or setting
+  exists. The command MUST be one plain program call: words, single and double quotes and
+  backslashes outside quotes, and `"$(cat <<'EOF' ... EOF)"` with a quoted delimiter, read as the
+  literal text they pass; a pipe, redirection, second command, line continuation, variable,
+  substitution, pattern, comment, leading assignment, hidden character, unclosed quote or a line
+  too long to read (PERM-30) stops the reading. After the words the rule names, the message is
+  the value of `--message`, `--body`, `--text`, `--msg`, `--content` or `-m` (as `--flag value`
+  or `--flag=value`), the recipients those of `--to`, `--recipient`, `--chat`, `--channel`,
+  `--phone`, `--number`, `--jid`, `--user`, `--group`, `--room`, `--cc` and `--bcc`, and the
+  subject that of `--subject` or `--title`. With no message flag, a lone positional argument is
+  the message when a flag names a recipient; with no recipient flag, it is the recipient when a
+  flag holds the message; a flag Seti does not know may take the next argument, so it then places
+  no positional one. A message in a file (`--body-file`, `--message-file`, `--text-file`), a
+  message set twice, none, an empty one or no recipient stops the reading. A read command carries
+  `plain` that reads "<command> to <recipient> and N others", quotes the message, lists its other
+  arguments ("Also: --quiet"), shows an email header when it has a subject and an address, and is
+  `sends` true, `quick` false and `accounted` true, with a `reading` line naming the rule ("Read
+  as a message to ops-room; your Ask rule Bash(chat-cli send:*) marks this command as a sender")
+  and an `edit` of `command` whose `argv` names the message argument. An edit (GRD-13) changes
+  that one argument and nothing else: the server replaces its bytes with the new value, after
+  the `--flag=` it keeps, as one single-quoted word, reads the new line back and refuses the edit
+  unless it yields the same arguments with only that one changed; a NUL byte is refused. The
+  subject is shown but not edited, and a command's own text is never editable: an answer with
+  `fields` for a call that is no MCP tool's is refused. A marked command Seti cannot read shows
+  as written with a `reading` line saying why ("Not read as a message, so its text cannot be
+  edited here: it expands a variable or a substitution"). The reading needs the rule Claude
+  Code's permission ask names, so it applies to Claude Code agents.
+  Why: friends send with WhatsApp and mail command-line tools, whose held calls showed only the
+  raw command.
 
 ### 7.5 Guards
 
@@ -1660,7 +1691,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   sends (Slack's markup as written), with "Edited" and Reset once changed, Enter adding a line and
   Ctrl or Cmd+Enter sending. The answer carries only the new text; the server puts it in the one
   argument that holds the message (a Slack `message` or upload `initial_comment`, the `text` of a
-  Slack server of PERM-26, a WhatsApp `message` or `caption`) and takes every other argument from
+  Slack server of PERM-26, a WhatsApp `message` or `caption`, the message argument PERM-31 reads,
+  or one argument of a sender's command line, PERM-32) and takes every other argument from
   the call as asked, so the edited text reaches the tool byte for byte, line breaks, spaces and
   backslashes as typed. An allow MUST
   refuse an empty message or one over the destination's length, and MUST word the edited call

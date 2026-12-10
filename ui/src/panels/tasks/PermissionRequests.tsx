@@ -317,7 +317,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
               onLookUp={(lookUp) => void answer('deny', lookUp)}
             />
             <EditButton
-              editable={request.editable}
+              editable={request.editable && request.tool_name.startsWith('mcp__')}
               editing={editing}
               busy={busy}
               className={ACTION}

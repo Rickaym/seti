@@ -25,7 +25,9 @@ export interface CallFieldValues {
 
 /** The user's values for an editable call's text fields; an uneditable call has none. */
 export function useCallFields(request: PermissionRequest): CallFieldValues {
-  const [original] = useState(() => (request.editable ? textFieldsOf(request) : {}))
+  const [original] = useState(() =>
+    request.editable && request.tool_name.startsWith('mcp__') ? textFieldsOf(request) : {},
+  )
   const [values, setValues] = useState(original)
   const changed = Object.fromEntries(Object.entries(values).filter(([key, value]) => original[key] !== value))
   return {

@@ -35,6 +35,22 @@ export interface MessageEdit {
   html: string | null
   /** Whether that HTML formats beyond paragraphs and line breaks, which an edit simplifies. */
   simplifies: boolean
+  /** Where the message stands in a command line `field` holds; absent for a tool's own argument. */
+  argv?: CommandArgument
+}
+
+/** The argument of a sender's command line that holds its message, as an edit rewrites it. */
+export interface CommandArgument {
+  /** The argument's index in the command line, its program's name counted as 0. */
+  word: number
+  /** What stands before the message in the same argument, such as `--message=`; empty for none. */
+  flag: string
+  /** The message as the command passes it. */
+  value: string
+  /** The Ask rule that marks the command as a sender, such as `Bash(chat-cli send:*)`. */
+  rule: string
+  /** How many words at its start name the command, which the rule's pattern gives. */
+  lead: number
 }
 
 /**
@@ -109,6 +125,15 @@ const messageEditSchema = z.object({
   subject: orDefault('subject', z.string().nullable(), null),
   html: orDefault('html', z.string().nullable(), null),
   simplifies: orDefault('simplifies', z.boolean(), false),
+  argv: z
+    .object({
+      word: z.number().int().nonnegative(),
+      flag: z.string(),
+      value: z.string(),
+      rule: z.string(),
+      lead: z.number().int().positive(),
+    })
+    .exactOptional(),
 }) satisfies ResponseSchema<MessageEdit>
 
 const keepBreaksSchema = z.object({

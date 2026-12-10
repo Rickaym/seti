@@ -7,7 +7,7 @@ import {
   type PermissionRequestKind,
   type RequestPlain,
 } from '@seti/shared'
-import { askRuleHolds } from './ask-rule-held.js'
+import { askRuleOf } from './ask-rule-held.js'
 import { answerAway, answerIfAway, askKey, awayNow } from './away-answers.js'
 import { flowAllow } from './away-flow-gate.js'
 import { permissionModeOf } from './bypass-mode.js'
@@ -19,6 +19,7 @@ import { askBeingAnswered } from './node-link.js'
 import { INPUT_CHARS, isEditable } from './permission-edits.js'
 import { callHash, takeGrant } from './permission-grants.js'
 import { alwaysRules } from './permission-policy.js'
+import { plainCliSend, senderOf, type Sender } from './policy/plain-cli-send.js'
 import { ASK_TOOL, askQuestions } from './questions.js'
 import { plainCall } from './request-plain-call.js'
 import { plainWords, refreshPlain, writesUnsaid } from './request-plain.js'
@@ -165,6 +166,8 @@ interface Ask {
   opened?: (id: string) => void
   /** Seti's own words for a request that is no tool call, such as a write a process sent. */
   plain?: RequestPlain
+  /** The user's Ask rule that marks the command as a sender, whose message the request reads. */
+  sender?: Sender
   /** Minutes before the request times out, where it waits less than the install's timeout. */
   timeoutMinutes?: number
 }
@@ -230,7 +233,7 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
       reason: ask.reason,
       caution,
       suggestions: ask.suggestions,
-      editable: ask.kind !== 'repeat' && (ask.rewrites ?? rewritesInput()) && isEditable(ask.tool, ask.input),
+      editable: ask.kind !== 'repeat' && (ask.rewrites ?? rewritesInput()) && isEditable(ask.tool, ask.input, plain),
       plain,
       input_hash: hash,
       timeout_minutes: await timeoutOf(ask),
@@ -281,6 +284,12 @@ async function wordsOf(taskId: string, ask: Ask) {
     return { plain: ask.plain, caution: ask.caution ?? null }
   }
   const shell = shellOf(ask)
+  if (shell !== undefined && ask.sender !== undefined) {
+    const sent = plainCliSend(shell.command, ask.sender)
+    if (sent !== null) {
+      return { plain: sent, caution: ask.caution ?? null }
+    }
+  }
   const plain = shell === undefined ? await plainCall(taskId, ask.tool, ask.input) : await plainWords(taskId, shell)
   const unsaid = (plain === null || plain.others > 0) && writesUnsaid(shell)
   return { plain, caution: ask.caution ?? (unsaid ? 'write' : null) }
@@ -294,7 +303,7 @@ function shellOf(ask: Ask): PrSource | undefined {
 
 /** Reads the PRs the call's command names as soon as the request shows, never holding it up. */
 function showPrs(request: PermissionRequest, ask: Ask): void {
-  const source = shellOf(ask)
+  const source = request.plain?.reading === undefined ? shellOf(ask) : undefined
   const failed = (e: unknown) => {
     process.stderr.write(`permissions: no PRs for request ${request.id}: ${e instanceof Error ? e.name : 'error'}\n`)
   }
@@ -339,8 +348,10 @@ export const canUseToolFor =
     if (options.blockedPath === undefined && takeAllowedCall(taskId, options.toolUseID, input)) {
       return { result: { behavior: 'allow', updatedInput: input } }
     }
-    const held = await askRuleHolds(taskId, tool, input, options).catch(() => null)
+    const heldBy = await askRuleOf(taskId, tool, input, options).catch(() => null)
+    const held = heldBy?.reason ?? null
     const command = shellCommand(tool, input)
+    const sender = heldBy === null || heldBy.builtIn || command === undefined ? null : senderOf(heldBy.rule)
     const ask: Ask = {
       tool,
       callId: options.toolUseID,
@@ -350,6 +361,7 @@ export const canUseToolFor =
       ...cautionOf(held, options.blockedPath),
       suggestions: held === null ? alwaysRules(tool, input, options) : [],
       ...(command === undefined || cwd === undefined ? {} : { shell: { command, cwd } }),
+      ...(sender === null ? {} : { sender }),
     }
     return askUser(taskId, ask, [options.signal, session])
   }
