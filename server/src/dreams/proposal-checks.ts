@@ -1,13 +1,14 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
+import { agentPaths, workFolderOf } from '../agent-paths.js'
 import { rebuildableKind } from '../folder-scans.js'
 import { folderUnsavedWork, reposIn } from '../git-state.js'
 import { agentGitWithin } from '../git.js'
 import type { Look } from '../idle-walk.js'
-import { scratchDirOf, usedDirs } from '../owned-dirs.js'
+import { usedDirs } from '../owned-dirs.js'
 import { within } from '../path-within.js'
-import { SETI_FILES, workspaceDir } from '../workspace/dir.js'
+import { SETI_FILES } from '../workspace/dir.js'
 import { dreamJob, lookAt, type Unused, type UnusedRoot } from './idle.js'
 
 /** `trash_item_max`: the largest thing one clean-up may move into the trash. */
@@ -16,7 +17,7 @@ const GIT_MS = 15_000
 /** Workspace entries Seti writes or holds for the user, which no clean-up may touch. */
 const SETI_HELD: ReadonlySet<string> = new Set([...SETI_FILES, 'uploads', 'inbox', 'secrets', 'dreams'])
 
-type Agent = Pick<Task, 'id' | 'cwd' | 'dirs' | 'repos'>
+type Agent = Pick<Task, 'id' | 'cwd' | 'dirs' | 'repos' | 'root'>
 
 /** What a clean-up moves into the trash, once every check passed. */
 export interface Checked {
@@ -29,10 +30,10 @@ const gitOrNull = async (dir: string, ...args: string[]) => gitIn(dir, ...args).
 
 /** The folders Seti made for the agent that a dream's tidy may work in: its scratch and workspace. */
 export function tidyRoots(agent: Agent): UnusedRoot[] {
-  const scratch = scratchDirOf(agent)
+  const scratch = workFolderOf(agent)
   return [
     ...(scratch === null ? [] : [{ dir: scratch, keep: new Set<string>() }]),
-    { dir: workspaceDir(agent.id), keep: SETI_HELD },
+    { dir: agentPaths(agent).files, keep: SETI_HELD },
   ]
 }
 

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { DreamProposalInput, DreamReport, DreamRun, Task } from '@seti/shared'
 import { sharedMemory } from '../agent-memory.js'
+import { agentPaths } from '../agent-paths.js'
 import { audit } from '../audit.js'
 import { errorText } from '../error-text.js'
 import { launchPlan } from '../launch-plan.js'
@@ -11,7 +12,6 @@ import { projectSlug } from '../sandbox-mounts.js'
 import { sandboxContext, workingDirs } from '../session-options.js'
 import { StorageJobCancelled, storageWorker } from '../storage-worker.js'
 import { dreamRuns, type DreamEnd } from '../store/dreams.js'
-import { workspaceDir } from '../workspace/dir.js'
 import { applyConfig, configSnapshot, type ConfigOutcome, type ConfigSnapshot } from './config-apply.js'
 import { composeDigest, dayRows } from './digest.js'
 import { dreamGate, type DreamPlaces } from './gate.js'
@@ -62,7 +62,7 @@ export interface DreamJob {
 }
 
 /** The night's folder in the agent's workspace, which the dream may write: digest and report. */
-const nightDir = (job: DreamJob) => path.join(workspaceDir(job.task.id), 'dreams', job.run.night)
+const nightDir = (job: DreamJob) => path.join(agentPaths(job.task).files, 'dreams', job.run.night)
 
 /** When the agent last dreamt to the end, which the digest starts from. */
 async function lastDream(job: DreamJob): Promise<string | null> {

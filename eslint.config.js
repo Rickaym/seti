@@ -195,6 +195,7 @@ export default defineConfig(
       'e2e/screenshots.config.ts',
       'e2e/pilot/pilot.config.ts',
       'e2e/tests/support/global-setup.ts',
+      'e2e/tests/support/shard-by-time.ts',
       'knip.config.ts',
       'commitlint.config.js',
     ],

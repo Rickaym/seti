@@ -2,8 +2,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { extraDirs, type MemoryCap, type Task } from '@seti/shared'
+import { agentPaths } from './agent-paths.js'
 import { CLAUDE_HOME, CREDENTIALS, DATABASE_URL, REDIS_URL, SETI_HOME } from './config.js'
 import type { Section } from './context-budget.js'
+import { hostShims, shimmedPath } from './git-shim.js'
 import { projectSettingsRules, userSettingsRules } from './inherited-rules.js'
 import { memoryEnv } from './node-heap.js'
 import type { GuardScope } from './permission-guard.js'
@@ -14,7 +16,6 @@ import { secretDenyRules, setiHomePaths, unsandboxedHookRules, type SandboxConte
 import { permissionRules } from './store/permissions.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { hostToolShell, toolShellEnv } from './tool-shell.js'
-import { workspaceDir } from './workspace/dir.js'
 
 /**
  * Returns extra system prompt text for a task, or null when it has nothing to add.
@@ -49,7 +50,7 @@ export async function contextSections(taskId: string): Promise<Section[]> {
   )
 }
 
-/** The server's environment for an unsandboxed process tree, sized to the cap that holds it. */
+/** The server's environment for an unsandboxed process tree, sized to its cap, Seti's git first. */
 export function agentEnv(cap: MemoryCap | null): Record<string, string> {
   const env: Record<string, string> = {}
   for (const [key, value] of Object.entries(process.env)) {
@@ -57,7 +58,7 @@ export function agentEnv(cap: MemoryCap | null): Record<string, string> {
       env[key] = value
     }
   }
-  return { ...env, ...hostLimitsEnv(cap) }
+  return { ...env, PATH: shimmedPath(hostShims(), env.PATH), ...hostLimitsEnv(cap) }
 }
 
 /** The heap size and tool prefix of a process tree on the host, under the cap that holds it. */
@@ -68,7 +69,7 @@ export const hostLimitsEnv = (cap: MemoryCap | null): Record<string, string> => 
 
 /** The folders besides cwd the agent works in: its repos and dirs, then its Seti workspace. */
 export const workingDirs = (task: Task) =>
-  [...new Set([...extraDirs(task), workspaceDir(task.id)])].filter((dir) => dir !== task.cwd)
+  [...new Set([...extraDirs(task), agentPaths(task).files])].filter((dir) => dir !== task.cwd)
 
 /** The database and cache socket directories, which no sandbox mounts. */
 function socketDirs(): string[] {
@@ -113,7 +114,7 @@ async function setiRules(task: Task): Promise<Omit<RuleSources, 'inherited'>> {
   return {
     builtIn: builtInRules(),
     sandboxed,
-    workspace: `Edit(/${workspaceDir(task.id)}/**)`,
+    workspace: `Edit(/${agentPaths(task).files}/**)`,
     stored: [...(await permissionRules.list(null)), ...(await permissionRules.list(task.id))],
     fixedDeny: sandboxed ? [...secrets, ...unsandboxedHookRules()] : secrets,
     cwd: task.cwd,
@@ -156,7 +157,7 @@ export function guardScope(task: Task, sandboxed: boolean, sandboxDirs: SandboxD
     home: ctx.home,
     sandboxed,
     sandboxDirs,
-    roots: [task.cwd, ...extraDirs(task), workspaceDir(task.id)],
+    roots: [task.cwd, ...extraDirs(task), agentPaths(task).files],
     protectedDirs: [
       ...GUARDED_HOME.map((dir) => path.join(ctx.home, dir)),
       ...setiHomePaths(ctx).flatMap((home) => GUARDED_SETI.map((dir) => path.join(home, dir))),

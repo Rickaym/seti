@@ -89,6 +89,16 @@ again in three split-mode shards, and the Android build when `android/` changes.
 when all of it passes. On CI a failed e2e spec runs once more; one that passes on that retry is
 reported as flaky, so fix it rather than leave it.
 
+`--shard` splits whole spec files by the seconds each took on CI, kept in `e2e/shard-times.json`,
+so every shard ends at about the same time; a file it has no time for counts by its test count, and
+CI checks that the shards together list every test. Each CI run uploads the times it measured as
+`e2e-times-*` artifacts. When the shards drift apart, refresh the file from a green run:
+
+```sh
+gh run download <run id> --pattern 'e2e-times-*' --dir "$TMPDIR/e2e-times"
+node scripts/e2e-shard-times.mjs "$TMPDIR/e2e-times"
+```
+
 The lint rules that surprise people most:
 
 - `seti/comment-style`: a comment is one line of ASCII under 100 characters; consecutive line

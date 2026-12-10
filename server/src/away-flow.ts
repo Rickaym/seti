@@ -1,6 +1,7 @@
 import os from 'node:os'
 import path from 'node:path'
 import type { PermissionCaution, PermissionRequestKind, Task } from '@seti/shared'
+import { agentPaths } from './agent-paths.js'
 import { FLOW_KINDS, PROTECTED_NAMES, RUNS_CODE, type FlowKind } from './away-flow-kinds.js'
 import { messagingService, type MessagingService } from './mcp-identity.js'
 import { within } from './path-within.js'
@@ -12,7 +13,7 @@ import { EDIT_TOOLS, READ_TOOLS } from './read-kinds.js'
 import { ruleEffects } from './rule-effects.js'
 import { workingDirs } from './session-options.js'
 import { toolServers } from './tool-servers.js'
-import { SECRETS, SETI_FILES, workspaceDir } from './workspace/dir.js'
+import { SETI_FILES } from './workspace/dir.js'
 
 /** A held call as Flow reads it: what the gate knows before any request shows. */
 export interface FlowCall {
@@ -142,9 +143,10 @@ export const flowAllows = (kind: FlowKind): boolean => FLOW_KINDS[kind].allows
 /** What Flow reads about the agent, from Seti's own records. */
 export function flowContext(task: Task, sandboxed: boolean): FlowContext {
   const servers = toolServers()
+  const own = agentPaths(task)
   return {
     task: { id: task.id, cwd: task.cwd, dirs: workingDirs(task) },
-    setiFiles: [...SETI_FILES, SECRETS].map((name) => path.join(workspaceDir(task.id), name)),
+    setiFiles: [...SETI_FILES.map((name) => path.join(own.files, name)), own.secrets],
     sandboxed,
     identify: messagingService,
     readOnlyTool: (server, tool) =>

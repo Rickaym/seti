@@ -351,6 +351,18 @@ between two steps; an interrupt; a hook at subagent start.
   already has. The change applies when the agent's next turn starts its session again; a turn
   that runs keeps the folders it started with. The agent's runtime gets each folder as a further
   directory, so the skills, commands and subagents in it load.
+- KIT-5: Every agent's search path, sandboxed or not, starts with a `git` of the control room's
+  own, read-only inside the sandbox, that adds `--filter=blob:none` to a `git clone` from
+  github.com, gitlab.com, bitbucket.org or codeberg.org over https, http or ssh, unless the clone
+  sets a depth, shallow limit, filter, bare, mirror, reference, shared or local option, or uses an
+  option the shim does not know. Every other command, and every argument, MUST reach the real
+  `git` unchanged through exec, so exit codes, signals and standard streams are git's own; the
+  shim MUST NOT read, log or pass a credential and MUST NOT find itself or another copy of itself
+  as the real `git`. The agent's instructions say clones are blobless and how to fetch every old
+  version (`git fetch --refetch --no-filter origin`).
+  Why: a blobless clone of a large history is about a third of the size and time of a full one.
+  Other hosts keep full clones because a server that offers filters under protocol v0 without
+  serving any object by id fails the clone's checkout.
 
 ### 3.7 Evidence ledger
 

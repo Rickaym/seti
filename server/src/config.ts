@@ -42,6 +42,8 @@ export const SLICE_LOCKS = env(
 )
 /** Each sandboxed agent's private home, /tmp and run folder, one folder per agent. */
 export const SANDBOX_ROOT = path.join(SETI_HOME, 'sandbox')
+/** Where an agent in the one-root layout keeps all its folders, one root per agent id. */
+export const AGENTS_ROOT = env('SETI_AGENTS_ROOT', path.join(SETI_HOME, 'agents'))
 /** Plugin folders of the shared tools the user allowed, one per published version. */
 export const SHARED_TOOLS_ROOT = path.join(SETI_HOME, 'shared-tools')
 /** Seti's own copies of the Codex program, one read-only folder per pinned version. */

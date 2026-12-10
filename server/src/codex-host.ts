@@ -1,8 +1,7 @@
-import path from 'node:path'
 import type { Task, ToolCall } from '@seti/shared'
+import { agentPaths } from './agent-paths.js'
 import { decidedCall } from './decided-servers.js'
 import { nodeLink } from './node-link.js'
-import { sandboxDirOf } from './owned-dirs.js'
 import type { SessionHost } from './runtimes/adapter.js'
 import type { CodexDecide } from './runtimes/codex/approvals.js'
 import type { CodexShapes } from './runtimes/codex/session.js'
@@ -38,7 +37,7 @@ function relayed(taskId: string, servers: { name: string; tools: RelayedServer['
  */
 export async function relayHost(task: Task, session: AbortSignal) {
   const { servers } = await nodeLink.ask(task.id, 'tools.list', {})
-  const place = { dir: path.join(sandboxDirOf(task.id), 'run'), seenAs: SANDBOX_RUN }
+  const place = { dir: agentPaths(task).run, seenAs: SANDBOX_RUN }
   // The control plane listed them with an MCP client of the server itself.
   const listed = servers as { name: string; tools: RelayedServer['tools'] }[]
   const toolServers = await openToolRelay(place, relayed(task.id, listed), session)

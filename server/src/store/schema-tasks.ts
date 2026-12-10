@@ -251,3 +251,6 @@ export const TASK_DOCKER = 'ALTER TABLE task ADD COLUMN docker BOOLEAN NOT NULL 
 export const TASK_UNSANDBOXED_PROXY = `
 ALTER TABLE task ADD COLUMN unsandboxed_proxy BOOLEAN NOT NULL DEFAULT FALSE;
 `
+
+/** The folder holding all of an agent's folders; null keeps the agent in the older layout. */
+export const TASK_ROOT = 'ALTER TABLE task ADD COLUMN root TEXT;'

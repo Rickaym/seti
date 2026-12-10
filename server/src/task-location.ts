@@ -6,6 +6,7 @@ import { audit } from './audit.js'
 import { capabilityCache } from './capabilities.js'
 import { SCRATCH_ROOT } from './config.js'
 import { tasks } from './db.js'
+import { BLOBLESS_LINE } from './git-shim.js'
 import { HttpError } from './http.js'
 import { within } from './path-within.js'
 import { taskLocation } from './store/task-location.js'
@@ -119,6 +120,7 @@ export async function taskFolderContext(taskId: string): Promise<string | null> 
   }
   return [
     `Your own working folder is ${folder}. Clone the repos you need into it with git clone or gh repo clone, and make worktrees inside it.`,
+    BLOBLESS_LINE,
     "Claude Code loads a repo's own .mcp.json, settings, hooks and commands only from the directory your session runs in: once you cloned the repo you will work in, call seti set_working_directory with its folder, and your conversation carries on there from your next turn.",
     ...(task.cwd === folder ? [] : [`Your session runs in ${task.cwd}.`]),
     ...read,

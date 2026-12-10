@@ -3,10 +3,11 @@ import { binaryPath } from './binaries.js'
 import { tasks } from './db.js'
 import { eaModActions } from './mods/ea-actions.js'
 import { hasSubagents } from './runtimes/capabilities.js'
+import { agentPathsById } from './store/agent-roots.js'
 import { eaContextPacks, packsOfTask } from './store/context.js'
 import { eaSettings } from './store/ea.js'
 import { sandboxPolicy } from './store/sandbox.js'
-import { workspaceDir, WORKSPACE_ENV } from './workspace/dir.js'
+import { WORKSPACE_ENV } from './workspace/dir.js'
 
 type Has = (name: string) => boolean
 
@@ -133,7 +134,7 @@ export const packForDisplay = (pack: ContextPack): ContextPack =>
 export const workspaceLine = (dir: string) =>
   `Your Seti workspace is ${dir} ($${WORKSPACE_ENV}): put files for the user there, and append to chat.md in it to post to the group chat.`
 
-export const workspaceContext = (taskId: string) => workspaceLine(workspaceDir(taskId))
+export const workspaceContext = async (taskId: string) => workspaceLine((await agentPathsById(taskId)).files)
 
 const roleSection = (pack: ContextPack) =>
   `## Your role\nThe user gave you this standing role; it holds on every turn.\n\n${pack.body.trim()}`

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { audit } from './audit.js'
 import { memosSettled } from './background-memo.js'
 import { busyReason } from './busy-dirs.js'
@@ -9,11 +9,66 @@ import { SCRATCH_ROOT } from './config.js'
 import { tasks } from './db.js'
 import { owners } from './folder-owners.js'
 import { folderUnsavedWork, reposIn } from './git-state.js'
+import type * as GitState from './git-state.js'
 import { githubMergedPr } from './merged-prs.js'
-import { orphanRemoval, removeOrphans } from './orphan-removal.js'
+import { orphanRemoval, REMOVALS_PARALLEL, removeOrphans } from './orphan-removal.js'
+import type * as OrphanVerdicts from './orphan-verdicts.js'
+import type * as OwnedDirs from './owned-dirs.js'
 import { scanRoots } from './storage-orphans.js'
 import { forgetOrphanLooks, storageOverview } from './storage-overview.js'
 import { ownedClones } from './work-clones.js'
+
+const seen = vi.hoisted(() => ({
+  gitChecks: 0,
+  reused: 0,
+  deleting: 0,
+  mostDeleting: 0,
+  hold: null as Promise<void> | null,
+}))
+
+vi.mock('./git-state.js', async (importOriginal) => {
+  const real = await importOriginal<typeof GitState>()
+  return {
+    ...real,
+    folderUnsavedWork: async (...args: Parameters<typeof real.folderUnsavedWork>) => {
+      seen.gitChecks += 1
+      return real.folderUnsavedWork(...args)
+    },
+  }
+})
+
+vi.mock('./orphan-verdicts.js', async (importOriginal) => {
+  const real = await importOriginal<typeof OrphanVerdicts>()
+  return {
+    ...real,
+    unsavedBeforeRemoval: async (...args: Parameters<typeof real.unsavedBeforeRemoval>) => {
+      const verdict = await real.unsavedBeforeRemoval(...args)
+      seen.reused += verdict.reused ? 1 : 0
+      return verdict
+    },
+  }
+})
+
+vi.mock('./owned-dirs.js', async (importOriginal) => {
+  const real = await importOriginal<typeof OwnedDirs>()
+  return {
+    ...real,
+    deleteDoomed: async (...args: Parameters<typeof real.deleteDoomed>) => {
+      seen.deleting += 1
+      seen.mostDeleting = Math.max(seen.mostDeleting, seen.deleting)
+      try {
+        await seen.hold
+        return await real.deleteDoomed(...args)
+      } finally {
+        seen.deleting -= 1
+      }
+    },
+  }
+})
+
+afterEach(() => {
+  seen.hold = null
+})
 
 const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
 const MONTH_AGO = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
@@ -111,25 +166,36 @@ const timed = async <T>(work: () => Promise<T>) => {
   return { result, ms: Math.round(performance.now() - started) }
 }
 
-const sleep = async (ms: number) =>
-  new Promise<void>((resolve) => {
-    setTimeout(resolve, ms)
-  })
-
-/** One request for all: how long until every folder left the list, and until the last was deleted. */
+/**
+ * One request for all, with every delete held until the whole selection has left its place: how
+ * long until it had, what the removal showed then, and how long deleting took once let go.
+ */
 async function together(dirs: readonly string[]) {
+  let release: () => void = () => undefined
+  seen.hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
   const started = performance.now()
   const removal = removeOrphans(dirs)
-  while (orphanRemoval()?.done !== dirs.length) {
-    await sleep(5)
-  }
+  const first = orphanRemoval()
+  await vi.waitFor(
+    () => {
+      expect(orphanRemoval()?.done).toBe(dirs.length)
+      expect(seen.deleting).toBe(REMOVALS_PARALLEL)
+    },
+    { timeout: 300_000, interval: 5 },
+  )
   const goneMs = Math.round(performance.now() - started)
+  const gone = { status: orphanRemoval(), left: dirs.filter((dir) => fs.existsSync(dir)) }
+  const listedThen = (await storageOverview()).orphans.filter((orphan) => dirs.includes(orphan.path))
+  const freed = performance.now()
+  release()
   const result = await removal
-  return { result, goneMs, deletedMs: Math.round(performance.now() - started) }
+  return { first, gone, listedThen, result, goneMs, deletedMs: Math.round(performance.now() - freed) }
 }
 
 it(
-  `removes ${String(CLONES)} clones at least five times faster than one batch of five at a time`,
+  `removes ${String(CLONES)} clones in one request: rows leave first, verdicts reused, deletes 4 at a time`,
   {
     timeout: 900_000,
   },
@@ -138,20 +204,31 @@ it(
 
     const before = seedClones(seed, 'batched')
     await listed(before)
+    seen.gitChecks = 0
     const old = await timed(async () => batchedRemoval(before))
+    const batchedGit = seen.gitChecks
 
     const after = seedClones(seed, 'together')
     await listed(after)
+    seen.gitChecks = 0
+    seen.reused = 0
+    seen.mostDeleting = 0
     const now = await together(after)
 
     process.stderr.write(
-      `orphan removal of ${String(CLONES)} clones: batched ${String(old.ms)} ms; one request ` +
-        `${String(now.goneMs)} ms until all left the list, ${String(now.deletedMs)} ms until all were deleted\n`,
+      `orphan removal of ${String(CLONES)} clones: batched ${String(old.ms)} ms and ${String(batchedGit)} ` +
+        `git checks; one request ${String(now.goneMs)} ms until all left the list, ` +
+        `${String(now.deletedMs)} ms deleting once let go, ${String(seen.gitChecks)} git checks\n`,
     )
     expect(old.result).toBe(CLONES)
+    expect(now.first).toMatchObject({ total: CLONES, done: 0 })
+    expect(now.gone.status).toMatchObject({ total: CLONES, done: CLONES, removed: 0, refused: [] })
+    expect(now.gone.left).toEqual([])
+    expect(now.listedThen).toEqual([])
+    expect(seen.reused).toBe(CLONES)
+    expect(seen.gitChecks).toBe(0)
+    expect(seen.mostDeleting).toBe(REMOVALS_PARALLEL)
     expect(now.result).toMatchObject({ removed: CLONES, refused: [] })
     expect([...before, ...after].filter((dir) => fs.existsSync(dir))).toEqual([])
-    expect(now.goneMs * 5).toBeLessThanOrEqual(old.ms)
-    expect(now.deletedMs * 2).toBeLessThanOrEqual(old.ms)
   },
 )
