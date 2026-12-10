@@ -15,7 +15,7 @@ const rules = (page: Page) => page.getByRole('region', { name: 'Global rules' })
 
 test('a review rule holds an MCP call until the user edits and allows it', async ({ page, request }) => {
   const rule = server()
-  const tool = `${rule}__send_message`
+  const tool = `${rule}__set_topic`
   await page.goto('/#settings/permissions')
   await pickOption(rules(page).getByRole('combobox', { name: 'Rule action' }), 'Review')
   await rules(page).getByRole('textbox', { name: 'New rule' }).fill('Bash')
@@ -41,7 +41,7 @@ test('a review rule holds an MCP call until the user edits and allows it', async
 
     await page.goto(`/#agents/${id}`)
     const card = page.getByRole('main').getByRole('region', { name: /^Permission request for / })
-    await expect(card).toContainText('Send message in Chat')
+    await expect(card).toContainText('Set topic in Chat')
     await expect(card.getByRole('button', { name: 'Always' })).toHaveCount(0)
     const text = card.getByRole('group', { name: 'Call fields' }).getByRole('textbox', { name: 'text' })
     await expect(text).toHaveValue(REVIEW_DRAFT)
@@ -52,7 +52,7 @@ test('a review rule holds an MCP call until the user edits and allows it', async
     await expect(page.getByRole('main').getByText(reviewSent('Deploy is done'), { exact: true })).toBeVisible()
     const main = page.getByRole('main')
     await expect(main.getByTestId('edited-mark')).toHaveText(
-      `You edited the text before ${rule.slice(5)}.send_message ran.`,
+      `You edited the text before ${rule.slice(5)}.set_topic ran.`,
     )
     await expect(main.getByTestId('tool-edited')).toBeVisible()
     const draft = main.getByRole('region', { name: "Agent's draft" })
@@ -77,7 +77,7 @@ test('a held call the user edits and then denies says so in plain words and tell
   expect(added.ok(), 'POST /api/permissions/rules').toBe(true)
   try {
     const response = await request.post('/api/tasks', {
-      data: { title: unique('Notifier'), prompt: `Please ${REVIEW_PROMPT} ${rule}__send_message`, sandbox: false },
+      data: { title: unique('Notifier'), prompt: `Please ${REVIEW_PROMPT} ${rule}__set_topic`, sandbox: false },
     })
     const { id } = ((await response.json()) as Envelope<Task>).data
     await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).blocked).not.toBeNull()
@@ -90,7 +90,7 @@ test('a held call the user edits and then denies says so in plain words and tell
 
     await expect(page.getByRole('main').getByText('Not sent.', { exact: true })).toBeVisible()
     await expect(page.getByRole('main').getByTestId('edited-mark')).toHaveText(
-      `You edited the text, then denied ${rule.slice(5)}.send_message. Nothing ran.`,
+      `You edited the text, then denied ${rule.slice(5)}.set_topic. Nothing ran.`,
     )
     await expect(page.getByRole('main').getByTestId('tool-edited')).toHaveCount(0)
     const [held] = await apiData<PermissionRequest[]>(request, `/tasks/${id}/permission-requests`)
