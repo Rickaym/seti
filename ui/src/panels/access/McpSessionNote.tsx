@@ -16,6 +16,7 @@ const STYLE: Record<McpSessionState['status'], { label: string; variant: Variant
   pending: { label: 'pending', variant: 'muted' },
   disabled: { label: 'disabled', variant: 'muted' },
   not_loaded: { label: 'not loaded', variant: 'destructive' },
+  not_in_sandbox: { label: 'not in the sandbox', variant: 'warning' },
 }
 
 const OFF = { label: 'plugin off', variant: 'muted' } as const
@@ -40,6 +41,13 @@ function Reason({ state, broken }: { state: McpSessionState; broken: boolean }) 
   )
 }
 
+const outOfSandbox = (state: McpSessionState) => state.status === 'not_in_sandbox'
+
+const badgeHint = (state: McpSessionState) =>
+  outOfSandbox(state)
+    ? "Seti leaves it out of this agent's sandbox, so no session has it"
+    : `In the latest session, ${new Date(state.at).toLocaleString()}`
+
 interface NoteProps {
   item: AccessItem
   onSignIn?: ((item: AccessItem) => void) | undefined
@@ -56,13 +64,21 @@ export function McpSessionNote({ item, onSignIn, onChange }: NoteProps) {
   const plugin = state.plugin_off
   const style = plugin === undefined ? STYLE[state.status] : OFF
   return (
-    <div className={cn('flex min-w-0 items-start gap-1.5 pt-0.5 text-2xs', plugin !== undefined && 'flex-wrap')}>
-      <Hint text={`In the latest session, ${new Date(state.at).toLocaleString()}`}>
-        <Badge aria-label={`Latest session: ${style.label}`} variant={style.variant}>
+    <div
+      className={cn(
+        'flex min-w-0 items-start gap-1.5 pt-0.5 text-2xs',
+        (plugin !== undefined || outOfSandbox(state)) && 'flex-wrap',
+      )}
+    >
+      <Hint text={badgeHint(state)}>
+        <Badge
+          aria-label={outOfSandbox(state) ? 'Not in the sandbox' : `Latest session: ${style.label}`}
+          variant={style.variant}
+        >
           {style.label}
         </Badge>
       </Hint>
-      <Reason state={state} broken={mcpBroken(item)} />
+      <Reason state={state} broken={mcpBroken(item) && !outOfSandbox(state)} />
       {onChange !== undefined && plugin !== undefined && (
         <div className="basis-full">
           <Hint text={`Turn on the ${plugin.name} plugin for this agent`}>

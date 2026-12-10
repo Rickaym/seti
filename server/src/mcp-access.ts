@@ -8,11 +8,14 @@ import {
 } from '@seti/shared'
 import { sandboxed } from './aws-access.js'
 import { ownProjects, readHostConfig, taskBorrowedServers } from './mcp-borrowed.js'
+import { hostedNames } from './mcp-host.js'
 import { mcpCatalog, serverProblems, taskMcpServers, unloadable } from './mcp-selection.js'
-import { sessionMcp, sessionState } from './mcp-session-status.js'
+import { sandboxState, sessionMcp, sessionState } from './mcp-session-status.js'
 import { tokenServers } from './mcp-sign-in.js'
 import { serverPlugin, taskPluginsOff } from './plugins.js'
+import { grantedConnections } from './proxy-grant.js'
 import { loadsUserServers } from './runtimes/capabilities.js'
+import { headerCovers, sandboxGap, type SandboxGap } from './sandbox-claude-json.js'
 import { signedInServers } from './sandbox-mcp.js'
 
 const MCP_KIND: Record<McpSelectionKind, string> = { config: 'configured', plugin: 'plugin', connector: 'claude.ai' }
@@ -22,28 +25,42 @@ type Json = Record<string, unknown>
 const entryOf = (servers: unknown, name: string): unknown =>
   typeof servers === 'object' && servers !== null && name in servers ? (servers as Json)[name] : undefined
 
-/** How each enabled server stands in the task's latest session; null before its first session. */
-async function sessionStates(task: Task): Promise<(name: string) => McpSessionState | null> {
-  const report = await sessionMcp(task.id)
-  if (report === null) {
+/** Why the agent's sandbox leaves each configured server out; never for an unsandboxed agent. */
+async function sandboxGaps(task: Task): Promise<(name: string, config: unknown) => SandboxGap | null> {
+  if (!(await sandboxed(task))) {
     return () => null
   }
+  const signedIn = signedInServers()
+  const hosted = new Set(await hostedNames())
+  const covered = headerCovers(await grantedConnections(task))
+  return (name, config) =>
+    config === undefined || hosted.has(name) ? null : sandboxGap(name, config, signedIn, covered)
+}
+
+/**
+ * How each enabled server stands for the agent: left out of its sandbox, else as its latest
+ * session has it; null before its first session.
+ */
+async function sessionStates(task: Task): Promise<(name: string) => McpSessionState | null> {
+  const report = await sessionMcp(task.id)
   const host = readHostConfig()
   const projects = (host.projects ?? {}) as Json
   const borrowed = await taskBorrowedServers(task, host)
   const own = [host, ...ownProjects(task.cwd).map((key) => projects[key])].map((entry) =>
     typeof entry === 'object' && entry !== null && 'mcpServers' in entry ? entry.mcpServers : undefined,
   )
-  const isSandboxed = await sandboxed(task)
+  const gapOf = await sandboxGaps(task)
   const pluginsOff = await taskPluginsOff(task.id)
-  const signedIn = signedInServers()
   const stored = tokenServers()
   return (name) => {
     const config = [...own, borrowed].map((servers) => entryOf(servers, name)).find((entry) => entry !== undefined)
+    const gap = gapOf(name, config)
+    if (report === null) {
+      return gap === null ? null : sandboxState(gap, new Date().toISOString())
+    }
     const context = {
       config,
-      sandboxed: isSandboxed,
-      signedIn: signedIn.has(name),
+      gap,
       tokenStored: stored.has(name),
       inSetup: config !== undefined,
       pluginOff: pluginsOff.get(serverPlugin(name) ?? ''),

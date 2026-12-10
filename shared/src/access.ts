@@ -47,9 +47,12 @@ export interface AccessItem extends AccessDefault {
   unusable: string | null
 }
 
-/** How a session has an MCP server: its connection, or not_loaded when its config lacks it. */
+/**
+ * How a session has an MCP server: its connection, not_loaded when its config lacks it, or
+ * not_in_sandbox when the agent's sandbox leaves it out.
+ */
 export interface McpSessionState {
-  status: McpStatus | 'not_loaded'
+  status: McpStatus | 'not_loaded' | 'not_in_sandbox'
   /** Why it failed or is missing, in plain words; null when nothing is wrong. */
   reason: string | null
   /** The OAuth sign-in Seti offers from Settings or the agent's access. */

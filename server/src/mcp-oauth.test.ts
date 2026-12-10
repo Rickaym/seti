@@ -4,7 +4,9 @@ import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mcpLoginRules } from './egress-connections.js'
 import { clientSecretServers, createMcpTokens, loginFor, readMcpLogins, writeRefreshed } from './mcp-oauth.js'
+import { mcpTargets } from './sandbox-mcp.js'
 
 const OLD_ACCESS = ['old', 'access', 'value'].join('-')
 const OLD_REFRESH = ['old', 'refresh', 'value'].join('-')
@@ -145,6 +147,22 @@ describe('tokenFor among allowed logins', () => {
     const logins = readMcpLogins(file)
     expect(logins.map((login) => login.name)).toEqual(['web-staging', 'web-staging-new'])
     expect(await createMcpTokens(file).tokenFor(new URL(shared))).toBe(NEW_ACCESS)
+  })
+})
+
+describe('a server URL with a query', () => {
+  it("gets the sign-in's token from the proxy rule of its host, with the query intact", async () => {
+    const compact = 'https://staging.test/api/mcp?mode=compact'
+    const live = { accessToken: NEW_ACCESS, expiresAt: Date.now() + 3_600_000 }
+    writeFile({
+      'staging|1': entry({ serverName: 'staging', serverUrl: compact, ...live }),
+      'other|2': entry({ serverName: 'other', serverUrl: 'https://staging.test/other/mcp' }),
+    })
+    const tokens = createMcpTokens(file)
+    expect(mcpTargets(tokens)).toEqual(['staging.test:443'])
+    const [rule] = mcpLoginRules(mcpTargets(tokens), async (url) => ({ token: await tokens.tokenFor(url) }))
+    expect(rule).toMatchObject({ hosts: ['staging.test'], port: 443, header: 'authorization' })
+    expect(await rule?.value(new URL(compact))).toBe(`Bearer ${NEW_ACCESS}`)
   })
 })
 

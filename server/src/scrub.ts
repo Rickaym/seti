@@ -6,7 +6,7 @@ const MAX_DETAIL_TEXT = 500
 /** Detail fields named as long keep their line breaks up to this length. */
 export const MAX_LONG_DETAIL_TEXT = 4000
 
-const SECRET_WORD = String.raw`(?:password|passwd|secret|token|credentials?|api[_-]?key|apikey|access[_-]?key|private[_-]?key|key)`
+export const SECRET_WORD = String.raw`(?:password|passwd|secret|token|credentials?|api[_-]?key|apikey|access[_-]?key|private[_-]?key|key)`
 const VALUE = String.raw`("[^"]*"|'[^']*'|[^\s&"',;]+)`
 
 /** Bounded repeats keep every rule linear, even on megabytes of dotted or minified text. */

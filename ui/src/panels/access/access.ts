@@ -41,7 +41,7 @@ export function useAccessCatalog() {
   return { catalog, saveDefault }
 }
 
-const BROKEN: ReadonlySet<McpSessionState['status']> = new Set(['needs-auth', 'failed', 'not_loaded'])
+const BROKEN: ReadonlySet<McpSessionState['status']> = new Set(['needs-auth', 'failed', 'not_loaded', 'not_in_sandbox'])
 
 /** An enabled MCP server the agent's latest session could not use, not one whose plugin is off. */
 export const mcpBroken = (item: AccessItem) =>

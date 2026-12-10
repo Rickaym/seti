@@ -505,6 +505,21 @@ prompt, file and command output the agent sends, so add only a server you would 
   128k window, Seti gives the agent a lean set of its own tools and starts your servers that are
   on only by default off (RT-18); turn on in the agent's settings only the servers it needs.
 
+## MCP servers in the sandbox
+
+A sandboxed agent's Claude Code config holds only the MCP servers that carry no value of their
+own. A server with keys in its headers or variables enters as its transport and URL only, and only
+when the egress proxy adds the keys: you signed in to it with OAuth on the host, or the agent's
+credential has a connection with a header for its host. A server URL can carry a key as well, so
+Seti reads it. A user name or password in the URL, or a query parameter whose name says it holds a
+credential (key, token, secret, auth, password, signature, session, cookie and the like) or whose
+value has a known credential's shape or is long and random, keeps the server out of the sandbox,
+signed in or not. Any other query, such as `?mode=compact`, passes unchanged, and the proxy finds
+the sign-in by host and path, so the token still reaches the server. The agent's access shows each
+enabled server the sandbox leaves out as not in the sandbox, with the reason, which names the
+parameter and never its value. To use a server whose URL carries a key, put the key in a
+connection with a header for the server's host instead.
+
 ## MCP sign-ins that return to Seti
 
 A sign-in to an MCP server that you start in your own browser comes back to
