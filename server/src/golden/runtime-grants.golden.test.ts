@@ -50,7 +50,13 @@ const CONNECTIONS = [
 
 const task = { id: 't1', profile_id: 'p1', runtime: 'claude' } as Task
 
-const HOST_ENV = { PATH: '/usr/bin', LANG: 'C.UTF-8', LC_ALL: 'C', GITHUB_TOKEN: 'host-secret' }
+const HOST_ENV = {
+  PATH: '/usr/bin',
+  LANG: 'C.UTF-8',
+  LC_ALL: 'C',
+  GITHUB_TOKEN: 'host-secret',
+  PNPM_HOME: '/home/user/.local/share/pnpm',
+}
 
 /** The environment with the host's user name left out, which differs between machines. */
 const portable = (env: Record<string, string>) => ({ ...env, USER: '<user>', LOGNAME: '<user>' })
@@ -85,13 +91,7 @@ const envs = () => ({
   geminiKeyless: portable(
     sandboxEnv(HOST_ENV, '/home/agent', { github: false, connectors: false, gemini: { modelKey: null } }),
   ),
-  claudeRooted: portable(
-    sandboxEnv({ ...HOST_ENV, PNPM_HOME: '/home/user/.local/share/pnpm' }, '/agents/t1/rw/home', {
-      github: true,
-      connectors: false,
-      rooted: true,
-    }),
-  ),
+  claudeRooted: portable(sandboxEnv(HOST_ENV, '/agents/t1/rw/home', { github: true, connectors: false })),
 })
 
 /** What each runtime's adapter declares, with functions named rather than shown. */

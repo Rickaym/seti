@@ -213,7 +213,7 @@ with another top-level folder.
 Each agent's runtime process, each `!` command, its terminal and the rewind helper run under
 bubblewrap with their own PID, network, IPC and UTS namespaces. `server/src/sandbox-mounts.ts`
 builds the mount list of SBX-2: a private home under `~/.seti/sandbox`, the agent's folder under
-`SETI_SCRATCH_ROOT`, its workspace and package caches read-write; the system, toolchains, Claude
+`SETI_SCRATCH_ROOT` and its workspace read-write; the system, toolchains, Claude
 Code configuration and approved shared tool folders read-only. The directory the server runs from
 is never mounted, except the shared tool server's own file, read-only. Ubuntu 23.10 and later need
 the AppArmor profile for `bwrap` that the installer adds ([Setup](setup.md#sandbox)).
