@@ -3104,6 +3104,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   answers. After a deploy, a view that fails to load reloads once per build if the server answers
   and no form is unsaved, else offers Update (API-20). A failure toast stays until dismissed.
 - API-17: Every flow, full configuration included, MUST work on a phone-sized client.
+- API-24: The web client has two layouts, classic by default and Calm, chosen per browser on
+  Settings, General or from the palette; the choice is a display preference of that browser, so
+  no tool sets it. Calm draws a sky bar across the top of every screen with the wordmark, the
+  day's band and the status items, which stand in for the status bar wherever this document names
+  it. Under it a sidebar holds New agent, search, Home, Requests and the EA, the agent list, and at
+  its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
+  Context, the sections mods add and Settings, each with its count and a mark on the open page.
+  Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
+  1100 px wide it starts as a rail. Opening Settings or Context puts that area's list in the
+  sidebar in place of its content, under a Back row that returns to the page open before. On a
+  phone a strip with the band and the status items sits under the system bar, and a tab bar holds
+  Agents, Home, Requests and More, which holds the tools, the EA, group chat and the mods'
+  navigation views; an open agent or settings page takes the screen without the tab bar.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files
