@@ -8,6 +8,7 @@ import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { Switch } from '@/components/ui/switch'
+import { useBatches } from '@/hooks/useBatches'
 import { useBusy } from '@/hooks/useBusy'
 import { useNow } from '@/hooks/useNow'
 import { unfurlerNames } from '@/lib/share-views'
@@ -18,6 +19,8 @@ import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from './layout
 
 const ROW = 'grid gap-2 border-b border-border px-3 py-2.5 last:border-b-0'
 const NOW_TICK_MS = 60_000
+/** Links mounted at first and added each time the end of the list scrolls into view. */
+const BATCH = 50
 
 const isOpen = (share: Share, now: number) => share.revoked_at === null && Date.parse(share.expires_at) > now
 
@@ -95,6 +98,7 @@ function SharesCard({ list, onChange }: { list: ShareList; onChange: () => void 
   const confirm = useConfirm()
   const { busy, run } = useBusy()
   const now = useNow(true, NOW_TICK_MS)
+  const { shown, sentinel } = useBatches(list.shares.length, BATCH)
   const openCount = list.shares.filter((share) => isOpen(share, now)).length
   const revokeAll = async () => {
     const message = `Revoke all ${String(openCount)} open links?`
@@ -120,7 +124,12 @@ function SharesCard({ list, onChange }: { list: ShareList; onChange: () => void 
       {list.shares.length === 0 ? (
         <CardNote>No file is shared. Open a file in an agent's Files and use Share to make a link.</CardNote>
       ) : (
-        list.shares.map((share) => <ShareRow key={share.id} share={share} now={now} onChange={onChange} />)
+        <>
+          {list.shares.slice(0, shown).map((share) => (
+            <ShareRow key={share.id} share={share} now={now} onChange={onChange} />
+          ))}
+          {shown < list.shares.length && <div ref={sentinel} className="h-8" />}
+        </>
       )}
     </SettingsCard>
   )
