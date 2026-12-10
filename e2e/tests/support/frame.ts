@@ -1,10 +1,8 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test'
+import { LAYOUT_KEY } from './calm-layout.js'
 
 /** The frame a page draws: classic, or Calm behind the layout switch. */
 export type Layout = 'classic' | 'calm'
-
-/** The localStorage entry the Calm layout switch keeps in each browser. */
-const LAYOUT_KEY = 'seti.layout'
 
 const layouts = new WeakMap<BrowserContext, Layout>()
 
