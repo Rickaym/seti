@@ -35,6 +35,7 @@ async function headOf(task: Task) {
     task_id: task.id,
     title: task.title,
     cwd: task.cwd,
+    runtime: task.runtime,
     sandboxed: task.sandbox && (await sandboxPolicy.get()).enabled,
     docker: task.docker,
     keeps_cwd: row?.record === undefined || row.record === null ? true : row.record.work === null,

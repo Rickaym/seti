@@ -138,12 +138,19 @@ export async function recoverRootMove(taskId: string): Promise<boolean> {
   )
 }
 
-/** At start-up, before any turn: shows agents a move left stuck, and takes back cut-off moves. */
+/**
+ * At start-up, before any turn: shows agents a move left stuck, and takes back cut-off moves and
+ * undos, each in the agent's lane as the operator's undo does.
+ */
 export async function recoverAtStart(): Promise<void> {
   for (const row of await rootMoves.all()) {
     if (row.state === 'stuck') {
       await showMoveStall(row.task_id)
     }
   }
-  await recoverRootMoves(['moving', 'undoing'])
+  for (const row of await rootMoves.all()) {
+    if (row.state === 'moving' || row.state === 'undoing') {
+      await recoverRootMove(row.task_id)
+    }
+  }
 }

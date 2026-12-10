@@ -40,7 +40,11 @@ async function cwdsOf(dir: string): Promise<Set<string>> {
   const names = (await fs.promises.readdir(dir)).filter((name) => name.endsWith('.jsonl'))
   const cwds = new Set<string>()
   for (const name of names) {
-    const cwd = await transcriptCwd(path.join(dir, name))
+    const file = path.join(dir, name)
+    if (lstat(file)?.isFile() !== true) {
+      throw new Lasting(`${file} is not a plain file`)
+    }
+    const cwd = await transcriptCwd(file)
     if (cwd !== null) {
       cwds.add(cwd)
     }

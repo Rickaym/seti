@@ -80,7 +80,7 @@ describe('seti roots, run as the operator runs it', () => {
     expect(plan.code).toBe(0)
     expect(plan.out).toContain(`READY ${agent.task.id} "Cli one"`)
     expect(plan.out).toMatch(
-      /sandboxed (yes|no), docker no, keeps its working directory no, verified no, [\d.]+ MB in all/,
+      /runtime claude, sandboxed yes, docker no, keeps its working directory no, verified no, [\d.]+ MB in all/,
     )
     expect(plan.out).toContain(`${agent.work} -> `)
 
@@ -139,9 +139,7 @@ describe('seti roots, run as the operator runs it', () => {
     expect(all.code).toBe(1)
     const lines = all.out.split('\n')
     expect(lines).toContain(`MOVED ${first.task.id}`)
-    expect(lines).toContain(
-      `SKIPPED ${docker.task.id}: Docker is on; move it with seti roots move ${docker.task.id} once you decide`,
-    )
+    expect(lines).toContain(`SKIPPED ${docker.task.id}: Docker is on, and its containers name the old paths`)
     expect(lines.some((line) => line.startsWith(`FAILED ${broken.task.id}: `))).toBe(true)
     expect(lines).toContain('Stopped at the first failure; no later agent was touched.')
     expect(await rootMoves.get(last.task.id)).toBeUndefined()

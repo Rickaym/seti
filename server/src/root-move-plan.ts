@@ -8,6 +8,7 @@ import { errorText } from './error-text.js'
 import { readMounts, sameMount, type MountPoint } from './mount-of.js'
 import { sandboxDirOf, scratchDirOf } from './owned-dirs.js'
 import { within } from './path-within.js'
+import { ineligibleReason } from './root-move-eligible.js'
 import { Lasting, lstat, requireFolder } from './root-move-folders.js'
 import { localMcpProblem, projectMoves } from './root-move-projects.js'
 import { SECRETS, workspaceDir } from './workspace/dir.js'
@@ -204,9 +205,9 @@ async function planned(task: Task, at: number, mounts: readonly MountPoint[] | n
   const { steps, moves } = folderMoves(root, sources)
   const rewrites = moves.toSorted((a, b) => b.from.length - a.from.length)
   const work = moves.find((move) => move.from === sources.work) ?? null
-  const mcp = localMcpProblem(work)
-  if (mcp !== null) {
-    return lasting(mcp)
+  const skip = (await ineligibleReason(task, work)) ?? localMcpProblem(work)
+  if (skip !== null) {
+    return lasting(skip)
   }
   const projects = await projectMoves(task, work, (dir) => rewritten(dir, rewrites))
   const plan: RootMovePlan = {

@@ -28,6 +28,8 @@ export interface RootMoveCheck {
   reason: string | null
   root: string
   cwd: string
+  /** The runtime it runs on, such as claude. */
+  runtime: string
   /** It runs in Seti's sandbox. */
   sandboxed: boolean
   /** Its Docker switch is on. */

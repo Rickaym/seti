@@ -14,8 +14,8 @@ Commands:
   plan [<agent id>]    dry run: what each agent's move would rename, with sizes, or why not
   move <agent id>      move one idle agent now, after writing a manifest of its old layout
   verify <agent id>    check a moved agent without running a turn; prints a table
-  move-all             move every ready agent without Docker, one after another, stopping at the
-                       first failure; refused until a moved agent passed verify, unless given
+  move-all             move every ready agent one after another, stopping at the first failure;
+                       refused until a moved agent passed verify, unless given
                        ${STAGING_FLAG}
   undo <agent id>      take one agent's move back to its old layout
 `
@@ -68,7 +68,7 @@ function printCheck(check: RootMoveCheck): void {
   const why = check.reason === null ? '' : `: ${check.reason}`
   say(`${check.state.toUpperCase()} ${check.task_id} "${check.title}"${why}`)
   say(
-    `  sandboxed ${yes(check.sandboxed)}, docker ${yes(check.docker)}, keeps its working directory ` +
+    `  runtime ${check.runtime}, sandboxed ${yes(check.sandboxed)}, docker ${yes(check.docker)}, keeps its working directory ` +
       `${yes(check.keeps_cwd)}, verified ${yes(check.verified)}, ${mb(check.bytes, check.capped)} in all`,
   )
   if (check.root !== '') {
@@ -103,9 +103,9 @@ async function move(id: string): Promise<boolean> {
 }
 
 /**
- * Moves every ready agent without Docker in turn; one refused now is left, one with Docker is
- * named for a move of its own, and the first failure stops the run. Refused until a moved agent
- * passed verify, unless the operator types the flag that overrides it.
+ * Moves every ready agent in turn, after naming each skipped one with its reason; one refused now
+ * is left, and the first failure stops the run. Refused until a moved agent passed verify, unless
+ * the operator types the flag that overrides it.
  */
 async function moveAll(flags: readonly string[]): Promise<number> {
   const checks = await call<RootMoveCheck[]>('GET', '')
@@ -114,10 +114,11 @@ async function moveAll(flags: readonly string[]): Promise<number> {
     return 1
   }
   const ready = checks.filter((check) => check.state === 'ready')
+  for (const check of checks.filter((each) => each.state === 'skipped')) {
+    say(`SKIPPED ${check.task_id}: ${check.reason ?? ''}`)
+  }
   for (const check of ready) {
-    if (check.docker) {
-      say(`SKIPPED ${check.task_id}: Docker is on; move it with seti roots move ${check.task_id} once you decide`)
-    } else if (!(await move(check.task_id))) {
+    if (!(await move(check.task_id))) {
       say('Stopped at the first failure; no later agent was touched.')
       return 1
     }

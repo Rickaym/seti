@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { newAgentRoot } from './agent-paths.js'
 import { AGENTS_ROOT, CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME, WORKTREE_ROOT } from './config.js'
 import { sql, tasks } from './db.js'
+import { moveIdleAgents } from './dreams/root-moves.js'
 import { planRootMove, previewRootMove } from './root-move-plan.js'
 import { moveIntoRoot } from './root-move.js'
 import { projectSlug } from './sandbox-mounts.js'
@@ -53,27 +54,40 @@ const refusedWith = async (taskId: string, reason: RegExp | string) => {
   expect((await reload(taskId)).root).toBeNull()
 }
 
-describe('an agent working in a folder it was given', () => {
-  it("keeps the user's folder as its working directory and gets a root for files and state", async () => {
-    const cwd = fs.mkdtempSync(path.join(path.dirname(SETI_HOME), 'users-repo-'))
-    const id = await givenFolderAgent(cwd)
-    const plan = (await planRootMove(await reload(id))).plan
-    expect(plan).toMatchObject({ work: null, cwd })
-    const mine = fs.readFileSync(path.join(cwd, 'main.py'))
-    expect(await moveIntoRoot(id)).toMatchObject({ moved: true })
-    const task = await reload(id)
-    expect(task).toMatchObject({ cwd, root: newAgentRoot(id) })
-    expect(fs.readdirSync(path.join(newAgentRoot(id), 'rw', 'work'))).toEqual([])
-    expect(fs.readFileSync(path.join(newAgentRoot(id), 'files', 'notes.md'), 'utf8')).toBe('# Notes\n')
-    expect(fs.readFileSync(path.join(cwd, 'main.py'))).toEqual(mine)
-    expect(fs.lstatSync(cwd).isSymbolicLink()).toBe(false)
-    expect(fs.existsSync(path.join(CLAUDE_HOME, 'projects', projectSlug(cwd), 'session.jsonl'))).toBe(true)
+describe('agents a move is not proven for, left to stay by the sweep, move-all and a move by id', () => {
+  const owns = 'it keeps a working directory of its own, which moves are not proven for'
+
+  it("skips an agent working in the user's folder or a Seti worktree", async () => {
+    const users = fs.mkdtempSync(path.join(path.dirname(SETI_HOME), 'users-repo-'))
+    const given = await givenFolderAgent(users)
+    expect((await planRootMove(await reload(given))).refusal).toEqual({ reason: owns, lasting: true })
+    const before = await listing()
+    expect(await moveIntoRoot(given, { operator: true })).toMatchObject({ moved: false, reason: owns })
+    expect(await listing()).toEqual(before)
+    const worktree = await givenFolderAgent(path.join(WORKTREE_ROOT, `widget-${randomUUID().slice(0, 8)}`))
+    expect((await planRootMove(await reload(worktree))).refusal?.reason).toBe(owns)
   })
 
-  it('keeps a worktree Seti made as its working directory', async () => {
-    const cwd = path.join(WORKTREE_ROOT, `widget-${randomUUID().slice(0, 8)}`)
-    const id = await givenFolderAgent(cwd)
-    expect(await planRootMove(await reload(id))).toMatchObject({ plan: { work: null, cwd }, refusal: null })
+  it('skips a Codex agent, an unsandboxed one and one with Docker on, the nightly sweep too', async () => {
+    const codex = await oldAgent('On codex')
+    await sql`UPDATE task SET runtime = 'codex' WHERE id = ${codex.task.id}`
+    const loose = await oldAgent('Unsandboxed')
+    await sql`UPDATE task SET sandbox = 0 WHERE id = ${loose.task.id}`
+    const docker = await oldAgent('With docker')
+    await sql`UPDATE task SET docker = TRUE WHERE id = ${docker.task.id}`
+    const reasons = await Promise.all(
+      [codex, loose, docker].map(async (agent) => (await planRootMove(await reload(agent.task.id))).refusal),
+    )
+    expect(reasons).toEqual([
+      { reason: 'it runs on codex, whose session Seti does not check after a move', lasting: true },
+      { reason: "it runs without Seti's sandbox, which moves are not proven for", lasting: true },
+      { reason: 'Docker is on, and its containers name the old paths', lasting: true },
+    ])
+    const moved = await moveIdleAgents({ deadline: Date.now() + 60_000 })
+    expect(moved).not.toEqual(expect.arrayContaining([codex.task.id]))
+    for (const agent of [codex, loose, docker]) {
+      expect((await reload(agent.task.id)).root).toBeNull()
+    }
   })
 })
 

@@ -114,11 +114,14 @@ export async function inSandboxChecks(
 /**
  * The transcript the runner resumes: the agent's stored session under the project folder of its
  * working directory, where the session's start looks for it, with its size; a problem when it is
- * missing. Other runtimes keep their sessions in the agent's home, which moved whole.
+ * missing. A session of another runtime cannot be checked, which fails.
  */
 export function sessionCheck(task: Task): VerifyCheck {
-  if (task.runtime !== 'claude' || task.session_id === null) {
-    return check(`session: the ${task.runtime} runtime keeps it in the agent's home`, null)
+  if (task.runtime !== 'claude') {
+    return check(`session of the ${task.runtime} runtime`, "Seti cannot check this runtime's session after a move")
+  }
+  if (task.session_id === null) {
+    return check('session: none to resume', null)
   }
   const file = path.join(CLAUDE_HOME, 'projects', projectSlug(task.cwd), `${task.session_id}.jsonl`)
   const size = fs.statSync(file, { throwIfNoEntry: false })?.size

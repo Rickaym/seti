@@ -60,6 +60,20 @@ describe("Claude Code's project folders of a moved agent", () => {
   })
 })
 
+describe('a transcript that is a link', () => {
+  it('is never followed: the move is refused', async () => {
+    const agent = await oldAgent('Planted link')
+    const folder = path.join(projects, projectSlug(agent.clone))
+    const outside = path.join(path.dirname(CLAUDE_HOME), 'outside.jsonl')
+    write(outside, transcript('/somewhere/else'))
+    fs.symlinkSync(outside, path.join(folder, 'planted.jsonl'))
+    expect((await planRootMove(agent.task)).refusal).toEqual({
+      reason: `${path.join(folder, 'planted.jsonl')} is not a plain file`,
+      lasting: true,
+    })
+  })
+})
+
 describe("the user's own MCP servers for a folder that moves", () => {
   it('make the move a lasting skip, naming the folder and never the settings', async () => {
     const agent = await oldAgent('Own servers')
