@@ -165,7 +165,7 @@ test('Enter starts a planned agent in a fresh folder of its own, without a setup
   await expect(main(page)).not.toContainText('Set up:')
   const task = await apiData<Task>(request, `/tasks/${id}`)
   expect(task).toMatchObject({ repo_id: null, repos: [], dirs: [], worktree: false, sandbox: true, home_access: false })
-  expect(path.dirname(task.cwd)).toBe(path.join(paths.home, 'work'))
+  expect(task.cwd).toBe(path.join(task.root ?? '', 'rw', 'work'))
   expect(fs.statSync(task.cwd).isDirectory()).toBe(true)
   expect(await grantedAccess(request, id)).toEqual([])
 
@@ -248,7 +248,7 @@ test('a start request from an older tab that still names a repo and a directory 
   expect(response.ok()).toBe(true)
   const task = ((await response.json()) as { data: Task }).data
   expect(task).toMatchObject({ repo_id: null, repos: [], worktree: false })
-  expect(path.dirname(task.cwd)).toBe(path.join(paths.home, 'work'))
+  expect(task.cwd).toBe(path.join(task.root ?? '', 'rw', 'work'))
   const direct = await request.post('/api/tasks', {
     data: { title: 'Old script', prompt: 'Say hello', cwd: paths.checkout, repo_id: web.id, sandbox: false },
   })

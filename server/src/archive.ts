@@ -232,8 +232,9 @@ export async function archiveTask(taskId: string, options: ArchiveOptions): Prom
     inBackground('archive docker', async () => endAgentDocker(task, 'archived'))
   }
   inBackground('archive files', async () => {
+    const freed = options.removeWorktree && options.ruleDays === undefined ? await freeArchivedClones(task.id) : []
     await bundleTaskFiles(task.id)
-    return options.removeWorktree && options.ruleDays === undefined ? freeArchivedClones(task.id) : []
+    return freed
   })
   return report
 }

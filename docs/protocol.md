@@ -79,6 +79,11 @@ between two steps; an interrupt; a hook at subagent start.
 - ENT-7: An archived agent MUST refuse every write but delete, restore, a workspace move and the user
   marking it seen (409).
 - ENT-8: `home_access` MUST be false for every new agent and MUST only ever change to false.
+- ENT-9: Every new agent gets a root of its own, `<agents root>/<id>/`, mode 700, made by the
+  control room before the agent's first turn and stored as its `root`; every first-level entry of
+  the agents root is an agent's id. The root holds `rw/` with the agent's `home/`, `tmp/` and
+  `work/`, and beside it `files/` (its workspace), `run/`, `ssh/` and `secrets/`. The agent
+  starts in `rw/work`. An agent without a root keeps the folders it had.
 
 ### 3.2 Turn, session, workspace
 
@@ -883,7 +888,7 @@ interrupted only for that.
   folder, platform workspace, a private home, `/tmp` and package caches read-write, and system,
   toolchains, runtime configuration and approved shared tool folders read-only. Other agents'
   folders, credential stores, SSH and cloud configuration, database and cache sockets and the
-  control room's data MUST NOT be visible.
+  control room's data MUST NOT be visible. A rooted agent's sandbox is laid out as SBX-22 says.
 - SBX-7: `home_access` adds the user's top-level non-dot home folders read-write, with their
   repository config and hooks read-only.
 - SBX-17: A folder the user gave an agent read only (KIT-4) MUST be mounted read-only in its
@@ -980,6 +985,26 @@ interrupted only for that.
   remove the storage from inside the slice.
   Why: a filter in front of the host's root daemon is a parser against the daemon's, with root
   on the host as the prize; a rootless engine behind the sandbox has no such parser.
+- SBX-22: A rooted agent's (ENT-9) sandbox binds its `rw/` read-write as one mount at its host
+  path, with `$HOME` at `rw/home` and `/tmp` a link to `rw/tmp`, so hard links and renames work
+  between its home, `/tmp` and working folder; `/tmp` is a bind of `rw/tmp` instead only where a
+  folder the sandbox mounts lies under `/tmp`. `files/` is read-write and `run/` and `ssh/` are
+  read-only at their sandbox places; the root itself, `secrets/` and every other agent's root
+  MUST NOT be visible. No folder inside `rw/` is mounted again and no shared package cache is
+  mounted, so every tool's cache stays in the agent's own home; toolchains are read-only at their
+  host paths and again at the same places under `rw/home`, and the ssh files at both homes, since
+  ssh reads the home of the user's account. Outside the sandbox the agent gets the same folders
+  and `/tmp` through `TMPDIR`, and keeps the user's home; nothing enforces it there, and its prompt
+  says so.
+  Why: two bind mounts of one disk are two mounts, and a link across them fails, so a tool that
+  links from its cache copied every package into every checkout.
+- SBX-23: Before every start of a rooted agent's sandbox the control room MUST check that `rw/`,
+  `rw/home`, `rw/tmp` and `rw/work` are each a real folder, not a link, and refuse to start
+  otherwise, naming the folder. Inside the agents root a sandbox MAY mount only the agent's own
+  `rw/` and `files/`; a folder above the agents root MUST be refused for a rooted agent and is
+  covered over it for an older one.
+  Why: the agent can rename those folders and plant a link that the control room would then
+  follow on the host.
 - SBX-21: The user MAY turn on Seti's proxy for an agent while it runs unsandboxed; it is off for
   every agent until then, only the user changes it (ACT-3), and each change is audited and noted
   (ACT-7). While on, the agent's egress proxy also listens on the host's loopback, on a random
@@ -1736,6 +1761,9 @@ text/plain`), the message quoted as written and the note then; the card offers i
   and the runtime's and control room's data are refused. The workspace and the sandbox roots are
   read-only. The user MAY save text naming the content it replaces; delegates only read, and the
   EA never key or env files.
+- HST-14: For a rooted agent the Files view shows two roots: Files, its `files/` under the root id
+  `workspace`, and Folder, `rw/work`, beside the folder it moved into when it moved; nothing else
+  of its root is served. A working folder the agent swapped for a link is not shown.
 - HST-10: Attachments are staged outside every sandbox and land in the agent's workspace under a
   new name; a link planted at the target is replaced, never followed.
 - HST-11: A tool server whose own OAuth client signs in with a secret that the runtime does not
@@ -2463,6 +2491,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - RES-15: Archive packs the agent's folders and transcript; restore puts them back; delete removes
   them, without a shell, and only a real directory one level below an owned root that no other
   agent uses.
+- RES-31: For a rooted agent archive first removes clones in `rw/work` whose work is on a remote
+  (RES-25), then packs `rw/work` and `files/`, leaving out its home, `/tmp`, secrets and
+  rebuildable folders, and removes the whole root; restore makes the root again and unpacks both;
+  delete removes the root. Each acts only on a root whose folders pass SBX-23, that no other agent
+  uses and no process works in.
 - RES-16: Clean removes only rebuildable folders (dependencies, virtualenvs, caches by name; build
   output only where its repository ignores it) inside folders the control room made for one agent,
   and only those both its preview and the confirm name. It MUST NOT remove a folder version control

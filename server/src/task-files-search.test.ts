@@ -67,7 +67,7 @@ const lines = (result: FileSearch) => (result.hits as FileTextHit[]).map((hit) =
 
 async function context(): Promise<FileContext> {
   const task = await requireTask(TASK)
-  const rules = fileRules(task.id, await sandboxPolicy.get(), sandboxContext())
+  const rules = fileRules(task, await sandboxPolicy.get(), sandboxContext())
   return { task, rules, roots: taskRoots(task, rules) }
 }
 

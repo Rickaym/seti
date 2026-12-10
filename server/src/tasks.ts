@@ -13,6 +13,7 @@ import {
   type TaskSetup,
 } from '@seti/shared'
 import { accessSummary, applyStartAccess, awsWithProfile, planStartAccess } from './agent-access.js'
+import { createAgentRoot, rootWorkFolder } from './agent-root.js'
 import { audit, auditPrLink } from './audit.js'
 import { capabilityCache } from './capabilities.js'
 import { requireRuntime } from './codex-status.js'
@@ -29,12 +30,12 @@ import { refuseUndeclared } from './runtime-features.js'
 import { pickedRuntime } from './runtime-offers.js'
 import { runsUnsandboxed } from './runtimes/capabilities.js'
 import { noteSetting } from './setting-notes.js'
+import { agentRoots } from './store/agent-roots.js'
 import { contextPacks, taskContextPacks } from './store/context.js'
 import { profiles } from './store/credentials.js'
 import { taskMcpChoices } from './store/mcp.js'
 import { setiPlugins, taskPluginChoices } from './store/plugins.js'
 import { prDismissals } from './store/pr-discovery.js'
-import { createScratchDir } from './task-location.js'
 import { rehandleAfterRename } from './team-rename.js'
 import { placeAttachments } from './uploads.js'
 import { startWorkspace } from './workspaces.js'
@@ -97,7 +98,7 @@ async function auditCreated(task: Task, actor: AuditActor): Promise<void> {
   })
 }
 
-/** Creates the task row and its own fresh folder, calls onCreated, then starts the first turn. */
+/** Creates the task row and its own fresh root, calls onCreated, then starts the first turn. */
 export async function startTask(
   input: TaskRequest,
   onCreated?: (taskId: string) => void | Promise<void>,
@@ -112,7 +113,8 @@ export async function startTask(
   const access = await planStartAccess(input.access, input.profile_id)
   const workspace = await startWorkspace(input.workspace_id)
   const id = randomUUID()
-  const cwd = createScratchDir(id, input.title)
+  const root = createAgentRoot(id)
+  const cwd = rootWorkFolder(root)
   await tasks.insert({
     id,
     title: input.title,
@@ -131,6 +133,7 @@ export async function startTask(
     requested_effort: input.effort ?? null,
     delegated_by: input.delegated_by ?? null,
   })
+  await agentRoots.set(id, root)
   capabilityCache.prewarm(cwd)
   await taskContextPacks.set(id, packIds)
   await taskPluginChoices.setOptOuts(id, input.disabled_plugin_ids)

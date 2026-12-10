@@ -23,7 +23,7 @@ interface Granted {
 }
 
 async function contextOf(task: Task): Promise<FileContext> {
-  const rules = fileRules(task.id, await sandboxPolicy.get(), sandboxContext())
+  const rules = fileRules(task, await sandboxPolicy.get(), sandboxContext())
   return { task, rules, roots: taskRoots(task, rules) }
 }
 

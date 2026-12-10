@@ -74,7 +74,7 @@ describe('secret files', () => {
   it('never serves the secrets folder in the Files view', async () => {
     const taskId = `secret-files-${randomUUID()}`
     const file = writeSecretFile(taskId, 'API_TOKEN', fixtureValue())
-    const rules = fileRules(taskId, await sandboxPolicy.get(), sandboxContext())
+    const rules = fileRules({ id: taskId, root: null }, await sandboxPolicy.get(), sandboxContext())
     expect(pathProblem(fs.realpathSync(file), rules)).toMatch(/holds secrets/)
     expect(pathProblem(fs.realpathSync(workspaceDir(taskId)), rules)).toBeNull()
   })

@@ -19,7 +19,7 @@ export async function endAgentDocker(
   task: Pick<Task, 'id' | 'title' | 'root'>,
   why: 'archived' | 'off' | 'collected',
 ): Promise<void> {
-  const failed = await endEngine(task.id, agentPaths(task).state)
+  const failed = await endEngine(task.id, agentPaths(task))
   await containersThere(task.id)
   if (why === 'off' && failed === null) {
     return

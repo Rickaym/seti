@@ -1,10 +1,13 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import type { Task } from '@seti/shared'
+import { workFolderOf } from './agent-paths.js'
 import { audit } from './audit.js'
-import { busyReason } from './busy-dirs.js'
+import { busyReason, gitDirOf } from './busy-dirs.js'
 import { tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { folderUnsavedWork } from './git-state.js'
-import { removalRefusal, removeOwnedDir } from './owned-dirs.js'
+import { removalRefusal, removeNestedRepo, removeOwnedDir } from './owned-dirs.js'
 import { forgetSizes, freshSize } from './size-cache.js'
 import { folderClaims } from './store/folder-claims.js'
 import { inLane } from './task-lane.js'
@@ -17,15 +20,47 @@ export interface CloneOutcome {
   kept_because: string | null
 }
 
+/** How one clone is checked and removed: right in the work root, or in an agent's root. */
+interface CloneRemoval {
+  refusal: (dir: string) => string | null
+  remove: (dir: string) => Promise<string | null>
+}
+
+const inWorkRoot = (others: readonly Task[]): CloneRemoval => ({
+  refusal: (dir) => removalRefusal(dir, 'scratch', others),
+  remove: async (dir) => removeOwnedDir(dir, 'scratch', others),
+})
+
+/** A rooted agent's clones sit in its working folder, which the agent itself still names. */
+const inRoot = (task: Task & { root: string }, others: readonly Task[]): CloneRemoval => {
+  const inside = { base: task.root, root: 'agents' as const }
+  return {
+    refusal: () => null,
+    remove: async (dir) => removeNestedRepo(dir, inside, others, [...others, task]),
+  }
+}
+
+/** The repositories right in a rooted agent's working folder. */
+async function rootClones(task: Task): Promise<string[]> {
+  const work = workFolderOf(task)
+  if (work === null || !fs.existsSync(work)) {
+    return []
+  }
+  return (await fs.promises.readdir(work, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(work, entry.name))
+    .filter((dir) => gitDirOf(dir) !== null)
+}
+
 /** Removes a clone when no other agent uses it, nothing works in it and it holds no unsaved work. */
-async function freeClone(dir: string, others: readonly Task[]): Promise<CloneOutcome> {
+async function freeClone(dir: string, how: CloneRemoval): Promise<CloneOutcome> {
   const kept = (reason: string): CloneOutcome => ({ dir, bytes: null, kept_because: reason })
-  const refusal = removalRefusal(dir, 'scratch', others) ?? (await busyReason(dir)) ?? (await folderUnsavedWork(dir))
+  const refusal = how.refusal(dir) ?? (await busyReason(dir)) ?? (await folderUnsavedWork(dir))
   if (refusal !== null) {
     return kept(refusal)
   }
   const { bytes } = await freshSize(dir)
-  const removal = await removeOwnedDir(dir, 'scratch', others).catch((e: unknown) => errorText(e))
+  const removal = await how.remove(dir).catch((e: unknown) => errorText(e))
   if (removal !== null) {
     return kept(removal)
   }
@@ -65,9 +100,11 @@ export async function freeArchivedClones(taskId: string): Promise<CloneOutcome[]
       return []
     }
     const others = (await tasks.listAll()).filter((other) => other.id !== taskId)
+    const rooted = task.root === null ? null : { ...task, root: task.root }
+    const how = rooted === null ? inWorkRoot(others) : inRoot(rooted, others)
     const outcomes: CloneOutcome[] = []
-    for (const dir of await clonesOf(taskId)) {
-      outcomes.push(await freeClone(dir, others))
+    for (const dir of rooted === null ? await clonesOf(taskId) : await rootClones(rooted)) {
+      outcomes.push(await freeClone(dir, how))
     }
     if (outcomes.some((outcome) => outcome.kept_because === null)) {
       await auditFreed(task, outcomes)

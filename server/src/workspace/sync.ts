@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { TEAM_TEXT_MAX, type WorkspaceInput } from '@seti/shared'
+import { agentPathsOnDisk } from '../agent-paths.js'
 import { inBackground } from '../background.js'
 import { HttpError } from '../http.js'
 import { appendMessage } from '../runner.js'
@@ -8,7 +9,7 @@ import { inLane, outsideLane } from '../task-lane.js'
 import { postTeamMessage, teamMemberOf, updateMember } from '../team.js'
 import { applyContext, applyPack, type Edit, type Outcome } from './apply.js'
 import { endsDirect, readChatEdit, readChatPost, renderChat, type ChatBase } from './chat.js'
-import { CHAT, CONTEXT, MEMBERS, PACKS, TASK, workspaceDir, type WorkspaceArea } from './dir.js'
+import { CHAT, CONTEXT, MEMBERS, PACKS, TASK, type WorkspaceArea } from './dir.js'
 import { explain, readText, removeIf, swap } from './files.js'
 import { insertNote } from './objects.js'
 import {
@@ -77,7 +78,7 @@ export class Workspace {
 
   constructor(taskId: string) {
     this.taskId = taskId
-    this.dir = workspaceDir(taskId)
+    this.dir = agentPathsOnDisk(taskId).files
   }
 
   /** Runs work on this workspace one piece at a time. */

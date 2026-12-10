@@ -35,7 +35,7 @@ export function checked(snapshot: Snapshot, allowFindings: boolean): boolean {
 
 export async function fileContext(taskId: string): Promise<FileContext> {
   const task = await requireTask(taskId)
-  const rules = fileRules(task.id, await sandboxPolicy.get(), sandboxContext())
+  const rules = fileRules(task, await sandboxPolicy.get(), sandboxContext())
   return { task, rules, roots: taskRoots(task, rules) }
 }
 

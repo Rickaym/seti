@@ -7,9 +7,9 @@ import { readHostConfig } from './mcp-borrowed.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
 import { sandboxClaudeJson, sandboxServers } from './sandbox-claude-json.js'
 import { codexLocks } from './sandbox-codex.js'
+import { mountProblem } from './sandbox-mount-rules.js'
 import {
   hostView,
-  mountProblem,
   projectSlug,
   SANDBOX_CA,
   SANDBOX_RUN,
@@ -82,6 +82,7 @@ const layout = (patch: Partial<SandboxLayout> = {}): SandboxLayout => ({
   setiHome,
   worktreeRoot: path.join(setiHome, 'worktrees'),
   claudeHome,
+  agents: { root: path.join(setiHome, 'agents'), own: [] },
   taskDir,
   cwd: repo,
   dirs: [],

@@ -5,6 +5,8 @@ import { folderIndex, type FolderIndex, withinFolder } from './path-within.js'
 import { codexLocks } from './sandbox-codex.js'
 import { folderSettingsGuards } from './sandbox-folder-settings.js'
 import { geminiLocks } from './sandbox-gemini.js'
+import { homeInside, inHomeInside, privateMounts, sshMounts } from './sandbox-home.js'
+import { mountProblem, type AgentsRule } from './sandbox-mount-rules.js'
 import { readOnlyWork } from './sandbox-read-only.js'
 
 export type Mount =
@@ -15,7 +17,6 @@ export type Mount =
 /** Where a sandbox finds the proxy socket and the CA files, inside its own /run. */
 export const SANDBOX_RUN = '/run/seti'
 export const SANDBOX_CA = '/run/seti-ca'
-export const SANDBOX_SSH_AGENT = '/run/seti-ssh'
 
 /** What a task's sandbox is built from; every path is absolute and as the host sees it. */
 export interface SandboxLayout {
@@ -32,6 +33,14 @@ export interface SandboxLayout {
   homeAccess?: boolean
   /** Where Seti makes each agent's own folder; a repository in there is the agent's to change. */
   ownRoot?: string
+  /**
+   * A rooted agent's one writable folder, holding its home, /tmp and working folder, bound at its
+   * own path: the sandbox's $HOME is its home there and /tmp a link to its tmp, so links and
+   * renames work between them. Shared caches are not mounted, so every cache follows the home.
+   */
+  rw?: string
+  /** Where agents' roots lie, and the task's own folders there, the only ones that may be mounted. */
+  agents: AgentsRule
   /** The task's Seti workspace, read-write although it lives in Seti's own data. */
   workspace?: string | null
   /** Read-only extras such as the Claude Code binary and local plugin folders. */
@@ -117,26 +126,6 @@ export function projectSlug(dir: string): string {
     hash = (Math.imul(hash, 31) + dir.charCodeAt(i)) | 0
   }
   return `${slug.slice(0, 200)}-${Math.abs(hash).toString(36)}`
-}
-
-/** What decides whether a directory can be mounted read-write into a sandbox. */
-export type MountRules = Pick<SandboxLayout, 'home' | 'setiHome' | 'worktreeRoot' | 'claudeHome' | 'hidden'>
-
-/** Why a directory cannot be mounted into a sandbox, or null when it can. */
-export function mountProblem(dir: string, layout: MountRules): string | null {
-  if (!path.isAbsolute(dir)) {
-    return `${dir} is not an absolute path`
-  }
-  if (withinFolder(layout.home, dir)) {
-    return `${dir} holds your home directory`
-  }
-  if (withinFolder(dir, layout.setiHome) && !(withinFolder(dir, layout.worktreeRoot) && dir !== layout.worktreeRoot)) {
-    return `${dir} is part of Seti's own data`
-  }
-  if (withinFolder(dir, layout.claudeHome) || layout.hidden.some((secret) => withinFolder(dir, secret))) {
-    return `${dir} holds credentials`
-  }
-  return null
 }
 
 interface GitMounts {
@@ -292,7 +281,23 @@ const secretIndex = (layout: SandboxLayout) =>
 interface HostBinds {
   writable: string[]
   readOnly: string[]
+  /** Toolchains a rooted agent's sandbox shows again in its own home, as their host paths. */
+  homeTools: string[]
   guards: string[]
+}
+
+/**
+ * The folders bound writable at their own paths. A rooted agent's writable folder holds its
+ * working folder, so nothing inside it is bound again: a second bind of one disk is another
+ * mount, where hard links and renames from the home or /tmp fail. Its caches follow its home
+ * instead of the shared cache folders, which other agents could write.
+ */
+function writableDirs(layout: SandboxLayout, own: readonly string[], shown: (dir: string) => boolean): string[] {
+  const { rw } = layout
+  if (rw === undefined) {
+    return [...own, ...CACHES.map((dir) => path.join(layout.home, dir)).filter(shown)]
+  }
+  return [rw, ...own.filter((dir) => !withinFolder(dir, rw))]
 }
 
 /** Binds from the host at the same path, with writable ones listed separately. */
@@ -308,16 +313,13 @@ function hostBinds(layout: SandboxLayout): HostBinds {
   const commons = [...new Set(git.flatMap((entry) => entry.writable))].filter(
     (dir) => mountProblem(dir, layout) === null,
   )
-  const writable = [...workDirs, ...code, ...commons, ...CACHES.map((dir) => path.join(layout.home, dir)).filter(shown)]
+  const writable = writableDirs(layout, [...workDirs, ...code, ...commons], shown)
   const inWritable = folderIndex(writable)
   const secrets = secretIndex(layout)
   const pinned = layout.readOnly.filter((file) => !secrets.within(file) && exists(file))
+  const toolchains = TOOLCHAINS.map((entry) => path.join(layout.home, entry))
   const readOnly = [
-    ...[
-      ...TOOLCHAINS.map((entry) => path.join(layout.home, entry)),
-      ...pathDirs(layout),
-      path.dirname(path.dirname(process.execPath)),
-    ].filter(shown),
+    ...[...toolchains, ...pathDirs(layout), path.dirname(path.dirname(process.execPath))].filter(shown),
     ...pinned,
   ].filter((dir) => !isSystem(dir) && !inWritable.within(dir))
   const repos = [...new Set(git.flatMap((entry) => (entry.common === null ? [] : [entry.common])))]
@@ -328,7 +330,8 @@ function hostBinds(layout: SandboxLayout): HostBinds {
     ...unseenWorktrees(repos, seen),
     ...folderSettingsGuards(workDirs),
   ]
-  return { writable, readOnly, guards: [...new Set(guards)] }
+  const homeTools = layout.rw === undefined ? [] : toolchains.filter(shown)
+  return { writable, readOnly, homeTools, guards: [...new Set(guards)] }
 }
 
 type Trust = Pick<SandboxLayout, 'cwd' | 'dirs' | 'homeAccess' | 'worktreeRoot'>
@@ -365,7 +368,7 @@ export function memoryDirs(layout: Trust): string[] {
 
 /** Claude Code's configuration, this directory's sessions and the checkpoints of the session. */
 function claudeMounts(layout: SandboxLayout): Mount[] {
-  const inside = path.join(layout.home, '.claude')
+  const inside = path.join(homeInside(layout), '.claude')
   const mounts: Mount[] = CLAUDE_CONFIG.filter((entry) => exists(path.join(layout.claudeHome, entry))).map((entry) => ({
     kind: 'ro-bind',
     src: path.join(layout.claudeHome, entry),
@@ -394,10 +397,10 @@ function claudeMounts(layout: SandboxLayout): Mount[] {
 
 const byDest = (a: Mount, b: Mount) => a.dest.localeCompare(b.dest, 'en')
 
-/** Hidden paths and Seti's and Claude Code's homes that a mounted directory would show, covered. */
+/** Hidden paths, Seti's and Claude's homes and the agents root under a mounted folder, covered. */
 function masks(layout: SandboxLayout, mounted: readonly string[]): Mount[] {
   const shown = folderIndex(mounted)
-  return [...layout.hidden, layout.setiHome, layout.claudeHome]
+  return [...layout.hidden, layout.setiHome, layout.claudeHome, layout.agents.root]
     .filter((secret) => shown.beneath(secret))
     .flatMap((secret): Mount[] => {
       const stat = fs.statSync(secret, { throwIfNoEntry: false })
@@ -430,7 +433,7 @@ function maintained(user: Mount[], layout: SandboxLayout): Mount[] {
     return readOnlyWork(user, { memory: null, writable: layout.maintenance.writable }, layout.hidden)
   }
   const memory = maintenanceMemory(layout)
-  const own = { src: path.join(layout.claudeHome, memory), dest: path.join(layout.home, '.claude', memory) }
+  const own = { src: path.join(layout.claudeHome, memory), dest: path.join(homeInside(layout), '.claude', memory) }
   return readOnlyWork(user, { memory: own, writable: layout.maintenance.writable }, layout.hidden)
 }
 
@@ -458,13 +461,6 @@ export function hostView(layout: SandboxLayout): HostView {
   }
 }
 
-/** The sandbox's own /tmp and home, which hold nothing of the host's. */
-export const privateMounts = (layout: Pick<SandboxLayout, 'home' | 'taskDir'>) =>
-  [
-    { kind: 'bind', src: path.join(layout.taskDir, 'tmp'), dest: '/tmp' },
-    { kind: 'bind', src: path.join(layout.taskDir, 'home'), dest: layout.home },
-  ] satisfies Mount[]
-
 /** Programs to run that the sandbox would not show otherwise, mounted read-only on their own. */
 function programFiles(layout: SandboxLayout, view: HostView, programs: readonly string[]): string[] {
   const secrets = secretIndex(layout)
@@ -488,6 +484,7 @@ export function sandboxMounts(layout: SandboxLayout, view: HostView, programs: r
       src: dir,
       dest: dir,
     })),
+    ...view.homeTools.map((src): Mount => ({ kind: 'ro-bind', src, dest: inHomeInside(layout, src) })),
     ...view.runtime,
   ]
   const unique = [...new Map(maintained(user, layout).map((mount) => [mount.dest, mount])).values()].sort(byDest)
@@ -499,20 +496,16 @@ export function sandboxMounts(layout: SandboxLayout, view: HostView, programs: r
     ca.push({ kind: 'ro-bind', src: path.join(layout.caDir, 'bundle.pem'), dest: layout.systemBundle })
   }
   if (layout.browserDb !== null) {
-    ca.push({ kind: 'bind', src: layout.browserDb, dest: path.join(layout.home, '.pki', 'nssdb') })
+    ca.push({ kind: 'bind', src: layout.browserDb, dest: path.join(homeInside(layout), '.pki', 'nssdb') })
   }
   if (layout.ssh !== undefined && layout.ssh !== null) {
-    ca.push(
-      { kind: 'ro-bind', src: layout.ssh.dir, dest: path.join(layout.home, '.ssh') },
-      { kind: 'ro-bind', src: layout.ssh.agentDir, dest: SANDBOX_SSH_AGENT },
-    )
+    ca.push(...sshMounts(layout, layout.ssh))
   }
-  return [
-    ...view.system,
-    ...privateMounts(layout),
+  const rest = [
     ...unique,
     ...view.guards.map((file): Mount => ({ kind: 'ro-bind', src: file, dest: file })),
     ...view.masks,
     ...ca,
   ]
+  return [...view.system, ...privateMounts(layout, !rest.some((mount) => withinFolder(mount.dest, '/tmp'))), ...rest]
 }
