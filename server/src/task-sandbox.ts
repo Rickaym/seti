@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { AWS_CREDENTIALS_PATH, extraDirs, hostMatches, type MemoryCap, type Task } from '@seti/shared'
+import { AWS_CREDENTIALS_PATH, extraDirs, type MemoryCap, type Task } from '@seti/shared'
 import { findBinary } from './binaries.js'
 import { CONNECTOR_SCOPE } from './claude-login-file.js'
 import { CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME, WORKTREE_ROOT } from './config.js'
@@ -16,7 +16,7 @@ import { modelProxyHere, proxyAwsToken, proxyGone, proxyHere, sshAgentHere } fro
 import { GEMINI_KEY_ENV } from './runtimes/gemini/launch.js'
 import { awsToken } from './sandbox-aws-token.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
-import { sandboxClaudeJson } from './sandbox-claude-json.js'
+import { headerCovers, sandboxClaudeJson } from './sandbox-claude-json.js'
 import { CODEX_DIR, codexMountPoints, EMPTY_DIR, EMPTY_FILE, MODEL_KEY_ENV, SKILLS_HOME } from './sandbox-codex.js'
 import { DOCKER_ENV, endSandboxEngine, engineEntry, sandboxDocker } from './sandbox-docker.js'
 import { SANDBOX_ENV_FILE, writeSandboxEnv } from './sandbox-env-file.js'
@@ -372,10 +372,7 @@ function prepareClaude(task: Task, plan: SandboxPlan, layout: SandboxLayout): vo
     signedIn: signedInServers(),
     projects: [...new Set(projects)],
     denied: new Set([...denied, ...plan.hosted]),
-    covered: (host) =>
-      plan.grant.connections.some(
-        (each) => each.header !== null && each.hosts.some((pattern) => hostMatches(pattern, host)),
-      ),
+    covered: headerCovers(plan.grant.connections),
     borrowed: borrowedServers(hostConfig, ownProjects(task.cwd), (name) => plan.borrowed.includes(name)),
   })
   forgetSandboxSignIns(path.join(layout.taskDir, 'home', '.claude'), proxiedServers(mcpTokens, denied))

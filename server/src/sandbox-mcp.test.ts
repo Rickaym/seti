@@ -68,6 +68,46 @@ describe('sandboxMcpServers', () => {
   })
 })
 
+describe('sandboxMcpServers with URL queries', () => {
+  const KEY = ['q7Hk29', 'xLmP4v', 'R8sT1w', 'Z6yB3n'].join('')
+  const queryDir = path.join(dir, 'query')
+  fs.mkdirSync(queryDir)
+  const queryCredentials = path.join(queryDir, '.credentials.json')
+  const queryConfig = path.join(queryDir, '.claude.json')
+  const login = (url: string) => ({ serverUrl: url, accessToken: ACCESS })
+  fs.writeFileSync(
+    queryCredentials,
+    JSON.stringify({
+      mcpOAuth: {
+        'staging|1': { serverName: 'staging', ...login('https://staging.test/api/mcp?mode=compact') },
+        'signed|2': { serverName: 'signed', ...login(`https://signed.test/mcp?token=${KEY}`) },
+      },
+    }),
+  )
+  fs.writeFileSync(
+    queryConfig,
+    JSON.stringify({
+      mcpServers: {
+        staging: { type: 'http', url: 'https://staging.test/api/mcp?mode=compact' },
+        signed: { type: 'http', url: `https://signed.test/mcp?token=${KEY}` },
+        open: { type: 'http', url: 'https://github.com/mcp?mode=compact' },
+        keyed: { type: 'http', url: `https://github.com/mcp?api_key=${KEY}` },
+      },
+    }),
+  )
+
+  it('passes a harmless query and refuses one that can carry a key, naming the parameter only', () => {
+    const rows = sandboxMcpServers(SANDBOX_POLICY_DEFAULT, () => null, createMcpTokens(queryCredentials), queryConfig)
+    const byName = new Map(rows.map((row) => [row.name, row]))
+    expect(byName.get('staging')).toMatchObject({ auth: 'oauth', state: 'ok' })
+    expect(byName.get('open')).toMatchObject({ auth: 'none', state: 'ok' })
+    expect(byName.get('signed')).toMatchObject({ auth: 'oauth', state: 'refused' })
+    expect(byName.get('signed')?.reason).toContain('query parameter token')
+    expect(byName.get('keyed')?.reason).toContain('query parameter api_key')
+    expect(JSON.stringify(rows)).not.toContain(KEY)
+  })
+})
+
 describe('proxiedServers', () => {
   it('names the sign-ins that hold a token, less the denied ones', () => {
     expect([...proxiedServers(tokens)]).toEqual(['tracker'])

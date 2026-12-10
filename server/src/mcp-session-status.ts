@@ -4,7 +4,7 @@ import { scrubUrls } from './capabilities.js'
 import { hasClientId, tokenServers } from './mcp-sign-in.js'
 import { cache } from './redis.js'
 import type { ToolServerState } from './runtimes/adapter.js'
-import { remoteServer, secretFree } from './sandbox-claude-json.js'
+import type { SandboxGap } from './sandbox-claude-json.js'
 import { latestSessionInit, type SessionInit } from './store/sessions.js'
 import { readStoredBody } from './stored-rows.js'
 import { clearStalls } from './task-blocked.js'
@@ -118,10 +118,8 @@ export async function sessionMcp(taskId: string): Promise<SessionMcp | null> {
 interface ServerContext {
   /** Its config entry from the host, own or borrowed; undefined when Seti cannot see one. */
   config: unknown
-  /** The task runs in the sandbox, which leaves out servers configured with keys. */
-  sandboxed: boolean
-  /** The host signed in to it with OAuth, so the sandbox proxy adds its token. */
-  signedIn: boolean
+  /** Why the agent's sandbox leaves it out; null when the agent gets it or runs unsandboxed. */
+  gap: SandboxGap | null
   /** The host's credentials hold an access or refresh token for it. */
   tokenStored: boolean
   /** Its config is in the task's session setup now, so the next session has it. */
@@ -132,18 +130,15 @@ interface ServerContext {
 
 const SIGNED_IN_SINCE = 'Signed in after this session started; the next turn connects with it.'
 
-const KEYS_REASON =
-  'It is configured with keys, which stay outside the sandbox. Sign in to it with OAuth, or add a ' +
-  "connection with a header for its host to the agent's credential."
-
-/** A remote server the sandbox leaves out for its keys until the host signs in to it with OAuth. */
-const keysKeptOut = (context: ServerContext) =>
-  context.sandboxed && remoteServer(context.config) !== null && !secretFree(context.config) && !context.signedIn
+/** A server the agent's sandbox leaves out, whatever a session reported: the config decides. */
+export const sandboxState = (gap: SandboxGap, at: string): McpSessionState => ({
+  status: 'not_in_sandbox',
+  reason: gap.reason,
+  sign_in: gap.signIn ? 'required' : 'none',
+  at,
+})
 
 function missingReason(name: string, context: ServerContext): string {
-  if (keysKeptOut(context)) {
-    return KEYS_REASON
-  }
   if (context.inSetup) {
     return 'The session started without it; the next turn starts one that has it.'
   }
@@ -178,13 +173,15 @@ function connectedReason(status: McpStatus, error: string | null, canSignIn: boo
 
 /** How an enabled server stands in the task's latest session, with a plain reason when broken. */
 export function sessionState(name: string, report: SessionMcp, context: ServerContext): McpSessionState {
+  if (context.gap !== null) {
+    return sandboxState(context.gap, report.at)
+  }
   const server = report.servers.find((s) => s.name === name)
   if (server === undefined) {
-    const signIn = keysKeptOut(context) ? 'required' : 'none'
     const state: McpSessionState = {
       status: 'not_loaded',
       reason: missingReason(name, context),
-      sign_in: signIn,
+      sign_in: 'none',
       at: report.at,
     }
     return context.pluginOff === undefined ? state : { ...state, plugin_off: context.pluginOff }
