@@ -51,7 +51,7 @@ curl -fsSL https://github.com/rickaym/seti/releases/latest/download/install.sh |
 | `--dir <path>`         | Where Seti lives; `~/seti` by default                                  |
 | `--ref <ref>`          | With `--channel main`: the branch or tag to clone; `main` by default   |
 | `--database-url <url>` | Uses an existing PostgreSQL database instead of installing one         |
-| `--port <port>`        | Listens on another port at `127.0.0.1`                                 |
+| `--port <port>`        | Listens on another port at `127.0.0.1`, and points the EA at it        |
 | `--service`            | Installs and starts the systemd units without asking                   |
 | `--no-service`         | Installs no units; run Seti with `scripts/start.sh`                    |
 | `--with-ea`            | Also sets up the Executive Assistant; asks for its keys unless `--yes` |

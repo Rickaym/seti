@@ -4,6 +4,8 @@ import { gmailSends } from './policy/plain-gmail-table.js'
 import { slackClientSends } from './policy/plain-slack-client.js'
 import { slackSends } from './policy/plain-slack.js'
 import { whatsappSends } from './policy/plain-whatsapp.js'
+import { declaresSend } from './policy/send-reading.js'
+import { declarationOf } from './tool-declarations.js'
 import { toolServers } from './tool-servers.js'
 
 type Identify = (server: string) => Promise<MessagingService | null>
@@ -28,8 +30,9 @@ function effectOf(sends: boolean, destructive: boolean): RuleEffect | null {
 
 /**
  * What Seti already knows each MCP tool rule does: a send from its Slack, WhatsApp or Gmail
- * entries when the server is known as that service, or a delete from the server's own
- * annotations. A rule nothing tells about gets no entry; names alone are never read.
+ * entries when the server is known as that service, a send a listed tool of any other server
+ * declares, or a delete from the server's own annotations. A rule for a tool no probe or listing
+ * named gets no entry.
  */
 export async function ruleEffects(
   rules: readonly string[],
@@ -46,7 +49,8 @@ export async function ruleEffects(
     }
     const service = services.has(server) ? (services.get(server) ?? null) : await identify(server)
     services.set(server, service)
-    const effect = effectOf(sendsBy(service, rule), deletes(servers, server, tool))
+    const sends = service === null ? declaresSend(declarationOf(rule, servers)) : sendsBy(service, rule)
+    const effect = effectOf(sends, deletes(servers, server, tool))
     if (effect !== null) {
       found.push({ rule, effect })
     }

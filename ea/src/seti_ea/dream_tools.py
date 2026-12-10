@@ -18,7 +18,7 @@ SETTING_ARGS: dict[str, dict[str, Any]] = {
     "zone": {"type": "string", "description": "The IANA zone the window is in, such as Europe/Berlin."},
     "model": {
         "type": "string",
-        "enum": ["claude-sonnet-5-5", "claude-haiku-5-5", "agent"],
+        "enum": ["sonnet", "haiku", "agent"],
         "description": "The model dreams run on; agent means each agent's own model.",
     },
     "dream_budget_usd": {"type": "string", "description": "Most one dream may cost in dollars, 0.1 to 10."},

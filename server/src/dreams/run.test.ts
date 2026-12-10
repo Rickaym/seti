@@ -222,7 +222,7 @@ describe.skipIf(!bwrap)('Dream now', () => {
     expect(run).toMatchObject({ state: 'done', memory_changes: 1, cost_usd: 0.21, denials: 1, kind: 'manual' })
     expect(run.report?.summary).toBe('Merged the deploy notes')
     expect(seen.refused).toMatch(/only its memory folder/)
-    expect(seen.spec).toMatchObject({ model: 'claude-sonnet-5-5', maxTurns: 60, budgetUsd: 1 })
+    expect(seen.spec).toMatchObject({ model: 'sonnet', maxTurns: 60, budgetUsd: 1 })
     const digestPath = /Digest: (\S+)\./.exec(seen.spec?.prompt ?? '')?.[1] ?? ''
     const digest = fs.readFileSync(digestPath, 'utf8')
     expect(digest).toContain('Never push to main')

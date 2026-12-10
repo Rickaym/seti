@@ -15,10 +15,16 @@ import { SettingRow, SettingsCard } from './layout'
 const TITLE = 'Dreaming'
 
 const MODEL_NAMES: Record<DreamModel, string> = {
+  sonnet: 'Sonnet',
+  haiku: 'Haiku',
+  agent: "Agent's model",
   'claude-sonnet-5-5': 'Sonnet 5.5',
   'claude-haiku-5-5': 'Haiku 5.5',
-  agent: "Agent's model",
 }
+
+/** The offered models, and a pinned one a setting saved by an earlier release still names. */
+const modelChoices = (current: DreamModel): DreamModel[] =>
+  DREAM_MODELS.some((model) => model === current) ? [...DREAM_MODELS] : [...DREAM_MODELS, current]
 
 type Form = Pick<DreamSettings, 'window_start' | 'window_end' | 'model' | 'at_once'> & {
   zone: string
@@ -174,10 +180,10 @@ function DreamingForm({ initial, night }: { initial: DreamSettings; night: Dream
           label="Model"
           hint="The model a dream runs on"
           value={form.model}
-          lead={DREAM_MODELS.map((model) => ({ value: model, label: MODEL_NAMES[model] }))}
+          lead={modelChoices(form.model).map((model) => ({ value: model, label: MODEL_NAMES[model] }))}
           size="default"
           onChange={(value) => {
-            set({ model: DREAM_MODELS.find((model) => model === value) ?? form.model })
+            set({ model: modelChoices(form.model).find((model) => model === value) ?? form.model })
           }}
         />
       </Field>

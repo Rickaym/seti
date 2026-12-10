@@ -27,7 +27,8 @@ const rowMark = (row: SubagentRow): SubagentMark => (row.kind === 'worker' ? row
 interface Branch {
   rows: SubagentRow[]
   live: boolean
-  started: string
+  /** Start time in epoch milliseconds, parsed once rather than in every comparison. */
+  started: number
 }
 
 /**
@@ -43,15 +44,19 @@ export function subagentRows(subtasks: readonly SubtaskBrief[], workers: readonl
       last.rows.push(row)
       last.live ||= subtask.status === 'running'
     } else {
-      branches.push({ rows: [row], live: subtask.status === 'running', started: subtask.started_at })
+      branches.push({ rows: [row], live: subtask.status === 'running', started: Date.parse(subtask.started_at) })
     }
   }
   for (const worker of workers) {
     const mark = workerMark(worker)
-    branches.push({ rows: [{ kind: 'worker', worker, mark }], live: isLive(mark), started: worker.created_at })
+    branches.push({
+      rows: [{ kind: 'worker', worker, mark }],
+      live: isLive(mark),
+      started: Date.parse(worker.created_at),
+    })
   }
   const ordered = branches.toSorted((a, b) =>
-    a.live === b.live ? Date.parse(a.started) - Date.parse(b.started) : Number(b.live) - Number(a.live),
+    a.live === b.live ? a.started - b.started : Number(b.live) - Number(a.live),
   )
   return ordered.flatMap((branch) => branch.rows)
 }

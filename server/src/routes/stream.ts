@@ -1,9 +1,10 @@
-import { TASK_STREAM_CURSOR, type MessageRow, type TaskEvent } from '@seti/shared'
+import { TASK_STREAM_CURSOR, type MessageRow, type SubtaskBrief, type TaskEvent } from '@seti/shared'
 import type { Context } from 'hono'
 import { streamSSE, type SSEStreamingApi } from 'hono/streaming'
 import { archivedPage } from '../archive.js'
 import { messages, tasks } from '../db.js'
 import { openQuerySince, sessionState, subscribe } from '../runner.js'
+import { SentSubtasks } from '../stream-subtasks.js'
 import { agentTodos, subtaskBriefs } from '../subtask-cache.js'
 import { currentSeq, editedSince, STREAM_EPOCH } from '../task-events.js'
 import { clientPage, clientRow, type WireForm } from '../transcript.js'
@@ -87,6 +88,19 @@ async function writeEvent(stream: SSEStreamingApi, event: TaskEvent, cursor: Cur
   return next
 }
 
+/** Sends what changed in the task's subtasks since the stream last sent them, if anything did. */
+async function writeSubtaskChanges(
+  stream: SSEStreamingApi,
+  sent: SentSubtasks,
+  subtasks: readonly SubtaskBrief[],
+  cursor: Cursor,
+): Promise<void> {
+  const changes = sent.changes(subtasks)
+  if (changes !== null) {
+    await stream.writeSSE({ event: 'subtask-changes', id: cursorId(cursor), data: JSON.stringify(changes) })
+  }
+}
+
 /** Sends the newest messages in one `backlog` event, which replaces the rows the client shows. */
 async function writeBacklog(stream: SSEStreamingApi, taskId: string, start: StreamStart, seq: number): Promise<Cursor> {
   const page = start.archived ? await archivedPage(taskId, start.tail) : await messages.page(taskId, start.tail)
@@ -150,11 +164,18 @@ export const streamTask = (c: Context, taskId: string, start: StreamStart) =>
       await stream.writeSSE({ event: 'resumed', id: cursorId(cursor), data: JSON.stringify({ status }) })
     }
     const subtasks = await subtaskBriefs(taskId, openQuerySince(taskId))
+    const sent = new SentSubtasks()
+    sent.sendAll(subtasks)
     cursor = await writeEvent(stream, { type: 'subtasks', subtasks }, cursor, start.form)
     cursor = await writeEvent(stream, { type: 'todos', todos: await agentTodos(taskId) }, cursor, start.form)
     cursor = await writeEvent(stream, { type: 'session', session: sessionState(taskId) }, cursor, start.form)
     while (!stream.aborted) {
       const next = queue.shift()
+      if (next?.event.type === 'subtasks') {
+        cursor = { ...cursor, seq: next.seq }
+        await writeSubtaskChanges(stream, sent, next.event.subtasks, cursor)
+        continue
+      }
       if (next) {
         cursor = await writeEvent(stream, next.event, { ...cursor, seq: next.seq }, start.form)
         continue

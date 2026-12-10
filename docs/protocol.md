@@ -1411,7 +1411,8 @@ interrupted only for that.
   as a call of its own.
   Why: agents wrapped most merges and pushes in substitutions, heredocs and loops, so the
   whole-line rule worded 13 of 83 merges and 1 of 28 pushes.
-- PERM-23: An MCP call that no entry of PERM-20 knows gets a generic `plain`: the tool's action
+- PERM-23: An MCP call that no entry of PERM-20 knows, and that PERM-31 does not read as a
+  message, gets a generic `plain`: the tool's action
   in words without the server's own prefix and the server's display name ("Save issue in
   Linear"), a `note` with up to three telling arguments by key (title, name, subject, query, id,
   team, project, channel, recipient and the like, each on one short clean line) and the count of
@@ -1420,7 +1421,7 @@ interrupted only for that.
   cannot account for shows as written instead. On a server Seti does not recognise as a messaging
   service (TOOL-17) the generic form carries `unrecognised`, and a request that is not `quick`
   says in one muted line that Seti does not recognise the server as a messaging service, so it
-  shows the call's own fields. The generic form is `accounted` false, so its
+  shows the call's own fields; a `reading` line of PERM-31 takes that line's place. The generic form is `accounted` false, so its
   answers read Allow and Deny; it is `quick` only when its name starts with a read verb and holds
   no write word, and it carries no text. Every argument stays under Details. A change request's
   notification and card read as what the change does ("Let this agent reach api.example.com",
@@ -1437,9 +1438,9 @@ interrupted only for that.
   those and never moves them. The rules are added in one transaction, all or none, by the user
   only (the EA and agents are refused), each change audited as its own rule's addition or
   removal. While the behavior is allow, a rule is tagged `sends` when Seti's Slack, WhatsApp or
-  Gmail entries know its tool as a send on a server known as that service, or `deletes` when the
-  server's own annotations mark the tool destructive; a tool nothing tells about gets no tag, and
-  names alone are never read. The notice after adding offers Undo, which in one transaction
+  Gmail entries know its tool as a send on a server known as that service, or a listed tool of
+  another server declares a send (PERM-31), or `deletes` when the server's own annotations mark
+  the tool destructive; a tool no entry, probe or listing tells about gets no tag. The notice after adding offers Undo, which in one transaction
   removes the rules the batch made and puts back each mode it changed, audited the same way.
   Why: a server's tools came one paste at a time, and an Ask rule under a new Allow kept asking.
 - PERM-26: A send or reaction of a server marked as the user's Slack (TOOL-16) carries `plain`
@@ -1572,6 +1573,70 @@ text/plain`), the message quoted as written and the note then; the card offers i
   `heap:` line with the call's tool and size, never its text.
   Why: one command shaped to blow up the reader stalled the server's event loop until its heap
   ran out, and padding must never carry a command past a deny rule.
+- PERM-31: A call of an MCP server Seti does not recognise as a messaging service (TOOL-17),
+  other than Seti's own `seti` and `shared` servers, is read as a message to
+  people before it falls back to the generic form (PERM-23). Seti reads the tool's declaration:
+  the description and annotations the capability probe lists, and the input schema where Seti
+  serves the server itself (Host on); for a tool no listing names, the call's own arguments stand
+  in for the schema. The reading holds only when all of these do: the server does not mark the
+  tool read-only; a word of its name (send, post, reply, respond, forward, message, comment,
+  notify, dm, sms, mms, email, mail) says it sends and no read word does, or its description
+  starts with such a verb, and its name has no `draft`; exactly one text argument the call sets
+  holds the message, by its name's last word (body, message, text, content, comment, markdown,
+  msg) or, when no name says so, by its own description ("The text to send"), and when several
+  do, the one whose description says so; at least one argument the call sets names who receives
+  it (to, recipient, phone, jid, chat, channel, conversation, room, contact and the like; cc and
+  bcc; or, with none of those, what it is posted on: an issue, ticket, thread, post or the
+  message it answers), never a sender, reply address or filter; and every other argument is text,
+  a number, a flag or a list of them, at most six. A read call carries `plain` (PERM-19) that
+  reads "<action> to <first recipient> and N others in <server>" ("on" for what it is posted on),
+  quotes the message, lists every other argument as a fact, `sends` true, `quick` false and
+  `accounted` true, with an `edit` (GRD-13) of the message argument, at most the schema's
+  `maxLength` characters (else 100,000). With a subject or title argument and an address among
+  its recipients it carries `email` (To, Cc, Bcc, Subject), the subject editable too, and an HTML
+  argument beside the text is written again from an edited text; any other title shows as a
+  fact. Its `reading` line says "Read as a message to <recipient>; Seti does not know this
+  server". When exactly two of the three signs hold (it says it sends, a message, a recipient),
+  or the reading stops at several message arguments, an argument that is not plain or too many
+  arguments, the generic form carries a `reading` line saying why ("Seti does not know this
+  server and did not read this as a message: no argument names who receives it"). The reading
+  only words a call that rules already hold; it never allows, holds or quickens one. A rule for
+  such a tool is tagged `sends` (PERM-24) when a probe or listing names it, it is not marked
+  read-only, its name or description says it sends, and its schema, where Seti has one, declares
+  a message argument and a recipient.
+  Why: friends' mail, chat and SMS servers got the field-by-field card with no editor, while the
+  four recognised servers got the message card.
+- PERM-32: A shell command that an Ask rule of the user's own holds, where the rule names a
+  literal command prefix (`Bash(chat-cli send:*)`, `Bash(mail-cli send *)`), is a sender, and its
+  request reads it as a message. Seti's own rules never mark one; no new rule kind or setting
+  exists. The command MUST be one plain program call: words, single and double quotes and
+  backslashes outside quotes, and `"$(cat <<'EOF' ... EOF)"` with a quoted delimiter, read as the
+  literal text they pass; a pipe, redirection, second command, line continuation, variable,
+  substitution, pattern, comment, leading assignment, hidden character, unclosed quote or a line
+  too long to read (PERM-30) stops the reading. After the words the rule names, the message is
+  the value of `--message`, `--body`, `--text`, `--msg`, `--content` or `-m` (as `--flag value`
+  or `--flag=value`), the recipients those of `--to`, `--recipient`, `--chat`, `--channel`,
+  `--phone`, `--number`, `--jid`, `--user`, `--group`, `--room`, `--cc` and `--bcc`, and the
+  subject that of `--subject` or `--title`. With no message flag, a lone positional argument is
+  the message when a flag names a recipient; with no recipient flag, it is the recipient when a
+  flag holds the message; a flag Seti does not know may take the next argument, so it then places
+  no positional one. A message in a file (`--body-file`, `--message-file`, `--text-file`), a
+  message set twice, none, an empty one or no recipient stops the reading. A read command carries
+  `plain` that reads "<command> to <recipient> and N others", quotes the message, lists its other
+  arguments ("Also: --quiet"), shows an email header when it has a subject and an address, and is
+  `sends` true, `quick` false and `accounted` true, with a `reading` line naming the rule ("Read
+  as a message to ops-room; your Ask rule Bash(chat-cli send:*) marks this command as a sender")
+  and an `edit` of `command` whose `argv` names the message argument. An edit (GRD-13) changes
+  that one argument and nothing else: the server replaces its bytes with the new value, after
+  the `--flag=` it keeps, as one single-quoted word, reads the new line back and refuses the edit
+  unless it yields the same arguments with only that one changed; a NUL byte is refused. The
+  subject is shown but not edited, and a command's own text is never editable: an answer with
+  `fields` for a call that is no MCP tool's is refused. A marked command Seti cannot read shows
+  as written with a `reading` line saying why ("Not read as a message, so its text cannot be
+  edited here: it expands a variable or a substitution"). The reading needs the rule Claude
+  Code's permission ask names, so it applies to Claude Code agents.
+  Why: friends send with WhatsApp and mail command-line tools, whose held calls showed only the
+  raw command.
 
 ### 7.5 Guards
 
@@ -1626,7 +1691,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   sends (Slack's markup as written), with "Edited" and Reset once changed, Enter adding a line and
   Ctrl or Cmd+Enter sending. The answer carries only the new text; the server puts it in the one
   argument that holds the message (a Slack `message` or upload `initial_comment`, the `text` of a
-  Slack server of PERM-26, a WhatsApp `message` or `caption`) and takes every other argument from
+  Slack server of PERM-26, a WhatsApp `message` or `caption`, the message argument PERM-31 reads,
+  or one argument of a sender's command line, PERM-32) and takes every other argument from
   the call as asked, so the edited text reaches the tool byte for byte, line breaks, spaces and
   backslashes as typed. An allow MUST
   refuse an empty message or one over the destination's length, and MUST word the edited call
@@ -3089,6 +3155,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   replay together with it, so a chat shows the rows it missed in one step. A chat that was at its
   newest row shows the new newest row with no scroll in between; one scrolled up keeps its place
   and counts the new rows.
+- API-24: A list whose length the user does not choose MUST stay cheap at any length. The agent
+  stream sends the agent's subagents whole when it opens and after that only the ones that changed
+  (`subtask-changes`: the changed subagents and the ids of any that went). A list of more than 100
+  rows mounts only the rows near its viewport; its counts stay exact, each row tells screen
+  readers its place in the whole list, and Up, Down, Home and End move focus to any row.
 - API-7: Lenient reads: a client MUST fail only on a wrong outer shape. A bad field takes a
   default, a bad list item is dropped, an unknown enum value takes a safe default (`idle` for
   status), and each repair is reported.

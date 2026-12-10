@@ -1,4 +1,4 @@
-import { listedStatus, runningSubtasks, type ArchivedTaskEntry, type TaskListEntry } from '@seti/shared'
+import { listedStatus, type ArchivedTaskEntry, type TaskListEntry } from '@seti/shared'
 import { ArrowLeft, Check, ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
@@ -150,8 +150,8 @@ function ActiveList({
   const rows = useMemo(
     () =>
       tasks.map((task): AgentRow => {
-        const fresh = live?.taskId === task.id && task.id === selectedId ? live.subtasks : null
-        const running = fresh === null ? task.subtask_counts.running : runningSubtasks(fresh)
+        const fresh = live?.taskId === task.id && task.id === selectedId ? live.running : null
+        const running = fresh ?? task.subtask_counts.running
         return { task, running, status: listedStatus(task, running) }
       }),
     [tasks, live, selectedId],

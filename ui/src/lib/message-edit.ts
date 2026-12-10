@@ -26,6 +26,10 @@ function argumentsOf(request: PermissionRequest): Record<string, unknown> {
   }
 }
 
+/** The message as the call passes it: one argument of a sender's command, or its own argument. */
+const messageOf = (edit: MessageEdit, call: Record<string, unknown>): unknown =>
+  edit.argv === undefined ? call[edit.field] : edit.argv.value
+
 /** The send's message as the call carries it, where the request lets the user edit it in place. */
 export function editableMessage(request: PermissionRequest | null): EditableMessage | null {
   const edit = request?.plain?.edit ?? null
@@ -33,7 +37,7 @@ export function editableMessage(request: PermissionRequest | null): EditableMess
     return null
   }
   const call = argumentsOf(request)
-  const value = call[edit.field]
+  const value = messageOf(edit, call)
   if (typeof value !== 'string') {
     return null
   }

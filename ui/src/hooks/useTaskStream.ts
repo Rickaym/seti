@@ -17,7 +17,7 @@ import { openEventStream, type LiveEventStream } from '@/lib/event-stream'
 import { noteMcpReport } from '@/lib/mcp-reports'
 import type { OwnDirection } from '@/lib/own-messages'
 import { learnedSlackNames } from '@/lib/slack-names'
-import { mergeBriefs } from '@/lib/subtasks'
+import { applyBriefChanges, mergeBriefs, type BriefChanges } from '@/lib/subtasks'
 import { toast } from '@/lib/toast'
 import { mergeRows, replaceRow } from '@/lib/transcript'
 import { refreshTranscriptBlocks } from '@/lib/transcript-blocks'
@@ -181,6 +181,10 @@ export function useTaskStream(taskId: string): TaskStream {
           subtasks: (event) => {
             const next = JSON.parse(event.data) as SubtaskBrief[]
             setSubtasks((prev) => mergeBriefs(prev, next))
+          },
+          'subtask-changes': (event) => {
+            const changes = JSON.parse(event.data) as BriefChanges
+            setSubtasks((prev) => applyBriefChanges(prev, changes))
           },
           todos: (event) => {
             setTodos(JSON.parse(event.data) as AgentTodo[])
