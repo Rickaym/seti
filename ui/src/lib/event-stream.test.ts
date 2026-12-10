@@ -120,6 +120,38 @@ describe('openEventStream', () => {
     stream.close()
   })
 
+  it('hands a resumed stream its missed events together with its caught-up event', () => {
+    const seen: string[] = []
+    const record = (event: MessageEvent<string>) => seen.push(`${event.type} ${event.data}`)
+    const stream = openEventStream(
+      '/tasks/t1/stream',
+      { events: { backlog: record, message: record, resumed: record } },
+      { caughtUpEvent: 'resumed' },
+    )
+    last()?.emit('open')
+    last()?.emit('backlog', { data: 'page', lastEventId: '3.ab.1' })
+    expect(seen).toEqual(['backlog page'])
+
+    last()?.dispatchEvent(new Event('error'))
+    last()?.emit('open')
+    last()?.emit('message', { data: 'row 4', lastEventId: '4.ab.2' })
+    last()?.emit('message', { data: 'row 5', lastEventId: '5.ab.3' })
+    expect(seen).toEqual(['backlog page'])
+    last()?.emit('resumed', { data: 'idle', lastEventId: '5.ab.3' })
+    expect(seen).toEqual(['backlog page', 'message row 4', 'message row 5', 'resumed idle'])
+    last()?.emit('message', { data: 'row 6', lastEventId: '6.ab.4' })
+    expect(seen.at(-1)).toBe('message row 6')
+
+    stream.reconnect()
+    last()?.emit('open')
+    last()?.emit('message', { data: 'row 7', lastEventId: '7.ab.5' })
+    window.dispatchEvent(new Event('offline'))
+    expect(seen.at(-1)).toBe('message row 7')
+    window.dispatchEvent(new Event('online'))
+    expect(last()?.url).toBe('/api/tasks/t1/stream?after=7.ab.5')
+    stream.close()
+  })
+
   it('leaves a transient drop to the browser and stops for good once closed', () => {
     const stream = openEventStream('/team/stream', { events: {} })
     last()?.dispatchEvent(new Event('error'))
