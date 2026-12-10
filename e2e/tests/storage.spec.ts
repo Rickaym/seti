@@ -77,14 +77,14 @@ test('a removal shows one progress line that survives a reload and leaves its ro
 
   await page.reload()
   const line = orphans.getByRole('status')
-  await expect(line).toHaveText('Removing 136: 80 done, 4 GB freed')
+  await expect(line).toHaveText('Removing 136: 80 done, 4.0 GB freed')
   await expect(orphans.getByRole('listitem').filter({ hasText: going })).toHaveCount(0)
   await expect(orphans.getByRole('listitem').filter({ hasText: staying })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('removal-progress.png') })
 
   await page.goto('/#settings/ea')
   await page.goto('/#settings/storage')
-  await expect(line).toHaveText('Removing 136: 80 done, 4 GB freed')
+  await expect(line).toHaveText('Removing 136: 80 done, 4.0 GB freed')
 
   await release()
   await expect(line).toHaveCount(0)

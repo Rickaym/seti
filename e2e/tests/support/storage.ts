@@ -82,7 +82,7 @@ export async function seedAgentClone(taskId: string, tag: string): Promise<strin
   return dir
 }
 
-/** 4 GB as the page counts it, so a removal's line reads "4 GB freed". */
+/** 4 GB as the page counts it, so a removal's line reads "4.0 GB freed". */
 const FOUR_GB = 4 * 1024 ** 3
 
 /**
