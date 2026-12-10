@@ -4,6 +4,7 @@ import { memosBusy, memosSettled } from './background-memo.js'
 import { FULL_CAPS, SIZE_CAPS, type WalkCaps } from './dir-size.js'
 import { errorText } from './error-text.js'
 import { within } from './path-within.js'
+import { forgetRootsHolding } from './root-size.js'
 import type { WalkedWire } from './storage-worker-protocol.js'
 import { storageWorker, StorageJobCancelled } from './storage-worker.js'
 import { folderSizes, type StoredSize } from './store/folder-sizes.js'
@@ -231,6 +232,7 @@ export function forgetSizes(dir: string): void {
     }
   }
   failed.delete(dir)
+  forgetRootsHolding(dir)
   storageWorker.cancel((name) => name === `size ${dir}` || name.startsWith(`size ${dir}${path.sep}`))
   track(folderSizes.forget(dir))
 }

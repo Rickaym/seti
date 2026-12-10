@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { BackgroundMemo, JobLane } from './background-memo.js'
 import { busyReason } from './busy-dirs.js'
+import { AGENTS_ROOT } from './config.js'
 import { lastChange } from './folder-scans.js'
 import { gitDirs } from './git-dirs.js'
 import { folderUnsavedWork, reposIn } from './git-state.js'
@@ -57,10 +58,23 @@ function workStamp(dir: string, repos: readonly string[]): string {
   return [String(lastChange(dir)), ...repos.map(repoStamp)].join('\n')
 }
 
+/**
+ * The repositories in `dir`; in an agent's root also those as deep in its work folder and /tmp
+ * as elsewhere, since clones lie two levels further down there. Null when too many to look.
+ */
+async function reposOf(dir: string): Promise<string[] | null> {
+  if (path.dirname(dir) !== AGENTS_ROOT) {
+    return reposIn(dir)
+  }
+  const starts = [dir, path.join(dir, 'rw', 'work'), path.join(dir, 'rw', 'tmp')]
+  const found = await Promise.all(starts.map(async (start) => reposIn(start)))
+  return found.some((repos) => repos === null) ? null : [...new Set(found.flatMap((repos) => repos ?? []))]
+}
+
 /** Searches `dir` for repositories, stamps them, then asks git whether any holds unsaved work. */
 async function unsavedCheck(dir: string): Promise<Verdict> {
   const at = Date.now()
-  const repos = await reposIn(dir)
+  const repos = await reposOf(dir)
   const stamp = repos === null ? null : workStamp(dir, repos)
   return { reason: await folderUnsavedWork(dir, githubMergedPr, repos), repos: repos ?? [], stamp, at }
 }

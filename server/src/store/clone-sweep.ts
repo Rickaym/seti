@@ -9,8 +9,8 @@ export interface SweepRow {
   own_change_ms: number | null
 }
 
-/** What the sweep did with one finished clone on one night. */
-type SweepAction = 'removed' | 'slimmed' | 'kept'
+/** What the sweep did with one finished clone, /tmp entry or cache on one night. */
+type SweepAction = 'removed' | 'slimmed' | 'kept' | 'emptied' | 'pruned'
 
 export interface NewSweepResult {
   night: string

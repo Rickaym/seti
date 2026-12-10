@@ -82,6 +82,40 @@ export async function seedAgentClone(taskId: string, tag: string): Promise<strin
   return dir
 }
 
+/** Over the 25 GB soft quota by one GB, as an empty sparse file whose size the walk counts. */
+const OVER_QUOTA_BYTES = 26 * 1024 ** 3
+
+/**
+ * An idle agent with a root: a clone with a 6 KB node_modules in its work folder, and a cache in
+ * its home that puts the root over the soft quota without taking the disk.
+ */
+export async function seedRootedAgent(title: string): Promise<{ id: string; root: string }> {
+  const id = randomUUID()
+  const root = path.join(paths.setiHome, 'agents', id)
+  const work = path.join(root, 'rw', 'work')
+  write(path.join(work, 'widget', 'src', 'index.ts'), 'export const widget = true\n')
+  write(path.join(work, 'widget', 'node_modules', 'left-pad', 'index.js'), 'x'.repeat(SEEDED_DEPENDENCY_BYTES))
+  const cache = path.join(root, 'rw', 'home', '.cache', 'uv', 'wheels.bin')
+  write(cache, '')
+  fs.truncateSync(cache, OVER_QUOTA_BYTES)
+  const db = openSeedDb()
+  await db.idleTask(id, title, work, new Date(Date.now() - 60_000).toISOString())
+  await db.run('UPDATE task SET root = ? WHERE id = ?', root, id)
+  await db.close()
+  return { id, root }
+}
+
+/** A month-old folder in the agents root that no agent's id names. */
+export function seedRootOrphan(tag: string): string {
+  const dir = path.join(paths.setiHome, 'agents', `left-by-${tag}`)
+  write(path.join(dir, 'rw', 'work', 'notes.txt'), 'x'.repeat(2000))
+  for (const sub of [path.join(dir, 'rw', 'work'), path.join(dir, 'rw')]) {
+    aged(sub)
+  }
+  aged(dir)
+  return dir
+}
+
 /** 4 GB as the page counts it, so a removal's line reads "4.0 GB freed". */
 const FOUR_GB = 4 * 1024 ** 3
 

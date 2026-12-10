@@ -11,7 +11,14 @@ import { taskLocation, type WorktreeRecord } from './store/task-location.js'
 import { ownedClones } from './work-clones.js'
 
 /** The roots Seti makes agents' folders in, which orphans are looked for in. */
-const ORPHAN_ROOTS = ['scratch', 'worktrees', 'workspace', 'sandbox', 'archive'] as const satisfies readonly OwnedRoot[]
+const ORPHAN_ROOTS = [
+  'scratch',
+  'worktrees',
+  'workspace',
+  'sandbox',
+  'archive',
+  'agents',
+] as const satisfies readonly OwnedRoot[]
 
 /** A folder that changed lately may belong to an agent still starting, so it stays this long. */
 const GRACE_MS = 60 * 60 * 1000

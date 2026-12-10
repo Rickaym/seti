@@ -59,6 +59,7 @@ import { stoppedPreface } from './process-stop.js'
 import { knownPublicHosts, surfaceHost } from './public-addresses.js'
 import { noteTurnFinished } from './restart-resume.js'
 import { settleLeftoversOnTurnStart } from './restart-waits.js'
+import { quotaPreface } from './root-quota.js'
 import { accessRoutes } from './routes/access.js'
 import { accountRoutes } from './routes/account.js'
 import { archivedGuard, archiveRoutes, taskArchiveRoutes } from './routes/archive.js'
@@ -380,6 +381,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   registerTurnPreface(continuedPreface)
   registerTurnPreface(setiControlPreface)
   registerTurnPreface(dreamPreface)
+  registerTurnPreface(quotaPreface)
   startToolsReach()
   onTurnEnd(watchTurnEnd)
   onTurnEnd(wakeAfterTurn)
