@@ -217,7 +217,7 @@ builds the mount list of SBX-2: a private home under `~/.seti/sandbox`, the agen
 Code configuration and approved shared tool folders read-only. The directory the server runs from
 is never mounted, except the shared tool server's own file, read-only. Ubuntu 23.10 and later need
 the AppArmor profile for `bwrap` that the installer adds ([Setup](setup.md#sandbox)).
-A new agent's folders come from its root instead (ENT-9, SBX-22): `agent-paths.ts` resolves every
+A new agent's folders come from its root instead (ENT-26, SBX-22): `agent-paths.ts` resolves every
 folder of an agent from its id and `root`, `agent-root.ts` makes the root and checks its `rw/`
 entries (SBX-23), `sandbox-home.ts` lays the home, `/tmp` and ssh mounts for either layout, and
 `sandbox-mount-rules.ts` holds `mountProblem`. Code that has only an agent's id and no database,

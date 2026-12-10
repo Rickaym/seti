@@ -243,7 +243,7 @@ do.
 
 ## One root per agent
 
-A new agent keeps everything in one root, `SETI_AGENTS_ROOT/<task>` ([ENT-9](protocol.md#31-agent)),
+A new agent keeps everything in one root, `SETI_AGENTS_ROOT/<task>` ([ENT-26](protocol.md#31-agent)),
 mode 700. Its sandbox binds only the root's `rw/` folder writable, holding the agent's home, `/tmp`
 and working folder, and its `files/` folder; the root, its `secrets/` folder and every other
 agent's root stay out of the sandbox, and `run/` and `ssh/`, which Seti writes, are read-only at

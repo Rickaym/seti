@@ -79,7 +79,7 @@ between two steps; an interrupt; a hook at subagent start.
 - ENT-7: An archived agent MUST refuse every write but delete, restore, a workspace move and the user
   marking it seen (409).
 - ENT-8: `home_access` MUST be false for every new agent and MUST only ever change to false.
-- ENT-9: Every new agent gets a root of its own, `<agents root>/<id>/`, mode 700, made by the
+- ENT-26: Every new agent gets a root of its own, `<agents root>/<id>/`, mode 700, made by the
   control room before the agent's first turn and stored as its `root`; every first-level entry of
   the agents root is an agent's id. The root holds `rw/` with the agent's `home/`, `tmp/` and
   `work/`, and beside it `files/` (its workspace), `run/`, `ssh/` and `secrets/`. The agent
@@ -985,7 +985,7 @@ interrupted only for that.
   remove the storage from inside the slice.
   Why: a filter in front of the host's root daemon is a parser against the daemon's, with root
   on the host as the prize; a rootless engine behind the sandbox has no such parser.
-- SBX-22: A rooted agent's (ENT-9) sandbox binds its `rw/` read-write as one mount at its host
+- SBX-22: A rooted agent's (ENT-26) sandbox binds its `rw/` read-write as one mount at its host
   path, with `$HOME` at `rw/home` and `/tmp` a link to `rw/tmp`, so hard links and renames work
   between its home, `/tmp` and working folder; `/tmp` is a bind of `rw/tmp` instead only where a
   folder the sandbox mounts lies under `/tmp`. `files/` is read-write and `run/` and `ssh/` are
@@ -2491,7 +2491,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - RES-15: Archive packs the agent's folders and transcript; restore puts them back; delete removes
   them, without a shell, and only a real directory one level below an owned root that no other
   agent uses.
-- RES-31: For a rooted agent archive first removes clones in `rw/work` whose work is on a remote
+- RES-32: For a rooted agent archive first removes clones in `rw/work` whose work is on a remote
   (RES-25), then packs `rw/work` and `files/`, leaving out its home, `/tmp`, secrets and
   rebuildable folders, and removes the whole root; restore makes the root again and unpacks both;
   delete removes the root. Each acts only on a root whose folders pass SBX-23, that no other agent
@@ -3214,7 +3214,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-31                                                                       |
+| Storage       | RES-16 to RES-32                                                                       |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.
