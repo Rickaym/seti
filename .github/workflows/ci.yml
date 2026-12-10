@@ -233,18 +233,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
-        shards: [6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shards: [12]
         node: [inline]
         include:
           - shard: 1
-            shards: 3
+            shards: 6
             node: split
           - shard: 2
-            shards: 3
+            shards: 6
             node: split
           - shard: 3
-            shards: 3
+            shards: 6
+            node: split
+          - shard: 4
+            shards: 6
+            node: split
+          - shard: 5
+            shards: 6
+            node: split
+          - shard: 6
+            shards: 6
             node: split
     services:
       postgres:
