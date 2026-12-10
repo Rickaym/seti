@@ -22,7 +22,7 @@ test('a review fits the phone, and its message is edited and sent with taps', as
     const response = await request.post('/api/tasks', {
       data: {
         title: unique('Phone notifier'),
-        prompt: `Please ${REVIEW_PROMPT} ${rule}__send_message`,
+        prompt: `Please ${REVIEW_PROMPT} ${rule}__set_topic`,
         sandbox: false,
       },
     })
@@ -40,7 +40,7 @@ test('a review fits the phone, and its message is edited and sent with taps', as
     await expect(page.getByRole('main').getByText(reviewSent('Deploy is done'), { exact: true })).toBeVisible()
     const main = page.getByRole('main')
     await expect(main.getByTestId('edited-mark')).toHaveText(
-      `You edited the text before ${rule.slice(5)}.send_message ran.`,
+      `You edited the text before ${rule.slice(5)}.set_topic ran.`,
     )
     await expectFitsPhone(page, 'edited mark')
     await main.getByTestId('tool-edited').tap()

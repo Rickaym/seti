@@ -317,13 +317,13 @@ describe('answering without waiting for a probe', () => {
     const cache = createCapabilityCache(start, FAST)
     expect(names((await cache.lookup('/agent', [])).snapshot)).toEqual([])
 
-    loaded = ['/freya']
+    loaded = ['/acme']
     expect(await cache.lookup('/agent', [])).toMatchObject({ exact: true, fresh: false })
     await vi.waitFor(() => {
       expect(start).toHaveBeenCalledTimes(2)
     })
     await vi.waitFor(async () => {
-      expect(names((await cache.lookup('/agent', [])).snapshot)).toEqual(['freya:skill'])
+      expect(names((await cache.lookup('/agent', [])).snapshot)).toEqual(['acme:skill'])
     })
     expect(await cache.lookup('/agent', [])).toMatchObject({ fresh: true })
     expect(start).toHaveBeenCalledTimes(2)

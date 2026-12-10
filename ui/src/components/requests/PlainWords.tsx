@@ -112,7 +112,12 @@ export function PlainWords({ plain, className, bare = false }: Props) {
       {plain.note !== null && (
         <p className={cn('text-xs', plain.warn ? 'text-warning-text' : 'text-muted-foreground')}>{plain.note}</p>
       )}
-      {plain.unrecognised === true && !plain.quick && (
+      {plain.reading !== undefined && (
+        <p data-testid="plain-reading" className="text-xs text-muted-foreground">
+          {plain.reading}
+        </p>
+      )}
+      {plain.reading === undefined && plain.unrecognised === true && !plain.quick && (
         <p data-testid="plain-unrecognised" className="text-xs text-muted-foreground">
           {UNRECOGNISED_NOTE}
         </p>

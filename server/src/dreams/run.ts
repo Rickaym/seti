@@ -39,7 +39,7 @@ export interface DreamLimits {
   cleanups?: boolean
 }
 
-export const DREAM_LIMITS: DreamLimits = { model: 'claude-sonnet-5-5', steps: 60, timeMs: 20 * 60_000, budgetUsd: 1 }
+export const DREAM_LIMITS: DreamLimits = { model: 'sonnet', steps: 60, timeMs: 20 * 60_000, budgetUsd: 1 }
 
 /** How to stop each dream that runs now, by run id. */
 const stoppers = new Map<number, (reason: string) => void>()

@@ -129,7 +129,7 @@ class SettingsFake(FakeSeti):
             "window_start": "01:00",
             "window_end": "05:00",
             "zone": None,
-            "model": "claude-sonnet-5-5",
+            "model": "sonnet",
             "dream_budget_usd": 1,
             "night_budget_usd": 5,
             "at_once": 1,
