@@ -38,7 +38,7 @@ detect_platform() {
       ;;
     Darwin)
       have brew && PKG=brew
-      warn 'macOS is experimental: the agent sandbox and memory caps need Linux (bubblewrap, systemd).'
+      warn 'macOS is not supported: the agent sandbox and memory caps need Linux (bubblewrap, systemd).'
       note 'Agents can only run unsandboxed, as you, with your full access to files and credentials.'
       confirm 'Install anyway?' y || die 'Stopped. Seti is fully supported on Linux.'
       ;;
@@ -522,7 +522,7 @@ assistant() {
     systemctl --user daemon-reload
     systemctl --user enable seti-ea.service >/dev/null 2>&1
     systemctl --user restart seti.service seti-ea.service
-    health_check 180 >/dev/null || warn 'Seti did not answer after the restart; see pnpm seti:doctor.'
+    health_check 180 >/dev/null || warn 'Seti did not answer after the restart; see seti doctor.'
     ok 'seti-ea.service is running'
   else
     note 'Start it with: uv run --project ea --frozen python -m seti_ea'
