@@ -61,6 +61,9 @@ export function installLayout(): void {
   })
 }
 
+/** Whether <html> shows the Calm layout now, for code that reads tokens outside of CSS. */
+export const isCalmLayout = (): boolean => document.documentElement.getAttribute('data-layout') === 'calm'
+
 /** The Calm layout switch of this browser, and a setter the whole page follows at once. */
 export function useCalmLayout(): [boolean, (calm: boolean) => void] {
   return [useSyncExternalStore(subscribe, calmLayout), setCalmLayout]

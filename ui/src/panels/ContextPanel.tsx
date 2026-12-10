@@ -15,6 +15,8 @@ import { FileEditor } from '@/panels/context/FileEditor'
 import { PackEditor } from '@/panels/context/PackEditor'
 import { DEFAULT_SELECTION, packSelection, parseSelection, revisionRef } from '@/panels/context/selection'
 import { KnowledgePage } from '@/panels/knowledge/KnowledgePage'
+import { SidebarTakeover } from '@/shell/calm/SidebarTakeover'
+import { useListsInSidebar } from '@/shell/calm/sidebar-state'
 
 export function ContextPanel({ selectedId }: { selectedId: string | null }) {
   const [files, setFiles] = useState<ContextFile[]>([])
@@ -56,19 +58,31 @@ export function ContextPanel({ selectedId }: { selectedId: string | null }) {
     }
   }
 
+  const takeover = useListsInSidebar()
+  const refresh = (
+    <Hint text="Read the files and packs again">
+      <Button size="icon-sm" variant="ghost" aria-label="Refresh" onClick={load}>
+        <RefreshCw />
+      </Button>
+    </Hint>
+  )
+  const list = <ContextList files={files} packs={packs} selected={selected} onSelect={select} agentChanged={isUnseen} />
+
   return (
     <div className="flex h-full min-h-0">
-      <ListPane detailOpen={selectedId !== null} pane={PANES.context} label="Resize context list">
-        <div className="flex items-center justify-between border-b border-border px-3 py-2">
-          <h1 className="text-sm font-semibold">Context</h1>
-          <Hint text="Read the files and packs again">
-            <Button size="icon-sm" variant="ghost" aria-label="Refresh" onClick={load}>
-              <RefreshCw />
-            </Button>
-          </Hint>
-        </div>
-        <ContextList files={files} packs={packs} selected={selected} onSelect={select} agentChanged={isUnseen} />
-      </ListPane>
+      {takeover ? (
+        <SidebarTakeover title="Context" actions={refresh}>
+          {list}
+        </SidebarTakeover>
+      ) : (
+        <ListPane detailOpen={selectedId !== null} pane={PANES.context} label="Resize context list">
+          <div className="flex items-center justify-between border-b border-border px-3 py-2">
+            <h1 className="text-sm font-semibold">Context</h1>
+            {refresh}
+          </div>
+          {list}
+        </ListPane>
+      )}
       <DetailPane detailOpen={selectedId !== null}>
         {selection.kind === 'knowledge' && <KnowledgePage key={selection.view} view={selection.view} />}
         {selection.kind === 'file' && (

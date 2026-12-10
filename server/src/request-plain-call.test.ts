@@ -17,7 +17,16 @@ describe('plain words for a send follow the server identity, never its name', ()
       actions: [{ text: 'Slack send message in Slack-mirror' }],
       quick: false,
       accounted: false,
+      unrecognised: true,
     })
+  })
+
+  it('marks the generic form unrecognised only when Seti knows no messaging service for the server', async () => {
+    const gmail = await plainCall('t1', 'mcp__mail__send_message', { to: 'a@example.org', replyTo: 'x' }, as('gmail'))
+    expect(gmail).toMatchObject({ accounted: false })
+    expect(gmail).not.toHaveProperty('unrecognised')
+    const issue = await plainCall('t1', 'mcp__linear__save_issue', { title: 'Fix login' }, as(null))
+    expect(issue).toMatchObject({ actions: [{ text: 'Save issue in Linear' }], unrecognised: true })
   })
 
   it('words a WhatsApp read only on the pinned bridge', async () => {

@@ -595,6 +595,16 @@ async def test_list_mcp_servers_says_which_runtimes_can_use_each(tools: EaTools,
     assert "- slack: connected, user scope, 12 tools" in both
 
 
+async def test_list_mcp_servers_says_what_seti_recognises_each_as(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    for s in fake_seti.capabilities["servers"]:
+        s["recognised_as"] = "slack" if s["name"] == "slack" else None
+    lines = (await tools.call("list_mcp_servers", {})).text.splitlines()
+    assert "- slack: connected, user scope, 12 tools, recognised as Slack" in lines
+    assert "- posthog: needs sign-in, user scope, generic" in lines
+
+
 async def test_list_mcp_servers_finds_connectors_to_add(tools: EaTools) -> None:
     gmail = await tools.call("list_mcp_servers", {"find": "gmail"})
     assert gmail.text.splitlines()[:2] == [

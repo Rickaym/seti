@@ -1,4 +1,4 @@
-import { otherSteps, plainLine, type PlainAction, type RequestPlain } from '@seti/shared'
+import { otherSteps, plainLine, UNRECOGNISED_NOTE, type PlainAction, type RequestPlain } from '@seti/shared'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Hint } from '@/components/Hint'
@@ -111,6 +111,11 @@ export function PlainWords({ plain, className, bare = false }: Props) {
       {plain.others > 0 && <p className="text-xs text-muted-foreground">{otherSteps(plain).replace(/^, /, '')}</p>}
       {plain.note !== null && (
         <p className={cn('text-xs', plain.warn ? 'text-warning-text' : 'text-muted-foreground')}>{plain.note}</p>
+      )}
+      {plain.unrecognised === true && !plain.quick && (
+        <p data-testid="plain-unrecognised" className="text-xs text-muted-foreground">
+          {UNRECOGNISED_NOTE}
+        </p>
       )}
       {!bare && plain.email === null && plain.message !== null && <PlainMessage text={plain.message} />}
     </div>

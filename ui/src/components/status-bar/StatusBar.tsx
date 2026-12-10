@@ -27,10 +27,10 @@ function SlotItems({ slot }: { slot: 'work' | 'account' | 'health' }) {
   )
 }
 
-/** Bottom bar: work that needs a look on the left; plan usage, then health past a hairline. */
-export function StatusBar() {
+/** Work that needs a look, then plan usage and health past a hairline; one Health item on phones. */
+export function StatusItems() {
   const narrow = useNarrow()
-  const items = (
+  return (
     <>
       <div role="group" aria-label="Work" className="flex min-w-0 items-stretch max-md:shrink-0">
         <SlotItems slot="work" />
@@ -51,6 +51,12 @@ export function StatusBar() {
       </div>
     </>
   )
+}
+
+/** Bottom bar: work that needs a look on the left; plan usage, then health past a hairline. */
+export function StatusBar() {
+  const narrow = useNarrow()
+  const items = <StatusItems />
   return (
     <footer className="box-content flex h-6 shrink-0 items-stretch justify-between border-t border-border bg-muted text-2xs select-none pointer-coarse:h-11 pointer-coarse:pb-[env(safe-area-inset-bottom)] pointer-coarse:text-xs max-md:overflow-hidden typing:hidden">
       {narrow ? (

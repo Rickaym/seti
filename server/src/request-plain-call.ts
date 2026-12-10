@@ -53,13 +53,20 @@ async function slackClientWords(tool: string, input: Record<string, unknown>): P
   return plainSlackClient(tool, input, { names, resolved, staleSince: await staleSince(id) })
 }
 
+/** The generic form, marked unrecognised when Seti knows no messaging service for the server. */
+function genericCall(tool: string, input: Record<string, unknown>, service: MessagingService | null) {
+  const generic = plainMcp(tool, input)
+  return service === null && generic !== null ? { ...generic, unrecognised: true } : generic
+}
+
 /**
  * An MCP call in plain words: a Slack or WhatsApp send, upload or read from their entries with
  * the names Seti learned, when Seti knows the server as that service by where it connects (null,
  * so it shows as written, when an entry cannot account for it); a send or reaction of a Slack
  * server the user marked as theirs, or a Gmail call, from its table, or in the generic form when
  * an argument is one the table lacks, led by a caution when the Slack tool does not define it;
- * any other call, a look-alike server's included, in the tidy generic form.
+ * any other call, a look-alike server's included, in the tidy generic form, marked unrecognised
+ * when Seti does not know its server as a messaging service.
  */
 export async function plainCall(
   taskId: string,
@@ -83,7 +90,7 @@ export async function plainCall(
       const look = { message: (id: string) => seenMessage(taskId, id) }
       return plainGmail(tool, input, look) ?? plainMcp(tool, input)
     }
-    return plainMcp(tool, input)
+    return genericCall(tool, input, service)
   } catch (e) {
     process.stderr.write(`permissions: no plain words for ${tool}: ${e instanceof Error ? e.name : 'error'}\n`)
     return null
