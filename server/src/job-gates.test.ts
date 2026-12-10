@@ -51,7 +51,7 @@ describe('a batcher', () => {
     let calls = 0
     const batcher = new Batcher<number, number>(async (items) => {
       calls += 1
-      return calls === 1 ? Promise.reject(new Error('broken')) : items
+      return calls === 1 ? Promise.reject(new Error('broken')) : [...items]
     })
     await expect(batcher.add(1)).rejects.toThrow('broken')
     expect(await batcher.add(2)).toBe(2)

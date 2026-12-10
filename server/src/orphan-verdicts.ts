@@ -53,7 +53,7 @@ function repoStamp(repo: string): string {
 }
 
 /** What a removal compares with a verdict: the folder's last change and each repository's state. */
-export function workStamp(dir: string, repos: readonly string[]): string {
+function workStamp(dir: string, repos: readonly string[]): string {
   return [String(lastChange(dir)), ...repos.map(repoStamp)].join('\n')
 }
 
