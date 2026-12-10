@@ -41,8 +41,11 @@ export interface UnusedAsk {
   caps: { entries: number; ms: number }
 }
 
-/** How a folder's use is judged: with its project when rebuildable, with git's marks for a clone. */
-export type UseKind = 'rebuildable' | 'clone'
+/**
+ * How a folder's use is judged: with its project when rebuildable, with git's marks for a clone;
+ * `changed` reads only changes, never reads, so Seti's own looks into a clone do not count.
+ */
+export type UseKind = 'rebuildable' | 'clone' | 'changed'
 
 /** A path whose subtree holds more entries than this counts as in use. */
 const SUBTREE_MAX = 20_000
@@ -247,15 +250,17 @@ export async function lookAt(target: string, stop: () => boolean): Promise<Look>
 }
 
 /** The newest use of a folder and of what lies directly in it, never following a symlink. */
-function shallowUse(dir: string): number {
+function shallowUse(dir: string, used: (stat: fs.Stats) => number = usedMs): number {
   const self = lstat(dir)
-  let newest = self === undefined ? 0 : usedMs(self)
+  let newest = self === undefined ? 0 : used(self)
   for (const name of names(dir, SHALLOW_MAX).names) {
     const stat = lstat(path.join(dir, name))
-    newest = stat === undefined ? newest : Math.max(newest, usedMs(stat))
+    newest = stat === undefined ? newest : Math.max(newest, used(stat))
   }
   return newest
 }
+
+const changedMs = (stat: fs.Stats) => stat.mtimeMs
 
 /** Files git touches whenever someone works in a checkout. */
 const GIT_MARKS = ['index', 'HEAD', 'FETCH_HEAD', 'ORIG_HEAD', path.join('logs', 'HEAD')]
@@ -266,7 +271,7 @@ function lastUse(dir: string, kind: UseKind): number {
     return Math.max(shallowUse(dir), shallowUse(path.dirname(dir)))
   }
   const marks = GIT_MARKS.map((name) => lstat(path.join(dir, '.git', name))?.mtimeMs ?? 0)
-  return Math.max(shallowUse(dir), ...marks)
+  return Math.max(shallowUse(dir, kind === 'changed' ? changedMs : usedMs), ...marks)
 }
 
 /** Each folder's last use, resting between folders so a cancel is heard. */

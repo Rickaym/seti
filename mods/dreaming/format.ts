@@ -1,4 +1,4 @@
-import type { DreamLogNight, DreamLogRun, DreamUndoItem } from '@seti/mod-api'
+import type { DreamCloneLine, DreamLogNight, DreamLogRun, DreamUndoItem } from '@seti/mod-api'
 
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
 
@@ -77,6 +77,37 @@ export function runLine(run: DreamLogRun): string {
     ...(run.refused > 0 ? [`${String(run.refused)} kept`] : []),
   ]
   return parts.join(', ')
+}
+
+const plural = (count: number, word: string) => `${String(count)} ${word}${count === 1 ? '' : 's'}`
+
+/** Why finished clones stayed: the one reason alone, or each with its count. */
+function keptText(kept: Record<string, number>): string {
+  const reasons = Object.entries(kept).filter(([, count]) => count > 0)
+  const total = reasons.reduce((sum, [, count]) => sum + count, 0)
+  const [only] = reasons
+  const why =
+    reasons.length === 1 && only !== undefined
+      ? only[0]
+      : reasons.map(([reason, count]) => `${String(count)} ${reason}`).join(', ')
+  return `kept ${String(total)}: ${why}`
+}
+
+/** Whose folders a line of the clone sweep is about. */
+export const cloneOwner = (line: DreamCloneLine): string => line.title ?? 'Folders no agent owns'
+
+/** One night's sweep of one agent's finished clones in a line: removed, slimmed and kept. */
+export function cloneLine(line: DreamCloneLine): string {
+  const parts = [
+    ...(line.removed > 0
+      ? [
+          `removed ${plural(line.removed, 'finished clone')}, ${bytesText(line.removed_bytes)}, not trashed since their work is on the remote`,
+        ]
+      : []),
+    ...(line.slimmed > 0 ? [`slimmed ${String(line.slimmed)}, ${bytesText(line.slimmed_bytes)}`] : []),
+    ...(Object.keys(line.kept).length > 0 ? [keptText(line.kept)] : []),
+  ]
+  return parts.join('; ')
 }
 
 /** The Undo button's words for one change, as a screen reader and a tooltip say them. */

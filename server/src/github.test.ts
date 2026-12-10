@@ -253,6 +253,7 @@ describe('watched PRs', () => {
     closedAt: null,
     repository: { nameWithOwner: 'acme/web' },
     baseRefName: 'main',
+    headRefName: 'plt-7',
     commits: {
       nodes: [
         {
@@ -302,6 +303,7 @@ describe('watched PRs', () => {
       closed_at: null,
       conflicting: true,
       head_oid: 'abc1234def',
+      head_ref: 'plt-7',
       clean: false,
       base_ref: 'main',
       ci: 'failure',

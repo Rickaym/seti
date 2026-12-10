@@ -21,6 +21,7 @@ export type {
   GridLayout,
   WorkspaceGrid,
   Aside,
+  DreamCloneLine,
   DreamLog,
   DreamLogNight,
   DreamLogRun,

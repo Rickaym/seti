@@ -57,6 +57,15 @@ export function StoragePage() {
                 <span className="font-semibold tabular-nums">{bytesLabel(data.trash_bytes)}</span> in the trash
               </span>
             )}
+            {data.dream_freed_week_bytes > 0 && (
+              <Hint text="Finished clones and rebuildable folders that nightly dreams removed in the last 7 days">
+                <span>
+                  Dreams removed{' '}
+                  <span className="font-semibold tabular-nums">{bytesLabel(data.dream_freed_week_bytes)}</span> this
+                  week
+                </span>
+              </Hint>
+            )}
             {data.mod_documents_bytes > 0 && (
               <span>
                 <span className="font-semibold tabular-nums">{bytesLabel(data.mod_documents_bytes)}</span> in mods'

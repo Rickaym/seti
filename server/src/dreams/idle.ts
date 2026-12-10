@@ -6,8 +6,6 @@ export type { Unused, UnusedList } from '../idle-walk.js'
 export const DAY_MS = 24 * 60 * 60_000
 /** Rebuildable output a week unused: a rebuild costs minutes, the space is worth more. */
 export const REBUILDABLE_IDLE_DAYS = 7
-/** A clone with all its work on a remote, a week untouched: cloning it again takes a minute. */
-export const CLONE_IDLE_DAYS = 7
 /** Anything else two weeks untouched: long enough that a scratch file is forgotten. */
 const TRASH_IDLE_DAYS = 14
 /** Smaller files are not worth a dream's steps; the tidy is about footprint. */

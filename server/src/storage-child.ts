@@ -120,7 +120,7 @@ async function perform({ id, job }: Queued): Promise<unknown> {
     case 'repos':
       return reposWithin(job.dir)
     case 'candidates':
-      return findCandidates(job.inside)
+      return findCandidates(job.inside, job.from)
     case 'unused':
       return unusedIn(job.ask, stop)
     case 'look':

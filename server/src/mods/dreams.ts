@@ -1,6 +1,7 @@
 import type { ModDreamsApi } from '@seti/mod-api'
 import { dreamLogQuery } from '@seti/shared'
 import { dreamLog } from '../dreams/log.js'
+import { cloneSweep } from '../store/clone-sweep.js'
 import { dreamSettings } from '../store/dream-nights.js'
 import { dreamRuns } from '../store/dreams.js'
 import { requireOp } from './capabilities.js'
@@ -18,7 +19,8 @@ export function dreamApi(run: Run): ModDreamsApi {
       return fn()
     })
   return {
-    shown: async () => granted(async () => (await dreamSettings.get()).enabled || (await dreamRuns.any())),
+    shown: async () =>
+      granted(async () => (await dreamSettings.get()).enabled || (await dreamRuns.any()) || (await cloneSweep.any())),
     log: async (days) => granted(async () => dreamLog(dreamLogQuery.parse({ days }).days)),
   }
 }

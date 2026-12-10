@@ -1,6 +1,6 @@
 import type { DreamLog, ModRouteHandler, ServerModApi } from '@seti/mod-api'
 import { describe, expect, it, vi } from 'vitest'
-import { bytesText, nightLine, runLine, signedBytes, undoLabel } from './format.js'
+import { bytesText, cloneLine, cloneOwner, nightLine, runLine, signedBytes, undoLabel } from './format.js'
 import { dreamingServer } from './server.js'
 
 const FREED = { rebuildable: 0, clone: 0, trash: 0 }
@@ -20,6 +20,8 @@ const LOG: DreamLog = {
     loaded_bytes: 0,
     memory_changes: 0,
     unsubscribed: 0,
+    clones_removed: 0,
+    clones_slimmed: 0,
   },
 }
 
@@ -100,8 +102,28 @@ describe('the log in words', () => {
       skipped: { nothing_new: 2 },
       cost_usd: 0.12,
       freed: RUN.freed,
+      clones: [],
     }
     expect(nightLine(night)).toBe('1 dreamt, 2 skipped, 42 s, $0.12, freed 2 GB')
     expect(undoLabel({ kind: 'trash', id: 3, label: '/w/old.zip', state: 'open' })).toBe('Restore /w/old.zip')
+  })
+
+  it("says a night's finished clones per agent: removed, slimmed and why the rest stayed", () => {
+    const line = {
+      task_id: 't',
+      title: 'Builder',
+      removed: 14,
+      removed_bytes: 31 * 1024 ** 3,
+      slimmed: 6,
+      slimmed_bytes: 9 * 1024 ** 3,
+      kept: { 'unsaved work': 3 },
+    }
+    expect(cloneLine(line)).toBe(
+      'removed 14 finished clones, 31 GB, not trashed since their work is on the remote; slimmed 6, 9 GB; kept 3: unsaved work',
+    )
+    expect(cloneLine({ ...line, removed: 0, slimmed: 0, kept: { 'unsaved work': 2, 'in use': 1 } })).toBe(
+      'kept 3: 2 unsaved work, 1 in use',
+    )
+    expect(cloneOwner({ ...line, task_id: null, title: null })).toBe('Folders no agent owns')
   })
 })

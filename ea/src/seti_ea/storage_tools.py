@@ -160,6 +160,8 @@ class StorageTools:
             f"{size_words(data.get('total_bytes'))}{trash}; Clean could free "
             f"{size_words(data.get('rebuildable_bytes'))} of rebuildable folders."
         ]
+        if data.get("dream_freed_week_bytes"):
+            lines.append(f"Dreams removed {size_words(data.get('dream_freed_week_bytes'))} this week.")
         health = _dict(data.get("health"))
         lines.extend(disk_line(disk) for disk in dicts(health.get("disks")))
         docker = data.get("docker")

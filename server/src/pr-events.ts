@@ -12,6 +12,8 @@ export interface PrSnapshot {
   ci: { oid: string; state: 'success' | 'failure'; failing?: string[]; rerun?: true } | null
   /** The base branch and head commit of the conflict reported last, until it merges cleanly. */
   conflict?: { base: string; head: string }
+  /** The branch it merges from and its head commit, which tell a clone's PR by its branch. */
+  head?: { ref: string; oid: string | null }
   review_ids: string[]
   comment_ids: string[]
 }
@@ -47,6 +49,7 @@ function snapshotOf(pr: WatchedPr, ci: PrSnapshot['ci'], conflict?: PrSnapshot['
     conflicting: pr.conflicting,
     ci,
     ...(conflict === undefined ? {} : { conflict }),
+    ...(pr.head_ref === undefined || pr.head_ref === null ? {} : { head: { ref: pr.head_ref, oid: pr.head_oid } }),
     review_ids: pr.reviews.filter((review) => review.state !== 'PENDING').map((review) => review.id),
     comment_ids: pr.comments.map((comment) => comment.id),
   }

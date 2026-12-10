@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Each night lists, per agent, the finished clones its sweep removed or slimmed and why it kept
+  the rest; the results count clones removed and slimmed.
+
 ## 1.1.0
 
 - One platform dream log in place of a night at a time: every agent's dream or skip, its cost and

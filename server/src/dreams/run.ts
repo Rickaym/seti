@@ -298,7 +298,7 @@ async function tidyAfter(
   }
   if (tally.end?.state === 'cut') {
     return {
-      freed: { rebuildable: 0, clone: 0, trash: 0 },
+      freed: { rebuildable: 0, trash: 0 },
       found: ['Seti: left the workspace as it was, since the agent started a turn'],
     }
   }
@@ -373,7 +373,6 @@ export async function runDream(job: DreamJob): Promise<DreamRun | undefined> {
                 ? {}
                 : {
                     freed_rebuildable: tidy.freed.rebuildable,
-                    freed_clone: tidy.freed.clone,
                     freed_trash: tidy.freed.trash,
                   }),
             },

@@ -7,14 +7,11 @@ import { describe, expect, it } from 'vitest'
 import { freeArchivedClones } from './archive-clones.js'
 import { SCRATCH_ROOT } from './config.js'
 import { now, sql, tasks } from './db.js'
-import { tidyWorkspace } from './dreams/tidy.js'
 import { settled } from './size-cache.js'
 import { planClean } from './storage-clean.js'
 import { findOrphans } from './storage-orphans.js'
 import { storageOverview } from './storage-overview.js'
 import { auditEvents } from './store/audit.js'
-import { dreamCleanups } from './store/dream-proposals.js'
-import { dreamRuns } from './store/dreams.js'
 import { createScratchDir } from './task-location.js'
 import { CLAIM_WINDOW_MS, noteWorkFolders, type ProcessReader } from './work-claims.js'
 import { clonesOf } from './work-clones.js'
@@ -54,15 +51,6 @@ function folder(name: string): string {
   write(path.join(dir, 'src', 'main.ts'), 'export const x = 1\n')
   write(path.join(dir, 'node_modules', 'dep', 'index.js'), 'x'.repeat(2048))
   return dir
-}
-
-/** Makes a folder look untouched for `days`: its top level and git's marks of work in it. */
-function age(dir: string, days: number): void {
-  const then = new Date(Date.now() - days * 24 * 60 * 60_000)
-  const marks = ['HEAD', 'index'].map((name) => path.join(dir, '.git', name)).filter((file) => fs.existsSync(file))
-  for (const target of [...fs.readdirSync(dir).map((name) => path.join(dir, name)), ...marks, dir]) {
-    fs.utimesSync(target, then, then)
-  }
 }
 
 /** Processes that work in `cwd`, one started with `args`, keyed by pid. */
@@ -131,34 +119,5 @@ describe('folders agents make in the work root', () => {
     expect((await auditEvents.latest('task.files_archived'))?.detail).toMatchObject({
       removed: [expect.stringContaining(clone)],
     })
-  })
-
-  it("are removed by a dream's tidy only when their work is saved and nobody used them for a week", async () => {
-    const owner = await agent('Dreaming owner')
-    const clone = folder('dream')
-    const unsaved = folder('dream-unsaved')
-    const fresh = folder('dream-fresh')
-    git(unsaved, 'init', '-q', '--initial-branch=main')
-    await noteWorkFolders([{ taskId: owner.id, pids: [1, 2, 3] }], {
-      reader: reader({ 1: { cwd: clone }, 2: { cwd: unsaved }, 3: { cwd: fresh } }),
-    })
-    age(clone, 8)
-    age(unsaved, 8)
-    const run = await dreamRuns.start({ task_id: owner.id, night: '2026-12-01', kind: 'nightly', model: 'm' })
-
-    const outcome = await tidyWorkspace(owner, run, new Map())
-
-    expect(fs.existsSync(clone)).toBe(false)
-    expect(fs.existsSync(path.join(unsaved, 'src', 'main.ts'))).toBe(true)
-    expect(fs.existsSync(fresh)).toBe(true)
-    expect(outcome.freed.clone).toBeGreaterThan(2048)
-    const rows = await dreamCleanups.ofRun(run.id)
-    expect(rows.find((row) => row.target === clone)).toMatchObject({ kind: 'clone', state: 'removed' })
-    expect(rows.find((row) => row.target === unsaved)).toMatchObject({
-      state: 'refused',
-      detail: `${unsaved} has uncommitted changes`,
-    })
-    expect(rows.some((row) => row.target === fresh)).toBe(false)
-    expect((await auditEvents.latest('dream.cleaned'))?.detail).toMatchObject({ kind: 'clone', target: clone })
   })
 })
