@@ -172,6 +172,9 @@ class StorageTools:
             lines.append(f"Seti paused {and_list(paused)} until a disk has room again.")
         lines.append(self._agents_line(dicts(data.get("agents"))))
         lines.append(self._orphans_line(dicts(data.get("orphans"))))
+        removal = data.get("removal")
+        if isinstance(removal, dict) and removal.get("finished_at") is None:
+            lines.append(self._removal_line(removal))
         lines.append(self._schedule_line(_dict(data.get("schedule"))))
         if data.get("measuring"):
             lines.append("Some sizes are still being measured; ask again shortly for the rest.")
@@ -207,6 +210,15 @@ class StorageTools:
                 f"{first.get('path')} because {first.get('kept')}."
             )
         return f"{text} Only the user removes orphans, in Settings, Storage."
+
+    @staticmethod
+    def _removal_line(removal: Mapping[str, Any]) -> str:
+        stayed = len(removal.get("refused") or [])
+        kept = f", {stayed} stayed" if stayed else ""
+        return (
+            f"The user is removing {plural(int(removal.get('total') or 0), 'orphan')}: "
+            f"{removal.get('done')} done, {size_words(removal.get('freed_bytes'))} freed so far{kept}."
+        )
 
     @staticmethod
     def _schedule_line(schedule: Mapping[str, Any]) -> str:

@@ -109,6 +109,11 @@ export class BackgroundMemo<T> {
     return entry?.value ?? null
   }
 
+  /** The last value for `key`, however old, without working it out again. */
+  peek(key: string): T | null {
+    return this.values.get(key)?.value ?? null
+  }
+
   /** Whether a value for `key` was worked out, however old. */
   has(key: string): boolean {
     return this.values.has(key)

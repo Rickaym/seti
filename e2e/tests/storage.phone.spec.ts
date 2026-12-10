@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, toasts, unique } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
-import { seedOrphans, seedStorageAgent } from './support/storage.js'
+import { seedOrphans, seedPlainOrphans, seedStorageAgent, showRunningRemoval } from './support/storage.js'
 
 test('Storage fits a phone: Clean an agent and remove an orphan by touch', async ({ page }) => {
   const title = unique('Phone clean')
@@ -34,4 +34,21 @@ test('Storage fits a phone: Clean an agent and remove an orphan by touch', async
   await expect(toasts(page).filter({ hasText: 'Removed 1 orphan' })).toBeVisible()
   expect(fs.existsSync(plain)).toBe(false)
   expect(fs.existsSync(dirty)).toBe(true)
+})
+
+test('a running removal shows its progress line on a phone, rows left out', async ({ page }) => {
+  const [going = '', staying = ''] = seedPlainOrphans(unique('phone-progress'), 2)
+  await showRunningRemoval(page, [going])
+  await page.goto('/#settings/storage')
+  const orphans = page.getByRole('main').getByRole('region', { name: 'Orphans' })
+  const line = orphans.getByRole('status')
+  await line.scrollIntoViewIfNeeded()
+  await expect(line).toHaveText('Removing 136: 80 done, 4.0 GB freed')
+  await expect(orphans.getByRole('listitem').filter({ hasText: staying })).toBeVisible()
+  await expect(orphans.getByRole('listitem').filter({ hasText: going })).toHaveCount(0)
+  await expectFitsPhone(page, 'the orphan removal line')
+  await page.screenshot({ path: test.info().outputPath('removal-progress-phone.png') })
+
+  await page.reload()
+  await expect(line).toHaveText('Removing 136: 80 done, 4.0 GB freed')
 })

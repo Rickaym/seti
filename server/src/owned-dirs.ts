@@ -1,7 +1,9 @@
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { REBUILDABLE_DIRS, REBUILDABLE_IF_IGNORED, type Task } from '@seti/shared'
+import { busyReason, busyReasons, gitDirOf } from './busy-dirs.js'
 import {
   ARCHIVE_ROOT,
   CODEX_ROOT,
@@ -13,6 +15,8 @@ import {
   TRASH_ROOT,
   WORKTREE_ROOT,
 } from './config.js'
+import { deleteTree } from './delete-tree.js'
+import { errorText } from './error-text.js'
 import { forgetWorktree, mainCheckout } from './git.js'
 import { within } from './path-within.js'
 import { WORKSPACE_ROOT } from './workspace/dir.js'
@@ -136,89 +140,6 @@ function userRefusal(dir: string, real: string, users: readonly DirUser[]): stri
   return null
 }
 
-const PROC = '/proc'
-
-/** The real paths processes work in, read from /proc; empty where there is no /proc. */
-async function processCwds(): Promise<{ pid: string; cwd: string }[]> {
-  const pids = (await fs.promises.readdir(PROC).catch(() => [])).filter((name) => /^\d+$/.test(name))
-  const found = await Promise.all(
-    pids.map(async (pid) => {
-      const cwd = await fs.promises.readlink(path.join(PROC, pid, 'cwd')).catch(() => null)
-      return cwd === null ? [] : [{ pid, cwd: cwd.replace(/ \(deleted\)$/, '') }]
-    }),
-  )
-  return found.flat()
-}
-
-/** The git directory of a checkout or worktree at `dir`, or null when it is neither. */
-function gitDirOf(dir: string): string | null {
-  const dotGit = path.join(dir, '.git')
-  const stat = fs.lstatSync(dotGit, { throwIfNoEntry: false })
-  if (stat?.isDirectory() === true) {
-    return dotGit
-  }
-  if (stat?.isFile() !== true) {
-    return null
-  }
-  const line = /^gitdir: (.+)$/m.exec(fs.readFileSync(dotGit, 'utf8'))?.[1]?.trim()
-  return line === undefined ? null : path.resolve(dir, line)
-}
-
-/** Each running program's file as `dev:ino`, mapped to one process that runs it. */
-async function programFiles(): Promise<Map<string, string>> {
-  const pids = (await fs.promises.readdir(PROC).catch(() => [])).filter((name) => /^\d+$/.test(name))
-  const programs = new Map<string, string>()
-  for (const pid of pids) {
-    const stat = await fs.promises.stat(path.join(PROC, pid, 'exe')).catch(() => null)
-    if (stat !== null) {
-      programs.set(`${String(stat.dev)}:${String(stat.ino)}`, pid)
-    }
-  }
-  return programs
-}
-
-/** A process whose program is one of the files right in `dir`, matched by inode across mounts. */
-async function programUser(dir: string): Promise<string | null> {
-  const programs = await programFiles()
-  const handle = programs.size === 0 ? null : await fs.promises.opendir(dir).catch(() => null)
-  if (handle === null) {
-    return null
-  }
-  try {
-    for await (const entry of handle) {
-      const stat = entry.isFile() ? await fs.promises.lstat(path.join(dir, entry.name)).catch(() => null) : null
-      const pid = stat === null ? undefined : programs.get(`${String(stat.dev)}:${String(stat.ino)}`)
-      if (pid !== undefined) {
-        return pid
-      }
-    }
-  } catch {
-    return null
-  }
-  return null
-}
-
-/**
- * Why a folder is in use now: a process works in it or runs a program from it, or git holds a
- * lock in it; else null.
- */
-export async function busyReason(dir: string): Promise<string | null> {
-  const real = realOrNull(dir) ?? dir
-  const user = (await processCwds()).find(({ cwd }) => within(cwd, real))
-  if (user !== undefined) {
-    return `process ${user.pid} works in ${user.cwd}`
-  }
-  const runner = await programUser(dir)
-  if (runner !== null) {
-    return `process ${runner} runs a program in ${dir}`
-  }
-  const gitDir = gitDirOf(dir)
-  if (gitDir !== null && fs.existsSync(path.join(gitDir, 'index.lock'))) {
-    return `git holds a lock in ${dir}`
-  }
-  return null
-}
-
 /**
  * Removes a folder after checking it again, a read-only one made writable first, as Codex's are;
  * returns why it refused instead when it must not.
@@ -244,6 +165,94 @@ async function removeChecked(dir: string): Promise<void> {
   if (main !== null) {
     await forgetWorktree(main, dir)
   }
+}
+
+/** Where a root's folders wait while they are deleted; its dot keeps it out of every listing. */
+const DOOMED = '.doomed'
+
+/** A folder moved aside to be deleted: where it lies now, where it was, and its main checkout. */
+export interface Doomed {
+  dir: string
+  from: string
+  main: string | null
+}
+
+/** A root's doomed folder, made when `make`; null unless it is a real folder right in the root. */
+async function doomedRoot(root: OwnedRoot, make: boolean): Promise<string | null> {
+  const rootPath = OWNED_ROOTS[root]
+  const dir = path.join(rootPath, DOOMED)
+  if (make) {
+    await fs.promises.mkdir(dir, { mode: 0o700 }).catch(() => undefined)
+  }
+  const realRoot = realOrNull(rootPath)
+  const isDir = fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() === true
+  return isDir && realRoot !== null && realOrNull(dir) === path.join(realRoot, DOOMED) ? dir : null
+}
+
+async function moveAside(dir: string, root: OwnedRoot): Promise<Doomed | string> {
+  const aside = await doomedRoot(root, true)
+  if (aside === null) {
+    return `${path.join(OWNED_ROOTS[root], DOOMED)} is not a plain folder`
+  }
+  const linked = gitDirOf(dir) !== null && fs.lstatSync(path.join(dir, '.git')).isFile()
+  const main = linked ? mainCheckout(dir) : null
+  const doomed = path.join(aside, `${path.basename(dir)}.${randomBytes(4).toString('hex')}`)
+  await fs.promises.rename(dir, doomed)
+  return { dir: doomed, from: dir, main }
+}
+
+/**
+ * Moves each folder into its root's doomed folder after checking it again, all against one read
+ * of the processes, so they leave every listing at once; deleteDoomed then frees their bytes.
+ * Returns why it refused instead for each one it must not move.
+ */
+export async function doomOwnedDirs(
+  items: readonly { dir: string; root: OwnedRoot }[],
+  others: readonly DirUser[],
+): Promise<(Doomed | string)[]> {
+  const refusals = items.map(({ dir, root }) => removalRefusal(dir, root, others))
+  const open = items.filter((_, i) => refusals[i] === null)
+  const reasons = await busyReasons(open.map(({ dir }) => dir))
+  const busy = new Map(open.map(({ dir }, i) => [dir, reasons[i] ?? null]))
+  return Promise.all(items.map(async ({ dir, root }, i) => refusals[i] ?? busy.get(dir) ?? moveAside(dir, root)))
+}
+
+/** Deletes a doomed folder for good; when that fails, moves it back and says why. */
+export async function deleteDoomed(doomed: Doomed): Promise<string | null> {
+  try {
+    await deleteTree(doomed.dir)
+  } catch (e) {
+    if (!fs.existsSync(doomed.from)) {
+      await fs.promises.rename(doomed.dir, doomed.from).catch(() => undefined)
+    }
+    return errorText(e)
+  }
+  if (doomed.main !== null) {
+    await forgetWorktree(doomed.main, doomed.from)
+  }
+  return null
+}
+
+/** Deletes what an interrupted removal left in the roots' doomed folders; returns what went. */
+export async function deleteLeftDoomed(): Promise<string[]> {
+  const asides = await Promise.all(
+    (Object.keys(OWNED_ROOTS) as OwnedRoot[]).map(async (root) => doomedRoot(root, false)),
+  )
+  const listed = await Promise.all(
+    asides.map(async (aside) => (aside === null ? [] : fs.promises.readdir(aside, { withFileTypes: true }))),
+  )
+  const left = listed.flatMap((entries, i) =>
+    entries.flatMap((entry) => (entry.isDirectory() ? [path.join(asides[i] ?? '', entry.name)] : [])),
+  )
+  const deleted = await Promise.all(
+    left.map(async (dir) =>
+      deleteTree(dir).then(
+        () => [dir],
+        () => [],
+      ),
+    ),
+  )
+  return deleted.flat()
 }
 
 /** Removes a worktree Seti made and drops its record from the repository at `repoPath`. */

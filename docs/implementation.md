@@ -182,15 +182,21 @@ with another top-level folder.
   name, and records one `task.storage_cleaned` event (RES-16).
 - **Removal.** Every removal goes through `server/src/owned-dirs.ts`: `fs.rm` on the checked path,
   then for a linked worktree its main checkout's record is dropped with a jailed
-  `git worktree remove` of the missing folder.
+  `git worktree remove` of the missing folder. `doomOwnedDirs` checks folders again against one
+  read of the processes (`server/src/busy-dirs.ts`) and renames them into their root's hidden
+  `.doomed` folder; `deleteDoomed` deletes one with `rm -rf` in a child process at nice 10
+  (`server/src/delete-tree.ts`) and moves it back when that fails, and `deleteLeftDoomed`
+  finishes at start what a stop left there.
   `removeNestedDir` removes one rebuildable folder inside an agent folder that passes the same
   checks, and only when its real path is the agent folder's real path joined with the target's
   relative path, so no symlink on the way leads elsewhere.
 - **Orphans.** `server/src/storage-orphans.ts` lists folders in the scratch, worktree, workspace,
   sandbox and archive roots that no agent owns, is named for or works in, plus `task_worktree`
-  records of agents not archived whose folder is gone. It runs the git check for uncommitted or
-  unpushed work in the background and again before a removal, which records
-  `system.orphans_removed` (RES-17).
+  records of agents not archived whose folder is gone. `server/src/orphan-verdicts.ts` runs the
+  git check for uncommitted or unpushed work in the background, stamping each repository first;
+  `server/src/orphan-removal.ts` runs one removal on the server for the whole choice, reusing a
+  young clean verdict whose stamp still matches, and records `system.orphans_removed` for every
+  25 removed (RES-17, RES-29).
 - **Docker.** `server/src/docker-engine.ts` talks to the Docker Engine API on its unix socket
   (`SETI_DOCKER_SOCKET`) with no shell and works out `docker system df`'s numbers; the storage
   worker runs the read (`docker` job) and `server/src/docker-usage.ts` keeps the last reading for

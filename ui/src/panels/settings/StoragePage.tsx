@@ -77,7 +77,7 @@ export function StoragePage() {
           <DisksSection health={data.health} docker={data.docker} />
           <StorageScheduleCard schedule={data.schedule} />
           <StorageAgentsCard agents={data.agents} />
-          <OrphansCard orphans={data.orphans} />
+          <OrphansCard orphans={data.orphans} removal={data.removal} />
           <TrashCard />
         </div>
       )}

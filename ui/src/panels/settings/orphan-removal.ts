@@ -1,5 +1,5 @@
-import { ORPHANS_REMOVE_BATCH, type RemovalResult, type RemoveOrphansInput } from '@seti/shared'
-import { useState } from 'react'
+import type { OrphanRemoval, RemoveOrphansInput } from '@seti/shared'
+import { useEffect, useRef, useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { refreshStorage } from '@/hooks/useStorage'
 import { toast } from '@/lib/toast'
@@ -7,49 +7,80 @@ import { bytesLabel } from '@/panels/resources/format'
 
 export const orphanCount = (count: number) => `${String(count)} ${count === 1 ? 'orphan' : 'orphans'}`
 
-/** How far a removal got: orphans asked about so far, of all chosen. */
-export interface RemovalProgress {
-  done: number
-  total: number
+const freedWords = (removal: OrphanRemoval) =>
+  `${removal.unsized > 0 ? 'at least ' : ''}${bytesLabel(removal.freed_bytes)}`
+
+/** The one line a running removal shows, such as "Removing 136: 80 done, 4 GB freed". */
+export const progressWords = (removal: OrphanRemoval) =>
+  `Removing ${String(removal.total)}: ${String(removal.done)} done, ${freedWords(removal)} freed`
+
+function summary(removal: OrphanRemoval): string {
+  const kept = removal.refused.length > 0 ? `; ${orphanCount(removal.refused.length)} stayed` : ''
+  return `Removed ${orphanCount(removal.removed)}, freed ${freedWords(removal)}${kept}`
 }
 
-function summary(result: RemovalResult, unsized: number): string {
-  const freed = `${unsized > 0 ? 'at least ' : ''}${bytesLabel(result.freed_bytes)}`
-  const kept = result.refused.length > 0 ? `; ${orphanCount(result.refused.length)} stayed` : ''
-  return `Removed ${orphanCount(result.removed.length)}, freed ${freed}${kept}`
+/** Tells once when a removal this page saw running finishes; one that stayed in part warns. */
+function useFinishNotice(removal: OrphanRemoval | null) {
+  const seen = useRef<string | null>(null)
+  useEffect(() => {
+    if (removal === null) {
+      return
+    }
+    if (removal.finished_at === null) {
+      seen.current = removal.started_at
+      return
+    }
+    if (seen.current !== removal.started_at) {
+      return
+    }
+    seen.current = null
+    if (removal.refused.length > 0) {
+      toast.warning(summary(removal), { description: 'Each one that stayed shows why in the list.' })
+    } else {
+      toast.success(summary(removal))
+    }
+  }, [removal])
 }
+
+/** Rows the page hides until a reading of Storage shows the removal that took them. */
+interface Leaving {
+  paths: ReadonlySet<string>
+  /** The removal's answer to the request, once it came. */
+  taken: { started_at: string; total: number } | null
+}
+
+const shows = (removal: OrphanRemoval | null, taken: Leaving['taken']) =>
+  removal !== null && taken !== null && removal.started_at === taken.started_at && removal.total >= taken.total
 
 /**
- * Removes orphans in batches, each checked again by the server just before, so a large choice
- * shows progress and never waits for sizes. A failed batch stops the rest, saying how far it got.
+ * Starts a removal on the server, which goes on when the page closes. The chosen rows leave the
+ * list at once; rows the server refuses come back with their reason, and a removal that does not
+ * start puts them all back with a failure notice.
  */
-export function useOrphanRemoval(onDone: (removed: readonly string[]) => void) {
-  const [progress, setProgress] = useState<RemovalProgress | null>(null)
+export function useOrphanRemoval(removal: OrphanRemoval | null) {
+  const [leaving, setLeaving] = useState<Leaving | null>(null)
+  useFinishNotice(removal)
+  const seen = leaving !== null && shows(removal, leaving.taken)
+  if (seen) {
+    setLeaving(null)
+  }
 
-  /** `unsized` counts the chosen folders not measured yet, so the freed bytes read as a floor. */
-  const remove = async (paths: readonly string[], unsized: number) => {
-    const total: RemovalResult = { removed: [], refused: [], freed_bytes: 0 }
-    setProgress({ done: 0, total: paths.length })
+  const remove = async (paths: readonly string[]) => {
+    setLeaving((before) => ({ paths: new Set([...(before?.paths ?? []), ...paths]), taken: null }))
     try {
-      for (let at = 0; at < paths.length; at += ORPHANS_REMOVE_BATCH) {
-        const body: RemoveOrphansInput = { paths: paths.slice(at, at + ORPHANS_REMOVE_BATCH), confirm: true }
-        const result = await apiPost<RemovalResult>('/storage/orphans/remove', body)
-        total.removed.push(...result.removed)
-        total.refused.push(...result.refused)
-        total.freed_bytes += result.freed_bytes
-        setProgress({ done: Math.min(paths.length, at + ORPHANS_REMOVE_BATCH), total: paths.length })
-        refreshStorage()
-      }
-      toast.success(summary(total, unsized))
+      const body: RemoveOrphansInput = { paths: [...paths], confirm: true }
+      const answer = await apiPost<OrphanRemoval>('/storage/orphans/remove', body)
+      setLeaving((before) =>
+        before === null ? null : { ...before, taken: { started_at: answer.started_at, total: answer.total } },
+      )
     } catch (e) {
-      const sofar = total.removed.length > 0 ? ` after removing ${orphanCount(total.removed.length)}` : ''
-      toast.error(`Removal stopped${sofar}: ${errorText(e)}`)
+      setLeaving(null)
+      toast.error(`Removal did not start: ${errorText(e)}`)
     } finally {
-      setProgress(null)
-      onDone(total.removed.map((removed) => removed.path))
       refreshStorage()
     }
   }
 
-  return { progress, remove }
+  const hidden = new Set([...(seen ? [] : (leaving?.paths ?? [])), ...(removal?.pending ?? [])])
+  return { running: removal?.finished_at === null ? removal : null, hidden, remove }
 }

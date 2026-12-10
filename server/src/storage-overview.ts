@@ -1,21 +1,23 @@
-import type { AgentStorage, AgentStorageState, FolderSize, StorageOverview, Task } from '@seti/shared'
+import type {
+  AgentStorage,
+  AgentStorageState,
+  FolderSize,
+  Orphan,
+  OrphanRemoval,
+  StorageOverview,
+  Task,
+} from '@seti/shared'
 import { BackgroundMemo, JobLane, LatestMemo } from './background-memo.js'
 import { tasks } from './db.js'
 import { diskHealthWithin } from './disk-watch.js'
 import { dockerUsage } from './docker-usage.js'
+import { orphanRemoval } from './orphan-removal.js'
+import { cachedWork } from './orphan-verdicts.js'
 import { isRunning } from './runner.js'
 import { bySize, cachedSize, measuring } from './size-cache.js'
 import { planClean } from './storage-clean.js'
 import { agentFolders, type KnownFolders } from './storage-folders.js'
-import {
-  findOrphans,
-  publicOrphan,
-  rootsSignature,
-  scanRoots,
-  workNow,
-  type CachedWorkCheck,
-  type OrphanLooks,
-} from './storage-orphans.js'
+import { findOrphans, publicOrphan, rootsSignature, scanRoots, type OrphanLooks } from './storage-orphans.js'
 import { cloneSweep } from './store/clone-sweep.js'
 import { trashItems } from './store/dream-proposals.js'
 import { modDocuments } from './store/mod-documents.js'
@@ -24,7 +26,6 @@ import { taskLocation } from './store/task-location.js'
 import { clonesByTask } from './work-clones.js'
 
 const PLAN_TTL_MS = 10 * 60_000
-const WORK_CHECK_TTL_MS = 2 * 60_000
 const LOOK_TTL_MS = 60_000
 /** A change in Seti's roots asks for a new look, but not sooner than this after the last. */
 const LOOK_GAP_MS = 3000
@@ -32,21 +33,9 @@ const LOOK_GAP_MS = 3000
 const DISK_FRESH_MS = 60_000
 /** Storage states what dreams removed over this long. */
 const WEEK_MS = 7 * 24 * 60 * 60_000
-/** Orphans checked for unsaved work at once, apart from plans, so removal never waits on them. */
-const WORK_CHECKS_PARALLEL = 4
 
 /** Each agent's rebuildable folders, worked out in the background, since that walks and runs git. */
 const plans = new BackgroundMemo<string[]>('plan', PLAN_TTL_MS)
-/** Whether an orphan holds work git has not saved, checked in the background since it runs git. */
-const workChecks = new BackgroundMemo<{ reason: string | null }>(
-  'work',
-  WORK_CHECK_TTL_MS,
-  new JobLane(WORK_CHECKS_PARALLEL),
-)
-
-const cachedWork: CachedWorkCheck = async (dir) =>
-  Promise.resolve(workChecks.get(dir, async () => ({ reason: await workNow(dir) }))?.reason)
-
 interface Looks {
   scanned: OrphanLooks['scanned']
   clones: Map<string, string[]>
@@ -122,9 +111,22 @@ async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStora
   }
 }
 
-/** Orphans from the last look into the roots; none until the first look ends. */
-async function listedOrphans(found: Looks | null) {
-  return found === null ? [] : (await findOrphans(cachedWork, orphanLooks(found))).map(publicOrphan)
+/**
+ * Orphans from the last look into the roots, none until the first look ends. Those a removal
+ * still works on are left out, and those it refused show why.
+ */
+async function listedOrphans(found: Looks | null, removal: OrphanRemoval | null): Promise<Orphan[]> {
+  if (found === null) {
+    return []
+  }
+  const pending = new Set(removal?.pending)
+  const refused = new Map(removal?.refused.map((refusal) => [refusal.path, refusal.reason]))
+  return (await findOrphans(cachedWork, orphanLooks(found)))
+    .filter((orphan) => !pending.has(orphan.path))
+    .map((orphan) => {
+      const reason = orphan.kept === null ? refused.get(orphan.path) : undefined
+      return publicOrphan(reason === undefined ? orphan : { ...orphan, kept: reason })
+    })
 }
 
 /**
@@ -145,7 +147,8 @@ export async function storageOverview(): Promise<StorageOverview> {
     const order = bySize(a.size, b.size)
     return order !== 0 ? order : a.title.localeCompare(b.title)
   })
-  const orphans = await listedOrphans(found)
+  const removal = orphanRemoval()
+  const orphans = await listedOrphans(found, removal)
   const counted = new Map<string, FolderSize | null>()
   const folders = orphans.filter((orphan) => orphan.kind === 'folder')
   for (const item of [...agents.flatMap((agent) => agent.folders), ...folders]) {
@@ -168,5 +171,6 @@ export async function storageOverview(): Promise<StorageOverview> {
     unmeasured: [...counted.values()].filter((size) => size === null).length,
     schedule: await storageSettings.get(),
     docker: await dockerUsage(health.disks),
+    removal,
   }
 }
