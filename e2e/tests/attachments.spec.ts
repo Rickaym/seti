@@ -202,7 +202,7 @@ test('the start page sends a big paste as a file of the new agent', async ({ pag
   const file = first?.attachments?.[0]
   expect(first?.text).toBe(`planner down: summarise Pasted as ${file?.path ?? ''} (JSON, 242 lines, 2.6 KB)`)
   expect(fs.readFileSync(file?.path ?? '', 'utf8')).toBe(BIG_JSON)
-  await expect(page.getByRole('region', { name: 'Transcript' })).toContainText('paste')
+  await expect(page.getByRole('region', { name: 'Transcript' })).toContainText('JSON, 242 lines')
   await page.goto('/#agents')
   expect((await page.request.delete(`/api/tasks/${taskId}`)).ok()).toBe(true)
 })
