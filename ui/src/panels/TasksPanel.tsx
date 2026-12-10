@@ -141,10 +141,10 @@ function NeedsYouGroup({ count, children }: { count: number; children: ReactNode
   )
 }
 
-/** Subtasks the open task's stream reported, fresher than the polled task list. */
+/** How many subtasks run in the open task, as its stream reported, fresher than the task list. */
 interface LiveSubtasks {
   taskId: string
-  subtasks: readonly SubtaskBrief[]
+  running: number
 }
 
 /** Active agents under a filter: those that need the user first, then the rest. */
@@ -172,8 +172,8 @@ function ActiveList({
   const rows = useMemo(
     () =>
       tasks.map((task): AgentRow => {
-        const fresh = live?.taskId === task.id && task.id === selectedId ? live.subtasks : null
-        const running = fresh === null ? task.subtask_counts.running : runningSubtasks(fresh)
+        const fresh = live?.taskId === task.id && task.id === selectedId ? live.running : null
+        const running = fresh ?? task.subtask_counts.running
         return { task, running, status: listedStatus(task, running) }
       }),
     [tasks, live, selectedId],
@@ -268,7 +268,8 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
   ])
   const [live, setLive] = useState<LiveSubtasks | null>(null)
   const onSubtasks = useCallback((taskId: string, subtasks: readonly SubtaskBrief[]) => {
-    setLive({ taskId, subtasks })
+    const running = runningSubtasks(subtasks)
+    setLive((prev) => (prev?.taskId === taskId && prev.running === running ? prev : { taskId, running }))
   }, [])
 
   const selected = tasks.find((t) => t.id === selectedId)

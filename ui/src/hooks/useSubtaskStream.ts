@@ -2,7 +2,7 @@ import type { WirePage, WireRow, SubtaskBrief, TaskStatus } from '@seti/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { openEventStream } from '@/lib/event-stream'
-import { mergeBriefs } from '@/lib/subtasks'
+import { applyBriefChanges, mergeBriefs, type BriefChanges } from '@/lib/subtasks'
 import { toast } from '@/lib/toast'
 import { mergeRows, routedSubagentOf, subagentOf } from '@/lib/transcript'
 import { asEvents } from '@/lib/wire'
@@ -81,6 +81,14 @@ export function useSubtaskStream(taskId: string, toolUseId: string): SubtaskStre
             const mine = next.find((subtask) => subtask.tool_use_id === toolUseId)
             own.current = new Set(mine?.tool_use_ids ?? [toolUseId])
             setSubtasks((prev) => mergeBriefs(prev, next))
+          },
+          'subtask-changes': (event) => {
+            const changes = JSON.parse(event.data) as BriefChanges
+            const mine = changes.changed.find((subtask) => subtask.tool_use_id === toolUseId)
+            if (mine !== undefined) {
+              own.current = new Set(mine.tool_use_ids)
+            }
+            setSubtasks((prev) => applyBriefChanges(prev, changes))
           },
         },
       },
