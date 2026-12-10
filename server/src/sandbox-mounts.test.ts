@@ -127,9 +127,9 @@ describe('sandboxMounts', () => {
     expect(uploads.startsWith(`${mounted[0]?.dest ?? ''}/`)).toBe(true)
   })
 
-  it('binds the task directory and caches writable, toolchains read-only', () => {
+  it('binds the task directory writable and toolchains read-only, and no cache of the user', () => {
     expect(find(mounts, repo)).toEqual([{ kind: 'bind', src: repo, dest: repo }])
-    expect(find(mounts, path.join(home, '.npm'))[0]?.kind).toBe('bind')
+    expect(find(mounts, path.join(home, '.npm'))).toEqual([])
     expect(find(mounts, path.join(home, '.nvm'))[0]?.kind).toBe('ro-bind')
     expect(find(mounts, path.join(home, '.cargo', 'bin'))[0]?.kind).toBe('ro-bind')
     expect(find(mounts, path.join(home, '.gitconfig'))[0]?.kind).toBe('ro-bind')
@@ -411,7 +411,7 @@ describe('a private sandbox, as every new agent gets', () => {
     expect(mountsOf(unsaid as unknown as SandboxLayout)).toEqual(mounts)
   })
 
-  it('keeps the toolchains read-only and the package caches writable', () => {
+  it('keeps the toolchains read-only and mounts no package cache of the user', () => {
     expect(dests(mounts, 'ro-bind')).toEqual(
       expect.arrayContaining([
         path.join(home, '.nvm'),
@@ -419,7 +419,7 @@ describe('a private sandbox, as every new agent gets', () => {
         path.join(home, '.cargo', 'bin'),
       ]),
     )
-    expect(dests(mounts, 'bind')).toContain(path.join(home, '.npm'))
+    expect(dests(mounts)).not.toContain(path.join(home, '.npm'))
     expect(dests(mounts)).not.toContain(path.join(home, '.ssh'))
   })
 

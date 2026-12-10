@@ -62,7 +62,7 @@ const PASSED_ENV = [
   'NVM_DIR',
   'NVM_BIN',
   'NVM_INC',
-  'PNPM_HOME',
+
   'RUSTUP_HOME',
   'GOROOT',
   'JAVA_HOME',
@@ -104,15 +104,7 @@ export interface SandboxEnvOptions {
   codex?: { modelKey: string | null }
   /** A Gemini agent: the connection variable that holds its Gemini API key. */
   gemini?: { modelKey: string | null }
-  /**
-   * A rooted agent: its home holds its caches, so PNPM_HOME, which names the user's pnpm folder,
-   * stays outside and pnpm keeps its store in the agent's home.
-   */
-  rooted?: boolean
 }
-
-/** The server's variables a rooted agent's sandbox leaves out, since they name the user's home. */
-const NOT_ROOTED = new Set(['PNPM_HOME'])
 
 /** The placeholder of the connection variable that holds the agent's model key, if it has one. */
 const keyPlaceholder = (options: SandboxEnvOptions, modelKey: string | null) =>
@@ -159,10 +151,8 @@ export function sandboxEnv(
   options: SandboxEnvOptions,
 ): Record<string, string> {
   const env: Record<string, string> = {}
-  const passed = (key: string) =>
-    (PASSED_ENV.includes(key) || key.startsWith('LC_')) && !(options.rooted === true && NOT_ROOTED.has(key))
   for (const [key, value] of Object.entries(source)) {
-    if (value !== undefined && passed(key)) {
+    if (value !== undefined && (PASSED_ENV.includes(key) || key.startsWith('LC_'))) {
       env[key] = value
     }
   }
@@ -375,8 +365,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   writeSandboxEnv(path.join(dir, 'run'), reach.options.connections ?? {})
   const view = await sandboxView(ready)
   const engine = await sandboxDocker(task, request, ready, { mounts: sandboxMounts(ready, view), readDirs })
-  const envOptions = { ...reach.options, ...(folders.rw === undefined ? {} : { rooted: true }) }
-  const env = { ...sandboxEnv(process.env, homeInside(layout), envOptions), ...(engine === null ? {} : DOCKER_ENV) }
+  const env = { ...sandboxEnv(process.env, homeInside(layout), reach.options), ...(engine === null ? {} : DOCKER_ENV) }
   const command = (program: string, args: readonly string[], options: SandboxCommandOptions = {}) => {
     const mounts = sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : [])
     const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat, engine !== null), 'seti', program]

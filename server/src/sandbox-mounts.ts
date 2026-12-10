@@ -83,23 +83,6 @@ const ROOT_LINKS = ['/bin', '/sbin', '/lib', '/lib32', '/lib64', '/libx32']
 /** Toolchains under the home directory that agents run, mounted read-only. */
 const TOOLCHAINS = ['.nvm', '.rustup', '.local/share/uv', '.bun/bin', '.deno/bin', '.gitconfig', '.config/git']
 
-/** Package manager and browser caches that installs and test runs write to. */
-const CACHES = [
-  '.cache/uv',
-  '.cache/pip',
-  '.cache/pnpm',
-  '.local/share/pnpm/store',
-  '.local/state/pnpm',
-  '.npm',
-  '.cache/node/corepack',
-  '.cache/node-gyp',
-  '.cache/ms-playwright',
-  '.cache/typescript',
-  '.cargo/registry',
-  '.cargo/git',
-  '.bun/install/cache',
-]
-
 /** Claude Code configuration the sandbox reads; sessions and credentials are not among it. */
 const CLAUDE_CONFIG = [
   'settings.json',
@@ -289,17 +272,12 @@ interface HostBinds {
 /**
  * The folders bound writable at their own paths. A rooted agent's writable folder holds its
  * working folder, so nothing inside it is bound again: a second bind of one disk is another
- * mount, where hard links and renames from the home or /tmp fail. Its caches follow its home
- * instead of the shared cache folders, which other agents could write, in its maintenance
- * sessions too.
+ * mount, where hard links and renames from the home or /tmp fail. No cache folder of the user's
+ * is bound: every agent's caches follow its own home, which no other agent can write.
  */
-function writableDirs(layout: SandboxLayout, own: readonly string[], shown: (dir: string) => boolean): string[] {
+function writableDirs(layout: SandboxLayout, own: readonly string[]): string[] {
   const { rw } = layout
-  if (rw !== undefined) {
-    return [rw, ...own.filter((dir) => !withinFolder(dir, rw))]
-  }
-  const rooted = layout.agents.own.length > 0
-  return rooted ? [...own] : [...own, ...CACHES.map((dir) => path.join(layout.home, dir)).filter(shown)]
+  return rw === undefined ? [...own] : [rw, ...own.filter((dir) => !withinFolder(dir, rw))]
 }
 
 /** Binds from the host at the same path, with writable ones listed separately. */
@@ -315,7 +293,7 @@ function hostBinds(layout: SandboxLayout): HostBinds {
   const commons = [...new Set(git.flatMap((entry) => entry.writable))].filter(
     (dir) => mountProblem(dir, layout) === null,
   )
-  const writable = writableDirs(layout, [...workDirs, ...code, ...commons], shown)
+  const writable = writableDirs(layout, [...workDirs, ...code, ...commons])
   const inWritable = folderIndex(writable)
   const secrets = secretIndex(layout)
   const pinned = layout.readOnly.filter((file) => !secrets.within(file) && exists(file))
