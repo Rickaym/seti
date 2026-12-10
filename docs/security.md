@@ -230,6 +230,17 @@ bound to their name, never leave the server, and are set and cleared in Settings
 Settings, Connections. The host's `gh` login, which the PR views use, is neither stored nor read
 by Seti. Seti keeps `~/.seti` owner-only and tightens anything more open at startup.
 
+## The git shim on every agent's PATH
+
+Every agent's PATH starts with a short shell script named `git` that Seti writes: in a sandbox at
+`/run/seti/shims/git`, read-only, and for an unsandboxed agent at `~/.seti/bin/shims/git`, which
+Seti rewrites when its content changes. It adds `--filter=blob:none` to clones from github.com,
+gitlab.com, bitbucket.org and codeberg.org and execs the real `git` with the arguments otherwise
+unchanged ([KIT-5](protocol.md#36-what-an-agent-is-given)); it reads no credential. A blobless
+clone fetches old file versions from the remote when a command needs them, so `git checkout` of
+an old commit, `git log -p` and `git blame` need the agent's access to that host, as later fetches
+do.
+
 ## The egress CA inside a sandbox
 
 The proxy signs the hosts where it adds a credential with CAs Seti makes, each name-constrained to

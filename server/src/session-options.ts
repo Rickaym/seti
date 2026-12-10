@@ -4,6 +4,7 @@ import path from 'node:path'
 import { extraDirs, type MemoryCap, type Task } from '@seti/shared'
 import { CLAUDE_HOME, CREDENTIALS, DATABASE_URL, REDIS_URL, SETI_HOME } from './config.js'
 import type { Section } from './context-budget.js'
+import { hostShims, shimmedPath } from './git-shim.js'
 import { projectSettingsRules, userSettingsRules } from './inherited-rules.js'
 import { memoryEnv } from './node-heap.js'
 import type { GuardScope } from './permission-guard.js'
@@ -49,7 +50,7 @@ export async function contextSections(taskId: string): Promise<Section[]> {
   )
 }
 
-/** The server's environment for an unsandboxed process tree, sized to the cap that holds it. */
+/** The server's environment for an unsandboxed process tree, sized to its cap, Seti's git first. */
 export function agentEnv(cap: MemoryCap | null): Record<string, string> {
   const env: Record<string, string> = {}
   for (const [key, value] of Object.entries(process.env)) {
@@ -57,7 +58,7 @@ export function agentEnv(cap: MemoryCap | null): Record<string, string> {
       env[key] = value
     }
   }
-  return { ...env, ...hostLimitsEnv(cap) }
+  return { ...env, PATH: shimmedPath(hostShims(), env.PATH), ...hostLimitsEnv(cap) }
 }
 
 /** The heap size and tool prefix of a process tree on the host, under the cap that holds it. */

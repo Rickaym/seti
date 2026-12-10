@@ -7,6 +7,7 @@ import { findBinary } from './binaries.js'
 import { CONNECTOR_SCOPE } from './claude-login-file.js'
 import { CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME, WORKTREE_ROOT } from './config.js'
 import { connectionEnv } from './egress-connections.js'
+import { SANDBOX_SHIMS, shimmedPath, writeGitShim } from './git-shim.js'
 import type { SandboxPlan, SshPlan } from './launch-plan.js'
 import { borrowedServers, ownProjects, readHostConfig } from './mcp-borrowed.js'
 import { launch, type ScopePlan } from './memory-scope.js'
@@ -174,6 +175,7 @@ export function sandboxEnv(
   return {
     ...env,
     ...options.connections,
+    PATH: shimmedPath(SANDBOX_SHIMS, env.PATH),
     HOME: home,
     USER: user,
     LOGNAME: user,
@@ -287,6 +289,7 @@ function prepareDirs(dir: string): void {
   }
   fs.chmodSync(dir, 0o700)
   writeToolShell(path.join(dir, 'run', path.basename(SANDBOX_TOOL_SHELL)))
+  writeGitShim(path.join(dir, 'run', path.basename(SANDBOX_SHIMS)))
 }
 
 interface Reach {

@@ -164,6 +164,7 @@ describe('starting an agent', () => {
     expect(context).toContain(`Your own working folder is ${task.cwd}.`)
     expect(context).toContain('git clone or gh repo clone')
     expect(context).toContain('make worktrees inside it')
+    expect(context).toContain('git fetch --refetch --no-filter origin')
     expect(context).toContain('seti set_working_directory')
     expect(JSON.stringify(sdk.fake.last?.options.systemPrompt)).toContain('Your own working folder is')
   })
