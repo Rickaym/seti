@@ -122,10 +122,15 @@ export function removalRefusal(dir: string, root: OwnedRoot, others: readonly Di
   if ('refusal' in entry) {
     return entry.refusal
   }
-  for (const other of others) {
-    const used = usedDirs(other).find((p) => within(p, dir) || within(realOrNull(p) ?? p, entry.real))
+  return userRefusal(dir, entry.real, others)
+}
+
+/** Which of `users` points at `dir` or inside it, by its path or its real path. */
+function userRefusal(dir: string, real: string, users: readonly DirUser[]): string | null {
+  for (const user of users) {
+    const used = usedDirs(user).find((p) => within(p, dir) || within(realOrNull(p) ?? p, real))
     if (used !== undefined) {
-      return `agent ${other.id} uses ${used}`
+      return `agent ${user.id} uses ${used}`
     }
   }
   return null
@@ -223,6 +228,12 @@ export async function removeOwnedDir(dir: string, root: OwnedRoot, others: reado
   if (refusal !== null) {
     return refusal
   }
+  await removeChecked(dir)
+  return null
+}
+
+/** Removes a folder already checked, and drops it from its repository's worktrees if it is one. */
+async function removeChecked(dir: string): Promise<void> {
   const linked = gitDirOf(dir) !== null && fs.lstatSync(path.join(dir, '.git')).isFile()
   const main = linked ? mainCheckout(dir) : null
   const { mode } = await fs.promises.stat(dir)
@@ -233,7 +244,6 @@ export async function removeOwnedDir(dir: string, root: OwnedRoot, others: reado
   if (main !== null) {
     await forgetWorktree(main, dir)
   }
-  return null
 }
 
 /** Removes a worktree Seti made and drops its record from the repository at `repoPath`. */
@@ -268,12 +278,25 @@ export function nestedRefusal(dir: string, inside: NestedIn, others: readonly Di
   if (baseRefusal !== null) {
     return baseRefusal
   }
-  if (!path.isAbsolute(dir) || path.normalize(dir) !== dir || dir === inside.base || !within(dir, inside.base)) {
-    return `${dir} is not a plain path inside ${inside.base}`
+  const plain = plainInside(dir, inside)
+  if (plain !== null) {
+    return plain
   }
   if (!REBUILDABLE_NAMES.has(path.basename(dir)) && !isSandboxTmp(dir, inside)) {
     return `${dir} is not a rebuildable folder`
   }
+  return realDirInside(dir, inside)
+}
+
+function plainInside(dir: string, inside: NestedIn): string | null {
+  if (!path.isAbsolute(dir) || path.normalize(dir) !== dir || dir === inside.base || !within(dir, inside.base)) {
+    return `${dir} is not a plain path inside ${inside.base}`
+  }
+  return null
+}
+
+/** Why `dir` is not a directory reached from the base through no symlink, or null. */
+function realDirInside(dir: string, inside: NestedIn): string | null {
   const stat = fs.lstatSync(dir, { throwIfNoEntry: false })
   if (stat?.isDirectory() !== true) {
     return `${dir} is not a directory`
@@ -282,6 +305,42 @@ export function nestedRefusal(dir: string, inside: NestedIn, others: readonly Di
   if (realBase === null || realOrNull(dir) !== path.join(realBase, path.relative(inside.base, dir))) {
     return `${dir} is reached through a symlink`
   }
+  return null
+}
+
+/**
+ * Why Seti must not remove the repository `dir` inside the agent folder `base`, or null when it
+ * may: `base` passes the checks for `others`, `dir` is a plain path below it reached through no
+ * symlink and tops a repository, and none of `users` points at it or inside it.
+ */
+function nestedRepoRefusal(
+  dir: string,
+  inside: NestedIn,
+  others: readonly DirUser[],
+  users: readonly DirUser[],
+): string | null {
+  const refusal =
+    removalRefusal(inside.base, inside.root, others) ?? plainInside(dir, inside) ?? realDirInside(dir, inside)
+  if (refusal !== null) {
+    return refusal
+  }
+  return gitDirOf(dir) === null
+    ? `${dir} is not the top of a repository`
+    : userRefusal(dir, realOrNull(dir) ?? dir, users)
+}
+
+/** Removes a repository inside an agent folder after checking it again; else why not. */
+export async function removeNestedRepo(
+  dir: string,
+  inside: NestedIn,
+  others: readonly DirUser[],
+  users: readonly DirUser[],
+): Promise<string | null> {
+  const refusal = nestedRepoRefusal(dir, inside, others, users) ?? (await busyReason(dir))
+  if (refusal !== null) {
+    return refusal
+  }
+  await removeChecked(dir)
   return null
 }
 

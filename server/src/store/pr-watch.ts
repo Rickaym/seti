@@ -120,6 +120,8 @@ export const prWatch = {
     }
     return byTask
   },
+  /** Every PR the observer polled, with its last snapshot as JSON text. */
+  allSnapshots: async () => sql<{ pr_url: string; snapshot: string }[]>`SELECT pr_url, snapshot FROM pr_watch`,
   snapshot: async (url: string): Promise<PrSnapshot | undefined> => {
     const [row] = await sql<{ snapshot: string }[]>`SELECT snapshot FROM pr_watch WHERE pr_url = ${url}`
     return row && (JSON.parse(row.snapshot) as PrSnapshot)

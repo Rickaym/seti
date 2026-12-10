@@ -170,7 +170,7 @@ export async function addPreviewLabel(slug: string, number: number): Promise<boo
   return present
 }
 
-const WATCH_FIELDS = `url number state mergeable closedAt baseRefName
+const WATCH_FIELDS = `url number state mergeable closedAt baseRefName headRefName
   repository { nameWithOwner }
   commits(last: 1) { nodes { commit { oid ${ROLLUP_FIELDS} } } }
   reviews(last: 20) { nodes {
@@ -191,6 +191,7 @@ const ghWatchedPr = z.object({
   closedAt: z.string().nullable(),
   repository: z.object({ nameWithOwner: z.string() }),
   baseRefName: z.string().nullish(),
+  headRefName: z.string().nullish(),
   commits: z.object({
     nodes: z.array(
       z.object({
@@ -271,6 +272,8 @@ export interface WatchedPr {
   clean: boolean
   /** The branch it merges into. */
   base_ref: string | null
+  /** The branch it merges from; left out where GitHub did not name it. */
+  head_ref?: string | null
   ci: CiState | null
   checks: PrCheck[]
   reviews: WatchedReview[]
@@ -294,6 +297,7 @@ function toWatchedPr(pr: z.infer<typeof ghWatchedPr>): WatchedPr {
     head_oid: commit?.oid ?? null,
     clean: pr.mergeable === 'MERGEABLE',
     base_ref: pr.baseRefName ?? null,
+    head_ref: pr.headRefName ?? null,
     ...readRollup(rollup),
     reviews: pr.reviews.nodes.map((review) => ({
       id: review.id,

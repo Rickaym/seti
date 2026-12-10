@@ -51,7 +51,7 @@ part of it.
 | Step 4, review what is already there                                    | Early dreams added one to three notes and rarely pruned or merged. Removing what the day or the files disprove and merging what overlaps keeps the index worth trusting. "Never only because the day did not mention it", "keep feedback and the user's preferences unless contradicted" and "when unsure, keep" guard against pruning too much |
 | "To remove a topic file, write it empty"                                | The gate lets a dream write its memory folder but delete nothing. After the dream Seti removes a topic file the dream emptied, recorded with its text like any change, so Undo puts it back                                                                                                                                                     |
 | "Leave the folder valid after every write"                              | A turn of the agent or a restart can cut a dream at any point                                                                                                                                                                                                                                                                                   |
-| Step 6, the workspace read-only, Seti applies the tidy                  | The dream only picks from the list Seti made of files unused for two weeks; Seti checks each pick again and does the rebuildable folders and merged clones itself, so a model never deletes anything                                                                                                                                            |
+| Step 6, the workspace read-only, Seti applies the tidy                  | The dream only picks from the list Seti made of files unused for two weeks; Seti checks each pick again and does the rebuildable folders itself, so a model never deletes anything                                                                                                                                                              |
 | Step 6, name each listed item to remove or leave it out                 | Seti's rule finds the candidates; the dream adds what only the agent's context shows. Nothing waits on the user, so leaving an item out keeps it                                                                                                                                                                                                |
 | Step 7, config entries, and Seti's own changes left out of tidied       | Seti applies the entries and lists what it applied under Tidied with an Undo, so the dream repeating them would show each change twice                                                                                                                                                                                                          |
 | Step 7, tidied lines with what and why                                  | The user judges the tuning from them: every removal, merge, move or correction with its reason, up to 20 (`shared/src/dreams.ts`)                                                                                                                                                                                                               |
@@ -111,6 +111,20 @@ steps such as tool calls and updates, each kind newest first, within `dream_dige
 and shows them as one timeline. When something had to be left out, its last line says how many
 steps of which kind, so the dream knows the rest of the day is all there. A day with more steps
 than Seti reads starts at its first step read, and the header says so.
+
+## Finished clones
+
+Agents clone a repository per ticket and leave the clone behind, so with the tidy on Seti sweeps
+finished clones once a night itself, with no dream and no model (`server/src/dreams/clone-sweep.ts`,
+DRM-19). A clone is finished when its branch's PR merged or closed, or when it has no PR and
+nothing in it changed for 14 days. Seti reads the PR state from what it already holds, the PR
+observer's last poll and the open PR list, and calls GitHub for nothing. A finished clone stays
+when it is a main checkout (on its default branch, given to an agent, or the oldest checkout of
+its repository in one agent's folders), changed in the last day, is in use, or holds unsaved work.
+The first night Seti removes its rebuildable folders; three nights later, still finished and
+unchanged, the clone goes whole, without a trash copy, since its work is on the remote. The
+Dreams view shows one line per agent per night with what was removed, slimmed and kept, and the
+Storage page what dreams removed this week.
 
 ## Tuning dreams
 

@@ -18,7 +18,7 @@ export type StorageJob =
   | { kind: 'scan'; roots: readonly string[] }
   | { kind: 'born'; dirs: readonly string[] }
   | { kind: 'repos'; dir: string }
-  | { kind: 'candidates'; inside: NestedIn }
+  | { kind: 'candidates'; inside: NestedIn; from?: string }
   | { kind: 'unused'; ask: UnusedAsk }
   | { kind: 'look'; target: string }
   | { kind: 'used'; dirs: readonly string[]; use: UseKind }

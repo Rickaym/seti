@@ -10,7 +10,19 @@ import {
 } from '@seti/mod-api'
 import { ChevronRight, Moon, Sparkles, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { bytesText, dollars, nightLine, runLine, signed, signedBytes, tokens, undoDone, undoLabel } from './format.js'
+import {
+  bytesText,
+  cloneLine,
+  cloneOwner,
+  dollars,
+  nightLine,
+  runLine,
+  signed,
+  signedBytes,
+  tokens,
+  undoDone,
+  undoLabel,
+} from './format.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
 const SHOWN_POLL_MS = 30_000
@@ -44,7 +56,7 @@ function Results({ log }: { log: DreamLog }) {
       <Result
         label="Freed"
         value={bytesText(freed)}
-        detail={`rebuildable ${bytesText(t.freed.rebuildable)}, clones ${bytesText(t.freed.clone)}, trash ${bytesText(t.freed.trash)}`}
+        detail={`rebuildable ${bytesText(t.freed.rebuildable)}, clones ${bytesText(t.freed.clone)} (${String(t.clones_removed)} removed, ${String(t.clones_slimmed)} slimmed), trash ${bytesText(t.freed.trash)}`}
       />
       <Result label="Cost" value={dollars(t.cost_usd)} detail={`${dollars(perNight)} a night${perGb}`} />
       <Result
@@ -183,6 +195,16 @@ function Night({ api, night, open, onChange }: NightProps) {
           <RunRow key={run.id} api={api} run={run} onChange={onChange} />
         ))}
       </ul>
+      {night.clones.length > 0 && (
+        <ul aria-label={`Clones of ${night.night}`} className="grid">
+          {night.clones.map((line) => (
+            <li key={line.task_id ?? ''} className="border-b border-border py-2 text-xs">
+              <span className="font-medium">{cloneOwner(line)}</span>
+              <span className="block break-words text-muted-foreground">{cloneLine(line)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {left !== '' && <p className="py-1 text-2xs text-muted-foreground">{left}</p>}
     </details>
   )

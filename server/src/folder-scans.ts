@@ -141,19 +141,20 @@ function sandboxTmp(inside: NestedIn): Candidate[] {
 }
 
 /**
- * The rebuildable folders in an agent folder, a few levels down, never past a symlink, a `.git`
- * folder or another rebuildable folder. `capped` when the folder held too many to look through.
+ * The rebuildable folders in an agent folder, or in the folder `from` inside it, a few levels
+ * down, never past a symlink, a `.git` folder or another rebuildable folder. `capped` when the
+ * folder held too many to look through.
  */
-export function findCandidates(inside: NestedIn): { candidates: Candidate[]; capped: boolean } {
-  const candidates = sandboxTmp(inside)
-  const queue = [{ dir: inside.base, depth: 0 }]
+export function findCandidates(inside: NestedIn, from = inside.base): { candidates: Candidate[]; capped: boolean } {
+  const candidates = from === inside.base ? sandboxTmp(inside) : []
+  const queue = [{ dir: from, depth: 0 }]
   let visited = 0
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
     visited += 1
     if (visited > FIND_DIRS_MAX) {
       return { candidates, capped: true }
     }
-    const sandboxTop = inside.root === 'sandbox' && next.depth === 0
+    const sandboxTop = inside.root === 'sandbox' && next.dir === inside.base
     for (const entry of readEntries(next.dir)) {
       if (!entry.isDirectory() || entry.name === '.git' || (sandboxTop && SANDBOX_OWN.has(entry.name))) {
         continue

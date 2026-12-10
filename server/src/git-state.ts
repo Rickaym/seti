@@ -77,7 +77,7 @@ async function unpushedTips(repo: string): Promise<string[]> {
 }
 
 /** The GitHub repositories the repository's remotes name. */
-async function remoteSlugs(repo: string): Promise<string[]> {
+export async function remoteSlugs(repo: string): Promise<string[]> {
   const urls = await gitIn(repo, 'config', '--get-regexp', String.raw`^remote\..*\.url$`).catch(() => '')
   return [...new Set(lines(urls).flatMap((line) => githubSlug(line.split(' ').slice(1).join(' ')) ?? []))]
 }

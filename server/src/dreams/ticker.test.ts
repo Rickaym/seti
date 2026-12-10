@@ -38,6 +38,7 @@ async function agent(title: string, prompts: number, patch: { sandbox?: boolean 
 /** A clock, gates and a start that only claims the planned dream, so no session runs. */
 function harness(at: string) {
   const started: string[] = []
+  const swept: string[] = []
   const state = {
     now: Date.parse(at),
     gate: null as string | null,
@@ -55,6 +56,9 @@ function harness(at: string) {
       await nightRuns.claim(planned.id, 'claude-sonnet-5-5', new Date(state.now).toISOString())
       return null
     },
+    sweep: (night) => {
+      swept.push(night)
+    },
   }
   const tick = async (iso?: string) => {
     if (iso !== undefined) {
@@ -62,7 +66,7 @@ function harness(at: string) {
     }
     await dreamTick(deps)
   }
-  return { started, state, tick }
+  return { started, swept, state, tick }
 }
 
 const finish = async (taskId: string) => {
@@ -206,5 +210,17 @@ describe('nightly Dreaming', () => {
       window_start: '2026-11-01T05:30:00.000Z',
       window_end: '2026-11-01T10:00:00.000Z',
     })
+  })
+
+  it('sweeps finished clones in the window only while the workspace tidy is on', async () => {
+    const { swept, tick } = harness('2026-12-03T22:30:00Z')
+    await dreamSettings.set(ISTANBUL)
+    await tick()
+    expect(swept).toEqual([])
+    await dreamSettings.set({ ...ISTANBUL, cleanups: true })
+    await tick('2026-12-03T22:31:00Z')
+    expect(swept).toEqual(['2026-12-04'])
+    await tick('2026-12-04T03:00:00Z')
+    expect(swept).toEqual(['2026-12-04'])
   })
 })

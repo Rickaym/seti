@@ -27,6 +27,7 @@ import { CPU_CAPS } from './schema-cpu.js'
 import { ANDROID_OVERRIDE, DEVICE_SHOW_NAMES, DEVICES, dropOfficialAndroidRow } from './schema-devices.js'
 import { DISK_WATCH } from './schema-disk.js'
 import {
+  DREAM_CLONE_SWEEP,
   DREAM_MEMORY_MEASURES,
   DREAM_NIGHTS,
   DREAM_PROMPT_VERSION,
@@ -359,4 +360,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 185, name: 'weather_lookups_off', sql: WEATHER_LOOKUPS_OFF },
   { version: 186, name: 'task_docker', sql: TASK_DOCKER },
   { version: 187, name: 'task_unsandboxed_proxy', sql: TASK_UNSANDBOXED_PROXY },
+  { version: 188, name: 'dream_clone_sweep', sql: DREAM_CLONE_SWEEP },
 ]

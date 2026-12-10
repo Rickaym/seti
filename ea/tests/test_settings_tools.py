@@ -122,6 +122,7 @@ class SettingsFake(FakeSeti):
         self.tidies: list[dict[str, Any]] = []
         self.trash: list[dict[str, Any]] = []
         self.dreams_off: dict[str, list[str]] = {"tasks": [], "workspaces": []}
+        self.dream_log: dict[str, Any] = {"days": 30, "nights": [], "totals": {"dreams": 0}}
         self.dream_settings: dict[str, Any] = {
             "enabled": False,
             "window_start": "01:00",
@@ -388,7 +389,7 @@ class SettingsFake(FakeSeti):
             case "GET", ["dreams", "off"]:
                 return ok(self.dreams_off)
             case "GET", ["dreams", "log"]:
-                return ok({"days": 30, "nights": [], "totals": {"dreams": 0}})
+                return ok(self.dream_log)
             case "GET", ["dreams", "cleanups"]:
                 return ok(self.cleanups)
             case "GET", ["dreams", "tidies"]:
@@ -527,6 +528,7 @@ STORAGE = {
     },
     "total_bytes": 40_000_000_000,
     "rebuildable_bytes": 9_000_000_000,
+    "dream_freed_week_bytes": 31_000_000_000,
     "agents": [
         {
             "task_id": TASK_LOGOUT,
@@ -1163,6 +1165,16 @@ async def test_dreaming_names_the_agents_and_workspaces_switched_out(
     assert "Switched out of Dreaming: agents Fix the logout button; workspaces Client." in read.text
 
 
+async def test_dreaming_reads_the_finished_clones_dreams_removed_and_slimmed(
+    tools: EaTools, fake: SettingsFake
+) -> None:
+    totals = {"dreams": 4, "cost_usd": 1.5, "freed": {"clone": 40_000_000_000}, "clones_removed": 14}
+    fake.dream_log = {"days": 30, "nights": [], "totals": {**totals, "clones_slimmed": 6}}
+    read = await tools.call("dreams", {})
+    assert "Last 30 days: 4 dreams, $1.50, freed 40 GB," in read.text
+    assert "14 finished clones removed and 6 slimmed." in read.text
+
+
 async def test_dreaming_is_read_changed_and_switched_per_agent_and_workspace_after_a_yes(
     tools: EaTools, fake: SettingsFake
 ) -> None:
@@ -1552,6 +1564,7 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
     read = await tools.call("resource_usage", {"storage": True})
     assert read.text.splitlines() == [
         "Agents' folders and orphans take 40 GB; Clean could free 9 GB of rebuildable folders.",
+        "Dreams removed 31 GB this week.",
         "The disk holding Seti's data and the agents' work has 42 GB free of 500 GB, losing about 14 GB "
         "a day; full in about 3 days. Docker holds 128 GB of it. It is filling up.",
         "The disk holding PostgreSQL has 70 GB free of 120 GB.",

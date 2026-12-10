@@ -50,6 +50,19 @@ export interface DreamLogRun {
   undo: DreamUndoItem[]
 }
 
+/** What one night's sweep of finished clones did in one agent's folders, or in orphans. */
+export interface DreamCloneLine {
+  /** The agent whose folders they were; null for folders no agent owns. */
+  task_id: string | null
+  title: string | null
+  removed: number
+  removed_bytes: number
+  slimmed: number
+  slimmed_bytes: number
+  /** Finished clones that stayed, by why: unsaved work, in use, main checkout, changed today. */
+  kept: Record<string, number>
+}
+
 /** One night in the log: every dream and skip of it, and what was left out when it was planned. */
 export interface DreamLogNight {
   night: string
@@ -57,7 +70,9 @@ export interface DreamLogNight {
   runs: DreamLogRun[]
   skipped: Record<string, number>
   cost_usd: number
+  /** Bytes freed by the dreams' tidies and the sweep of finished clones, which counts as clones. */
   freed: DreamFreed
+  clones: DreamCloneLine[]
 }
 
 /** What dreams measurably did over the log's days. */
@@ -75,6 +90,9 @@ export interface DreamTotals {
   loaded_bytes: number
   memory_changes: number
   unsubscribed: number
+  /** Finished clones the sweep removed whole, and those it slimmed of rebuildable folders. */
+  clones_removed: number
+  clones_slimmed: number
 }
 
 /** The platform's dream log: night by night across all agents, newest first, with its totals. */

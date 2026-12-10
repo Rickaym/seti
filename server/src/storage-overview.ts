@@ -16,6 +16,7 @@ import {
   type CachedWorkCheck,
   type OrphanLooks,
 } from './storage-orphans.js'
+import { cloneSweep } from './store/clone-sweep.js'
 import { trashItems } from './store/dream-proposals.js'
 import { modDocuments } from './store/mod-documents.js'
 import { storageSettings } from './store/storage.js'
@@ -29,6 +30,8 @@ const LOOK_TTL_MS = 60_000
 const LOOK_GAP_MS = 3000
 /** Opening Storage reads the disks afresh when the last reading is older than this. */
 const DISK_FRESH_MS = 60_000
+/** Storage states what dreams removed over this long. */
+const WEEK_MS = 7 * 24 * 60 * 60_000
 /** Orphans checked for unsaved work at once, apart from plans, so removal never waits on them. */
 const WORK_CHECKS_PARALLEL = 4
 
@@ -156,6 +159,7 @@ export async function storageOverview(): Promise<StorageOverview> {
     total_bytes: (total?.bytes ?? 0) + trash,
     trash_bytes: trash,
     mod_documents_bytes: await modDocuments.totalBytes(),
+    dream_freed_week_bytes: await cloneSweep.freedSince(new Date(Date.now() - WEEK_MS).toISOString()),
     total_capped: total === null || total.capped,
     rebuildable_bytes: agents.reduce((sum, agent) => sum + (agent.rebuildable_bytes ?? 0), 0),
     agents,

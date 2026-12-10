@@ -113,7 +113,8 @@ def _night_line(night: Mapping[str, Any] | None) -> str:
 
 def _totals_line(log: Any) -> str:
     totals = log.get("totals") if isinstance(log, dict) else None
-    if not isinstance(totals, dict) or not totals.get("dreams"):
+    swept = isinstance(totals, dict) and (totals.get("clones_removed") or totals.get("clones_slimmed"))
+    if not isinstance(totals, dict) or not (totals.get("dreams") or swept):
         return "No dream in the last 30 days."
     freed = totals.get("freed")
     every = (
@@ -125,7 +126,9 @@ def _totals_line(log: Any) -> str:
         f"Last 30 days: {plural(int(totals['dreams']), 'dream')}, ${float(totals.get('cost_usd') or 0):.2f}, "
         f"freed {size_words(every)}, memory {int(totals.get('memory_bytes') or 0):+d} bytes and "
         f"{int(totals.get('index_lines') or 0):+d} index lines, "
-        f"{plural(int(totals.get('unsubscribed') or 0), 'subscription')} removed."
+        f"{plural(int(totals.get('unsubscribed') or 0), 'subscription')} removed, "
+        f"{plural(int(totals.get('clones_removed') or 0), 'finished clone')} removed and "
+        f"{int(totals.get('clones_slimmed') or 0)} slimmed."
     )
 
 
