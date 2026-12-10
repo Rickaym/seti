@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
+import { appHeader } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Search Seti' })
@@ -106,7 +107,7 @@ test('Ctrl+K opens from inside a field and Escape gives focus back', async ({ pa
 
 test('only the shortcut opens it on desktop, and app chords wait while it is open', async ({ page }) => {
   await page.goto('/#agents')
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Search' })).toHaveCount(0)
+  await expect(appHeader(page).getByRole('button', { name: 'Search' })).toHaveCount(0)
   await openPalette(page)
   await page.keyboard.type('n')
   await page.keyboard.press('Alt+n')

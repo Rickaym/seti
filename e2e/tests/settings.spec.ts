@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { EaSettings } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
+import { settingsNav, statusBar } from './support/frame.js'
 
 const PAGES = [
   { label: 'General', hash: 'general', group: 'App' },
@@ -52,7 +53,7 @@ const MERGED = [
   { from: 'subagents', to: 'runtimes', title: 'Runtimes', card: 'claude-agents' },
 ] as const
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Settings pages' })
+const nav = (page: Page) => settingsNav(page)
 const pageTitle = (page: Page, name: string) =>
   page.getByRole('main').getByRole('heading', { name, level: 2, exact: true })
 
@@ -130,7 +131,7 @@ test('old section hashes land on their settings pages without a history entry', 
 
 test('status bar items open their settings pages', async ({ page }) => {
   await page.goto('/#agents')
-  const bar = page.getByRole('contentinfo')
+  const bar = statusBar(page)
   await bar.getByRole('button', { name: 'Sandbox on' }).click()
   await expect(page).toHaveURL(/#settings\/sandbox$/)
   await expect(pageTitle(page, 'Sandbox')).toBeVisible()

@@ -15,6 +15,7 @@ import {
 } from './support/background.js'
 import { botLeaves, botPings, botSays, fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
+import { eaItem } from './support/frame.js'
 
 test.use({ permissions: ['microphone'] })
 
@@ -29,7 +30,6 @@ async function mockEa(page: Page) {
   return fakeEa(page)
 }
 
-const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 const status = (page: Page) => eaItem(page).getByTestId('ea-bar-status')
 
 async function startCall(page: Page) {

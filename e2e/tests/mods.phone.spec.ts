@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test } from './support/fixtures.js'
+import { menuButton, menuItem, settingsPageButton } from './support/frame.js'
 import { resetSampleMod, sampleToggle, setModEnabled } from './support/mods.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { filesPanel, openViewerFile, seedViewerAgent } from './support/viewer-files.js'
@@ -12,7 +13,7 @@ test.afterEach(async ({ request }) => {
 test('the phone lists mods, turns one on, opens its section and settings, and turns it off', async ({ page }) => {
   await page.goto('/#settings')
   const main = page.getByRole('main')
-  await main.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'Mods' }).click()
+  await settingsPageButton(page, 'Mods').click()
   await expect(main.getByRole('heading', { name: 'Mods', level: 2 })).toBeVisible()
   await expectFitsPhone(page, 'mods settings')
 
@@ -25,16 +26,16 @@ test('the phone lists mods, turns one on, opens its section and settings, and tu
   await expect(main.getByRole('textbox', { name: 'Greeting' })).toHaveValue('Hello')
   await expectFitsPhone(page, "a mod's settings tab")
 
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Sample' }).click()
+  await menuButton(page).click()
+  await menuItem(page, 'Sample').click()
   await expect(main.getByText('Hello')).toBeVisible()
   await expectFitsPhone(page, 'a mod section')
 
   await page.goto('/#settings/mods')
   await sampleToggle(page).click()
   await expect(sampleToggle(page)).toHaveAttribute('aria-pressed', 'false')
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Sample' })).toHaveCount(0)
+  await menuButton(page).click()
+  await expect(menuItem(page, 'Sample')).toHaveCount(0)
 })
 
 test("the phone shows a mod's file viewer, and offers to turn the mod on while it is off", async ({

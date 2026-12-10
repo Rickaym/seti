@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { healthGroup, sectionButton, sectionNav, statusBar } from './support/frame.js'
 
 const panelHeading = (label: string) => (main: Locator) => main.getByRole('heading', { name: label, level: 1 })
 
@@ -14,10 +15,9 @@ const SECTIONS = [
 
 test('sidebar navigates to every section', async ({ page }) => {
   await page.goto('/')
-  const sidebar = page.getByRole('complementary')
   const main = page.getByRole('main')
   for (const section of SECTIONS) {
-    await sidebar.getByRole('button', { name: section.label, exact: true }).click()
+    await sectionButton(page, section.label, { exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`${section.hash}$`))
     await expect(section.title(main)).toBeVisible()
   }
@@ -25,7 +25,7 @@ test('sidebar navigates to every section', async ({ page }) => {
 
 test('Alt with a section digit opens it, numbered down the sidebar, and bare digits do not', async ({ page }) => {
   await page.goto('/#agents')
-  const sidebar = page.getByRole('navigation', { name: 'Sections' })
+  const sidebar = sectionNav(page)
   const labels = await sidebar
     .getByRole('button')
     .evaluateAll((buttons) =>
@@ -69,7 +69,7 @@ test('deep links open the matching section', async ({ page }) => {
 
 test('Seti opens on Home with the EA first in the sidebar, and a #home link opens Home', async ({ page }) => {
   await page.goto('/')
-  const sections = page.getByRole('navigation', { name: 'Sections' }).getByRole('button')
+  const sections = sectionNav(page).getByRole('button')
   await expect(sections.first()).toHaveAccessibleName('EA')
   await expect(sections.nth(1)).toHaveAccessibleName('Home')
   await expect(sections.nth(1)).toHaveAttribute('aria-current', 'page')
@@ -111,15 +111,15 @@ test('old #prs links land on Agents without errors, and the rail has no PRs item
   await page.goBack()
   await expect(page).toHaveURL(/#context$/)
   await expect(page.getByRole('complementary').getByRole('button', { name: 'Pull requests' })).toHaveCount(0)
-  await expect(page.getByRole('contentinfo').getByLabel('Open pull requests')).toHaveCount(0)
+  await expect(statusBar(page).getByLabel('Open pull requests')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
 test('status bar shows the work and health groups and the API item', async ({ page }) => {
   await page.goto('/')
-  const bar = page.getByRole('contentinfo')
+  const bar = statusBar(page)
   await expect(bar.getByRole('group', { name: 'Work' })).toBeVisible()
-  await expect(bar.getByRole('group', { name: 'Health' })).toBeVisible()
+  await expect(healthGroup(page)).toBeVisible()
   await expect(bar.getByRole('status', { name: 'API up' })).toBeVisible()
   await expect(bar.getByRole('status', { name: 'Permission mode auto' })).toBeVisible()
 })

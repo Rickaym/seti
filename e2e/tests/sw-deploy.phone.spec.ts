@@ -7,6 +7,7 @@ import {
   setPageHidden,
 } from './support/deploy.js'
 import { expect, test } from './support/fixtures.js'
+import { statusItem } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 test.use({ serviceWorkers: 'allow' })
@@ -39,7 +40,7 @@ test('a phone with a draft gets Update in the status bar and keeps the draft', a
   const loads = countLoads(page)
   await deploy.run()
 
-  const update = page.getByRole('contentinfo').getByRole('button', { name: 'Update', exact: true })
+  const update = statusItem(page, 'Update', { exact: true })
   await expect(update).toBeVisible({ timeout: 20_000 })
   expect(loads()).toBe(0)
   await expectFitsPhone(page, 'Update in the status bar')

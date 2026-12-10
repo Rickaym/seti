@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import type { EaHealth, EaSettings } from '@seti/shared'
 import { botSays, fakeEa } from './support/fake-ea.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { eaItem } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 
 test.use({ permissions: ['microphone'] })
@@ -17,8 +18,6 @@ async function readyEa(page: Page) {
   await page.route('**/api/ea/ice', async (route) => route.fulfill({ json: { iceServers: [] } }))
   return fakeEa(page)
 }
-
-const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 
 const autoOffer = (body: unknown) => (body as { requestData?: { auto?: boolean } }).requestData?.auto === true
 

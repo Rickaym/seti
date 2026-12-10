@@ -4,6 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
+import { appHeader, statusBar } from './support/frame.js'
 import { safeAreas, type Insets } from './support/ios.js'
 
 /** The status bar and the gesture handle on a Pixel 7, in CSS pixels. */
@@ -21,8 +22,7 @@ async function box(locator: Locator) {
   return found ?? { x: 0, y: 0, width: 0, height: 0 }
 }
 
-const header = (page: Page) => page.getByRole('banner')
-const statusBar = (page: Page) => page.getByRole('contentinfo')
+const header = (page: Page) => appHeader(page)
 
 /** Runs in the page: each control whose visible part reaches under a system bar or cutout. */
 function underSystemBars(insets: Insets): string[] {

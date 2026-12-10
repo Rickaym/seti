@@ -3,6 +3,7 @@ import { seedChangeRequest } from './support/change-requests.js'
 import { PLAN_STARTED, PLAN_TEXT } from './support/fake-permission.js'
 import { PUSH_PROMPT, PUSH_QUESTION } from './support/fake-question.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { menuButton } from './support/frame.js'
 import { proposeAsAgent } from './support/knowledge.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -29,7 +30,7 @@ test('on a phone one thumb answers a question, an access request, a plan and a n
   expect(await pendingTotal(request)).toBe(4)
 
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).tap()
+  await menuButton(page).tap()
   await expect(sectionCount(requestsSection(page))).toHaveText('4')
   await requestsSection(page).tap()
   await expect(page).toHaveURL(/#requests$/)

@@ -3,6 +3,7 @@ import type { EaHealth } from '@seti/shared'
 import { audioSpy, deviceId, spyOnAudio } from './support/audio.js'
 import { fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
+import { eaItem } from './support/frame.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { tapOption } from './support/select.js'
 
@@ -10,7 +11,6 @@ test.use({ permissions: ['microphone'] })
 
 const READY: EaHealth = { ok: true, configured: true, missing: [], model: 'gpt-4.1-mini', turn: true }
 
-const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 const eaSheet = (page: Page) => page.getByRole('region', { name: 'EA call' })
 
 const horizontalOverflow = async (page: Page) =>

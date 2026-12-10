@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { menuButton, menuItem } from './support/frame.js'
 import { Gboard } from './support/gboard.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -12,8 +13,8 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 /** Opens a terminal alone from the menu, waits for its prompt and returns it with its key bar. */
 async function openTerminal(page: Page): Promise<{ terminal: Locator; keys: Locator; input: Locator }> {
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Terminal' }).tap()
+  await menuButton(page).tap()
+  await menuItem(page, 'Terminal').tap()
   const terminal = terminalIn(page)
   await expect(terminal.getByText('Connecting...')).toHaveCount(0)
   await expect(screenOf(terminal)).toContainText('$ ')

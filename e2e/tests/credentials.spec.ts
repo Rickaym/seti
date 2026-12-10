@@ -11,6 +11,7 @@ import type {
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings } from './support/agent-settings.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
+import { settingsNav } from './support/frame.js'
 import { pickOption } from './support/select.js'
 
 const ROLE = 'arn:aws:iam::123456789012:role/seti-agent-readonly'
@@ -136,7 +137,7 @@ test.describe('credentials', () => {
     await expect(toasts(page).filter({ hasText: 'E2E Client Work agents get E2E_VENDOR' })).toBeVisible()
     await expect(toggle).toBeChecked()
 
-    const nav = page.getByRole('navigation', { name: 'Settings pages' })
+    const nav = settingsNav(page)
     await nav.getByRole('button', { name: 'Credentials', exact: true }).click()
     await expect(page).toHaveURL(/#settings\/credentials$/)
     const row = main.getByRole('list', { name: 'Credentials' }).getByRole('listitem', { name: 'E2E Client Work' })

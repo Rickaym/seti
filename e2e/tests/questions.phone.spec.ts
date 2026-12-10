@@ -1,6 +1,7 @@
 import type { Question } from '@seti/shared'
 import { CHECKS_PROMPT, PUSH_PROMPT, PUSH_QUESTION } from './support/fake-question.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { menuButton } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
@@ -43,7 +44,7 @@ test('on a phone the Requests page goes back, and one Submit all answers two age
   await expect(page).toHaveURL(/#agents$/)
   await expectNoSentToast(page)
   await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
-  await page.getByRole('button', { name: 'Menu' }).tap()
+  await menuButton(page).tap()
   await expect(requestsSection(page)).toBeVisible()
   await expect(sectionCount(requestsSection(page))).toHaveCount(0)
   await page.keyboard.press('Escape')

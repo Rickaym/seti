@@ -9,6 +9,7 @@ import {
   serveOldBuild,
 } from './support/deploy.js'
 import { expect, test } from './support/fixtures.js'
+import { statusItem } from './support/frame.js'
 
 test.use({
   serviceWorkers: 'allow',
@@ -37,7 +38,7 @@ test('a page with text in the Reply box offers Update, then keeps the draft', as
   const loads = countLoads(page)
   await deploy.run()
 
-  const update = page.getByRole('contentinfo').getByRole('button', { name: 'Update', exact: true })
+  const update = statusItem(page, 'Update', { exact: true })
   await expect(update).toBeVisible({ timeout: 20_000 })
   await expect(update).toHaveAttribute('data-tone', 'default')
   await page.waitForResponse((response) => new URL(response.url()).pathname === '/api/system')
@@ -49,7 +50,7 @@ test('a page with text in the Reply box offers Update, then keeps the draft', as
   await expect(page.getByRole('main').getByRole('combobox', { name: 'Reply' })).toHaveValue(
     'Half a thought about the deploy',
   )
-  await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Update', exact: true })).toBeHidden()
+  await expect(statusItem(page, 'Update', { exact: true })).toBeHidden()
 })
 
 test('a reload after a deploy shows the new build, never the old one', async ({ page, context, request }) => {

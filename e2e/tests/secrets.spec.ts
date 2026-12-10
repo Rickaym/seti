@@ -1,6 +1,7 @@
 import type { AuditPage, SecretStatus } from '@seti/shared'
 import { LOCAL_TOKENS } from './support/env.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
+import { statusBar } from './support/frame.js'
 
 const CLAUDE = `sk-ant-oat01-${'E2eC'.repeat(16)}`
 
@@ -59,10 +60,10 @@ test.describe('local sign-in', () => {
     await token.fill(LOCAL_TOKENS.user)
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page.getByRole('heading', { name: 'Sign in to Seti' })).toHaveCount(0)
-    await expect(page.getByRole('contentinfo')).toBeVisible()
+    await expect(statusBar(page)).toBeVisible()
 
     await page.reload()
-    await expect(page.getByRole('contentinfo')).toBeVisible()
+    await expect(statusBar(page)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Sign in to Seti' })).toHaveCount(0)
   })
 })

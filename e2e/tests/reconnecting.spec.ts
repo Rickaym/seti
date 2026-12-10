@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test'
 import { expect, test, toasts } from './support/fixtures.js'
+import { statusBar } from './support/frame.js'
 import { DROPPED_REQUEST, loseLink, runClockUntil, seedListedAgent } from './support/lost-link.js'
 
 test.use({ allowedConsoleErrors: [DROPPED_REQUEST], allowedHttpStatuses: [500, 502] })
 
-const bar = (page: Page) => page.getByRole('contentinfo')
+const bar = (page: Page) => statusBar(page)
 const api = (page: Page, state: string) => bar(page).getByRole('status', { name: `API ${state}` })
 
 test('a lost link shows one quiet Reconnecting item, keeps the list, raises no toast and clears itself', async ({

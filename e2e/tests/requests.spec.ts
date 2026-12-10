@@ -3,6 +3,7 @@ import { seedChangeRequest } from './support/change-requests.js'
 import { PERMISSION_DONE, PLAN_STARTED, PLAN_TEXT } from './support/fake-permission.js'
 import { PUSH_PROMPT, PUSH_QUESTION } from './support/fake-question.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { needsYouItem, needsYouList } from './support/frame.js'
 import { proposeAsAgent } from './support/knowledge.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { askingAgent, lastReply, requestsSection, sectionCount, expectNoSentToast } from './support/questions.js'
@@ -10,7 +11,6 @@ import {
   archiveOtherWaiting,
   deployingAgent,
   kindFilter,
-  needsYouItem,
   pendingTotal,
   planningAgent,
   requestsGroup,
@@ -138,9 +138,7 @@ test('the status bar opens Requests while each agent that needs you has a reques
   await expect(item).toHaveText('2 need you')
   await item.click()
   await expect(page).toHaveURL(/#agents$/)
-  await expect(
-    page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${failed}"]`),
-  ).toBeVisible()
+  await expect(needsYouList(page).locator(`[data-task-id="${failed}"]`)).toBeVisible()
   await settleOthers(request, [])
   await archiveOtherWaiting(request, [])
 })

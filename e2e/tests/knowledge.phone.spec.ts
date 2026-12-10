@@ -1,4 +1,5 @@
 import { expect, test, toasts, unique } from './support/fixtures.js'
+import { contextRegion, menuButton, sectionButton } from './support/frame.js'
 import { newAgentIndex, proposeAsAgent } from './support/knowledge.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -15,11 +16,11 @@ test('on a phone the user finds proposals from the menu badge and approves or re
   await proposeAsAgent(request, dropped)
 
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).click()
-  const context = page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Context' })
+  await menuButton(page).click()
+  const context = sectionButton(page, 'Context')
   await expect(context.locator('[data-section-count]')).toBeVisible()
   await context.click()
-  await page.getByRole('region', { name: 'Knowledge' }).getByRole('button').click()
+  await contextRegion(page, 'Knowledge').getByRole('button').click()
   await expect(page.getByRole('heading', { name: 'Knowledge' })).toBeVisible()
   await expectFitsPhone(page, 'Knowledge proposals')
 

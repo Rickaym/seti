@@ -4,13 +4,14 @@ import { setiPrompt } from './fake-claude.js'
 import { PERMISSION_PROMPT } from './fake-permission.js'
 import { PUSH_PROMPT } from './fake-question.js'
 import { apiData, expect, unique } from './fixtures.js'
+import { statusBar } from './frame.js'
 import { acknowledgeMissed } from './requests.js'
 
 export const AWAY_WORDS = '[Away]'
 
 /** The Away switch in the status bar. */
 export const awayItem = (page: Page, on: boolean) =>
-  page.getByRole('contentinfo').getByRole('button', { name: on ? /^Away on/ : 'Away off' })
+  statusBar(page).getByRole('button', { name: on ? /^Away on/ : 'Away off' })
 
 const MEMORY_CHANGE = { kind: 'command', line: '/seti:memory 12g' }
 

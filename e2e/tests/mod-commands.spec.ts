@@ -3,6 +3,7 @@ import type { AuditPage, Envelope, ModActionResult, Task } from '@seti/shared'
 import { EA_HEADERS } from './support/env.js'
 import { NO_SETI_TOOLS, setiPrompt } from './support/fake-claude.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { statusBar } from './support/frame.js'
 import { resetSampleMod, sampleToggle, setModEnabled } from './support/mods.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { transcript } from './support/restart.js'
@@ -115,7 +116,7 @@ test('a command of a bundled mod that is off says so, with one tap to turn it on
 test("a bundled mod's input hook sees keys while it is on, and none once it is off", async ({ page, request }) => {
   await setModEnabled(request, 'sample', true)
   await page.goto('/#settings/mods')
-  const footer = page.getByRole('contentinfo')
+  const footer = statusBar(page)
   await expect(footer).toContainText('Sample on')
   await page.keyboard.press('Alt+Shift+K')
   await expect(footer).toContainText('Sample on, 1 keys')

@@ -3,6 +3,7 @@ import type { AgentProcesses, Task, TerminalStatus, WorkspaceEntry } from '@seti
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { sidebarButton } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
   run,
@@ -43,7 +44,7 @@ test('with an agent open alone, the button opens a terminal alone in its folder 
   await expect(screenOf(terminal)).toContainText(/echo seti-alone.*seti-alone/u)
   await expect.poll(async () => (await shells())[0]).toMatchObject({ pid, attached: true })
 
-  await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Settings' }).click()
+  await sidebarButton(page, 'Settings').click()
   await expect(terminal).toHaveCount(0)
   await expect.poll(async () => (await shells())[0]).toMatchObject({ pid, attached: false })
   await page.keyboard.press('Control+Backquote')

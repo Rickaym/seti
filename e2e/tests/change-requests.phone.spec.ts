@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Connection, TaskAccessView } from '@seti/shared'
 import { expectKeyStaysSecret, seedChangeRequest } from './support/change-requests.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 test('a change request fits the phone and is allowed with a tap', async ({ page, request }) => {
@@ -9,7 +10,7 @@ test('a change request fits the phone and is allowed with a tap', async ({ page,
   const { taskId } = await seedChangeRequest(change, 'Asks for access to phone.fixtures.example.com:8443')
 
   await page.goto('/#agents')
-  const row = page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${taskId}"]`)
+  const row = needsYouList(page).locator(`[data-task-id="${taskId}"]`)
   await expect(row).toContainText('Asks for access to phone.fixtures.example.com:8443')
   await row.getByRole('button').first().tap()
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })

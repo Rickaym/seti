@@ -1,0 +1,112 @@
+import type { BrowserContext, Locator, Page } from '@playwright/test'
+
+/** The frame a page draws: classic, or Calm behind the layout switch. */
+export type Layout = 'classic' | 'calm'
+
+/** The localStorage entry the Calm layout switch keeps in each browser. */
+const LAYOUT_KEY = 'seti.layout'
+
+const layouts = new WeakMap<BrowserContext, Layout>()
+
+/** Draws the context's pages in the layout; Calm goes through the switch's own entry. */
+export async function startLayout(context: BrowserContext, layout: Layout): Promise<void> {
+  layouts.set(context, layout)
+  if (layout === 'calm') {
+    await context.addInitScript((key) => {
+      if (localStorage.getItem(key) === null) {
+        localStorage.setItem(key, 'calm')
+      }
+    }, LAYOUT_KEY)
+  }
+}
+
+/** Reaches a part of the frame the classic way; Calm parts land with the Calm frame. */
+function inFrame(page: Page, part: string, classic: () => Locator): Locator {
+  if (layouts.get(page.context()) === 'calm') {
+    throw new Error(`The Calm frame does not draw ${part} yet`)
+  }
+  return classic()
+}
+
+interface NameOptions {
+  exact?: boolean
+}
+
+/** The bar across the top: the app header in classic, the sky bar in Calm. */
+export const appHeader = (page: Page) => inFrame(page, 'the app header', () => page.getByRole('banner'))
+
+/** Where the status items sit: the bottom bar in classic, the sky bar and phone strip in Calm. */
+export const statusBar = (page: Page) => inFrame(page, 'the status items', () => page.getByRole('contentinfo'))
+
+/** One status item by name, such as Update or Disk nearly full: a chip in the Calm sky bar. */
+export const statusItem = (page: Page, name: string | RegExp, options: NameOptions = {}) =>
+  inFrame(page, 'status items', () => statusBar(page).getByRole('button', { name, ...options }))
+
+/** The EA call's status item, with its state, line and controls; in the sky bar in Calm. */
+export const eaItem = (page: Page) =>
+  inFrame(page, 'the EA item', () => statusBar(page).getByRole('group', { name: 'EA', exact: true }))
+
+/** The count of agents that need the user: a sky bar chip and the phone strip count in Calm. */
+export const needsYouItem = (page: Page) =>
+  inFrame(page, 'the needs you item', () => statusItem(page, /agents? needs? you$/))
+
+/** The health items: a group of the classic bar, the health dot and its warning chips in Calm. */
+export const healthGroup = (page: Page) =>
+  inFrame(page, 'the health items', () => statusBar(page).getByRole('group', { name: 'Health' }))
+
+/** The phone's one health item that opens the health sheet: the health dot in Calm. */
+export const healthButton = (page: Page, name: string | RegExp = /^Health:/) =>
+  inFrame(page, 'the health button', () => statusItem(page, name))
+
+/** Every health item as a row: the phone health sheet; the Status popover or More in Calm. */
+export const healthSheet = (page: Page) =>
+  inFrame(page, 'the health sheet', () => page.getByRole('dialog', { name: 'Health' }))
+
+/** The sections: the sidebar or phone menu in classic; Calm rows, icon grid, tab bar and More. */
+export const sectionNav = (page: Page) =>
+  inFrame(page, 'the section navigation', () => page.getByRole('navigation', { name: 'Sections' }))
+
+/** A group of sections such as Work: the labelled rows atop the sidebar and the tab bar in Calm. */
+export const sectionGroup = (page: Page, name: string) =>
+  inFrame(page, 'section groups', () => sectionNav(page).getByRole('group', { name }))
+
+/** The button that opens a section: a sidebar row or footer icon in Calm, a tab or a More icon. */
+export const sectionButton = (page: Page, name: string, options: NameOptions = {}) =>
+  inFrame(page, 'section buttons', () => sectionNav(page).getByRole('button', { name, ...options }))
+
+/** The desktop sidebar: the icon rail in classic; agents, rows and the icon grid in Calm. */
+export const sidebar = (page: Page) =>
+  inFrame(page, 'the sidebar', () => page.getByRole('complementary', { name: 'Sidebar' }))
+
+/** A button on the sidebar, such as Pad, Terminal or Shortcuts: the footer icon grid in Calm. */
+export const sidebarButton = (page: Page, name: string, options: NameOptions = {}) =>
+  inFrame(page, 'sidebar buttons', () => sidebar(page).getByRole('button', { name, ...options }))
+
+/** The phone's Menu button: the More tab in Calm. */
+export const menuButton = (page: Page) =>
+  inFrame(page, 'the menu button', () => appHeader(page).getByRole('button', { name: 'Menu' }))
+
+/** The phone menu the Menu button opens: the More page in Calm. */
+export const menu = (page: Page) => inFrame(page, 'the phone menu', () => page.getByRole('dialog', { name: 'SETI' }))
+
+/** A place in the phone menu, such as Terminal or Shortcuts: a tab or a More item in Calm. */
+export const menuItem = (page: Page, name: string, options: NameOptions = {}) =>
+  inFrame(page, 'menu items', () => menu(page).getByRole('button', { name, ...options }))
+
+/** The settings groups and pages: the sidebar takeover under a Back row in Calm, or More. */
+export const settingsNav = (page: Page) =>
+  inFrame(page, 'the settings navigation', () =>
+    page.getByRole('main').getByRole('navigation', { name: 'Settings pages' }),
+  )
+
+/** The button that opens one settings page, such as About or JSON. */
+export const settingsPageButton = (page: Page, name: string) =>
+  inFrame(page, 'settings page buttons', () => settingsNav(page).getByRole('button', { name }))
+
+/** The Needs you group of the agents: the Calm sidebar tray, the Agents tab on the phone. */
+export const needsYouList = (page: Page) =>
+  inFrame(page, 'the Needs you list', () => page.getByRole('main').getByRole('region', { name: 'Needs you' }))
+
+/** A list of the Context section, Roles, Context packs or Knowledge: the sidebar takeover in Calm. */
+export const contextRegion = (page: Page, name: 'Roles' | 'Context packs' | 'Knowledge') =>
+  inFrame(page, 'the Context lists', () => page.getByRole('region', { name }))

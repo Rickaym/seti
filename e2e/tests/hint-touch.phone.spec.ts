@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { expect, test } from './support/fixtures.js'
+import { menuButton, menuItem } from './support/frame.js'
 import { hintText, holdDown, openHint } from './support/hint.js'
 
 const selected = async (page: Page) => page.evaluate(() => document.getSelection()?.toString() ?? '')
@@ -58,8 +59,8 @@ test('a long press on a menu button explains it without selecting or opening; a 
 
 test('the shortcut guide tells a phone that a long press explains', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('banner').getByRole('button', { name: 'Menu' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Shortcuts' }).click()
+  await menuButton(page).click()
+  await menuItem(page, 'Shortcuts').click()
   const touch = page.getByRole('dialog', { name: 'Shortcuts' }).getByRole('region', { name: 'Touch' })
   await expect(touch).toHaveText(/Long press\s*Explains a button, mark or cut-off name/)
 })

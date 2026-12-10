@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { chromium, type Page } from '@playwright/test'
 import { expect, loadAssetsThroughNode, test } from './support/fixtures.js'
+import { appHeader } from './support/frame.js'
 
 test.use({ serviceWorkers: 'allow' })
 
@@ -33,7 +34,7 @@ const pngSize = (png: Buffer) => `${String(png.readUInt32BE(16))}x${String(png.r
 
 async function controlledPage(page: Page): Promise<string> {
   await page.goto('/')
-  await expect(page.getByRole('banner')).toBeVisible()
+  await expect(appHeader(page)).toBeVisible()
   await expect
     .poll(async () => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? null))
     .not.toBe(null)
@@ -137,7 +138,7 @@ test('the service worker controls the page and never answers for the API', async
     }
   })
   await page.reload()
-  await expect(page.getByRole('banner')).toBeVisible()
+  await expect(appHeader(page)).toBeVisible()
   await expect.poll(() => api.length).toBeGreaterThan(0)
   await expect.poll(() => assets.length).toBeGreaterThan(0)
   expect(
@@ -167,7 +168,7 @@ test('the cached shell opens while offline', async ({ page, context }) => {
   try {
     await offline.goto('/')
     await expect(offline).toHaveTitle('Seti')
-    await expect(offline.getByRole('banner')).toBeVisible()
+    await expect(appHeader(offline)).toBeVisible()
   } finally {
     await context.setOffline(false)
     await offline.close()
