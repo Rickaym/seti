@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { AWS_CREDENTIALS_PATH, extraDirs, type MemoryCap, type Task } from '@seti/shared'
+import { agentPaths, type AgentRef } from './agent-paths.js'
 import { findBinary } from './binaries.js'
 import { CONNECTOR_SCOPE } from './claude-login-file.js'
 import { CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME, WORKTREE_ROOT } from './config.js'
@@ -39,16 +40,8 @@ import { prepareSandboxSsh } from './sandbox-ssh-files.js'
 import { sandboxView } from './sandbox-view.js'
 import { homeExcluded, type SandboxContext, sandboxHiddenPaths } from './sandbox.js'
 import { SSH_AGENT_SOCKET, stopSshAgent } from './ssh-agent.js'
-import {
-  closeTaskProxy,
-  maintenanceDirOf,
-  openModelProxy,
-  openTaskSsh,
-  sandboxCaPublic,
-  startProxy,
-} from './task-proxy.js'
+import { closeTaskProxy, openModelProxy, openTaskSsh, sandboxCaPublic, startProxy } from './task-proxy.js'
 import { toolShellEnv, writeToolShell } from './tool-shell.js'
-import { workspaceDir } from './workspace/dir.js'
 
 /** The loopback port inside a sandbox where socat hands connections to the task's proxy socket. */
 const PROXY_PORT = 3128
@@ -332,15 +325,15 @@ async function modelReach(task: Task, request: SandboxRequest): Promise<Reach> {
 }
 
 /** Where a bare maintenance session of the agent works: an empty folder of its own. */
-export const bareWorkDir = (taskId: string) => path.join(maintenanceDirOf(taskId), 'work')
+export const bareWorkDir = (agent: AgentRef) => path.join(agentPaths(agent).maintenance, 'work')
 
 /** The folders a sandbox works in: the agent's, or for a bare session only its empty folder. */
 function workOf(task: Task, maintenance: Maintenance | undefined) {
   if (maintenance?.bare === true) {
-    return { cwd: bareWorkDir(task.id), dirs: [], readDirs: [], homeAccess: false, workspace: null }
+    return { cwd: bareWorkDir(task), dirs: [], readDirs: [], homeAccess: false, workspace: null }
   }
   const { cwd, read_dirs: readDirs, home_access: homeAccess } = task
-  return { cwd, dirs: extraDirs(task), readDirs, homeAccess, workspace: workspaceDir(task.id) }
+  return { cwd, dirs: extraDirs(task), readDirs, homeAccess, workspace: agentPaths(task).files }
 }
 
 /** Checks the work folders can be mounted and makes the ones Seti owns. */
@@ -402,7 +395,8 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const { ctx, plan } = request
   const { policy } = plan
   const maintenance = request.maintenance
-  const dir = maintenance === undefined ? taskDir(task.id) : maintenanceDirOf(task.id)
+  const folders = agentPaths(task)
+  const dir = maintenance === undefined ? folders.state : folders.maintenance
   const { readDirs, ...work } = workOf(task, maintenance)
   const layout: SandboxLayout = {
     home: ctx.home,

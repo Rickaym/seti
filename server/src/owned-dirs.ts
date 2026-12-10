@@ -59,7 +59,7 @@ function realOrNull(target: string): string | null {
  * The scratch folder Seti made for the task: its working directory or an added one, right in the
  * scratch root and named `<title slug>-<first 8 of its id>` the way createScratchDir names it.
  */
-export function scratchDirOf(task: DirUser): string | null {
+export function scratchDirOf(task: Pick<Task, 'id' | 'cwd' | 'dirs'>): string | null {
   const suffix = `-${task.id.slice(0, 8)}`
   return (
     [task.cwd, ...task.dirs].find((dir) => {

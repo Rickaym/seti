@@ -362,6 +362,8 @@ export interface Task {
   blocked: string | null
   /** The agent whose start_task started it; null when the user or the EA started it. */
   delegated_by: string | null
+  /** The folder holding every folder Seti keeps for the agent; null for the older layout. */
+  root: string | null
 }
 
 /**
@@ -580,6 +582,7 @@ export const taskFields = {
   closing_line: maybeText('closing_line'),
   blocked: maybeText('blocked'),
   delegated_by: maybeText('delegated_by'),
+  root: maybeText('root'),
 }
 
 export const taskSchema = z.object(taskFields) satisfies ResponseSchema<Task>

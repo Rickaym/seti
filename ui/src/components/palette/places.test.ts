@@ -59,6 +59,7 @@ function task(id: string, extra: Partial<TaskListEntry> = {}): TaskListEntry {
     closing_line: null,
     blocked: null,
     delegated_by: null,
+    root: null,
     ...listedSubtasks([]),
     todos: [],
     pr_states: prStates({}),

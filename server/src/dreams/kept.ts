@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { DreamRun } from '@seti/shared'
-import { maintenanceDirOf } from '../task-proxy.js'
+import { agentPathsById } from '../store/agent-roots.js'
 import { recordMemoryChanges } from './memory-revisions.js'
 import { memoryChanges, snapshotMemory, type MemorySnapshot } from './memory-snapshot.js'
 import { tripwire } from './tripwire.js'
@@ -10,22 +10,24 @@ import { tripwire } from './tripwire.js'
 const AFTER_LIMIT = { bytes: 4 * 1024 * 1024, files: 400 }
 
 /** Where a running dream's memory before it began is kept, outside anything its sandbox shows. */
-const keptFile = (taskId: string, runId: number) => path.join(maintenanceDirOf(taskId), `before-${String(runId)}.json`)
+const keptFile = async (taskId: string, runId: number) =>
+  path.join((await agentPathsById(taskId)).maintenance, `before-${String(runId)}.json`)
 
 /** Keeps the snapshot a dream started from on disk, so a dream a restart cut is still recorded. */
 export async function keepBefore(taskId: string, runId: number, before: MemorySnapshot): Promise<void> {
-  await fs.mkdir(maintenanceDirOf(taskId), { recursive: true, mode: 0o700 })
-  await fs.writeFile(keptFile(taskId, runId), JSON.stringify([...before]), { mode: 0o600 })
+  const file = await keptFile(taskId, runId)
+  await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
+  await fs.writeFile(file, JSON.stringify([...before]), { mode: 0o600 })
 }
 
 export async function forgetBefore(taskId: string, runId: number): Promise<void> {
-  await fs.rm(keptFile(taskId, runId), { force: true })
+  await fs.rm(await keptFile(taskId, runId), { force: true })
 }
 
 /** The snapshot a cut dream started from, or null when none was kept. */
 export async function keptBefore(taskId: string, runId: number): Promise<MemorySnapshot | null> {
   try {
-    const entries = JSON.parse(await fs.readFile(keptFile(taskId, runId), 'utf8')) as [
+    const entries = JSON.parse(await fs.readFile(await keptFile(taskId, runId), 'utf8')) as [
       string,
       { text: string; sha256: string },
     ][]
