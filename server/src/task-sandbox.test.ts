@@ -97,7 +97,7 @@ describe('sandboxEnv', () => {
       { github: false, connectors: false },
     )
     expect(env).toMatchObject({
-      PATH: '/usr/bin',
+      PATH: '/run/seti/shims:/usr/bin',
       LC_ALL: 'C',
       HOME: '/home/me',
       CLAUDE_CODE_OAUTH_TOKEN: CLAUDE_PLACEHOLDER,

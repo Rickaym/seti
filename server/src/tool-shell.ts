@@ -25,16 +25,19 @@ const readText = (file: string) => {
   }
 }
 
-/** Writes the prefix to `file` unless it is current, by rename so no command reads half of it. */
-export function writeToolShell(file: string): string {
-  if (readText(file) !== TOOL_SHELL) {
+/** Writes a script of Seti's to `file` unless it is current, by rename so no run reads half of it. */
+export function writeScript(file: string, text: string): string {
+  if (readText(file) !== text) {
     fs.mkdirSync(path.dirname(file), { recursive: true })
     const temp = `${file}.${String(process.pid)}.tmp`
-    fs.writeFileSync(temp, TOOL_SHELL, { mode: 0o755 })
+    fs.writeFileSync(temp, text, { mode: 0o755 })
     fs.renameSync(temp, file)
   }
   return file
 }
+
+/** Writes the prefix to `file` unless it is current. */
+export const writeToolShell = (file: string): string => writeScript(file, TOOL_SHELL)
 
 let hostShell: string | null = null
 
