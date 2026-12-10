@@ -134,6 +134,16 @@ such as a send with no recipient argument or with two arguments that could hold 
 the generic card with a line that says why. The reading only changes how a held call looks; the
 call is held by the same rules either way.
 
+### Command-line senders
+
+Agents can also send through a command-line tool, such as a WhatsApp or mail CLI. Add an Ask rule
+for the command in Settings, Permissions, such as `Bash(chat-cli send:*)`: the rule holds every
+send for you, and marks the command as a sender. When the command is one plain call whose flags
+name the message and the recipient (`--message`, `--body`, `--text` or `-m`; `--to`, `--chat`,
+`--phone` and the like), its request shows who it goes to and lets you edit the message in place.
+The edit rewrites only that argument. A command that pipes, substitutes, keeps its message in a
+file or uses flags Seti does not read shows as written with a line that says why.
+
 ### Slack
 
 Install the official Slack plugin in Settings, Plugins, or add a Slack client server in the user
