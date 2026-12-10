@@ -2300,9 +2300,16 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   tools that start agents (`start_task`, `start_agent_from_pr`) MUST be offered only while it is
   on, and the control plane MUST refuse an agent's start while it is off, not only in the tool
   list. Turned off, the workers the agent started keep running and it keeps the tools on its own
-  workers while any of them is unarchived, but starts none. Its system context mentions workers
-  only while it may start them or still has them. A change is audited and noted in the agent's
-  transcript, and applies from its next turn.
+  workers while any of them is unarchived, but starts none. Its system context describes workers
+  only while it may start them or still has them; while the switch is off, at `self` or `full`, it
+  says in one sentence that the agent cannot start agents and that the user can turn Workers on in
+  its access settings, and an agent another agent started is told it cannot start agents. A change
+  is audited and noted in the agent's transcript, and applies from its next turn.
+- LVL-23: Where the user sets an agent's level, `self` or `full` with Workers off MUST show a
+  neutral line that the agent cannot start agents beside the level, the Workers switch beside it,
+  and the line MUST go when Workers is on. For an agent another agent started, the level shows
+  that it cannot start agents at any switch position, and its Workers switch is disabled with the
+  same reason. The access summary's Seti control hint carries the same line.
 - LVL-6: Parity: every platform action that is not a reserved power MUST exist for the EA and at
   `full`, exceptions listed on each side. No tool on either side may approve, allow, bypass, share
   or publish.
