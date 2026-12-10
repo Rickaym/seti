@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The seti command: the version, state, upgrades, rollback, checks and logs of this Seti install.
+# The seti command: the version, state, upgrades, rollback, checks, setup codes and logs of Seti.
 set -euo pipefail
 
 usage() {
@@ -13,6 +13,7 @@ Commands:
   upgrade --check                 print the latest release and the upgrade notes before it
   rollback [--force]              go back to the release that ran before
   doctor                          check the install and say what to fix
+  setup-code                      print a one-time code that enrolls a passkey
   roots <plan|move|move-all|verify|undo> [<agent id>]
                                   move agents made before roots into one root each
   logs                            follow Seti's logs
@@ -82,6 +83,7 @@ main() {
     upgrade) exec "${root}/scripts/upgrade.sh" "$@" ;;
     rollback) exec "${root}/scripts/upgrade.sh" --rollback "$@" ;;
     doctor) use_node && cd "$root" && exec pnpm --silent seti:doctor ;;
+    setup-code) use_node && cd "$root" && exec pnpm --silent setup-code ;;
     roots) use_node && cd "$root" && exec pnpm --silent --filter @seti/server run roots "$@" ;;
     logs) logs ;;
     help | -h | --help) usage ;;

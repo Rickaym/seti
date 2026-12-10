@@ -1,11 +1,12 @@
 import { DEFAULT_THEME, type ThemeChoice } from '@seti/shared'
-import { Moon, Sun } from 'lucide-react'
+import { Feather, Moon, Sun } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useCommands } from '@/components/palette/useCommands'
 import { usePrefersDark } from '@/hooks/useMedia'
 import { refitAgentColors } from '@/lib/agent-color-sheet'
 import { useModsSynced } from '@/mods/synced'
 import { applyTheme } from './apply'
+import { useCalmLayout } from './layout'
 import { resolveTheme, schemeFor, themeRegistry, useThemes, type Scheme } from './registry'
 import { rememberShown, saveTheme, shownTheme, useChosenTheme } from './theme-choice'
 import { syncThemeColor } from './theme-color'
@@ -60,6 +61,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const wanted = mode === 'system' ? system : mode
   const scheme = schemeFor(shown.schemes, wanted)
   const { id: themeId, flavour, accent } = shown
+  const [calm, setCalm] = useCalmLayout()
 
   useEffect(() => {
     applyTheme(window.document.documentElement, { themeId, scheme, flavour, accent })
@@ -68,7 +70,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (chosen !== undefined && synced) {
       rememberShown({ id: themeId, flavour, accent })
     }
-  }, [scheme, themeId, flavour, accent, chosen, synced])
+  }, [scheme, themeId, flavour, accent, chosen, synced, calm])
 
   const value = useMemo(() => {
     const base = chosen ?? { id: themeId, flavour, accent }
@@ -99,6 +101,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       keywords: 'dark light mode colour color',
       run: () => {
         value.setMode(other)
+      },
+    },
+    {
+      id: 'view.layout',
+      title: 'Calm layout',
+      detail: calm ? 'Turn off' : 'Turn on',
+      icon: Feather,
+      group: 'View',
+      keywords: 'layout look classic new design palette font',
+      run: () => {
+        setCalm(!calm)
       },
     },
   ])

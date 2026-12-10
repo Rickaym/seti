@@ -21,6 +21,7 @@ const read = (file: string) => readFileSync(path.join(import.meta.dirname, file)
 const sorted = (names: Iterable<string> | undefined) => [...(names ?? [])].sort((a, b) => a.localeCompare(b))
 
 const defaultCss = read('themes/default.css')
+const calmCss = read('themes/calm.css')
 const defaults = blocks(defaultCss)
 const tokens = sorted(defaults.get(':root'))
 const colours = colourTokens()
@@ -43,6 +44,35 @@ describe('theme tokens', () => {
     expect(tokens.length).toBeGreaterThan(0)
     expect(sorted(defaults.get('.dark'))).toEqual(colours)
   })
+
+  it('gives the Calm layout values for colour tokens only, the same ones in each scheme', () => {
+    const calm = blocks(calmCss)
+    const light = sorted(calm.get(":root[data-layout='calm'][data-theme='default']:not(.dark)"))
+    expect(light.filter((name) => !colours.includes(name))).toEqual([])
+    expect(sorted(calm.get(":root[data-layout='calm'][data-theme='default'].dark"))).toEqual(
+      sorted([...light, '--card', '--popover']),
+    )
+  })
+
+  it.each([false, true])(
+    'gives a theme that leaves out the layout tokens its own colours for them, dark %s',
+    (dark) => {
+      const own = ['--primary', '--primary-foreground', '--foreground', '--card', '--success-foreground']
+      const declaration = (name: string, i: number) => `${name}: #0${String(i)}0000;`
+      const declarations = own.map(declaration).join(' ')
+      const theme = `:root[data-theme='other.theme'] { ${declarations} }`
+      const state = { theme: 'other.theme', dark, flavour: null, accent: null }
+      for (const calm of [false, true]) {
+        const values = cascade([defaultCss, calmCss, theme].join('\n'), { ...state, calm })
+        const shown = (name: string) => resolve(values, `var(${name})`)
+        expect(shown('--attention')).toBe(shown('--primary'))
+        expect(shown('--attention-foreground')).toBe(shown('--primary-foreground'))
+        expect(shown('--running')).toBe(shown('--foreground'))
+        expect(shown('--sidebar')).toBe(shown('--card'))
+        expect(shown('--destructive-foreground')).toBe(shown('--success-foreground'))
+      }
+    },
+  )
 
   it('backs every Tailwind colour with a token', () => {
     const app = read('../../App.css')
@@ -86,6 +116,16 @@ describe('theme swatches', () => {
       for (const part of PARTS) {
         expect(shown.get(`--swatch-default-${part}`), `${selector} ${part}`).toBe(own.get(`--${part}`))
       }
+    }
+  })
+
+  it.each([false, true])('show the Calm colours in the Calm layout, dark %s', (dark) => {
+    const css = [defaultCss, read('themes/swatches.css'), calmCss].join('\n')
+    const values = cascade(css, { theme: DEFAULT_THEME, dark, flavour: null, accent: null, calm: true })
+    const other = cascade(css, { theme: 'other.theme', dark, flavour: null, accent: null, calm: true })
+    for (const part of PARTS) {
+      const shown = resolve(other, `var(--swatch-default-${part})`)
+      expect(shown, part).toBe(resolve(values, `var(--${part})`))
     }
   })
 
@@ -172,6 +212,17 @@ const TEXT = [
   ['--warning-text', '--background'],
   ['--warning-text', '--card'],
   ['--warning-text', '--muted'],
+  ['--muted-foreground', '--sidebar'],
+  ['--primary', '--sidebar'],
+  ['--running', '--background'],
+  ['--running', '--card'],
+  ['--running', '--sidebar'],
+  ['--primary-foreground', '--running'],
+  ['--destructive', '--background'],
+  ['--destructive', '--sidebar'],
+  ['--warning-text', '--sidebar'],
+  ['--attention-foreground', '--attention'],
+  ['--destructive-foreground', '--destructive'],
 ] as const
 
 /** Marks that carry state without text: the shell border, warning marks and focus rings. */
@@ -179,6 +230,9 @@ const NON_TEXT = [
   ['--shell', '--background'],
   ['--warning', '--background'],
   ['--ring', '--background'],
+  ['--attention', '--background'],
+  ['--attention', '--card'],
+  ['--attention', '--sidebar'],
 ] as const
 
 interface Case {
@@ -205,11 +259,13 @@ function casesOf({ definition, css }: ThemeModFile): Case[] {
 }
 
 const CASES: Case[] = [
-  ...[false, true].map((dark) => ({
-    label: `default ${dark ? 'dark' : 'light'}`,
-    css: defaultCss,
-    state: { theme: DEFAULT_THEME, dark, flavour: null, accent: null },
-  })),
+  ...[false, true].flatMap((dark) =>
+    [false, true].map((calm) => ({
+      label: `default${calm ? ' calm' : ''} ${dark ? 'dark' : 'light'}`,
+      css: calm ? `${defaultCss}\n${calmCss}` : defaultCss,
+      state: { theme: DEFAULT_THEME, dark, flavour: null, accent: null, calm },
+    })),
+  ),
   ...MOD_THEMES.flatMap(casesOf),
 ]
 

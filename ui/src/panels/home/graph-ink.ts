@@ -1,4 +1,5 @@
 import { hexOf, type AgentColor } from '@seti/shared'
+import { isCalmLayout } from '@/components/theme/layout'
 import { agentStripe } from '@/lib/agent-color-sheet'
 import { readTokens } from '@/lib/theme-tokens'
 
@@ -9,6 +10,7 @@ const TOKENS = [
   '--border',
   '--card',
   '--primary',
+  '--running',
   '--warning',
   '--destructive',
   '--success',
@@ -21,7 +23,7 @@ export interface GraphInk {
   muted: string
   border: string
   card: string
-  primary: string
+  running: string
   warning: string
   destructive: string
   success: string
@@ -43,7 +45,7 @@ export function readGraphInk(): GraphInk | null {
     muted,
     border: hexOf(tokens['--border']),
     card: hexOf(tokens['--card']),
-    primary: hexOf(tokens['--primary']),
+    running: hexOf(tokens[isCalmLayout() ? '--running' : '--primary']),
     warning: hexOf(tokens['--warning']),
     destructive: hexOf(tokens['--destructive']),
     success: hexOf(tokens['--success']),

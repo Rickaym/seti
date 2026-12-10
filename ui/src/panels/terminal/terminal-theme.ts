@@ -1,4 +1,5 @@
 import type { ITheme } from '@xterm/xterm'
+import { isCalmLayout } from '@/components/theme/layout'
 
 /** Which theme token each terminal colour takes. */
 const TOKENS = {
@@ -42,7 +43,9 @@ export function terminalTheme(host: HTMLElement): ITheme {
     return `#${hex(r)}${hex(g)}${hex(b)}`
   }
   try {
-    const entries = Object.entries(TOKENS).flatMap(([key, token]) => {
+    const blue = isCalmLayout() ? '--syntax-function' : TOKENS.blue
+    const tokens = { ...TOKENS, blue, brightBlue: blue }
+    const entries = Object.entries(tokens).flatMap(([key, token]) => {
       const colour = colourOf(token)
       return colour === null ? [] : [[key, colour] as const]
     })

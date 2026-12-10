@@ -1,6 +1,7 @@
 import type { ModBridgeCall, ModBridgeOut, ModError, ModErrorCode, ModFrameReportInput } from '@seti/shared'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { apiPost, RequestError } from '@/api'
+import { THEME_ATTRIBUTES } from '@/lib/view-theme'
 import { ModBridge, type BridgeHost } from './bridge'
 import { themeMessage } from './theme-vars'
 
@@ -38,8 +39,6 @@ export interface FrameActions {
   /** Sent once the view says it is ready, such as the file a viewer shows. */
   onReady?: (send: (message: ModBridgeOut) => void) => void
 }
-
-const THEME_ATTRIBUTES = ['class', 'data-theme', 'data-flavour', 'data-accent']
 
 /**
  * Seti's end of a mod frame, mounted once per frame instance: a fresh nonce, the window

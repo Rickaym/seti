@@ -23,6 +23,11 @@
   --border: oklch(0.9 0.01 255);
   --input: oklch(0.92 0.01 255);
   --ring: oklch(0.5 0.19 255);
+  --running: var(--foreground);
+  --sidebar: var(--card);
+  --attention: var(--primary);
+  --attention-foreground: var(--primary-foreground);
+  --destructive-foreground: var(--success-foreground);
   --radius: 0.625rem;
   --daylight-night: oklch(0.82 0.04 268);
   --daylight-twilight: oklch(0.84 0.05 292);
@@ -110,6 +115,11 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.7 0.17 255);
+  --running: var(--foreground);
+  --sidebar: var(--card);
+  --attention: var(--primary);
+  --attention-foreground: var(--primary-foreground);
+  --destructive-foreground: var(--success-foreground);
   --daylight-night: oklch(0.21 0.03 268);
   --daylight-twilight: oklch(0.27 0.06 288);
   --daylight-dawn: oklch(0.38 0.07 48);
