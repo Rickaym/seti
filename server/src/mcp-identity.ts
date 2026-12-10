@@ -1,17 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { isRecord } from '@seti/shared'
+import { isRecord, type CapabilitiesSnapshot, type MessagingService } from '@seti/shared'
 import { CLAUDE_HOME } from './config.js'
 import { readHostConfig } from './mcp-borrowed.js'
-import { hostedEntries } from './mcp-host.js'
+import { hostedEntries, userStdioServers, type HostEntry } from './mcp-host.js'
 import { mcpToolPrefix } from './mcp-off-context.js'
 import { isMarkedSlackClient } from './mcp-slack-client.js'
 
-/**
- * A messaging service Seti can put a call of in plain words, known by where its server connects;
- * `slack-client` is a stdio Slack server the user marked as their own.
- */
-export type MessagingService = 'slack' | 'slack-client' | 'whatsapp' | 'gmail'
+export type { MessagingService } from '@seti/shared'
 
 /** The host Google runs its Gmail MCP server on, as the connector catalogue declares it. */
 export const GMAIL_HOST = 'gmailmcp.googleapis.com'
@@ -80,6 +76,31 @@ function remoteService(host: string | null): MessagingService | null {
   return host === GMAIL_HOST ? 'gmail' : null
 }
 
+/** What identifying a server reads: the host's config, the Claude home and the hosted servers. */
+interface Facts {
+  host: Json
+  home: string
+  hosted: () => Promise<HostEntry[]>
+}
+
+const factsOf = (home: string): Facts => {
+  const host = readHostConfig()
+  return { host, home, hosted: async () => hostedEntries(userStdioServers(host)) }
+}
+
+async function identify(server: string, { host, home, hosted }: Facts): Promise<MessagingService | null> {
+  const remote = remoteService(remoteHost(userEntry(server, host) ?? pluginEntry(server, home)))
+  if (remote !== null) {
+    return remote
+  }
+  if (await isMarkedSlackClient(server, userStdioServers(host))) {
+    return 'slack-client'
+  }
+  const bridge = (await hosted()).find((entry) => mcpToolPrefix(entry.name) === `mcp__${server}__`)
+  const program = bridge === undefined ? '' : [bridge.command, ...bridge.args].join(' ')
+  return /whatsapp/i.test(program) ? 'whatsapp' : null
+}
+
 /**
  * The messaging service a tool call's server is, by its identity rather than its name: Slack for
  * a server the user's config or an installed plugin declares at an https URL on slack.com, Gmail
@@ -90,15 +111,20 @@ function remoteService(host: string | null): MessagingService | null {
  * for any other.
  */
 export async function messagingService(server: string, home: string = CLAUDE_HOME): Promise<MessagingService | null> {
-  const remote = remoteService(remoteHost(userEntry(server, readHostConfig()) ?? pluginEntry(server, home)))
-  if (remote !== null) {
-    return remote
-  }
-  if (await isMarkedSlackClient(server)) {
-    return 'slack-client'
-  }
-  const hosted = await hostedEntries()
-  const bridge = hosted.find((entry) => mcpToolPrefix(entry.name) === `mcp__${server}__`)
-  const program = bridge === undefined ? '' : [bridge.command, ...bridge.args].join(' ')
-  return /whatsapp/i.test(program) ? 'whatsapp' : null
+  return identify(server, factsOf(home))
+}
+
+/** A probe's servers, each with what Seti recognises it as by messagingService; null for none. */
+export async function withRecognised(
+  snapshot: CapabilitiesSnapshot,
+  home: string = CLAUDE_HOME,
+): Promise<CapabilitiesSnapshot> {
+  const facts = factsOf(home)
+  const servers = await Promise.all(
+    snapshot.servers.map(async (server) => ({
+      ...server,
+      recognised_as: await identify(mcpToolPrefix(server.name).slice('mcp__'.length, -'__'.length), facts),
+    })),
+  )
+  return { ...snapshot, servers }
 }
