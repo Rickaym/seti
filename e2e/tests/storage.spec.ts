@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import type { StorageOverview } from '@seti/shared'
+import { USER_HEADERS } from './support/env.js'
 import { expect, test, toasts, unique } from './support/fixtures.js'
 import { pickOption } from './support/select.js'
 import {
@@ -27,6 +29,27 @@ test('Clean shows what it frees and removes only the rebuildable folder', async 
   await expect(toasts(page).filter({ hasText: `Freed 6 KB from ${title}` })).toBeVisible()
   expect(fs.existsSync(path.join(dir, 'node_modules'))).toBe(false)
   expect(fs.readFileSync(path.join(dir, 'src', 'main.ts'), 'utf8')).toContain('answer')
+})
+
+test('a removal that ends before the page reads Storage again still says it is done', async ({ page, request }) => {
+  const [dir = ''] = seedPlainOrphans(unique('quick'), 1)
+  const finished = async () => {
+    const read = await request.get('/api/storage', { headers: USER_HEADERS })
+    return ((await read.json()) as { data: StorageOverview }).data.removal?.finished_at ?? null
+  }
+  await page.route('**/api/storage/orphans/remove', async (route) => {
+    const answer = await route.fetch()
+    await expect.poll(finished).not.toBeNull()
+    await route.fulfill({ response: answer })
+  })
+  await page.goto('/#settings/storage')
+  const orphans = page.getByRole('main').getByRole('region', { name: 'Orphans' })
+  await orphans.getByRole('checkbox', { name: `Remove ${dir}` }).click()
+  await orphans.getByRole('button', { name: 'Remove 1' }).click()
+  await page.getByRole('dialog', { name: 'Remove orphans' }).getByRole('button', { name: 'Remove' }).click()
+
+  await expect(toasts(page).filter({ hasText: 'Removed 1 orphan' })).toBeVisible()
+  await expect(orphans.getByRole('listitem').filter({ hasText: dir })).toHaveCount(0)
 })
 
 test('Orphans lists folders no agent owns, removes them and keeps unsaved work', async ({ page }) => {
