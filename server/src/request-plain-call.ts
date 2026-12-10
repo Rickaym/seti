@@ -7,6 +7,7 @@ import { plainMcp } from './policy/plain-mcp.js'
 import { clientTarget, plainSlackClient, slackClientTool } from './policy/plain-slack-client.js'
 import { plainSlack, slackTool } from './policy/plain-slack.js'
 import { plainWhatsapp, whatsappKnows } from './policy/plain-whatsapp.js'
+import { misfitPlain } from './policy/slack-client-misfit.js'
 import { NAME_STALE_MS } from './slack/destination.js'
 import { uploadName } from './slack/uploads.js'
 import { slackNames } from './store/slack-names.js'
@@ -36,9 +37,14 @@ async function slackWords(taskId: string, tool: string, input: Record<string, un
 
 /**
  * A call of the user's own Slack server in plain words, a destination given by name resolved
- * against the names Seti holds: one id, or none when it knows none or several.
+ * against the names Seti holds: one id, or none when it knows none or several. A call with an
+ * argument the tool does not define gets the generic form led by a caution that names it.
  */
 async function slackClientWords(tool: string, input: Record<string, unknown>): Promise<RequestPlain | null> {
+  const misfit = misfitPlain(tool, input)
+  if (misfit !== null) {
+    return misfit
+  }
   const target = clientTarget(input)
   const named = target === null || 'id' in target ? [] : await slackNames.named(target.name, target.kind)
   const resolved = named.length === 1 ? (named[0] ?? null) : null
@@ -52,8 +58,8 @@ async function slackClientWords(tool: string, input: Record<string, unknown>): P
  * the names Seti learned, when Seti knows the server as that service by where it connects (null,
  * so it shows as written, when an entry cannot account for it); a send or reaction of a Slack
  * server the user marked as theirs, or a Gmail call, from its table, or in the generic form when
- * an argument is one the table lacks; any other call, a look-alike server's included, in the
- * tidy generic form.
+ * an argument is one the table lacks, led by a caution when the Slack tool does not define it;
+ * any other call, a look-alike server's included, in the tidy generic form.
  */
 export async function plainCall(
   taskId: string,
