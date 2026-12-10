@@ -36,9 +36,6 @@ test('tapping Send on a phone keeps the reply box focused, so the keyboard stays
 })
 
 test('tapping Send in the group chat on a phone keeps its box focused', async ({ page }) => {
-  await page.route('**/api/team/messages', async (route) => {
-    await (route.request().method() === 'POST' ? route.fulfill({ json: { data: {}, meta: {} } }) : route.fallback())
-  })
   await page.goto('/#agents')
   await page.getByRole('banner').getByTestId('team-chat-toggle').tap()
   const sheet = page.getByRole('dialog', { name: 'Group chat' })

@@ -75,6 +75,8 @@ export interface TeamMessage {
   to_task_id: string | null
   /** The recipient agent's handle when the message was posted. */
   to_handle: string | null
+  /** The id the user's browser sent the post with, which tells its reply box the post arrived. */
+  client_id?: string | null
   created_at: string
 }
 

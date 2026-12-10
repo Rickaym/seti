@@ -59,7 +59,7 @@ test('a group chat post whose answer is lost is posted once', async ({ page, req
   await box.press('Enter')
 
   await expect(box).toHaveValue('')
-  expect(bodies).toHaveLength(2)
+  await expect.poll(() => bodies.length).toBe(2)
   expect(bodies[1]?.client_id).toBe(bodies[0]?.client_id)
   await expect(chat.getByText(text, { exact: true })).toHaveCount(1)
   const posted = await apiData<{ text: string }[]>(request, '/team/messages?limit=200')

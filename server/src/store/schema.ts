@@ -141,6 +141,7 @@ import {
   TEAM_ACTIVE_HANDLE,
   TEAM_CHAT,
   TEAM_DIRECT,
+  TEAM_MESSAGE_CLIENT_ID,
   TEAM_MESSAGE_SELF_HEADERS,
 } from './schema-team.js'
 import {
@@ -363,4 +364,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 187, name: 'task_unsandboxed_proxy', sql: TASK_UNSANDBOXED_PROXY },
   { version: 188, name: 'dream_clone_sweep', sql: DREAM_CLONE_SWEEP },
   { version: 189, name: 'task_root', sql: TASK_ROOT },
+  { version: 190, name: 'team_message_client_id', sql: TEAM_MESSAGE_CLIENT_ID },
 ]

@@ -103,23 +103,23 @@ function revived(send: PendingSend, now: number): PendingSend {
     : { ...send, state: 'sending', error: null }
 }
 
-/** Unsent messages per task in localStorage; storage that throws keeps them in view only. */
+/** Unsent messages per chat in localStorage; storage that throws keeps them in view only. */
 export const pendingStorage = {
-  read: (taskId: string, now = Date.now()): PendingSend[] => {
+  read: (key: string, now = Date.now()): PendingSend[] => {
     try {
-      const saved: unknown = JSON.parse(localStorage.getItem(PREFIX + taskId) ?? '[]')
+      const saved: unknown = JSON.parse(localStorage.getItem(PREFIX + key) ?? '[]')
       return Array.isArray(saved) ? saved.filter(isSend).map((send) => revived(send, now)) : []
     } catch {
       return []
     }
   },
-  write: (taskId: string, sends: readonly PendingSend[]): void => {
+  write: (key: string, sends: readonly PendingSend[]): void => {
     const kept = sends.filter((send) => send.state !== 'sent')
     try {
       if (kept.length === 0) {
-        localStorage.removeItem(PREFIX + taskId)
+        localStorage.removeItem(PREFIX + key)
       } else {
-        localStorage.setItem(PREFIX + taskId, JSON.stringify(kept))
+        localStorage.setItem(PREFIX + key, JSON.stringify(kept))
       }
     } catch {
       return
@@ -138,7 +138,7 @@ export interface PendingSnapshot {
 
 export type NewSend = Pick<PendingSend, 'text' | 'prompt' | 'attachments' | 'files' | 'interrupt' | 'via'>
 
-/** One task's unsent messages, sent one at a time in the order they were written. */
+/** One chat's unsent messages, sent one at a time in the order they were written. */
 export interface PendingStore {
   subscribe: (listener: () => void) => () => void
   snapshot: () => PendingSnapshot
@@ -162,9 +162,10 @@ interface StoreDeps {
   newId?: () => string
 }
 
-export function createPendingStore(taskId: string, deps: StoreDeps): PendingStore {
+/** The unsent messages of the chat `key` names: a task's id, or `team` for the group chat. */
+export function createPendingStore(key: string, deps: StoreDeps): PendingStore {
   const { post, storage = pendingStorage, now = Date.now, newId = () => crypto.randomUUID() } = deps
-  let state: PendingSnapshot = { sends: storage.read(taskId, now()), added: 0 }
+  let state: PendingSnapshot = { sends: storage.read(key, now()), added: 0 }
   let queue = Promise.resolve()
   let resumed = false
   const listeners = new Set<() => void>()
@@ -172,7 +173,7 @@ export function createPendingStore(taskId: string, deps: StoreDeps): PendingStor
 
   const update = (next: PendingSnapshot) => {
     if (next.sends !== state.sends) {
-      storage.write(taskId, next.sends)
+      storage.write(key, next.sends)
     }
     state = next
     for (const listener of listeners) {

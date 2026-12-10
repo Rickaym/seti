@@ -1,6 +1,6 @@
 import { checkComposer, confirmationFor, type AttachmentRef, type ComposerCheck } from '@seti/shared'
 import { ListPlus, Play, Send, SquareTerminal, Zap } from 'lucide-react'
-import { memo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useRef, useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { MessageFindBar } from '@/components/find/FindBar'
@@ -12,10 +12,11 @@ import { useAttachments, type Attachments } from '@/hooks/useAttachments'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useCommandCatalog } from '@/hooks/useCommandCatalog'
 import { useCoarsePointer } from '@/hooks/useMedia'
+import { useTakeBack } from '@/hooks/usePendingSends'
 import { withTokens } from '@/lib/attachments'
 import { taskDraftKey } from '@/lib/drafts'
 import { keepFocus } from '@/lib/keep-focus'
-import type { PendingSend, PendingStore } from '@/lib/pending-sends'
+import type { PendingStore } from '@/lib/pending-sends'
 import { toast } from '@/lib/toast'
 import { ModOffNotice } from '@/mods/ModOffNotice'
 import { runModCommand } from '@/mods/commands'
@@ -177,11 +178,8 @@ export const Composer = memo(function ComposerView({
   const roomy = useWiderThan(box, ROOMY_PX)
   const find = useFind()
   const [sending, setSending] = useState(false)
-  const latestDraft = useRef(draft)
-  useLayoutEffect(() => {
-    latestDraft.current = draft
-  })
   const attachments = useAttachments(taskDraftKey(taskId), draft, setDraft)
+  const latestDraft = useTakeBack(sends, draft, setDraft, attachments.restore)
   const commands = useCommandCatalog(`/tasks/${taskId}/commands`, draft.trimStart().startsWith('/'))
   const check = checkComposer(draft, commands.commands)
   const { slash: modSlash, ui: slashUi } = useModSlash(draft, taskId)
@@ -196,19 +194,6 @@ export const Composer = memo(function ComposerView({
   const refused = draftRefusal(setting !== null, modSlash, slashUi.waiting, check, attachments, agentRunning, touch)
   const blocked =
     shellRunning || sending || refused !== null || attachments.pending !== null || !canSend(draft, check, files)
-
-  const takeBack = useEffectEvent((send: PendingSend) => {
-    const typed = latestDraft.current
-    setDraft(typed.trim() === '' ? send.text : `${send.text}\n${typed}`)
-    attachments.restore(send.files)
-  })
-  useEffect(
-    () =>
-      sends.onEdit((send) => {
-        takeBack(send)
-      }),
-    [sends],
-  )
 
   const send = async (interrupt: boolean, trusted = true) => {
     if (blocked || setting?.submit(trusted) === true) {

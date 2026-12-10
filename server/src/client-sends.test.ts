@@ -137,6 +137,7 @@ describe('a repeated client_id on a group chat post', () => {
     ])
     const [a, b] = [(await first.json()) as { data: TeamPosted }, (await second.json()) as { data: TeamPosted }]
     expect(a.data.message.id).toBe(b.data.message.id)
+    expect(a.data.message.client_id).toBe(body.client_id)
     const [row] = await sql<{ count: number }[]>`SELECT COUNT(*) AS count FROM team_message WHERE text = ${body.text}`
     expect(row?.count).toBe(1)
     expect(await auditCount('team.message_posted', null)).toBe(before + 1)
