@@ -290,14 +290,16 @@ interface HostBinds {
  * The folders bound writable at their own paths. A rooted agent's writable folder holds its
  * working folder, so nothing inside it is bound again: a second bind of one disk is another
  * mount, where hard links and renames from the home or /tmp fail. Its caches follow its home
- * instead of the shared cache folders, which other agents could write.
+ * instead of the shared cache folders, which other agents could write, in its maintenance
+ * sessions too.
  */
 function writableDirs(layout: SandboxLayout, own: readonly string[], shown: (dir: string) => boolean): string[] {
   const { rw } = layout
-  if (rw === undefined) {
-    return [...own, ...CACHES.map((dir) => path.join(layout.home, dir)).filter(shown)]
+  if (rw !== undefined) {
+    return [rw, ...own.filter((dir) => !withinFolder(dir, rw))]
   }
-  return [rw, ...own.filter((dir) => !withinFolder(dir, rw))]
+  const rooted = layout.agents.own.length > 0
+  return rooted ? [...own] : [...own, ...CACHES.map((dir) => path.join(layout.home, dir)).filter(shown)]
 }
 
 /** Binds from the host at the same path, with writable ones listed separately. */

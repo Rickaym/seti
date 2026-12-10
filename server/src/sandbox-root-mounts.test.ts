@@ -151,6 +151,14 @@ describe("a rooted agent's mounts", () => {
     expect(dirs.mounted).toContain(path.join(rw, 'home', '.nvm'))
     expect(dirs.kept).toContain(path.join(rw, 'home', '.claude'))
   })
+
+  it('mounts no shared cache in a maintenance session either, which binds its folders apart', () => {
+    const dream: SandboxLayout = { ...rooted(), taskDir: make(root, 'maintenance'), maintenance: { writable: [] } }
+    delete dream.rw
+    const dreamMounts = sandboxMounts(dream, hostView(dream))
+    expect(sources(dreamMounts)).not.toContain(path.join(home, '.npm'))
+    expect(find(dreamMounts, work)).toEqual([{ kind: 'ro-bind', src: work, dest: work }])
+  })
 })
 
 describe("an older agent's mounts", () => {

@@ -993,9 +993,9 @@ interrupted only for that.
   MUST NOT be visible. No folder inside `rw/` is mounted again and no shared package cache is
   mounted, so every tool's cache stays in the agent's own home; toolchains are read-only at their
   host paths and again at the same places under `rw/home`, and the ssh files at both homes, since
-  ssh reads the home of the user's account. Outside the sandbox the agent gets the same folders
-  and `/tmp` through `TMPDIR`, and keeps the user's home; nothing enforces it there, and its prompt
-  says so.
+  ssh reads the home of the user's account. Outside the sandbox the agent gets the same folders,
+  its runtime process and `!` commands get `TMPDIR` at `rw/tmp`, and it keeps the user's home;
+  nothing holds it there, and its prompt says so.
   Why: two bind mounts of one disk are two mounts, and a link across them fails, so a tool that
   links from its cache copied every package into every checkout.
 - SBX-23: Before every start of a rooted agent's sandbox the control room MUST check that `rw/`,
