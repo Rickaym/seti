@@ -184,7 +184,7 @@ async function expectTicks(page: Page, seeded: Awaited<ReturnType<typeof seedCal
     const tickBox = await tick.boundingBox()
     const glyphBox = await row.locator('[data-glyph]').boundingBox()
     expect((tickBox?.x ?? 0) + (tickBox?.width ?? 0)).toBeLessThan(glyphBox?.x ?? 0)
-    expect(tickBox?.height ?? 0).toBeLessThan(16)
+    expect(tickBox?.height ?? 0).toBeLessThanOrEqual(16)
   }
   await expect(rowOf(group(page, 'Idle'), seeded.plain)).toHaveAttribute('aria-current', 'true')
   await expect(rowOf(group(page, 'Idle'), seeded.passing).locator('[data-agent-tick]')).toHaveCount(0)

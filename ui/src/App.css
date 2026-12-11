@@ -476,6 +476,39 @@ html[data-titlebar='overlay']
   background: var(--agent-stripe);
 }
 
+/* Calm's agent colour thread, tuned here: neutral defaults, then the agent's own where it has one. */
+:root[data-layout='calm'] {
+  --agent: var(--running);
+  --agent-faint: var(--accent);
+  --agent-ring: var(--accent);
+  --agent-send: var(--primary);
+  --agent-send-ink: var(--primary-foreground);
+}
+
+:root[data-layout='calm'] [data-agent-color] {
+  --agent: var(--agent-stripe);
+  --agent-faint: var(--agent-wash);
+  --agent-ring: color-mix(in oklab, var(--agent-stripe) 40%, transparent);
+  --agent-send: var(--agent-stripe);
+  --agent-send-ink: var(--background);
+}
+
+/* While the agent needs the user, attention wins and its controls go back to neutral. */
+:root[data-layout='calm'] [data-agent-color][data-needs-you] {
+  --agent-ring: var(--accent);
+  --agent-send: var(--primary);
+  --agent-send-ink: var(--primary-foreground);
+}
+
+:root[data-layout='calm'] [data-agent-color] [data-glyph='running'],
+:root[data-layout='calm'] [data-agent-color] :hover > [data-tool-chevron] {
+  color: var(--agent);
+}
+
+:root[data-layout='calm'] .agent-mark[data-agent-color]::before {
+  border-radius: 9999px;
+}
+
 /* Find in a chat: every match, the matches in the current hit, and a ring round that hit. */
 ::highlight(seti-find) {
   background-color: color-mix(in oklab, var(--warning) 30%, transparent);

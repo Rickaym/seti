@@ -24,6 +24,8 @@ export interface ThemeInk {
   warningText: Rgb
   warning: Rgb
   destructive: Rgb
+  /** Calm only: the needs-you colour a stripe stays clear of, and the sidebar its ticks sit on. */
+  calm?: { attention: Rgb; sidebar: Rgb }
 }
 
 export const THEME_INK_TOKENS = [
@@ -37,9 +39,11 @@ export const THEME_INK_TOKENS = [
   '--warning-text',
   '--warning',
   '--destructive',
+  '--attention',
+  '--sidebar',
 ] as const
 
-export const themeInk = (read: (token: (typeof THEME_INK_TOKENS)[number]) => Rgb): ThemeInk => ({
+export const themeInk = (read: (token: (typeof THEME_INK_TOKENS)[number]) => Rgb, calm = false): ThemeInk => ({
   background: read('--background'),
   card: read('--card'),
   popover: read('--popover'),
@@ -50,6 +54,7 @@ export const themeInk = (read: (token: (typeof THEME_INK_TOKENS)[number]) => Rgb
   warningText: read('--warning-text'),
   warning: read('--warning'),
   destructive: read('--destructive'),
+  ...(calm ? { calm: { attention: read('--attention'), sidebar: read('--sidebar') } } : {}),
 })
 
 /** An agent colour fitted to one theme, both as `#rrggbb`. */
@@ -58,6 +63,8 @@ export interface AgentInk {
   stripe: string
   /** Behind the agent's header and its selected row; text on it keeps AA. */
   tint: string
+  /** Calm's faint wash: the user's messages and the selected row, at the accent's lightness. */
+  wash: string
 }
 
 /** A stripe is a mark, so it needs 3:1 on every surface it sits on. */
@@ -73,6 +80,7 @@ const STRIPE_BAND = { light: [0.4, 0.62], dark: [0.6, 0.82] } as const
 const STRIPE_CHROMA = { floor: 0.07, light: 0.19, dark: 0.16 } as const
 const TINT_STEP = { light: -0.04, dark: 0.075 } as const
 const TINT_CHROMA = { share: 0.28, floor: 0.012, light: 0.035, dark: 0.04 } as const
+const WASH_CHROMA = { share: 0.22, floor: 0.012, light: 0.03, dark: 0.026 } as const
 const STEP = 0.005
 
 /** The colour rounded to the `#rrggbb` it is written as, so checks see what the page shows. */
@@ -112,9 +120,25 @@ function fitTint({ input, neutral, ink, scheme }: Fit): Rgb {
   return ink.background
 }
 
-function fitStripe({ input, neutral, ink, scheme }: Fit, tint: Rgb): Rgb {
-  const surfaces = [ink.background, ink.card, ink.popover, ink.accent, tint]
-  const statuses = [ink.destructive, ink.warning, ink.warningText]
+/** The accent with the agent's hue, stepped away from the text until text on it keeps AA. */
+function fitWash({ input, neutral, ink, scheme }: Fit): Rgb {
+  const dark = scheme === 'dark'
+  const c = neutral ? 0 : clamp(input.c * WASH_CHROMA.share, WASH_CHROMA.floor, WASH_CHROMA[scheme])
+  const text = [ink.foreground, ink.mutedForeground, ink.primary]
+  for (let l = oklch(ink.accent).l; dark ? l >= 0 : l <= 1; l += dark ? -STEP : STEP) {
+    const wash = written({ l, c, h: input.h })
+    if (text.every((fg) => contrast(fg, wash) >= TINT_TEXT_CONTRAST)) {
+      return wash
+    }
+  }
+  return ink.accent
+}
+
+function fitStripe({ input, neutral, ink, scheme }: Fit, tint: Rgb, wash: Rgb): Rgb {
+  const calm =
+    ink.calm === undefined ? { on: [], off: [] } : { on: [ink.calm.sidebar, wash], off: [ink.calm.attention] }
+  const surfaces = [ink.background, ink.card, ink.popover, ink.accent, tint, ...calm.on]
+  const statuses = [ink.destructive, ink.warning, ink.warningText, ...calm.off]
   const [lo, hi] = STRIPE_BAND[scheme]
   const start = lo + (hi - lo) * clamp(input.l, 0, 1)
   const fits = (stripe: Rgb) =>
@@ -142,7 +166,8 @@ export function deriveAgentColor(color: AgentColor, ink: ThemeInk): AgentInk {
     scheme: luminance(ink.background) < luminance(ink.foreground) ? 'dark' : 'light',
   }
   const tint = fitTint(fit)
-  return { stripe: hexOf(fitStripe(fit, tint)), tint: hexOf(tint) }
+  const wash = fitWash(fit)
+  return { stripe: hexOf(fitStripe(fit, tint, wash)), tint: hexOf(tint), wash: hexOf(wash) }
 }
 
 const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)

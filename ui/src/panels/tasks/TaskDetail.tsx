@@ -1,9 +1,11 @@
 import {
   listedStatus,
+  needsYou,
   runningSubtasks,
   type RewindResult,
   type SubtaskBrief,
   type Task,
+  type TaskDisplayStatus,
   type TaskListEntry,
 } from '@seti/shared'
 import { Square } from 'lucide-react'
@@ -103,6 +105,12 @@ function useStopCommand(
     },
   ])
 }
+
+/** The view's colour, and a mark while the agent needs the user, which Calm's CSS reads. */
+const viewMarks = (task: TaskListEntry, status: TaskDisplayStatus) => ({
+  ...agentColorAttr(task.color),
+  ...(needsYou(status) ? { 'data-needs-you': '' } : {}),
+})
 
 export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   const confirm = useConfirm()
@@ -282,7 +290,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
     <FilesSplit taskId={task.id} pane={filesPane} requests={requestsPane} readOnly={false} panelled={panel !== null}>
       <div
         ref={root}
-        {...agentColorAttr(task.color)}
+        {...viewMarks(task, shownStatus)}
         {...(frame === null ? PANEL : {})}
         className={cn('flex h-full min-h-0 min-w-0 flex-1 flex-col', frame === null && '@container/agent')}
       >
