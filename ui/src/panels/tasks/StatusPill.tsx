@@ -53,7 +53,7 @@ function CalmStatusMark({
         className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground"
       >
         <StatusGlyph state={status} size="header" label={null} />
-        {label.charAt(0).toUpperCase() + label.slice(1)}
+        <span className="dense:sr-only">{label.charAt(0).toUpperCase() + label.slice(1)}</span>
       </span>
     </Hint>
   )

@@ -2,12 +2,12 @@ import type { Page } from '@playwright/test'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
-import { menu, menuButton, menuItem, needsYouList, statusBar } from './support/frame.js'
+import { calmFrame, menu, menuButton, needsYouList, statusBar } from './support/frame.js'
 import { expectClear, homeScreenApp, PORTRAIT, recordBadges, safeAreas } from './support/ios.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { mockPushManager, PUSH_ENV, startPushService, type PushService } from './support/push.js'
-import { terminalIn, terminalInput } from './support/terminal.js'
+import { terminalIn, terminalInput, openTerminalAlone } from './support/terminal.js'
 
 test.use({ serverEnv: { ...FAKE_CLAUDE_ENV, ...PUSH_ENV } })
 
@@ -97,7 +97,7 @@ test('the terminal key bar sits on the status bar without a second inset', async
   await safeAreas(page, PORTRAIT)
   await page.goto('/#agents')
   await menuButton(page).tap()
-  await menuItem(page, 'Terminal').tap()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await expect(terminalInput(terminal)).toBeAttached()
   const keys = terminal.getByRole('toolbar', { name: 'Terminal keys' })
@@ -134,7 +134,9 @@ test('the Needs you shortcut opens Seti on the Needs you group', async ({ page }
     })
     await page.goto('/?view=needs-you')
     const group = needsYouList(page)
-    await expect(group.getByRole('button', { name: /^Needs you/ })).toHaveAttribute('aria-expanded', 'true')
+    if (!calmFrame(page)) {
+      await expect(group.getByRole('button', { name: /^Needs you/ })).toHaveAttribute('aria-expanded', 'true')
+    }
     await expect(group.locator(`[data-task-id="${id}"]`)).toBeVisible()
     expect(new URL(page.url()).search).toBe('')
   } finally {

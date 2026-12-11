@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { NO_DISK_HEALTH, NO_LOGINS, PUSH_OK, type AccountStatus, type SystemInfo } from '@seti/shared'
 import { expect, test } from './support/fixtures.js'
-import { healthGroup, statusBar } from './support/frame.js'
+import { healthGroup, reachStatusItem, statusBar, statusItemHint } from './support/frame.js'
 
 const MINUTE = 60_000
 
@@ -93,10 +93,7 @@ test('account usage dims the weekly fill behind the 5-hour one, past it when the
     },
   })
   await page.goto('/#agents')
-  const item = bar(page).getByRole('button', {
-    name: /^Claude account: 5-hour 24%, weekly 61%, 5-hour resets \d\d:\d\d [AP]M$/,
-  })
-  await expect(item).toHaveText('')
+  const item = await reachStatusItem(page, /^Claude account: 5-hour 24%, weekly 61%, 5-hour resets \d\d:\d\d [AP]M$/)
   const bars = item.getByTestId('usage-bar')
   await expect(bars).toHaveCount(1)
   await expect(bars).toHaveAttribute('data-window', 'five_hour')
@@ -108,11 +105,14 @@ test('account usage dims the weekly fill behind the 5-hour one, past it when the
   await expect(weekly).toHaveCSS('opacity', '0.4')
   await expect(bars.getByTestId('usage-weekly-marker')).toHaveAttribute('data-position', 'above')
 
-  await item.hover()
-  await expect(hint(page)).toContainText('Plan usage')
-  await expect(hint(page)).toContainText(/5-hour: 24%, resets in 1h (29|30)m \(\d\d:\d\d [AP]M\)\./)
-  await expect(hint(page)).toContainText(/Weekly: 61%, resets in (3d 0h|2d 23h) \(\w{3} \d\d:\d\d [AP]M\)\./)
-  await expect(hint(page)).toContainText(/Checked \d\d:\d\d [AP]M\. Click for details\.$/)
+  const said = await statusItemHint(page, item)
+  if (said !== item) {
+    await expect(item, 'the line shows the meter alone').toHaveText('')
+  }
+  await expect(said).toContainText('Plan usage')
+  await expect(said).toContainText(/5-hour: 24%, resets in 1h (29|30)m \(\d\d:\d\d [AP]M\)\./)
+  await expect(said).toContainText(/Weekly: 61%, resets in (3d 0h|2d 23h) \(\w{3} \d\d:\d\d [AP]M\)\./)
+  await expect(said).toContainText(/Checked \d\d:\d\d [AP]M\. Click for details\.$/)
 
   await item.click()
   await expect(page).toHaveURL(/#settings\/runtimes$/)
@@ -159,7 +159,7 @@ test('account usage marks a weekly level under the 5-hour fill and keeps a hot m
 test('account usage leaves the weekly fill out when the week is unreported', async ({ page }) => {
   await serve(page, '/account', account([['five_hour', '5-hour', 40]]))
   await page.goto('/#agents')
-  const item = bar(page).getByRole('button', { name: 'Claude account' })
+  const item = await reachStatusItem(page, /^Claude account/)
   const bars = item.getByTestId('usage-bar')
   await expect(bars).toHaveCount(1)
   await expect(bars).toHaveAttribute('data-percent', '40')

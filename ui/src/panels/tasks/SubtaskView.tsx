@@ -204,7 +204,7 @@ function CalmSubtaskTop({ task, subtask, parent, taskStatus, prompt }: HeaderPro
       />
       <div
         data-slot="subtask-facts"
-        className="shrink-0 space-y-1 border-b border-border px-[1.375rem] py-2 max-md:px-3"
+        className="shrink-0 space-y-1 border-b border-border px-[1.375rem] py-2 max-md:px-3 dense:px-3"
       >
         <SubtaskFacts subtask={subtask} taskStatus={taskStatus} />
         <SubtaskPrs task={task} subtask={subtask} />

@@ -23,12 +23,14 @@ export function DiskWaitNotice({ taskId, wait, onChanged }: { taskId: string; wa
     <section
       aria-label={DISK_WAIT_LABEL}
       data-disk-wait=""
-      className="mt-3 border border-border px-3 py-2.5 text-xs calm:mt-4 calm:rounded-[16px] calm:px-4 calm:py-3.5 calm:text-[13px]"
+      className="mt-3 border border-border px-3 py-2.5 text-xs calm:mt-4 calm:rounded-[16px] dense:mt-3 dense:rounded-xl dense:px-3.5 dense:py-3 calm:px-4 calm:py-3.5 calm:text-ui"
     >
       <div className="flex items-start gap-2">
         <StatusGlyph state="waiting" size="header" label={null} className="mt-px" />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="font-medium text-foreground calm:text-[15px] calm:font-semibold">{diskWaitLine(wait)}</p>
+          <p className="font-medium text-foreground calm:font-heading calm:text-subheading dense:text-ui">
+            {diskWaitLine(wait)}
+          </p>
           {wait.messages > 0 && <p className="break-words text-muted-foreground">{heldText(wait.messages)}</p>}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <Hint text="Free space in Settings > Storage">

@@ -73,6 +73,7 @@ function task(id: string, title: string, status: TaskStatus, extra: Partial<Task
     unseen: false,
     asking: false,
     closing_line: null,
+    turn_origin: null,
     blocked: null,
     limit_wait: null,
     disk_wait: null,

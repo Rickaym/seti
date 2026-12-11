@@ -1,5 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { armed, expect, loadAssetsThroughNode, test, unique } from './support/fixtures.js'
+import { openTileSettings } from './support/frame.js'
 import {
   boxOf,
   focusedPanel,
@@ -11,6 +12,7 @@ import {
   startAgent,
   status,
   toolbar,
+  openInGrid,
 } from './support/grid.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -52,7 +54,7 @@ async function twoSideBySide(page: Page, request: APIRequestContext, label: stri
   const leftId = await startAgent(request, left)
   const rightId = await startAgent(request, right)
   await page.goto(`/#agents/${leftId}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   await expect.poll(async () => rectOf(panelOf(page, left))).toEqual([0, 0, 12, 24])
   await page.goto(`/#agents/${rightId}`)
   await expect.poll(async () => rectOf(panelOf(page, right))).toEqual([6, 0, 6, 24])
@@ -69,7 +71,7 @@ test('the grid toggles from the header, Alt+G, the palette and the list, with no
   await page.goto(`/#agents/${id}`)
   await expect(grid(page)).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   await expect(panelOf(page, title)).toHaveCount(1)
   await expect(focusedPanel(page).getByRole('heading', { name: title })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Grid', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -131,7 +133,7 @@ test('an agent dragged from the list lands where it is dropped and both stream',
   const alphaId = await startAgent(request, alpha)
   const betaId = await startAgent(request, beta)
   await page.goto(`/#agents/${alphaId}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   await expect.poll(async () => rectOf(panelOf(page, alpha))).toEqual([0, 0, 12, 24])
 
   const gridBox = await grid(page).boundingBox()
@@ -398,10 +400,7 @@ test('Files and group chat float over the grid, Processes opens, and archiving e
   await page.keyboard.press('Escape')
 
   const slot = await rectOf(panelOf(page, right))
-  const cog = panelOf(page, right).getByRole('button', { name: 'Agent settings' })
-  await expect(cog.getByText('Settings', { exact: true })).toBeHidden()
-  await cog.click()
-  await expect(page.getByRole('dialog').getByRole('group', { name: 'Lifecycle' })).toBeVisible()
+  await openTileSettings(page, panelOf(page, right))
   await page.getByRole('dialog').getByRole('button', { name: 'Archive', exact: true }).click()
   await page.getByRole('dialog', { name: 'Archive agent' }).getByRole('button', { name: 'Archive' }).click()
   const emptied = items(page).filter({ has: page.locator('[data-grid-empty]') })

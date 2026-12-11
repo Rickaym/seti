@@ -9,7 +9,8 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
 const empty = (page: Page) => grid(page).locator('[data-grid-empty]')
 
-async function placeAgentAndEmpty(page: Page, title: string): Promise<void> {
+/** Lays out an agent and an empty panel, then turns the grid on: Calm's toggle is on Home. */
+async function placeAgentAndEmpty(page: Page, title: string, calm = false): Promise<void> {
   const id = await startAgent(page.request, title)
   const [main] = await apiData<WorkspaceEntry[]>(page.request, '/workspaces')
   const panels = [
@@ -19,9 +20,16 @@ async function placeAgentAndEmpty(page: Page, title: string): Promise<void> {
   const layout = { panels, locked: false }
   const put = await page.request.put(`/api/mods/grid/layouts/${main?.id ?? ''}`, { data: { layout } })
   expect(put.ok()).toBe(true)
-  await page.goto(`/#agents/${id}`)
-  await expect(page.getByRole('main').getByRole('heading', { name: title })).toBeVisible()
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  if (calm) {
+    await page.goto('/#home')
+    const layouts = page.getByRole('main').getByRole('group', { name: 'Agent layouts' })
+    await layouts.getByRole('button', { name: 'Grid', exact: true }).click()
+    await expect.poll(() => new URL(page.url()).hash).toBe('#agents')
+  } else {
+    await page.goto(`/#agents/${id}`)
+    await expect(page.getByRole('main').getByRole('heading', { name: title })).toBeVisible()
+    await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  }
   await expect(panelOf(page, title)).toHaveCount(1)
 }
 
@@ -36,7 +44,7 @@ test('with the Calm layout off grid panels stay square with outlined toolbar but
 test('Calm grid panels are rounded columns with their own reply box beside a dashed empty panel', async ({ page }) => {
   await startCalm(page)
   const title = unique('Calm grid')
-  await placeAgentAndEmpty(page, title)
+  await placeAgentAndEmpty(page, title, true)
   const panel = panelOf(page, title).locator('[data-grid-cell]')
   await expect(panel).toHaveCSS('border-top-left-radius', '14px')
   await expect(panel.locator('[data-composer]')).toBeVisible()

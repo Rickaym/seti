@@ -1,11 +1,5 @@
-import {
-  todoProgress,
-  todoText,
-  type LinkedPrState,
-  type PullRequest,
-  type TaskDisplayStatus,
-  type TaskListEntry,
-} from '@seti/shared'
+import { type LinkedPrState, type PullRequest, type TaskDisplayStatus, type TaskListEntry } from '@seti/shared'
+import { planProgress, stepNow } from '@/panels/tasks/plan-progress'
 import { failingChecks } from '@/panels/tasks/pr-ci'
 import { reasonLine } from '@/panels/tasks/status-label'
 
@@ -57,11 +51,11 @@ export function prMeta(url: string, linked: LinkedPrState | undefined, open: Pul
 
 /** How far a running agent is through its todo list, as "2/4"; null with none left to do. */
 export function stepCount(task: Pick<TaskListEntry, 'todos'>): { text: string; label: string } | null {
-  const { done, total } = todoProgress(task.todos)
-  if (total === 0 || done === total) {
+  const plan = planProgress(task.todos)
+  if (plan === null || plan.done === plan.total) {
     return null
   }
-  return { text: `${String(done)}/${String(total)}`, label: `${String(done)} of ${String(total)} steps done` }
+  return { text: plan.short, label: plan.label }
 }
 
 /** A row's second line: why a Needs you agent cannot go on, or when a waiting agent continues. */
@@ -83,6 +77,5 @@ export function liveLine(
   if (own !== null) {
     return own
   }
-  const current = todoProgress(task.todos).current
-  return current === null ? null : todoText(current)
+  return stepNow(task.todos)
 }

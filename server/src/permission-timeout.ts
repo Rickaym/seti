@@ -16,6 +16,7 @@ import { tasks } from './db.js'
 import { refuseAgent } from './ea-guard.js'
 import { announce, dropRequest, resolveRequest, waitsFor } from './permission-requests.js'
 import { recordAck } from './request-acks.js'
+import { heldDenial } from './request-text.js'
 import { deliverLateDecision, isLateRequest } from './restart-waits.js'
 import { appendMessage } from './runner.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
@@ -65,7 +66,7 @@ async function deliverTimeout(request: PermissionRequest): Promise<void> {
       asked_at: request.created_at,
     },
   })
-  await resolveRequest(request, { behavior: 'deny', message: timedOutMessage(minutes) })
+  await resolveRequest(request, heldDenial(request, { behavior: 'deny', message: timedOutMessage(minutes) }))
   await recordAck({
     task_id: request.task_id,
     reason: 'timed_out',

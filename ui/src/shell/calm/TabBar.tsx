@@ -1,6 +1,7 @@
 import { Bot, Ellipsis, Inbox, Orbit } from 'lucide-react'
 import { useId, type ComponentType } from 'react'
 import { NeedsYouCount } from '@/components/NeedsYouCount'
+import { needsYouLabel, useNeedsYou } from '@/hooks/useNeedsYou'
 import { navigate } from '@/lib/route'
 import { sectionRegistry, useSectionBadge, type SidebarItem } from '@/lib/sections'
 import { cn } from '@/lib/utils'
@@ -37,7 +38,7 @@ function TabButton({ label, icon: Icon, current, count, onSelect }: TabButtonPro
       aria-describedby={count === null ? undefined : countId}
       onClick={onSelect}
       className={cn(
-        'focus-ring-inset flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs text-muted-foreground',
+        'focus-ring-inset flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-meta text-muted-foreground',
         current && 'font-medium text-foreground',
       )}
     >
@@ -50,9 +51,12 @@ function TabButton({ label, icon: Icon, current, count, onSelect }: TabButtonPro
   )
 }
 
-/** The phone's bottom bar of the Calm frame; `onMore` opens More, or closes it for another tab. */
+/** The phone's bottom bar; Agents counts the agents that need you, Requests what waits there. */
 export function TabBar({ current, onMore }: { current: Tab; onMore: (open: boolean) => void }) {
   const requests = useRequestsCount()
+  const waiting = useNeedsYou().titles.length
+  const agents = waiting === 0 ? null : { count: waiting, description: needsYouLabel(waiting) }
+  const counts: Partial<Record<Tab, { count: number; description: string } | null>> = { requests, agents }
   return (
     <nav
       aria-label="Tabs"
@@ -64,7 +68,7 @@ export function TabBar({ current, onMore }: { current: Tab; onMore: (open: boole
           label={label}
           icon={icon}
           current={current === tab}
-          count={tab === 'requests' ? requests : null}
+          count={counts[tab] ?? null}
           onSelect={() => {
             onMore(tab === 'more')
             if (tab !== 'more') {

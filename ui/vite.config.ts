@@ -169,6 +169,8 @@ export default defineConfig({
   build: {
     outDir: path.join(STAGING, 'next'),
     emptyOutDir: true,
+    /** Maps for the e2e impact map, which reads which sources each spec ran; never in a release. */
+    sourcemap: process.env.SETI_UI_SOURCEMAP === '1' ? 'hidden' : false,
   },
   test: {
     // pnpm test runs packages in parallel; the default cache at the workspace root is shared.

@@ -5,15 +5,19 @@ import { FindButton } from '@/components/find/FindButton'
 import type { FindState } from '@/components/find/useFind'
 import { Button } from '@/components/ui/button'
 import { keepFocus } from '@/lib/keep-focus'
+import { cn } from '@/lib/utils'
 import { ModelPill, ModePill } from '@/panels/tasks/ComposerPills'
 import type { CommandHost } from '@/panels/tasks/commands/types'
 
 /** The field inside the rounded box: no frame of its own, the box's type size. */
 export const CALM_FIELD =
-  'min-h-10 resize-none border-0 bg-transparent p-0 text-[15px] leading-normal focus-visible:border-0 focus-visible:ring-0 md:text-[15px] max-md:min-h-7 dark:bg-transparent dark:disabled:bg-transparent disabled:bg-transparent'
+  'min-h-10 resize-none border-0 bg-transparent p-0 text-prose focus-visible:border-0 focus-visible:ring-0 md:text-prose max-md:min-h-7 dark:bg-transparent dark:disabled:bg-transparent disabled:bg-transparent dense:min-h-6 dense:text-ui'
 
 const ROUND =
   'size-8.5 rounded-[11px] disabled:bg-primary disabled:text-primary-foreground disabled:opacity-35 pointer-coarse:size-11 pointer-coarse:rounded-[14px]'
+
+/** Send in the open agent's colour; neutral while disabled or while the agent needs you. */
+const AGENT_SEND = 'bg-(--agent-send) text-(--agent-send-ink) hover:bg-(--agent-send)/90'
 
 /** Send in the Calm box, for keyboards as well as touch. */
 export function CalmSend({ label, disabled, onSend }: SendProps) {
@@ -21,7 +25,7 @@ export function CalmSend({ label, disabled, onSend }: SendProps) {
     <Hint text={`${label} (Enter)`} side="top">
       <Button
         aria-label={label}
-        className={ROUND}
+        className={cn(ROUND, AGENT_SEND)}
         onMouseDown={keepFocus}
         disabled={disabled}
         onClick={(e) => {
@@ -112,14 +116,16 @@ export function CalmMessageBox({ box, above, attachments, field, bar, hint, belo
         {above}
         <div
           data-testid="message-box"
-          className="space-y-1 rounded-[22px] border border-input bg-card pt-3.5 pr-3 pb-2.5 pl-4.5 shadow-md focus-within:ring-[3px] focus-within:ring-accent max-md:pt-2.5 max-md:pr-2 max-md:pb-1.5 max-md:pl-3.5"
+          className="space-y-1 rounded-[22px] border border-input bg-card pt-3.5 pr-3 pb-2.5 pl-4.5 shadow-md focus-within:ring-[3px] focus-within:ring-(--agent-ring) max-md:pt-2.5 max-md:pr-2 max-md:pb-1.5 max-md:pl-3.5 dense:rounded-2xl dense:pt-2.5 dense:pr-2 dense:pb-1.5 dense:pl-3.5 dense:shadow-sm"
         >
           {attachments}
           {field}
           <div className="flex min-w-0 items-center gap-1">{bar}</div>
         </div>
         {below}
-        {!touch && hint !== undefined && <p className="pt-1 text-center text-xs text-muted-foreground">{hint}</p>}
+        {!touch && hint !== undefined && (
+          <p className="pt-1 text-center text-xs text-muted-foreground dense:hidden">{hint}</p>
+        )}
       </div>
     </div>
   )

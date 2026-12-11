@@ -7,8 +7,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { keepFocus } from '@/lib/keep-focus'
 import { TaskBypass } from '@/panels/tasks/BypassToggle'
+import { ModelMenu } from '@/panels/tasks/ModelMenu'
 import type { CommandHost } from '@/panels/tasks/commands/types'
 import { useBypassOn } from '@/panels/tasks/use-bypass-on'
+import { useRuntimeMove } from '@/panels/tasks/useRuntimeMove'
 
 interface PillProps extends ComponentProps<typeof Button> {
   icon: LucideIcon
@@ -20,7 +22,7 @@ function Pill({ icon: Icon, label, ...props }: PillProps) {
     <Button
       variant="ghost"
       size="sm"
-      className="h-7.5 min-w-0 shrink gap-1.5 rounded-[9px] px-2.5 text-[13px] text-muted-foreground max-md:px-2 pointer-coarse:min-h-11"
+      className="h-7.5 min-w-0 shrink gap-1.5 rounded-[9px] px-2.5 text-ui text-muted-foreground max-md:px-2 pointer-coarse:min-h-11"
       onMouseDown={keepFocus}
       {...props}
     >
@@ -36,12 +38,24 @@ function shownModel(task: Pick<Task, 'model' | 'requested_model' | 'model_fallba
   return task.model_fallback?.fallback_model ?? task.model ?? task.requested_model
 }
 
-/** The agent's model in the message box, which opens the Session tab of its settings. */
+/**
+ * The agent's model in the message box. It opens a menu that also moves the agent to another
+ * runtime the user has on; with none on, it opens the Session tab of its settings.
+ */
 export function ModelPill({ host }: { host: CommandHost }) {
   const model = shownModel(host.task)
   const label = model === null ? 'Default model' : modelLabel(model)
+  const move = useRuntimeMove(host.task, host.running, host.onChanged)
+  const hint = model === null ? 'The runtime picks its default model' : `Runs on ${model}`
+  if (move.groups.length > 0) {
+    return (
+      <ModelMenu host={host} model={model} label={label} move={move}>
+        <Pill icon={Sparkles} label={label} aria-label={`Model: ${label}`} />
+      </ModelMenu>
+    )
+  }
   return (
-    <Hint text={model === null ? 'The runtime picks its default model' : `Runs on ${model}`} side="top">
+    <Hint text={hint} side="top">
       <Pill
         icon={Sparkles}
         label={label}

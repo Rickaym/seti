@@ -16,7 +16,7 @@ export function CalmPageBar({ title, heading, back, actions }: CalmPageBarProps)
     <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border py-1.5 pr-3 pl-5 max-md:pr-1.5 max-md:pl-3">
       {back}
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        {heading ?? <h1 className="truncate text-[15px] font-semibold max-md:text-lg">{title}</h1>}
+        {heading ?? <h1 className="truncate font-heading text-subheading">{title}</h1>}
       </div>
       {actions !== undefined && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
     </div>

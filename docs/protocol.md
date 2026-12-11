@@ -322,7 +322,7 @@ between two steps; an interrupt; a hook at subagent start.
   show their thinking as the default runtime's do. Reasoning the model seals for its own next call
   MUST NOT be stored, served or shown by the control room.
 - RT-15: The user, the EA after the user's yes, or an agent at `full` MAY move another agent to a
-  runtime the user has on (Continue on, `POST /api/tasks/:id/session/restart` with `runtime` and
+  runtime the user has on (the model menu, `POST /api/tasks/:id/session/restart` with `runtime` and
   an optional `model`). The move MUST keep the agent, its title, folders, links, transcript and
   cost; MUST start the new runtime's session afresh, or resume the session the agent last had on
   that runtime; and MUST give the agent a brief of its work (DLG-4) once, with its next message.
@@ -719,7 +719,7 @@ interrupted only for that.
 | Tier      | Events                                                                                    | Surfaces allowed                | Default |
 | --------- | ----------------------------------------------------------------------------------------- | ------------------------------- | ------- |
 | `urgent`  | needs-you, failed turn, failed CI, critical alert, mention of or direct message to the EA | `push`, `toast`                 | `push`  |
-| `active`  | finished turn of an unwatched agent, reminder, follow-up, alert, model fallback           | `push`, `toast`, `brief`, `off` | `push`  |
+| `active`  | finished turn (ATT-39) of an unwatched agent, reminder, follow-up, alert, model fallback  | `push`, `toast`, `brief`, `off` | `push`  |
 | `digest`  | routine news of an agent the EA watches                                                   | same                            | `brief` |
 | `passive` | what only informs the EA                                                                  | same                            | `off`   |
 
@@ -737,14 +737,30 @@ interrupted only for that.
 - ATT-11: An agent the EA watches or waits for MUST get no push or toast of its own; the EA's
   inbox item, routed by this section, is its one surface. Its turn ended by a stop is routine news
   (`digest`); a turn a restart cut off is `urgent`, and startup reports each one it did not resume.
+- ATT-39: A turn that ends idle MUST be a finished-turn event (a push, a page notice, its chime, a
+  line of the brief) only when the user started it or took part in it. When the turn ends, the
+  agent records `turn_origin`: `user` when any prompt of the turn (written since its previous turn
+  ended, less those taken back from the queue) is the user's own (a message, a retry of one, a
+  slash command, the first message of an agent the user started), or when the user answered it
+  during the turn or while it was idle before it (a permission request, a question, including an
+  answer the EA relays, a secret or a change request) or acted on it (Hand over of its waiting
+  updates, stopping one of its processes); otherwise who started it: `ea` or `agent` for a
+  message one wrote (a new agent's first message), `mod`, `seti` for a resume after a restart or
+  Seti's continue after a usage limit, `updates` for updates with no text (group chat and direct
+  messages, channels, webhooks, reminders, PRs and CI, Away's return), and `background` for a
+  turn with no prompt, which background work reporting back starts (a subagent, a command). A
+  dream starts no turn of the agent. Only `user` announces; any other origin, and none recorded,
+  ends silently. Needs-you events (ATT-1) notify whatever started the turn, and the EA's inbox
+  item about an agent it watches (ATT-11) is unchanged. One shared function makes this decision
+  for the server's push and brief and the page's notices.
 - ATT-13: Tier surfaces are a notification setting, not a security setting: delegates at full
   reach MAY change them. `urgent` MUST NOT be set below `toast`.
 
 ### 6.3 Push
 
-- ATT-14: A push (`finished`, `needs_you`, `ea`) goes out for a turn end, a status that needs the
-  user, a new reason line, or agents left interrupted at startup, only to known push service
-  hosts over HTTPS. It MUST be skipped when the agent is muted or archived, the state was already
+- ATT-14: A push (`finished`, `needs_you`, `ea`) goes out for a turn end ATT-39 announces, a
+  status that needs the user, a new reason line, or agents left interrupted at startup, only to
+  known push service hosts over HTTPS. It MUST be skipped when the agent is muted or archived, the state was already
   notified, the EA carries the agent, or the router did not return `push`.
 - ATT-16: A device hears about an agent when the event concerns no agent, the device reported no
   workspace, its "Active workspace only" setting (default on) is off, or the agent is in the
@@ -757,7 +773,8 @@ interrupted only for that.
 - ATT-18: Payload: `title`, `body`, `tag` (the agent id; a newer push replaces an older), `url`,
   `kind`, `badge` (Needs you count across workspaces). Body: finished -> `closing_line` or
   `Ended its turn without a reply`; blocked -> reason line; asking -> `Asks: <question>`; error ->
-  `Failed: <cause>`; interrupted -> `Cut off by a restart`.
+  the failure's cause as SBX-24 reads it, the line the agent's row shows; interrupted ->
+  `Cut off by a restart`.
 - ATT-21: Re-notify, once each: `ask_remind` after a turn ended on a prose question still
   unanswered (`Still waits: <question>`); when a permission request reaches four fifths of its
   timeout, and no later than 5 min before its end (reason line gains `, times out soon`).
@@ -780,8 +797,8 @@ interrupted only for that.
   The user is away after `away_after` with no focused page and no live call.
 - ATT-25: The first report after an absence builds one brief: up to `brief_needs` agents that need
   the user, with reason lines; then up to `brief_changes` changes (agents whose turn ended since
-  the user left, quoting `closing_line`, then inbox items routed `push` or `digest`); then a count
-  of the rest. Muted agents, inbox items about them included, and tiers set `off` are left out. A
+  the user left and ATT-39 announces, quoting `closing_line`, then inbox items routed `push` or
+  `digest`); then a count of the rest. Muted agents, inbox items about them included, and tiers set `off` are left out. A
   waiting brief grows across absences, is held in memory only, and closes on every device when
   dismissed or when a call takes it.
 
@@ -1124,6 +1141,19 @@ interrupted only for that.
   covered over it for an older one.
   Why: the agent can rename those folders and plant a link that the control room would then
   follow on the host.
+- SBX-24: A failed turn MUST read as its cause, from an ordered table of rules over its error
+  text, the same words in the agent's notice, its row, the push and the EA's update: a path the
+  sandbox kept out names the path and offers that folder (KIT-4); a host the proxy refused names
+  it and offers Allow host, the user's answer to a host request; an SSH key error points to the
+  agent's SSH access; an MCP sign-in names the server and its sign-in; a memory cap that ended the
+  turn names the cap; the model provider's 5xx is told from Seti's proxy and from an MCP server's;
+  anything else reads `Stopped with an error` with the error's first line, and no cause is
+  guessed. No hint, failure, prompt or document MAY advise turning the sandbox off. Where nothing
+  narrower exists yet (traffic that is not HTTP, such as SIP or UDP, and a service on the host's
+  own localhost or Unix socket), the hint MAY name leaving the sandbox, only as its last sentence
+  and with its consequence: the agent can then read the user's home and Seti's own data.
+  Why: advice to leave the sandbox moved agents out of it for needs that Docker, a folder, a host
+  or a connection meets.
 - SBX-21: The user MAY turn on Seti's proxy for an agent while it runs unsandboxed; it is off for
   every agent until then, only the user changes it (ACT-3), and each change is audited and noted
   (ACT-7). While on, the agent's egress proxy also listens on the host's loopback, on a random
@@ -1302,6 +1332,10 @@ interrupted only for that.
 - PERM-1: A rule (`allow`, `ask`, `deny`, `review`) applies to one agent or all.
 - PERM-2: Rules and guards decide first; a classifier then allows or turns down each other call.
   A call it turns down never reaches the user: the agent gets the reason and the audit records it.
+  A call a `review` or `ask` rule names MUST never reach the classifier, in any session (new,
+  resumed, after a rule change, a subagent's) and wherever its tool server runs: the runtime gets
+  each review rule as an ask rule too, so the call comes to the user or, where the runtime can
+  show no request, is refused.
   A call an `ask` rule matches, or that nothing decides, becomes a request and the agent blocks.
   On a runtime with no classifier that asks before every call (Codex), guards and deny rules
   refuse at once and review and ask rules hold as for any agent. The rules decide there by
@@ -1331,7 +1365,9 @@ interrupted only for that.
 - PERM-7: Timeout is one install-wide setting: off, 15 min, 1 h (default), 4 h or 24 h from when
   the request was raised. A new value applies to waiting requests.
 - PERM-8: At the deadline the request MUST be denied with `timed_out`. The agent is told nobody
-  answered, that it is no judgement on the action, and to carry on or ask again. A timeout adds no
+  answered, that it is no judgement on the action, and to carry on or ask again; for a call a
+  review or Ask rule holds, also that the rule holds it, so it asks the user or waits for their
+  answer, as it is told when the user denies such a call. A timeout adds no
   rule and touches no other request; it leaves a row to acknowledge (AWAY-8). A request whose
   session is gone closes as `cancelled`.
   Why: an agent must never wait on the user for ever, and must not read silence as refusal.
@@ -1798,8 +1834,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   user turns it off; the EA with the user's yes.
   Why: an injected loop costs at most two runs before someone looks.
 - GRD-7: A review rule names a tool-server tool or a whole server. Each call it names MUST be held
-  as a `review` request, in bypass too, with no `always`. Deny wins over review. If review rules
-  cannot be read the call MUST be denied.
+  as a `review` request, in bypass too, with no `always`, before any classifier could turn it
+  down (PERM-2). Deny wins over review. If review rules cannot be read the call MUST be denied.
 - GRD-8: The user MAY edit a held call's top-level text fields before `allow` or `deny`, only
   when the request shows the input whole and unredacted and the runtime runs a call with the input
   a decision hands back (not Codex, which runs a call as it asked). The audit, the request's
@@ -3451,17 +3487,26 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - API-24: The web client has two layouts, classic by default and Calm, chosen per browser on
   Settings, General or from the palette; the choice is a display preference of that browser, so
   no tool sets it. Calm draws a sky bar across the top of every screen, as tall as the classic
-  header so the day's band keeps its size, with the wordmark, the day's band, the time and the
-  weather in words, the "N need you" item and, during an EA call, the call's item, and nothing
+  header so the day's band keeps its size. The sky runs the bar's whole width as its background,
+  under the window's own controls in an installed app; over it, each on a soft translucent pill,
+  sit the sidebar button and the wordmark at the left and the time and the weather in words, the
+  "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
+  the room between the pills, and a click on the sky outside them opens Today. The bar holds nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
-  this document names it, sit in a Status section under the sidebar's tools: the work items on one
-  line, then a health mark in the worst health state, every health item that warns or fails as
-  itself, and the plan meter on the next. Only a failure takes the failure colour there; warnings
+  this document names it, sit in a Status section under the sidebar's tools: Update, Missed and
+  mods' items on one line, which takes no room when empty, then a health mark in the worst health
+  state, every health item that warns or fails as itself, Away and the plan meter on the next.
+  Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
+  a tooltip and to screen readers. Only a failure takes the failure colour there; warnings
   and the rest are muted, and the mark's shape says the state. The mark opens Status, a row per
   item the section has no room for and per health item, each linking to its page; the palette's
   Status command opens it too. Items never overlap or shrink: those a line has no room for fold
-  into Status, mods' items first, then Away, Missed, Update, the plan meter, the EA and last the
-  warning health items, and the mark counts them. Collapsed to a rail the section is the mark
+  into Status, mods' items first, then Away, Missed, Update, the plan meter and last the warning
+  health items, and the mark counts them. The EA is not among them: its sidebar row shows what it
+  is doing as a shape and a word or its inbox count, with the call controls beside it (call
+  between calls, mute and hang up during one), its rail icon carries the shape at its corner, and
+  More's EA row the same; More then leaves the EA out of its settings groups, since the EA's page
+  opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least the classic height, clear of the window's own
   controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home, Requests and the EA, the agent list, and at
@@ -3472,29 +3517,45 @@ Optional and off by default: a maintenance session per agent that consolidates i
   whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
   them for it and refuses the EA, as every terminal route does.
   Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
-  1100 px wide it starts as a rail. Opening Settings or Context puts that area's list in the
-  sidebar in place of its content, under a Back row that returns to the page open before. On a
+  1100 px wide it starts as a rail. The button sits at the sky bar's left end over the rail's
+  column, before the SETI wordmark, so it stays in one place whether the sidebar is open or a
+  rail. In the sidebar the agent list has no header of its own: its groups follow the section
+  rows, and each group heading holds the list's actions (Archive on every row, the archived agents,
+  Import) on right-click, long-press and a More button shown on hover or focus; the palette has
+  each too. The agent layouts, such as the grid, toggle on Home's header and from the palette. The
+  phone's Agents tab keeps its title row, whose title is the workspace switcher (with a chevron
+  when there is another workspace), then Filter, New agent and the list menu. Opening
+  Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before,
+  with the EA's row and its call controls kept under the list. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
   and the mods' navigation views; an open agent or settings page takes the screen without the tab
-  bar. The phone strip keeps the sky bar's short set; the other status items sit in one block
-  under More, below the tools, and the strip marks health only while something has failed, which
-  opens Status as a sheet.
+  bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
+  carries the weather in words or the time for screen readers. The Agents tab counts the agents
+  that need the user; a live EA call is one small mark at the strip's end that opens the call's
+  controls; the strip marks health only while something has failed, which opens Status as a
+  sheet; and the other status items sit in one block under More, below the tools.
+  Calm text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
+  subheading, heading and display; prose and headings are serif, the interface sans.
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for
   a failed turn, part-filled or inner squares for interrupted, stopped and archived, and two bars
   in an outline for waiting. Only the
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
-  agent list opens with the Needs you agents in one raised tray, each with its reason line, then
-  Running and Idle, each group with its count. On a phone the tray is a band across the screen
-  between hairlines, its rows on the same edge as the rows below, and it is absent when empty. A
-  running row shows its live line and its steps done; a row waiting for a usage limit (TURN-22)
-  shows when it continues as its reason line, and one waiting for disk space (RES-35) its free
-  space and the floor; no row shows a PR or its checks, which the open agent's header carries
-  (API-26). An
+  agent list opens with the Needs you agents, each with its reason line, then Running and Idle,
+  each group with its count. The three are plain groups, the same in the sidebar and on a phone,
+  with no box and no fold; their headings share one quiet style, and the diamond alone marks
+  Needs you, which is absent when no agent needs the user. A row is at least 36 px tall, 44 px on a touch screen, with its
+  name alone on the first line and its reason on a second. The sidebar uses two text sizes: one
+  for the workspace, section rows and agent names, a smaller one for headings, reasons, counts,
+  ages and the status. A
+  running row shows its steps done beside its name and its live line beneath; a row waiting for a
+  usage limit (TURN-22) shows when it continues as its reason line, and one waiting for disk
+  space (RES-35) its free space and the floor; no row shows a PR or its
+  checks, which the open agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
-  as a stripe or a tinted row. Collapsed to a rail, the sidebar shows each agent as its shape in the list's
+  as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
@@ -3505,18 +3566,30 @@ Optional and off by default: a maintenance session per agent that consolidates i
   ones; Files, Diff and Terminal, each opening its tab of the right panel; More, which holds
   every other action of the agent and its mods; and the settings cog. The header never repeats
   what the agent asks, which its request card and the
-  Needs you tray carry. On a phone the name sits over one line: the state while the agent waits
+  Needs you group carry. On a phone the name sits over one line: the state while the agent waits
   on the user, else that PR, else what it does or its state. A subagent's view uses the same row:
   the agent and any parent subagent as the crumb, each opening its view, then the subagent's name
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
   and report in the reading column. On a phone its Back opens the parent and its line names it.
-  An archived agent's view uses the same row with Restore and Delete.
-- API-27: In the Calm layout an agent's plan is one line over the message box: its progress (a
-  segment per step up to twelve steps, one bar past that), "N of M" and the step under way, cut
-  short rather than overlapping. The whole plan opens only from that line, as a popover of bounded
-  height with its own scroll that Esc, a click outside or the line closes, and it starts closed on
-  every visit whatever the classic layout remembered. A pending request has one frame, its card,
-  in the chat column, the agent's right panel and the Requests page alike.
+  An archived agent's view uses the same row with Restore and Delete. A grid tile, desktop only,
+  uses the same row at compact density: the agent's colour tick, its name and state shape, its
+  plan's progress as "N/M", that PR, and More, which also holds Files, Settings and the tile's own
+  actions. The row drags the tile, and the tile's transcript, request cards and message box are
+  the Calm ones at compact density. A tile is a rounded card on the page with a hairline border,
+  firmer while focused; a tile that needs the user takes the attention colour only on its shape
+  and its card.
+- API-27: In the Calm layout an agent's plan shows in its header, right after the state: "N of M",
+  where N counts the steps completed and not the one under way, and a thin bar of that share in
+  the agent's colour. The header, the plan and the agent's row in the list word the count the same
+  way. A narrow header shortens it to "N/M" and then to the bar alone before it cuts the name
+  shorter, and nothing in the row overlaps; an agent without a plan shows none. On a phone "N/M"
+  sits beside the state on the line under the name. The step under way shows in the item's
+  tooltip and, while the turn runs, as a quiet last line of the transcript; nothing stands between
+  the transcript and the message box. The whole plan opens only from the item, starting with the
+  step it names, as a popover under it of bounded height with its own scroll (a bottom sheet on a
+  phone) that Esc, a click outside or the item closes, and it starts closed on every visit
+  whatever the classic layout remembered. A pending request has one frame, its card, in the chat
+  column, the agent's right panel and the Requests page alike.
 - API-28: A turn that edited files ends, before its result line, with one quiet line: "Edited N
   files" and the lines added and removed. The figures come from the turn's own edit and write
   calls that finished, its subagents' included, summed per file over the calls since the previous
@@ -3528,6 +3601,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
   transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
   with the same summary and the files' paths.
+- API-29: In the Calm layout an agent's colour is its identity, never a state, and shows in the
+  same few places in every view of it: a tick before its name in the header as on its row, the
+  running dot and its ring, the caret, a faint ring round the focused message box, the Send
+  control, its plan's progress, the mark of its "Edited N files" line, the chevron of a tool line
+  under the pointer, and a faint wash behind the user's own messages and its selected row. Marks take the colour fitted to the theme
+  at 3:1 on every surface they sit on and apart from the attention and failure colours; text on a
+  wash keeps AA. While the agent needs the user the ring and Send turn neutral, so only the
+  attention colour marks what to answer. An agent without a colour, the EA and the start page use
+  the neutral accent. Where several agents show together, on Home and in the group chat, each
+  name carries the same small rounded tick.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

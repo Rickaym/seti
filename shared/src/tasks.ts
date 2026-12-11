@@ -27,6 +27,7 @@ import { DEFAULT_SETI_CONTROL, setiControlLevel, type SetiControlLevel } from '.
 import type { ShellProgress, ShellResult } from './shell.js'
 import type { SubtaskBrief } from './subtasks.js'
 import type { AgentTodo } from './todos.js'
+import { TURN_ORIGINS, type TurnOrigin } from './turn-origin.js'
 import type { WarmCacheSeed } from './warm-caches.js'
 import { workspaceId } from './workspaces.js'
 
@@ -360,6 +361,8 @@ export interface Task {
   asking: boolean
   /** The first line of what its last turn ended with, secrets redacted; null while it runs. */
   closing_line: string | null
+  /** Who started its last ended turn or took part in it; null before Seti recorded it. */
+  turn_origin: TurnOrigin | null
   /** Why its work cannot go on without the user, such as a tool call to allow; null otherwise. */
   blocked: string | null
   /** While it is `waiting`: the usage limit it waits on and when Seti continues it; else null. */
@@ -586,6 +589,7 @@ export const taskFields = {
   unseen: flag('unseen'),
   asking: flag('asking'),
   closing_line: maybeText('closing_line'),
+  turn_origin: orDefault<TurnOrigin | null>('turn_origin', z.enum(TURN_ORIGINS).nullable(), null),
   blocked: maybeText('blocked'),
   limit_wait: limitWaitField,
   disk_wait: diskWaitField,

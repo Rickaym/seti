@@ -80,7 +80,7 @@ test.describe('in the Calm layout', () => {
     const id = await agentWithPrs(page, 'Calm phone PRs')
     await page.goto(`/#agents/${id}`)
     const chip = agentHeader(page).locator('[data-pr-chip]')
-    await expect(chip).toHaveText(`many#${String(MANY_PRS)} \u00b7 1 failing`)
+    await expect(chip).toHaveText(`many #${String(MANY_PRS)} \u00b7 1 failing`)
     await expect(chip).toHaveCSS('color', await tokenColour(page, '--destructive'))
     await expectFitsPhone(page, 'the PR line')
     await chip.tap()

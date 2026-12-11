@@ -1,5 +1,6 @@
 import { useContext, type ComponentProps, type ReactNode } from 'react'
 import { RowContext, TONE, type StatusTone } from '@/components/status-bar/tone'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
@@ -12,6 +13,16 @@ export function ItemHint({ title, children }: { title: ReactNode; children?: Rea
       {children}
     </span>
   )
+}
+
+/** A word beside an item's icon in the Calm Status section, so its line reads without hovering. */
+export function CalmWord({ children }: { children: ReactNode }) {
+  const [calm] = useCalmLayout()
+  const row = useContext(RowContext) !== null
+  if (!calm || row) {
+    return null
+  }
+  return <span aria-hidden>{children}</span>
 }
 
 const ITEM =
@@ -27,6 +38,8 @@ interface ItemProps {
   tooltip: ReactNode
   tone?: StatusTone
   onClick?: (() => void) | undefined
+  /** A press on its Status list row leaves the list open, for an item that opens a popover. */
+  keepsList?: boolean
   className?: string
   children: ReactNode
 }
@@ -37,6 +50,7 @@ function ItemRow({
   tooltip,
   tone = 'default',
   onClick,
+  keepsList = false,
   children,
   onPick,
 }: ItemProps & { onPick: () => void }) {
@@ -62,7 +76,9 @@ function ItemRow({
       aria-label={label}
       data-tone={tone}
       onClick={() => {
-        onPick()
+        if (!keepsList) {
+          onPick()
+        }
         onClick()
       }}
       className={cn(ROW, 'min-h-11 hover:bg-accent focus-visible:bg-accent')}
@@ -81,6 +97,7 @@ const triggerProps = ({
   tooltip: _tooltip,
   tone: _tone,
   onClick: _onClick,
+  keepsList: _keepsList,
   className: _className,
   children: _children,
   ...trigger

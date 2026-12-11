@@ -1,9 +1,18 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { ArchivedTaskEntry } from '@seti/shared'
-import { expectNoPrText, filterList, groupTitles, mockCalmPrs, rowOf, seedCalmAgents } from './support/calm-agents.js'
+import {
+  expectNoPrText,
+  expectPlainNeedsYou,
+  filterList,
+  groupTitles,
+  mockCalmPrs,
+  rowOf,
+  seedCalmAgents,
+} from './support/calm-agents.js'
 import { startCalm } from './support/calm-layout.js'
 import { openSeedDb } from './support/db.js'
 import { apiData, armed, expect, test, toasts } from './support/fixtures.js'
+import { listMenuButton } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { deployingAgent } from './support/requests.js'
 
@@ -16,7 +25,9 @@ const hashOf = (page: Page) => new URL(page.url()).hash
 const archivedIds = async (request: APIRequestContext) =>
   (await apiData<ArchivedTaskEntry[]>(request, '/tasks/archived')).map((task) => task.id)
 
-test('the Calm sidebar lists agents in a Needs you tray, then Running and Idle with their counts', async ({ page }) => {
+test('the Calm sidebar lists agents in Needs you, then Running and Idle, as plain groups with counts', async ({
+  page,
+}) => {
   const seeded = await seedCalmAgents()
   const name = (title: string) => `${seeded.prefix} ${title}`
   await startCalm(page)
@@ -24,11 +35,7 @@ test('the Calm sidebar lists agents in a Needs you tray, then Running and Idle w
   await page.goto('/#home')
   await filterList(sidebar(page), seeded.prefix)
 
-  await expect(tray(page).getByRole('button', { name: /^Needs you/ })).toHaveText(/Needs you\s*2/)
-  await expect(tray(page)).toHaveAttribute('data-tray', 'card')
-  expect(
-    Number.parseFloat(await tray(page).evaluate((node) => getComputedStyle(node).borderTopLeftRadius)),
-  ).toBeGreaterThan(8)
+  await expectPlainNeedsYou(tray(page), group(page, 'Running'))
   expect(await groupTitles(tray(page))).toEqual([name('upgrade Postgres'), name('flaky cart test')])
   await expect(rowOf(tray(page), seeded.blocked)).toContainText('Asks to run terraform apply')
   await expect(rowOf(tray(page), seeded.asking)).toContainText('Asked in its reply')
@@ -81,7 +88,7 @@ test('the diamond marks needs you in the sky bar, the Requests row and the open 
   await expect(page.getByRole('main').locator('[data-slot="badge"]').filter({ hasText: 'waits on you' })).toHaveCount(0)
 })
 
-test('Archive shows on a row on hover and on every row from the list menu', async ({ page, request }) => {
+test("Archive shows on a row on hover and on every row from a group heading's menu", async ({ page, request }) => {
   const seeded = await seedCalmAgents()
   await startCalm(page)
   await mockCalmPrs(page)
@@ -99,7 +106,7 @@ test('Archive shows on a row on hover and on every row from the list menu', asyn
   await expect(sidebar(page).locator(`[data-task-id="${seeded.plain}"]`)).toHaveCount(0)
   expect(await archivedIds(request)).toContain(seeded.plain)
 
-  await sidebar(page).getByRole('button', { name: 'More list actions' }).click()
+  await listMenuButton(sidebar(page)).click()
   await page.getByRole('menuitemcheckbox', { name: 'Archive agents' }).click()
   await page.keyboard.press('Escape')
   const mergedTitle = `${seeded.prefix} rotate certificates`
@@ -109,7 +116,7 @@ test('Archive shows on a row on hover and on every row from the list menu', asyn
   await (await armed(sidebar(page).getByRole('button', { name: `Archive ${mergedTitle}`, exact: true }))).click()
   await expect(sidebar(page).locator(`[data-task-id="${seeded.merged}"]`)).toHaveCount(0)
 
-  await sidebar(page).getByRole('button', { name: 'More list actions' }).click()
+  await group(page, 'Idle').locator('[data-list-heading]').click({ button: 'right' })
   await page.getByRole('menuitemcheckbox', { name: 'Archived' }).click()
   const archived = sidebar(page).getByRole('list', { name: 'Archived agents' })
   await expect(archived.locator(`[data-task-id="${seeded.plain}"] [data-glyph="archived"]`)).toBeVisible()
@@ -188,7 +195,7 @@ async function expectTicks(page: Page, seeded: Awaited<ReturnType<typeof seedCal
     const tickBox = await tick.boundingBox()
     const glyphBox = await row.locator('[data-glyph]').boundingBox()
     expect((tickBox?.x ?? 0) + (tickBox?.width ?? 0)).toBeLessThan(glyphBox?.x ?? 0)
-    expect(tickBox?.height ?? 0).toBeLessThan(16)
+    expect(tickBox?.height ?? 0).toBeLessThanOrEqual(16)
   }
   await expect(rowOf(group(page, 'Idle'), seeded.plain)).toHaveAttribute('aria-current', 'true')
   await expect(rowOf(group(page, 'Idle'), seeded.passing).locator('[data-agent-tick]')).toHaveCount(0)

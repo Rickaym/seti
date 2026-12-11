@@ -1,6 +1,8 @@
 import { ChevronRight, CircleQuestionMark, Headset, Moon, Search } from 'lucide-react'
 import { useId, type ComponentType, type ReactNode } from 'react'
 import { NavBottomViews } from '@/components/NavBottomViews'
+import { EaRowState } from '@/components/ea/EaNavState'
+import { useEaNavState } from '@/components/ea/ea-nav-state'
 import { openPalette } from '@/components/palette/palette-store'
 import { openGuide } from '@/components/shortcuts/guide-store'
 import { StatusSection } from '@/components/status-bar/StatusSection'
@@ -11,7 +13,7 @@ import { navigate, type Route } from '@/lib/route'
 import { SettingsGroupsNav } from '@/panels/settings/SettingsGroupsNav'
 import { ToolGrid } from './ToolGrid'
 
-const ROW = 'focus-ring-inset flex min-h-12 w-full items-center gap-3 px-3 text-left text-sm hover:bg-accent'
+const ROW = 'focus-ring-inset flex min-h-12 w-full items-center gap-3 px-3 text-left text-ui hover:bg-accent'
 
 interface RowProps {
   icon: ComponentType<{ className?: string }>
@@ -28,6 +30,27 @@ function Row({ icon: Icon, label, end, onSelect }: RowProps) {
       <span className="flex-1">{label}</span>
       {end ?? <ChevronRight className="size-4 text-muted-foreground" />}
     </button>
+  )
+}
+
+/** The EA's row under More, with what the EA is doing at its end, as in the sidebar. */
+function EaMoreRow({ onPick }: { onPick: () => void }) {
+  const state = useEaNavState()
+  return (
+    <Row
+      icon={Headset}
+      label="EA"
+      end={
+        <span className="flex items-center gap-2">
+          <EaRowState state={state} compact={false} />
+          <ChevronRight className="size-4 text-muted-foreground" />
+        </span>
+      }
+      onSelect={() => {
+        onPick()
+        navigate('ea')
+      }}
+    />
   )
 }
 
@@ -56,7 +79,7 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto" aria-label="More" role="region">
       <div className="flex h-14 shrink-0 items-center justify-between pr-2 pl-4">
-        <h1 className="text-xl font-semibold">More</h1>
+        <h1 className="text-heading font-semibold">More</h1>
         <Button
           variant="ghost"
           size="icon-lg"
@@ -74,18 +97,11 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
         <StatusSection shape="block" />
       </div>
       <div className="mx-2 my-2 flex shrink-0 flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-popover">
-        <Row
-          icon={Headset}
-          label="EA"
-          onSelect={() => {
-            onPick()
-            navigate('ea')
-          }}
-        />
+        <EaMoreRow onPick={onPick} />
         <Row icon={CircleQuestionMark} label="Shortcuts" onSelect={openGuide} />
         <DarkModeRow />
       </div>
-      <SettingsGroupsNav shape="cards" onPick={onPick} />
+      <SettingsGroupsNav shape="cards" without="ea" onPick={onPick} />
       <NavBottomViews layout="drawer" />
     </div>
   )

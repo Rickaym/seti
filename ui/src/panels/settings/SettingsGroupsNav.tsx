@@ -15,13 +15,13 @@ const GROUP: Record<GroupsShape, string> = {
 }
 
 const LABEL: Record<GroupsShape, string> = {
-  rows: 'px-4.5 pt-3.5 pb-1 text-[0.71875rem] font-semibold text-muted-foreground',
+  rows: 'px-4.5 pt-3.5 pb-1 text-meta font-semibold text-muted-foreground',
   cards: 'px-4.5 pt-4 pb-2 text-sm font-medium text-muted-foreground',
 }
 
 const ROW: Record<GroupsShape, string> = {
-  rows: 'mx-2 min-h-7 w-[calc(100%-1rem)] gap-2.5 rounded-lg px-2.5 text-[0.8125rem]',
-  cards: 'min-h-12 w-full gap-3 px-4 text-[0.9375rem]',
+  rows: 'mx-2 min-h-7 w-[calc(100%-1rem)] gap-2.5 rounded-lg px-2.5 text-ui',
+  cards: 'min-h-12 w-full gap-3 px-4 text-ui',
 }
 
 /**
@@ -32,18 +32,23 @@ export function SettingsGroupsNav({
   shape,
   selected = null,
   nested = false,
+  without = null,
   onPick,
 }: {
   shape: GroupsShape
   selected?: string | null
   /** A page below the selected one is open, such as a credential, so its row still leads back. */
   nested?: boolean
+  /** A page left out because a row beside the groups already leads there, as the EA under More. */
+  without?: string | null
   /** Runs after a page is picked, as when More closes. */
   onPick?: () => void
 }) {
   const news = useNewsPages()
   const newsId = useId()
   const groups = useSettingsGroups()
+    .map((group) => ({ ...group, pages: group.pages.filter((page) => page.key !== without) }))
+    .filter((group) => group.pages.length > 0)
   const cards = shape === 'cards'
   return (
     <nav aria-label="Settings pages" className={cn(cards ? 'pb-4' : 'pb-3')}>

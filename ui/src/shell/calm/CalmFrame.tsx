@@ -7,6 +7,7 @@ import { useTeamSlotHeld } from '@/components/team/team-slot'
 import { PANEL } from '@/lib/panels'
 import type { Route } from '@/lib/route'
 import type { SectionKey } from '@/lib/sections'
+import { useListCommands } from '@/panels/tasks/useListCommands'
 import { CalmSidebar } from './CalmSidebar'
 import { MorePage } from './MorePage'
 import { SkyBar, SkyStrip } from './SkyBar'
@@ -41,6 +42,7 @@ const ROOT =
 /** The Calm layout's frame: the sky bar, the sidebar and the page; on phones a strip and tabs. */
 export function CalmFrame({ route, narrow, main, page, chatOver, children }: CalmFrameProps) {
   useChords(SIDEBAR_BINDINGS)
+  useListCommands(narrow)
   const [moreAt, setMoreAt] = useState<Route | null>(null)
   const more = narrow && moreAt === route
   const teamHeld = useTeamSlotHeld()

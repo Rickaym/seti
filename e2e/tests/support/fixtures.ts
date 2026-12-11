@@ -16,6 +16,8 @@ import { openSeedDb } from './db.js'
 import { paths, USER_HEADERS } from './env.js'
 import { startLayout, type Layout } from './frame.js'
 import { startGeminiRegistry, stopGeminiRegistry } from './gemini-registry.js'
+import { collectsCoverage, recordCoverage } from './impact-coverage.js'
+import { defaultLayout } from './layout-pins.js'
 import { startDemoServer, startWorkerServer, type WorkerServer } from './server.js'
 import { FOLDED_KEYS, openFoldedCards } from './settings-fold.js'
 
@@ -79,7 +81,7 @@ interface Fixtures {
   failureToasts: boolean
   /** Settings cards that fold start folded; otherwise a spec finds every card open. */
   foldedCards: boolean
-  /** The frame the page draws; the frame helpers in `frame.ts` reach its parts in either. */
+  /** The frame the page draws, Calm unless pinned; the helpers in `frame.ts` reach either. */
   layout: Layout
   frameLayout: undefined
   openFolds: undefined
@@ -89,6 +91,7 @@ interface Fixtures {
   emptyGrids: undefined
   leakGuardFile: undefined
   quietEa: undefined
+  impactCoverage: undefined
 }
 
 interface WorkerFixtures {
@@ -144,7 +147,12 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   allowedCspViolations: [[], { option: true }],
   failureToasts: [false, { option: true }],
   foldedCards: [false, { option: true }],
-  layout: ['classic', { option: true }],
+  layout: [
+    async ({ browserName: _browser }, use, testInfo) => {
+      await use(defaultLayout(testInfo))
+    },
+    { option: true },
+  ],
   frameLayout: [
     async ({ context, layout }, use) => {
       await startLayout(context, layout)
@@ -215,6 +223,17 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         await page.addInitScript(openFoldedCards, FOLDED_KEYS)
       }
       await use(undefined)
+    },
+    { auto: true },
+  ],
+  /** With SETI_E2E_COVERAGE set, records the UI functions each spec ran for the e2e impact map. */
+  impactCoverage: [
+    async ({ context, page, browserName, setiServer }, use, testInfo) => {
+      if (!collectsCoverage || browserName !== 'chromium') {
+        await use(undefined)
+        return
+      }
+      await recordCoverage({ context, page, origin: setiServer.baseURL, testInfo }, async () => use(undefined))
     },
     { auto: true },
   ],

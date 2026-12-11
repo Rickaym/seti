@@ -1,5 +1,6 @@
 import {
   ASKED_IN_REPLY,
+  classifyFailure,
   type CiState,
   type LinkedPrState,
   listedStatus,
@@ -114,8 +115,9 @@ function activityOf(entry: TaskListEntry, state: WidgetState, waitLine: string |
     return waitLine
   }
   if (state === 'failed') {
-    const cause = entry.status === 'interrupted' ? 'Cut off by a restart' : (entry.last_error ?? '').split('\n')[0]
-    return cause === '' || cause === undefined ? 'Failed' : cause
+    return entry.status === 'interrupted'
+      ? 'Cut off by a restart'
+      : classifyFailure(entry.last_error ?? '', { sandboxed: entry.sandbox }).title
   }
   const current = todoProgress(entry.todos).current
   if (state === 'running') {

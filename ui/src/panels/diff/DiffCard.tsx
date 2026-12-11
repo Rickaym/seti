@@ -87,7 +87,7 @@ export function DiffCard({ file, state }: { file: ChangedFile; state: FileChange
     >
       <div className="flex items-center gap-2 border-b border-border bg-card px-3 py-2 font-sans text-muted-foreground">
         <FileCode aria-hidden className="size-3.5 shrink-0" />
-        <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-foreground">{file.path}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-ui text-foreground">{file.path}</span>
         <ChangeCounts added={file.added} removed={file.removed} />
       </div>
       {note === null ? (

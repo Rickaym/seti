@@ -1,11 +1,10 @@
-import { todoProgress, todoText, type AgentTodo, type TaskDisplayStatus } from '@seti/shared'
+import { todoText, type AgentTodo, type TaskDisplayStatus } from '@seti/shared'
 import { ChevronRight, ListTodo } from 'lucide-react'
 import { memo, useId, useState } from 'react'
-import { useCalmLayout } from '@/components/theme/layout'
 import { cn } from '@/lib/utils'
-import { CalmPlan } from '@/panels/tasks/CalmPlan'
 import { PlanRows } from '@/panels/tasks/PlanRows'
 import { TodoLight } from '@/panels/tasks/StatusPill'
+import { planProgress } from '@/panels/tasks/plan-progress'
 
 const openKey = (taskId: string) => `seti.agent.todos-open.${taskId}`
 
@@ -32,11 +31,6 @@ function stripLabel(counts: string, lead: AgentTodo | null): string {
     return `Todos: ${counts}`
   }
   return `Todos: ${counts}; ${lead.status === 'in_progress' ? 'now' : 'next'}: ${todoText(lead)}`
-}
-
-/** The item the folded line names: the one in progress, else the next one, else none. */
-function headline(todos: readonly AgentTodo[]): AgentTodo | null {
-  return todoProgress(todos).current ?? todos.find((todo) => todo.status === 'pending') ?? null
 }
 
 /** The classic strip line: where the agent is and how many items are done. */
@@ -80,12 +74,14 @@ interface TodoStripProps {
 }
 
 /** The classic strip under the header: one line that unfolds into every item, kept per agent. */
-function ClassicStrip({ taskId, todos, agent }: TodoStripProps) {
+export const TodoStrip = memo(function TodoStripView({ taskId, todos, agent }: TodoStripProps) {
   const [open, setOpen] = useState(() => storedOpen(taskId))
   const list = useId()
-  const { done, total } = todoProgress(todos)
-  const lead = headline(todos)
-  const counts = `${String(done)}/${String(total)} done`
+  const plan = planProgress(todos)
+  if (plan === null) {
+    return null
+  }
+  const counts = `${plan.short} done`
   const toggle = () => {
     setOpen(!open)
     storeOpen(taskId, !open)
@@ -96,14 +92,14 @@ function ClassicStrip({ taskId, todos, agent }: TodoStripProps) {
         type="button"
         aria-expanded={open}
         aria-controls={open ? list : undefined}
-        aria-label={stripLabel(counts, lead)}
+        aria-label={stripLabel(counts, plan.lead)}
         onClick={toggle}
         className={cn(
           LINE,
           'focus-ring-inset flex h-7 w-full items-center gap-1.5 text-left text-2xs text-muted-foreground hover:bg-accent pointer-coarse:min-h-11',
         )}
       >
-        <StripLine lead={lead} agent={agent} counts={counts} open={open} />
+        <StripLine lead={plan.lead} agent={agent} counts={counts} open={open} />
       </button>
       {open && (
         <PlanRows
@@ -114,33 +110,6 @@ function ClassicStrip({ taskId, todos, agent }: TodoStripProps) {
           rowClassName={LINE}
         />
       )}
-    </section>
-  )
-}
-
-/** The agent's own todo list: a strip under the header, or the Calm plan line over the box. */
-export const TodoStrip = memo(function TodoStripView({ taskId, todos, agent }: TodoStripProps) {
-  const [calm] = useCalmLayout()
-  if (todos.length === 0) {
-    return null
-  }
-  if (!calm) {
-    return <ClassicStrip taskId={taskId} todos={todos} agent={agent} />
-  }
-  const { done, total } = todoProgress(todos)
-  const lead = headline(todos)
-  return (
-    <section
-      aria-label="Todos"
-      data-testid="todo-strip"
-      className="mx-auto w-full max-w-180 min-w-0 shrink-0 typing:hidden"
-    >
-      <CalmPlan
-        todos={todos}
-        lead={lead}
-        label={stripLabel(`${String(done)}/${String(total)} done`, lead)}
-        agent={agent}
-      />
     </section>
   )
 })

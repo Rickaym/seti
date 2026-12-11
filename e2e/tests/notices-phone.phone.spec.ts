@@ -5,7 +5,7 @@ import { FAIL_PROMPT } from './support/fake-claude.js'
 import { fakeEa } from './support/fake-ea.js'
 import { PUSH_PROMPT, PUSH_QUESTION } from './support/fake-question.js'
 import { armed, expect, test, unique } from './support/fixtures.js'
-import { eaItem, statusItem } from './support/frame.js'
+import { agentsTabCount, eaItem } from './support/frame.js'
 import { startAgent } from './support/grid.js'
 import {
   archiveBurst,
@@ -206,7 +206,7 @@ test('the open agent raises nothing, its own question included, and a finished t
   const asker = await askingAgent(request, 'Own question', PUSH_PROMPT)
   agents.push(asker.id)
   await page.goto(`/#agents/${asker.id}`)
-  await expect(statusItem(page, /needs? you/)).toBeVisible()
+  await expect(agentsTabCount(page)).toBeVisible()
   await expect(bar(page)).toBeHidden()
   agents.push(await startAgent(request, unique('Finisher')))
   await expect(page.locator('[data-notice]')).toHaveCount(0)

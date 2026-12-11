@@ -22,9 +22,7 @@ export function CalmPhoneBack() {
       }}
     >
       <ChevronLeft className="size-[22px]" />
-      {count > 0 && (
-        <NeedsYouCount count={count} description={needsYouLabel(count)} id={note} className="text-[11px]" />
-      )}
+      {count > 0 && <NeedsYouCount count={count} description={needsYouLabel(count)} id={note} className="text-micro" />}
     </Button>
   )
 }

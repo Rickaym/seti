@@ -1,5 +1,8 @@
 import { CountBadge } from '@/components/CountBadge'
 
+/** Places the count at an icon's top-right corner, beside the icon rather than over it. */
+export const ICON_CORNER = '-top-2 right-auto left-full -ml-0.5 translate-x-0'
+
 interface SectionCountProps {
   count: number
   /** What the count means, read through aria-describedby on `id`. */

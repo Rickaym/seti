@@ -4,7 +4,7 @@ import { needsYou as needsYouStatus, type TaskStatus } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
-import { needsYouItem, needsYouList } from './support/frame.js'
+import { calmFrame, needsYouItem, needsYouList } from './support/frame.js'
 
 const PREFIX = `Triage ${randomUUID().slice(0, 6)}`
 
@@ -113,7 +113,7 @@ test('opening an agent that needs you takes it out of Needs you and the status b
     (await bar.count()) === 0 ? 0 : Number((await bar.getAttribute('aria-label'))?.split(' ')[0])
   const before = await count()
 
-  await row.getByRole('button').click()
+  await row.getByRole('button').first().click()
   await expect(page).toHaveURL(new RegExp(`#agents/${id}$`))
   await expect(row).toHaveCount(0)
   await expect(list(page).locator(`[data-task-id="${id}"]`).getByRole('img', { name: 'error' })).toBeVisible()
@@ -125,15 +125,23 @@ test('opening an agent that needs you takes it out of Needs you and the status b
 
 test('the status bar item opens the Needs you group, unfolded', async ({ page }) => {
   await page.goto('/#agents')
+  const calm = calmFrame(page)
   const header = needsYou(page).getByRole('button', { name: /^Needs you/ })
-  await header.click()
-  await expect(header).toHaveAttribute('aria-expanded', 'false')
+  if (!calm) {
+    await header.click()
+    await expect(header).toHaveAttribute('aria-expanded', 'false')
+  }
 
   await page.goto('/#settings')
   const item = needsYouItem(page)
   await expect(item).toHaveText(/^\d+ need you$/)
   await item.click()
   await expect(page).toHaveURL(/#agents$/)
+  if (calm) {
+    await expect(needsYou(page)).toBeFocused()
+    await expect(needsYou(page)).toBeInViewport()
+    return
+  }
   await expect(header).toHaveAttribute('aria-expanded', 'true')
   await expect(header).toBeFocused()
   await expect(header).toBeInViewport()

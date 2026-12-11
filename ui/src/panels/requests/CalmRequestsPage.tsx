@@ -100,7 +100,7 @@ function KindSection({ kind, groups, answers, onAnswered }: SectionProps) {
   const label = KIND_LABEL[kind]
   return (
     <section aria-label={label} className="flex flex-col gap-3">
-      <h2 className="flex items-center gap-2 text-[13px] font-semibold">
+      <h2 className="flex items-center gap-2 text-ui font-semibold">
         {HOLDS.has(kind) && <StatusGlyph state="blocked" size="count" label={null} />}
         {label}
         <span className="font-normal text-muted-foreground tabular-nums">{count}</span>

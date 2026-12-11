@@ -2,7 +2,7 @@ import type { Question } from '@seti/shared'
 import { CHECKS_PROMPT, CHECKS_QUESTION, PUSH_PROMPT, PUSH_QUESTION, REPORT_QUESTION } from './support/fake-question.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { needsYouList } from './support/frame.js'
-import { boxOf, grid, panelOf } from './support/grid.js'
+import { boxOf, grid, panelOf, openInGrid } from './support/grid.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions, askingAgent, lastReply, requestsDrawer, expectNoSentToast } from './support/questions.js'
 
@@ -82,7 +82,7 @@ test('the drawer closes itself when the agent has no questions left, however the
 test("the grid's compact header opens the drawer in the dock beside the grid", async ({ page, request }) => {
   const asker = await askingAgent(request, 'Grid asker', PUSH_PROMPT)
   await page.goto(`/#agents/${asker.id}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   const panel = panelOf(page, asker.title)
   await panel.getByRole('button', { name: 'Answer 1 request' }).click()
 

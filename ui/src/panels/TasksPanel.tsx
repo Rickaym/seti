@@ -12,6 +12,7 @@ import { StartPage } from '@/panels/tasks/StartPage'
 import { DetailSkeleton } from '@/panels/tasks/TranscriptSkeleton'
 import { useActiveLayout, useLayoutPlace } from '@/panels/tasks/agents-layouts'
 import { reportSubtasks } from '@/panels/tasks/live-subtasks'
+import { useHandoff } from '@/panels/tasks/start/handoff'
 import { useShownWorkspace } from '@/panels/tasks/workspaces/useShownWorkspace'
 import { TerminalOr } from '@/panels/terminal/TerminalAlone'
 import { TerminalsPage } from '@/panels/terminal/TerminalsPage'
@@ -39,10 +40,12 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
   const listed = view.shownId !== null
   const place = useLayoutPlace(layout, { selectedId, terminalId, listed: selected !== undefined, loaded })
   const terminalsPage = calm && selectedId === TERMINAL_ROUTE && terminalId === null
+  const handoff = useHandoff()
+  const handing = calm && layout === null && handoff !== null && handoff === selectedId
 
   const detail = () => {
-    if (selectedId === NEW || (selectedId === null && layout === null)) {
-      return <StartPage />
+    if (selectedId === NEW || (selectedId === null && layout === null) || handing) {
+      return <StartPage routeId={selectedId} />
     }
     if (layout !== null && place.inLayout) {
       const Layout = layout.view

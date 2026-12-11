@@ -18,7 +18,7 @@ import {
 import { setLoginMenu, useLoginMenu } from '@/components/account/login-menu'
 import { useLoginSwitching } from '@/components/account/useLoginSwitching'
 import { chordLabel, CHORDS } from '@/components/shortcuts/chords'
-import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
+import { CalmWord, ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import type { StatusTone } from '@/components/status-bar/tone'
 import {
   DropdownMenu,
@@ -128,6 +128,14 @@ const STATE_WORDS: Record<AccountHealthState, string> = {
   api_key: 'using an API key',
   logged_out: 'logged out',
   error: 'login unreadable',
+}
+
+/** The Calm Status line's word for an account that needs a look; its meters speak when it is fine. */
+const BADGE_WORDS: Record<AccountHealthState, string | null> = {
+  ok: null,
+  api_key: 'API key',
+  logged_out: 'Logged out',
+  error: 'Login error',
 }
 
 const openSettings = () => {
@@ -247,6 +255,7 @@ function AccountBadge({ status, other }: { status: AccountStatus; other: HotOthe
   return (
     <>
       <Icon className="size-3" />
+      {login === null && BADGE_WORDS[state] !== null && <CalmWord>{BADGE_WORDS[state]}</CalmWord>}
       {login !== null && (
         <span className="max-w-24 truncate" data-testid="active-login">
           {login.name}

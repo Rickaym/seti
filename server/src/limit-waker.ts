@@ -10,6 +10,7 @@ import { reportTurnEnd } from './runner.js'
 import { diskWaits } from './store/disk-waits.js'
 import { limitWaits, type LimitWaitRow } from './store/limit-waits.js'
 import { inLane } from './task-lane.js'
+import { noteSetiContinue } from './turn-origin.js'
 
 /**
  * How continues are spread out: a few agents a little apart, then a pause before the next few,
@@ -47,6 +48,7 @@ async function continueOne(row: LimitWaitRow, at: number): Promise<void> {
     return
   }
   const title = (await tasks.get(row.task_id))?.title ?? row.task_id
+  noteSetiContinue(row.task_id)
   try {
     await asContinue(row.task_id, async () => retryLastPrompt(row.task_id))
   } catch (e) {

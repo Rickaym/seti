@@ -83,5 +83,9 @@ export function SetiNote({ taskId, payload }: { taskId: string; payload: SetiPay
       </Line>
     )
   }
-  return isFailureNote(payload) ? <FailureLine raw={payload.error} /> : <Line icon={RotateCw}>{payload.error}</Line>
+  return isFailureNote(payload) ? (
+    <FailureLine taskId={taskId} raw={payload.error} />
+  ) : (
+    <Line icon={RotateCw}>{payload.error}</Line>
+  )
 }

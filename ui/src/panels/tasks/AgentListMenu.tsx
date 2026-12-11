@@ -1,28 +1,12 @@
-import { Archive, EllipsisVertical, Import, ListX } from 'lucide-react'
+import { EllipsisVertical } from 'lucide-react'
 import { Hint } from '@/components/Hint'
-import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { ListActionItems } from '@/panels/tasks/ListActions'
 
-interface AgentListMenuProps {
-  archived: boolean
-  onArchived: (archived: boolean) => void
-  /** Archive shows on every row of the list. */
-  archiving: boolean
-  onArchiving: (archiving: boolean) => void
-  onImport: () => void
-}
-
-/** The Agents list's rarer actions behind one button, so its header holds only view, new and this. */
-export function AgentListMenu({ archived, onArchived, archiving, onArchiving, onImport }: AgentListMenuProps) {
+/** The Agents page header's rarer list actions behind one button, in classic and on a phone. */
+export function AgentListMenu() {
   const [calm] = useCalmLayout()
   return (
     <DropdownMenu modal={false}>
@@ -39,23 +23,7 @@ export function AgentListMenu({ archived, onArchived, archiving, onArchiving, on
         </DropdownMenuTrigger>
       </Hint>
       <DropdownMenuContent align="end">
-        <DropdownMenuCheckboxItem checked={archiving} onCheckedChange={onArchiving}>
-          <ListX />
-          Archive agents
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuCheckboxItem checked={archived} onCheckedChange={onArchived}>
-          <Archive />
-          Archived
-        </DropdownMenuCheckboxItem>
-        <DropdownMenuItem
-          aria-label="Import sessions"
-          aria-keyshortcuts={chordAria(CHORDS.importSessions)}
-          onSelect={onImport}
-        >
-          <Import />
-          Import
-          <DropdownMenuShortcut>{chordLabel(CHORDS.importSessions)}</DropdownMenuShortcut>
-        </DropdownMenuItem>
+        <ListActionItems kind="dropdown" />
       </DropdownMenuContent>
     </DropdownMenu>
   )

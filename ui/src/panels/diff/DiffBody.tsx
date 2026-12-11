@@ -71,7 +71,7 @@ function Toolbar({ state, changes }: { state: AgentChangesState; changes: CloneC
           className="max-w-48 min-w-24 rounded-[9px] max-md:h-11"
         />
       )}
-      <span className="ml-auto flex items-center gap-2 text-[13px] text-muted-foreground tabular-nums">
+      <span className="ml-auto flex items-center gap-2 text-ui text-muted-foreground tabular-nums">
         <ChangeCounts added={changes.added} removed={changes.removed} />
         <span>{plural(changes.files.length, 'file')}</span>
       </span>
@@ -94,10 +94,10 @@ function FileRow({ file, picked, onPick }: { file: ChangedFile; picked: boolean;
           picked && 'bg-accent text-foreground',
         )}
       >
-        <span aria-hidden className={cn('w-3 shrink-0 font-mono text-[11px] font-semibold', mark.tone)}>
+        <span aria-hidden className={cn('w-3 shrink-0 font-mono text-micro font-semibold', mark.tone)}>
           {mark.letter}
         </span>
-        <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{file.path}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-ui">{file.path}</span>
         <ChangeCounts added={file.added} removed={file.removed} />
       </button>
     </Hint>

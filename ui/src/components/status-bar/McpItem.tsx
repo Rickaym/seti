@@ -1,5 +1,5 @@
 import { Blocks } from 'lucide-react'
-import { StatusBarItem } from '@/components/status-bar/StatusBarItem'
+import { CalmWord, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { mcpTone } from '@/components/status-bar/tone'
 import { useCapabilitySummary } from '@/hooks/useSummaries'
 import { navigate } from '@/lib/route'
@@ -41,6 +41,7 @@ export function McpItem() {
       }}
     >
       <Blocks className="size-3" />
+      <CalmWord>MCP</CalmWord>
       <span>
         {connected}/{total}
       </span>

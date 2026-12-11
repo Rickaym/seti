@@ -168,16 +168,16 @@ function LiveBar({ call, open, details, onToggle, onMic, onHangUp }: LiveProps) 
         aria-expanded={open}
         aria-controls={details}
         onClick={onToggle}
-        className={cn(ITEM, HOVER)}
+        className={cn(ITEM, HOVER, 'calm:max-md:min-w-11 calm:max-md:justify-center')}
       >
         <span
           className={cn('size-1.5 shrink-0', LIGHT[statusOf(call).light])}
           data-testid="ea-light"
           data-wake={wakeLook(call)}
         />
-        <span className="font-semibold tracking-wider text-primary calm:tracking-[0.08em]">EA</span>
+        <span className="font-semibold tracking-wider text-primary calm:tracking-[0.08em] calm:max-md:sr-only">EA</span>
         <Hint text={listeningLocally(call) ? LOCAL_HINT : undefined}>
-          <span className="text-foreground/80" data-testid="ea-bar-status">
+          <span className="text-foreground/80 calm:max-md:sr-only" data-testid="ea-bar-status">
             {barStatus(call)}
           </span>
         </Hint>
@@ -201,7 +201,7 @@ function LiveBar({ call, open, details, onToggle, onMic, onHangUp }: LiveProps) 
         <Button
           variant="ghost"
           size="icon-xs"
-          className="h-full"
+          className="h-full calm:max-md:hidden"
           disabled={!connected}
           aria-pressed={!micOn}
           aria-label={micLabel}
@@ -216,7 +216,7 @@ function LiveBar({ call, open, details, onToggle, onMic, onHangUp }: LiveProps) 
         <Button
           variant="ghost"
           size="icon-xs"
-          className="h-full text-destructive hover:bg-destructive/15 hover:text-destructive"
+          className="h-full text-destructive hover:bg-destructive/15 hover:text-destructive calm:max-md:hidden"
           aria-label="Hang up the EA call"
           aria-keyshortcuts={CALL_SHORTCUT.aria}
           onClick={onHangUp}

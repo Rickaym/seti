@@ -47,18 +47,17 @@ function PrChip({ task, item, open, onOpen, fold = false, className, ...rest }: 
       aria-expanded={open}
       onClick={onOpen}
       className={cn(
-        'focus-ring inline-flex max-w-64 min-w-0 items-center gap-1.5 rounded-md px-1 text-xs font-medium whitespace-nowrap hover:text-foreground',
+        'focus-ring inline-flex max-w-64 min-w-0 items-center gap-1.5 rounded-md px-1 text-meta font-medium whitespace-nowrap hover:text-foreground',
         meta?.failing === true ? 'text-destructive hover:text-destructive' : 'text-muted-foreground',
         className,
       )}
     >
       <GitPullRequest className="size-3.5 shrink-0" aria-hidden />
       <span className="truncate tabular-nums">
-        {item.label}
+        {item.label.replace(/(?<=\S)#/u, ' #')}
         {state !== '' && (
           <span data-pr-state="" className={cn(fold && '@max-[40rem]/agent:hidden')}>
-            {' '}
-            &middot; {state}
+            {` \u00b7 ${state}`}
           </span>
         )}
       </span>
@@ -73,7 +72,7 @@ function PrListBody({ task, prs, onClose }: { task: TaskListEntry; prs: readonly
   return (
     <>
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1 pr-1 pl-3">
-        <span className="text-xs font-medium">Linked PRs ({prs.length})</span>
+        <span className="text-meta font-medium">Linked PRs ({prs.length})</span>
         <Button
           variant="ghost"
           size="sm"
@@ -105,7 +104,7 @@ function PrListBody({ task, prs, onClose }: { task: TaskListEntry; prs: readonly
 }
 
 const MORE =
-  'focus-ring shrink-0 rounded-md px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums hover:text-foreground'
+  'focus-ring shrink-0 rounded-md px-1 text-meta whitespace-nowrap text-muted-foreground tabular-nums hover:text-foreground'
 
 /** The header's PR chip and "N more", both opening the list of every linked PR. */
 export function HeaderPrs({ task }: { task: TaskListEntry }) {
@@ -193,7 +192,7 @@ export function PhonePrLine({ task }: { task: TaskListEntry }) {
             setOpen(true)
           }}
         />
-        {more > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">+{more}</span>}
+        {more > 0 && <span className="shrink-0 text-meta text-muted-foreground tabular-nums">+{more}</span>}
       </span>
       {open && (
         <LinkedPrs

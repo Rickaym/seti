@@ -33,7 +33,7 @@ const CALM: SettingsStyle = {
   tabsList:
     'w-full gap-0.5 rounded-[11px] bg-accent group-data-horizontal/tabs:h-9 pointer-coarse:group-data-horizontal/tabs:h-auto',
   tabsTrigger:
-    "h-[30px] rounded-[8px] px-2.5 text-[13px] text-muted-foreground pointer-coarse:min-h-11 data-active:bg-popover data-active:shadow-sm dark:data-active:border-transparent dark:data-active:bg-popover [&_svg:not([class*='size-'])]:size-3.5",
+    "h-[30px] rounded-[8px] px-2.5 text-ui text-muted-foreground pointer-coarse:min-h-11 data-active:bg-popover data-active:shadow-sm dark:data-active:border-transparent dark:data-active:bg-popover [&_svg:not([class*='size-'])]:size-3.5",
   panel: 'min-h-56 overflow-y-auto overscroll-contain max-md:min-h-72',
   popover:
     'max-h-(--radix-popover-content-available-height) w-[28.75rem] gap-0 overflow-hidden rounded-[14px] p-0 shadow-lg ring-input',

@@ -10,6 +10,7 @@ import { useConfirm } from '@/components/ui/confirm-context'
 import { useArchivedTranscript } from '@/hooks/useArchivedTranscript'
 import { refreshTaskLists } from '@/hooks/useTasks'
 import { useTranscriptBlocks } from '@/hooks/useTranscriptBlocks'
+import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { prShortLabel } from '@/lib/pr-number'
 import { navigate } from '@/lib/route'
 import { relativeTime } from '@/lib/time'
@@ -136,7 +137,7 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
   )
   return (
     <FilesSplit taskId={task.id} pane={files} readOnly>
-      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      <div {...(calm ? agentColorAttr(task.color) : {})} className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
         {calm ? (
           <>
             <CalmArchivedHeader task={task} actions={actions} />
@@ -155,7 +156,7 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
         <div
           role="status"
           aria-label="Archived agent"
-          className="flex shrink-0 items-start gap-2 border-b border-border bg-muted/50 px-5 py-2 text-xs text-muted-foreground max-md:px-3 calm:gap-2.5 calm:bg-secondary/60 calm:py-2.5 calm:text-[0.8125rem]"
+          className="flex shrink-0 items-start gap-2 border-b border-border bg-muted/50 px-5 py-2 text-xs text-muted-foreground max-md:px-3 calm:gap-2.5 calm:bg-secondary/60 calm:py-2.5 calm:text-ui"
         >
           <Archive className="mt-0.5 size-3.5 shrink-0" />
           <span>
