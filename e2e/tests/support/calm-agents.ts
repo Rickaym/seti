@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import { openSeedDb, type SeedDb } from './db.js'
 import { paths } from './env.js'
+import { expect } from './fixtures.js'
 import { pr, prUrl } from './pr-ci.js'
 import { seedTodos } from './row-marks.js'
 
@@ -97,3 +98,12 @@ export const groupTitles = async (group: Locator) =>
   group
     .locator('[data-task-id] [data-row-nav]')
     .evaluateAll((rows) => rows.map((row) => row.querySelector('.truncate')?.textContent ?? ''))
+
+/** Fails when any agent row in the list says a PR number or a check state. */
+export async function expectNoPrText(list: Locator): Promise<void> {
+  const rows = list.locator('[data-task-id] [data-row-nav]')
+  await expect(rows.first()).toBeVisible()
+  for (const text of await rows.allTextContents()) {
+    expect(text, 'an agent row').not.toMatch(/#\d+|\b(passing|failing|pending|conflicts|merged|closed)\b/)
+  }
+}

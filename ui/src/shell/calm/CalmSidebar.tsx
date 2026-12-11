@@ -5,6 +5,7 @@ import { NeedsYouCount } from '@/components/NeedsYouCount'
 import { SectionCount } from '@/components/SectionCount'
 import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-store'
 import { chordAria, chordLabel, CHORDS, sectionChord } from '@/components/shortcuts/chords'
+import { StatusSection } from '@/components/status-bar/StatusSection'
 import { Button } from '@/components/ui/button'
 import { mayLeave } from '@/lib/leave-guard'
 import { navigate, type Route } from '@/lib/route'
@@ -14,7 +15,7 @@ import { cn } from '@/lib/utils'
 import { AgentList } from '@/panels/tasks/AgentList'
 import { AgentRail } from '@/panels/tasks/calm/AgentRail'
 import { ToolGrid } from './ToolGrid'
-import { useCalmSidebarOpen } from './sidebar-state'
+import { lendWorkspaceRow, useCalmSidebarOpen } from './sidebar-state'
 import { lendTakeoverActions, lendTakeoverSlot, useTakeoverTitle } from './takeover'
 
 /** The primary sections as labelled rows, or icons in the rail above the agents' glyphs. */
@@ -169,6 +170,7 @@ function FullSidebar({ route }: { route: Route }) {
       <div ref={lendTakeoverSlot} hidden={title === null} className="min-h-0 flex-1 overflow-y-auto" />
       {title === null && (
         <>
+          <div ref={lendWorkspaceRow} data-slot="workspace-row" className="shrink-0 empty:hidden" />
           <div className="flex shrink-0 gap-2 p-2">
             <NewAgentButton rail={false} />
             <SearchButton />
@@ -196,7 +198,7 @@ function Rail({ route }: { route: Route }) {
   )
 }
 
-/** The Calm frame's left side on wide screens, in full or as a rail of icons. */
+/** The Calm frame's left side on wide screens, in full or as a rail of icons, over the status. */
 export function CalmSidebar({ route }: { route: Route }) {
   const open = useCalmSidebarOpen()
   return (
@@ -208,6 +210,7 @@ export function CalmSidebar({ route }: { route: Route }) {
       {open ? <FullSidebar route={route} /> : <Rail route={route} />}
       <div className="shrink-0 border-t border-border">
         <ToolGrid shape={open ? 'row' : 'column'} route={route} />
+        <StatusSection shape={open ? 'lines' : 'rail'} />
       </div>
     </aside>
   )

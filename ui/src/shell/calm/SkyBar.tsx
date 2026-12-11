@@ -25,12 +25,12 @@ function SidebarToggle() {
   )
 }
 
-/** The Calm frame's top edge on wide screens: the wordmark, the sky, then the status items. */
+/** The Calm frame's top edge on wide screens, the classic header's height. */
 export function SkyBar() {
   return (
     <header
       data-slot="app-header"
-      className="flex h-10 shrink-0 items-stretch border-b border-border bg-sidebar text-xs select-none"
+      className="flex h-12 shrink-0 items-stretch border-b border-border bg-sidebar text-xs select-none"
     >
       <div className="flex w-48 shrink-0 items-center justify-between pr-2 pl-3">
         <span data-slot="app-logo" className="text-sm font-semibold">
@@ -44,12 +44,12 @@ export function SkyBar() {
   )
 }
 
-/** The Calm frame's top strip on phones, under the system bar: the sky, then the status items. */
+/** The Calm frame's top strip on phones, as tall as the classic header: the sky, then needs you. */
 export function SkyStrip() {
   return (
     <header
       data-slot="app-header"
-      className="box-content flex h-11 shrink-0 items-stretch border-b border-border bg-sidebar pt-[env(safe-area-inset-top)] text-xs select-none typing:hidden"
+      className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-stretch border-b border-border bg-sidebar pt-[env(safe-area-inset-top)] text-xs select-none typing:hidden"
     >
       <SkyArea phone />
       <SkyStatus phone />

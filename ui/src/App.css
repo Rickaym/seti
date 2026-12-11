@@ -236,9 +236,8 @@ html[data-titlebar='overlay'] [data-slot='app-header'] {
   app-region: drag;
 }
 
-/* The Calm sky bar is the title bar: as tall as the strip, between the window's own controls. */
+/* The Calm sky bar is the title bar at the classic header's height, beside the window's controls. */
 html[data-titlebar='overlay'][data-layout='calm'] [data-slot='app-header'] {
-  height: max(1.75rem, calc(var(--titlebar-top) + var(--titlebar-height)));
   padding: var(--titlebar-top) var(--titlebar-right) 0 var(--titlebar-left);
 }
 
@@ -423,6 +422,10 @@ html[data-titlebar='overlay']
 /* A mod's agent accent stands in for the bar and the status marker; the marker stays for readers. */
 .agent-stripe:has(> [data-agent-accent] > :not([data-accent-blank])) {
   background-image: none;
+}
+
+[data-agent-accent]:has(> :not([data-accent-blank])) ~ [data-agent-tick] {
+  display: none;
 }
 
 [data-agent-accent]:empty {

@@ -1,7 +1,9 @@
 import type { WorkspaceEntry } from '@seti/shared'
-import { ChevronsUpDown, Layers, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronDown, ChevronsUpDown, Layers, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useId, useMemo, useState, type ComponentProps } from 'react'
 import { Hint } from '@/components/Hint'
+import { NeedsYouCount } from '@/components/NeedsYouCount'
+import { useCalmLayout } from '@/components/theme/layout'
 import { useConfirm } from '@/components/ui/confirm-context'
 import {
   DropdownMenu,
@@ -13,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useTasks } from '@/hooks/useTasks'
+import { cn } from '@/lib/utils'
 import { WorkspaceNameDialog } from './WorkspaceNameDialog'
 import { createWorkspace, deleteWorkspace, renameWorkspace, switchWorkspace } from './workspace-actions'
 import { needsYouByWorkspace, needsYouElsewhere } from './workspace-store'
@@ -37,6 +40,47 @@ export function NewWorkspaceDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
+interface SwitcherButtonProps extends ComponentProps<'button'> {
+  name: string
+  /** Agents that need the user in other workspaces. */
+  elsewhere: number
+  calm: boolean
+}
+
+/** The shown workspace's name; in Calm one quiet row like the sections, with the diamond count. */
+function SwitcherButton({ name, elsewhere, calm, className, ...trigger }: SwitcherButtonProps) {
+  const countId = useId()
+  const count = calm ? (
+    <span data-needs-you-elsewhere className="flex shrink-0">
+      <NeedsYouCount count={elsewhere} description={elsewhereLabel(elsewhere)} id={countId} />
+    </span>
+  ) : (
+    <span data-needs-you-elsewhere className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+      {elsewhere}
+    </span>
+  )
+  const Chevron = calm ? ChevronDown : ChevronsUpDown
+  return (
+    <button
+      type="button"
+      {...trigger}
+      aria-label={`Workspace: ${name}`}
+      aria-description={elsewhere > 0 ? elsewhereLabel(elsewhere) : undefined}
+      data-workspace-switcher=""
+      className={cn(
+        'focus-ring flex w-full min-w-0 items-center text-left font-medium hover:bg-accent pointer-coarse:min-h-11',
+        calm ? 'h-9 gap-3 rounded-lg px-2.5 text-sm' : 'gap-1.5 px-1.5 py-1 text-xs',
+        className,
+      )}
+    >
+      <Layers className={cn('shrink-0 text-muted-foreground', calm ? 'size-[18px]' : 'size-3.5')} aria-hidden />
+      <span className="min-w-0 flex-1 truncate">{name}</span>
+      {elsewhere > 0 && count}
+      <Chevron className={cn('shrink-0 text-muted-foreground', calm ? 'size-4' : 'size-3.5')} aria-hidden />
+    </button>
+  )
+}
+
 interface WorkspaceSwitcherProps {
   workspaces: readonly WorkspaceEntry[]
   current: WorkspaceEntry | null
@@ -50,6 +94,7 @@ export function WorkspaceSwitcher({ workspaces, current }: WorkspaceSwitcherProp
   const elsewhere = needsYouElsewhere(waiting, current?.id ?? null)
   const [naming, setNaming] = useState<Naming | null>(null)
   const name = current?.name ?? 'Workspace'
+  const [calm] = useCalmLayout()
 
   const remove = async (workspace: WorkspaceEntry) => {
     const ok = await confirm({
@@ -65,25 +110,11 @@ export function WorkspaceSwitcher({ workspaces, current }: WorkspaceSwitcherProp
   }
 
   return (
-    <div className="border-b border-border px-1.5 py-1">
+    <div className={calm ? 'px-2 pt-2' : 'border-b border-border px-1.5 py-1'}>
       <DropdownMenu modal={false}>
         <Hint text={elsewhere > 0 ? `Switch workspace; ${elsewhereLabel(elsewhere)}` : 'Switch workspace'}>
           <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={`Workspace: ${name}`}
-              aria-description={elsewhere > 0 ? elsewhereLabel(elsewhere) : undefined}
-              className="focus-ring flex w-full min-w-0 items-center gap-1.5 px-1.5 py-1 text-left text-xs font-medium hover:bg-accent pointer-coarse:min-h-11"
-            >
-              <Layers className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{name}</span>
-              {elsewhere > 0 && (
-                <span data-needs-you-elsewhere className="shrink-0 text-2xs text-muted-foreground tabular-nums">
-                  {elsewhere}
-                </span>
-              )}
-              <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            </button>
+            <SwitcherButton name={name} elsewhere={elsewhere} calm={calm} />
           </DropdownMenuTrigger>
         </Hint>
         <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) max-w-[min(20rem,90vw)]">
