@@ -196,10 +196,22 @@ between two steps; an interrupt; a hook at subagent start.
   agent started without one joins the first by position. The last workspace, and one holding any
   agent (archived included), MUST NOT be deleted.
 - ENT-23: A role is a context text the user writes, at most one per agent; peers see its first
-  line. Seti ships no roles of its own. A role MAY name a runtime and a model; only the user sets
+  line. Seti ships no roles of its own, only example texts the user may add as roles (ENT-27). A
+  role MAY name a runtime and a model; only the user sets
   them. A start MAY name a role, which links it; a name no role has MUST be refused with the names
   of the roles there are. The role's runtime and model apply where the start names neither, and
   while that runtime cannot start an agent the start runs on the default and its setup says why.
+- ENT-27: Seti ships two example roles as text, a PR reviewer that reads a pull request and comments
+  on it, and a researcher that investigates a question and writes a report to its Seti workspace.
+  Each is generic: it names no person, host, repository or provider. No migration or startup step
+  adds one; an example becomes a role pack only when the user, or the EA on the user's word, adds
+  it (`POST /api/context/examples/<id>`), and it is then the user's own pack, changed and deleted
+  like any other. An example whose name a pack already has MUST be refused (409) and the pack left
+  as it is. With no roles, the Roles list says in a sentence what a role is and offers each
+  example and a blank role; with roles, an Example roles menu beside New role offers the examples
+  no pack has the name of. The EA's `list_context_packs` names the examples not added yet, and its
+  `create_context_pack` takes `example` to add one.
+  Why: a fresh install had no roles and nothing to start from.
 
 ### 3.3 Requests
 
@@ -1708,6 +1720,25 @@ text/plain`), the message quoted as written and the note then; the card offers i
   Code's permission ask names, so it applies to Claude Code agents.
   Why: friends send with WhatsApp and mail command-line tools, whose held calls showed only the
   raw command.
+- PERM-33: Seti offers a starter set of global rules for each MCP server a probe lists with at
+  least one tool that sends, as the recognised service's table says or as the tool declares a
+  send (PERM-31), and for no other server. The set is derived from the server's own tools and
+  annotations alone: a tool the server marks destructive and not read-only, or, when the server
+  annotates none of its tools, one whose name says delete, remove, destroy, purge, erase, wipe or
+  trash, gets an Ask rule; another tool that sends gets a Review rule; a tool that only reads (the
+  server marks it read-only, or, when the server annotates none of its tools, its name words say
+  it reads) gets an Allow rule; every other tool gets none and keeps asking as before. Seti's own `seti` and `shared` servers get no set. A
+  server that any rule names, every agent's, one agent's own or one in the user's Claude Code
+  settings, or whose set the user declined, MUST NOT be offered one. Nothing applies by itself:
+  Settings, Permissions shows each set with what each part does in words and the tools it names,
+  and only the user's Apply adds it, while Seti still offers exactly the set shown (409
+  otherwise), as global rules in one step, each rule audited and the set audited once. Decline
+  stops the offer for that server for good and is audited. The EA and agents MUST be refused
+  both (403), in the route and in the function that applies or declines; the EA's
+  `list_mcp_servers` names the servers with a set waiting and says only the user applies one.
+  The rules list also says, in one muted line, that an Ask rule naming a chat or mail command
+  marks it as a sender (PERM-32); Seti does not look for installed programs.
+  Why: a fresh install had no rules, so every send and read of a messaging server asked.
 
 ### 7.5 Guards
 
@@ -2373,9 +2404,16 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   tools that start agents (`start_task`, `start_agent_from_pr`) MUST be offered only while it is
   on, and the control plane MUST refuse an agent's start while it is off, not only in the tool
   list. Turned off, the workers the agent started keep running and it keeps the tools on its own
-  workers while any of them is unarchived, but starts none. Its system context mentions workers
-  only while it may start them or still has them. A change is audited and noted in the agent's
-  transcript, and applies from its next turn.
+  workers while any of them is unarchived, but starts none. Its system context describes workers
+  only while it may start them or still has them; while the switch is off, at `self` or `full`, it
+  says in one sentence that the agent cannot start agents and that the user can turn Workers on in
+  its access settings, and an agent another agent started is told it cannot start agents. A change
+  is audited and noted in the agent's transcript, and applies from its next turn.
+- LVL-23: Where the user sets an agent's level, `self` or `full` with Workers off MUST show a
+  neutral line that the agent cannot start agents beside the level, the Workers switch beside it,
+  and the line MUST go when Workers is on. For an agent another agent started, the level shows
+  that it cannot start agents at any switch position, and its Workers switch is disabled with the
+  same reason. The access summary's Seti control hint carries the same line.
 - LVL-6: Parity: every platform action that is not a reserved power MUST exist for the EA and at
   `full`, exceptions listed on each side. No tool on either side may approve, allow, bypass, share
   or publish.

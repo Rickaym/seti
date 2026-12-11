@@ -3,6 +3,7 @@ import {
   type AddPermissionRulesInput,
   type AgentPermissions,
   type AnswerPermissionInput,
+  type PermissionBehavior,
   type PermissionPolicy,
   type PermissionRequest,
   type PermissionRule,
@@ -17,7 +18,7 @@ import { audit } from './audit.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { noteUserAllowed } from './call-allowed.js'
 import { tasks } from './db.js'
-import { refuseAgent } from './ea-guard.js'
+import { refuseAgent, refuseDelegates } from './ea-guard.js'
 import { noteEdit } from './edit-marks.js'
 import { editedRunNote, type EditedValues } from './edit-notes.js'
 import { heldFolderSettings } from './folder-settings-trust.js'
@@ -115,6 +116,14 @@ export async function addPermissionRules(task: Task | null, input: AddPermission
   refuseAgent(RULES_ARE_THE_USERS)
   const changed = await permissionRules.addMany(task?.id ?? null, input.behavior, [...new Set(input.rules)])
   await recordChanges(task, changed)
+  return changed.rules
+}
+
+/** Adds rules of several behaviors for every agent, all or none, each audited. */
+export async function addRuleSet(rules: readonly { behavior: PermissionBehavior; rule: string }[]) {
+  refuseDelegates(RULES_ARE_THE_USERS)
+  const changed = await permissionRules.addSet(null, rules)
+  await recordChanges(null, changed)
   return changed.rules
 }
 

@@ -171,6 +171,14 @@ export const permissionRules = {
         rules.map((rule) => ({ behavior, rule })),
       ),
     ),
+  /** Adds rules of several behaviors in one transaction, all or none, moving them as addMany does. */
+  addSet: async (
+    taskId: string | null,
+    rules: readonly { behavior: PermissionBehavior; rule: string }[],
+  ): Promise<AddedRules> => transaction(async (tx) => putRules(tx, taskId, rules)),
+  /** The text of every rule, every agent's and each agent's own. */
+  texts: async (): Promise<string[]> =>
+    (await sql<{ rule: string }[]>`SELECT DISTINCT rule FROM permission_rule`).map((row) => row.rule),
   /**
    * Takes a batch back in one transaction: removes the rules of `remove` in this scope and puts
    * each rule of `restore` back in its mode, moving it as addMany does.

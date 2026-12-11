@@ -125,30 +125,45 @@ const SELF_READS =
 const MANAGE_OWN =
   'you manage only the workers you started (await_agent, post_team_chat, read, stop, restart, archive).'
 
-/** What Self adds by how the agent leads workers; an agent that starts none is not told of them. */
+/** Why an agent no agent started cannot start agents, so it can say so instead of guessing. */
+const WORKERS_OFF_CONTEXT =
+  'Your Workers switch is off, so you cannot start Seti agents; the user can turn on Workers in your ' +
+  'Access settings.'
+
+/** What Self adds by how the agent leads workers; one that starts none is told why. */
 const SELF_LEADING: Record<Leading, string> = {
   starts:
     `${SELF_READS} You may start workers, on any runtime and model Seti offers, when a task splits into ` +
     `parts that run well apart, and must not when it does not; ${MANAGE_OWN}`,
-  keeps: `${SELF_READS} You cannot start agents; ${MANAGE_OWN}`,
-  none: SELF_READS,
+  keeps: `${SELF_READS} ${WORKERS_OFF_CONTEXT} Meanwhile ${MANAGE_OWN}`,
+  none: `${SELF_READS} ${WORKERS_OFF_CONTEXT}`,
 }
 
-const CONTEXT: Record<'off' | 'full', string | null> = {
-  off: null,
-  full:
-    'You have Seti control: the seti MCP tools act on Seti as the EA does (agents, transcripts, ' +
-    'group chat, PRs, packs, channels, plugins, MCP servers, settings). Use them for ' +
-    'Seti actions instead of asking @ea.',
-}
+const FULL_CONTEXT =
+  'You have Seti control: the seti MCP tools act on Seti as the EA does (agents, transcripts, ' +
+  'group chat, PRs, packs, channels, plugins, MCP servers, settings). Use them for ' +
+  'Seti actions instead of asking @ea.'
+
+const STARTED_BY_AGENT_CONTEXT = 'Another agent started you, so you cannot start agents'
 
 const WORKER_SELF =
-  `${SELF_READS} Another agent started you, so you cannot start agents; post_team_chat messages the agent ` +
+  `${SELF_READS} ${STARTED_BY_AGENT_CONTEXT}; post_team_chat messages the agent ` +
   'that started you, and your questions still go to the user.'
 
+/** Full, and why the agent cannot start agents when it cannot. */
+async function fullContext(task: Task): Promise<string> {
+  if (task.delegated_by !== null) {
+    return `${FULL_CONTEXT} ${STARTED_BY_AGENT_CONTEXT}.`
+  }
+  return (await leadingOf(task)) === 'starts' ? FULL_CONTEXT : `${FULL_CONTEXT} ${WORKERS_OFF_CONTEXT}`
+}
+
 async function levelContext(task: Task): Promise<string | null> {
-  if (task.seti_control !== 'self') {
-    return CONTEXT[task.seti_control]
+  if (task.seti_control === 'off') {
+    return null
+  }
+  if (task.seti_control === 'full') {
+    return fullContext(task)
   }
   return task.delegated_by === null ? SELF_LEADING[await leadingOf(task)] : WORKER_SELF
 }
