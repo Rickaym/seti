@@ -80,6 +80,9 @@ export async function claudeCredential(startedOn?: string | null): Promise<Claud
   return pinned === null ? null : { source: 'login', token: pinned }
 }
 
+/** When the long-lived token in Secrets was last set; null while none is. */
+export const claudeTokenSetAt = async (): Promise<string | null> => secretStamp(CLAUDE_TOKEN)
+
 /** Where the credential comes from; a stored token that will not open still counts as set. */
 export async function claudeCredentialMode(): Promise<ClaudeCredentialMode> {
   if ((await secretStamp(CLAUDE_TOKEN)) !== null) {

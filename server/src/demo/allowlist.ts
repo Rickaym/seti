@@ -42,6 +42,7 @@ const READS = [
   '/api/system',
   '/api/access',
   '/api/account',
+  '/api/account/limits',
   '/api/archive/settings',
   '/api/audit',
   '/api/audit/status',

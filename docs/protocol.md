@@ -3169,6 +3169,32 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - USE-4: The roll-up is kept `usage_keep` days. A read names its workspace or `all` explicitly,
   a range of days, and optionally one agent, and reads only the roll-up.
 
+### 16.3 Account limits
+
+- LIM-1: `GET /api/account/limits` MUST list each account agents sign in with once, however many
+  agents or sandboxes use it: every saved Claude login and the unsaved one Claude Code uses, the
+  stored Claude token while it signs sandboxed agents in, each connection holding an OpenAI or
+  Gemini key while Codex or Gemini CLI is on, and each custom endpoint. Each entry names its
+  runtime, a label safe to show (a saved login's name, an email as its first two characters and
+  its domain, a connection's or endpoint's name), its plan windows with their use and reset, when
+  they were read, and the agents not archived that use it; one with no windows says why in plain
+  words. Nothing in it, in a log line or in an audit detail carries a token, key or cookie. The
+  accounts nearest a limit come first.
+- LIM-2: Windows come only from paths the runtime already uses: Claude Code's usage API for the
+  login it uses, and agents' rate limit events, which belong to the stored token for sandboxed
+  agents after it was set and to the host login otherwise. The last reading of each account is
+  kept, so a login no longer in use shows it with its time. An API key, a Gemini key and a custom
+  endpoint report no plan windows and read as such, never as an error.
+- LIM-3: A read serves the kept readings and never asks a provider. The control room asks at
+  most every five minutes on its own, and on `POST /api/account/limits/refresh`, which the user,
+  the EA and agents' `account_status` with `refresh` may send; a refresh within 30 seconds of the
+  last read, or before `retry_at` after a failed one, shows the last read. Failures back off from
+  five minutes, doubling to an hour. A refresh changes no state and is not audited.
+- LIM-4: Settings, Usage opens with an Accounts card listing each account as a card with quiet
+  meters, a near-limit mark in the warning style, the agents using it and the read time, and one
+  Refresh. The plan meter adds the fullest window of any other account once it reaches 80%, and
+  its hint lists every account in one line.
+
 ## 17. Mods
 
 - MOD-1: Tiers are `theme` (tokens only), `bundled` and `third-party`. A mod's manifest (id,

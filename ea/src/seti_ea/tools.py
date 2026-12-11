@@ -100,7 +100,7 @@ from seti_ea.toolkit import (
     title_of,
     word_score,
 )
-from seti_ea.usage_view import USAGE_QUERY, usage_lines
+from seti_ea.usage_view import USAGE_QUERY, limit_lines, usage_lines
 from seti_ea.workspace_tools import LIST_WORKSPACES_SPEC, resolve_workspace, workspace_list, workspace_names
 
 TASK_STATUSES = ("running", "idle", "asking", "blocked", "error", "interrupted", "stopped")
@@ -606,8 +606,10 @@ TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         "account_status",
         "The Claude account Seti's agents use: the saved login in use, login health, plan usage "
-        "windows and rate limits, and the Claude Code version and default model they run.",
-        {"refresh": {"type": "boolean", "description": "Fetch the usage from Claude again first."}},
+        "windows and rate limits, and the Claude Code version and default model they run; then the "
+        "limits of every account agents sign in with (Claude logins, the Claude token, Codex and "
+        "Gemini keys, custom endpoints), nearest a limit first, or why one has none to read.",
+        {"refresh": {"type": "boolean", "description": "Read the limits from the providers again first."}},
     ),
     ToolSpec(
         "schedule_followup",
@@ -2203,8 +2205,11 @@ class EaTools:
         return f"Claude Code {version} runs agents on {model} unless one picks another model."
 
     async def account_status(self, args: Mapping[str, Any]) -> ToolResult:
-        refresh = arg_bool(args, "refresh")
-        data = await (self._seti.post("/account/refresh") if refresh else self._seti.get("/account"))
+        if arg_bool(args, "refresh"):
+            limits = await _attempt(self._seti.post("/account/limits/refresh", {}))
+        else:
+            limits = await _attempt(self._seti.get("/account/limits"))
+        data = await self._seti.get("/account")
         status: dict[str, Any] = data if isinstance(data, dict) else {}
         now = self._now()
         health = status.get("health") if isinstance(status.get("health"), dict) else {}
@@ -2236,6 +2241,10 @@ class EaTools:
                 f"Task {error.get('task_title')} failed on the login {ago(error.get('at'), now)} "
                 f"({error.get('error')}){said}"
             )
+        if isinstance(limits, SetiError):
+            lines.append(f"Account limits unavailable: {limits.title}.")
+        else:
+            lines.extend(limit_lines(limits, now))
         return ToolResult("\n".join(lines), "Read account status")
 
     def _followup_line(self, item: Mapping[str, Any], now: datetime) -> str:

@@ -108,7 +108,7 @@ const CORE_GROUPS: { group: SettingsGroup; pages: (Omit<SettingsPage, 'group'> &
         key: 'usage',
         label: 'Usage',
         icon: ChartColumn,
-        keywords: 'tools mcp skills telemetry statistics calls errors permission asks',
+        keywords: 'accounts limits rate tools mcp skills telemetry statistics calls errors permission asks',
       },
       {
         key: 'runtimes',

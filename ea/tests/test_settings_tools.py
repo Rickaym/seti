@@ -461,8 +461,8 @@ class SettingsFake(FakeSeti):
                         for s in body["sessions"]
                     ]
                 )
-            case "POST", ["account", "refresh"]:
-                return ok({**self.account, "fetched_at": "2026-09-27T12:00:00.000Z"})
+            case "POST", ["account", "limits", "refresh"]:
+                return ok({**self.account_limits, "checked_at": "2026-09-27T12:00:00.000Z"})
             case "POST", ["capabilities", "refresh"]:
                 return ok(self.capabilities)
             case "GET", ["repos", repo_id, "warm-caches"]:
@@ -1314,7 +1314,7 @@ async def test_refreshes_resources_ea_settings_schedule_and_security(
 ) -> None:
     await tools.call("account_status", {"refresh": True})
     await tools.call("list_mcp_servers", {"refresh": True})
-    assert [p for p, _ in fake.posts()] == ["/api/account/refresh", "/api/capabilities/refresh"]
+    assert [p for p, _ in fake.posts()] == ["/api/account/limits/refresh", "/api/capabilities/refresh"]
     usage = await tools.call("resource_usage", {})
     assert usage.text.splitlines()[0] == (
         "CPU 23 percent busy across 8 cores, load 1.2. Memory 50 percent used (8 GB of 16 GB); "
