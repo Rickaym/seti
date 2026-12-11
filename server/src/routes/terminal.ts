@@ -20,6 +20,7 @@ import {
   closedMessage,
   detachTerminal,
   resizeTerminal,
+  runningTerminals,
   stopTerminal,
   terminalPlace,
   writeTerminal,
@@ -188,6 +189,7 @@ function terminalEvents({ request, size }: Opening): WSEvents {
  * opens, uses or stops one.
  */
 export const terminalRoutes = new Hono()
+  .get('/', notEa('list terminals'), (c) => ok(c, runningTerminals()))
   .use('/:id', notEa('open a terminal'))
   .use('/:id/*', notEa('use terminals'))
   .get(

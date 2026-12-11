@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import { serve, type WebSocketServerLike } from '@hono/node-server'
-import type { AgentProcesses, Task, TerminalServerMessage } from '@seti/shared'
+import type { AgentProcesses, Task, TerminalServerMessage, TerminalStatus } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { WebSocket, WebSocketServer, type RawData } from 'ws'
 import { createApp } from './app.js'
@@ -413,6 +413,9 @@ describe('the terminal socket', () => {
       terminals: [{ id: session.id, task_id: id, pid, shell: '/bin/bash', sandboxed: false }],
       running: 1,
     })
+    const listed = async () =>
+      ((await (await sendRaw('GET', '/terminals', undefined, headers)).json()) as { data: TerminalStatus[] }).data
+    expect(await listed()).toContainEqual(expect.objectContaining({ id: session.id, task_id: id, pid }))
 
     const stop = async () =>
       sendText('POST', `/terminals/${session.id}/stop`, '{}', { ...headers, 'content-type': 'application/json' })
@@ -420,6 +423,7 @@ describe('the terminal socket', () => {
     expect(await closed(session)).toMatchObject({ reason: 'stopped' })
     await gone(pid)
     expect(await view()).toMatchObject({ terminals: [], running: 0 })
+    expect((await listed()).map((terminal) => terminal.id)).not.toContain(session.id)
     expect((await stop()).status).toBe(404)
     await vi.waitFor(async () => {
       expect(await auditEvents.latest('task.terminal_closed')).toMatchObject({
@@ -568,6 +572,9 @@ describe('terminal refusals', () => {
       'content-type': 'application/json',
     })
     expect(stopped.status).toBe(403)
+    const listed = await sendRaw('GET', '/terminals', undefined, { host: '127.0.0.1', origin, ...EA_AUTH })
+    expect(listed.status).toBe(403)
+    expect(await detail(listed)).toBe('The EA cannot list terminals; the user does that in Seti')
     expect(terminalStatus(session.id)).not.toBeNull()
     session.ws.close()
   })

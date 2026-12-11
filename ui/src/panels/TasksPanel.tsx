@@ -1,8 +1,10 @@
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { DetailPane, ListPane } from '@/components/SplitPane'
+import { useCalmLayout } from '@/components/theme/layout'
 import { useNarrow } from '@/hooks/useMedia'
 import { useArchivedTasks, useTasks } from '@/hooks/useTasks'
 import { PANES } from '@/lib/pane-size'
+import { TERMINAL_ROUTE } from '@/lib/route'
 import { AgentList } from '@/panels/tasks/AgentList'
 import { AgentView } from '@/panels/tasks/AgentView'
 import { ArchivedTaskDetail } from '@/panels/tasks/ArchivedTaskDetail'
@@ -12,6 +14,7 @@ import { useActiveLayout, useLayoutPlace } from '@/panels/tasks/agents-layouts'
 import { reportSubtasks } from '@/panels/tasks/live-subtasks'
 import { useShownWorkspace } from '@/panels/tasks/workspaces/useShownWorkspace'
 import { TerminalOr } from '@/panels/terminal/TerminalAlone'
+import { TerminalsPage } from '@/panels/terminal/TerminalsPage'
 import { useAgentsInSidebar } from '@/shell/calm/sidebar-state'
 
 /** The start page's id in `#agents/new`; agent ids are UUIDs, so it never names one. */
@@ -28,6 +31,7 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
   const layout = useActiveLayout(narrow)
   const { archived } = useArchivedTasks()
   const listInSidebar = useAgentsInSidebar()
+  const [calm] = useCalmLayout()
 
   const selected = tasks.find((t) => t.id === selectedId)
   const selectedArchived = selected === undefined ? archived.find((t) => t.id === selectedId) : undefined
@@ -36,6 +40,9 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
   const place = useLayoutPlace(layout, { selectedId, terminalId, listed: selected !== undefined, loaded })
 
   const detail = () => {
+    if (calm && selectedId === TERMINAL_ROUTE && terminalId === null) {
+      return <TerminalsPage />
+    }
     if (selectedId === NEW || (selectedId === null && layout === null)) {
       return <StartPage />
     }

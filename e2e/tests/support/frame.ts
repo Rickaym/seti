@@ -113,22 +113,48 @@ export const sectionButton = (page: Page, name: string, options: NameOptions = {
 
 /** The desktop sidebar: the icon rail in classic; agents, rows and the icon grid in Calm. */
 export const sidebar = (page: Page) =>
-  inFrame(page, 'the sidebar', () => page.getByRole('complementary', { name: 'Sidebar' }))
+  inFrame(
+    page,
+    'the sidebar',
+    () => page.getByRole('complementary', { name: 'Sidebar' }),
+    () => page.getByRole('complementary', { name: 'Sidebar' }),
+  )
 
 /** A button on the sidebar, such as Pad, Terminal or Shortcuts: the footer icon grid in Calm. */
 export const sidebarButton = (page: Page, name: string, options: NameOptions = {}) =>
-  inFrame(page, 'sidebar buttons', () => sidebar(page).getByRole('button', { name, ...options }))
+  inFrame(
+    page,
+    'sidebar buttons',
+    () => sidebar(page).getByRole('button', { name, ...options }),
+    () => sidebar(page).getByRole('button', { name, ...options }),
+  )
 
 /** The phone's Menu button: the More tab in Calm. */
 export const menuButton = (page: Page) =>
-  inFrame(page, 'the menu button', () => appHeader(page).getByRole('button', { name: 'Menu' }))
+  inFrame(
+    page,
+    'the menu button',
+    () => appHeader(page).getByRole('button', { name: 'Menu' }),
+    () => page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: 'More' }),
+  )
 
 /** The phone menu the Menu button opens: the More page in Calm. */
-export const menu = (page: Page) => inFrame(page, 'the phone menu', () => page.getByRole('dialog', { name: 'SETI' }))
+export const menu = (page: Page) =>
+  inFrame(
+    page,
+    'the phone menu',
+    () => page.getByRole('dialog', { name: 'SETI' }),
+    () => page.getByRole('region', { name: 'More' }),
+  )
 
 /** A place in the phone menu, such as Terminal or Shortcuts: a tab or a More item in Calm. */
 export const menuItem = (page: Page, name: string, options: NameOptions = {}) =>
-  inFrame(page, 'menu items', () => menu(page).getByRole('button', { name, ...options }))
+  inFrame(
+    page,
+    'menu items',
+    () => menu(page).getByRole('button', { name, ...options }),
+    () => menu(page).getByRole('button', { name, ...options }),
+  )
 
 /** The settings groups and pages: the sidebar takeover under a Back row in Calm, or More. */
 export const settingsNav = (page: Page) =>
