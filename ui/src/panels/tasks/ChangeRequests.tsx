@@ -66,15 +66,15 @@ function title(request: ChangeRequest, scope: HostScope): string {
 
 type ListChange = Exclude<ChangeRequest['change'], { kind: 'shared_tool' }>
 
-/** The line the change adds and the list it joins. */
-function diffOf(change: ListChange, scope: HostScope, existing: ExistingConnection | null): [string, string] {
+/** The line the change adds and the list it joins, if it names one. */
+function diffOf(change: ListChange, scope: HostScope, existing: ExistingConnection | null): [string, string | null] {
   switch (change.kind) {
     case 'allow_host':
       return [hostEntry(change), `Network allowlist of ${scope === 'all' ? 'every agent' : 'this agent'}`]
     case 'api_key': {
       const [name, hosts] = existing === null ? [change.env, change.hosts] : [existing.name, existing.hosts]
       const bodies = change.body === true ? ', in request bodies too' : ''
-      return [`${name} for ${hosts.join(', ')}${bodies}`, "This agent's credential"]
+      return [`${name} for ${hosts.join(', ')}${bodies}`, null]
     }
     case 'mcp_server':
       return [change.server, 'MCP servers of this agent']
@@ -98,7 +98,7 @@ function Diff({
   return (
     <div className="flex flex-col gap-0.5">
       <code className="bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap">+ {line}</code>
-      <span className="text-2xs text-muted-foreground">{where}</span>
+      {where !== null && <span className="text-2xs text-muted-foreground">{where}</span>}
       {command !== null && (
         <code className="font-mono text-2xs break-all text-muted-foreground" aria-label="As a Seti command">
           {command}
@@ -159,7 +159,8 @@ function KeyField({
 }: {
   env: string
   value: string
-  hint: string
+  /** What leaving the field empty or filling it does, when it has a consequence to warn about. */
+  hint: string | null
   disabled: boolean
   onChange: (value: string) => void
 }) {
@@ -169,7 +170,7 @@ function KeyField({
     <div className="flex flex-col gap-0.5">
       <div className="flex items-center gap-1.5">
         <Input
-          aria-label={`Key for ${env}`}
+          aria-label={`Key for ${env}, optional`}
           type={shown ? 'text' : 'password'}
           autoComplete="off"
           spellCheck={false}
@@ -196,12 +197,11 @@ function KeyField({
           </Button>
         </Hint>
       </div>
-      <span className="text-2xs text-muted-foreground">{hint}</span>
+      {hint !== null && <span className="text-2xs text-muted-foreground">{hint}</span>}
     </div>
   )
 }
 
-const NEW_KEY_HINT = 'Optional; you can paste it later in Connections'
 const REPLACE_HINT = 'Replaces the stored value for every agent that uses it; empty keeps it'
 
 interface CardProps {
@@ -285,7 +285,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
             <KeyField
               env={request.change.env}
               value={key}
-              hint={existing === null ? NEW_KEY_HINT : REPLACE_HINT}
+              hint={existing === null ? null : REPLACE_HINT}
               disabled={busy}
               onChange={setKey}
             />
