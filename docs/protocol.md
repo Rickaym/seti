@@ -3475,8 +3475,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   ages and the status. On a phone the tray is a band across the screen
   between hairlines, its rows on the same edge as the rows below, and it is absent when empty. A
   running row shows its steps done beside its name and its live line beneath; a row waiting for a
-  usage limit (TURN-22) shows when it continues as its reason line; no row shows a PR or its checks, which the open
-  agent's header carries (API-26). An
+  usage limit (TURN-22) shows when it continues as its reason line; no row shows a PR or its
+  checks, which the open agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
   as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
