@@ -209,9 +209,15 @@ html[data-titlebar='overlay'] [data-slot='app-header'] {
   app-region: drag;
 }
 
+/* The Calm sky bar is the title bar: as tall as the strip, between the window's own controls. */
+html[data-titlebar='overlay'][data-layout='calm'] [data-slot='app-header'] {
+  height: max(1.75rem, calc(var(--titlebar-top) + var(--titlebar-height)));
+  padding: var(--titlebar-top) var(--titlebar-right) 0 var(--titlebar-left);
+}
+
 html[data-titlebar='overlay']
   :is(
-    [data-slot='app-header'] :is(a, button, input, select, [role='button'], [data-slot='app-logo']),
+    [data-slot='app-header'] :is(a, button, input, select, [role='button'], [data-slot='app-logo'], [data-fold-key]),
     [data-slot='dialog-overlay'],
     [data-slot='dialog-content'],
     [data-slot='sheet-overlay'],
