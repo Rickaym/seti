@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { ModList, WorkspaceEntry } from '@seti/shared'
 import { seedLongTranscript } from './support/chat-search.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { focusedPanel, panelOf, rectOf, startAgent } from './support/grid.js'
+import { focusedPanel, panelOf, rectOf, startAgent, openInGrid } from './support/grid.js'
 import { modToggle, setModEnabled } from './support/mods.js'
 import { ask, seedOwnMessages } from './support/own-messages.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -143,7 +143,7 @@ test('Vim mode moves the active grid panel with h and l and leaves terminals eve
   const rightId = await startAgent(request, right)
   await setModEnabled(request, 'vim', true)
   await page.goto(`/#agents/${leftId}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   await expect.poll(async () => rectOf(panelOf(page, left))).toEqual([0, 0, 12, 24])
   await page.goto(`/#agents/${rightId}`)
   await expect.poll(async () => rectOf(panelOf(page, right))).toEqual([6, 0, 6, 24])
@@ -184,7 +184,7 @@ test('Vim mode stops on a terminal panel, i enters its shell and Ctrl+\\ n leave
   const id = await startAgent(request, title)
   await setModEnabled(request, 'vim', true)
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   await expect.poll(async () => rectOf(panelOf(page, title))).toEqual([0, 0, 12, 24])
   const sent = typedInput(page)
   await openTerminalAlone(page)

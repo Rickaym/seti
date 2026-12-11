@@ -1,5 +1,16 @@
 import { expect, test, unique } from './support/fixtures.js'
-import { boxOf, grid, items, mainGrid, panelOf, rectOf, startAgent, status, toolbar } from './support/grid.js'
+import {
+  boxOf,
+  grid,
+  items,
+  mainGrid,
+  panelOf,
+  rectOf,
+  startAgent,
+  status,
+  toolbar,
+  openInGrid,
+} from './support/grid.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -15,7 +26,7 @@ test('a template fills each screen up to its most, evening out a short screen, a
     ids.push(await startAgent(request, title))
   }
   await page.goto(`/#agents/${ids[0] ?? ''}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   const bar = toolbar(page)
   await bar.getByRole('button', { name: /^Panels per screen/ }).click()
   await page.getByRole('menuitemradio', { name: 'Up to 3 per screen' }).click()

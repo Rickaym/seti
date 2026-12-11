@@ -4,6 +4,7 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { sidebarButton } from './support/frame.js'
+import { openInGrid } from './support/grid.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
   run,
@@ -257,7 +258,7 @@ test("agents' own menus and header no longer carry a terminal", async ({ page })
   const main = page.getByRole('main')
   await expect(main.getByRole('button', { name: 'Agent settings' })).toBeVisible()
   await expect(main.getByRole('button', { name: 'Terminal', exact: true })).toHaveCount(0)
-  await main.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   const cell = page.locator('[data-grid-panel]').filter({ has: page.getByRole('heading', { name: title }) })
   await cell.getByRole('button', { name: 'More actions' }).click()
   await expect(page.getByRole('menuitem', { name: 'Processes' })).toBeVisible()

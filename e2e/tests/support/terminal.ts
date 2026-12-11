@@ -70,9 +70,6 @@ export async function screenRows(scope: Locator): Promise<{ drawn: number; fit: 
   })
 }
 
-/** The terminal button in the desktop sidebar. */
-export const terminalButton = (page: Page) => sidebarButton(page, 'Terminal')
-
 /**
  * Opens a terminal alone from the sidebar, or from the phone menu once it is open. Calm goes
  * through its Terminals page: the first shell it lists, or a new one when it lists none.
@@ -80,7 +77,7 @@ export const terminalButton = (page: Page) => sidebarButton(page, 'Terminal')
 export async function openTerminalAlone(page: Page): Promise<void> {
   const phone = (page.viewportSize()?.width ?? Infinity) < 768
   if (!calmFrame(page)) {
-    await (phone ? menuItem(page, 'Terminal', { exact: true }) : terminalButton(page)).click()
+    await (phone ? menuItem(page, 'Terminal', { exact: true }) : sidebarButton(page, 'Terminal')).click()
     return
   }
   await (phone ? menuItem(page, 'Terminals', { exact: true }) : sidebarButton(page, 'Terminals')).click()
