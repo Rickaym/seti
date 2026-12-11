@@ -5,12 +5,13 @@ import { COMMAND_PREFIX, openPalette } from '@/components/palette/palette-store'
 import { isTyping } from '@/components/shortcuts/chords'
 import { chatSearchIn } from '@/components/shortcuts/find'
 import { setLandingArea, skipLanding } from '@/components/shortcuts/landing'
+import { skyEntries } from '@/components/sky/sky-entries'
 import { statusBarItems } from '@/components/status-bar/items'
 import { toggleGroupChat } from '@/components/team/team-context'
 import { mediaSignal, NARROW_QUERY } from '@/hooks/useMedia'
 import { fenceRenderers } from '@/lib/fence-renderers'
 import { inputHooks } from '@/lib/input-hooks'
-import { aboutParts, headerViews, navBottomViews, newsEntries } from '@/lib/mod-views'
+import { aboutParts, navBottomViews, newsEntries } from '@/lib/mod-views'
 import {
   CHORDS_FIRST,
   composerOf,
@@ -131,7 +132,6 @@ function dreamsOf(manifest: ModManifest): UiModApi['dreams'] {
 
 /** The registry each place `registerView` takes draws from. */
 const PLACED_VIEWS: Readonly<Record<string, typeof aboutParts>> = {
-  header: headerViews,
   about: aboutParts,
   navBottom: navBottomViews,
 }
@@ -182,11 +182,7 @@ export function uiApi(manifest: ModManifest, { track, ownPage, switches }: UiApi
       return track(agentDocks.register(entry))
     },
     registerView: ({ id: view, view: View }) => {
-      const { title, where } = declared(
-        [...placed('header'), ...placed('about'), ...placed('navBottom')],
-        view,
-        manifest,
-      )
+      const { title, where } = declared([...placed('about'), ...placed('navBottom')], view, manifest)
       const registry = PLACED_VIEWS[where] ?? aboutParts
       return track(registry.register({ key: modScoped(id, view), name: title, view: View }))
     },
@@ -224,6 +220,10 @@ export function uiApi(manifest: ModManifest, { track, ownPage, switches }: UiApi
     registerAgentAccent: ({ id: accent, view }) => {
       const { title } = declared(contributes.agentAccents, accent, manifest)
       return track(agentAccents.register({ key: modScoped(id, accent), name: title, view }))
+    },
+    registerSky: (sky) => {
+      const { title } = declared(contributes.sky, sky.id, manifest)
+      return track(skyEntries.register({ key: modScoped(id, sky.id), mod: id, name: title, sky }))
     },
     registerTranscriptBlocks: (source) => {
       const { title } = declared(contributes.transcriptBlocks, source.id, manifest)

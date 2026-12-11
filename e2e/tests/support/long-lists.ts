@@ -46,6 +46,7 @@ const agentStorage = (n: number): AgentStorage => ({
   rebuildable_bytes: 0,
   folders: [],
   root: null,
+  clean_kept_until: null,
   move: null,
 })
 

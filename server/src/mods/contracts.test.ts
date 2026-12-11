@@ -32,8 +32,8 @@ const capabilityError = (input: unknown) => {
 }
 
 describe('the mod API version', () => {
-  it('is 1.39.0, which bundled ^1.0 manifests still match', () => {
-    expect(MOD_API_VERSION).toBe('1.39.0')
+  it('is 1.41.0, which bundled ^1.0 manifests still match', () => {
+    expect(MOD_API_VERSION).toBe('1.41.0')
     expect(manifestProblem(modManifest.parse({ ...base, seti: '^1.0' }), 'bundled')).toBeNull()
   })
 })
@@ -76,6 +76,7 @@ describe('third-party manifest rules', () => {
       { contributes: { transcriptBlocks: [{ id: 'b', title: 'B' }] } },
       'Only mods bundled with Seti',
     ],
+    ['sky', { contributes: { sky: [{ id: 'weather', title: 'Weather' }] } }, 'Only mods bundled with Seti'],
     ['defaultEnabled', { defaultEnabled: true }, 'A third-party mod starts off until you turn it on'],
     ['required', { required: true }, 'Only mods bundled with Seti may be required'],
     ['onStartup', { activation: ['onStartup'] }, 'A third-party mod runs only when an event names it'],
@@ -170,6 +171,7 @@ describe('third-party manifest rules', () => {
         'publicPaths',
         'routes',
         'shortcuts',
+        'sky',
         'statusMarkers',
         'styles',
         'transcriptBlocks',
@@ -185,13 +187,13 @@ describe('third-party manifest rules', () => {
   })
 
   it('places sandboxed views in a section, an agent tab or the side panel, never in Seti chrome', () => {
-    const view = (where: 'section' | 'agentTab' | 'sidePanel' | 'header') => ({
+    const view = (where: 'section' | 'agentTab' | 'sidePanel' | 'about') => ({
       contributes: { views: [{ id: 'board', title: 'Board', where, phone: true, entry: 'views/board.html' }] },
     })
     expect(thirdParty(view('section'))).toBeNull()
     expect(thirdParty(view('agentTab'))).toBeNull()
     expect(thirdParty(view('sidePanel'))).toBeNull()
-    expect(thirdParty(view('header'))).toBe('It adds a view in header, which this Seti cannot place yet')
+    expect(thirdParty(view('about'))).toBe('It adds a view in about, which this Seti cannot place yet')
     expect(manifestProblem(modManifest.parse({ ...base, ...view('agentTab') }), 'bundled')).toContain('agentTab')
   })
 

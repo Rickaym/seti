@@ -161,6 +161,8 @@ export interface AgentStorage {
   folders: StorageFolder[]
   /** The agent's root; null for an agent in the older layout, which lists its folders. */
   root: RootStorage | null
+  /** The day a moved root's grace ends: Clean leaves its /tmp and home until then; else null. */
+  clean_kept_until: string | null
   /** For an agent in the older layout, what its move into a root would do; null with a root. */
   move: RootMovePreview | null
 }
@@ -282,6 +284,8 @@ export interface CleanPlan {
   kept: { dir: string; reason: string }[]
   /** Some sizes are still being measured; ask again shortly. */
   measuring: boolean
+  /** The day a moved root's grace ends: until then Clean leaves its /tmp and home; else null. */
+  kept_until: string | null
 }
 
 const STORAGE_PATHS_MAX = 500

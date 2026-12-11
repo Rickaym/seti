@@ -2,7 +2,7 @@ import path from 'node:path'
 import type { TaskStatus } from '@seti/shared'
 import { audit } from './audit.js'
 import { now, tasks } from './db.js'
-import { MOVE_GRACE_MS } from './dreams/root-sweep.js'
+import { graceDay, MOVE_GRACE_MS } from './root-tmp.js'
 import { rootMoves } from './store/root-moves.js'
 import { rootSizes } from './store/root-sizes.js'
 import type { TurnPreface } from './turn-prompt.js'
@@ -17,7 +17,7 @@ export async function rootMovePreface(taskId: string): Promise<TurnPreface | nul
   if (task === undefined) {
     return null
   }
-  const until = new Date(Date.parse(row.at) + MOVE_GRACE_MS).toISOString().slice(0, 10)
+  const until = graceDay(Date.parse(row.at) + MOVE_GRACE_MS)
   const text =
     `Seti moved your folders into your root ${row.root} while you were idle: your working directory is ` +
     `${task.cwd} and your files are in ${path.join(row.root, 'files')}. Your old paths link to the new ` +

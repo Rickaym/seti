@@ -19,9 +19,12 @@ export async function startLayout(context: BrowserContext, layout: Layout): Prom
 }
 
 /** Reaches a part of the frame the classic way; Calm parts land with the Calm frame. */
-function inFrame(page: Page, part: string, classic: () => Locator): Locator {
+function inFrame(page: Page, part: string, classic: () => Locator, calm?: () => Locator): Locator {
   if (layouts.get(page.context()) === 'calm') {
-    throw new Error(`The Calm frame does not draw ${part} yet`)
+    if (calm === undefined) {
+      throw new Error(`The Calm frame does not draw ${part} yet`)
+    }
+    return calm()
   }
   return classic()
 }
@@ -30,35 +33,71 @@ interface NameOptions {
   exact?: boolean
 }
 
-/** The bar across the top: the app header in classic, the sky bar in Calm. */
-export const appHeader = (page: Page) => inFrame(page, 'the app header', () => page.getByRole('banner'))
+/** The bar across the top: the app header in classic, the sky bar or the phone's strip in Calm. */
+export const appHeader = (page: Page) => page.getByRole('banner')
 
 /** Where the status items sit: the bottom bar in classic, the sky bar and phone strip in Calm. */
-export const statusBar = (page: Page) => inFrame(page, 'the status items', () => page.getByRole('contentinfo'))
+export const statusBar = (page: Page) =>
+  inFrame(
+    page,
+    'the status items',
+    () => page.getByRole('contentinfo'),
+    () => page.getByRole('banner').locator('[data-slot="sky-status"]'),
+  )
 
 /** One status item by name, such as Update or Disk nearly full: a chip in the Calm sky bar. */
 export const statusItem = (page: Page, name: string | RegExp, options: NameOptions = {}) =>
-  inFrame(page, 'status items', () => statusBar(page).getByRole('button', { name, ...options }))
+  inFrame(
+    page,
+    'status items',
+    () => statusBar(page).getByRole('button', { name, ...options }),
+    () => statusBar(page).getByRole('button', { name, ...options }),
+  )
 
 /** The EA call's status item, with its state, line and controls; in the sky bar in Calm. */
 export const eaItem = (page: Page) =>
-  inFrame(page, 'the EA item', () => statusBar(page).getByRole('group', { name: 'EA', exact: true }))
+  inFrame(
+    page,
+    'the EA item',
+    () => statusBar(page).getByRole('group', { name: 'EA', exact: true }),
+    () => statusBar(page).getByRole('group', { name: 'EA', exact: true }),
+  )
 
 /** The count of agents that need the user: a sky bar chip and the phone strip count in Calm. */
 export const needsYouItem = (page: Page) =>
-  inFrame(page, 'the needs you item', () => statusItem(page, /agents? needs? you$/))
+  inFrame(
+    page,
+    'the needs you item',
+    () => statusItem(page, /agents? needs? you$/),
+    () => statusItem(page, /agents? needs? you$/),
+  )
 
 /** The health items: a group of the classic bar, the health dot and its warning chips in Calm. */
 export const healthGroup = (page: Page) =>
-  inFrame(page, 'the health items', () => statusBar(page).getByRole('group', { name: 'Health' }))
+  inFrame(
+    page,
+    'the health items',
+    () => statusBar(page).getByRole('group', { name: 'Health' }),
+    () => statusBar(page).getByRole('group', { name: 'Health' }),
+  )
 
 /** The phone's one health item that opens the health sheet: the health dot in Calm. */
-export const healthButton = (page: Page, name: string | RegExp = /^Health:/) =>
-  inFrame(page, 'the health button', () => statusItem(page, name))
+export const healthButton = (page: Page, name?: string | RegExp) =>
+  inFrame(
+    page,
+    'the health button',
+    () => statusItem(page, name ?? /^Health:/),
+    () => statusItem(page, name ?? /^Status:/),
+  )
 
 /** Every health item as a row: the phone health sheet; the Status popover or More in Calm. */
 export const healthSheet = (page: Page) =>
-  inFrame(page, 'the health sheet', () => page.getByRole('dialog', { name: 'Health' }))
+  inFrame(
+    page,
+    'the health sheet',
+    () => page.getByRole('dialog', { name: 'Health' }),
+    () => page.getByRole('dialog', { name: 'Status' }),
+  )
 
 /** The sections: the sidebar or phone menu in classic; Calm rows, icon grid, tab bar and More. */
 export const sectionNav = (page: Page) =>

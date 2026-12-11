@@ -84,13 +84,12 @@ describe('an agent with a root in Storage', () => {
     expect(await quotaPreface(task.id)).toBeNull()
   })
 
-  it('cleans the rebuildable folders in the root and leaves Seti state and files alone', async () => {
+  it('cleans the rebuildable folders in the root, never its fresh /tmp, Seti state or files', async () => {
     const task = await rootedAgent('Rooted clean', 1000)
     const { plan } = await planClean(task)
     const root = String(task.root)
     expect(plan.targets.map((target) => path.relative(root, target.dir)).sort((a, b) => a.localeCompare(b))).toEqual([
       'rw/home/.cache',
-      'rw/tmp',
       'rw/work/widget/node_modules',
     ])
   })

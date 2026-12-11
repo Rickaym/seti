@@ -1,11 +1,10 @@
-import { isDirect, type TeamMember, type TeamMessage } from '@seti/shared'
-import { ArrowDown, ArrowDownToLine, ArrowUp, RefreshCw, Search, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { isDirect } from '@seti/shared'
+import { RefreshCw, Search, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { errorText } from '@/api'
 import { ChatFindBar } from '@/components/ChatFindBar'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Hint } from '@/components/Hint'
-import { RelativeTime } from '@/components/RelativeTime'
 import { ResizablePane } from '@/components/resize/ResizablePane'
 import { FIND_SHORTCUT } from '@/components/shortcuts/find'
 import { useFocusLanding } from '@/components/shortcuts/landing'
@@ -13,11 +12,8 @@ import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useChatFindIn } from '@/hooks/useChatFind'
-import { useFindMarks, type FindMarks } from '@/hooks/useFindMarks'
 import { useNarrow } from '@/hooks/useMedia'
 import { useOutsideDismiss } from '@/hooks/useOutsideDismiss'
-import { useTasks } from '@/hooks/useTasks'
-import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { PANES } from '@/lib/pane-size'
 import { PANEL } from '@/lib/panels'
 import { toast } from '@/lib/toast'
@@ -25,189 +21,11 @@ import { cn } from '@/lib/utils'
 import { FileLinksContext, type FileLinks } from '@/panels/files/file-links'
 import { openInTask } from '@/panels/files/open-in-task'
 import { createPathResolver } from '@/panels/files/path-resolver'
-import { ActiveReach } from './ActiveReach'
-import { DirectMark, DirectToggle } from './DirectMark'
-import { MessageText } from './MessageText'
+import { DirectToggle } from './DirectMark'
 import { TeamComposer } from './TeamComposer'
-import type { ColorOf } from './remark-mentions'
+import { TeamMessageList } from './TeamMessageList'
 import { TEAM_SHORTCUT, useTeamChat, useTeamChatStore } from './team-context'
 import { shownMessages } from './team-store'
-
-const CHIP = 'inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-2xs font-semibold'
-/** How close to the bottom the list must be to follow new messages. */
-const FOLLOW_PX = 48
-
-interface ChipProps {
-  message: TeamMessage
-  handles: ReadonlyMap<string, string>
-  colorOf: ColorOf
-}
-
-function AuthorChip({ message, handles, colorOf }: ChipProps) {
-  if (message.author_kind === 'user') {
-    return <span className={cn(CHIP, 'bg-actor-user/20 text-foreground')}>You</span>
-  }
-  if (message.author_kind === 'ea') {
-    return <span className={cn(CHIP, 'bg-primary/15 text-primary')}>EA</span>
-  }
-  if (message.author_kind === 'mod') {
-    return <span className={cn(CHIP, 'bg-muted text-muted-foreground')}>{message.author_mod_id ?? 'a'} mod</span>
-  }
-  const id = message.author_task_id
-  const handle = (id === null ? undefined : handles.get(id)) ?? message.author_handle ?? 'task'
-  if (id === null) {
-    return <span className={cn(CHIP, 'bg-actor-agent/20 text-muted-foreground')}>@{handle}</span>
-  }
-  return (
-    <a
-      href={`#agents/${id}`}
-      {...agentColorAttr(colorOf(id))}
-      className={cn(CHIP, 'agent-mark bg-actor-agent/20 text-foreground hover:underline')}
-      data-author-task={id}
-    >
-      @{handle}
-    </a>
-  )
-}
-
-interface Detached {
-  hasNewer: boolean
-  loadingNewer: boolean
-  onLoadNewer: () => void
-  onLatest: () => void
-}
-
-function MessageList({
-  messages,
-  members,
-  hasOlder,
-  loadingOlder,
-  onLoadOlder,
-  detached,
-  latestRequest,
-  find,
-}: {
-  messages: readonly TeamMessage[]
-  members: readonly TeamMember[]
-  hasOlder: boolean
-  loadingOlder: boolean
-  onLoadOlder: () => void
-  /** Set while the list shows a window around a search hit instead of the newest messages. */
-  detached: Detached | null
-  latestRequest: number
-  find: FindMarks | null
-}) {
-  const list = useRef<HTMLDivElement>(null)
-  const following = useRef(true)
-  const fromBottom = useRef<number | null>(null)
-  const handles = new Map(members.map((member) => [member.task_id, member.handle]))
-  const { tasks } = useTasks()
-  const colors = new Map(tasks.map((task) => [task.id, task.color]))
-  const colorOf: ColorOf = (taskId) => colors.get(taskId) ?? null
-  const latest = messages.at(-1)?.id
-  const oldest = messages[0]?.id
-
-  useLayoutEffect(() => {
-    const element = list.current
-    if (element !== null && following.current) {
-      element.scrollTop = element.scrollHeight
-    }
-  }, [latest])
-
-  useLayoutEffect(() => {
-    const element = list.current
-    if (element !== null && fromBottom.current !== null) {
-      element.scrollTop = element.scrollHeight - fromBottom.current
-      fromBottom.current = null
-    }
-  }, [oldest])
-
-  useLayoutEffect(() => {
-    const element = list.current
-    if (element !== null && latestRequest > 0) {
-      following.current = true
-      element.scrollTop = element.scrollHeight
-    }
-  }, [latestRequest])
-
-  const unfollow = useCallback(() => {
-    following.current = false
-  }, [])
-  useFindMarks(list, find, messages, unfollow)
-
-  const loadOlder = () => {
-    const element = list.current
-    if (element !== null) {
-      fromBottom.current = element.scrollHeight - element.scrollTop
-    }
-    onLoadOlder()
-  }
-
-  return (
-    <div
-      ref={list}
-      className="min-h-0 flex-1 overflow-y-auto px-3 py-2"
-      role="log"
-      aria-label="Group messages"
-      aria-live="polite"
-      onScroll={(e) => {
-        const element = e.currentTarget
-        following.current =
-          detached === null && element.scrollHeight - element.scrollTop - element.clientHeight < FOLLOW_PX
-      }}
-    >
-      {messages.length === 0 && (
-        <p className="py-6 text-center text-xs text-muted-foreground">
-          No messages yet. Agents check in here, and @agent reaches one directly.
-        </p>
-      )}
-      {hasOlder && (
-        <div className="mb-2 flex justify-center">
-          <Button variant="outline" size="xs" disabled={loadingOlder} onClick={loadOlder}>
-            <ArrowUp />
-            {loadingOlder ? 'Loading...' : 'Load earlier'}
-          </Button>
-        </div>
-      )}
-      <ul className="space-y-2.5">
-        {messages.map((message) => (
-          <li
-            key={message.id}
-            className="text-xs"
-            data-testid="team-message"
-            data-author={message.author_kind}
-            data-message-id={message.id}
-            data-direct={isDirect(message) || undefined}
-          >
-            <div className="mb-0.5 flex items-center gap-2">
-              <AuthorChip message={message} handles={handles} colorOf={colorOf} />
-              {isDirect(message) && <DirectMark message={message} handles={handles} />}
-              <RelativeTime iso={message.created_at} className="text-2xs text-muted-foreground" />
-            </div>
-            <MessageText message={message} colorOf={colorOf} />
-            <ActiveReach message={message} />
-          </li>
-        ))}
-      </ul>
-      {detached?.hasNewer === true && (
-        <div className="mt-2 flex justify-center">
-          <Button variant="outline" size="xs" disabled={detached.loadingNewer} onClick={detached.onLoadNewer}>
-            <ArrowDown />
-            {detached.loadingNewer ? 'Loading...' : 'Load later'}
-          </Button>
-        </div>
-      )}
-      {detached !== null && (
-        <div className="sticky bottom-0 flex justify-center pt-2">
-          <Button size="xs" className="shadow-md" data-testid="team-back-to-latest" onClick={detached.onLatest}>
-            <ArrowDownToLine />
-            Back to latest
-          </Button>
-        </div>
-      )}
-    </div>
-  )
-}
 
 /** Workspace paths link to their agent's Files view; on phones the chat closes first. */
 function useWorkspaceLinks(): FileLinks {
@@ -308,7 +126,7 @@ function TeamChatContent({ titled }: { titled: boolean }) {
       </div>
       <ChatFindBar find={find} onClose={closeFind} className="px-2" />
       <FileLinksContext.Provider value={links}>
-        <MessageList
+        <TeamMessageList
           messages={messages}
           members={state.members}
           hasOlder={shown.hasOlder}

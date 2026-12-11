@@ -143,6 +143,7 @@ import {
   TEAM_ACTIVE_HANDLE,
   TEAM_CHAT,
   TEAM_DIRECT,
+  TEAM_MESSAGE_CLIENT_ID,
   TEAM_MESSAGE_SELF_HEADERS,
 } from './schema-team.js'
 import {
@@ -369,4 +370,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 191, name: 'default_credential_region', sql: DEFAULT_CREDENTIAL_REGION },
   { version: 192, name: 'agent_root_moves', sql: AGENT_ROOT_MOVES },
   { version: 193, name: 'starter_rule_declines', sql: STARTER_RULE_DECLINES },
+  { version: 194, name: 'team_message_client_id', sql: TEAM_MESSAGE_CLIENT_ID },
 ]

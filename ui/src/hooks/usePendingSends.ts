@@ -1,10 +1,11 @@
 import type { SendMessageInput } from '@seti/shared'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
 import { apiSend, errorText } from '@/api'
 import { appLink } from '@/lib/app-link'
 import {
   createPendingStore,
   type NewSend,
+  type PendingSend,
   type PendingSnapshot,
   type PendingStore,
   type PostSend,
@@ -80,4 +81,33 @@ export function usePendingSends(taskId: string): PendingSends {
   const store = pendingStore(taskId)
   const snapshot = useSyncExternalStore(store.subscribe, store.snapshot)
   return { store, ...snapshot }
+}
+
+/**
+ * Puts each message the store hands back into the reply box, before what was typed since, and
+ * gives its files to `restoreFiles`. Returns the draft as last rendered.
+ */
+export function useTakeBack(
+  store: PendingStore,
+  draft: string,
+  setDraft: (text: string) => void,
+  restoreFiles?: (files: PendingSend['files']) => void,
+): RefObject<string> {
+  const latest = useRef(draft)
+  useLayoutEffect(() => {
+    latest.current = draft
+  })
+  const takeBack = useEffectEvent((send: PendingSend) => {
+    const typed = latest.current
+    setDraft(typed.trim() === '' ? send.text : `${send.text}\n${typed}`)
+    restoreFiles?.(send.files)
+  })
+  useEffect(
+    () =>
+      store.onEdit((send) => {
+        takeBack(send)
+      }),
+    [store],
+  )
+  return latest
 }

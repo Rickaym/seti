@@ -85,6 +85,7 @@ export const AUDIT_KINDS = [
   'task.root_move_undone',
   'task.root_move_verified',
   'task.root_links_removed',
+  'task.root_tmp_restored',
   'task.folder_claimed',
   'task.file_shared',
   'task.share_updated',

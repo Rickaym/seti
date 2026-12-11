@@ -4,6 +4,7 @@ import { watchFolderSettings } from './folder-settings-trust.js'
 import { launchPlan } from './launch-plan.js'
 import { watchSessionMcp } from './mcp-session-status.js'
 import { controlLink } from './node-link.js'
+import { restoreRootTmp } from './root-tmp-restore.js'
 import type { ToolServerState } from './runtimes/adapter.js'
 import { sessionOpening } from './session-hooks.js'
 import { rereadKey, setupKey, startingSpec, type SessionSpec } from './session-spec.js'
@@ -33,6 +34,7 @@ export const setupAnswers = {
   },
   'session.spec': async (taskId: string): Promise<NodeAnswer<'session.spec'>> => {
     const task = await taskOf(taskId)
+    await restoreRootTmp(task)
     const launch = await launchPlan(task)
     if (launch.sandbox !== null) {
       await watchFolderSettings(task)

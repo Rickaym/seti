@@ -314,20 +314,21 @@ export interface NestedIn {
 const isTmpEntry = (dir: string, { base, root }: NestedIn) =>
   root === 'agents' && path.dirname(dir) === path.join(base, 'rw', 'tmp')
 
-/** Folders with no rebuildable name Seti may empty: an agent's /tmp, its entries, and its caches. */
+/** Folders with no rebuildable name Seti may empty: a sandbox's /tmp, root /tmp entries, caches. */
 function rebuildableByPlace(dir: string, inside: NestedIn): boolean {
   const { base, root } = inside
   if (root === 'sandbox') {
     return dir === path.join(base, 'tmp')
   }
-  const rw = path.join(base, 'rw')
   return (
     root === 'agents' &&
-    (dir === path.join(rw, 'tmp') ||
-      isTmpEntry(dir, inside) ||
-      HOME_CACHES.some((cache) => dir === path.join(rw, 'home', cache)))
+    (isTmpEntry(dir, inside) || HOME_CACHES.some((cache) => dir === path.join(base, 'rw', 'home', cache)))
   )
 }
+
+/** A root's `rw` and the home, /tmp and working folder in it, which the agent needs to start. */
+const isRootFrame = (dir: string, { base, root }: NestedIn) =>
+  root === 'agents' && ['', 'home', 'tmp', 'work'].some((name) => dir === path.join(base, 'rw', name))
 
 /**
  * Why Seti must not remove `dir`, a rebuildable folder in the agent folder `base`, or null
@@ -342,6 +343,9 @@ export function nestedRefusal(dir: string, inside: NestedIn, others: readonly Di
   const plain = plainInside(dir, inside)
   if (plain !== null) {
     return plain
+  }
+  if (isRootFrame(dir, inside)) {
+    return `${dir} is a folder the agent needs to start; only what is in it may go`
   }
   if (!REBUILDABLE_NAMES.has(path.basename(dir)) && !rebuildableByPlace(dir, inside)) {
     return `${dir} is not a rebuildable folder`

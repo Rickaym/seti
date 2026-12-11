@@ -1,4 +1,5 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
+import type { PendingSnapshot } from '@/lib/pending-sends'
 import type { TeamChatStore, TeamState } from './team-store'
 
 export const TeamChatContext = createContext<TeamChatStore | null>(null)
@@ -31,6 +32,12 @@ export function useTeamChatStore(): TeamChatStore {
 export function useTeamChat(): TeamState {
   const store = useTeamChatStore()
   return useSyncExternalStore(store.subscribe, store.getSnapshot)
+}
+
+/** The reply box's messages that have not arrived in the chat yet. */
+export function useTeamSends(): PendingSnapshot {
+  const { sends } = useTeamChatStore()
+  return useSyncExternalStore(sends.subscribe, sends.snapshot)
 }
 
 export const isTeamShortcut = (e: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>) =>

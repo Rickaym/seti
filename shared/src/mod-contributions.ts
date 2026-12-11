@@ -177,12 +177,11 @@ const view = z
     /** A short line beside the title, where the place shows one, such as a dock's header. */
     description: z.string().trim().max(80).optional(),
     /**
-     * header is the band across the app header; about is a part of Settings, About; agentsLayout
-     * shows several agents at once in the Agents section; agentDock is a panel over one agent's
-     * chat, a bottom sheet on a phone; navBottom sits under the sidebar's sections, in the rail of a
-     * wide screen and the menu drawer of a narrow one.
+     * about is a part of Settings, About; agentsLayout shows several agents at once in the Agents
+     * section; agentDock is a panel over one agent's chat, a bottom sheet on a phone; navBottom sits
+     * under the sidebar's sections, in the rail of a wide screen and the menu drawer of a narrow one.
      */
-    where: z.enum(['agentTab', 'agentDock', 'sidePanel', 'section', 'agentsLayout', 'header', 'about', 'navBottom']),
+    where: z.enum(['agentTab', 'agentDock', 'sidePanel', 'section', 'agentsLayout', 'about', 'navBottom']),
     phone: z.boolean(),
     entry: z.string().max(200).optional(),
     /** Hidden on an agent whose runtime lacks one of these; only views placed on one agent. */
@@ -366,6 +365,7 @@ export const modContributions = z
     statusMarkers: byId(named, 'Status marker'),
     agentAccents: byId(named, 'Agent accent'),
     transcriptBlocks: byId(named, 'Transcript block'),
+    sky: z.array(named).max(1).default([]),
     auditKinds: z.array(localName).max(50).default([]).superRefine(unique(String, 'Audit kind')),
     schedules: byId(schedule, 'Schedule'),
     taskEvents: z.array(z.enum(MOD_TASK_EVENTS)).max(5).default([]).superRefine(unique(String, 'Task event')),
@@ -427,6 +427,7 @@ export const MOD_POINTS: Readonly<Record<ModPoint, PointRule>> = {
   statusMarkers: { available: true, restart: false, bundledOnly: true, thirdParty: false },
   agentAccents: { available: true, restart: false, bundledOnly: true, thirdParty: false },
   transcriptBlocks: { available: true, restart: false, bundledOnly: true, thirdParty: false },
+  sky: { available: true, restart: false, bundledOnly: true, thirdParty: false },
   auditKinds: { available: true, restart: false, bundledOnly: false, thirdParty: true },
   schedules: { available: true, restart: false, bundledOnly: false, thirdParty: true },
   taskEvents: { available: true, restart: false, bundledOnly: false, thirdParty: true },
@@ -435,14 +436,13 @@ export const MOD_POINTS: Readonly<Record<ModPoint, PointRule>> = {
 /** Views have a registry only where Seti can place them now. */
 export const AVAILABLE_VIEW_PLACES: ReadonlySet<string> = new Set([
   'section',
-  'header',
   'about',
   'navBottom',
   'agentsLayout',
   'agentDock',
 ])
 
-/** Where a third-party mod's sandboxed view can sit: never in Seti's header or Settings, About. */
+/** Where a third-party mod's sandboxed view can sit: never in Seti's frame or Settings, About. */
 export const THIRD_PARTY_VIEW_PLACES: ReadonlySet<string> = new Set(['section', 'agentTab', 'sidePanel'])
 
 /** The points a mod's manifest fills in. */
