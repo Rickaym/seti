@@ -244,6 +244,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'POST /api/team/messages': ea('post_team_chat'),
   'GET /api/team/search': ea('find_in_team_chat'),
   'GET /api/team/stream': ui('Live group chat stream. The EA reads pages'),
+  'GET /api/terminals': user('commands', 'List the running terminals. Server refuses the EA'),
   'GET /api/terminals/:id': user('commands', 'Open a terminal. Server refuses the EA'),
   'POST /api/terminals/:id/stop': user('commands', 'Close a terminal. Server refuses the EA'),
   'DELETE /api/trash': user('irreversible', 'Empty the trash. Server refuses delegates'),

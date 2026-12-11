@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { apiDelete, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { BackButton, DetailHeader, DetailTitle } from '@/components/SplitPane'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { useArchivedTranscript } from '@/hooks/useArchivedTranscript'
@@ -18,6 +19,7 @@ import { useFilesPane } from '@/panels/files/useFilesPane'
 import { bytesLabel } from '@/panels/resources/format'
 import { ArchivedPill } from '@/panels/tasks/StatusPill'
 import { TranscriptPane } from '@/panels/tasks/TranscriptPane'
+import { CALM_COLUMN } from '@/panels/tasks/calm-classes'
 import { restoreTask } from '@/panels/tasks/useArchive'
 import { WorkspaceSelect } from '@/panels/tasks/workspaces/WorkspaceSelect'
 
@@ -63,6 +65,7 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
   const [restoring, setRestoring] = useState(false)
   const note = [worktreeNote(task), filesNote(task)].filter((part) => part !== null).join(' ')
   const files = useFilesPane(task.id)
+  const [calm] = useCalmLayout()
 
   const restore = async () => {
     setRestoring(true)
@@ -96,13 +99,24 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
             <>
               <FilesToggle pane={files} />
               <Hint text="Bring the agent back: its transcript, PR updates and group chat">
-                <Button size="sm" disabled={restoring} onClick={() => void restore()}>
+                <Button
+                  size="sm"
+                  disabled={restoring}
+                  className="calm:rounded-lg calm:border calm:border-input calm:bg-transparent calm:text-foreground calm:hover:bg-accent calm:pointer-coarse:h-11"
+                  onClick={() => void restore()}
+                >
                   <ArchiveRestore />
                   {restoring ? 'Restoring...' : 'Restore'}
                 </Button>
               </Hint>
               <Hint text="Delete agent">
-                <Button variant="outline" size="icon-sm" aria-label="Delete agent" onClick={() => void remove()}>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label="Delete agent"
+                  className="calm:rounded-lg"
+                  onClick={() => void remove()}
+                >
                   <Trash2 />
                 </Button>
               </Hint>
@@ -112,7 +126,14 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
           <div className="flex items-center gap-2">
             <BackButton section="agents" label="agents" />
             <DetailTitle>{task.title}</DetailTitle>
-            <ArchivedPill />
+            {calm ? (
+              <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <Archive aria-hidden className="size-3.5" />
+                Archived
+              </span>
+            ) : (
+              <ArchivedPill />
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <Hint slow text={task.cwd}>
@@ -131,7 +152,7 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
         <div
           role="status"
           aria-label="Archived agent"
-          className="flex shrink-0 items-start gap-2 border-b border-border bg-muted/50 px-5 py-2 text-xs text-muted-foreground max-md:px-3"
+          className="flex shrink-0 items-start gap-2 border-b border-border bg-muted/50 px-5 py-2 text-xs text-muted-foreground max-md:px-3 calm:gap-2.5 calm:bg-secondary/60 calm:py-2.5 calm:text-[0.8125rem]"
         >
           <Archive className="mt-0.5 size-3.5 shrink-0" />
           <span>
@@ -145,12 +166,17 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
           running={false}
           subtasks={NONE}
           blocks={blocks}
+          contentClassName={CALM_COLUMN}
           load={{ pending: !transcript.loaded, failed: transcript.failed, onRetry: transcript.retry }}
         >
           {transcript.loaded && transcript.messages.length === 0 && (
             <p className="text-sm text-muted-foreground">The transcript is empty.</p>
           )}
         </TranscriptPane>
+        <p className="mx-8 mb-4.5 hidden shrink-0 items-center gap-2.5 rounded-[14px] bg-accent px-4 py-3 text-sm text-muted-foreground calm:flex max-md:mx-2.5 max-md:mb-2 md:mx-auto md:w-[calc(100%-4rem)] md:max-w-180">
+          <Archive aria-hidden className="size-4 shrink-0" />
+          Restore to continue: Seti brings back its work and resumes the session.
+        </p>
       </div>
     </FilesSplit>
   )

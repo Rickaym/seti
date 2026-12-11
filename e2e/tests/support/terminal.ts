@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import type { Envelope, Task } from '@seti/shared'
+import type { Envelope, Task, TerminalStatus } from '@seti/shared'
 import { apiData, expect } from './fixtures.js'
 import { sidebarButton } from './frame.js'
 
@@ -94,4 +94,15 @@ export function typedInput(page: Page): string[] {
     })
   })
   return sent
+}
+
+/** Every terminal the worker's server runs, which a Terminals page lists whatever opened it. */
+export const runningTerminals = async (request: APIRequestContext): Promise<string[]> =>
+  (await apiData<TerminalStatus[]>(request, '/terminals')).map((terminal) => terminal.id)
+
+/** Ends every shell the server runs, so a page that lists them starts from none. */
+export async function stopAllTerminals(request: APIRequestContext): Promise<void> {
+  for (const id of await runningTerminals(request)) {
+    await request.post(`/api/terminals/${id}/stop`, { data: {} })
+  }
 }
