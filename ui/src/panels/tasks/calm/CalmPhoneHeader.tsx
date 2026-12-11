@@ -1,4 +1,4 @@
-import type { AgentColor, SubtaskBrief, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
+import type { AgentColor, AgentTodo, SubtaskBrief, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
 import { GitPullRequest, PanelRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
@@ -10,6 +10,7 @@ import { LinkedPrs } from '@/panels/tasks/PhonePrs'
 import type { ActionHandlers, AgentAction, Running } from '@/panels/tasks/agent-actions'
 import type { AgentPanel } from '@/panels/tasks/agent-panel'
 import { AgentTick } from './AgentTick'
+import { FactDot, PhonePlan } from './HeaderPlan'
 import { PhonePrLine } from './HeaderPrs'
 import { stateWord, useCrumb } from './header-crumb'
 import { HeaderRequests } from './header-parts'
@@ -21,18 +22,50 @@ interface LineProps {
   task: TaskListEntry
   status: TaskDisplayStatus
   light: ReactNode
+  todos: readonly AgentTodo[]
 }
 
-/** The line under the name: what needs you, else the current PR, else what it does or its state. */
-function SecondLine({ task, status, light }: LineProps) {
+const LINE = 'flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground'
+
+/** The line of an agent with a plan: its state, the plan's progress and where it works. */
+function PlanLine({ task, status, light, todos }: LineProps) {
   const crumb = useCrumb(task)
+  return (
+    <span className={LINE}>
+      {light}
+      <span className="shrink-0">{stateWord(status)}</span>
+      <PhonePlan todos={todos} agent={status} />
+      {crumb !== null && (
+        <>
+          <FactDot />
+          <span className="truncate">{crumb}</span>
+        </>
+      )}
+    </span>
+  )
+}
+
+/** The line under the name: what needs you, else the current PR, else the plan or what it does. */
+function SecondLine({ task, status, light, todos }: LineProps) {
+  const crumb = useCrumb(task)
+  const planned = todos.length > 0
   if (!NEEDS_YOU.has(status) && task.pr_urls.length > 0) {
-    return <PhonePrLine task={task} />
+    return planned ? (
+      <span className={LINE}>
+        <PhonePrLine task={task} />
+        <PhonePlan todos={todos} agent={status} />
+      </span>
+    ) : (
+      <PhonePrLine task={task} />
+    )
+  }
+  if (planned) {
+    return <PlanLine task={task} status={status} light={light} todos={todos} />
   }
   const doing = status === 'running' ? liveLine(task, status) : null
   const words = doing ?? [stateWord(status), crumb].filter((part) => part !== null).join(' \u00b7 ')
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
+    <span className={LINE}>
       {light}
       <span className="truncate">{words}</span>
     </span>

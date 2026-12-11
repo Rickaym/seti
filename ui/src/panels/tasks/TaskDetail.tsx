@@ -46,12 +46,12 @@ import { FallbackMark } from '@/panels/tasks/FallbackMark'
 import { RewindDialog } from '@/panels/tasks/RewindDialog'
 import { StatusLight, StatusPill } from '@/panels/tasks/StatusPill'
 import { TaskSettings } from '@/panels/tasks/TaskSettings'
-import { TodoStrip } from '@/panels/tasks/TodoStrip'
 import { HeaderUnseenDot } from '@/panels/tasks/UnseenDot'
 import type { ActionHandlers } from '@/panels/tasks/agent-actions'
 import { useAgentFrame, type AgentFrame } from '@/panels/tasks/agent-frame'
 import { diffOpenerOf, panelOpeners, rightPanel, useAgentPanel } from '@/panels/tasks/agent-panel'
 import type { CommandHost, SettingsRequest } from '@/panels/tasks/commands/types'
+import { planPlaces } from '@/panels/tasks/plan-places'
 import { DiffOpenerContext } from '@/panels/tasks/turn-edits'
 import { useCompactingResync } from '@/panels/tasks/useCompactingResync'
 import { useMarkSeen } from '@/panels/tasks/useMarkSeen'
@@ -253,15 +253,23 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
       <FallbackMark fallback={task.model_fallback} />
     </>
   )
+  const todos = stream.todos ?? task.todos
+  const plan = planPlaces({
+    calm,
+    tile: frame !== null,
+    running: status === 'running',
+    taskId: task.id,
+    todos,
+    agent: shownStatus,
+  })
   const pill = (
     <>
       <HeaderUnseenDot unseen={task.unseen} status={status} />
       <StatusPill status={shownStatus} subagents={runningSubagents} />
+      {plan.header}
       {badges}
     </>
   )
-  const plan = <TodoStrip taskId={task.id} todos={stream.todos ?? task.todos} agent={shownStatus} />
-  const [headPlan, boxPlan] = calm ? [null, plan] : [plan, null]
   const settings = (compact = false) => (
     <ErrorBoundary name="Agent settings" kind="item">
       <TaskSettings
@@ -313,8 +321,9 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
           processes={processes}
           filesPane={filesPane}
           panel={panel}
+          todos={todos}
         />
-        {headPlan}
+        {plan.strip}
         <ProcessesSheet taskId={task.id} processes={processes} held={panel !== null} />
         {calm ? (
           <div className="relative z-20 h-0">
@@ -348,7 +357,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
               onDraftChange={setDraft}
               host={host}
               onStop={stopNow}
-              plan={boxPlan}
+              step={plan.step}
             />
           </DiffOpenerContext>
         </AgentDockArea>
