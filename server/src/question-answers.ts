@@ -18,6 +18,7 @@ import { credentialFindings } from './scrub.js'
 import { dismissSecret } from './secret-questions.js'
 import { questions } from './store/questions.js'
 import { refreshBlocked } from './task-blocked.js'
+import { noteUserPart } from './turn-origin.js'
 
 /** The refusal of an answer that holds a secret, which goes through a secret question instead. */
 export const SECRET_ANSWER =
@@ -213,6 +214,7 @@ export async function answerQuestions(input: AnswerQuestionsInput): Promise<Answ
       continue
     }
     result[settled.status === 'answered' ? 'answered' : 'dismissed'] += 1
+    noteUserPart(settled.task_id)
     groups.set(settled.group_id, settled)
     await auditSettled(settled, by)
   }

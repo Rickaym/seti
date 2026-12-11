@@ -15,6 +15,7 @@ import { secretStoreProblem, storeSecret, suppliedText, writeSecretFile } from '
 import { ToolRefusal } from './seti-tools/tool.js'
 import { questions } from './store/questions.js'
 import { refreshBlocked } from './task-blocked.js'
+import { noteUserPart } from './turn-origin.js'
 
 /** How a secret question ended for the agent that waits on it. */
 type Outcome = { kind: 'supplied'; text: string } | { kind: 'dismissed'; text?: string } | { kind: 'expired' }
@@ -227,6 +228,7 @@ export async function supplySecret(id: string, value: string): Promise<SupplySec
     throw new HttpError(409, 'This question was already settled')
   }
   await auditSupplied(settled, question.secret)
+  noteUserPart(task.id)
   waiting.delete(id)
   resolve({ kind: 'supplied', text })
   await refreshBlocked(task.id)
