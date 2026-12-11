@@ -84,7 +84,8 @@ export function useLaunch(start: StartAgent, parts: LaunchParts, routeId: string
   const [launch, dispatch] = useReducer(launchStep, IDLE)
   const [queued, setQueued] = useState<string[]>([])
   const [named, setNamed] = useState(false)
-  const [warm, setWarm] = useState<boolean | null>(null)
+  const [warm, setWarm] = useState(false)
+  const [waited, setWaited] = useState(false)
   const { tasks } = useTasks()
   const before = useRef<Before | null>(null)
   const alive = useRef(true)
@@ -147,32 +148,44 @@ export function useLaunch(start: StartAgent, parts: LaunchParts, routeId: string
       return undefined
     }
     const id = taskId
-    let live = true
     sendQueued(id)
-    void warmTranscript(id, Date.now() + PAINT_WAIT_MS, () => live).then((done) => {
-      if (live) {
-        setWarm(done)
-      }
-    })
     const naming = setTimeout(
       () => {
         setNamed(true)
       },
       Math.max(NAMING_MS, DOCK_MS),
     )
+    const wait = setTimeout(() => {
+      setWaited(true)
+    }, PAINT_WAIT_MS)
     return () => {
-      live = false
       clearTimeout(naming)
+      clearTimeout(wait)
       endHandoff(id)
     }
   }, [taskId])
+
+  useEffect(() => {
+    if (taskId === null || !listed) {
+      return undefined
+    }
+    let live = true
+    void warmTranscript(taskId, Date.now() + PAINT_WAIT_MS, () => live).then((done) => {
+      if (live) {
+        setWarm(done)
+      }
+    })
+    return () => {
+      live = false
+    }
+  }, [taskId, listed])
 
   const finish = useEffectEvent((id: string) => {
     handOver(parts, id, start.prompt, () => {
       start.setPrompt('')
     })
   })
-  const due = taskId !== null && warm !== null && handOverDue(listed && warm, named, warm ? 0 : PAINT_WAIT_MS)
+  const due = taskId !== null && handOverDue(listed && warm, named, waited ? PAINT_WAIT_MS : 0)
   useEffect(() => {
     if (!due) {
       return undefined
@@ -192,7 +205,8 @@ export function useLaunch(start: StartAgent, parts: LaunchParts, routeId: string
     start.setStarting(false)
     setQueued([])
     setNamed(false)
-    setWarm(null)
+    setWarm(false)
+    setWaited(false)
     dispatch({ type: 'reset' })
   })
   useEffect(() => {
