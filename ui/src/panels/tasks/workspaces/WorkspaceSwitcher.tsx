@@ -44,12 +44,37 @@ interface SwitcherButtonProps extends ComponentProps<'button'> {
   name: string
   /** Agents that need the user in other workspaces. */
   elsewhere: number
-  calm: boolean
+  shape: SwitcherShape
+  /** Whether there are other workspaces to switch to, which the chevron promises. */
+  choices: boolean
+}
+
+/** A classic row, a Calm sidebar row, or the title of the phone's Agents header. */
+type SwitcherShape = 'classic' | 'row' | 'title'
+
+const BUTTON: Record<SwitcherShape, string> = {
+  classic: 'gap-1.5 px-1.5 py-1 text-xs hover:bg-accent',
+  row: 'h-9 gap-3 rounded-lg px-2.5 text-ui hover:bg-accent',
+  title: 'h-9 gap-1 rounded-md text-ui font-semibold',
+}
+
+const shapeOf = (inTitle: boolean, calm: boolean): SwitcherShape => {
+  if (inTitle) {
+    return 'title'
+  }
+  return calm ? 'row' : 'classic'
+}
+
+const WRAP: Record<SwitcherShape, string> = {
+  classic: 'border-b border-border px-1.5 py-1',
+  row: 'px-2 pt-2',
+  title: 'min-w-0',
 }
 
 /** The shown workspace's name; in Calm one quiet row like the sections, with the diamond count. */
-function SwitcherButton({ name, elsewhere, calm, className, ...trigger }: SwitcherButtonProps) {
+function SwitcherButton({ name, elsewhere, shape, choices, className, ...trigger }: SwitcherButtonProps) {
   const countId = useId()
+  const calm = shape !== 'classic'
   const count = calm ? (
     <span data-needs-you-elsewhere className="flex shrink-0">
       <NeedsYouCount count={elsewhere} description={elsewhereLabel(elsewhere)} id={countId} />
@@ -68,15 +93,20 @@ function SwitcherButton({ name, elsewhere, calm, className, ...trigger }: Switch
       aria-description={elsewhere > 0 ? elsewhereLabel(elsewhere) : undefined}
       data-workspace-switcher=""
       className={cn(
-        'focus-ring flex w-full min-w-0 items-center text-left font-medium hover:bg-accent pointer-coarse:min-h-11',
-        calm ? 'h-9 gap-3 rounded-lg px-2.5 text-ui' : 'gap-1.5 px-1.5 py-1 text-xs',
+        'focus-ring flex min-w-0 items-center text-left font-medium pointer-coarse:min-h-11',
+        shape === 'title' ? 'max-w-full' : 'w-full',
+        BUTTON[shape],
         className,
       )}
     >
-      <Layers className={cn('shrink-0 text-muted-foreground', calm ? 'size-[18px]' : 'size-3.5')} aria-hidden />
-      <span className="min-w-0 flex-1 truncate">{name}</span>
+      {shape !== 'title' && (
+        <Layers className={cn('shrink-0 text-muted-foreground', calm ? 'size-[18px]' : 'size-3.5')} aria-hidden />
+      )}
+      <span className={cn('min-w-0 truncate', shape !== 'title' && 'flex-1')}>{name}</span>
       {elsewhere > 0 && count}
-      <Chevron className={cn('shrink-0 text-muted-foreground', calm ? 'size-4' : 'size-3.5')} aria-hidden />
+      {(choices || shape !== 'title') && (
+        <Chevron className={cn('shrink-0 text-muted-foreground', calm ? 'size-4' : 'size-3.5')} aria-hidden />
+      )}
     </button>
   )
 }
@@ -84,10 +114,12 @@ function SwitcherButton({ name, elsewhere, calm, className, ...trigger }: Switch
 interface WorkspaceSwitcherProps {
   workspaces: readonly WorkspaceEntry[]
   current: WorkspaceEntry | null
+  /** As the title of the phone's Agents header, in place of its own row. */
+  inTitle?: boolean
 }
 
 /** The workspace the agent list shows, with the others, new, rename and delete in its menu. */
-export function WorkspaceSwitcher({ workspaces, current }: WorkspaceSwitcherProps) {
+export function WorkspaceSwitcher({ workspaces, current, inTitle = false }: WorkspaceSwitcherProps) {
   const confirm = useConfirm()
   const { tasks } = useTasks()
   const waiting = useMemo(() => needsYouByWorkspace(tasks), [tasks])
@@ -95,6 +127,7 @@ export function WorkspaceSwitcher({ workspaces, current }: WorkspaceSwitcherProp
   const [naming, setNaming] = useState<Naming | null>(null)
   const name = current?.name ?? 'Workspace'
   const [calm] = useCalmLayout()
+  const shape = shapeOf(inTitle, calm)
 
   const remove = async (workspace: WorkspaceEntry) => {
     const ok = await confirm({
@@ -110,11 +143,11 @@ export function WorkspaceSwitcher({ workspaces, current }: WorkspaceSwitcherProp
   }
 
   return (
-    <div className={calm ? 'px-2 pt-2' : 'border-b border-border px-1.5 py-1'}>
+    <div className={WRAP[shape]}>
       <DropdownMenu modal={false}>
         <Hint text={elsewhere > 0 ? `Switch workspace; ${elsewhereLabel(elsewhere)}` : 'Switch workspace'}>
           <DropdownMenuTrigger asChild>
-            <SwitcherButton name={name} elsewhere={elsewhere} calm={calm} />
+            <SwitcherButton name={name} elsewhere={elsewhere} shape={shape} choices={workspaces.length > 1} />
           </DropdownMenuTrigger>
         </Hint>
         <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) max-w-[min(20rem,90vw)]">

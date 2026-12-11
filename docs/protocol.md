@@ -3467,7 +3467,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   rows, and each group heading holds the list's actions (Archive on every row, the archived agents,
   Import) on right-click, long-press and a More button shown on hover or focus; the palette has
   each too. The agent layouts, such as the grid, toggle on Home's header and from the palette. The
-  phone's Agents tab keeps its title row with Filter, New agent and the list menu. Opening
+  phone's Agents tab keeps its title row, whose title is the workspace switcher (with a chevron
+  when there is another workspace), then Filter, New agent and the list menu. Opening
   Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
@@ -3485,13 +3486,13 @@ Optional and off by default: a maintenance session per agent that consolidates i
   a failed turn, part-filled or inner squares for interrupted, stopped and archived, and two bars
   in an outline for waiting. Only the
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
-  agent list opens with the Needs you agents in one raised tray, each with its reason line, then
-  Running and Idle, each group with its count; the three headings share one quiet style, and the
-  diamond alone marks Needs you. A row is at least 36 px tall, 44 px on a touch screen, with its
+  agent list opens with the Needs you agents, each with its reason line, then Running and Idle,
+  each group with its count. The three are plain groups, the same in the sidebar and on a phone,
+  with no box and no fold; their headings share one quiet style, and the diamond alone marks
+  Needs you, which is absent when no agent needs the user. A row is at least 36 px tall, 44 px on a touch screen, with its
   name alone on the first line and its reason on a second. The sidebar uses two text sizes: one
   for the workspace, section rows and agent names, a smaller one for headings, reasons, counts,
-  ages and the status. On a phone the tray is a band across the screen
-  between hairlines, its rows on the same edge as the rows below, and it is absent when empty. A
+  ages and the status. A
   running row shows its steps done beside its name and its live line beneath; a row waiting for a
   usage limit (TURN-22) shows when it continues as its reason line; no row shows a PR or its
   checks, which the open agent's header carries (API-26). An
@@ -3507,7 +3508,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   ones; Files, Diff and Terminal, each opening its tab of the right panel; More, which holds
   every other action of the agent and its mods; and the settings cog. The header never repeats
   what the agent asks, which its request card and the
-  Needs you tray carry. On a phone the name sits over one line: the state while the agent waits
+  Needs you group carry. On a phone the name sits over one line: the state while the agent waits
   on the user, else that PR, else what it does or its state. A subagent's view uses the same row:
   the agent and any parent subagent as the crumb, each opening its view, then the subagent's name
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript

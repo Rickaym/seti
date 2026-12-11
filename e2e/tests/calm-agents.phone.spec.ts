@@ -1,9 +1,17 @@
 import type { Page } from '@playwright/test'
-import { expectNoPrText, filterList, groupTitles, mockCalmPrs, rowOf, seedCalmAgents } from './support/calm-agents.js'
+import {
+  expectNoPrText,
+  expectPlainNeedsYou,
+  filterList,
+  groupTitles,
+  mockCalmPrs,
+  rowOf,
+  seedCalmAgents,
+} from './support/calm-agents.js'
 import { startCalm } from './support/calm-layout.js'
 import { openSeedDb } from './support/db.js'
 import { armed, expect, test } from './support/fixtures.js'
-import { listMenuButton } from './support/frame.js'
+import { agentsHeading, listMenuButton } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { deployingAgent } from './support/requests.js'
@@ -15,7 +23,9 @@ const tray = (page: Page) => main(page).getByRole('region', { name: 'Needs you' 
 const group = (page: Page, name: string) => main(page).getByRole('region', { name, exact: true })
 const hashOf = (page: Page) => new URL(page.url()).hash
 
-test('the phone Agents tab heads the list with the Needs you tray, then Running and Idle', async ({ page }) => {
+test('the phone Agents tab heads the list with Needs you, then Running and Idle, under the workspace', async ({
+  page,
+}) => {
   const seeded = await seedCalmAgents()
   const db = openSeedDb()
   await db.run('UPDATE task SET color = ? WHERE id = ?', '#4eb068', seeded.running)
@@ -25,7 +35,7 @@ test('the phone Agents tab heads the list with the Needs you tray, then Running 
   await page.goto('/#agents')
   await filterList(main(page), seeded.prefix)
 
-  await expect(tray(page).getByRole('button', { name: /^Needs you/ })).toHaveText(/Needs you\s*2/)
+  await expectPlainNeedsYou(tray(page), group(page, 'Running'))
   expect(await groupTitles(tray(page))).toEqual([
     `${seeded.prefix} upgrade Postgres`,
     `${seeded.prefix} flaky cart test`,
@@ -38,11 +48,9 @@ test('the phone Agents tab heads the list with the Needs you tray, then Running 
   for (const id of [seeded.blocked, seeded.running, seeded.plain]) {
     await expectTouchTarget(rowOf(main(page), id), 'agent row')
   }
-  await expectTouchTarget(tray(page).getByRole('button', { name: /^Needs you/ }), 'tray header')
-  await expectTouchTarget(main(page).getByRole('button', { name: /^Workspace: / }), 'workspace row')
-  const band = await tray(page).boundingBox()
-  expect(band?.x).toBe(0)
-  expect(band?.width).toBe(page.viewportSize()?.width)
+  const header = agentsHeading(page).locator('..')
+  await expectTouchTarget(header.getByRole('button', { name: /^Workspace: / }), 'workspace title')
+  await expect(main(page).getByRole('button', { name: /^Workspace: / })).toHaveCount(1)
   await expect(tray(page)).toHaveCSS('border-top-left-radius', '0px')
   await expect(tray(page)).toHaveCSS('border-left-width', '0px')
   const waiting = await rowOf(tray(page), seeded.blocked).boundingBox()

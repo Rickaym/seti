@@ -232,12 +232,12 @@ export const agentsHeading = (page: Page) => page.getByRole('heading', { name: '
 /** The button that opens one settings page, such as About or JSON. */
 export const settingsPageButton = (page: Page, name: string) => settingsNav(page).getByRole('button', { name })
 
-/** The Needs you group of the agents: the Calm sidebar tray, the Agents tab on the phone. */
+/** The Needs you group of the agents: in the Calm sidebar, or the Agents tab on the phone. */
 export const needsYouList = (page: Page) =>
   inFrame(
     page,
     () => page.getByRole('main').getByRole('region', { name: 'Needs you' }),
-    () => page.getByRole('region', { name: 'Needs you', exact: true }).and(page.locator('[data-tray]')),
+    () => agentList(page).getByRole('region', { name: 'Needs you', exact: true }),
   )
 
 /** A list of the Context section, Roles, Context packs or Knowledge: the sidebar takeover in Calm. */
