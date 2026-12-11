@@ -19,7 +19,7 @@ const base = {
 } satisfies Partial<AccountLimit>
 
 /** Three accounts as the server sorts them: one near its weekly limit, the login in use, a key. */
-export const LIMITS: AccountLimits = {
+const LIMITS: AccountLimits = {
   accounts: [
     {
       ...base,
@@ -65,7 +65,7 @@ export const LIMITS: AccountLimits = {
 }
 
 /** The login in use as /account reports it, with the same windows as its entry above. */
-export const WORK_STATUS: AccountStatus = {
+const WORK_STATUS: AccountStatus = {
   account: {
     email: 'work@example.com',
     organization: 'Work',
