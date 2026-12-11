@@ -9,7 +9,7 @@ import { closeTerminal, newTerminal, refreshTerminalSources, useTerminals } from
 import { terminalStore } from '@/panels/terminal/terminal-store'
 
 const SUB_TAB =
-  'inline-flex h-7 max-w-44 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground aria-selected:bg-accent aria-selected:text-foreground [&_svg]:size-3.5'
+  'inline-flex h-7 max-w-44 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground aria-selected:bg-accent aria-selected:text-foreground aria-selected:ring-1 aria-selected:ring-border [&_svg]:size-3.5'
 
 interface AgentTerminalsProps {
   task: Pick<Task, 'id' | 'title'>
@@ -48,7 +48,7 @@ export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
     }
   }, [currentId])
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-code">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-3 py-2">
         <div role="tablist" aria-label="Terminals" className="flex min-w-0 items-center gap-1">
           {mine.map((terminal) => (
