@@ -3412,14 +3412,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   header so the day's band keeps its size, with the wordmark, the day's band, the time and the
   weather in words, the "N need you" item and, during an EA call, the call's item, and nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
-  this document names it, sit in a Status section under the sidebar's tools: the work items on one
-  line, then a health mark in the worst health state, every health item that warns or fails as
-  itself, and the plan meter on the next. Only a failure takes the failure colour there; warnings
+  this document names it, sit in a Status section under the sidebar's tools: Update, Missed and
+  mods' items on one line, which takes no room when empty, then a health mark in the worst health
+  state, every health item that warns or fails as itself, Away and the plan meter on the next. Only a failure takes the failure colour there; warnings
   and the rest are muted, and the mark's shape says the state. The mark opens Status, a row per
   item the section has no room for and per health item, each linking to its page; the palette's
   Status command opens it too. Items never overlap or shrink: those a line has no room for fold
-  into Status, mods' items first, then Away, Missed, Update, the plan meter, the EA and last the
-  warning health items, and the mark counts them. Collapsed to a rail the section is the mark
+  into Status, mods' items first, then Away, Missed, Update, the plan meter and last the warning
+  health items, and the mark counts them. The EA is not among them: its sidebar row shows what it
+  is doing as a shape and a word or its inbox count, with the call controls beside it (call
+  between calls, mute and hang up during one), its rail icon carries the shape, and More's EA row
+  the same. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least the classic height, clear of the window's own
   controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home, Requests and the EA, the agent list, and at
