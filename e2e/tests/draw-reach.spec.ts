@@ -13,7 +13,7 @@ import {
   withDrawMod,
 } from './support/drawings.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { grid } from './support/grid.js'
+import { grid, toggleGrid } from './support/grid.js'
 import { modToggle, setModEnabled } from './support/mods.js'
 import { pickOption } from './support/select.js'
 import { screenOf, terminalIn, typedInput, openTerminalAlone } from './support/terminal.js'
@@ -154,7 +154,7 @@ test('in the grid, New drawing is listed with an agent in the address and withou
   try {
     await withDrawMod(request, async () => {
       await page.goto('/#agents')
-      await page.getByRole('button', { name: 'Grid', exact: true }).click()
+      await toggleGrid(page)
       await expect(grid(page)).toHaveCount(1)
       await page.keyboard.press('Control+k')
       await page.keyboard.type('>New drawing')

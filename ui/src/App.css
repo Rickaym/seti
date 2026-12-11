@@ -327,6 +327,10 @@ html[data-titlebar='overlay']
   background: var(--card);
 }
 
+[data-frame='calm'] .wordmark-backdrop {
+  background: var(--sidebar);
+}
+
 .wordmark-text {
   position: relative;
   font-variant-ligatures: none;
