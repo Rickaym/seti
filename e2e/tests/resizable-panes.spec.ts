@@ -27,56 +27,56 @@ async function drag(page: Page, handle: Locator, dx: number): Promise<void> {
   await page.mouse.up()
 }
 
-test('the agent list resizes by drag, keeps its width across a reload and resets on double-click', async ({ page }) => {
+test('the sidebar resizes by drag, keeps its width across a reload and resets on double-click', async ({ page }) => {
   await seedIdleAgent('Pane resize agent')
   await page.goto('/#agents')
-  const handle = splitter(page, 'Resize agent list')
+  const handle = splitter(page, 'Resize sidebar')
   const list = paneOf(handle)
-  await expect(handle).toHaveAttribute('aria-valuenow', '320')
-  expect(await width(list)).toBe(320)
+  await expect(handle).toHaveAttribute('aria-valuenow', '288')
+  expect(await width(list)).toBe(288)
 
   await drag(page, handle, 120)
-  await expect.poll(async () => width(list)).toBe(440)
-  await expect(handle).toHaveAttribute('aria-valuenow', '440')
+  await expect.poll(async () => width(list)).toBe(408)
+  await expect(handle).toHaveAttribute('aria-valuenow', '408')
 
   await page.reload()
-  await expect.poll(async () => width(paneOf(splitter(page, 'Resize agent list')))).toBe(440)
+  await expect.poll(async () => width(paneOf(splitter(page, 'Resize sidebar')))).toBe(408)
 
-  await splitter(page, 'Resize agent list').dblclick()
-  await expect.poll(async () => width(list)).toBe(320)
+  await splitter(page, 'Resize sidebar').dblclick()
+  await expect.poll(async () => width(list)).toBe(288)
   await page.reload()
-  await expect.poll(async () => width(paneOf(splitter(page, 'Resize agent list')))).toBe(320)
+  await expect.poll(async () => width(paneOf(splitter(page, 'Resize sidebar')))).toBe(288)
 })
 
 test('a drag stops at the pane limits', async ({ page }) => {
   await page.goto('/#agents')
-  const handle = splitter(page, 'Resize agent list')
+  const handle = splitter(page, 'Resize sidebar')
   const list = paneOf(handle)
   await drag(page, handle, -400)
-  await expect.poll(async () => width(list)).toBe(220)
+  await expect.poll(async () => width(list)).toBe(240)
   await drag(page, handle, 900)
-  await expect.poll(async () => width(list)).toBe(560)
+  await expect.poll(async () => width(list)).toBe(448)
   await handle.dblclick()
 })
 
 test('splitters take arrow keys, Home and End, and the keyed width persists', async ({ page }) => {
   await page.goto('/#settings')
-  const handle = splitter(page, 'Resize settings list')
+  const handle = splitter(page, 'Resize sidebar')
   const list = paneOf(handle)
   await handle.focus()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowRight')
-  await expect(handle).toHaveAttribute('aria-valuenow', String(224 + 32))
+  await expect(handle).toHaveAttribute('aria-valuenow', String(288 + 32))
   await page.keyboard.press('End')
-  await expect.poll(async () => width(list)).toBe(400)
+  await expect.poll(async () => width(list)).toBe(448)
   await page.keyboard.press('Home')
-  await expect.poll(async () => width(list)).toBe(180)
+  await expect.poll(async () => width(list)).toBe(240)
   await page.keyboard.press('PageUp')
-  await expect.poll(async () => width(list)).toBe(244)
+  await expect.poll(async () => width(list)).toBe(304)
 
   await page.reload()
-  await expect.poll(async () => width(paneOf(splitter(page, 'Resize settings list')))).toBe(244)
-  await splitter(page, 'Resize settings list').dblclick()
+  await expect.poll(async () => width(paneOf(splitter(page, 'Resize sidebar')))).toBe(304)
+  await splitter(page, 'Resize sidebar').dblclick()
 })
 
 test('the group chat, Files and Processes panels resize from their left edge', async ({ page }) => {

@@ -4,10 +4,13 @@ import { Hint } from '@/components/Hint'
 import { NeedsYouCount } from '@/components/NeedsYouCount'
 import { SectionCount } from '@/components/SectionCount'
 import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-store'
+import { PaneSplitter } from '@/components/resize/ResizablePane'
+import { usePaneResize } from '@/components/resize/usePaneResize'
 import { chordAria, chordLabel, CHORDS, sectionChord } from '@/components/shortcuts/chords'
 import { StatusSection } from '@/components/status-bar/StatusSection'
 import { Button } from '@/components/ui/button'
 import { mayLeave } from '@/lib/leave-guard'
+import { PANES } from '@/lib/pane-size'
 import { navigate, type Route } from '@/lib/route'
 import { sectionRegistry, useSectionBadge, type SectionKey, type SidebarItem } from '@/lib/sections'
 import { openStartPage } from '@/lib/start-context'
@@ -201,17 +204,25 @@ function Rail({ route }: { route: Route }) {
 /** The Calm frame's left side on wide screens, in full or as a rail of icons, over the status. */
 export function CalmSidebar({ route }: { route: Route }) {
   const open = useCalmSidebarOpen()
+  const ref = useRef<HTMLElement>(null)
+  const { style, control } = usePaneResize(ref, PANES.sidebar, 'start')
   return (
     <aside
+      ref={ref}
       aria-label="Sidebar"
       data-shape={open ? 'open' : 'rail'}
-      className={cn('flex min-h-0 shrink-0 flex-col border-r border-border bg-sidebar', open ? 'w-72' : 'w-16')}
+      style={open ? style : undefined}
+      className={cn(
+        'relative flex min-h-0 shrink-0 flex-col border-r border-border bg-sidebar',
+        open ? 'w-(--pane-w) max-w-(--pane-max)' : 'w-16',
+      )}
     >
       {open ? <FullSidebar route={route} /> : <Rail route={route} />}
       <div className="shrink-0 border-t border-border">
         <ToolGrid shape={open ? 'row' : 'column'} route={route} />
         <StatusSection shape={open ? 'lines' : 'rail'} />
       </div>
+      {open && <PaneSplitter label="Resize sidebar" side="start" control={control} />}
     </aside>
   )
 }
