@@ -156,7 +156,7 @@ import {
   THREAD_FOLLOWS,
   THREAD_READERS,
 } from './schema-threads.js'
-import { TOOL_USAGE } from './schema-usage.js'
+import { ACCOUNT_READINGS, TOOL_USAGE } from './schema-usage.js'
 import { DROP_ESLINTCACHE_DEFAULT, WARM_CACHES } from './schema-warm-caches.js'
 import {
   CHANNEL_SECRET_PENDING,
@@ -371,4 +371,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 192, name: 'agent_root_moves', sql: AGENT_ROOT_MOVES },
   { version: 193, name: 'starter_rule_declines', sql: STARTER_RULE_DECLINES },
   { version: 194, name: 'team_message_client_id', sql: TEAM_MESSAGE_CLIENT_ID },
+  { version: 195, name: 'account_readings', sql: ACCOUNT_READINGS },
 ]

@@ -127,6 +127,10 @@ with another top-level folder.
   (`server/src/usage/decisions.ts`). `server/src/usage/backfill.ts` counts what was stored before
   migration 158 in the background, an agent per transaction with a pause after each page of 500
   rows, and prunes past 365 days (USE-1 to USE-4).
+- Account limits are assembled by `buildAccountLimits` in `server/src/account-limits.ts` from the
+  sources in `account-limits-sources.ts`; `account-limits-read.ts` gates and backs off the reads
+  that reach a provider and keeps each account's last reading in `account_reading` (LIM-1 to
+  LIM-3).
 - Redis holds only what can be rebuilt: GitHub PR lists and the GraphQL budget, capability and
   account probes, the EA's live context, and pub/sub for agent events and group chat across
   processes. It keeps nothing on disk and never holds a token. `SETI_REDIS_URL=off` costs cache

@@ -1,8 +1,12 @@
-import type { AccountHealthState, AccountStatus, UsageWindow } from '@seti/shared'
+import type { AccountHealthState, AccountLimit, AccountStatus, UsageWindow } from '@seti/shared'
 import { Check, KeyRound, Save, Settings, UserRound, UserRoundX, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
+  accountWords,
   clockTime,
+  hotElsewhere,
+  lowerFirst,
+  percent,
   planName,
   usageLines,
   usageMeter,
@@ -25,6 +29,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { activeLogin, switchLogin, useAccount } from '@/hooks/useAccount'
+import { useAccountLimits } from '@/hooks/useAccountLimits'
 import { openSettingsCard } from '@/lib/route'
 import { cn } from '@/lib/utils'
 
@@ -56,12 +61,21 @@ const FILL: Record<Level, string> = {
 const BAR = 'relative h-1.5 w-10 overflow-hidden bg-foreground/15'
 const width = (fill: UsageFill) => `${String(fill.percent)}%`
 
-function WindowBar({ window: w, fill }: { window: UsageWindow; fill: UsageFill }) {
+function WindowBar({
+  window: w,
+  fill,
+  account,
+}: {
+  window: UsageWindow
+  fill: UsageFill
+  account?: string | undefined
+}) {
   return (
     <span
       className={BAR}
       data-testid="usage-bar"
       data-window={w.key}
+      data-account={account}
       data-level={fill.level}
       data-percent={Math.round(fill.percent)}
     >
@@ -172,7 +186,31 @@ function LoginMenu({ status, children }: { status: AccountStatus; children: Reac
 
 const ofLogin = (name: string | undefined) => (name === undefined ? '' : ` ${name}`)
 
-function AccountHint({ status, switchable }: { status: AccountStatus; switchable: boolean }) {
+/** Each other account in one line, when there is more than the login in use. */
+function OtherAccounts({ accounts }: { accounts: readonly AccountLimit[] }) {
+  if (accounts.length < 2) {
+    return null
+  }
+  return (
+    <span className="grid border-t border-border pt-1" data-testid="account-lines">
+      {accounts.map((account) => (
+        <span key={account.key} className="truncate">
+          {account.label}: {accountWords(account) ?? 'no limits to read'}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+function AccountHint({
+  status,
+  accounts,
+  switchable,
+}: {
+  status: AccountStatus
+  accounts: readonly AccountLimit[]
+  switchable: boolean
+}) {
   const { state, message } = status.health
   const lines = usageLines(state === 'ok' ? (status.usage?.windows ?? []) : [])
   const name = activeLogin(status.logins)?.name
@@ -182,6 +220,7 @@ function AccountHint({ status, switchable }: { status: AccountStatus; switchable
       {lines.map((line) => (
         <span key={line}>{line}</span>
       ))}
+      <OtherAccounts accounts={accounts} />
       <span>
         Checked {clockTime(status.fetched_at)}. {switchable ? 'Click to switch logins.' : 'Click for details.'}
       </span>
@@ -189,11 +228,21 @@ function AccountHint({ status, switchable }: { status: AccountStatus; switchable
   )
 }
 
-/** The bar's face of the account: health icon, the login in use and its plan meters. */
-function AccountBadge({ status }: { status: AccountStatus }) {
+type HotOther = ReturnType<typeof hotElsewhere>
+
+/** Another account's window near its limit, when it is fuller than the login's own hot window. */
+function hotOther(status: AccountStatus, accounts: readonly AccountLimit[]): HotOther {
+  const own = usageMeter(status.health.state === 'ok' ? (status.usage?.windows ?? []) : [])?.hottest ?? null
+  const other = hotElsewhere(accounts)
+  return other !== null && other.fill.percent > (own?.fill.percent ?? 0) ? other : null
+}
+
+/** The bar's face: health icon, the login in use, its plan meters and the fullest other window. */
+function AccountBadge({ status, other }: { status: AccountStatus; other: HotOther }) {
   const { state } = status.health
   const Icon = ICON[state]
   const meter = usageMeter(state === 'ok' ? (status.usage?.windows ?? []) : [])
+  const hot = other ?? meter?.hottest ?? null
   const login = activeLogin(status.logins)
   return (
     <>
@@ -204,33 +253,39 @@ function AccountBadge({ status }: { status: AccountStatus }) {
         </span>
       )}
       {meter && (meter.primary !== null || meter.weekly !== null) && <MeterBar meter={meter} />}
-      {meter?.hottest && <WindowBar window={meter.hottest.window} fill={meter.hottest.fill} />}
+      {hot && <WindowBar window={hot.window} fill={hot.fill} account={other?.account.key} />}
     </>
   )
 }
 
-function summaryOf(status: AccountStatus): string {
+function summaryOf(status: AccountStatus, other: HotOther): string {
   const { state } = status.health
   const words = usageWords(state === 'ok' ? (status.usage?.windows ?? []) : [])
-  return words === '' ? STATE_WORDS[state] : words
+  const own = words === '' ? STATE_WORDS[state] : words
+  if (other === null) {
+    return own
+  }
+  return `${own}; ${other.account.label} ${lowerFirst(other.window.label)} ${percent(other.window.utilization)}`
 }
 
 export function AccountItem() {
   const { data } = useAccount()
+  const accounts = useAccountLimits().data?.accounts ?? null
   useLoginSwitching(data?.logins)
   if (!data) {
     return null
   }
   const switchable = data.logins.accounts.length > 0
+  const other = hotOther(data, accounts ?? [])
   const item = (
     <StatusBarItem
-      label={`Claude account${ofLogin(activeLogin(data.logins)?.name)}: ${summaryOf(data)}`}
+      label={`Claude account${ofLogin(activeLogin(data.logins)?.name)}: ${summaryOf(data, other)}`}
       name="Plan usage"
       tone={tone(data.health.state)}
-      tooltip={<AccountHint status={data} switchable={switchable} />}
+      tooltip={<AccountHint status={data} accounts={accounts ?? []} switchable={switchable} />}
       onClick={switchable ? undefined : openSettings}
     >
-      <AccountBadge status={data} />
+      <AccountBadge status={data} other={other} />
     </StatusBarItem>
   )
   return switchable ? <LoginMenu status={data}>{item}</LoginMenu> : item

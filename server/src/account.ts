@@ -14,12 +14,14 @@ import { z } from 'zod'
 import { mergeWindows, parseRateLimitEvent, parseUsage, type UsageReading } from './account-usage.js'
 import { audit } from './audit.js'
 import { idlePrompt, probeEnv, withTimeout } from './capabilities.js'
+import { claudeTokenSetAt } from './claude-credential.js'
 import { hostLoginKey, loginsView } from './claude-logins.js'
 import { errorText } from './error-text.js'
 import { cache } from './redis.js'
 import { openAccountProbe } from './runtimes/claude/probes.js'
 import { accountSignals, type StoredTaskMessage } from './store/account.js'
 import { auditEvents } from './store/audit.js'
+import { sandboxPolicy } from './store/sandbox.js'
 
 /** The slice of an SDK Query the account check uses, so tests can inject a fake. */
 export interface AccountSession {
@@ -248,7 +250,8 @@ export interface TaskSignals {
 
 const latestOf = (a: string | null, b: string | null) => (a === null || (b !== null && b > a) ? b : a)
 
-const streamWindows = (events: readonly RateLimitObservation[]) =>
+/** Each window's newest reading across events given newest first. */
+export const streamWindows = (events: readonly RateLimitObservation[]) =>
   events.reduceRight<UsageWindow[]>((merged, event) => mergeWindows(merged, event.windows), [])
 
 /** Each window keeps its newest reading, from the usage API or a later agent rate limit event. */
@@ -289,10 +292,37 @@ export function buildStatus(
 /** Enough recent events that a window an event left out still has a reading. */
 const RATE_LIMIT_EVENTS_READ = 20
 
+/** Agents' recent rate limit events, newest first, by the Claude credential they signed in with. */
+export interface EventsByLogin {
+  host: RateLimitObservation[]
+  /** Those of sandboxed agents since a stored token began to sign them in. */
+  token: RateLimitObservation[]
+  /** When the stored token began to sign sandboxed agents in; null while it does not. */
+  tokenSince: string | null
+}
+
+export async function eventsByLogin(): Promise<EventsByLogin> {
+  const [rows, setAt, policy] = await Promise.all([
+    accountSignals.recentRateLimitEvents(RATE_LIMIT_EVENTS_READ),
+    claudeTokenSetAt(),
+    sandboxPolicy.get(),
+  ])
+  const tokenSince = policy.enabled ? setAt : null
+  const split: EventsByLogin = { host: [], token: [], tokenSince }
+  for (const row of rows) {
+    const event = toRateLimitObservation(row)
+    const onToken = event !== null && tokenSince !== null && row.sandbox && event.at > tokenSince
+    if (event !== null) {
+      split[onToken ? 'token' : 'host'].push(event)
+    }
+  }
+  return split
+}
+
 /** Agent signals from before the latest login switch belong to the previous login. */
 async function readSignals(): Promise<TaskSignals> {
   const [events, failure, lastSuccessAt, switched] = await Promise.all([
-    accountSignals.recentRateLimitEvents(RATE_LIMIT_EVENTS_READ),
+    eventsByLogin(),
     accountSignals.latestLoginFailure(),
     accountSignals.latestSuccessAt(),
     auditEvents.latest('account.switched'),
@@ -300,7 +330,7 @@ async function readSignals(): Promise<TaskSignals> {
   const since = switched?.at ?? ''
   const loginFailure = failure ? toTaskLoginError(failure) : null
   return {
-    rateLimitEvents: events.flatMap((event) => toRateLimitObservation(event) ?? []).filter((event) => event.at > since),
+    rateLimitEvents: events.host.filter((event) => event.at > since),
     loginFailure: loginFailure !== null && loginFailure.at > since ? loginFailure : null,
     lastSuccessAt,
   }

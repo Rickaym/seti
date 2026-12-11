@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { usageWindows, type UsageWindow } from './account.js'
+import { lenientArray, orDefault, type ResponseSchema } from './lenient.js'
 
 /** What a counted name is: a runtime's tool, an MCP tool, a Seti tool, a skill or a command. */
 export const USAGE_KINDS = ['builtin', 'mcp', 'seti', 'skill', 'command'] as const
@@ -95,4 +97,83 @@ export interface UsageReport {
   agents: UsageAgent[]
   /** Every name the user answered a permission ask for, the most asks first. */
   asks: UsageRow[]
+}
+
+/** The runtimes whose accounts Settings, Usage lists; `endpoint` is a custom endpoint's key. */
+export const LIMIT_RUNTIMES = ['claude', 'codex', 'gemini', 'endpoint'] as const
+export type LimitRuntime = (typeof LIMIT_RUNTIMES)[number]
+
+/**
+ * Where a reading came from: Claude Code's usage API, agents' rate limit events, both, or the
+ * last reading kept from when the login was in use.
+ */
+export const LIMIT_SOURCES = ['usage_api', 'task_stream', 'mixed', 'kept'] as const
+export type LimitSource = (typeof LIMIT_SOURCES)[number]
+
+/**
+ * One account agents sign in with and its plan limits. The label is safe to show: a saved
+ * login's name, a masked email, a connection's or endpoint's name; never a token or key.
+ */
+export interface AccountLimit {
+  /** Stable and opaque: the same account seen through several agents or sandboxes is one key. */
+  key: string
+  runtime: LimitRuntime
+  label: string
+  /** The plan, the masked email or the kind of key, when there is one. */
+  detail: string | null
+  /** For a Claude login: whether Claude Code on this machine uses it now. */
+  in_use: boolean
+  /** Empty when the runtime reports no limits for the account; `note` says why. */
+  windows: UsageWindow[]
+  source: LimitSource | null
+  /** When the windows were read; null when they never were. */
+  read_at: string | null
+  /** A plain reason when no windows are read, or where an older reading comes from. */
+  note: string | null
+  /** The agents not archived that sign in with it, at most `AGENTS_LISTED` of them. */
+  agents: { id: string; title: string }[]
+  agent_count: number
+}
+
+export const AGENTS_LISTED = 20
+
+/** Every account agents sign in with, those nearest a limit first. */
+export interface AccountLimits {
+  accounts: AccountLimit[]
+  /** When Seti last asked the providers; each reading says when it was read. */
+  checked_at: string | null
+  /** After a failed read, the earliest time a Refresh asks the provider again. */
+  retry_at: string | null
+}
+
+export const accountLimitsRefreshInput = z.object({}).strict()
+
+const limitAgent = z.object({ id: z.string(), title: z.string() })
+
+const accountLimitSchema = z.object({
+  key: z.string(),
+  runtime: z.enum(LIMIT_RUNTIMES),
+  label: z.string(),
+  detail: orDefault('account detail', z.string().nullable(), null),
+  in_use: orDefault('account in use', z.boolean(), false),
+  windows: usageWindows,
+  source: orDefault('reading source', z.enum(LIMIT_SOURCES).nullable(), null),
+  read_at: orDefault('reading time', z.string().nullable(), null),
+  note: orDefault('account note', z.string().nullable(), null),
+  agents: lenientArray('account agent', limitAgent),
+  agent_count: orDefault('account agents', z.number(), 0),
+})
+
+export const accountLimitsSchema = z.object({
+  accounts: lenientArray('account', accountLimitSchema),
+  checked_at: orDefault('checked_at', z.string().nullable(), null),
+  retry_at: orDefault('retry_at', z.string().nullable(), null),
+}) satisfies ResponseSchema<AccountLimits>
+
+/** The fullest window of an account, or null when it reports none with a value. */
+export function tightestWindow(windows: readonly UsageWindow[]): UsageWindow | null {
+  return windows.reduce<UsageWindow | null>(
+    (top, w) => (w.utilization !== null && (top === null || w.utilization > (top.utilization ?? 0)) ? w : top),
+    null,
+  )
 }

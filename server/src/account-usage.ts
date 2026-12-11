@@ -29,6 +29,9 @@ const usageSchema = z.object({
     .nullable(),
 })
 
+/** Why an API key or a cloud provider's login has no plan windows; not a failed read. */
+export const NO_PLAN_LIMITS = 'Plan limits do not apply to this login'
+
 export type UsageReading = { ok: true; windows: UsageWindow[] } | { ok: false; reason: string }
 
 type RawWindow = { utilization?: number | null | undefined; resets_at?: string | null | undefined } | null | undefined
@@ -47,7 +50,7 @@ export function parseUsage(raw: unknown): UsageReading {
   }
   const limits = parsed.data.rate_limits
   if (!parsed.data.rate_limits_available || limits === null) {
-    return { ok: false, reason: 'Plan limits do not apply to this login' }
+    return { ok: false, reason: NO_PLAN_LIMITS }
   }
   const windows = [
     ...PLAN_WINDOWS.flatMap(([key, label]) => toWindow(key, label, limits[key])),

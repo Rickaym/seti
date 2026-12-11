@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Sparkline } from '@/components/Sparkline'
 import { useCommandCatalog } from '@/hooks/useCommandCatalog'
 import { useCurrentWorkspace } from '@/hooks/useWorkspaces'
+import { AccountsSection } from '@/panels/usage/AccountsSection'
 import { AgentsCard, HoursCard, SkillsCard } from '@/panels/usage/AgentCards'
 import { AsksCard, ServersCard, ToolsCard } from '@/panels/usage/ToolCards'
 import { ALL_WORKSPACES, UsageFilters } from '@/panels/usage/UsageFilters'
@@ -59,7 +60,7 @@ function initialFilter(): Omit<UsageFilter, 'workspace'> & { workspace: string |
   }
 }
 
-/** Which tools, MCP servers and skills agents used, from the counts Seti keeps as they work. */
+/** Account limits, then which tools, MCP servers and skills agents used, as Seti counts them. */
 export function UsagePage() {
   const { workspaces, currentId } = useCurrentWorkspace()
   const [chosen, setChosen] = useState(initialFilter)
@@ -70,10 +71,11 @@ export function UsagePage() {
       header={
         <SettingsHeader
           title="Usage"
-          description="Which tools, MCP servers and skills agents use, counted as they work. Names and counts only; Seti never stores what a call was given or returned."
+          description="The limits of every account agents sign in with, then which tools, MCP servers and skills agents use, counted as they work. Names and counts only; Seti never stores what a call was given or returned."
         />
       }
     >
+      <AccountsSection />
       <UsageFilters filter={filter} workspaces={workspaces} onChange={setChosen} />
       {error !== null && (
         <div className="mb-4 border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
