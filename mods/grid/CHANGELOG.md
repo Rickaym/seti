@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+With the Calm layout on, panels are rounded columns on the page, an empty one a dashed outline,
+and the toolbar's buttons are quiet like its toggles.
+
 ## 1.3.0
 
 A terminal panel's header carries the icons mods put in a terminal's bar, such as Runbook, and its

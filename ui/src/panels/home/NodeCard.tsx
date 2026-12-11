@@ -7,6 +7,7 @@ import {
 } from '@seti/shared'
 import { ArrowUpRight, X } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { usd } from '@/lib/money'
@@ -130,17 +131,22 @@ export function NodeCard({
   onOpen: (() => void) | null
   onClose: (() => void) | null
 }) {
+  const [calm] = useCalmLayout()
   const task = node.taskId === null ? undefined : ctx.tasks.get(node.taskId)
   const title = node.kind === 'agent' && task !== undefined ? task.title : node.label
   return (
     <div
       role="dialog"
       aria-label={title}
-      className="flex flex-col gap-2 border border-border bg-popover p-3 text-xs text-popover-foreground shadow-md"
+      className="flex flex-col gap-2 border border-border bg-popover p-3 text-xs text-popover-foreground shadow-md calm:rounded-[14px] calm:border-input calm:p-3.5 calm:text-[13px]"
     >
       <div className="flex items-start gap-2">
         {node.color !== null && (
-          <span {...agentColorAttr(node.color)} aria-hidden className="mt-1 size-2.5 shrink-0 bg-(--agent-stripe)" />
+          <span
+            {...agentColorAttr(node.color)}
+            aria-hidden
+            className="mt-1 size-2.5 shrink-0 bg-(--agent-stripe) calm:hidden"
+          />
         )}
         <h3 className={cn('line-clamp-2 min-w-0 flex-1 font-semibold', node.kind !== 'agent' && 'break-all')}>
           {title}
@@ -153,7 +159,12 @@ export function NodeCard({
       </div>
       {body(node, ctx)}
       {onOpen !== null && (
-        <Button size="sm" className="self-start" onClick={onOpen}>
+        <Button
+          size="sm"
+          variant={calm ? 'outline' : 'default'}
+          className="self-start calm:h-8 calm:rounded-lg calm:px-3"
+          onClick={onOpen}
+        >
           <ArrowUpRight />
           Open
         </Button>

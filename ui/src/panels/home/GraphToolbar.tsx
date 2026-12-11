@@ -5,6 +5,10 @@ import { Button } from '@/components/ui/button'
 import { useNarrow } from '@/hooks/useMedia'
 import type { GraphFilters } from './graph-model'
 
+/** Fit in the Calm layout: a quiet button after a hairline, like the toggles before it. */
+const CALM_FIT =
+  'calm:rounded-lg calm:border-transparent calm:bg-transparent calm:text-muted-foreground calm:shadow-none calm:hover:bg-accent calm:hover:text-foreground calm:dark:border-transparent calm:dark:bg-transparent calm:dark:hover:bg-accent'
+
 const TOGGLES: [key: keyof GraphFilters, label: string, icon: LucideIcon, hint: string][] = [
   ['repos', 'Repos', FolderGit2, 'Show the repos agents work in'],
   ['tools', 'Tools', Plug, 'Show the tool calls running now'],
@@ -39,9 +43,11 @@ export function GraphToolbar({
           iconOnly={narrow}
         />
       ))}
+      <span aria-hidden className="mx-1 hidden h-4 w-px bg-border calm:block" />
       <Hint text="Frame every node">
         <Button
           variant="outline"
+          className={CALM_FIT}
           size={narrow ? 'icon-sm' : 'sm'}
           aria-label={narrow ? 'Fit' : undefined}
           onClick={onFit}

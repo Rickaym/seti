@@ -31,7 +31,7 @@ export function AgentBoard({
   return (
     <section aria-labelledby="home-agents" className="flex flex-col gap-2">
       <h2 id="home-agents" className="flex items-center gap-1.5 text-sm font-semibold">
-        <Trophy className="size-4" aria-hidden />
+        <Trophy className="size-4 calm:hidden" aria-hidden />
         Agents
       </h2>
       {rows.length === 0 ? (
@@ -58,13 +58,15 @@ export function AgentBoard({
                 onBlur={() => {
                   onHighlight(null)
                 }}
-                className="focus-ring flex w-full items-center gap-2 py-1.5 text-left text-xs hover:bg-accent max-md:min-h-11"
+                className="focus-ring flex w-full items-center gap-2 py-1.5 text-left text-xs hover:bg-accent max-md:min-h-11 calm:gap-2.5 calm:rounded-lg calm:px-1.5 calm:text-[13px]"
               >
-                <span className="w-4 shrink-0 text-right text-muted-foreground tabular-nums">{index + 1}</span>
+                <span className="w-4 shrink-0 text-right text-muted-foreground tabular-nums calm:hidden">
+                  {index + 1}
+                </span>
                 <span
                   aria-hidden
                   className={cn(
-                    'size-2.5 shrink-0',
+                    'size-2.5 shrink-0 calm:hidden',
                     task.color === null ? 'bg-muted-foreground' : 'bg-(--agent-stripe)',
                   )}
                 />
