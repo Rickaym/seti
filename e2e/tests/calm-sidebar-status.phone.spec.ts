@@ -40,7 +40,9 @@ test('on a phone More holds the status items as one block below the tools', asyn
     await expectTouchTarget(statusBar(page).getByRole('button', { name }).first(), String(name))
   }
   await expect(statusBar(page).getByText('Sample on')).toBeVisible()
-  await expect(statusBar(page).getByRole('group', { name: 'EA', exact: true })).toBeVisible()
+  await expect(statusBar(page).getByRole('button', { name: 'Away off' })).toHaveText('Away')
+  await expect(statusBar(page).getByRole('button', { name: /^Claude account/ })).toHaveText('Logged out')
+  await expect(statusBar(page).getByRole('group', { name: 'EA', exact: true })).toHaveCount(0)
   await expectFitsPhone(page, 'the Status block under More')
   await statusBar(page).getByRole('button', { name: '12 missed' }).tap()
   await expect(page).toHaveURL(/#requests/)

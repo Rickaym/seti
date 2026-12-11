@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils'
 
 /**
  * The sky's end: the needs-you count and, during a call, the EA. Where no sidebar shows, the
- * Status list is a sheet the strip keeps, marked here only while something has failed.
+ * strip is the band alone: needs you stays mounted for the app badge but the tab bar counts it,
+ * the call is one small mark, and the Status sheet's mark shows only while something has failed.
  */
 export function SkyStatus({ phone }: { phone: boolean }) {
   const needsYou = useStatusItems('work').filter((item) => item.key === NEEDS_YOU)
@@ -14,7 +15,7 @@ export function SkyStatus({ phone }: { phone: boolean }) {
   return (
     <div data-slot="sky-status" className={cn('flex min-w-0 shrink-0 items-stretch', !phone && 'pr-1')}>
       {needsYou.map(({ key, name, view: View }) => (
-        <div key={key} className="flex shrink-0 items-stretch empty:hidden">
+        <div key={key} hidden={phone} className="flex shrink-0 items-stretch empty:hidden">
           <Item name={name}>
             <View />
           </Item>

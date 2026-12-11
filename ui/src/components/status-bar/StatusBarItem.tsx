@@ -14,6 +14,18 @@ export function ItemHint({ title, children }: { title: ReactNode; children?: Rea
   )
 }
 
+/** A word beside an item's icon in the Calm Status section, so its line reads without hovering. */
+export function CalmWord({ children }: { children: ReactNode }) {
+  if (useContext(RowContext) !== null) {
+    return null
+  }
+  return (
+    <span aria-hidden className="hidden calm:inline">
+      {children}
+    </span>
+  )
+}
+
 const ITEM =
   'flex h-full items-center gap-1.5 px-2 whitespace-nowrap outline-none pointer-coarse:min-w-11 pointer-coarse:justify-center pointer-coarse:px-2'
 

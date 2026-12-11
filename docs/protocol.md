@@ -3431,14 +3431,20 @@ Optional and off by default: a maintenance session per agent that consolidates i
   "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
   the room between the pills, and a click on the sky outside them opens Today. The bar holds nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
-  this document names it, sit in a Status section under the sidebar's tools: the work items on one
-  line, then a health mark in the worst health state, every health item that warns or fails as
-  itself, and the plan meter on the next. Only a failure takes the failure colour there; warnings
+  this document names it, sit in a Status section under the sidebar's tools: Update, Missed and
+  mods' items on one line, which takes no room when empty, then a health mark in the worst health
+  state, every health item that warns or fails as itself, Away and the plan meter on the next.
+  Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
+  a tooltip and to screen readers. Only a failure takes the failure colour there; warnings
   and the rest are muted, and the mark's shape says the state. The mark opens Status, a row per
   item the section has no room for and per health item, each linking to its page; the palette's
   Status command opens it too. Items never overlap or shrink: those a line has no room for fold
-  into Status, mods' items first, then Away, Missed, Update, the plan meter, the EA and last the
-  warning health items, and the mark counts them. Collapsed to a rail the section is the mark
+  into Status, mods' items first, then Away, Missed, Update, the plan meter and last the warning
+  health items, and the mark counts them. The EA is not among them: its sidebar row shows what it
+  is doing as a shape and a word or its inbox count, with the call controls beside it (call
+  between calls, mute and hang up during one), its rail icon carries the shape at its corner, and
+  More's EA row the same; More then leaves the EA out of its settings groups, since the EA's page
+  opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least the classic height, clear of the window's own
   controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home, Requests and the EA, the agent list, and at
@@ -3460,9 +3466,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
   and the mods' navigation views; an open agent or settings page takes the screen without the tab
-  bar. The phone strip keeps the sky bar's short set; the other status items sit in one block
-  under More, below the tools, and the strip marks health only while something has failed, which
-  opens Status as a sheet.
+  bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
+  carries the weather in words or the time for screen readers. The Agents tab counts the agents
+  that need the user; a live EA call is one small mark at the strip's end that opens the call's
+  controls; the strip marks health only while something has failed, which opens Status as a
+  sheet; and the other status items sit in one block under More, below the tools.
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for

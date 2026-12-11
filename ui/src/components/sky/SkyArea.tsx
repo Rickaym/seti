@@ -2,11 +2,12 @@ import { useRef, useState, type ReactNode } from 'react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { cn } from '@/lib/utils'
 import { DaylightBand } from './DaylightBand'
-import { Readout, StripReadout } from './Readout'
+import { Readout } from './Readout'
 import { Today, TodayLinks } from './Today'
+import { clock } from './model'
 import { SkyReadingProvider } from './reading'
+import { useSkyReading } from './reading-context'
 import { useSkyEntry } from './sky-entries'
 import { useOverlayInset } from './useOverlayInset'
 
@@ -114,20 +115,31 @@ function WideSky({ start, end }: Overlay) {
   )
 }
 
-/** The phone strip's band and words; a tap on either opens Today as a sheet. */
+/** What the phone's band says to a screen reader: the weather in words, else the time. */
+function useStripName(): string {
+  const { now, report } = useSkyReading()
+  const words = report?.state === 'ready' ? report.words : null
+  return `Today: ${words ?? clock(now)}`
+}
+
+/** The phone strip is the band alone, edge to edge; a tap opens Today with the words as a sheet. */
 function PhoneSky() {
   const [open, setOpen] = useState(false)
+  const name = useStripName()
   const show = () => {
     setOpen(true)
   }
   return (
     <>
-      <button type="button" aria-haspopup="dialog" className="flex min-w-0 flex-1 items-stretch" onClick={show}>
-        <span data-slot="sky-band" className="flex min-w-40 flex-1 items-stretch">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={name}
+        className="flex min-w-0 flex-1 items-stretch"
+        onClick={show}
+      >
+        <span data-slot="sky-band" className="flex min-w-0 flex-1 items-stretch">
           <DaylightBand />
-        </span>
-        <span data-slot="sky-readout" className={cn(READOUT, 'shrink overflow-hidden')}>
-          <StripReadout />
         </span>
       </button>
       <Sheet open={open} onOpenChange={setOpen}>

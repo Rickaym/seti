@@ -1,6 +1,6 @@
 import { chooseTheme } from './support/calm-themes.js'
 import { expect, test } from './support/fixtures.js'
-import { appHeader, failureMark, healthSheet, needsYouItem } from './support/frame.js'
+import { agentsTabCount, appHeader, failureMark, healthSheet, needsYouItem, stripText } from './support/frame.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { crowdSky, expectApart, quietSky, visibleBoxes } from './support/sky-crowd.js'
 
@@ -12,7 +12,7 @@ test.afterEach(async ({ request }) => {
 })
 
 for (const theme of ['default', 'catppuccin.catppuccin', 'claude-theme.claude']) {
-  test(`on a phone the crowded strip keeps its short set, a touch target tall, nothing overlapping (${theme}, light)`, async ({
+  test(`on a phone the crowded strip is the band alone, a touch target tall, nothing overlapping (${theme}, light)`, async ({
     page,
     request,
   }) => {
@@ -23,27 +23,26 @@ for (const theme of ['default', 'catppuccin.catppuccin', 'claude-theme.claude'])
     })
     await page.goto('/')
     const strip = appHeader(page)
-    await expect(needsYouItem(page)).toBeVisible()
+    await expect(agentsTabCount(page)).toBeVisible()
+    await expect(needsYouItem(page)).toBeHidden()
+    await expect.poll(async () => stripText(page)).toBe('')
     await expect(strip.getByRole('button', { name: /^Claude account|missed$|^Away|^Disk/ })).toHaveCount(0)
     await expectTouchTarget(strip.getByRole('button').first(), 'the sky')
-    await expectTouchTarget(needsYouItem(page), 'needs you')
     await expectTouchTarget(failureMark(page), 'the failure mark', 'both')
     await expect
       .poll(async () => {
-        const parts = await visibleBoxes(
-          strip.locator('[data-slot="sky-band"], [data-slot="sky-readout"] > *, [data-slot="sky-status"] button'),
-        )
+        const parts = await visibleBoxes(strip.locator('[data-slot="sky-band"], [data-slot="sky-status"] button'))
         expectApart(parts)
         return parts.length
       })
-      .toBeGreaterThan(2)
+      .toBeGreaterThan(1)
   })
 }
 
 test('on a phone the Status sheet lists every item the strip leaves out', async ({ page, request }) => {
   await crowdSky(page, request)
   await page.goto('/')
-  await expect(needsYouItem(page)).toBeVisible()
+  await expect(agentsTabCount(page)).toBeVisible()
   await failureMark(page).tap()
   const sheet = healthSheet(page)
   await expect(sheet.getByRole('button', { name: '12 missed' })).toBeVisible()

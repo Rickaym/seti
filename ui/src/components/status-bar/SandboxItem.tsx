@@ -1,6 +1,6 @@
 import type { GitHubTokenMode } from '@seti/shared'
 import { ShieldCheck, ShieldOff } from 'lucide-react'
-import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
+import { CalmWord, ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { sandboxTone } from '@/components/status-bar/tone'
 import { useSystem } from '@/hooks/useSystem'
 import { navigate } from '@/lib/route'
@@ -38,6 +38,7 @@ export function SandboxItem() {
       }}
     >
       <Icon className="size-3" />
+      <CalmWord>Sandbox</CalmWord>
     </StatusBarItem>
   )
 }
