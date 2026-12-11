@@ -3454,9 +3454,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
   and the mods' navigation views; an open agent or settings page takes the screen without the tab
-  bar. The phone strip keeps the sky bar's short set; the other status items sit in one block
-  under More, below the tools, and the strip marks health only while something has failed, which
-  opens Status as a sheet.
+  bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
+  carries the weather in words or the time for screen readers. The Agents tab counts the agents
+  that need the user; a live EA call is one small mark at the strip's end that opens the call's
+  controls; the strip marks health only while something has failed, which opens Status as a
+  sheet; and the other status items sit in one block under More, below the tools.
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for
