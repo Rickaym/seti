@@ -64,7 +64,7 @@ export function StatusSection({ shape }: { shape: SectionShape }) {
         {onLine('work').map(box)}
       </div>
       <div ref={health} className={LINE[shape]}>
-        <div role="group" aria-label="Health" className="flex min-w-0 items-stretch">
+        <div role="group" aria-label="Health" className={shape === 'block' ? 'contents' : 'flex min-w-0 items-stretch'}>
           {shape === 'block' ? (
             <StatusMark />
           ) : (

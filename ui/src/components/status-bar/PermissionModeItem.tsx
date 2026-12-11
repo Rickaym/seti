@@ -1,5 +1,5 @@
 import { Lock } from 'lucide-react'
-import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
+import { CalmWord, ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { useSystem } from '@/hooks/useSystem'
 
 export function PermissionModeItem() {
@@ -21,6 +21,7 @@ export function PermissionModeItem() {
       }
     >
       <Lock className="size-3" />
+      <CalmWord>{mode}</CalmWord>
     </StatusBarItem>
   )
 }

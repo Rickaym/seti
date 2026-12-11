@@ -31,7 +31,7 @@ test('on a phone the Agents tab counts needs you, and the rest is one block unde
   await expect(statusBar(page).getByRole('button', { name: /^Claude account/ })).toBeVisible()
   await expect(statusBar(page).getByRole('button', { name: 'Disk filling up' })).toBeVisible()
   await expect(statusBar(page).getByRole('group', { name: 'EA', exact: true })).toHaveCount(0)
-  await expect(menu(page).getByRole('button', { name: /^EA/ }).first()).toBeVisible()
+  await expect(menu(page).getByRole('button', { name: /^EA\b/ })).toHaveCount(1)
   await expectTouchTarget(healthButton(page), 'the health mark', 'both')
   await expectTouchTarget(statusBar(page).getByRole('button', { name: 'Disk filling up' }), 'a warning')
   await expectFitsPhone(page, 'More with the Status block')

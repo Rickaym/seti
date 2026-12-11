@@ -19,7 +19,7 @@ export function EaRow({ item, current, rail }: EaRowProps) {
   const state = useEaNavState()
   const mark =
     state.glyph === null ? null : (
-      <span data-slot="ea-state" className="absolute -top-1 -right-1.5 flex rounded-full bg-sidebar p-px">
+      <span data-slot="ea-state" className="absolute -top-1.5 -right-2.5 flex">
         <StatusGlyph state={state.glyph} size="count" label={null} />
       </span>
     )

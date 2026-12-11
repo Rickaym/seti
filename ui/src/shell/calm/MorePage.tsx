@@ -101,7 +101,7 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
         <Row icon={CircleQuestionMark} label="Shortcuts" onSelect={openGuide} />
         <DarkModeRow />
       </div>
-      <SettingsGroupsNav shape="cards" onPick={onPick} />
+      <SettingsGroupsNav shape="cards" without="ea" onPick={onPick} />
       <NavBottomViews layout="drawer" />
     </div>
   )

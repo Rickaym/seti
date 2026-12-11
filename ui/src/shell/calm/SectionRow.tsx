@@ -37,7 +37,7 @@ function RowParts({ item, rail, end, railMark, count }: PartsProps) {
     return (
       <span className="relative">
         {icon}
-        {count !== null && <SectionCount {...count} className="-top-1.5 -right-2.5 translate-x-0" />}
+        {count !== null && <SectionCount {...count} className="-top-2.5 -right-4 translate-x-0" />}
         {railMark}
       </span>
     )
