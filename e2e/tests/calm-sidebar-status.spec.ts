@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test'
+import { openReadyEa } from './support/calm-ea.js'
 import { chooseTheme } from './support/calm-themes.js'
 import { diskHealth, serveDiskHealth } from './support/disk.js'
 import { expect, test } from './support/fixtures.js'
 import {
   appHeader,
   eaItem,
+  eaRow,
   failureMark,
   healthButton,
   healthSheet,
@@ -18,6 +20,8 @@ import { reportPreloadError } from './support/stale-build.js'
 import { stubOverlay, windowsStrip } from './support/titlebar.js'
 import { band } from './support/weather.js'
 
+test.use({ permissions: ['microphone'] })
+
 test.afterEach(async ({ request }) => {
   await quietSky(request)
   await chooseTheme(request, 'default')
@@ -30,7 +34,6 @@ const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar
 
 /** Every status item but needs you, as the Status list or the section names it. */
 const LISTED: readonly (string | RegExp)[] = [
-  'EA',
   /^Away/,
   /missed$/,
   /^Vim mode/,
@@ -89,7 +92,7 @@ test('every status item but needs you sits under the tools, and folds into Statu
 
   await healthButton(page).click()
   const list = healthSheet(page)
-  await expect(list.getByText('Sample on')).toBeVisible()
+  await expect(statusBar(page).getByText('Sample on').or(list.getByText('Sample on')).first()).toBeVisible()
   for (const name of LISTED) {
     const inSection = statusBar(page).getByRole('button', { name }).or(statusBar(page).getByRole('group', { name }))
     const inList = list.getByLabel(name)
@@ -117,7 +120,7 @@ test('collapsed to the rail the section is one health mark, and every item waits
 
   await healthButton(page).click()
   const list = healthSheet(page)
-  for (const name of ['EA', '12 missed', 'Away off', /^Claude account/, 'Disk filling up']) {
+  for (const name of ['12 missed', 'Away off', /^Claude account/, 'Disk filling up']) {
     await expect(list.getByRole('button', { name }).first()).toBeVisible()
   }
   await list.getByRole('button', { name: '12 missed' }).click()
@@ -126,15 +129,39 @@ test('collapsed to the rail the section is one health mark, and every item waits
   await expect(statusItem(page, '12 missed')).toBeVisible()
 })
 
-test('the EA waits under the tools between calls, and moves to the sky for a call', async ({ page }) => {
+test('the EA shows its state on its sidebar row, not in the Status section, and calls from there', async ({ page }) => {
   await startLayout(page.context(), 'calm')
-  await page.route('**/api/ea/health', async (route) =>
-    route.fulfill({ json: { ok: true, configured: true, missing: [], model: 'm', turn: true } }),
-  )
-  await page.goto('/')
-  await expect(statusBar(page).getByRole('group', { name: 'EA', exact: true })).toBeVisible()
+  await openReadyEa(page)
+  await page.goto('/#home')
+  await expect(statusBar(page).getByRole('group', { name: 'EA', exact: true })).toHaveCount(0)
   await expect(appHeader(page).locator('[data-slot="sky-call"]')).toBeHidden()
-  await expect(eaItem(page)).toHaveCount(1)
+  const row = eaRow(page)
+  await row.getByRole('button', { name: 'Start an EA call' }).click()
+  await expect(eaItem(page).getByTestId('ea-bar-status')).toHaveText('Listening')
+  await expect(row.locator('[data-slot="ea-state"]')).toContainText('Listening')
+  await expect(row.locator('[data-glyph="running"]')).toBeVisible()
+  await page.keyboard.press('Control+b')
+  const mark = sidebar(page).locator('[data-slot="ea-state"]')
+  await expect(mark.locator('[data-glyph="running"]')).toBeVisible()
+  const icon = await mark.locator('xpath=preceding-sibling::*[local-name()="svg"]').boundingBox()
+  const corner = await mark.boundingBox()
+  expect((corner?.x ?? 0) + 1).toBeGreaterThanOrEqual((icon?.x ?? 0) + (icon?.width ?? 0))
+  await page.keyboard.press('Control+b')
+  await row.getByRole('button', { name: 'Hang up the EA call' }).click()
+  await expect(eaItem(page).getByTestId('ea-bar')).toHaveCount(0)
+  await expect(row.locator('[data-slot="ea-state"]')).toHaveCount(0)
+  await row.getByRole('button', { name: /^EA/ }).first().click()
+  await expect(page).toHaveURL(/#ea$/)
+})
+
+test('Away sits on the stats line with the health mark and the plan', async ({ page, request }) => {
+  await startLayout(page.context(), 'calm')
+  await crowdSky(page, request)
+  await page.setViewportSize({ width: 1920, height: 900 })
+  await page.goto('/')
+  const stats = statusBar(page).getByRole('group', { name: 'Health' }).locator('..')
+  await expect(stats.locator('[data-fold-key="away"]')).toBeAttached()
+  await expect(statusBar(page).getByRole('group', { name: 'Work' }).locator('[data-fold-key="away"]')).toHaveCount(0)
 })
 
 test('Update shows under the tools while a new build waits', async ({ page }) => {

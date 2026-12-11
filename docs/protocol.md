@@ -3428,14 +3428,20 @@ Optional and off by default: a maintenance session per agent that consolidates i
   header so the day's band keeps its size, with the wordmark, the day's band, the time and the
   weather in words, the "N need you" item and, during an EA call, the call's item, and nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
-  this document names it, sit in a Status section under the sidebar's tools: the work items on one
-  line, then a health mark in the worst health state, every health item that warns or fails as
-  itself, and the plan meter on the next. Only a failure takes the failure colour there; warnings
+  this document names it, sit in a Status section under the sidebar's tools: Update, Missed and
+  mods' items on one line, which takes no room when empty, then a health mark in the worst health
+  state, every health item that warns or fails as itself, Away and the plan meter on the next.
+  Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
+  a tooltip and to screen readers. Only a failure takes the failure colour there; warnings
   and the rest are muted, and the mark's shape says the state. The mark opens Status, a row per
   item the section has no room for and per health item, each linking to its page; the palette's
   Status command opens it too. Items never overlap or shrink: those a line has no room for fold
-  into Status, mods' items first, then Away, Missed, Update, the plan meter, the EA and last the
-  warning health items, and the mark counts them. Collapsed to a rail the section is the mark
+  into Status, mods' items first, then Away, Missed, Update, the plan meter and last the warning
+  health items, and the mark counts them. The EA is not among them: its sidebar row shows what it
+  is doing as a shape and a word or its inbox count, with the call controls beside it (call
+  between calls, mute and hang up during one), its rail icon carries the shape at its corner, and
+  More's EA row the same; More then leaves the EA out of its settings groups, since the EA's page
+  opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least the classic height, clear of the window's own
   controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home, Requests and the EA, the agent list, and at
@@ -3457,9 +3463,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
   and the mods' navigation views; an open agent or settings page takes the screen without the tab
-  bar. The phone strip keeps the sky bar's short set; the other status items sit in one block
-  under More, below the tools, and the strip marks health only while something has failed, which
-  opens Status as a sheet.
+  bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
+  carries the weather in words or the time for screen readers. The Agents tab counts the agents
+  that need the user; a live EA call is one small mark at the strip's end that opens the call's
+  controls; the strip marks health only while something has failed, which opens Status as a
+  sheet; and the other status items sit in one block under More, below the tools.
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for
@@ -3491,17 +3499,24 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
   and report in the reading column. On a phone its Back opens the parent and its line names it.
   An archived agent's view uses the same row with Restore and Delete. A grid tile, desktop only,
-  uses the same row at compact density: the agent's colour tick, its name and state shape, that
-  PR, and More, which also holds Files, Settings and the tile's own actions. The row drags the
-  tile, and the tile's transcript, request cards, plan line and message box are the Calm ones at
-  compact density. A tile is a rounded card on the page with a hairline border, firmer while
-  focused; a tile that needs the user takes the attention colour only on its shape and its card.
-- API-27: In the Calm layout an agent's plan is one line over the message box: its progress (a
-  segment per step up to twelve steps, one bar past that), "N of M" and the step under way, cut
-  short rather than overlapping. The whole plan opens only from that line, as a popover of bounded
-  height with its own scroll that Esc, a click outside or the line closes, and it starts closed on
-  every visit whatever the classic layout remembered. A pending request has one frame, its card,
-  in the chat column, the agent's right panel and the Requests page alike.
+  uses the same row at compact density: the agent's colour tick, its name and state shape, its
+  plan's progress as "N/M", that PR, and More, which also holds Files, Settings and the tile's own
+  actions. The row drags the tile, and the tile's transcript, request cards and message box are
+  the Calm ones at compact density. A tile is a rounded card on the page with a hairline border,
+  firmer while focused; a tile that needs the user takes the attention colour only on its shape
+  and its card.
+- API-27: In the Calm layout an agent's plan shows in its header, right after the state: "N of M",
+  where N counts the steps completed and not the one under way, and a thin bar of that share in
+  the agent's colour. The header, the plan and the agent's row in the list word the count the same
+  way. A narrow header shortens it to "N/M" and then to the bar alone before it cuts the name
+  shorter, and nothing in the row overlaps; an agent without a plan shows none. On a phone "N/M"
+  sits beside the state on the line under the name. The step under way shows in the item's
+  tooltip and, while the turn runs, as a quiet last line of the transcript; nothing stands between
+  the transcript and the message box. The whole plan opens only from the item, starting with the
+  step it names, as a popover under it of bounded height with its own scroll (a bottom sheet on a
+  phone) that Esc, a click outside or the item closes, and it starts closed on every visit
+  whatever the classic layout remembered. A pending request has one frame, its card, in the chat
+  column, the agent's right panel and the Requests page alike.
 - API-28: A turn that edited files ends, before its result line, with one quiet line: "Edited N
   files" and the lines added and removed. The figures come from the turn's own edit and write
   calls that finished, its subagents' included, summed per file over the calls since the previous

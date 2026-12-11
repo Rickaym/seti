@@ -2,6 +2,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task, WorkspaceEntry } from '@seti/shared'
 import { expectNoOverlap } from './support/calm-header.js'
 import { LAYOUT_KEY, tokenColour } from './support/calm-layout.js'
+import { dropLongPlans, LONG_SHORT, oldPlanStrip, seedLongPlan } from './support/calm-plan.js'
 import { FAIL_PROMPT, HOLD_PROMPT } from './support/fake-claude.js'
 import { PERMISSION_DONE } from './support/fake-permission.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
@@ -42,8 +43,22 @@ async function sixAgents(page: Page, request: APIRequestContext): Promise<Agent[
   return [prs, { id: deploy.id, title: deploy.title }, failed, running, { id: limited.id, title: limited.title }, idle]
 }
 
-/** Lays the agents out in the main workspace's grid, three to a row, and opens it on the first. */
-async function openGrid(page: Page, request: APIRequestContext, agents: readonly Agent[]): Promise<void> {
+/** Turns the grid on: Calm's toggle is on Home, the classic one in the agent's header. */
+async function showGrid(page: Page, first: string, calm: boolean): Promise<void> {
+  if (calm) {
+    await page.goto('/#home')
+    const layouts = page.getByRole('main').getByRole('group', { name: 'Agent layouts' })
+    await layouts.getByRole('button', { name: 'Grid', exact: true }).click()
+    return
+  }
+  await page.goto(`/#agents/${first}`)
+  if ((await grid(page).count()) === 0) {
+    await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  }
+}
+
+/** Lays the agents out in the main workspace's grid, three to a row, and opens it. */
+async function openGrid(page: Page, request: APIRequestContext, agents: readonly Agent[], calm = true): Promise<void> {
   const across = agents.length <= 2 ? 2 : 3
   const w = 12 / across
   const panels = agents.map((agent, n) => ({
@@ -58,10 +73,7 @@ async function openGrid(page: Page, request: APIRequestContext, agents: readonly
   const layout = { panels, locked: false }
   const put = await request.put(`/api/mods/grid/layouts/${main?.id ?? ''}`, { data: { layout } })
   expect(put.ok(), 'PUT the grid layout').toBe(true)
-  await page.goto(`/#agents/${agents[0]?.id ?? ''}`)
-  if ((await grid(page).count()) === 0) {
-    await page.getByRole('button', { name: 'Grid', exact: true }).click()
-  }
+  await showGrid(page, agents[0]?.id ?? '', calm)
   await expect(items(page)).toHaveCount(agents.length)
 }
 
@@ -86,6 +98,10 @@ async function removeTile(page: Page, title: string): Promise<void> {
 test.describe('in the Calm layout', () => {
   test.beforeEach(async ({ context }) => {
     await startLayout(context, 'calm')
+  })
+
+  test.afterEach(async () => {
+    await dropLongPlans()
   })
 
   test('Calm grid tiles carry the compact Calm header, chat and message box', async ({ page, request }) => {
@@ -167,6 +183,26 @@ test.describe('in the Calm layout', () => {
       }
     }
   })
+  test('a Calm tile shows its plan as "N/M" in its header and no strip over its box', async ({ page, request }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    const planned = await seedLongPlan(unique('Tile plan'))
+    const others = await Promise.all(
+      ['Tile one', 'Tile two', 'Tile three'].map(async (name) => startAgent(request, name)),
+    )
+    await openGrid(page, request, [{ id: planned.taskId, title: planned.title }, ...others])
+    const tile = await liveTile(page, planned.title)
+    const item = tileHeader(tile).getByTestId('header-plan')
+    await expect(item.getByTestId('plan-count')).toHaveText(LONG_SHORT)
+    await expect(item.getByTestId('plan-progress')).toHaveCount(0)
+    await expect(oldPlanStrip(page)).toHaveCount(0)
+    await expectNoOverlap(tileHeader(tile), 'four tiles at 1280px with a plan')
+    await item.click()
+    await expect(page.getByRole('dialog', { name: 'Plan' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.screenshot({ path: test.info().outputPath('four-tiles.png') })
+  })
 })
 
 test('with the Calm layout off a grid tile keeps its classic header', async ({ page, request, context }) => {
@@ -175,7 +211,7 @@ test('with the Calm layout off a grid tile keeps its classic header', async ({ p
     localStorage.setItem(key, 'classic')
   }, LAYOUT_KEY)
   const agent = await startAgent(request, 'Classic tile')
-  await openGrid(page, request, [agent])
+  await openGrid(page, request, [agent], false)
   const tile = await liveTile(page, agent.title)
   await expect(tileState(page, tile)).toBeVisible()
   await expect(tileHeader(tile).locator('[data-slot="crumb"]')).toHaveCount(0)

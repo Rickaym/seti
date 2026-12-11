@@ -111,15 +111,15 @@ test('the section folds what has no room into Status, the least urgent first', a
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/')
   await expect(statusItem(page, 'Disk filling up')).toBeVisible()
-  await expect(eaItem(page)).toBeVisible()
   await expect(statusItem(page, /^Claude account/)).toBeHidden()
+  await expect(statusItem(page, 'Away off')).toBeHidden()
   await expect(healthButton(page)).toHaveAccessibleName(/^Status: 4 to check, \d+ more$/)
   await expect(healthButton(page)).toHaveAttribute('data-more', /^[1-9]/)
 
   await healthButton(page).click()
   const sheet = healthSheet(page)
   await expect(sheet.getByLabel(/^Claude account/)).toBeVisible()
-  await expect(sheet.getByText('Sample on')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Away off' })).toBeVisible()
   await expect(sheet.getByRole('button', { name: 'Disk filling up' })).toBeVisible()
 })
 

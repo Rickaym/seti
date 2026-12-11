@@ -2,7 +2,7 @@ import type { AwayMode, AwayState } from '@seti/shared'
 import { Plane } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { AwayModeChoice } from '@/components/away/AwayModeChoice'
-import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
+import { CalmWord, ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { pickAwayMode, untilLabel, useAway, useAwayToggle } from '@/hooks/useAway'
@@ -36,6 +36,7 @@ function TurnOn({ away, busy, onTurnOn }: { away: AwayState; busy: boolean; onTu
           }
         >
           <Plane className="size-3" />
+          <CalmWord>Away</CalmWord>
         </StatusBarItem>
       </PopoverTrigger>
       <PopoverContent
