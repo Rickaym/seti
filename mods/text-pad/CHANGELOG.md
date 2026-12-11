@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.3
+
+With the Calm layout on a phone, a pad's tab keeps the 44 px touch target.
+
 ## 1.4.2
 
 With the Calm layout on, the pad's icon sits in the sidebar's row of tools and marks the open pad,
