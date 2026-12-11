@@ -22,7 +22,7 @@ import { TaskTitle } from '@/panels/tasks/TaskTitle'
 import type { ActionHandlers, Running } from '@/panels/tasks/agent-actions'
 import type { AgentFrame } from '@/panels/tasks/agent-frame'
 import type { AgentPanel } from '@/panels/tasks/agent-panel'
-import { CalmAgentHeader } from '@/panels/tasks/calm/CalmAgentHeader'
+import { CalmAgentHeader, CalmFrameHeader } from '@/panels/tasks/calm/CalmAgentHeader'
 import { CalmPhoneHeader } from '@/panels/tasks/calm/CalmPhoneHeader'
 import { usePin } from '@/panels/tasks/usePin'
 
@@ -102,6 +102,54 @@ interface AgentHeaderProps {
   filesPane: FilesPane
   /** The Calm right panel, which has the Calm header; null keeps the classic one. */
   panel: AgentPanel | null
+  /** The Calm layout, whose frames get its compact header. */
+  calm: boolean
+}
+
+/** The header in a frame: Calm's row at compact density, or the classic compact rows. */
+function FrameHeader(props: AgentHeaderProps & { frame: AgentFrame }) {
+  const { task, onChanged, frame, pill, subtasks, titleDraft, onTitleDraft, settings, running, on } = props
+  if (props.calm) {
+    return (
+      <CalmFrameHeader
+        task={task}
+        title={
+          <TaskTitle
+            task={task}
+            onChanged={onChanged}
+            draft={titleDraft}
+            onDraftChange={onTitleDraft}
+            calm
+            trailing={pill}
+          />
+        }
+        subtasks={subtasks}
+        settings={settings(true)}
+        running={running}
+        on={on}
+      />
+    )
+  }
+  return (
+    <CompactAgentHeader
+      task={task}
+      frame={frame}
+      title={<TaskTitle task={task} onChanged={onChanged} draft={titleDraft} onDraftChange={onTitleDraft} compact />}
+      pill={pill}
+      subagents={
+        <>
+          <AgentRequestsButton taskId={task.id} onToggle={on.requests} compact />
+          <SubagentsButton taskId={task.id} subtasks={subtasks} compact />
+          <HeaderLinkPr task={task} compact />
+        </>
+      }
+      settings={settings(true)}
+      running={running}
+      on={on}
+    >
+      {hasMeta(task) ? <TaskMeta task={task} compact /> : undefined}
+    </CompactAgentHeader>
+  )
 }
 
 /** The agent's header: compact in a frame, a phone's own, Calm's one row, else the classic rows. */
@@ -111,26 +159,7 @@ function HeaderRows(props: AgentHeaderProps) {
     <TaskTitle task={task} onChanged={onChanged} draft={titleDraft} onDraftChange={onTitleDraft} compact />
   )
   if (frame !== null) {
-    return (
-      <CompactAgentHeader
-        task={task}
-        frame={frame}
-        title={compactTitle}
-        pill={pill}
-        subagents={
-          <>
-            <AgentRequestsButton taskId={task.id} onToggle={on.requests} compact />
-            <SubagentsButton taskId={task.id} subtasks={subtasks} compact />
-            <HeaderLinkPr task={task} compact />
-          </>
-        }
-        settings={settings(true)}
-        running={running}
-        on={on}
-      >
-        {hasMeta(task) ? <TaskMeta task={task} compact /> : undefined}
-      </CompactAgentHeader>
-    )
+    return <FrameHeader {...props} frame={frame} />
   }
   const { panel } = props
   if (props.narrow && panel !== null) {
@@ -225,7 +254,7 @@ function HeaderRows(props: AgentHeaderProps) {
 
 /** The header on the agent's tint in the classic layout; Calm's draws on the plain page. */
 export function AgentHeader(props: AgentHeaderProps) {
-  if (props.panel !== null) {
+  if (props.calm && (props.panel !== null || props.frame !== null)) {
     return <HeaderRows {...props} />
   }
   return (

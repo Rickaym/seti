@@ -3464,7 +3464,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the agent and any parent subagent as the crumb, each opening its view, then the subagent's name
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
   and report in the reading column. On a phone its Back opens the parent and its line names it.
-  An archived agent's view uses the same row with Restore and Delete.
+  An archived agent's view uses the same row with Restore and Delete. A grid tile, desktop only,
+  uses the same row at compact density: the agent's colour tick, its name and state shape, that
+  PR, and More, which also holds Files, Settings and the tile's own actions. The row drags the
+  tile, and the tile's transcript, request cards, plan line and message box are the Calm ones at
+  compact density. A tile is a rounded card on the page with a hairline border, firmer while
+  focused; a tile that needs the user takes the attention colour only on its shape and its card.
 - API-27: In the Calm layout an agent's plan is one line over the message box: its progress (a
   segment per step up to twelve steps, one bar past that), "N of M" and the step under way, cut
   short rather than overlapping. The whole plan opens only from that line, as a popover of bounded

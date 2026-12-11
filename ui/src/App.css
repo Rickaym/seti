@@ -74,6 +74,9 @@
   }
 }
 
+/* Calm parts at compact density, inside an agent frame such as a grid tile; last so it wins. */
+@custom-variant dense (&:where([data-layout='calm'] [data-density='compact'] *));
+
 /* The one size below text-xs, 11px, for labels and meta; touch screens get 12px. */
 @theme {
   --text-2xs: 0.6875rem;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.2
+
+With the Calm layout on, a paused or empty panel's bar is the agent header's compact row with the
+agent's colour tick and no tint, the focused panel shows a firmer hairline, and the agent picker
+is a rounded list.
+
 ## 1.3.1
 
 With the Calm layout on, panels are rounded columns on the page, an empty one a dashed outline,

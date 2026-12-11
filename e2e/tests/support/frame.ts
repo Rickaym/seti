@@ -227,3 +227,27 @@ export const contextRegion = (page: Page, name: 'Roles' | 'Context packs' | 'Kno
     () => page.getByRole('region', { name }),
     () => page.getByRole('region', { name, exact: true }),
   )
+
+/** A grid tile's header: the classic compact rows, or the Calm header row at compact density. */
+export const tileHeader = (tile: Locator) => tile.getByTestId('agent-header')
+
+/** A grid tile's state: the classic pill, or the Calm state shape whose word only readers get. */
+export const tileState = (page: Page, tile: Locator) =>
+  inFrame(
+    page,
+    'the tile state',
+    () => tileHeader(tile).locator('[data-slot="badge"]'),
+    () => tileHeader(tile).locator('[data-status-mark]'),
+  )
+
+/** Opens a grid tile's agent settings: the tile's cog in classic, More then Settings in Calm. */
+export async function openTileSettings(page: Page, tile: Locator): Promise<void> {
+  if (layouts.get(page.context()) === 'calm') {
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await tileHeader(tile).getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Settings', exact: true }).click()
+  } else {
+    await tile.getByRole('button', { name: 'Agent settings' }).click()
+  }
+  await expect(page.getByRole('dialog').getByRole('group', { name: 'Lifecycle' })).toBeVisible()
+}

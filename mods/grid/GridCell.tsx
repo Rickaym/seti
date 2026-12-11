@@ -49,7 +49,7 @@ function panelColour(task: TaskListEntry | null) {
   }
 }
 
-/** The strip a panel without an agent header drags by. */
+/** The strip a panel without an agent header drags by; in Calm the agent header's compact row. */
 function PanelBar({
   locked,
   color = null,
@@ -62,15 +62,23 @@ function PanelBar({
   return (
     <div
       data-panel-handle=""
+      data-panel-bar=""
       {...seti().agents.colorAttr(color)}
       className={cn(
         'agent-tint agent-rule flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-1',
+        'calm:h-10 calm:gap-2 calm:pl-3',
         !locked && 'cursor-grab',
       )}
     >
-      <span aria-hidden className="flex h-6 w-4 shrink-0 items-center justify-center text-muted-foreground/70">
+      <span
+        aria-hidden
+        className="flex h-6 w-4 shrink-0 items-center justify-center text-muted-foreground/70 calm:hidden"
+      >
         {!locked && <GripVertical className="size-3.5" />}
       </span>
+      {color !== null && (
+        <span aria-hidden className="hidden h-3 w-[3px] shrink-0 rounded-full bg-(--agent-stripe) calm:block" />
+      )}
       {children}
     </div>
   )
@@ -81,7 +89,7 @@ function PausedCell({ task, locked, onResume }: { task: TaskListEntry; locked: b
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelBar locked={locked} color={task.color}>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{task.title}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold calm:flex-none">{task.title}</h2>
         {task.unseen && <UnseenDot />}
         <StatusLight status={status} place="grid" subagents={task.subtask_counts.running} agent={task} />
       </PanelBar>
@@ -89,7 +97,7 @@ function PausedCell({ task, locked, onResume }: { task: TaskListEntry; locked: b
         <p className="max-w-64 text-xs text-muted-foreground">
           Paused: this connection streams a few agents at a time, the ones you focused last.
         </p>
-        <Button variant="outline" size="xs" onClick={onResume}>
+        <Button variant="outline" size="xs" className="calm:h-8 calm:rounded-[10px] calm:px-3" onClick={onResume}>
           <Play />
           Resume
         </Button>
@@ -116,7 +124,7 @@ function CellBody({ props, frame }: { props: CellProps; frame: Frame }) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <PanelBar locked={locked}>
-          <p className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">Empty panel</p>
+          <p className="min-w-0 flex-1 truncate text-2xs text-muted-foreground calm:text-xs">Empty panel</p>
           <Button
             variant="ghost"
             size="icon-xs"
@@ -226,6 +234,8 @@ export const GridCell = memo(function GridCellView(props: CellProps) {
       data-grid-cell=""
       data-grid-panel={id}
       data-grid-focused={focused}
+      data-grid-ring={framed && focused ? '' : undefined}
+      data-grid-dashed={dropping || arranging ? '' : undefined}
       {...seti().panels.markers.PANEL}
       {...seti().panels.markers.focused(focused)}
       data-grid-empty={task === null ? '' : undefined}
