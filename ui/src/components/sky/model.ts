@@ -22,7 +22,18 @@ export interface Sky {
   noon: number
 }
 
-export type Plot = ModSkyPlot
+/** The band's plot, with the day offset at a pixel: the inverse of `x`, held to the day's ends. */
+export interface Plot extends ModSkyPlot {
+  offset: (x: number) => number
+}
+
+/** Pixels kept clear of the day's path at each end of the band, for what sits over it. */
+export interface PlotInset {
+  left: number
+  right: number
+}
+
+const NO_INSET: PlotInset = { left: 0, right: 0 }
 
 /** Where the day stands: night, the hour before sunrise, day, or the hour after sunset. */
 export type SkyPhase = 'night' | 'dawn' | 'day' | 'dusk'
@@ -65,17 +76,26 @@ export function skyOf(start: number, end: number, chosen: GeoPoint | null, zone:
   }
 }
 
-/** The pixel plot of a band `width` by `height` for the sky's arc. */
-export const plotOf = (sky: Sky, width: number, height: number): Plot => ({
-  width,
-  height,
-  x: (at: number) => at * width,
-  y: (altitude: number) => arcY(altitude, sky.peak, FRAME) * height,
-  horizon: Math.round(FRAME.horizon * height) + 0.5,
-})
+/**
+ * The pixel plot of a band `width` by `height` for the sky's arc. The day runs between the
+ * insets, so the sun's path stays clear of what is laid over the band's ends.
+ */
+export function plotOf(sky: Sky, width: number, height: number, inset: PlotInset = NO_INSET): Plot {
+  const day = Math.max(1, width - inset.left - inset.right)
+  return {
+    width,
+    height,
+    x: (at: number) => inset.left + at * day,
+    offset: (x: number) => clamp((x - inset.left) / day),
+    y: (altitude: number) => arcY(altitude, sky.peak, FRAME) * height,
+    horizon: Math.round(FRAME.horizon * height) + 0.5,
+  }
+}
 
-export function skyGradient(stops: readonly SkyStop[]): string {
-  const parts = stops.map((stop) => `var(--daylight-${stop.sky}) ${(stop.offset * 100).toFixed(2)}%`)
+/** The sky's colours across the band, each at its time of day; past the day's ends they hold. */
+export function skyGradient(stops: readonly SkyStop[], plot: Plot | null = null): string {
+  const at = (offset: number) => (plot === null || plot.width === 0 ? offset : plot.x(offset) / plot.width)
+  const parts = stops.map((stop) => `var(--daylight-${stop.sky}) ${(at(stop.offset) * 100).toFixed(2)}%`)
   return `linear-gradient(in oklab to right, ${parts.join(', ')})`
 }
 
@@ -106,14 +126,17 @@ export function sunColor(altitude: number, veil: number): string {
   return veil > 0 ? `color-mix(in oklab, ${sun} ${String(clear)}%, var(--weather-cloud-shade))` : sun
 }
 
-/** Stars where they stand in the band, dimmed by twilight and by however clear the sky is. */
+/**
+ * Stars across the whole band, dimmed by twilight and by however clear the sky is at the time of
+ * day under them, so they still fill the ends past the day's path.
+ */
 export function visibleStars(sky: Sky, plot: Plot, clearness: ((offset: number) => number) | null): ModSkyStar[] {
   return STARS.flatMap((star) => {
-    const clear = clearness === null ? 1 : clearness(star.x)
-    const opacity = starlight(altitudeAt(sky.path, star.x)) * star.weight * clear
-    return opacity < 0.05
-      ? []
-      : [{ x: plot.x(star.x), y: plot.horizon - star.lift * (plot.horizon - 3), opacity, weight: star.weight }]
+    const x = star.x * plot.width
+    const at = plot.offset(x)
+    const clear = clearness === null ? 1 : clearness(at)
+    const opacity = starlight(altitudeAt(sky.path, at)) * star.weight * clear
+    return opacity < 0.05 ? [] : [{ x, y: plot.horizon - star.lift * (plot.horizon - 3), opacity, weight: star.weight }]
   })
 }
 

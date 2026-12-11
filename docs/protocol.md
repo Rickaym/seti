@@ -3425,8 +3425,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - API-24: The web client has two layouts, classic by default and Calm, chosen per browser on
   Settings, General or from the palette; the choice is a display preference of that browser, so
   no tool sets it. Calm draws a sky bar across the top of every screen, as tall as the classic
-  header so the day's band keeps its size, with the wordmark, the day's band, the time and the
-  weather in words, the "N need you" item and, during an EA call, the call's item, and nothing
+  header so the day's band keeps its size. The sky runs the bar's whole width as its background,
+  under the window's own controls in an installed app; over it, each on a soft translucent pill,
+  sit the sidebar button and the wordmark at the left and the time and the weather in words, the
+  "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
+  the room between the pills, and a click on the sky outside them opens Today. The bar holds nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
   this document names it, sit in a Status section under the sidebar's tools: the work items on one
   line, then a health mark in the worst health state, every health item that warns or fails as

@@ -24,6 +24,18 @@
   --destructive-foreground: oklch(0.99 0 0);
   --sidebar: oklch(0.962 0.006 85);
   --code: oklch(0.955 0.007 80);
+  --daylight-night: oklch(0.72 0.06 268);
+  --daylight-twilight: oklch(0.76 0.07 292);
+  --daylight-dawn: oklch(0.84 0.085 55);
+  --daylight-day: oklch(0.85 0.06 232);
+  --daylight-noon: oklch(0.88 0.055 224);
+  --daylight-dusk: oklch(0.81 0.095 45);
+  --daylight-haze: oklch(1 0 0 / 22%);
+  --daylight-ground-near: oklch(1 0 0 / 30%);
+  --daylight-ground-far: oklch(1 0 0 / 55%);
+  --daylight-line: oklch(0.18 0.02 255 / 20%);
+  --daylight-path: oklch(0.18 0.02 255 / 40%);
+  --daylight-path-past: oklch(0.18 0.02 255 / 58%);
 }
 
 :root[data-layout='calm'][data-theme='default'].dark {

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -8,6 +8,7 @@ import { Readout, StripReadout } from './Readout'
 import { Today, TodayLinks } from './Today'
 import { SkyReadingProvider } from './reading'
 import { useSkyEntry } from './sky-entries'
+import { useOverlayInset } from './useOverlayInset'
 
 const READOUT =
   'flex h-full min-w-0 shrink-0 items-center gap-2.5 px-2.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring'
@@ -26,38 +27,70 @@ function TodayBody({ onGo }: { onGo: () => void }) {
   )
 }
 
-/** The sky bar's band and the words beside it; either opens Today, a popover on wide screens. */
-function WideSky() {
+/** What the wide bar lays over its sky, at the left and at the right. */
+interface Overlay {
+  start: ReactNode
+  end: ReactNode
+}
+
+/** A soft pill behind an overlaid group, shorter than the bar, so it reads over any sky. */
+const SCRIM = 'sky-scrim pointer-events-none absolute inset-y-1.5 -z-10 rounded-full'
+
+const GROUP = 'relative isolate flex shrink-0 items-stretch py-1.5'
+
+/**
+ * The sky as the bar's whole background with the groups laid over it. The day's path keeps to the
+ * room between the groups, while its colours, stars and clouds run on under them to both edges.
+ * A click on the sky opens Today, a popover; the readout is the keyboard path to it.
+ */
+function WideSky({ start, end }: Overlay) {
   const [open, setOpen] = useState(false)
   const byPointer = useRef(false)
+  const band = useRef<HTMLDivElement>(null)
+  const left = useRef<HTMLDivElement>(null)
+  const right = useRef<HTMLDivElement>(null)
+  const inset = useOverlayInset(band, left, right)
+  const entry = useSkyEntry()
   return (
     <Popover open={open} onOpenChange={setOpen}>
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the readout is the keyboard path to Today */}
       <div
+        ref={band}
         data-slot="sky-band"
-        className="flex min-w-[200px] flex-1 cursor-pointer items-stretch"
+        className="absolute inset-0 flex cursor-pointer items-stretch"
         onClick={() => {
           byPointer.current = true
           setOpen(true)
         }}
       >
-        <DaylightBand />
+        <ErrorBoundary name={entry?.name ?? 'Daylight'} kind="item">
+          <DaylightBand inset={inset} bleed />
+        </ErrorBoundary>
       </div>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          data-slot="sky-readout"
-          className={READOUT}
-          onPointerDown={() => {
-            byPointer.current = true
-          }}
-          onKeyDown={() => {
-            byPointer.current = false
-          }}
-        >
-          <Readout />
-        </button>
-      </PopoverTrigger>
+      <div ref={left} data-slot="sky-start" className={GROUP}>
+        <span aria-hidden className={`${SCRIM} right-0 left-2`} />
+        {start}
+      </div>
+      <div className="min-w-0 flex-1" />
+      <div ref={right} data-slot="sky-end" className={`${GROUP} mr-2`}>
+        <span aria-hidden className={`${SCRIM} inset-x-0`} />
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            data-slot="sky-readout"
+            className={READOUT}
+            onPointerDown={() => {
+              byPointer.current = true
+            }}
+            onKeyDown={() => {
+              byPointer.current = false
+            }}
+          >
+            <Readout />
+          </button>
+        </PopoverTrigger>
+        {end}
+      </div>
       <PopoverContent
         align="end"
         className="w-96 rounded-xl p-4"
@@ -111,12 +144,23 @@ function PhoneSky() {
   )
 }
 
-/** The Calm frame's sky: the band and the day in words, with Today a click away. */
-export function SkyArea({ phone }: { phone: boolean }) {
+/** The phone strip's sky, with Today a tap away. */
+export function SkyArea() {
   const entry = useSkyEntry()
   return (
     <ErrorBoundary name={entry?.name ?? 'Daylight'} kind="item">
-      <SkyReadingProvider>{phone ? <PhoneSky /> : <WideSky />}</SkyReadingProvider>
+      <SkyReadingProvider>
+        <PhoneSky />
+      </SkyReadingProvider>
     </ErrorBoundary>
+  )
+}
+
+/** The wide bar's sky with the groups laid over it; a crash in the sky leaves the groups. */
+export function WideSkyArea({ start, end }: Overlay) {
+  return (
+    <SkyReadingProvider>
+      <WideSky start={start} end={end} />
+    </SkyReadingProvider>
   )
 }
