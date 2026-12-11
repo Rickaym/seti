@@ -81,7 +81,7 @@ function PhoneSky() {
         </span>
       </button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl p-4">
+        <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl p-4 pt-12">
           <SheetTitle className="sr-only">Today</SheetTitle>
           <TodayBody
             onGo={() => {

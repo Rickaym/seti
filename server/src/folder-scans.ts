@@ -152,13 +152,13 @@ function readEntries(dir: string): fs.Dirent[] {
   }
 }
 
-/** A sandbox's or an agent root's /tmp, which Clean empties whole when it holds anything. */
-function agentTmp({ base, root }: NestedIn): Candidate[] {
-  if (root !== 'sandbox' && root !== 'agents') {
-    return []
-  }
-  const tmp = root === 'sandbox' ? path.join(base, 'tmp') : path.join(base, 'rw', 'tmp')
-  return readEntries(tmp).length > 0 ? [{ dir: tmp, kind: 'always' }] : []
+/**
+ * A sandbox's /tmp, which Clean empties whole when it holds anything. A root's /tmp stays: Clean
+ * takes only its entries nobody touched lately, which the plan reads apart from this walk.
+ */
+function sandboxTmp({ base, root }: NestedIn): Candidate[] {
+  const tmp = path.join(base, 'tmp')
+  return root === 'sandbox' && readEntries(tmp).length > 0 ? [{ dir: tmp, kind: 'always' }] : []
 }
 
 /**
@@ -167,7 +167,7 @@ function agentTmp({ base, root }: NestedIn): Candidate[] {
  * folder held too many to look through.
  */
 export function findCandidates(inside: NestedIn, from = inside.base): { candidates: Candidate[]; capped: boolean } {
-  const candidates = from === inside.base ? agentTmp(inside) : []
+  const candidates = from === inside.base ? sandboxTmp(inside) : []
   const queue = [{ dir: from, depth: 0 }]
   let visited = 0
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {

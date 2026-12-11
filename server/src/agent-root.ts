@@ -77,6 +77,26 @@ export function ownInRoot(agent: AgentRef): string[] {
   return rw === null ? [] : [rw, agentPaths(agent).files]
 }
 
+/**
+ * Makes a rooted agent's /tmp again, mode 700, when it is simply missing inside a real `rw/`,
+ * as an older clean left some; anything else in its place still refuses the start. True when
+ * it did.
+ */
+export function restoreMissingTmp(agent: AgentRef): boolean {
+  const rw = writableBindOf(agent)
+  const rwStat = rw === null ? undefined : fs.lstatSync(rw, { throwIfNoEntry: false })
+  if (rw === null || rwStat?.isDirectory() !== true) {
+    return false
+  }
+  const tmp = path.join(rw, 'tmp')
+  if (fs.lstatSync(tmp, { throwIfNoEntry: false }) !== undefined) {
+    return false
+  }
+  fs.mkdirSync(tmp, { mode: 0o700 })
+  fs.chmodSync(tmp, 0o700)
+  return true
+}
+
 /** Throws when a rooted agent's own folders are not plain folders; see rootEntriesProblem. */
 export function requireRootEntries(agent: AgentRef): void {
   const problem = rootEntriesProblem(agent)
