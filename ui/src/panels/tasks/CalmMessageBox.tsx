@@ -5,6 +5,7 @@ import { FindButton } from '@/components/find/FindButton'
 import type { FindState } from '@/components/find/useFind'
 import { Button } from '@/components/ui/button'
 import { keepFocus } from '@/lib/keep-focus'
+import { cn } from '@/lib/utils'
 import { ModelPill, ModePill } from '@/panels/tasks/ComposerPills'
 import type { CommandHost } from '@/panels/tasks/commands/types'
 
@@ -15,13 +16,16 @@ export const CALM_FIELD =
 const ROUND =
   'size-8.5 rounded-[11px] disabled:bg-primary disabled:text-primary-foreground disabled:opacity-35 pointer-coarse:size-11 pointer-coarse:rounded-[14px]'
 
+/** Send in the open agent's colour; neutral while disabled or while the agent needs you. */
+const AGENT_SEND = 'bg-(--agent-send) text-(--agent-send-ink) hover:bg-(--agent-send)/90'
+
 /** Send in the Calm box, for keyboards as well as touch. */
 export function CalmSend({ label, disabled, onSend }: SendProps) {
   return (
     <Hint text={`${label} (Enter)`} side="top">
       <Button
         aria-label={label}
-        className={ROUND}
+        className={cn(ROUND, AGENT_SEND)}
         onMouseDown={keepFocus}
         disabled={disabled}
         onClick={(e) => {
@@ -112,7 +116,7 @@ export function CalmMessageBox({ box, above, attachments, field, bar, hint, belo
         {above}
         <div
           data-testid="message-box"
-          className="space-y-1 rounded-[22px] border border-input bg-card pt-3.5 pr-3 pb-2.5 pl-4.5 shadow-md focus-within:ring-[3px] focus-within:ring-accent max-md:pt-2.5 max-md:pr-2 max-md:pb-1.5 max-md:pl-3.5"
+          className="space-y-1 rounded-[22px] border border-input bg-card pt-3.5 pr-3 pb-2.5 pl-4.5 shadow-md focus-within:ring-[3px] focus-within:ring-(--agent-ring) max-md:pt-2.5 max-md:pr-2 max-md:pb-1.5 max-md:pl-3.5"
         >
           {attachments}
           {field}
