@@ -321,7 +321,7 @@ between two steps; an interrupt; a hook at subagent start.
   show their thinking as the default runtime's do. Reasoning the model seals for its own next call
   MUST NOT be stored, served or shown by the control room.
 - RT-15: The user, the EA after the user's yes, or an agent at `full` MAY move another agent to a
-  runtime the user has on (Continue on, `POST /api/tasks/:id/session/restart` with `runtime` and
+  runtime the user has on (the model menu, `POST /api/tasks/:id/session/restart` with `runtime` and
   an optional `model`). The move MUST keep the agent, its title, folders, links, transcript and
   cost; MUST start the new runtime's session afresh, or resume the session the agent last had on
   that runtime; and MUST give the agent a brief of its work (DLG-4) once, with its next message.

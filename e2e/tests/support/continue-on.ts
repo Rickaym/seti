@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 
@@ -18,3 +18,16 @@ export async function seedIdleCodexAgent(title: string): Promise<string> {
 
 /** The agent settings' runtime picker, which moves the agent once a runtime is chosen. */
 export const continueOnPicker = (page: Page) => page.getByRole('combobox', { name: 'Continue on' })
+
+/** The Calm message box's model menu, opened from its model pill. */
+export async function openModelMenu(page: Page, tap = false): Promise<Locator> {
+  const pill = page
+    .getByRole('main')
+    .getByTestId('message-box')
+    .getByRole('button', { name: /^Model: / })
+  await (tap ? pill.tap() : pill.click())
+  return page.getByRole('dialog', { name: 'Model' })
+}
+
+/** The model menu's list of other runtimes' models, which moves the agent once one is chosen. */
+export const runtimeMovePicker = (menu: Locator) => menu.getByRole('combobox', { name: 'Move to another runtime' })

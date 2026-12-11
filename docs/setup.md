@@ -844,8 +844,9 @@ such as `start_task` with `role: "Release lead"`, then runs on that model unless
 while that runtime is off the agent runs on your default and its setup says why. A Codex agent's
 Seti guide sends it to helper agents, since Codex has no subagents of its own.
 
-An agent can move to the other runtime and keep its work: open its settings and pick a model under
-Continue on, at the bottom beside Restart session. It keeps its title, folders, PR links,
+An agent can move to the other runtime and keep its work: in the Calm layout open the model in its
+message box and pick a model under Move to another runtime; in the classic layout open its
+settings and pick one under Continue on, beside Restart session. It keeps its title, folders, PR links,
 transcript and cost; it starts a new session on that runtime, or resumes the one it had there
 before, and its next message brings a brief of its work. Background work and Bypass end. A move
 to Codex needs the agent sandboxed and an OpenAI key in its credential. The EA does the same with
