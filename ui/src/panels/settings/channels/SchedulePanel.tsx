@@ -7,6 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { navigate } from '@/lib/route'
 import { SECTION_LABEL } from '@/lib/section-label'
 import { cn } from '@/lib/utils'
+import { CALM_FRAME } from '@/panels/settings/card-style'
 import { DeliveryLabel } from './DeliveryPicker'
 import {
   AGENDA_RANGES,
@@ -95,7 +96,7 @@ function Day({ day, onOpen }: { day: AgendaDay; onOpen: (entry: AgendaEntry) => 
   return (
     <section aria-label={day.label}>
       <h3 className={cn('mb-1.5', SECTION_LABEL)}>{day.label}</h3>
-      <ul className="border border-border bg-card text-xs">
+      <ul className={cn('border border-border bg-card text-xs', CALM_FRAME)}>
         {day.entries.map((entry) => (
           <Entry key={entry.key} entry={entry} onOpen={onOpen} />
         ))}
