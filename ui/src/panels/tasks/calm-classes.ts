@@ -26,6 +26,6 @@ export const CALM_QUIET = 'calm:border-transparent calm:bg-transparent calm:text
 export const CALM_CODE =
   'calm:rounded-[10px] calm:border calm:border-border calm:bg-code calm:px-3 calm:py-2.5 calm:text-ui'
 
-/** The user's own message as a bubble at the right of the Calm reading column. */
+/** The user's own message as a bubble at the right of the Calm column, on the agent's faint wash. */
 export const CALM_BUBBLE =
-  'calm:ml-auto calm:w-fit calm:max-w-[78%] calm:rounded-[18px_18px_6px_18px] calm:border-0 calm:bg-accent calm:px-4 calm:py-2.5 calm:text-ui'
+  'calm:ml-auto calm:w-fit calm:max-w-[78%] calm:rounded-[18px_18px_6px_18px] calm:border-0 calm:bg-(--agent-faint) calm:px-4 calm:py-2.5 calm:text-ui'

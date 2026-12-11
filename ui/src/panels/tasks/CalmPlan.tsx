@@ -15,7 +15,7 @@ function Segments({ todos }: { todos: readonly AgentTodo[] }) {
       {todos.map((todo) => (
         <span
           key={todo.id}
-          className={cn('h-1 w-3.5 min-w-1 shrink rounded-full bg-input', todo.status !== 'pending' && 'bg-running')}
+          className={cn('h-1 w-3.5 min-w-1 shrink rounded-full bg-input', todo.status !== 'pending' && 'bg-(--agent)')}
         />
       ))}
     </span>
@@ -32,7 +32,7 @@ function Bar({ todos }: { todos: readonly AgentTodo[] }) {
       className="relative h-1 w-24 shrink-0 overflow-hidden rounded-full bg-input"
     >
       <span
-        className="absolute inset-y-0 left-0 rounded-full bg-running"
+        className="absolute inset-y-0 left-0 rounded-full bg-(--agent)"
         style={{ width: `${String((reached / todos.length) * 100)}%` }}
       />
     </span>

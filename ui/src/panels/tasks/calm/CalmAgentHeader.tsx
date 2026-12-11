@@ -1,9 +1,10 @@
-import type { SubtaskBrief, TaskListEntry } from '@seti/shared'
+import type { AgentColor, SubtaskBrief, TaskListEntry } from '@seti/shared'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { PanelButtons } from '@/panels/tasks/PanelButtons'
 import type { ActionHandlers, Running } from '@/panels/tasks/agent-actions'
 import type { AgentPanel } from '@/panels/tasks/agent-panel'
+import { AgentTick } from './AgentTick'
 import { HeaderMenu } from './HeaderMenu'
 import { HeaderPrs } from './HeaderPrs'
 import { useCrumb } from './header-crumb'
@@ -22,6 +23,8 @@ export function Crumb({ children }: { children: ReactNode }) {
 }
 
 interface HeaderRowProps {
+  /** The agent's colour, a tick at the row's start as on its row in the list. */
+  color: AgentColor | null
   /** The crumbs before the name, each a `Crumb`. */
   crumbs: ReactNode
   /** The name with its state mark after it. */
@@ -30,12 +33,13 @@ interface HeaderRowProps {
 }
 
 /** The Calm header row every view of an open agent shares: crumbs and name, then its tools. */
-export function CalmHeaderRow({ crumbs, title, tools }: HeaderRowProps) {
+export function CalmHeaderRow({ color, crumbs, title, tools }: HeaderRowProps) {
   return (
     <div
       data-testid="agent-header"
-      className="flex h-[3.375rem] shrink-0 items-center justify-between gap-3 border-b border-border pr-3.5 pl-[1.375rem] @max-[36rem]/agent:pl-3"
+      className="relative flex h-[3.375rem] shrink-0 items-center justify-between gap-3 border-b border-border pr-3.5 pl-[1.375rem] @max-[36rem]/agent:pl-3"
     >
+      <AgentTick color={color} selected className="top-1/2 left-2 -translate-y-1/2 @max-[36rem]/agent:left-1" />
       <div data-slot="crumb" className="group/title flex min-w-0 flex-1 items-center gap-2">
         {crumbs}
         {title}
@@ -69,6 +73,7 @@ export function CalmAgentHeader({ task, title, subtasks, settings, running, on, 
   const crumb = useCrumb(task)
   return (
     <CalmHeaderRow
+      color={task.color}
       crumbs={crumb === null ? null : <Crumb>{crumb}</Crumb>}
       title={title}
       tools={

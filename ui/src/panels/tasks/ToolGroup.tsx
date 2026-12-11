@@ -139,6 +139,7 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
       >
         <ChevronRight
           aria-hidden
+          data-tool-chevron=""
           className={cn(
             'size-3 shrink-0 transition-transform motion-reduce:transition-none calm:text-muted-foreground/70',
             open && 'rotate-90',

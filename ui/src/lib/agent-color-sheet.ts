@@ -6,15 +6,16 @@ const fitted = new Set<AgentColor>()
 let ink: ThemeInk | null = null
 let sheet: HTMLStyleElement | null = null
 
-/** The active theme's colours. */
+/** The active theme's colours, with Calm's own surfaces and attention colour while it shows. */
 function readTheme(): ThemeInk | null {
   const colours = readTokens(THEME_INK_TOKENS)
-  return colours === null ? null : themeInk((token) => colours[token])
+  const calm = document.documentElement.dataset.layout === 'calm'
+  return colours === null ? null : themeInk((token) => colours[token], calm)
 }
 
 function rule(color: AgentColor, theme: ThemeInk): string {
-  const { stripe, tint } = deriveAgentColor(color, theme)
-  return `[data-agent-color='${color}'] { --agent-stripe: ${stripe}; --agent-tint: ${tint}; }\n`
+  const { stripe, tint, wash } = deriveAgentColor(color, theme)
+  return `[data-agent-color='${color}'] { --agent-stripe: ${stripe}; --agent-tint: ${tint}; --agent-wash: ${wash}; }\n`
 }
 
 function styleSheet(): HTMLStyleElement {
@@ -52,7 +53,7 @@ export function agentStripe(color: AgentColor): string | null {
   return ink === null ? null : deriveAgentColor(color, ink).stripe
 }
 
-/** Marks an element with an agent's colour, setting `--agent-stripe` and `--agent-tint` on it. */
+/** Marks an element with an agent's colour: `--agent-stripe`, `--agent-tint` and `--agent-wash`. */
 export function agentColorAttr(color: AgentColor | null): { 'data-agent-color'?: AgentColor } {
   if (color === null) {
     return {}

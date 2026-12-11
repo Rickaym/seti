@@ -91,6 +91,7 @@ export function CalmSubtaskHeader({ task, subtask, parent, narrow, stop }: CalmS
     const line = [word(subtask.status), subtaskElapsed(subtask, now), `in ${back.label}`]
     return (
       <CalmPhoneRow
+        color={task.color}
         back={
           <Button
             variant="ghost"
@@ -114,6 +115,7 @@ export function CalmSubtaskHeader({ task, subtask, parent, narrow, stop }: CalmS
   }
   return (
     <CalmHeaderRow
+      color={task.color}
       crumbs={
         <>
           <CrumbLink

@@ -24,6 +24,7 @@ export function CalmArchivedHeader({ task, actions }: { task: Task; actions: Rea
   if (narrow) {
     return (
       <CalmPhoneRow
+        color={task.color}
         back={<CalmPhoneBack />}
         title={name}
         line={
@@ -38,6 +39,7 @@ export function CalmArchivedHeader({ task, actions }: { task: Task; actions: Rea
   }
   return (
     <CalmHeaderRow
+      color={task.color}
       crumbs={crumb === null ? null : <Crumb>{crumb}</Crumb>}
       title={
         <>

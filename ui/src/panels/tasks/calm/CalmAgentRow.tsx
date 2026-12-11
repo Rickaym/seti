@@ -15,7 +15,7 @@ import { statusLightTitle } from '@/panels/tasks/status-label'
 import { AgentTick } from './AgentTick'
 import { CalmArchiveButton, FADES_FOR_ARCHIVE } from './CalmArchiveButton'
 import { liveLine, rowReason, stepCount } from './row-meta'
-import { CALM_ROW } from './row-style'
+import { CALM_ROW, CALM_SELECTED } from './row-style'
 
 const QUIET = new Set(['complete', 'stopped'])
 
@@ -91,7 +91,11 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
             onOpen(task.id)
           }}
           aria-current={selected ? 'true' : undefined}
-          className={cn(CALM_ROW, selected && 'bg-accent', archiving && 'pr-12')}
+          className={cn(
+            CALM_ROW,
+            selected && (place === 'needsYou' ? 'bg-accent' : CALM_SELECTED),
+            archiving && 'pr-12',
+          )}
         >
           <ModAgentAccent
             status={status}
@@ -100,7 +104,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
             place={place}
             className="-my-1.5 -ml-1.5 self-stretch"
           />
-          <AgentTick color={task.color} className="top-2.5" />
+          <AgentTick color={task.color} selected={selected} className="top-2.5" />
           <RowGlyph row={row} place={place} />
           <span className="min-w-0 flex-1">
             <span className="flex h-5 min-w-0 items-center gap-1.5">
