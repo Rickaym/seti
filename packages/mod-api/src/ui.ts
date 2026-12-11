@@ -19,6 +19,7 @@ import type {
   Ref,
 } from 'react'
 import type { ModAgents, ModAgentsLayout, ModTerminals, ModTerminalSource } from './agents.js'
+import type { ModSky } from './sky.js'
 
 /** A lucide icon, or any component that takes a class name the same way. */
 export type ModIcon = ComponentType<{ className?: string }>
@@ -510,8 +511,8 @@ export interface UiModApi {
   /** A dock over an agent's chat, for a view the manifest places in `agentDock`. */
   registerDock: (dock: ModDock) => Disposer
   /**
-   * A view the manifest places in `header` (the app header's band), `about` (Settings, About) or
-   * `navBottom` (under the sidebar's sections, in the rail and the menu drawer).
+   * A view the manifest places in `about` (Settings, About) or `navBottom` (under the sidebar's
+   * sections, in the rail and the menu drawer).
    */
   registerView: (view: { id: string; view: ComponentType<ModViewProps> }) => Disposer
   /** A dot on the way to one of its `about` views, in the sidebar and Settings, while `news` is on. */
@@ -545,6 +546,8 @@ export interface UiModApi {
   registerAgentAccent: (accent: { id: string; view: ComponentType<ModAgentAccentProps> }) => Disposer
   /** Blocks drawn inline in agents' transcripts by time, for a transcriptBlocks entry; bundled. */
   registerTranscriptBlocks: (source: ModTranscriptSource) => Disposer
+  /** The weather or other sky drawn into Seti's daylight band, for its `sky` entry; bundled. */
+  registerSky: (sky: ModSky) => Disposer
   /** The icon of a command the manifest declares, and how the UI runs it, if not on the server. */
   registerCommand: (command: ModUiCommand) => Disposer
   /** Runs one of its commands as the user, as the palette does; answers the line Seti shows. */

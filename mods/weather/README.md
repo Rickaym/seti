@@ -1,6 +1,6 @@
 # Weather
 
-Draws today's sky across the app header: the sun's arc from dawn to dusk, the moon with its phase, and clouds, rain or snow where you are.
+Draws the weather where you are into Seti's daylight band: clouds, fog, rain, snow and thunderstorms over the day's sky, and the conditions in words. The band itself, with the sun's arc, the moon and the stars, is part of Seti and stays when this mod is off.
 
 ## Settings
 

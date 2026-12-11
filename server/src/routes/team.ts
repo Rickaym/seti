@@ -117,7 +117,7 @@ export const teamRoutes = new Hono()
     }
     const author = fromEa ? 'ea' : 'user'
     const post = async () =>
-      replyTo === undefined ? postTeamMessage({ kind: author }, text, { to }) : replyToMention(replyTo, text)
+      replyTo === undefined ? postTeamMessage({ kind: author }, text, { to, clientId }) : replyToMention(replyTo, text)
     const key = sendKey('team_post', author, clientId)
     return ok(c, await sendOnce(key, post, { save: (posted) => posted, load: (posted) => posted }))
   })

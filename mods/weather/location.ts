@@ -1,4 +1,4 @@
-import type { GeoPoint } from './solar'
+import type { ModGeoPoint as GeoPoint } from '@seti/mod-api'
 
 /** "52.5, 13.4" as a point on the globe; anything else, empty included, is null. */
 export function parseLocation(text: string): GeoPoint | null {

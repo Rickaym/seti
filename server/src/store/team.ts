@@ -85,6 +85,7 @@ export interface NewTeamMessage {
   to_kind?: TeamRecipientKind | null
   to_task_id?: string | null
   to_handle?: string | null
+  client_id?: string | null
 }
 
 /**
@@ -133,10 +134,11 @@ export const teamMessages = {
   insert: async (message: NewTeamMessage): Promise<TeamMessage> => {
     const [row] = await sql<MessageRecord[]>`INSERT INTO team_message
         (author_kind, author_task_id, author_handle, author_mod_id, text, mentions, to_kind, to_task_id, to_handle,
-          created_at)
+          client_id, created_at)
       VALUES (${message.author_kind}, ${message.author_task_id}, ${message.author_handle},
         ${message.author_mod_id ?? null}, ${message.text}, ${JSON.stringify(message.mentions)},
-        ${message.to_kind ?? null}, ${message.to_task_id ?? null}, ${message.to_handle ?? null}, ${now()})
+        ${message.to_kind ?? null}, ${message.to_task_id ?? null}, ${message.to_handle ?? null},
+        ${message.client_id ?? null}, ${now()})
       RETURNING *`
     if (row === undefined) {
       throw new Error('Team message was not recorded')

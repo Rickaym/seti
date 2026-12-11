@@ -4,7 +4,6 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { DemoNotice } from '@/components/DemoNotice'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { FailureToasts } from '@/components/FailureToasts'
-import { HeaderViews } from '@/components/HeaderViews'
 import { InputHookOverlays } from '@/components/InputHookOverlays'
 import { NavDrawer } from '@/components/NavDrawer'
 import { Sidebar } from '@/components/Sidebar'
@@ -21,6 +20,7 @@ import { ShortcutGuideSheet } from '@/components/shortcuts/ShortcutGuide'
 import { chordLabel, CHORDS, sectionChord, useChords } from '@/components/shortcuts/chords'
 import { openGuide } from '@/components/shortcuts/guide-store'
 import { armLanding, useFocusLanding } from '@/components/shortcuts/landing'
+import { SkyBand } from '@/components/sky/SkyBand'
 import { StatusBar } from '@/components/status-bar/StatusBar'
 import { TeamChatPanel } from '@/components/team/TeamChatPanel'
 import { TeamChatToggle } from '@/components/team/TeamChatToggle'
@@ -323,7 +323,7 @@ export function App() {
           onOpenChange={sidebar.setDrawerOpen}
         />
         <Wordmark />
-        <HeaderViews />
+        <SkyBand />
         {narrow && (
           <Button
             variant="ghost"
