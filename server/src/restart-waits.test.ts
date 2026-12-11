@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { timedOutMessage } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { messages, sql, tasks } from './db.js'
+import { saveTranscript } from './fake-sdk.js'
 import { callHash, grantOnce, takeGrant } from './permission-grants.js'
 import { canUseToolFor } from './permission-requests.js'
 import { answerPermission } from './permission-rules.js'
@@ -43,6 +44,7 @@ async function cutTask(): Promise<string> {
   const id = `late-${String(count)}`
   await tasks.insert({ id, title: `Late ${String(count)}`, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
   await tasks.setSession(id, { sessionId: `session-${id}`, permissionMode: 'default', model: 'haiku' })
+  saveTranscript('/tmp', `session-${id}`)
   await tasks.setStatus(id, 'running', null)
   return id
 }

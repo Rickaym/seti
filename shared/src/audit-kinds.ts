@@ -67,6 +67,7 @@ export const AUDIT_KINDS = [
   'task.inputs_delivered',
   'task.resumed_after_restart',
   'task.resume_held',
+  'task.session_lost',
   'task.limit_continued',
   'task.inputs_dismissed',
   'task.wait_added',

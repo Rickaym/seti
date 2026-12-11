@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import type { McpServerStatus, Options, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import { claudeToolCall, type ToolCall } from '@seti/shared'
 
@@ -15,6 +17,20 @@ export function fakeMessage(type: string, extra: Record<string, unknown> = {}): 
     uuid: `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`,
     ...extra,
   }
+}
+
+/**
+ * Writes the transcript Claude Code keeps of a session under the project folder of `cwd`, named
+ * as the CLI names it, so a later resume finds it as it would on a real machine.
+ */
+export function saveTranscript(cwd: string, sessionId: string): void {
+  const home = process.env.SETI_CLAUDE_HOME ?? ''
+  if (home === '') {
+    return
+  }
+  const folder = path.join(home, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'))
+  fs.mkdirSync(folder, { recursive: true })
+  fs.appendFileSync(path.join(folder, `${sessionId}.jsonl`), '{"type":"user","message":"hello"}\n')
 }
 
 /** A Claude Code tool call as the projector reads it, for readers that take a neutral call. */
@@ -186,6 +202,19 @@ export class FakeSession {
 
   /** Writes a message the process sends on its own, such as background work reporting back. */
   emit(m: FakeMessage): void {
+    this.write(m)
+  }
+
+  /** Sends a message; the start of a session saves its transcript, as Claude Code does. */
+  private write(m: FakeMessage): void {
+    if (
+      m.type === 'system' &&
+      m.subtype === 'init' &&
+      typeof m.session_id === 'string' &&
+      this.options.cwd !== undefined
+    ) {
+      saveTranscript(this.options.cwd, m.session_id)
+    }
     this.outbox.push(m)
   }
 
@@ -310,7 +339,7 @@ export class FakeSession {
       const queued = async () => (this.queue.length > 0 ? Promise.resolve() : this.arrivals.wait())
       for await (const m of script({ text, signal: turn.signal, session: this, fold, queued })) {
         ended ||= m.type === 'result'
-        this.outbox.push(m.type === 'result' ? { ...m, user_message_uuids: this.consumed } : m)
+        this.write(m.type === 'result' ? { ...m, user_message_uuids: this.consumed } : m)
       }
       if (!ended) {
         this.outbox.push(fakeMessage('user', { message: { role: 'user', content: '[Request interrupted by user]' } }))
