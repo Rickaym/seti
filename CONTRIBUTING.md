@@ -85,9 +85,18 @@ Up to four projects lint at once, fewer when the machine has fewer cores or less
 per process, and each project's output prints in one piece when it ends.
 
 CI adds `pnpm audit`, a gitleaks scan of the PR's commits, the whole e2e suite in twelve shards and
-again in six split-mode shards, and the Android build when `android/` changes. A PR merges only
-when all of it passes. On CI a failed e2e spec runs once more; one that passes on that retry is
-reported as flaky, so fix it rather than leave it.
+again in six split-mode shards, the EA's checks, the Android build, and the release archive and
+installer tests. A PR merges only when all of it passes. On CI a failed e2e spec runs once more;
+one that passes on that retry is reported as flaky, so fix it rather than leave it.
+
+CI runs each job only when the change touches files that job reads. `scripts/ci-changes.sh` maps
+the changed paths to the jobs: a docs-only change runs the static checks and the archive, an EA
+change skips the browser suite, and a release PR, which changes only the version and the
+changelog, skips lint and e2e. A change to `shared/`, a lockfile, the workflows, the root
+`package.json` beyond its version, or a path the script does not know runs everything. The `gate`
+job passes only when every job that should run passed and every other one was skipped, so it is
+the one check to require. When a test starts reading a file from another area, add that path to
+the job's pattern in `scripts/ci-changes.sh`.
 
 `--shard` splits whole spec files by the seconds each took on CI, kept in `e2e/shard-times.json`,
 so every shard ends at about the same time; a file it has no time for counts by its test count, and
@@ -398,8 +407,8 @@ bundled mods, the EA, deploy units, the install scripts, docs and licence, plus 
 `changelog.json`, which stand in for git so About shows the release and its history. Tests, e2e,
 the Android app and development tooling stay out; production dependencies install from the lockfile
 on the machine. `pnpm release:archive` builds the same archive locally in `dist/release`, byte for
-byte the same for the same commit. CI builds it on every PR, unpacks it in a clean container,
-starts Seti from it against a fresh database and checks its health.
+byte the same for the same commit. CI builds it on every PR that changes what it holds, unpacks it
+in a clean container, starts Seti from it against a fresh database and checks its health.
 
 Installs from a release run that archive: `scripts/install.sh` downloads and verifies it, unpacks
 it into `~/seti/releases` and links `~/seti/current`, and `seti upgrade` and `seti rollback`
