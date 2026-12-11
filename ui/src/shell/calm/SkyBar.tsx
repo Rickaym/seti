@@ -1,18 +1,18 @@
 import { PanelLeft } from 'lucide-react'
-import { HeaderViews } from '@/components/HeaderViews'
 import { Hint } from '@/components/Hint'
 import { ScrollFade } from '@/components/ScrollFade'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
+import { SkyBand as DaylightBand } from '@/components/sky/SkyBand'
 import { StatusItems } from '@/components/status-bar/StatusBar'
 import { TeamChatToggle } from '@/components/team/TeamChatToggle'
 import { Button } from '@/components/ui/button'
 import { toggleCalmSidebar, useCalmSidebarOpen } from './sidebar-state'
 
-/** The band of the day across the bar, from the mods that draw one, or the room it would take. */
+/** The band of the day across the bar, drawn on every screen with or without a sky mod. */
 function SkyBand() {
   return (
     <div data-slot="sky-band" className="flex min-w-0 flex-1 items-stretch">
-      <HeaderViews />
+      <DaylightBand always />
     </div>
   )
 }

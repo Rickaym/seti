@@ -480,8 +480,9 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.39.0, which lets the kit's `FloatingWindow` take `header`, content such
-as tabs drawn in its header in place of the title; 1.38.0 added `release`, the release version
+This Seti offers mod API 1.40.0, which adds the bundled-only `sky` point (`registerSky`) and
+retires the `header` view place, whose one user was the Weather mod; 1.39.0 let the kit's
+`FloatingWindow` take `header`, content such as tabs drawn in its header in place of the title; 1.38.0 added `release`, the release version
 such as 0.2.0, to the version `api.version` reports; 1.37.0 dropped `api.app.useTheme` and `api.agents.shown`, which no
 mod uses any more, and let a `modPage` command's `when` hide it; 1.36.0 added `api.documents`
 (larger documents for bundled mods) and the kit's `FloatingWindow` and `windowPlace`; 1.35.0 added the `modPage` command place, the `CHORDS_FIRST` panel
@@ -735,6 +736,31 @@ describe. While the mod is off its sources leave the New menus, and its webhooks
 delivery with "The <mod> mod is off" until it is on again. `mods/github-webhooks/`,
 `mods/sentry-webhooks/` and `mods/poller-templates/` are the examples.
 
+### The sky
+
+The daylight band is part of Seti: `ui/src/components/sky/` draws the day from midnight to
+midnight, the sky's colour by the sun, the sun's path, the sun, the moon with its phase, the stars,
+hour ticks and sunrise and sunset, at the user's place or the time zone's city, with no mod and no
+lookup. A bundled mod draws into it through the `sky` point; `mods/weather/` is the one that does.
+Declare one entry, then register it:
+
+```tsx
+api.registerSky({ id: 'weather', Layer: WeatherLayer, useReport, useLocation })
+```
+
+`useReport(day)` is a hook Seti calls once per band with the day's `start` and `end`, `now` and
+`location`. It returns the reading: `state` (`off` while the mod's own switch is off, `loading`,
+`none` when there is nothing to show, or `ready`), `words` such as "Light rain, 14 C", an `icon`,
+the `source` it comes from, and `clearness(offset)` and `veiling(offset)` along the day (0 at
+midnight, 1 at the next), by which Seti dims the stars and greys the sun. `Layer` draws over the
+sky and under the sun and moon, inside the band's fade, only while the reading is `ready`; it gets
+the `day`, the band's `plot` (`width`, `height`, `x(offset)`, `y(altitude)` and `horizon`), the
+sun's `altitude(offset)`, the `darkness(offset)` that shows stars, solar `noon`, the `stars` Seti
+drew and `reducedMotion`. `useLocation` returns the place the user set, or null for the time
+zone's city. The first sky mod registered draws; Seti's registry is `skyEntries` in
+`ui/src/components/sky/sky-entries.ts`. The classic header draws the band only while a sky mod is
+on; the Calm sky bar draws it always.
+
 ### The UI half
 
 A mod with a UI half adds `ui.tsx` to its folder, exports it as `./ui` from its package, and lists
@@ -752,9 +778,8 @@ export const weatherUi = defineMod({
 ```
 
 `registerSection`, `registerView`, `registerDock`, `registerStatusBarItem` and `registerFileViewer`
-take the id of an entry the manifest declares, and `registerFenceRenderer` a fence language it declares. `registerView` places a view the manifest puts in `header`, the
-band across the app header, in `about`, a part of Settings, About, or in `navBottom`, under the
-sidebar's sections. A `navBottom` view gets `layout`: `drawer` in the menu drawer of a narrow
+take the id of an entry the manifest declares, and `registerFenceRenderer` a fence language it declares. `registerView` places a view the manifest puts in `about`, a
+part of Settings, About, or in `navBottom`, under the sidebar's sections. A `navBottom` view gets `layout`: `drawer` in the menu drawer of a narrow
 screen, where the views share the height the sections leave and keep at least 10rem while the
 sections scroll; or `rail` in the 48 px icon rail of a wide screen, where a view fits an icon
 button. A rail view may float a window of its own over the page with fixed positioning at

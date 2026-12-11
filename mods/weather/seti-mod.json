@@ -1,9 +1,9 @@
 {
   "id": "weather",
   "name": "Weather",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "seti": "^1.0",
-  "description": "Draws today's sky across the header: the sun, the moon and the weather where you are.",
+  "description": "Draws the weather where you are into the day's band: clouds, rain, fog and snow.",
   "author": "Seti",
   "icon": "cloud-sun",
   "categories": ["appearance"],
@@ -32,7 +32,7 @@
         "maxLength": 40
       }
     },
-    "views": [{ "id": "band", "title": "Daylight", "icon": "cloud-sun", "where": "header", "phone": true }],
+    "sky": [{ "id": "weather", "title": "Weather" }],
     "routes": [{ "method": "GET", "path": "/forecast", "demo": true }]
   }
 }
