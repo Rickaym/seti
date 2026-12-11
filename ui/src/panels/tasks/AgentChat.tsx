@@ -1,5 +1,5 @@
 import type { WireRow, ShellProgress, Task } from '@seti/shared'
-import { useEffect, useMemo, type ComponentProps } from 'react'
+import { useEffect, useMemo, type ComponentProps, type ReactNode } from 'react'
 import { usePendingSends } from '@/hooks/usePendingSends'
 import { useTranscriptBlocks } from '@/hooks/useTranscriptBlocks'
 import { confirmedIds } from '@/lib/pending-sends'
@@ -53,6 +53,8 @@ interface AgentChatProps {
   host: CommandHost
   /** Stops the turn or the shell command. */
   onStop: () => void
+  /** The agent's plan, which the Calm layout shows just above the message box. */
+  plan: ReactNode
 }
 
 /** The agent's transcript, the updates it has not read and the composer below. */
@@ -69,6 +71,7 @@ export function AgentChat({
   onDraftChange,
   host,
   onStop,
+  plan,
 }: AgentChatProps) {
   const running = status === 'running'
   const { store, unsent } = usePendingRows(task.id, transcript.stream.messages)
@@ -100,6 +103,7 @@ export function AgentChat({
         )}
       </TranscriptPane>
       <QueuedInputs task={task} messages={messages} running={running} />
+      {plan !== null && <div className="shrink-0 px-8 max-md:px-3.5">{plan}</div>}
       <Composer
         host={host}
         agentRunning={running}

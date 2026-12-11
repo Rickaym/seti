@@ -1,7 +1,8 @@
 import { todoProgress, todoText, type AgentTodo, type TaskDisplayStatus } from '@seti/shared'
-import { ChevronRight, ListTodo } from 'lucide-react'
+import { ChevronRight, ChevronUp, ListTodo } from 'lucide-react'
 import { memo, useId, useState } from 'react'
 import { Hint } from '@/components/Hint'
+import { useCalmLayout } from '@/components/theme/layout'
 import { cn } from '@/lib/utils'
 import { TodoLight } from '@/panels/tasks/StatusPill'
 
@@ -25,6 +26,8 @@ function storeOpen(taskId: string, open: boolean): void {
 
 const LINE = 'px-5 max-md:px-3 in-data-agent-frame:px-2'
 
+const CALM_LINE = 'calm:h-8 calm:gap-2.5 calm:rounded-lg calm:px-0 calm:text-[13px] calm:hover:bg-transparent'
+
 function stripLabel(counts: string, lead: AgentTodo | null): string {
   if (lead === null) {
     return `Todos: ${counts}`
@@ -45,6 +48,71 @@ function headline(todos: readonly AgentTodo[]): AgentTodo | null {
   return todoProgress(todos).current ?? todos.find((todo) => todo.status === 'pending') ?? null
 }
 
+/** One thin segment per item, filled for the done ones and the one in progress. */
+function Segments({ todos }: { todos: readonly AgentTodo[] }) {
+  return (
+    <span aria-hidden className="flex max-w-40 min-w-0 shrink-0 gap-[3px]">
+      {todos.map((todo) => (
+        <span
+          key={todo.id}
+          className={cn('h-1 w-3.5 min-w-1 shrink rounded-full bg-input', todo.status !== 'pending' && 'bg-running')}
+        />
+      ))}
+    </span>
+  )
+}
+
+/** The Calm plan line over the message box: segments, "2 of 4" and the step under way. */
+function PlanLine({ todos, lead, open }: { todos: readonly AgentTodo[]; lead: AgentTodo | null; open: boolean }) {
+  const { done, total } = todoProgress(todos)
+  const step = lead?.status === 'in_progress' ? done + 1 : done
+  return (
+    <>
+      <Segments todos={todos} />
+      <span aria-hidden data-testid="plan-step" className="shrink-0 tabular-nums">
+        {step} of {total}
+      </span>
+      <span aria-hidden className="min-w-0 flex-1 truncate text-foreground">
+        {lead === null ? 'All done' : todoText(lead)}
+      </span>
+      <ChevronUp aria-hidden className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-180')} />
+    </>
+  )
+}
+
+/** The classic strip line: where the agent is and how many items are done. */
+function StripLine({
+  lead,
+  agent,
+  counts,
+  open,
+}: {
+  lead: AgentTodo | null
+  agent: TaskDisplayStatus
+  counts: string
+  open: boolean
+}) {
+  return (
+    <>
+      <ChevronRight className={cn('size-3 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
+      <ListTodo className="size-3 shrink-0" aria-hidden />
+      {lead === null ? (
+        <span className="min-w-0 flex-1 truncate font-semibold text-foreground">All done</span>
+      ) : (
+        <span aria-hidden className="flex min-w-0 flex-1 items-center gap-1.5">
+          <TodoLight status={lead.status} agent={agent} />
+          <span className={cn('min-w-0 truncate', lead.status === 'in_progress' && 'font-semibold text-foreground')}>
+            {todoText(lead)}
+          </span>
+        </span>
+      )}
+      <span aria-hidden data-testid="todo-counts" className="shrink-0 tabular-nums">
+        {counts}
+      </span>
+    </>
+  )
+}
+
 interface TodoStripProps {
   taskId: string
   todos: readonly AgentTodo[]
@@ -54,6 +122,7 @@ interface TodoStripProps {
 
 /** The agent's own todo list under its header: one line of where it is, unfolding into every item. */
 export const TodoStrip = memo(function TodoStripView({ taskId, todos, agent }: TodoStripProps) {
+  const [calm] = useCalmLayout()
   const [open, setOpen] = useState(() => storedOpen(taskId))
   const list = useId()
   if (todos.length === 0) {
@@ -67,7 +136,11 @@ export const TodoStrip = memo(function TodoStripView({ taskId, todos, agent }: T
     storeOpen(taskId, !open)
   }
   return (
-    <section aria-label="Todos" data-testid="todo-strip" className="shrink-0 border-b border-border typing:hidden">
+    <section
+      aria-label="Todos"
+      data-testid="todo-strip"
+      className="shrink-0 border-b border-border typing:hidden calm:mx-auto calm:flex calm:w-full calm:max-w-180 calm:flex-col-reverse calm:border-b-0"
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -77,32 +150,29 @@ export const TodoStrip = memo(function TodoStripView({ taskId, todos, agent }: T
         className={cn(
           LINE,
           'focus-ring-inset flex h-7 w-full items-center gap-1.5 text-left text-2xs text-muted-foreground hover:bg-accent pointer-coarse:min-h-11',
+          CALM_LINE,
         )}
       >
-        <ChevronRight className={cn('size-3 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
-        <ListTodo className="size-3 shrink-0" aria-hidden />
-        {lead === null ? (
-          <span className="min-w-0 flex-1 truncate font-semibold text-foreground">All done</span>
+        {calm ? (
+          <PlanLine todos={todos} lead={lead} open={open} />
         ) : (
-          <span aria-hidden className="flex min-w-0 flex-1 items-center gap-1.5">
-            <TodoLight status={lead.status} agent={agent} />
-            <span className={cn('min-w-0 truncate', lead.status === 'in_progress' && 'font-semibold text-foreground')}>
-              {todoText(lead)}
-            </span>
-          </span>
+          <StripLine lead={lead} agent={agent} counts={counts} open={open} />
         )}
-        <span aria-hidden data-testid="todo-counts" className="shrink-0 tabular-nums">
-          {counts}
-        </span>
       </button>
       {open && (
-        <ol id={list} className="max-h-48 overflow-y-auto border-t border-border/60 in-data-agent-frame:max-h-32">
+        <ol
+          id={list}
+          className="max-h-48 overflow-y-auto border-t border-border/60 in-data-agent-frame:max-h-32 calm:mb-1 calm:rounded-[12px] calm:border calm:border-border calm:bg-card calm:py-1"
+        >
           {doneLast(todos).map((todo) => (
             <Hint key={todo.id} slow text={todo.content}>
               <li
                 data-testid="todo-row"
                 data-status={todo.status}
-                className={cn(LINE, 'flex items-center gap-2 py-1 text-xs pointer-coarse:min-h-9')}
+                className={cn(
+                  LINE,
+                  'flex items-center gap-2 py-1 text-xs pointer-coarse:min-h-9 calm:px-3 calm:text-[13px]',
+                )}
               >
                 <TodoLight status={todo.status} agent={agent} />
                 <span

@@ -265,6 +265,8 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
       {badges}
     </>
   )
+  const plan = <TodoStrip taskId={task.id} todos={stream.todos ?? task.todos} agent={shownStatus} />
+  const [headPlan, boxPlan] = calm ? [null, plan] : [plan, null]
   const settings = (compact = false) => (
     <ErrorBoundary name="Agent settings" kind="item">
       <TaskSettings
@@ -322,7 +324,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
             filesPane={filesPane}
           />
         </div>
-        <TodoStrip taskId={task.id} todos={stream.todos ?? task.todos} agent={shownStatus} />
+        {headPlan}
         <ProcessesSheet taskId={task.id} processes={processes} />
         {calm ? (
           <div className="relative z-20 h-0">
@@ -351,6 +353,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
             onDraftChange={setDraft}
             host={host}
             onStop={stopNow}
+            plan={boxPlan}
           />
         </AgentDockArea>
         {rewinding && (
