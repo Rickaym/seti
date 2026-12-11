@@ -12,12 +12,10 @@ interface Props {
   /** Whether the filter is open; null where there is no filter to open. */
   searching: boolean | null
   onSearching: (open: boolean) => void
-  /** The list menu; Calm puts its actions on the group headings instead. */
-  menu: boolean
 }
 
 /** The Agents list title with the filter, layout toggles, new agent and the list menu. */
-export function AgentsHeader({ narrow, searching, onSearching, menu }: Props) {
+export function AgentsHeader({ narrow, searching, onSearching }: Props) {
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
       <h1 className="min-w-0 truncate text-sm font-semibold">Agents</h1>
@@ -37,7 +35,7 @@ export function AgentsHeader({ narrow, searching, onSearching, menu }: Props) {
             <Plus />
           </Button>
         </Hint>
-        {menu && <AgentListMenu />}
+        <AgentListMenu />
       </div>
     </div>
   )

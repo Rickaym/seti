@@ -1,6 +1,6 @@
 import type { WorkspaceEntry } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
-import { mainGrid, toolbar } from './support/grid.js'
+import { mainGrid, toggleGrid, toolbar } from './support/grid.js'
 import {
   run,
   screenOf,
@@ -28,7 +28,7 @@ test('in the grid the terminal button adds a tile that keeps its shell across a 
   request,
 }) => {
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  await toggleGrid(page)
   await openTerminalAlone(page)
   const tile = tileIn(page)
   await expect(tile).toBeVisible()
@@ -92,7 +92,7 @@ test('in the grid the terminal button adds a tile that keeps its shell across a 
 test('a tile gives its shell every row it has, even when it resizes while its shell connects', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 600 })
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  await toggleGrid(page)
   await toolbar(page).getByRole('button', { name: 'Terminal', exact: true }).click()
   const first = tileIn(page)
   await run(first, 'echo ready-$((1+1))')
@@ -119,7 +119,7 @@ test('a tile gives its shell every row it has, even when it resizes while its sh
 
 test('the empty grid picks a terminal, and several tiles each keep their own shell', async ({ page }) => {
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  await toggleGrid(page)
   await page.getByRole('option', { name: 'New terminal' }).click()
   await expect(tileIn(page)).toBeVisible()
   await toolbar(page).getByRole('button', { name: 'Terminal', exact: true }).click()

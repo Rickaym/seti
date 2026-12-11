@@ -60,7 +60,7 @@ test('the phone Agents tab heads the list with the Needs you tray, then Running 
   await expect.poll(() => hashOf(page)).toBe(`#agents/${seeded.running}`)
 })
 
-test("on the phone a group heading's menu puts Archive on every row and one tap archives", async ({ page }) => {
+test('on the phone the list menu puts Archive on every row and one tap archives', async ({ page }) => {
   const seeded = await seedCalmAgents()
   await startCalm(page)
   await mockCalmPrs(page)

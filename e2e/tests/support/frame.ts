@@ -233,8 +233,9 @@ export const contextRegion = (page: Page, name: 'Roles' | 'Context packs' | 'Kno
     () => page.getByRole('region', { name, exact: true }),
   )
 
-/** The agent list's menu: the classic header's button, or the first Calm group heading's. */
+/** The agent list's menu: the Agents header's button, or the first Calm group heading's. */
 export const listMenuButton = (scope: Page | Locator) =>
   scope
     .getByRole('button', { name: 'More list actions' })
-    .or(scope.locator('[data-list-heading]').first().getByRole('button', { name: 'List actions' }))
+    .or(scope.locator('[data-list-heading]').getByRole('button', { name: 'List actions' }))
+    .first()

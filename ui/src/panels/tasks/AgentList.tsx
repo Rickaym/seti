@@ -269,12 +269,7 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
   return (
     <>
       {!inSidebar && (
-        <AgentsHeader
-          narrow={narrow}
-          searching={showArchived ? null : searching}
-          onSearching={setSearching}
-          menu={!calm}
-        />
+        <AgentsHeader narrow={narrow} searching={showArchived ? null : searching} onSearching={setSearching} />
       )}
       <SwitcherPlace inSidebar={inSidebar}>
         <WorkspaceSwitcher workspaces={view.workspaces} current={view.shown} />

@@ -45,8 +45,7 @@ test('the Calm frame has the sky bar, the primary rows and the agent list in the
   await expect(sections(page).getByRole('button')).toHaveText(['Home', 'Requests', 'EA'])
   await expect(sections(page).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
   await expect(sidebar(page).getByRole('button', { name: 'New agent', exact: true }).first()).toBeVisible()
-  await expect(sidebar(page).getByRole('heading', { name: 'Agents', exact: true })).toHaveCount(0)
-  await expect(sidebar(page).getByRole('button', { name: 'Filter agents' })).toHaveCount(0)
+  await expect(sidebar(page).getByRole('button', { name: /^(Filter agents|More list actions)$/ })).toHaveCount(0)
 
   await sidebar(page).getByText('Calm frame agent').click()
   await expect.poll(() => hashOf(page)).toBe(`#agents/${id}`)
