@@ -65,6 +65,9 @@ import { SessionServersContext } from '@/panels/tasks/session-servers'
 
 const Markdown = lazy(async () => import('@/components/Markdown').then((m) => ({ default: m.Markdown })))
 
+/** The reading typeface for the agent's own words in the Calm layout. */
+const CALM_PROSE = 'calm:font-prose calm:text-[16.5px] calm:leading-[1.62] calm:max-md:text-base'
+
 type LinkedResults = readonly (ToolResultRef | undefined)[]
 type LinkedSubtasks = readonly (SubtaskBrief | undefined)[]
 type LinkedBackground = readonly (BackgroundStatus | undefined)[]
@@ -84,7 +87,7 @@ export function AgentText({ text, taskId = null }: { text: string; taskId?: stri
       <div data-find-text="">
         <Suspense fallback={<div className="text-sm leading-relaxed whitespace-pre-wrap">{text}</div>}>
           <LedgerTaskContext value={taskId}>
-            <Markdown text={text} fileLink={links === null ? undefined : FileLink} />
+            <Markdown text={text} fileLink={links === null ? undefined : FileLink} className={CALM_PROSE} />
           </LedgerTaskContext>
         </Suspense>
       </div>
@@ -402,7 +405,7 @@ export const Transcript = memo(function TranscriptList({
   return (
     <SentCallsContext value={sent}>
       <SessionServersContext value={index.servers}>
-        <div className="space-y-3">
+        <div className="space-y-3 calm:space-y-4">
           {views.map((view) => {
             const first = viewStart(view)?.id
             const before = first === undefined ? undefined : placed.before.get(first)

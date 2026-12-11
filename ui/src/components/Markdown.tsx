@@ -89,7 +89,7 @@ const hasLanguage = (classes: unknown) =>
   Array.isArray(classes) && classes.some((name) => typeof name === 'string' && name.startsWith('language-'))
 
 const PRE = cn(
-  'overflow-x-auto border border-border bg-code/60 px-3 py-2 font-mono text-xs leading-normal',
+  'overflow-x-auto border border-border bg-code/60 px-3 py-2 font-mono text-xs leading-normal calm:rounded-[10px]',
   '[&>code]:border-0 [&>code]:bg-transparent [&>code]:p-0 [&>code]:text-[inherit] max-md:[&>code]:text-[1em]',
   NO_LIGATURES,
 )
@@ -172,7 +172,13 @@ const components: Components = {
   strong: ({ node: _node, ...props }) => <strong {...props} className="font-semibold text-foreground" />,
   hr: ({ node: _node, ...props }) => <hr {...props} className="border-border" />,
   code: ({ node: _node, ...props }) => (
-    <code {...props} className={cn('border border-border bg-code px-1 py-px font-mono text-[0.85em]', NO_LIGATURES)} />
+    <code
+      {...props}
+      className={cn(
+        'border border-border bg-code px-1 py-px font-mono text-[0.85em] calm:rounded-[5px] calm:px-[5px] calm:py-0.5',
+        NO_LIGATURES,
+      )}
+    />
   ),
   pre: Pre,
   table: ({ node: _node, ...props }) => (

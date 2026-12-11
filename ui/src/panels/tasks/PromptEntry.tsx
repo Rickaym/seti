@@ -6,6 +6,10 @@ import { QueueNote, type PromptRow } from '@/panels/tasks/QueueNote'
 import { Line } from '@/panels/tasks/TranscriptLines'
 import { Spoken } from '@/panels/tasks/TranscriptMarks'
 
+/** The user's own message as a bubble at the right of the Calm reading column. */
+const CALM_BUBBLE =
+  'calm:ml-auto calm:w-fit calm:max-w-[78%] calm:rounded-[18px_18px_6px_18px] calm:border-0 calm:bg-accent calm:px-4 calm:py-2.5 calm:text-[14.5px] calm:leading-normal'
+
 const updates = (count: number) => `${String(count)} ${count === 1 ? 'update' : 'updates'}`
 
 /** The brief Seti added after a first message, closed to one line until opened. */
@@ -51,6 +55,7 @@ export function PromptEntry({ taskId, row, voice }: { taskId: string; row: Promp
           data-find-text=""
           className={cn(
             'border border-primary/30 bg-primary/10 px-3 py-2 text-sm whitespace-pre-wrap',
+            CALM_BUBBLE,
             payload.queued === 'removed' && 'opacity-60',
           )}
         >
