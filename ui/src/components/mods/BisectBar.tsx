@@ -29,7 +29,7 @@ export function BisectBar() {
   return (
     <section
       aria-label="Mod bisect"
-      className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-muted px-3 py-2 text-xs calm:min-h-11 calm:bg-accent calm:px-4 calm:py-1.5 calm:text-ui calm:text-muted-foreground calm:[&_[data-slot=button]]:rounded-lg"
+      className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-muted px-3 py-2 text-xs calm:min-h-11 calm:bg-accent calm:px-4 calm:py-1.5 calm:text-ui calm:text-muted-foreground"
     >
       {bisect.culprit === null ? (
         <>

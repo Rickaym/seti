@@ -2,7 +2,6 @@ import { X, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
-import { CALM_CONTROLS } from '@/components/ui/calm-overlay'
 import { ageLabel } from '@/lib/time'
 import type { NoticeTone } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -17,7 +16,6 @@ export const ARMING = 'transition-opacity duration-300 aria-disabled:opacity-50'
 const CALM_NOTICE = cn(
   'calm:gap-2 calm:rounded-[14px] calm:border-input calm:px-3.5 calm:py-3 calm:shadow-xl',
   'calm:data-[notice-tone=failure]:border-destructive/45',
-  CALM_CONTROLS,
 )
 
 const TONE_TEXT: Record<NoticeTone, string> = {

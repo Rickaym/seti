@@ -29,7 +29,7 @@ const POPOVER =
 
 /** In Calm the item sits on a pill of the sky bar, so the details open below the bar's edge. */
 const CALM_POPOVER =
-  'calm:top-full calm:right-0 calm:bottom-auto calm:left-auto calm:mt-2.5 calm:mb-0 calm:rounded-xl calm:border-input calm:text-ui calm:motion-safe:slide-in-from-top-1 calm:[&_[data-slot=button]]:rounded-lg'
+  'calm:top-full calm:right-0 calm:bottom-auto calm:left-auto calm:mt-2.5 calm:mb-0 calm:rounded-xl calm:border-input calm:text-ui calm:motion-safe:slide-in-from-top-1'
 
 /** Touch screens skip the hint: a sheet focuses this button first, which would pop it open. */
 function SettingsButton({ touch, onClose }: { touch: boolean; onClose: () => void }) {

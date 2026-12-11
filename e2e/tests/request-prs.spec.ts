@@ -41,7 +41,7 @@ test('a request whose command merges a PR shows the PR with its title, CI and a 
   await page.goto(`/#agents/${id}`)
   const chip = requestCard(page).getByRole('group', { name: 'Pull request tool#2136' })
   await expect(chip).toContainText(LEASE_TITLE)
-  await expect(chip).toContainText('ci pass')
+  await expect(chip).toContainText('CI pass')
   const link = chip.getByRole('link', { name: 'Open tool#2136 on GitHub' })
   await expect(link).toHaveAttribute('href', LEASE_URL)
   await expect(link).toHaveAttribute('target', '_blank')

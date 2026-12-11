@@ -62,6 +62,15 @@ export function StatusPill({ status, subagents = 0 }: { status: TaskDisplayStatu
 }
 
 export function ArchivedPill() {
+  const [calm] = useCalmLayout()
+  if (calm) {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
+        <StatusGlyph state="archived" size="header" label={null} />
+        archived
+      </span>
+    )
+  }
   return <Badge variant="outline">archived</Badge>
 }
 

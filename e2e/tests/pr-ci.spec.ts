@@ -42,7 +42,7 @@ test('a failing chip shows how each check ended with its log, and Fix CI asks it
   const starts = watchStarts(page)
   await page.goto(`/#agents/${agent.id}`)
   const main = page.getByRole('main')
-  await expect(main.getByRole('group', { name: 'Pull request quiet#1' })).toContainText('ci pass')
+  await expect(main.getByRole('group', { name: 'Pull request quiet#1' })).toContainText('CI pass')
   await expect(main.getByRole('button', { name: 'Failing checks of quiet#1' })).toHaveCount(0)
   const before = await agentCount(request)
 
