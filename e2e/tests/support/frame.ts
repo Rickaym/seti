@@ -240,14 +240,13 @@ export const tileHeader = (tile: Locator) => tile.getByTestId('agent-header')
 export const tileState = (page: Page, tile: Locator) =>
   inFrame(
     page,
-    'the tile state',
     () => tileHeader(tile).locator('[data-slot="badge"]'),
     () => tileHeader(tile).locator('[data-status-mark]'),
   )
 
 /** Opens a grid tile's agent settings: the tile's cog in classic, More then Settings in Calm. */
 export async function openTileSettings(page: Page, tile: Locator): Promise<void> {
-  if (layouts.get(page.context()) === 'calm') {
+  if (calmFrame(page)) {
     await expect(page.getByRole('menu')).toHaveCount(0)
     await tileHeader(tile).getByRole('button', { name: 'More actions' }).click()
     await page.getByRole('menu').getByRole('menuitem', { name: 'Settings', exact: true }).click()
