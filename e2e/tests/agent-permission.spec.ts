@@ -31,7 +31,7 @@ test('an agent waiting on a permission sits in Needs you and goes on once allowe
   const row = needsYou(page).locator(`[data-task-id="${id}"]`)
   await expect(row.getByRole('img', { name: 'waits on you' })).toBeVisible()
   await expect(row).toContainText(`Asks to use Bash: ${PERMISSION_COMMAND}`)
-  await row.getByRole('button').click()
+  await row.getByRole('button').first().click()
 
   await expect(card(page)).toContainText(PERMISSION_COMMAND)
   await expect(card(page)).toContainText('No rule allows this command')

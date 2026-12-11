@@ -1,8 +1,8 @@
 import {
   displayStatus,
-  needsYou,
   prStates,
   runningSubtasks,
+  turnAttention,
   type AgentNotifyKind,
   type Task,
   type TaskStatus,
@@ -22,15 +22,14 @@ export async function lastResult(taskId: string): Promise<string> {
   return page.messages.flatMap((row) => eventsOf(rowEvents(row), 'turn.ended')).at(-1)?.result ?? ''
 }
 
-/** What a task's state means for the user: a needs-you state, a finished turn, or nothing. */
+/**
+ * What a task's state means for the user: a needs-you state, a finished turn the user started or
+ * took part in, or nothing.
+ */
 export async function attentionOf(task: Task, status: TaskStatus): Promise<AgentNotifyKind | null> {
   const [states, subtasks] = await Promise.all([
     prWatch.taskStates(task.id),
     subtaskBriefs(task.id, openQuerySince(task.id)),
   ])
-  const shown = displayStatus(task, prStates(states), runningSubtasks(subtasks))
-  if (needsYou(status) || needsYou(shown)) {
-    return 'needs_you'
-  }
-  return status === 'idle' && shown !== 'running' ? 'finished' : null
+  return turnAttention(status, displayStatus(task, prStates(states), runningSubtasks(subtasks)), task.turn_origin)
 }

@@ -1,4 +1,5 @@
 import { awayWhile, BRIEF_ENV, briefToast, finishedAgent, waitingBrief } from './support/attention.js'
+import { briefOnlyForOwnTurn } from './support/finished-origin.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { showNotices } from './support/request-notices.js'
@@ -35,4 +36,12 @@ test('on a phone the brief fits, a tap opens the agent, and Close drops it', asy
   await toast.getByRole('button', { name: 'Dismiss' }).tap()
   await expect(brief).toBeHidden()
   await expect.poll(async () => waitingBrief(request)).toBeNull()
+})
+
+test('on a phone, the brief on return counts and lists only the finished turn the user started', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000)
+  await briefOnlyForOwnTurn(page, request, true)
 })
