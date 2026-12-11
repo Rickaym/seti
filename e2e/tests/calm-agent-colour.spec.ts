@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import {
   agentVar,
+  colourAgent,
   colouredAsker,
   colouredChat,
   colourIn,
@@ -14,6 +15,7 @@ import { agentHeader } from './support/calm-header.js'
 import { startCalm, tokenColour } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { editsLine, seedTurnEdits } from './support/turn-edits.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -96,4 +98,14 @@ test('while an orange agent needs you the card keeps attention and the agent col
   await reply(page).fill('A draft while it waits')
   await expect(sendButton(page)).toHaveCSS('background-color', await tokenColour(page, '--primary'))
   expect(await colourIn(roundBox(page), '--agent-ring')).toBe(await tokenColour(page, '--accent'))
+})
+
+test("the mark of a turn's Edited line takes the agent colour", async ({ page }) => {
+  await startCalm(page)
+  const { id } = await seedTurnEdits()
+  await colourAgent(id, COLOURS.pink)
+  await page.goto(`/#agents/${id}`)
+  const mark = editsLine(page).locator('[data-edits-mark]')
+  await expect(mark).toBeVisible()
+  await expect(mark).toHaveCSS('color', await colourIn(messageBox(page), '--agent'))
 })

@@ -3448,7 +3448,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Running and Idle, each group with its count. A running row shows its live line and its steps
   done; a row waiting for a usage limit (TURN-22) shows when it continues as its reason line; no row shows a PR or its checks, which the open agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
-  as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-28). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
+  as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
@@ -3471,11 +3471,22 @@ Optional and off by default: a maintenance session per agent that consolidates i
   height with its own scroll that Esc, a click outside or the line closes, and it starts closed on
   every visit whatever the classic layout remembered. A pending request has one frame, its card,
   in the chat column, the agent's right panel and the Requests page alike.
-- API-28: In the Calm layout an agent's colour is its identity, never a state, and shows in the
+- API-28: A turn that edited files ends, before its result line, with one quiet line: "Edited N
+  files" and the lines added and removed. The figures come from the turn's own edit and write
+  calls that finished, its subagents' included, summed per file over the calls since the previous
+  turn ended; a command that changes files, such as a formatter, is not an edit call and is not
+  counted, and a call whose counts are not on record leaves the totals out rather than guess. A
+  turn whose start is not among the rows read, and a turn that edited nothing, get no line.
+  Opening the line lists the files with their status and counts. In the Calm layout its Diff
+  button opens the agent's Diff tab (HST-15), and a listed file opens that tab on the file in the
+  repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
+  transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
+  with the same summary and the files' paths.
+- API-29: In the Calm layout an agent's colour is its identity, never a state, and shows in the
   same few places in every view of it: a tick before its name in the header as on its row, the
   running dot and its ring, the caret, a faint ring round the focused message box, the Send
-  control, its plan's progress, the chevron of a tool line under the pointer, and a faint wash
-  behind the user's own messages and its selected row. Marks take the colour fitted to the theme
+  control, its plan's progress, the mark of its "Edited N files" line, the chevron of a tool line
+  under the pointer, and a faint wash behind the user's own messages and its selected row. Marks take the colour fitted to the theme
   at 3:1 on every surface they sit on and apart from the attention and failure colours; text on a
   wash keeps AA. While the agent needs the user the ring and Send turn neutral, so only the
   attention colour marks what to answer. An agent without a colour, the EA and the start page use

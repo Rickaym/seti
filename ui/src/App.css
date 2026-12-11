@@ -501,6 +501,7 @@ html[data-titlebar='overlay']
 }
 
 :root[data-layout='calm'] [data-agent-color] [data-glyph='running'],
+:root[data-layout='calm'] [data-agent-color] [data-edits-mark],
 :root[data-layout='calm'] [data-agent-color] :hover > [data-tool-chevron] {
   color: var(--agent);
 }

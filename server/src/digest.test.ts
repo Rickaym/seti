@@ -116,6 +116,35 @@ describe('buildDigest', () => {
     ])
   })
 
+  it("follows a turn's end with the files its edits changed and their line counts", () => {
+    const edited = sdk({
+      type: 'user',
+      parent_tool_use_id: null,
+      message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_fix', content: 'Updated.' }] },
+      tool_use_result: {
+        filePath: '/repo/src/login.ts',
+        structuredPatch: [{ oldStart: 3, oldLines: 1, newStart: 3, newLines: 2, lines: ['-a', '+b', '+c'] }],
+      },
+    })
+    const rows = [
+      row({ kind: 'prompt', payload: { text: 'Fix it' } }),
+      assistant([
+        {
+          type: 'tool_use',
+          id: 'toolu_fix',
+          name: 'Edit',
+          input: { file_path: '/repo/src/login.ts', old_string: 'a', new_string: 'b\nc' },
+        },
+      ]),
+      edited,
+      result('success', { result: 'Fixed.' }),
+    ]
+    expect(texts(buildDigest(rows)).slice(-2)).toEqual([
+      'status Turn finished in 2m 5s',
+      'status Edited 1 file, +2 -1: /repo/src/login.ts +2 -1',
+    ])
+  })
+
   it('keeps the time of the message each line came from', () => {
     const [first] = buildDigest(realisticTranscript())
     expect(first?.at).toBe('2026-09-27T10:00:00.000Z')

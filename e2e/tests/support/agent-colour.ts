@@ -7,7 +7,8 @@ import { unique } from './fixtures.js'
 /** Preset agent colours: two to tell apart, and orange beside the attention colour. */
 export const COLOURS = { teal: '#3baca6', pink: '#e05b9e', orange: '#e77f3e' } as const
 
-async function colourAgent(id: string, color: string | null): Promise<void> {
+/** Sets an agent's colour in the database the UI reads. */
+export async function colourAgent(id: string, color: string | null): Promise<void> {
   const db = openSeedDb()
   await db.run('UPDATE task SET color = ? WHERE id = ?', color, id)
   await db.close()

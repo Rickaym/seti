@@ -4,6 +4,7 @@ import {
   heldForMessage,
   isRuntimeRow,
   quietReason,
+  quietTurn,
   rowEvents,
   type EventOf,
   type WireRow,
@@ -174,17 +175,13 @@ export function rendersContent(row: WireRow): boolean {
   }
 }
 
-/** A turn the runtime ran for a background notice without a step, as a resumed session does. */
-const emptyNoticeTurn = (end: EventOf<'turn.ended'>) =>
-  end.cause === 'background' && end.steps === 0 && end.status !== 'error'
-
 /** Whether one runtime event shows: words, a call, a turn's end, a compaction, a model switch. */
 function showsEvent(event: RuntimeEvent): boolean {
   if (event.type === 'message') {
     return event.role === 'command' || (event.role === 'agent' && event.text.trim() !== '')
   }
   if (event.type === 'turn.ended') {
-    return !emptyNoticeTurn(event)
+    return !quietTurn(event)
   }
   if (event.type === 'compaction') {
     return event.phase === 'done' || event.phase === 'failed'

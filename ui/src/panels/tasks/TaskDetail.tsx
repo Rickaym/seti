@@ -50,8 +50,9 @@ import { TodoStrip } from '@/panels/tasks/TodoStrip'
 import { HeaderUnseenDot } from '@/panels/tasks/UnseenDot'
 import type { ActionHandlers } from '@/panels/tasks/agent-actions'
 import { useAgentFrame, type AgentFrame } from '@/panels/tasks/agent-frame'
-import { panelOpeners, rightPanel, useAgentPanel } from '@/panels/tasks/agent-panel'
+import { diffOpenerOf, panelOpeners, rightPanel, useAgentPanel } from '@/panels/tasks/agent-panel'
 import type { CommandHost, SettingsRequest } from '@/panels/tasks/commands/types'
+import { DiffOpenerContext } from '@/panels/tasks/turn-edits'
 import { useCompactingResync } from '@/panels/tasks/useCompactingResync'
 import { useMarkSeen } from '@/panels/tasks/useMarkSeen'
 import { usePin } from '@/panels/tasks/usePin'
@@ -327,27 +328,29 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
           sheet={narrow && frame === null}
           panel={rightPanel({ task, panel, files: filesPane, processes, requests: requestsPane, narrow })}
         >
-          <AgentChat
-            task={task}
-            status={status}
-            transcript={{
-              stream: rows,
-              rewinds,
-              subtasks,
-              load: { pending, failed: stream.failed, onRetry: stream.retry },
-              find: marks,
-            }}
-            messages={stream.messages}
-            shell={stream.shell}
-            permissions={stream.permissions}
-            requestsOpen={requestsPane.open}
-            compacting={compacting}
-            draft={draft}
-            onDraftChange={setDraft}
-            host={host}
-            onStop={stopNow}
-            plan={boxPlan}
-          />
+          <DiffOpenerContext value={diffOpenerOf(panel)}>
+            <AgentChat
+              task={task}
+              status={status}
+              transcript={{
+                stream: rows,
+                rewinds,
+                subtasks,
+                load: { pending, failed: stream.failed, onRetry: stream.retry },
+                find: marks,
+              }}
+              messages={stream.messages}
+              shell={stream.shell}
+              permissions={stream.permissions}
+              requestsOpen={requestsPane.open}
+              compacting={compacting}
+              draft={draft}
+              onDraftChange={setDraft}
+              host={host}
+              onStop={stopNow}
+              plan={boxPlan}
+            />
+          </DiffOpenerContext>
         </AgentDockArea>
         {rewinding && (
           <RewindDialog
