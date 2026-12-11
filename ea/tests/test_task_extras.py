@@ -79,3 +79,33 @@ async def test_get_task_with_files_lists_what_the_agent_changed(tools: EaTools, 
     assert lines[1].startswith('- <data from="the agent">src/login.ts</data> in worktree,')
     asked = next(r for r in reversed(fake_seti.requests) if r.url.path.endswith("/files/recent"))
     assert dict(asked.url.params) == {"limit": "20"}
+
+
+def _clone_changes(clone: str, files: list[dict[str, object]]) -> dict[str, object]:
+    return {
+        "clone": clone,
+        "branch": "feat/login",
+        "base": "origin/main",
+        "bases": ["origin/main"],
+        "files": files,
+        "added": 9,
+        "removed": 2,
+        "truncated": False,
+    }
+
+
+async def test_get_task_with_changes_lists_each_repository_diff(tools: EaTools, fake_seti: FakeSeti) -> None:
+    empty = await tools.call("get_task", {"task": "login", "changes": True})
+    assert empty.text.endswith("works in no repository.")
+    clones = [{"id": "cwd:api", "label": "api", "path": "/w/api"}, {"id": "cwd:web", "label": "web", "path": "/w/web"}]
+    changed = {"path": "src/login.ts", "old_path": None, "status": "modified", "added": 9, "removed": 2}
+    fake_seti.changes[TASK_LOGIN] = {"clones": clones, "changes": _clone_changes("cwd:api", [changed])}
+    fake_seti.changes[f"{TASK_LOGIN}:cwd:web"] = {"clones": clones, "changes": _clone_changes("cwd:web", [])}
+    lines = (await tools.call("get_task", {"task": "login", "changes": True})).text.splitlines()
+    assert lines[0].endswith("changed in 2 repositories:")
+    assert "1 file changed, +9 -2." in lines[1]
+    assert lines[2] == '- <data from="the agent">src/login.ts</data> changed, +9 -2'
+    assert lines[3].endswith('has no changes against <data from="git">origin/main</data>.')
+    assert lines[-1] == DATA_NOTE
+    asked = [r.url.params.get("clone") for r in fake_seti.requests if r.url.path.endswith("/changes")]
+    assert asked[-2:] == [None, "cwd:web"]
