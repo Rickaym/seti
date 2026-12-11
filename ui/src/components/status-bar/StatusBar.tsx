@@ -28,7 +28,7 @@ export function SlotItems({ slot }: { slot: 'work' | 'account' | 'health' }) {
 }
 
 /** Work that needs a look, then plan usage and health past a hairline; one Health item on phones. */
-export function StatusItems() {
+function StatusItems() {
   const narrow = useNarrow()
   return (
     <>
