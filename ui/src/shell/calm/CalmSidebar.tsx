@@ -123,6 +123,19 @@ function TakeoverHead({ title, onBack }: { title: string | null; onBack: () => v
   )
 }
 
+/** The EA's row under a takeover's list, so its state and call controls stay in reach. */
+function TakeoverEaRow({ route }: { route: Route }) {
+  const item = usePrimarySections().find((section) => section.key === 'ea')
+  if (item === undefined) {
+    return null
+  }
+  return (
+    <div className="shrink-0 border-t border-border px-2 py-1">
+      <EaRow item={item} current={route.section === 'ea'} rail={false} />
+    </div>
+  )
+}
+
 /** The sidebar in full: new agent and search, the primary rows, then the agents or a takeover. */
 function FullSidebar({ route }: { route: Route }) {
   const title = useTakeoverTitle()
@@ -132,6 +145,7 @@ function FullSidebar({ route }: { route: Route }) {
     <>
       <TakeoverHead title={title} onBack={back} />
       <div ref={lendTakeoverSlot} hidden={title === null} className="min-h-0 flex-1 overflow-y-auto" />
+      {title !== null && <TakeoverEaRow route={route} />}
       {title === null && (
         <>
           <div ref={lendWorkspaceRow} data-slot="workspace-row" className="shrink-0 empty:hidden" />

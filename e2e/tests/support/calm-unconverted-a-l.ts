@@ -1,5 +1,8 @@
 import type { Pins } from './layout-pins.js'
 
+const IDLE_DETAILS =
+  'Calm has no EA details between calls: the EA row shows setup or a failed call, its page calls and opens settings'
+
 /** Desktop tests, a to l, still written for the classic frame, with what Calm has instead. */
 export const UNCONVERTED_A_L: Pins = {
   'adaptive-polling.spec.ts': {
@@ -179,6 +182,13 @@ export const UNCONVERTED_A_L: Pins = {
       "Calm EA call card is not found inside the bar's EA group; it opens from the sky/section item",
     'the EA leads the sidebar as its chat and the status bar as its call':
       'Calm Sections nav is Home, Requests, EA (3 rows, EA last); test expects classic Work group of 4 with EA first',
+    'the gear in the popover opens Settings, EA and closes the popover': IDLE_DETAILS,
+    'the popover never takes focus or keys from the task composer': IDLE_DETAILS,
+    'the details stay open while the pointer is inside them': IDLE_DETAILS,
+    'keyboard focus opens the details, and Esc closes them': IDLE_DETAILS,
+    'missing keys turn the item into a setup warning that leads to the settings': IDLE_DETAILS,
+    'a bot that is not running says so, and the settings show how to start the service': IDLE_DETAILS,
+    'with the bot gone after the health check > a failed start toasts the reason and the details keep it': IDLE_DETAILS,
   },
   'egress-write-request.spec.ts': {
     'a merge a process sent reads as the merge with its PR, who sent it, and Yes or No':

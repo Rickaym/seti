@@ -4,6 +4,13 @@ import { expect, test } from './support/fixtures.js'
 import { menuButton, menuItem } from './support/frame.js'
 import { hintText, holdDown, openHint } from './support/hint.js'
 
+/** A tap on the empty foot of the agent list, clear of every row and button, to close a hint. */
+async function tapOutside(page: Page): Promise<void> {
+  const main = page.getByRole('main')
+  const box = await main.boundingBox()
+  await main.tap({ position: { x: 12, y: (box?.height ?? 24) - 12 } })
+}
+
 const selected = async (page: Page) => page.evaluate(() => document.getSelection()?.toString() ?? '')
 
 /** Records whether each context menu the page saw was refused, after the app's own handlers. */
@@ -29,7 +36,7 @@ test('a long press on an agent row shows its hint and opens nothing; a tap opens
   })
   await expect(openHint(page), 'the hint stays after the finger lifts').toBeVisible()
 
-  await page.getByRole('heading', { name: 'Agents' }).first().tap()
+  await tapOutside(page)
   await expect(openHint(page)).toBeHidden()
   await row.tap()
   await expect(page).toHaveURL(new RegExp(`#agents/${id}$`))
@@ -50,7 +57,7 @@ test('a long press on a menu button explains it without selecting or opening; a 
   expect(await selected(page)).toBe('')
   expect(await menus(), 'no system menu opens').not.toContain(false)
 
-  await page.getByRole('heading', { name: 'Agents' }).first().tap()
+  await tapOutside(page)
   await more.tap()
   await expect(page.getByRole('menu')).toBeVisible()
   await page.keyboard.press('Escape')

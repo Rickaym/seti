@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import type { EaHealth, EaSettings } from '@seti/shared'
 import { botSays, fakeEa } from './support/fake-ea.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { eaItem } from './support/frame.js'
+import { eaItem, eaJoin } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 
 test.use({ permissions: ['microphone'] })
@@ -55,7 +55,7 @@ test('Seti joins the EA asleep when it opens, and one tab of the browser holds t
   await expect(eaItem(second).getByTestId('ea-listen-prompt')).toHaveCount(0)
   const waiting = async () => second.evaluate(async () => (await navigator.locks.query()).pending?.length ?? 0)
   await expect.poll(waiting).toBe(1)
-  await expect(eaItem(second)).toHaveAttribute('data-join', 'off')
+  await expect(eaJoin(second)).toHaveAttribute('data-join', 'off')
   expect(later.offers).toHaveLength(0)
 
   await page.close()
@@ -72,7 +72,7 @@ test('a hang-up keeps the tab from rejoining, and Join on open off ends the join
   const item = eaItem(page)
   await item.getByRole('button', { name: 'Hang up the EA call' }).click()
   await expect(item.getByRole('button', { name: 'Start an EA call' })).toBeVisible()
-  await expect(item).toHaveAttribute('data-join', 'held')
+  await expect(eaJoin(page)).toHaveAttribute('data-join', 'held')
   expect(offers).toHaveLength(1)
 
   await page.reload()
