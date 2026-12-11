@@ -68,6 +68,7 @@ function DropdownMenuContent({
 function DropdownMenuItem({
   className,
   variant = 'default',
+  onPointerLeave,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
   variant?: 'default' | 'destructive'
@@ -81,6 +82,13 @@ function DropdownMenuItem({
         className,
       )}
       {...props}
+      onPointerLeave={(event) => {
+        onPointerLeave?.(event)
+        // A closing menu leaves focus where the chosen row put it.
+        if (event.currentTarget.closest('[data-state="closed"]') !== null) {
+          event.preventDefault()
+        }
+      }}
     />
   )
 }
