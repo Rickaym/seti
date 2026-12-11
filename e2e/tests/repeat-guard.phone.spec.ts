@@ -18,7 +18,7 @@ test('a repeated call fits the phone, is allowed with a tap, and the switch is i
   await page.goto('/#agents')
   const row = needsYouList(page).locator(`[data-task-id="${id}"]`)
   await expect(row).toContainText(REPEAT_REASON)
-  await row.getByRole('button').tap()
+  await row.getByRole('button').first().tap()
   const card = page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })
   await expect(card).toContainText(REPEAT_COMMAND)
   await expectFitsPhone(page, 'repeat request')
