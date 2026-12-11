@@ -93,6 +93,10 @@ test('the Calm plan sits over the message box as segments, the step count and th
 
   const toggle = strip.getByRole('button', { name: /^Todos: / })
   await toggle.click()
-  await expect(strip.getByTestId('todo-row')).toHaveText(['Reading the code', 'Fix the bug', 'Run the tests'])
+  await expect(page.getByRole('dialog', { name: 'Plan' }).getByTestId('todo-row')).toHaveText([
+    'Reading the code',
+    'Fix the bug',
+    'Run the tests',
+  ])
   expect((await request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
 })
