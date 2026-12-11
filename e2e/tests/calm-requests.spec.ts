@@ -64,7 +64,7 @@ test('the Calm permission card spends attention on its mark and Allow only, and 
   await expect(card).toHaveCount(0)
 })
 
-test('a Calm host request is the same neutral card, never red', async ({ page }) => {
+test('a Calm host request is the same card with a neutral Allow, never amber or red', async ({ page }) => {
   await startCalm(page)
   const change = { kind: 'allow_host', host: '*.fixtures.example.com', port: 443 }
   const { taskId, title } = await seedChangeRequest(change, 'Asks for access to *.fixtures.example.com:443')
@@ -72,10 +72,9 @@ test('a Calm host request is the same neutral card, never red', async ({ page })
   const card = main(page).locator('[data-request-card]')
   await expect(card).toContainText('*.fixtures.example.com')
   await expectCalmCard(page, card)
-  await expect(card.getByRole('button', { name: 'Allow', exact: true })).toHaveCSS(
-    'background-color',
-    await tokenColour(page, '--attention'),
-  )
+  const allow = card.getByRole('button', { name: 'Allow', exact: true })
+  await expect(allow).toHaveCSS('background-color', await tokenColour(page, '--primary'))
+  await expect(allow).not.toHaveCSS('background-color', await tokenColour(page, '--attention'))
   expect(title).not.toBe('')
 })
 

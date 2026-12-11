@@ -293,7 +293,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <Button
               size="sm"
-              className={cn(ACTION, CALM_ANSWER)}
+              className={cn(ACTION, !host && CALM_ANSWER)}
               disabled={busy || edit.invalid}
               onClick={() => void answer(allow())}
             >
