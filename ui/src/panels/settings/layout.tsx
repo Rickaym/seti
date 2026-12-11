@@ -11,6 +11,7 @@ import { CALM_FRAME, CARD_FRAME, CARD_HEAD, CARD_TITLE } from './card-style'
 import { FoldedCard } from './fold'
 import { OpenAsJson } from './json/OpenAsJson'
 import { jsonCardOf, SettingsPageContext } from './json/json-card'
+import { settingsPages } from './pages'
 
 /** Back to the list of settings pages, on phones where a page fills the screen. */
 function SettingsBack() {
@@ -18,7 +19,7 @@ function SettingsBack() {
 }
 
 /** Back from a detail page to the settings page that lists it, on every screen size. */
-export function SettingsPageBack({ page, label }: { page: string; label: string }) {
+function SettingsPageBack({ page, label }: { page: string; label: string }) {
   return (
     <Button
       variant="ghost"
@@ -50,6 +51,20 @@ export function SettingsHeader({ actions, ...props }: Omit<ComponentProps<typeof
     return <CalmSettingsHeader {...props} actions={all} back={<SettingsBack />} />
   }
   return <PageHeader {...props} actions={all} level={2} back={<SettingsBack />} />
+}
+
+/** The header of a page under another settings page, such as a credential, with a way back to it. */
+export function SettingsDetailHeader({
+  parent,
+  label,
+  ...props
+}: Omit<ComponentProps<typeof PageHeader>, 'back' | 'level'> & { parent: string; label: string }) {
+  const [calm] = useCalmLayout()
+  const back = <SettingsPageBack page={parent} label={label} />
+  if (calm) {
+    return <CalmSettingsHeader {...props} back={back} trail={[settingsPages.get(parent)?.label ?? label]} />
+  }
+  return <PageHeader {...props} level={2} back={back} />
 }
 
 /** A settings page: its header, then a body that scrolls; `narrow` caps forms. */

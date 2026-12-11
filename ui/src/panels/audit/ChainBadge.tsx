@@ -28,8 +28,8 @@ export function ChainBadge({ status }: { status: AuditStatus | null }) {
         data-chain={chain.ok ? 'intact' : 'broken'}
         className={
           chain.ok
-            ? 'inline-flex h-7 items-center gap-1.5 px-2 text-xs text-success'
-            : 'inline-flex h-7 items-center gap-1.5 border border-destructive/40 bg-destructive/10 px-2 text-xs text-destructive'
+            ? 'inline-flex h-7 items-center gap-1.5 px-2 text-xs text-success calm:text-muted-foreground'
+            : 'inline-flex h-7 items-center gap-1.5 border border-destructive/40 bg-destructive/10 px-2 text-xs text-destructive calm:rounded-md'
         }
       >
         <Icon className="size-3.5" />

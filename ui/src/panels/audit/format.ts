@@ -22,10 +22,13 @@ export const AREA_LABELS: Record<AuditArea, string> = {
 }
 
 export const ACTOR_STYLE: Record<AuditActor | 'routine', string> = {
-  user: 'bg-actor-user/20 text-foreground',
-  agent: 'bg-actor-agent/20 text-foreground',
-  routine: 'bg-muted text-muted-foreground',
-  system: 'bg-muted text-muted-foreground',
+  user: 'bg-actor-user/20 text-foreground calm:bg-transparent calm:text-muted-foreground calm:ring-1 calm:ring-border calm:ring-inset',
+  agent:
+    'bg-actor-agent/20 text-foreground calm:bg-transparent calm:text-muted-foreground calm:ring-1 calm:ring-border calm:ring-inset',
+  routine:
+    'bg-muted text-muted-foreground calm:bg-transparent calm:text-muted-foreground calm:ring-1 calm:ring-border calm:ring-inset',
+  system:
+    'bg-muted text-muted-foreground calm:bg-transparent calm:text-muted-foreground calm:ring-1 calm:ring-border calm:ring-inset',
 }
 
 /** A mod's events, recorded as `mod:<id>`, read like Seti's own. */

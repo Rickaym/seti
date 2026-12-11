@@ -7,13 +7,12 @@ import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
 import { ToggleButton } from '@/components/ToggleButton'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
-import { PageHeader } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { Input } from '@/components/ui/input'
 import { navigate } from '@/lib/route'
 import { toast } from '@/lib/toast'
-import { SettingsBody, SettingsCard, SettingsPageBack } from '../layout'
+import { SettingsBody, SettingsCard, SettingsDetailHeader } from '../layout'
 import { NewHostDialog } from './NewHostDialog'
 import { RenameTitle } from './RenameTitle'
 import { sourceText } from './key-choice'
@@ -218,10 +217,7 @@ export function SshKeyDetail({ id, state }: { id: string; state: SshState }) {
     const loading = status === null && error === ''
     const message = status === null ? error : 'No such SSH key. It may have been removed.'
     return (
-      <SettingsBody
-        narrow
-        header={<PageHeader level={2} title="SSH key" back={<SettingsPageBack page="ssh" label="SSH" />} />}
-      >
+      <SettingsBody narrow header={<SettingsDetailHeader title="SSH key" parent="ssh" label="SSH" />}>
         <p className={loading ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
           {loading ? 'Loading...' : message}
         </p>
@@ -232,12 +228,12 @@ export function SshKeyDetail({ id, state }: { id: string; state: SshState }) {
     <SettingsBody
       narrow
       header={
-        <PageHeader
-          level={2}
+        <SettingsDetailHeader
           title={sshKey.name}
           heading={<KeyTitle key={sshKey.name} sshKey={sshKey} reload={reload} />}
           description={sourceText(sshKey)}
-          back={<SettingsPageBack page="ssh" label="SSH" />}
+          parent="ssh"
+          label="SSH"
           actions={<KeyActions sshKey={sshKey} reload={reload} />}
         />
       }
