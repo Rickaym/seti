@@ -1,4 +1,3 @@
-import type { PullRequest } from '@seti/shared'
 import { Pin } from 'lucide-react'
 import { memo } from 'react'
 import { Hint } from '@/components/Hint'
@@ -13,8 +12,9 @@ import { ModStatusMarker } from '@/panels/tasks/ModStatusMarker'
 import { UnseenDot } from '@/panels/tasks/UnseenDot'
 import { AGENT_DRAG_TYPE, rowHint, type AgentRow } from '@/panels/tasks/agent-list'
 import { reasonLine, statusLightTitle } from '@/panels/tasks/status-label'
+import { AgentTick } from './AgentTick'
 import { CalmArchiveButton, FADES_FOR_ARCHIVE } from './CalmArchiveButton'
-import { liveLine, prMeta, rowPrUrl, stepCount } from './row-meta'
+import { liveLine, stepCount } from './row-meta'
 import { CALM_ROW } from './row-style'
 
 const QUIET = new Set(['complete', 'stopped'])
@@ -26,8 +26,6 @@ interface CalmAgentRowProps {
   place: 'list' | 'needsYou'
   /** Archive stays on every row, for touch screens and for clearing several agents. */
   archiving: boolean
-  /** The open PR the row speaks for, once its status arrived. */
-  pr: PullRequest | undefined
   onOpen: (taskId: string) => void
 }
 
@@ -48,30 +46,17 @@ function RowGlyph({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
   )
 }
 
-/** The short fact at the end of the first line: the age, the steps or the PR. */
-function RowFact({ row, place, pr }: Pick<CalmAgentRowProps, 'row' | 'place' | 'pr'>) {
+/** The short fact at the end of the first line: the age in Needs you, the steps while running. */
+function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
   const { task, status } = row
   const fact = 'shrink-0 text-xs text-muted-foreground tabular-nums'
   if (place === 'needsYou') {
     return <span className={fact}>{ageLabel(task.updated_at)}</span>
   }
-  if (status === 'running') {
-    const steps = stepCount(task)
-    return steps === null ? null : (
-      <span data-testid="agent-todo-count" aria-label={steps.label} className={fact}>
-        {steps.text}
-      </span>
-    )
-  }
-  const url = rowPrUrl(task)
-  const meta = url === null ? null : prMeta(url, task.pr_states.by_url[url], pr)
-  if (meta === null) {
-    return null
-  }
-  return (
-    <span data-row-pr="" aria-label={meta.label} className={cn(fact, 'flex items-center gap-1')}>
-      #{meta.number}
-      {meta.state !== '' && <span className={cn(meta.failing && 'text-destructive')}>{meta.state}</span>}
+  const steps = status === 'running' ? stepCount(task) : null
+  return steps === null ? null : (
+    <span data-testid="agent-todo-count" aria-label={steps.label} className={fact}>
+      {steps.text}
     </span>
   )
 }
@@ -85,7 +70,7 @@ function ReasonLine({ text }: { text: string | null }) {
   )
 }
 
-function CalmAgentRowView({ row, selected, draggable, place, archiving, pr, onOpen }: CalmAgentRowProps) {
+function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }: CalmAgentRowProps) {
   const { task, running, status } = row
   const reason = place === 'needsYou' ? reasonLine(task, status) : null
   const live = status === 'running' ? liveLine(task, status) : null
@@ -106,7 +91,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, pr, onOp
             onOpen(task.id)
           }}
           aria-current={selected ? 'true' : undefined}
-          className={cn(CALM_ROW, selected && (task.color === null ? 'bg-accent' : 'agent-tint'), archiving && 'pr-12')}
+          className={cn(CALM_ROW, selected && 'bg-accent', archiving && 'pr-12')}
         >
           <ModAgentAccent
             status={status}
@@ -115,6 +100,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, pr, onOp
             place={place}
             className="-my-1.5 -ml-1.5 self-stretch"
           />
+          <AgentTick color={task.color} className="top-2.5" />
           <RowGlyph row={row} place={place} />
           <span className="min-w-0 flex-1">
             <span className="flex h-5 min-w-0 items-center gap-1.5">
@@ -140,7 +126,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, pr, onOp
               <RuntimeBadge task={task} />
               {task.unseen && <UnseenDot />}
               <span className={cn('flex shrink-0 items-center', !archiving && FADES_FOR_ARCHIVE)}>
-                <RowFact row={row} place={place} pr={pr} />
+                <RowFact row={row} place={place} />
               </span>
             </span>
             {place === 'needsYou' && <ReasonLine text={reason} />}
@@ -160,7 +146,6 @@ const same = (a: CalmAgentRowProps, b: CalmAgentRowProps) =>
   a.draggable === b.draggable &&
   a.place === b.place &&
   a.archiving === b.archiving &&
-  a.pr === b.pr &&
   a.onOpen === b.onOpen
 
 /** One agent on one line, or two in Needs you with its reason; Archive on hover or focus. */

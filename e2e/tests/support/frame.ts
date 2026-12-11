@@ -36,43 +36,46 @@ interface NameOptions {
 /** The bar across the top: the app header in classic, the sky bar or the phone's strip in Calm. */
 export const appHeader = (page: Page) => page.getByRole('banner')
 
-/** Where the status items sit: the bottom bar in classic, the sky bar and phone strip in Calm. */
+/** Where the status items sit: the bottom bar in classic; the sidebar's Status section in Calm. */
 export const statusBar = (page: Page) =>
   inFrame(
     page,
     'the status items',
     () => page.getByRole('contentinfo'),
-    () => page.getByRole('banner').locator('[data-slot="sky-status"]'),
+    () => page.locator('[data-slot="status-section"]'),
   )
 
-/** One status item by name, such as Update or Disk nearly full: a chip in the Calm sky bar. */
+/** The status items in Calm wherever they sit: the sky's end and the Status section. */
+const calmStatus = (page: Page) => page.locator('[data-slot="sky-status"], [data-slot="status-section"]')
+
+/** One status item by name, such as Update or Disk nearly full: the sky or the Status section. */
 export const statusItem = (page: Page, name: string | RegExp, options: NameOptions = {}) =>
   inFrame(
     page,
     'status items',
     () => statusBar(page).getByRole('button', { name, ...options }),
-    () => statusBar(page).getByRole('button', { name, ...options }),
+    () => calmStatus(page).getByRole('button', { name, ...options }),
   )
 
-/** The EA call's status item, with its state, line and controls; in the sky bar in Calm. */
+/** The EA call's status item, with its state, line and controls; in the sky during a Calm call. */
 export const eaItem = (page: Page) =>
   inFrame(
     page,
     'the EA item',
     () => statusBar(page).getByRole('group', { name: 'EA', exact: true }),
-    () => statusBar(page).getByRole('group', { name: 'EA', exact: true }),
+    () => calmStatus(page).getByRole('group', { name: 'EA', exact: true }),
   )
 
-/** The count of agents that need the user: a sky bar chip and the phone strip count in Calm. */
+/** The count of agents that need the user: always at the sky's end in Calm. */
 export const needsYouItem = (page: Page) =>
   inFrame(
     page,
     'the needs you item',
     () => statusItem(page, /agents? needs? you$/),
-    () => statusItem(page, /agents? needs? you$/),
+    () => appHeader(page).getByRole('button', { name: /agents? needs? you$/ }),
   )
 
-/** The health items: a group of the classic bar, the health dot and its warning chips in Calm. */
+/** The health items: a group of the classic bar, the health mark and its warnings in Calm. */
 export const healthGroup = (page: Page) =>
   inFrame(
     page,
@@ -81,16 +84,19 @@ export const healthGroup = (page: Page) =>
     () => statusBar(page).getByRole('group', { name: 'Health' }),
   )
 
-/** The phone's one health item that opens the health sheet: the health dot in Calm. */
+/** The phone's one health item that opens the health sheet: the Status section's mark in Calm. */
 export const healthButton = (page: Page, name?: string | RegExp) =>
   inFrame(
     page,
     'the health button',
     () => statusItem(page, name ?? /^Health:/),
-    () => statusItem(page, name ?? /^Status:/),
+    () => statusBar(page).getByRole('button', { name: name ?? /^Status:/ }),
   )
 
-/** Every health item as a row: the phone health sheet; the Status popover or More in Calm. */
+/** The mark the Calm phone strip shows beside the sky only while something has failed. */
+export const failureMark = (page: Page) => appHeader(page).getByRole('button', { name: /^Status:/ })
+
+/** Every health item as a row: the phone health sheet; the Status popover or sheet in Calm. */
 export const healthSheet = (page: Page) =>
   inFrame(
     page,

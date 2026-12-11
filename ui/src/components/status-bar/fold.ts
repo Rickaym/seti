@@ -1,13 +1,10 @@
-/** A status item as the sky bar measured it; a list of them keeps the order of the bar. */
+/** A status item as its line measured it; a list of them keeps the order of the line. */
 export interface FoldItem {
   key: string
   width: number
 }
 
-/** An item that never folds, such as the EA while a call is on. */
-const PINNED = Number.POSITIVE_INFINITY
-
-/** How long each item stays in the bar as room runs out; mods and unknown keys fold first (0). */
+/** How long each item stays on its line as room runs out; mods and unknown keys fold first (0). */
 const RANKS: Readonly<Record<string, number>> = {
   away: 1,
   missed: 2,
@@ -22,25 +19,22 @@ const RANKS: Readonly<Record<string, number>> = {
   api: 6,
   sandbox: 6,
   'permission-mode': 6,
-  'needs-you': 7,
 }
 
-/** The rank of an item: a higher rank stays longer. */
-export const foldRank = (key: string, pinned: ReadonlySet<string>): number =>
-  pinned.has(key) ? PINNED : (RANKS[key] ?? 0)
+const rankOf = (key: string): number => RANKS[key] ?? 0
 
 /**
  * The keys to fold so the rest fit in `room` pixels: the lowest rank first and, within a rank,
- * the one furthest right, so the bar keeps its order and loses its least urgent end.
+ * the one furthest right, so the line keeps its order and loses its least urgent end.
  */
-export function foldKeys(items: readonly FoldItem[], room: number, pinned: ReadonlySet<string>): Set<string> {
+export function foldKeys(items: readonly FoldItem[], room: number): Set<string> {
   let total = items.reduce((sum, item) => sum + item.width, 0)
   const order = items
-    .map((item, index) => ({ ...item, index, rank: foldRank(item.key, pinned) }))
+    .map((item, index) => ({ ...item, index, rank: rankOf(item.key) }))
     .toSorted((a, b) => (a.rank === b.rank ? b.index - a.index : a.rank - b.rank))
   const folded = new Set<string>()
   for (const item of order) {
-    if (total <= room || item.rank === PINNED) {
+    if (total <= room) {
       break
     }
     folded.add(item.key)

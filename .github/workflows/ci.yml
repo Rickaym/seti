@@ -20,10 +20,12 @@ jobs:
     timeout-minutes: 5
     outputs:
       node: ${{ steps.filter.outputs.node }}
+      server: ${{ steps.filter.outputs.server }}
       e2e: ${{ steps.filter.outputs.e2e }}
       ea: ${{ steps.filter.outputs.ea }}
       android: ${{ steps.filter.outputs.android }}
       archive: ${{ steps.filter.outputs.archive }}
+      install: ${{ steps.filter.outputs.install }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -34,21 +36,10 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          if git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            files=$(git diff --name-only "$BASE...$HEAD")
-          else
-            files=$(git ls-files)
+          if [[ -z $BASE ]]; then
+            BASE="$(git merge-base origin/main "$HEAD" || true)"
           fi
-          printf 'changed: %s\n' $files
-          has() { if printf '%s\n' $files | grep -qE "$1"; then echo true; else echo false; fi; }
-          shared='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig.*\.json)$|^\.github/'
-          {
-            echo "node=$(has "^(server|ui|shared|e2e|packages|mods|scripts|eslint|ea/src)/|^(eslint|commitlint)\.config\.js$|^knip\.json$|$shared")"
-            echo "e2e=$(has "^(server|ui|shared|e2e|packages|mods)/|$shared")"
-            echo "ea=$(has '^ea/|^\.github/')"
-            echo "android=$(has '^android/|^\.github/')"
-            echo "archive=$(has "^(server|ui|shared|packages|mods|scripts|deploy|ea)/|$shared")"
-          } >> "$GITHUB_OUTPUT"
+          bash scripts/ci-changes.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
 
   static:
     name: static
@@ -133,7 +124,7 @@ jobs:
   server-tests:
     name: server tests (${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
-    if: needs.changes.outputs.node == 'true'
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -200,29 +191,6 @@ jobs:
           test "$all" = "$parts"
           printf '%s shards cover all %s test files\n' "$SHARDS" "$(printf '%s\n' "$all" | wc -l)"
       - run: pnpm --filter @seti/server exec vitest run --shard=${{ matrix.shard }}/${{ matrix.shards }}
-
-  checks:
-    name: checks
-    needs: [changes, static, lint, server-tests]
-    if: always()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - env:
-          NODE: ${{ needs.changes.outputs.node }}
-          CHANGES: ${{ needs.changes.result }}
-          STATIC: ${{ needs.static.result }}
-          LINT: ${{ needs.lint.result }}
-          TESTS: ${{ needs.server-tests.result }}
-        run: |
-          expected=skipped
-          if [[ $NODE == true ]]; then
-            expected=success
-          fi
-          test "$CHANGES" = success
-          test "$STATIC" = success
-          test "$LINT" = "$expected"
-          test "$TESTS" = "$expected"
 
   e2e-shard:
     name: e2e (${{ matrix.node == 'split' && 'split ' || '' }}${{ matrix.shard }}/${{ matrix.shards }})
@@ -381,18 +349,6 @@ jobs:
             e2e/test-results
           retention-days: 1
 
-  e2e:
-    name: e2e
-    needs: [changes, e2e-shard, e2e-webkit]
-    if: always() && needs.changes.outputs.e2e == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - env:
-          RESULT: ${{ needs.e2e-shard.result }}
-          WEBKIT: ${{ needs.e2e-webkit.result }}
-        run: test "$RESULT" = success && test "$WEBKIT" = success
-
   ea:
     name: ea
     needs: changes
@@ -529,7 +485,7 @@ jobs:
   install-release:
     name: install from a release
     needs: changes
-    if: needs.changes.outputs.archive == 'true'
+    if: needs.changes.outputs.install == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
@@ -619,3 +575,50 @@ jobs:
         run: |
           journalctl --user -u seti.service -n 200 --no-pager || true
           cat "$RUNNER_TEMP/releases.log" || true
+
+  gate:
+    name: gate
+    needs:
+      - changes
+      - static
+      - lint
+      - server-tests
+      - e2e-shard
+      - e2e-webkit
+      - ea
+      - android
+      - archive
+      - archive-install
+      - install-release
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed=0
+          checked=0
+          expect() {
+            local job="$1" area="$2" want=skipped got
+            if [[ $area == always || $(jq -r --arg a "$area" '.changes.outputs[$a] // "false"' <<<"$NEEDS") == true ]]; then
+              want=success
+            fi
+            got="$(jq -r --arg j "$job" '.[$j].result' <<<"$NEEDS")"
+            printf '%-16s %-9s expected %s\n' "$job" "$got" "$want"
+            [[ $got == "$want" || $got == success ]] || failed=1
+            checked=$((checked + 1))
+          }
+          expect changes always
+          expect static always
+          expect lint node
+          expect server-tests server
+          expect e2e-shard e2e
+          expect e2e-webkit e2e
+          expect ea ea
+          expect android android
+          expect archive archive
+          expect archive-install archive
+          expect install-release install
+          test "$checked" = "$(jq length <<<"$NEEDS")"
+          exit "$failed"

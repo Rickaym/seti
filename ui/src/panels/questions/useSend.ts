@@ -37,16 +37,16 @@ function merged(answers: AnswerQuestionsResult, secrets: number, resumed: readon
   return { ...answers, answered: answers.answered + secrets, resumed: agents }
 }
 
-/** Sends secrets, answers and dismissals, and says what went out; `onSent` gets the ids that did. */
+/**
+ * Sends secrets, answers and dismissals, and says what went out; `onSent` gets the ids that did.
+ * A send made while another is out waits its turn; ids already on their way are not sent twice.
+ */
 export function useSend(onSent: (ids: readonly string[]) => void) {
   const [sending, setSending] = useState(false)
   const [summary, setSummary] = useState<string | null>(null)
-  const inFlight = useRef(false)
-  const send = async (items: QuestionAnswerItem[], secrets: readonly SecretEntry[] = []): Promise<void> => {
-    if (inFlight.current) {
-      return
-    }
-    inFlight.current = true
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const out = useRef(new Set<string>())
+  const sendNow = async (items: QuestionAnswerItem[], secrets: readonly SecretEntry[]): Promise<void> => {
     setSending(true)
     const sent: string[] = []
     try {
@@ -57,11 +57,25 @@ export function useSend(onSent: (ids: readonly string[]) => void) {
     } catch (e) {
       toast.error(errorText(e))
     } finally {
+      for (const id of [...items.map((item) => item.id), ...secrets.map((secret) => secret.id)]) {
+        out.current.delete(id)
+      }
       onSent(sent)
-      inFlight.current = false
-      setSending(false)
+      setSending(out.current.size > 0)
       refreshRequests()
     }
+  }
+  const send = async (items: QuestionAnswerItem[], secrets: readonly SecretEntry[] = []): Promise<void> => {
+    const fresh = items.filter((item) => !out.current.has(item.id))
+    const freshSecrets = secrets.filter((secret) => !out.current.has(secret.id))
+    if (fresh.length + freshSecrets.length === 0) {
+      return queue.current
+    }
+    for (const id of [...fresh.map((item) => item.id), ...freshSecrets.map((secret) => secret.id)]) {
+      out.current.add(id)
+    }
+    queue.current = queue.current.then(async () => sendNow(fresh, freshSecrets))
+    return queue.current
   }
   return { send, sending, summary }
 }
