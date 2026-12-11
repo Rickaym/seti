@@ -71,7 +71,7 @@ import {
 } from './schema-mods.js'
 import { NODE_CURSORS, NODE_PROMPTS } from './schema-node.js'
 import { NOTIFY_SCOPE, NOTIFICATIONS, PUSH_DELIVERY } from './schema-notifications.js'
-import { POLICY_SHADOW } from './schema-policy.js'
+import { POLICY_SHADOW, STARTER_RULE_DECLINES } from './schema-policy.js'
 import { CHANNEL_EVENT_ROUTING, CHANNEL_RUN_DUE, POLLER_CHANNELS } from './schema-pollers.js'
 import { PR_LIST_CACHE } from './schema-prs.js'
 import { QUESTION_SECRETS, QUESTION_SERVER, QUESTIONS } from './schema-questions.js'
@@ -368,4 +368,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 190, name: 'root_sizes', sql: ROOT_SIZES },
   { version: 191, name: 'default_credential_region', sql: DEFAULT_CREDENTIAL_REGION },
   { version: 192, name: 'agent_root_moves', sql: AGENT_ROOT_MOVES },
+  { version: 193, name: 'starter_rule_declines', sql: STARTER_RULE_DECLINES },
 ]

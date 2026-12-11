@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Page } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 import type { OrphanRemoval } from '@seti/shared'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
@@ -121,7 +121,8 @@ const FOUR_GB = 4 * 1024 ** 3
 
 /**
  * Answers every reading of Storage as if the server were removing 136 orphans, 80 done, with
- * `pending` still to go; returns a call that lets the real answers through again.
+ * `pending` still to go; returns a call that lets the real answers through again. That call waits
+ * for readings already being answered, since unrouting under one hands its request on unanswered.
  */
 export async function showRunningRemoval(page: Page, pending: readonly string[]): Promise<() => Promise<void>> {
   const removal: OrphanRemoval = {
@@ -136,11 +137,30 @@ export async function showRunningRemoval(page: Page, pending: readonly string[])
     finished_at: null,
   }
   const overview = /\/api\/storage(\?.*)?$/
-  await page.route(overview, async (route) => {
+  const answering = new Set<Promise<void>>()
+  let released = false
+  const fake = async (route: Route) => {
     const answer = await route.fetch()
     const body = (await answer.json()) as { data: { orphans: { path: string }[] } & Record<string, unknown> }
     const orphans = body.data.orphans.filter((orphan) => !pending.includes(orphan.path))
     await route.fulfill({ status: 200, json: { ...body, data: { ...body.data, orphans, removal } } })
+  }
+  await page.route(overview, async (route) => {
+    if (released) {
+      await route.fallback()
+      return
+    }
+    const answered = fake(route)
+    answering.add(answered)
+    try {
+      await answered
+    } finally {
+      answering.delete(answered)
+    }
   })
-  return async () => page.unroute(overview)
+  return async () => {
+    released = true
+    await Promise.all(answering)
+    await page.unroute(overview)
+  }
 }

@@ -2,6 +2,7 @@ import {
   SETI_CONTROL_HINTS,
   SETI_CONTROL_LABELS,
   SETI_CONTROL_LEVELS,
+  startsNoAgentsNote,
   type SetiControlLevel,
   type Task,
 } from '@seti/shared'
@@ -30,13 +31,16 @@ const PRESSED: Record<SetiControlLevel, string> = {
 export function SetiControlRow({
   task,
   level,
+  workers,
   onSaved,
 }: {
   task: Task
   level: SetiControlLevel
+  workers: boolean
   onSaved: (level: SetiControlLevel) => void
 }) {
   const [busy, setBusy] = useState(false)
+  const startsNone = startsNoAgentsNote({ seti_control: level, workers, delegated_by: task.delegated_by })
   const save = async (next: SetiControlLevel) => {
     setBusy(true)
     try {
@@ -58,6 +62,7 @@ export function SetiControlRow({
       <div className="min-w-48 flex-1">
         <div className="font-medium">Seti control</div>
         <div className="text-2xs text-muted-foreground">{SETI_CONTROL_HINTS[level]}</div>
+        {startsNone !== null && <div className="text-2xs text-muted-foreground">{startsNone}</div>}
       </div>
       <div role="group" aria-label="Seti control level" className="flex shrink-0 gap-1">
         {SETI_CONTROL_LEVELS.map((choice) => {

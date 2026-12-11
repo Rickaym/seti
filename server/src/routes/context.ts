@@ -1,6 +1,7 @@
 import {
   contextPackDefaultInput,
   contextPackInput,
+  exampleRoleParams,
   newContextPackInput,
   roleRuntimeInput,
   taskContextPacksInput,
@@ -22,7 +23,8 @@ import {
   updatePack,
 } from '../context-changes.js'
 import { listContextFiles, readContextFile } from '../context-files.js'
-import { ok, validJson } from '../http.js'
+import { addExampleRole, exampleRoles } from '../example-roles.js'
+import { ok, valid, validJson } from '../http.js'
 import { eaPackPrompt, packForDisplay } from '../seti-guide.js'
 import { contextPacks, eaContextPacks, packLinks, taskContextPacks } from '../store/context.js'
 import { requireTask } from '../tasks.js'
@@ -35,6 +37,10 @@ export const contextRoutes = new Hono()
     return ok(c, (await saveContextFile(c.req.param('key'), input.content, input.base_hash)).value)
   })
   .get('/packs', async (c) => ok(c, (await contextPacks.list()).map(packForDisplay)))
+  .get('/examples', async (c) => ok(c, await exampleRoles()))
+  .post('/examples/:id', valid('param', exampleRoleParams), async (c) =>
+    ok(c, packForDisplay(await addExampleRole(c.req.valid('param').id))),
+  )
   .post('/packs', validJson(newContextPackInput), async (c) => {
     const { kind, ...fields } = c.req.valid('json')
     return ok(c, (await createPack(fields, kind)).value)

@@ -605,6 +605,40 @@ async def test_list_mcp_servers_says_what_seti_recognises_each_as(
     assert "- posthog: needs sign-in, user scope, generic" in lines
 
 
+async def test_list_mcp_servers_says_where_starter_rules_wait(tools: EaTools, fake_seti: FakeSeti) -> None:
+    fake_seti.starter_rules = [
+        {"server": "mcp__teamchat", "label": "Teamchat"},
+        {"server": "mcp__mail", "label": "Mail"},
+    ]
+    lines = (await tools.call("list_mcp_servers", {})).text.splitlines()
+    assert lines[-1] == (
+        "Starter rules wait for Teamchat and Mail in Settings, Permissions: they allow its reads, hold its "
+        "sends for review and ask before its deletes. Only the user applies or declines them; you cannot."
+    )
+    assert not fake_seti.posts()
+
+
+async def test_example_roles_are_named_and_added_on_request(tools: EaTools, fake_seti: FakeSeti) -> None:
+    fake_seti.examples = [
+        {"id": "reviewer", "name": "PR reviewer", "description": "Reviews", "added": False},
+        {"id": "researcher", "name": "Researcher", "description": "Researches", "added": True},
+    ]
+    listed = (await tools.call("list_context_packs", {})).text.splitlines()
+    assert listed[-1] == (
+        "Example roles the user can add, with create_context_pack and example: "
+        "PR reviewer (example reviewer)."
+    )
+    added = await tools.call("create_context_pack", {"example": "reviewer"})
+    assert added.text == (
+        "Added the example role PR reviewer as a role pack the user can change or delete. "
+        "Give it to an agent with set_agent_role."
+    )
+    assert [p["name"] for p in fake_seti.packs if p.get("kind") == "role"] == ["PR reviewer"]
+    again = await tools.call("create_context_pack", {"example": "reviewer"})
+    assert not again.ok
+    assert "Example roles" not in (await tools.call("list_context_packs", {})).text
+
+
 async def test_list_mcp_servers_finds_connectors_to_add(tools: EaTools) -> None:
     gmail = await tools.call("list_mcp_servers", {"find": "gmail"})
     assert gmail.text.splitlines()[:2] == [
