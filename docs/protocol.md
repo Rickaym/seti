@@ -2920,8 +2920,10 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   state is stored, so a restart neither forgets it nor announces it again. There is no setting.
 - RES-35: Under the floor the control room starts no new turn, no new agent, no worktree it makes
   itself, no dream and no index job; a running turn goes on, and a message to it joins it as
-  before. A message from the user or from Seti itself (a resume, an automatic continue, held
-  updates) to an agent with no running turn is kept, in order, and the agent rests `waiting` with
+  before. A new agent, a worktree, Dream now and a retry that reopens a failed session are refused
+  with the floor's reason, for anyone. A message from the user or from Seti itself (a resume, an
+  automatic continue, held updates) to an agent with no running turn is kept, in order, and the
+  agent rests `waiting` with
   `disk_wait` (`since`, `free_bytes`, `floor_bytes`, `messages`), outside Needs you, its reason line
   "Waits for disk space" with the free space and the floor. Each hold is audited as
   `task.disk_held` by `system`, never with the message. The EA, agents and mods get the floor's

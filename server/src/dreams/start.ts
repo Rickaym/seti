@@ -4,6 +4,7 @@ import type { DreamRun, DreamSettings, Task } from '@seti/shared'
 import { audit } from '../audit.js'
 import { inBackground } from '../background.js'
 import { tasks } from '../db.js'
+import { freshFloorRefusal } from '../disk-floor.js'
 import { pendingRequests } from '../pending-requests.js'
 import type { DreamSupport } from '../runtimes/adapter.js'
 import { dreamsOf } from '../runtimes/capabilities.js'
@@ -49,6 +50,7 @@ export async function dreamRefusal(task: Task): Promise<DreamRefusal | null> {
   const dream = dreamsOf(task.runtime)
   const checks: [boolean | (() => Promise<boolean | string>), string, boolean][] = [
     [task.archived_at !== null, 'The agent is archived.', false],
+    [async () => (await freshFloorRefusal()) ?? false, '', true],
     [dream === null, "The agent's runtime keeps no memory Seti can find.", false],
     [
       async () => !(await sandboxPolicy.get()).enabled || !task.sandbox,

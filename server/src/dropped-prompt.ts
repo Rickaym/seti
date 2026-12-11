@@ -2,6 +2,7 @@ import { RESENT_NOTE, type TaskStatus } from '@seti/shared'
 import { refuseArchived } from './archive-guard.js'
 import { inBackground } from './background.js'
 import { messages, tasks } from './db.js'
+import { refuseUnderFloor } from './disk-hold.js'
 import { HttpError } from './http.js'
 import { appendMessage, isRunning, openWarmSession, runTurn, sessionState } from './runner.js'
 import type { TurnOutcome } from './session-control.js'
@@ -34,6 +35,7 @@ async function retryUnstarted(taskId: string): Promise<string | null> {
       return null
     }
     refuseArchived(task)
+    await refuseUnderFloor()
     await openWarmSession(taskId)
     return first
   })

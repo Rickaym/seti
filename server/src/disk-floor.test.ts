@@ -1,16 +1,27 @@
 import fs from 'node:fs'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RESERVE_ROOT, SETI_HOME } from './config.js'
 import { findReservePlace, localDatabase, reserveBytes, resetReserve } from './db-reserve.js'
+import { tasks } from './db.js'
 import { onFloor } from './disk-floor-start.js'
 import { checkFloor, diskFloor, floorLevels, floorRefusal, resetFloor } from './disk-floor.js'
 import type { Mount } from './disk-mounts.js'
 import type { Room } from './disk-room.js'
 import { diskPause } from './disk-watch.js'
+import { diskGate } from './dreams/gates.js'
+import { dreamNow } from './dreams/now.js'
+import { dreamRefusal } from './dreams/start.js'
 import { RESERVE_FILE } from './owned-files.js'
 import { auditEvents } from './store/audit.js'
 import { diskWaits } from './store/disk-waits.js'
+import { dreamSettings } from './store/dream-nights.js'
 import { storageSettings } from './store/storage.js'
+
+const sweep = vi.hoisted(() => ({ now: vi.fn() }))
+vi.mock('./dreams/clone-sweep.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  sweepClonesNow: sweep.now,
+}))
 
 const GB = 1024 ** 3
 const MB = 1024 ** 2
@@ -77,6 +88,34 @@ describe('the disk floor', () => {
     await onFloor('crossed')
     expect((await storageSettings.get()).last_run_at).not.toBeNull()
     await storageSettings.set({ enabled: false, idle_days: 7 })
+  })
+
+  it('sweeps clones once when the floor is crossed, only with clean-ups on', async () => {
+    sweep.now.mockClear()
+    const settings = await dreamSettings.get()
+    await onFloor('crossed')
+    expect(sweep.now).not.toHaveBeenCalled()
+    await dreamSettings.set({ ...settings, cleanups: true })
+    await onFloor('crossed')
+    expect(sweep.now).toHaveBeenCalledTimes(1)
+    await dreamSettings.set(settings)
+  })
+
+  it('starts no dream under the floor, nightly, now or for one agent', async () => {
+    await tasks.insert({
+      id: 'floor-dream',
+      title: 'dreamer',
+      repo_id: null,
+      cwd: '/tmp',
+      worktree: false,
+      pr_urls: [],
+    })
+    const dreamer = await tasks.get('floor-dream')
+    await checkFloor(reading(9 * GB))
+    expect(await diskGate([])).toMatch(/^disk low/)
+    await expect(dreamNow()).rejects.toThrow("under Seti's floor")
+    expect(dreamer === undefined ? null : await dreamRefusal(dreamer)).toMatchObject({ wait: true })
+    expect(dreamer === undefined ? null : (await dreamRefusal(dreamer))?.text).toContain("under Seti's floor")
   })
 })
 
