@@ -12,11 +12,16 @@ export function ModelFallbackNotice({ taskId, change }: { taskId: string; change
   const verify = verificationLink(change)
   const explanation = change.refusal.explanation ?? ''
   return (
-    <div className="border-l-2 border-warning bg-warning/10 text-xs" data-testid="model-fallback-notice">
-      <div className="flex items-start gap-2 px-2 py-1.5">
-        <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-warning-text" aria-hidden />
+    <div
+      className="border-l-2 border-warning bg-warning/10 text-xs calm:border-l-0 calm:bg-transparent calm:text-[13px]"
+      data-testid="model-fallback-notice"
+    >
+      <div className="flex items-start gap-2 px-2 py-1.5 calm:gap-2.5 calm:px-0 calm:py-0.5">
+        <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-warning-text calm:text-muted-foreground/70" aria-hidden />
         <div className="min-w-0 flex-1 space-y-1">
-          <p className="font-medium break-words text-foreground">{noticeSentence(change)}</p>
+          <p className="font-medium break-words text-foreground calm:font-normal calm:text-muted-foreground">
+            {noticeSentence(change)}
+          </p>
           {change.refusal.category !== undefined && (
             <p className="text-muted-foreground">Category: {change.refusal.category}</p>
           )}
