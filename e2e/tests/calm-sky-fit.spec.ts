@@ -91,7 +91,7 @@ test('in a browser tab the crowded bar keeps its height and never overlaps, in e
   await crowdSky(page, request)
   for (const theme of ['default', 'catppuccin.catppuccin', 'claude-theme.claude']) {
     await chooseTheme(request, theme)
-    await crowdedAt(page, 1280)
+    await crowdedAt(page, 1100)
     await expect(page.locator('html')).not.toHaveAttribute('data-titlebar')
     expect((await appHeader(page).boundingBox())?.height).toBe(40)
     expect(await appRegion(appHeader(page))).toBe('none')
