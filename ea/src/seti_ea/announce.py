@@ -76,7 +76,6 @@ ACTION_LINES = {
     "write_context_file": "Writing the file.",
     "revert_change": "Reverting that change.",
     "mark_changes_seen": "Marking them as seen.",
-    "add_plugin": "Adding the plugin.",
     "remove_plugin": "Removing the plugin.",
     "set_plugin_enabled": "Switching the plugin.",
     "set_mod_enabled": "Switching the mod.",

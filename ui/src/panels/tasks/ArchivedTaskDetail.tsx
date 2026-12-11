@@ -19,6 +19,7 @@ import { useFilesPane } from '@/panels/files/useFilesPane'
 import { bytesLabel } from '@/panels/resources/format'
 import { ArchivedPill } from '@/panels/tasks/StatusPill'
 import { TranscriptPane } from '@/panels/tasks/TranscriptPane'
+import { CalmArchivedHeader } from '@/panels/tasks/calm/CalmArchivedHeader'
 import { CALM_COLUMN } from '@/panels/tasks/calm-classes'
 import { restoreTask } from '@/panels/tasks/useArchive'
 import { WorkspaceSelect } from '@/panels/tasks/workspaces/WorkspaceSelect'
@@ -91,64 +92,66 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
     }
   }
 
+  const meta = (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <Hint slow text={task.cwd}>
+        <span className="truncate">
+          {task.repos.length > 0 ? task.repos.map((repo) => repo.slug).join(', ') : task.cwd}
+        </span>
+      </Hint>
+      {task.pr_urls.map((url) => (
+        <a key={url} href={url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+          {prShortLabel(url, task.repo_slug)}
+        </a>
+      ))}
+      <WorkspaceSelect task={task} />
+    </div>
+  )
+  const actions = (
+    <>
+      <FilesToggle pane={files} />
+      <Hint text="Bring the agent back: its transcript, PR updates and group chat">
+        <Button
+          size="sm"
+          disabled={restoring}
+          className="calm:rounded-lg calm:border calm:border-input calm:bg-transparent calm:text-foreground calm:hover:bg-accent calm:pointer-coarse:h-11"
+          onClick={() => void restore()}
+        >
+          <ArchiveRestore />
+          {restoring ? 'Restoring...' : 'Restore'}
+        </Button>
+      </Hint>
+      <Hint text="Delete agent">
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="Delete agent"
+          className="calm:rounded-lg"
+          onClick={() => void remove()}
+        >
+          <Trash2 />
+        </Button>
+      </Hint>
+    </>
+  )
   return (
     <FilesSplit taskId={task.id} pane={files} readOnly>
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-        <DetailHeader
-          actions={
-            <>
-              <FilesToggle pane={files} />
-              <Hint text="Bring the agent back: its transcript, PR updates and group chat">
-                <Button
-                  size="sm"
-                  disabled={restoring}
-                  className="calm:rounded-lg calm:border calm:border-input calm:bg-transparent calm:text-foreground calm:hover:bg-accent calm:pointer-coarse:h-11"
-                  onClick={() => void restore()}
-                >
-                  <ArchiveRestore />
-                  {restoring ? 'Restoring...' : 'Restore'}
-                </Button>
-              </Hint>
-              <Hint text="Delete agent">
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="Delete agent"
-                  className="calm:rounded-lg"
-                  onClick={() => void remove()}
-                >
-                  <Trash2 />
-                </Button>
-              </Hint>
-            </>
-          }
-        >
-          <div className="flex items-center gap-2">
-            <BackButton section="agents" label="agents" />
-            <DetailTitle>{task.title}</DetailTitle>
-            {calm ? (
-              <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-                <Archive aria-hidden className="size-3.5" />
-                Archived
-              </span>
-            ) : (
+        {calm ? (
+          <>
+            <CalmArchivedHeader task={task} actions={actions} />
+            <div className="shrink-0 border-b border-border px-[1.375rem] py-2 max-md:px-3">{meta}</div>
+          </>
+        ) : (
+          <DetailHeader actions={actions}>
+            <div className="flex items-center gap-2">
+              <BackButton section="agents" label="agents" />
+              <DetailTitle>{task.title}</DetailTitle>
               <ArchivedPill />
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <Hint slow text={task.cwd}>
-              <span className="truncate">
-                {task.repos.length > 0 ? task.repos.map((repo) => repo.slug).join(', ') : task.cwd}
-              </span>
-            </Hint>
-            {task.pr_urls.map((url) => (
-              <a key={url} href={url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                {prShortLabel(url, task.repo_slug)}
-              </a>
-            ))}
-            <WorkspaceSelect task={task} />
-          </div>
-        </DetailHeader>
+            </div>
+            {meta}
+          </DetailHeader>
+        )}
         <div
           role="status"
           aria-label="Archived agent"

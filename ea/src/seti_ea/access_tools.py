@@ -381,6 +381,10 @@ class AccessTools:
     async def _set_defaults(self, kind: str, args: Mapping[str, Any]) -> ToolResult:
         if arg_list(args, "reset"):
             raise ToolError("A default has nothing to go back to; say on or off.", "Nothing to reset")
+        if kind == "plugin" and arg_list(args, "enable"):
+            raise ToolError(
+                "Only the user turns a plugin on for every agent, in Settings, Plugins.", "User only"
+            )
         items = [i for i in await self._defaults() if i.get("kind") == kind]
         wanted = {
             _item_id(_pick_item(items, ref, kind)): on

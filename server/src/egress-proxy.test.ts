@@ -357,6 +357,33 @@ describe('directAddress', () => {
     const github = '140.82.112.3'
     expect(await directAddress('github.com', 443, resolvesTo(github))).toEqual({ host: github, port: 443 })
   })
+
+  it('refuses every spelling of those addresses, mapped and IPv6 forms included', async () => {
+    const resolvesTo = (address: string) => async () => Promise.resolve({ address })
+    const internal = [
+      '::',
+      '0:0:0:0:0:0:0:1',
+      '::ffff:7f00:1',
+      '::ffff:a9fe:a9fe',
+      '::ffff:169.254.169.254',
+      '::127.0.0.1',
+      'febf::1',
+      'FE80::1',
+      'fd00:ec2::254',
+    ]
+    for (const address of internal) {
+      await expect(directAddress('rebound.example', 443, resolvesTo(address)), address).rejects.toThrow(
+        /on this machine/,
+      )
+    }
+  })
+
+  it('reaches private networks through names, as split DNS hosts need', async () => {
+    const resolvesTo = (address: string) => async () => Promise.resolve({ address })
+    for (const address of ['10.1.2.3', '172.16.0.9', '192.168.1.20', 'fd12:3456::1', '::ffff:10.0.0.1']) {
+      expect(await directAddress('git.corp.example', 443, resolvesTo(address))).toEqual({ host: address, port: 443 })
+    }
+  })
   /* eslint-enable sonarjs/no-hardcoded-ip -- only the fake resolver answers need it */
 })
 
