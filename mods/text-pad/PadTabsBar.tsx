@@ -168,7 +168,10 @@ export function PadTabsBar({ kit, tabs, touch, inHeader }: BarProps) {
   return (
     <>
       <div
-        className={kit.cn('flex min-w-0 items-stretch', inHeader ? 'h-full flex-1' : 'shrink-0 border-b border-border')}
+        className={kit.cn(
+          'flex min-w-0 items-stretch',
+          inHeader ? 'h-full flex-1' : 'shrink-0 border-b border-border calm:px-2',
+        )}
       >
         <PadTabStrip
           kit={kit}
