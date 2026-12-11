@@ -4,7 +4,7 @@ import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { tasks } from './db.js'
-import { refuseAgent } from './ea-guard.js'
+import { refuseDelegates } from './ea-guard.js'
 import { controlLink } from './node-link.js'
 import { appendMessage } from './runner.js'
 import { refuseUndeclared } from './runtime-features.js'
@@ -67,7 +67,7 @@ function schedule(taskId: string, until: string | null): void {
 
 /** Turns Bypass on for `hours`, or off with null; the open process takes it if it can. */
 export async function setBypass(task: Task, hours: BypassHours | null): Promise<BypassState> {
-  refuseAgent('turn Bypass on or off')
+  refuseDelegates('turn Bypass on or off')
   if (hours !== null) {
     refuseUndeclared(task, agentCapabilities(task.runtime).bypass, 'Bypass')
   }

@@ -54,3 +54,16 @@ INSERT INTO tool_usage_backfill (cut, audit_cut)
         jsonb_array_elements(chunks::jsonb) AS chunk)),
     (SELECT COALESCE(MAX(id), 0) FROM audit_event);
 `
+
+/**
+ * The last plan limits read for each account, by its opaque key, so a Claude login no longer in
+ * use still shows what it had and when. Windows only: labels, percentages and reset times.
+ */
+export const ACCOUNT_READINGS = `
+CREATE TABLE account_reading (
+  key TEXT PRIMARY KEY,
+  windows JSONB NOT NULL,
+  source TEXT NOT NULL,
+  read_at TEXT NOT NULL
+);
+`

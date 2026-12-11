@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { stopChildren } from './fake-children.js'
 import { dreamQuery } from './fake-dream.js'
 import type { FakeElicit } from './fake-elicit.js'
 import { FallbackPlayer } from './fake-fallback.js'
@@ -10,6 +11,7 @@ import { Inbox, Outbox, type Message, type UserMessage } from './fake-inbox.js'
 import { asksForServers, loadedServers, serverStatus, type FakeSettings } from './fake-mcp-servers.js'
 import { InProcessClient, type SdkServer } from './fake-mcp.js'
 import { actPermission, PERMISSION_PROMPTS, type CanUseTool } from './fake-permission.js'
+import { playPlanLimit } from './fake-plan-limit.js'
 import { actQuestions, QUESTION_PROMPT } from './fake-question.js'
 import type { FakeHooks } from './fake-repeat.js'
 import { ASK_REPLY, plainReply } from './fake-replies.js'
@@ -315,23 +317,7 @@ class FakeClaude {
 
   /** The shells' processes are the placeholder's children; ending them ends the shell. */
   private killShells(): void {
-    const pid = this.claude?.pid
-    if (pid === undefined) {
-      return
-    }
-    let children = ''
-    try {
-      children = fs.readFileSync(`/proc/${String(pid)}/task/${String(pid)}/children`, 'utf8')
-    } catch {
-      return
-    }
-    for (const child of children.split(' ').filter((word) => word !== '')) {
-      try {
-        process.kill(Number(child), 'SIGTERM')
-      } catch {
-        // Already gone.
-      }
-    }
+    stopChildren(this.claude?.pid)
   }
 
   /** A turn whose ask was cancelled, as a stop does, ends the stream; one already closed stays so. */
@@ -347,6 +333,9 @@ class FakeClaude {
     for (let m = await inbox.next(); m !== null && !this.outbox.ended; m = await inbox.next()) {
       if (m.uuid !== undefined) {
         this.sdk({ type: 'command_lifecycle', command_uuid: m.uuid, state: 'started' })
+      }
+      if (playPlanLimit(text(m), this.sdk.bind(this))) {
+        continue
       }
       const reason = FAIL_REASON.exec(text(m))?.[1]
       if (reason !== undefined && !failedOnce.has(text(m))) {

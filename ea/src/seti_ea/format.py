@@ -1,6 +1,7 @@
 """Short spoken renderings of Seti objects."""
 
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -13,6 +14,7 @@ STATUS_WORDS = {
     "error": "stopped with an error",
     "stopped": "stopped",
     "interrupted": "interrupted",
+    "waiting": "waiting for its usage limit",
 }
 
 CI_WORDS = {
@@ -108,6 +110,16 @@ def status_note(task: dict[str, Any]) -> str:
     """`, "waiting on CI"` for a task showing a status line, else nothing."""
     line = task.get("status_line")
     return f', "{line}"' if isinstance(line, str) and line else ""
+
+
+def limit_wait(task: Mapping[str, Any], now: datetime) -> str:
+    """`continues by itself in 2 hours` for a task waiting for its usage limit, else empty."""
+    wait = task.get("limit_wait")
+    if task.get("status") != "waiting" or not isinstance(wait, dict):
+        return ""
+    if wait.get("resets_at") is None:
+        return "continues by itself when the limit allows"
+    return f"continues by itself {until(wait.get('continues_at'), now)}"
 
 
 def asked(task: dict[str, Any]) -> str:

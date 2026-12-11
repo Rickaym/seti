@@ -3,7 +3,8 @@ import os from 'node:os'
 import { serve, type WebSocketServerLike } from '@hono/node-server'
 import { UPLOAD_REQUEST_MS } from '@seti/shared'
 import { WebSocketServer } from 'ws'
-import { accountStatus, warmAccount } from './account.js'
+import { refreshAccountLimits } from './account-limits-read.js'
+import { warmAccount } from './account.js'
 import { createApp } from './app.js'
 import { startAutoArchive } from './archive.js'
 import { rearmAskingReminders } from './asking-reminder.js'
@@ -49,6 +50,7 @@ import { importAgentTokenFile } from './github-token.js'
 import { startHeapWatch } from './heap-watch.js'
 import { wakeWaiting } from './inputs.js'
 import { startKnowledgeSweep } from './knowledge.js'
+import { startLimitWaker } from './limit-waker.js'
 import { readLocalTokens } from './local-auth.js'
 import { startLoopWatch } from './loop-watch.js'
 import { startMcpLoginKeeper } from './mcp-login-keeper.js'
@@ -105,8 +107,6 @@ function refreshCapabilities(): void {
   })
 }
 
-const refreshAccount = () => void accountStatus({ refresh: true })
-
 /** A result younger than this, from any process or an earlier run, stands in for a new probe. */
 const FRESH_SLACK_MS = 60_000
 const PROBE_CLAIM_MS = 60_000
@@ -131,7 +131,7 @@ async function warmTaskDirs(): Promise<void> {
 }
 
 const account = async () =>
-  probeOnce('probe:account', async () => warmAccount(ACCOUNT_REFRESH_MS - FRESH_SLACK_MS), refreshAccount)
+  probeOnce('probe:account', async () => warmAccount(ACCOUNT_REFRESH_MS - FRESH_SLACK_MS), refreshAccountLimits)
 
 /** Checks the credentials before anything else, so a missing key stops Seti with its reason. */
 function checkCredentials(): void {
@@ -243,6 +243,7 @@ if (!NODE_SPLIT) {
 await resumeBypass()
 startRequestExpiry()
 startKnowledgeSweep()
+startLimitWaker()
 // A separate node keeps its turns across this restart and reports any it lost as it connects.
 const interrupted = NODE_SPLIT ? { notify: [], resume: [] } : await markRestartCut()
 await cutDreamsAtStart()

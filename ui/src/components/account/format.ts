@@ -1,4 +1,4 @@
-import type { AccountIdentity, AccountStatus, UsageWindow } from '@seti/shared'
+import type { AccountIdentity, AccountLimit, AccountStatus, UsageWindow } from '@seti/shared'
 import { durationLabel } from '@/lib/time'
 
 const WARN_PERCENT = 80
@@ -104,7 +104,7 @@ function meterWindows(windows: readonly UsageWindow[]): UsageWindow[] {
   return [...known, ...hot]
 }
 
-const lowerFirst = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`
+export const lowerFirst = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`
 
 /** The meter in words, as in "5-hour 64%, weekly 38%, 5-hour resets 14:30". */
 export function usageWords(windows: readonly UsageWindow[], now: number = Date.now()): string {
@@ -131,3 +131,26 @@ export const clockTime = (iso: string) =>
 
 export const authSource = (account: AccountIdentity) =>
   account.token_source ?? account.api_key_source ?? 'Claude Code login'
+
+/** An account's windows in a few words, as in "5-hour 64%, weekly 38%"; null when it has none. */
+export function accountWords(account: AccountLimit): string | null {
+  const shown = account.windows.filter((w) => w.utilization !== null)
+  return shown.length === 0
+    ? null
+    : shown.map((w) => `${lowerFirst(windowName(w))} ${percent(w.utilization)}`).join(', ')
+}
+
+/** The fullest window of the accounts besides the login in use, when it runs hot; else null. */
+export function hotElsewhere(
+  accounts: readonly AccountLimit[],
+): { account: AccountLimit; window: UsageWindow; fill: UsageFill } | null {
+  const candidates = accounts
+    .filter((account) => !account.in_use)
+    .flatMap((account) => account.windows.map((window) => ({ account, window })))
+  const top = candidates.reduce<(typeof candidates)[number] | null>(
+    (best, each) => ((each.window.utilization ?? 0) > (best?.window.utilization ?? 0) ? each : best),
+    null,
+  )
+  const fill = fillOf(top?.window)
+  return top === null || fill === null || fill.level === 'normal' ? null : { ...top, fill }
+}

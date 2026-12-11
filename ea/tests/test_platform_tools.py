@@ -735,6 +735,61 @@ async def test_account_status(tools: EaTools, fake_seti: FakeSeti) -> None:
     ]
 
 
+async def test_account_status_lists_every_account_limit(tools: EaTools, fake_seti: FakeSeti) -> None:
+    fake_seti.account_limits = {
+        "accounts": [
+            {
+                "key": "claude:1",
+                "runtime": "claude",
+                "label": "Work",
+                "detail": "Max, wo...@example.com",
+                "in_use": True,
+                "windows": [
+                    {
+                        "key": "five_hour",
+                        "label": "5-hour",
+                        "utilization": 91,
+                        "resets_at": "2026-09-27T13:30:00Z",
+                    },
+                    {"key": "seven_day", "label": "Weekly", "utilization": None, "resets_at": None},
+                ],
+                "source": "usage_api",
+                "read_at": "2026-09-27T11:50:00.000Z",
+                "note": None,
+                "agents": [],
+                "agent_count": 3,
+            },
+            {
+                "key": "codex:c1",
+                "runtime": "codex",
+                "label": "openai",
+                "detail": "OpenAI API key",
+                "in_use": False,
+                "windows": [],
+                "source": None,
+                "read_at": None,
+                "note": "OpenAI reports no plan limits for an API key.",
+                "agents": [],
+                "agent_count": 1,
+            },
+        ],
+        "checked_at": "2026-09-27T11:50:00.000Z",
+        "retry_at": "2026-09-27T12:30:00.000Z",
+    }
+    lines = (await tools.call("account_status", {})).text.splitlines()
+    assert lines[-4:] == [
+        "Accounts agents sign in with, nearest a limit first:",
+        "- Work (Claude, Max, wo...@example.com), in use: 5-hour 91 percent used, resets in 1 hour, "
+        "read 10 minutes ago. Used by 3 agents.",
+        "- openai (Codex, OpenAI API key): no limits to read: OpenAI reports no plan limits for an "
+        "API key. Used by 1 agent.",
+        "The last read failed; Seti asks again in 30 minutes.",
+    ]
+    fake_seti.fail[("GET", "/api/account/limits")] = (500, {"error": {"title": "Server error"}})
+    failed = await tools.call("account_status", {})
+    assert failed.text.splitlines()[-1] == "Account limits unavailable: Server error."
+
+
 async def test_get_repo(tools: EaTools, fake_seti: FakeSeti) -> None:
     result = await tools.call("get_repo", {"repo": "seti"})
     assert result.text.splitlines() == [

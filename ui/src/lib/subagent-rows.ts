@@ -15,6 +15,7 @@ const WORKER_MARK: Record<TaskDisplayStatus, SubagentMark> = {
   interrupted: 'stopped',
   asking: 'asking',
   blocked: 'blocked',
+  waiting: 'stopped',
 }
 
 /** A worker's status as the marks a subagent row shows. */

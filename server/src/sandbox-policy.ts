@@ -1,6 +1,6 @@
 import { allowlistRefusal, sandboxPolicyInput, type SandboxPolicy, type SandboxPolicyInput } from '@seti/shared'
 import { audit } from './audit.js'
-import { refuseAgent } from './ea-guard.js'
+import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { sandboxPolicy } from './store/sandbox.js'
 
@@ -27,7 +27,7 @@ async function auditChange(before: SandboxPolicy, after: SandboxPolicy): Promise
 
 /** Saves the sandbox setting, its allowlist and hidden paths, audited; only the user does. */
 export async function saveSandboxPolicy(input: SandboxPolicyInput): Promise<SandboxPolicy> {
-  refuseAgent('change the sandbox')
+  refuseDelegates('change the sandbox')
   const before = await sandboxPolicy.get()
   const parsed = sandboxPolicyInput.parse(input)
   const refusal = added(before.allowed_domains, parsed.allowed_domains)

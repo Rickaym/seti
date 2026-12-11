@@ -17,6 +17,7 @@ import {
   teamPostInput,
 } from '@seti/shared'
 import { z } from 'zod'
+import { accountLimits } from '../account-limits-read.js'
 import { accountStatus } from '../account.js'
 import { capOf, defaultsBeyond } from '../agent-cap.js'
 import { AUDIT_RETENTION_DAYS } from '../config.js'
@@ -211,9 +212,12 @@ const setiOverview = setiTool({
 const accountStatusTool = setiTool({
   name: 'account_status',
   description:
-    "The Claude account Seti's agents use: the saved login in use and the other saved logins by name, login health, plan usage windows and rate limits. Only the user switches logins.",
-  input: { refresh: z.boolean().default(false) },
-  run: async ({ refresh }) => accountStatus({ refresh }),
+    "The Claude account Seti's agents use: the saved login in use and the other saved logins by name, login health, plan usage windows and rate limits; and in limits, every account agents sign in with (Claude logins, the Claude token, Codex and Gemini keys, custom endpoints) by a safe label, with its windows, when they were read, the agents using it, or why none can be read. Only the user switches logins.",
+  input: { refresh: z.boolean().default(false).describe('Read the limits from the providers again first.') },
+  run: async ({ refresh }) => {
+    const limits = await accountLimits({ refresh })
+    return { ...(await accountStatus({ refresh: false })), limits }
+  },
 })
 
 const resourceUsage = setiTool({

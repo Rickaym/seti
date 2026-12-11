@@ -430,16 +430,6 @@ SETTINGS_SPECS: list[ToolSpec] = [
         {**OBJECT_ARGS, "confirmed": CONFIRMED},
     ),
     ToolSpec(
-        "add_plugin",
-        "Add a plugin folder on this machine as a Seti default plugin that every new agent gets. "
-        "Needs the user's yes.",
-        {
-            "path": {"type": "string", "description": "The absolute path of the plugin folder."},
-            "confirmed": CONFIRMED,
-        },
-        ["path"],
-    ),
-    ToolSpec(
         "remove_plugin",
         "Remove a Seti default plugin; its folder stays on disk. Or remove a shared tool, a script "
         "an agent proposed and the user allowed for every agent, which deletes its code from Seti. "
@@ -449,8 +439,8 @@ SETTINGS_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "set_plugin_enabled",
-        "Turn a Seti default plugin on or off for new agents, or turn a shared tool off for every "
-        "agent. Only the user turns a shared tool back on, in Settings, Plugins. Needs the user's yes.",
+        "Turn a Seti default plugin off for new agents, or a shared tool off for every agent. Only "
+        "the user adds default plugins and turns either on, in Settings, Plugins. Needs the user's yes.",
         {
             "plugin": PLUGIN_REF,
             "enabled": {"type": "boolean", "description": "true to turn it on, false to turn it off."},
@@ -866,7 +856,6 @@ class SettingsTools:
             "list_changes": self.list_changes,
             "revert_change": self.revert_change,
             "mark_changes_seen": self.mark_changes_seen,
-            "add_plugin": self.add_plugin,
             "remove_plugin": self.remove_plugin,
             "set_plugin_enabled": self.set_plugin_enabled,
             "add_mcp_server": self.add_mcp_server,
@@ -1755,23 +1744,6 @@ class SettingsTools:
         await self._seti.patch(f"/shared-tools/{name}", {"enabled": False})
         return ToolResult(f"Turned the shared tool {name} off.", clip(f"Turned shared tool {name} off", 70))
 
-    async def add_plugin(self, args: Mapping[str, Any]) -> ToolResult:
-        path = arg_str(args, "path")
-        if not await self._cleared(args, gate_key("add_plugin", path)):
-            effect = (
-                f"This adds the plugin folder {path} as a Seti default plugin: every new agent gets "
-                "its skills, commands, subagents and hooks unless it opts out."
-            )
-            return ask("add_plugin", args, effect, "add plugin")
-        plugin = await self._refusable(
-            self._seti.post("/plugins/defaults", {"path": path}), "Plugin not added"
-        )
-        name = name_of(plugin) if isinstance(plugin, dict) else path
-        return ToolResult(
-            f"Added the default plugin {name}; new agents get it.",
-            clip(f"Added plugin {name}", 70),
-        )
-
     async def remove_plugin(self, args: Mapping[str, Any]) -> ToolResult:
         plugin, shared = await self._plugin(args)
         name = name_of(plugin)
@@ -1793,23 +1765,20 @@ class SettingsTools:
             raise ToolError("The enabled argument is missing.", "Missing enabled")
         if shared:
             return await self._disable_shared_tool(args, plugin)
-        enabled = arg_bool(args, "enabled")
-        state = "on" if enabled else "off"
-        if (plugin.get("enabled") is True) == enabled:
-            return ToolResult(
-                f"The default plugin {name} is already {state}.", f"{clip(name, 50)} already {state}"
+        if arg_bool(args, "enabled"):
+            raise ToolError(
+                f"Only the user turns the default plugin {name} on, in Settings, Plugins.", "User only"
             )
-        if not await self._cleared(args, gate_key("set_plugin_enabled", plugin.get("id"), enabled)):
+        if plugin.get("enabled") is not True:
+            return ToolResult(f"The default plugin {name} is already off.", f"{clip(name, 50)} already off")
+        if not await self._cleared(args, gate_key("set_plugin_enabled", plugin.get("id"), False)):
             effect = (
-                f"This turns the default plugin {name} {state}: new agents "
-                f"{'get' if enabled else 'no longer get'} it. Agents already running keep what they "
-                "started with."
+                f"This turns the default plugin {name} off: new agents no longer get it. Agents "
+                "already running keep what they started with, and only the user turns it back on."
             )
-            return ask("set_plugin_enabled", args, effect, f"turn {name} {state}")
-        await self._seti.patch(f"/plugins/defaults/{plugin.get('id')}", {"enabled": enabled})
-        return ToolResult(
-            f"Turned the default plugin {name} {state}.", clip(f"Turned plugin {name} {state}", 70)
-        )
+            return ask("set_plugin_enabled", args, effect, f"turn {name} off")
+        await self._seti.patch(f"/plugins/defaults/{plugin.get('id')}", {"enabled": False})
+        return ToolResult(f"Turned the default plugin {name} off.", clip(f"Turned plugin {name} off", 70))
 
     async def _repo(self, args: Mapping[str, Any]) -> dict[str, Any] | None:
         ref = arg_str(args, "repo", required=False)

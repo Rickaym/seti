@@ -1,8 +1,10 @@
-"""Which tools, MCP servers and skills agents used, read for seti_overview with usage."""
+"""Which tools agents used, for seti_overview with usage, and account limits, for account_status."""
 
 from collections.abc import Callable, Mapping
+from datetime import datetime
 from typing import Any
 
+from seti_ea.format import ago, plural, until
 from seti_ea.toolkit import dicts
 
 USAGE_QUERY: dict[str, str | int] = {"workspace": "all", "days": "30"}
@@ -75,4 +77,45 @@ def usage_lines(report: Any) -> list[str]:
     if isinstance(hours, list) and any(isinstance(h, int) and h > 0 for h in hours):
         busiest = sorted(range(len(hours)), key=lambda h: -_num({"n": hours[h]}, "n"))[:TOP_HOURS]
         lines.append("Busiest hours (UTC): " + ", ".join(f"{h:02d}:00" for h in busiest) + ".")
+    return lines
+
+
+RUNTIME_NAMES = {"claude": "Claude", "codex": "Codex", "gemini": "Gemini", "endpoint": "Custom endpoint"}
+LIMIT_ACCOUNTS = 8
+
+
+def _window(fields: Mapping[str, Any], now: datetime) -> str | None:
+    used = fields.get("utilization")
+    if not isinstance(used, int | float):
+        return None
+    resets = f", resets {until(fields.get('resets_at'), now)}" if fields.get("resets_at") else ""
+    return f"{fields.get('label') or fields.get('key')} {round(used)} percent used{resets}"
+
+
+def _account(fields: Mapping[str, Any], now: datetime) -> str:
+    runtime = str(fields.get("runtime"))
+    about = [RUNTIME_NAMES.get(runtime, runtime)]
+    if fields.get("detail"):
+        about.append(str(fields.get("detail")))
+    head = f"{fields.get('label')} ({', '.join(about)}){', in use' if fields.get('in_use') else ''}"
+    windows = [line for line in (_window(w, now) for w in dicts(fields.get("windows"))) if line is not None]
+    if windows:
+        body = "; ".join(windows) + f", read {ago(fields.get('read_at'), now)}"
+    else:
+        body = f"no limits to read: {str(fields.get('note') or 'none reported').rstrip('.')}"
+    return f"- {head}: {body}. Used by {plural(_num(fields, 'agent_count'), 'agent')}."
+
+
+def limit_lines(limits: Any, now: datetime) -> list[str]:
+    """Every account agents sign in with, nearest a limit first: labels and windows, no secret."""
+    fields: dict[str, Any] = limits if isinstance(limits, dict) else {}
+    accounts = dicts(fields.get("accounts"))
+    if not accounts:
+        return []
+    lines = ["Accounts agents sign in with, nearest a limit first:"]
+    lines += [_account(a, now) for a in accounts[:LIMIT_ACCOUNTS]]
+    if len(accounts) > LIMIT_ACCOUNTS:
+        lines.append(f"And {plural(len(accounts) - LIMIT_ACCOUNTS, 'more account')}.")
+    if fields.get("retry_at"):
+        lines.append(f"The last read failed; Seti asks again {until(fields.get('retry_at'), now)}.")
     return lines

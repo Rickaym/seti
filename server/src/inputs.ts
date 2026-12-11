@@ -70,6 +70,9 @@ function taskBlocker(task: Task): string | null {
   if (startFailed(task.id)) {
     return 'The agent could not start its session; updates wait until the user retries'
   }
+  if (task.status === 'waiting') {
+    return 'The agent waits for its usage limit; updates join the turn that continues it'
+  }
   return shellTurnGuard(task.id)
 }
 
