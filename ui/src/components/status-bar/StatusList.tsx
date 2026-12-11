@@ -160,15 +160,16 @@ export function StatusPopover({ rail, items, more }: PopoverProps) {
 
 /**
  * The Status list as a sheet where no sidebar shows, with every item the sky leaves out. The
- * strip marks health only for a real failure, since nothing else on screen would show one.
+ * strip marks health only for a real failure or while it reconnects, which nothing else shows.
  */
 export function StatusSheet({ items }: { items: readonly StatusItem[] }) {
   const open = useStatusListOpen()
   const mark = useMark(0)
+  const reconnecting = WAITING[useConnection().state] !== undefined
   useStatusCommand()
   return (
     <>
-      {failedTone(mark.tone) &&
+      {(failedTone(mark.tone) || reconnecting) &&
         markButton(mark, 'strip', 0, {
           onClick: () => {
             setStatusListOpen(true)

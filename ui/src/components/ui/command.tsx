@@ -96,7 +96,7 @@ function CommandGroup({ className, ...props }: React.ComponentProps<typeof Comma
       data-slot="command-group"
       className={cn(
         'overflow-hidden py-1 text-foreground **:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:pt-1.5 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-2xs **:[[cmdk-group-heading]]:font-semibold **:[[cmdk-group-heading]]:tracking-wider **:[[cmdk-group-heading]]:text-muted-foreground **:[[cmdk-group-heading]]:uppercase',
-        'calm:**:[[cmdk-group-heading]]:px-2.5 calm:**:[[cmdk-group-heading]]:pt-2 calm:**:[[cmdk-group-heading]]:text-xs calm:**:[[cmdk-group-heading]]:font-medium calm:**:[[cmdk-group-heading]]:tracking-normal calm:**:[[cmdk-group-heading]]:normal-case',
+        'calm:**:[[cmdk-group-heading]]:px-2.5 calm:**:[[cmdk-group-heading]]:pt-2 calm:**:[[cmdk-group-heading]]:text-meta calm:**:[[cmdk-group-heading]]:font-medium calm:**:[[cmdk-group-heading]]:tracking-normal calm:**:[[cmdk-group-heading]]:normal-case',
         className,
       )}
       {...props}
@@ -109,7 +109,7 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "group/command-item relative flex cursor-default items-center gap-2.5 rounded-none px-3 py-1.5 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground max-md:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "group/command-item relative flex cursor-default items-center gap-2.5 px-3 py-1.5 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground max-md:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         'calm:min-h-9 calm:rounded-lg calm:px-2.5 calm:text-ui calm:max-md:min-h-11',
         className,
       )}

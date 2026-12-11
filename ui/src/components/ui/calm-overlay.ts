@@ -1,11 +1,3 @@
-import { cn } from '@/lib/utils'
-
-/** Direction A's radii for the controls inside an overlay, which are square in the classic frame. */
-export const CALM_CONTROLS = cn(
-  'calm:[&_[data-slot=button]]:rounded-lg calm:[&_[data-slot=input]]:rounded-lg calm:[&_[data-slot=textarea]]:rounded-lg',
-  'calm:[&_[data-slot$=-trigger]]:rounded-lg calm:[&_[data-slot=badge]]:rounded-md',
-)
-
 /** A Calm overlay's frame: rounded, a hairline in the input colour and a soft, deep shadow. */
 export const CALM_SURFACE = 'calm:rounded-2xl calm:border calm:border-input calm:shadow-2xl calm:ring-0'
 

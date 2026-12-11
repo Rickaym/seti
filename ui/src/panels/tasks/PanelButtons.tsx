@@ -3,8 +3,7 @@ import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import type { AgentPanel, PanelTab } from '@/panels/tasks/agent-panel'
 
-const TOOL =
-  'h-8 gap-1.5 rounded-[9px] px-2.5 text-ui font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground'
+const TABS: ReadonlySet<string> = new Set<PanelTab>(['files', 'diff', 'terminal', 'processes'])
 
 interface PanelButtonProps {
   panel: AgentPanel
@@ -19,23 +18,27 @@ function PanelButton({ panel, tab, label, hint, icon: Icon }: PanelButtonProps) 
     <Hint text={hint}>
       <Button
         variant="ghost"
-        size="sm"
+        size="icon-sm"
         aria-label={label}
-        aria-pressed={panel.shown === tab}
-        className={TOOL}
+        className="text-muted-foreground"
         onClick={() => {
-          panel.toggle(tab)
+          panel.select(tab)
         }}
       >
         <Icon />
-        <span className="@max-[44rem]/agent:hidden">{label}</span>
       </Button>
     </Hint>
   )
 }
 
-/** The Calm header's way into the right panel: Files, Diff and Terminal; Processes is a tab there. */
+/**
+ * The Calm header's way into the right panel: Files, Diff and Terminal as icons; Processes is a
+ * tab there. While the panel shows its tabs, they stand in for these.
+ */
 export function PanelButtons({ panel }: { panel: AgentPanel }) {
+  if (panel.shown !== null && TABS.has(panel.shown)) {
+    return null
+  }
   return (
     <>
       <PanelButton

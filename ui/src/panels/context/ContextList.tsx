@@ -31,7 +31,7 @@ const ROW_ICON = 'hidden size-4 shrink-0 text-muted-foreground calm:block'
 function SectionHeader({ title, count, action }: { title: string; count?: number; action?: ReactNode }) {
   return (
     <div className="flex h-9 items-center justify-between border-b border-border px-3 calm:h-auto calm:border-b-0 calm:px-2.5 calm:pt-3.5 calm:pb-1">
-      <span className={cn(SECTION_LABEL, 'calm:text-meta calm:tracking-normal calm:normal-case')}>
+      <span className={SECTION_LABEL}>
         {title}
         {count !== undefined && (
           <span className="ml-2 hidden font-normal text-muted-foreground tabular-nums calm:inline">{count}</span>
@@ -297,7 +297,7 @@ export function ContextList({
     </section>
   )
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto calm:px-2 calm:pb-3 calm:[&_[data-slot=button]]:rounded-lg">
+    <div className="min-h-0 flex-1 overflow-y-auto calm:px-2 calm:pb-3">
       {calm ? [roleSection, packSection, knowledge, fileGroups] : [knowledge, fileGroups, packSection, roleSection]}
     </div>
   )

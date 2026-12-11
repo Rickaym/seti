@@ -14,14 +14,16 @@ export function OpenAsJson() {
   return (
     <Hint text="Open these settings as JSON">
       <Button
-        size="icon-sm"
+        size="sm"
         variant="outline"
         aria-label="Open as JSON"
+        className="max-md:size-7 max-md:px-0"
         onClick={() => {
           openSettingsCard('json', card)
         }}
       >
         <Braces />
+        <span className="max-md:sr-only">JSON</span>
       </Button>
     </Hint>
   )

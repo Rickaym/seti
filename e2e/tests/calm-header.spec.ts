@@ -44,16 +44,15 @@ test('with the Calm layout off the agent header keeps its rows, its tint and its
 test.describe('in the Calm layout', () => {
   test.use({ layout: 'calm' })
 
-  test('the header is one row: crumb, name and state mark, then requests, the PR, tools and the cog', async ({
-    page,
-  }) => {
+  test('the header is one row: name and state phrase, then the PR, tools and the cog', async ({ page }) => {
     const id = await busyAgent(page)
     await page.goto(`/#agents/${id}`)
     const header = agentHeader(page)
     expect((await header.boundingBox())?.height).toBe(54)
     await expect(header.locator('.agent-tint')).toHaveCount(0)
     await expect(page.getByRole('main').locator('.agent-tint')).toHaveCount(0)
-    await expect(header.locator('[data-status-mark="blocked"]')).toHaveText('Needs you')
+    await expect(header.locator('[data-status-mark="blocked"]')).toHaveText('1 request')
+    await expect(header.locator('[data-slot="crumb"] > svg')).toHaveCount(0)
     await expect(header.locator('[data-status-mark] [data-glyph="blocked"]')).toHaveCSS(
       'color',
       await tokenColour(page, '--attention'),
@@ -63,7 +62,7 @@ test.describe('in the Calm layout', () => {
 
     const requests = header.getByRole('button', { name: 'Answer 1 request' })
     await expect(requests.locator('[data-glyph="blocked"]')).toBeVisible()
-    await expect(requests).toHaveText('1')
+    await expect(requests).toHaveText('1 request')
     await requests.click()
     await expect(agentPanel(page)).toHaveAttribute('data-agent-panel', 'requests')
     await expect(requests).toHaveAttribute('aria-pressed', 'true')
@@ -73,16 +72,18 @@ test.describe('in the Calm layout', () => {
     await expect(header.getByRole('button', { name: 'Agent settings' })).toBeVisible()
   })
 
-  test('the PR chip shows the current PR and its checks; N more opens every PR with Fix CI', async ({ page }) => {
+  test('the PR mark shows the current PR, red for failing checks; +N opens every PR with Fix CI', async ({ page }) => {
     const id = await busyAgent(page)
     await page.goto(`/#agents/${id}`)
     const prs = agentHeader(page).getByRole('group', { name: 'Pull requests' })
     const chip = prs.locator('[data-pr-chip]')
     await expect(chip).toHaveCount(1)
-    await expect(chip).toHaveText(`many #${String(MANY_PRS)} \u00b7 1 failing`)
+    await expect(chip).toHaveText(`#${String(MANY_PRS)}`)
+    await expect(chip).toHaveAttribute('data-pr-state', '1 failing')
+    await expect(chip).toHaveAccessibleName(`Pull request many #${String(MANY_PRS)}, 1 failing`)
     await expect(chip).toHaveCSS('color', await tokenColour(page, '--destructive'))
     const more = prs.getByRole('button', { name: `${String(MANY_PRS - 1)} more pull requests` })
-    await expect(more).toHaveText(`${String(MANY_PRS - 1)} more`)
+    await expect(more).toHaveText(`+${String(MANY_PRS - 1)}`)
 
     await more.click()
     const list = page.getByRole('dialog', { name: `Linked PRs (${String(MANY_PRS)})` })
@@ -189,7 +190,7 @@ test.describe('in the Calm layout', () => {
     const id = await busyAgent(page)
     expect((await request.patch(`/api/tasks/${id}`, { data: { title: LONG_TITLE } })).ok()).toBe(true)
     const ready = async (shown: Page) => {
-      await expect(agentHeader(shown).locator('[data-pr-chip]')).toContainText('failing')
+      await expect(agentHeader(shown).locator('[data-pr-chip]')).toHaveAttribute('data-pr-state', /failing/)
       await agentHeader(shown).getByRole('button', { name: 'Files', exact: true }).click()
       await expectTab(shown, 'Files')
     }
