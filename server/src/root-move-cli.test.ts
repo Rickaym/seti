@@ -12,6 +12,7 @@ import { credential } from './credentials.js'
 import { sql } from './db.js'
 import { setSharing } from './shares.js'
 import { rootMoves } from './store/root-moves.js'
+import { worktreeAgent } from './test-agent-shapes.js'
 import { listing, oldAgent, reload, type OldAgent } from './test-old-agent.js'
 
 const run = promisify(execFile)
@@ -80,7 +81,7 @@ describe('seti roots, run as the operator runs it', () => {
     expect(plan.code).toBe(0)
     expect(plan.out).toContain(`READY ${agent.task.id} "Cli one"`)
     expect(plan.out).toMatch(
-      /runtime claude, sandboxed yes, docker no, keeps its working directory no, verified no, [\d.]+ MB in all/,
+      /runtime claude, sandboxed yes, docker no, keeps its working directory no, moves folder into rw\/work, verified no, [\d.]+ MB in all/,
     )
     expect(plan.out).toContain(`${agent.work} -> `)
 
@@ -147,5 +148,27 @@ describe('seti roots, run as the operator runs it', () => {
     expect((await reload(docker.task.id)).root).toBeNull()
     const untouched = [...(await listing())].filter(([file]) => file.includes(last.task.id.slice(0, 8)))
     expect(untouched).toEqual([...lastBefore].filter(([file]) => file.includes(last.task.id.slice(0, 8))))
+  }, 300_000)
+
+  it('plan --all shows every agent with detail, and move-all holds a kind no verified move vouches for', async () => {
+    await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE archived_at IS NULL`
+    const folder = await oldAgent('Cli folder')
+    const tree = await worktreeAgent('Cli worktree')
+    const all = await roots('plan', '--all')
+    expect(all.code).toBe(0)
+    expect(all.out).toContain(`READY ${folder.task.id} "Cli folder"`)
+    expect(all.out).toContain(`READY ${tree.task.id} "Cli worktree"`)
+    expect(all.out).toContain('moves worktree into rw/work')
+    expect(all.out).toContain(`${tree.worktree} -> `)
+    if (!bwrap) {
+      return
+    }
+    expect((await roots('move', folder.task.id)).code).toBe(0)
+    expect((await roots('verify', folder.task.id)).code).toBe(0)
+    const held = await roots('move-all')
+    expect(held.out).toContain(
+      `HELD ${tree.task.id}: no moved agent of its kind (worktree, sandboxed) passed verify; move and verify one first`,
+    )
+    expect((await reload(tree.task.id)).root).toBeNull()
   }, 300_000)
 })

@@ -7,8 +7,22 @@ import type { Mount } from './sandbox-mounts.js'
 export interface MovedFrom {
   /** Its old working folder, now `rw/work`; null when it kept its working directory. */
   work: string | null
+  /** Where the old working folder is now: `rw/work`, or a folder in it for a moved worktree. */
+  workTo?: string
   /** Its old workspace, now `files`. */
   workspace: string | null
+  /** A worktree Seti made that moved into `rw/work`, and the repository's shared git folder. */
+  worktree?: { dir: string; common: string }
+}
+
+/**
+ * Whether `dir` lies in the worktree Seti made that moved into the agent's root and its
+ * repository is the one the move recorded: its `.git` pointer is honoured as in Seti's worktree
+ * folder, but only toward that repository, since the agent can rewrite the pointer in `rw/`.
+ */
+export function inMovedWorktree(dir: string, common: string, movedFrom: MovedFrom | undefined): boolean {
+  const worktree = movedFrom?.worktree
+  return worktree !== undefined && withinFolder(dir, worktree.dir) && common === worktree.common
 }
 
 /** How deep below the old home a folder of Seti's own mounts is looked past. */
@@ -55,7 +69,7 @@ export function movedLinks(
   const own: Mount[] = [
     ...(movedFrom.work === null
       ? []
-      : [{ kind: 'symlink', target: path.join(rw, 'work'), dest: movedFrom.work } as const]),
+      : [{ kind: 'symlink', target: movedFrom.workTo ?? path.join(rw, 'work'), dest: movedFrom.work } as const]),
     ...(movedFrom.workspace === null || layout.workspace === null
       ? []
       : [{ kind: 'symlink', target: layout.workspace, dest: movedFrom.workspace } as const]),

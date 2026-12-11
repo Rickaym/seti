@@ -1,16 +1,18 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { RootMovePreview, RootMoveStep, Task } from '@seti/shared'
+import type { RootMovePreview, RootMoveShape, RootMoveStep, Task } from '@seti/shared'
 import { newAgentRoot } from './agent-paths.js'
 import { socketDepthProblem } from './agent-root.js'
 import { AGENTS_ROOT } from './config.js'
 import { errorText } from './error-text.js'
 import { readMounts, sameMount, type MountPoint } from './mount-of.js'
-import { sandboxDirOf, scratchDirOf } from './owned-dirs.js'
+import { sandboxDirOf } from './owned-dirs.js'
 import { within } from './path-within.js'
 import { ineligibleReason } from './root-move-eligible.js'
 import { Lasting, lstat, requireFolder } from './root-move-folders.js'
 import { localMcpProblem, projectMoves } from './root-move-projects.js'
+import { workPlace, workSourceOf, type WorkSource } from './root-move-work.js'
+import { sandboxPolicy } from './store/sandbox.js'
 import { SECRETS, workspaceDir } from './workspace/dir.js'
 
 /** `move_quiet`: an agent moves only once it, and its folders, stayed unchanged this long. */
@@ -30,8 +32,14 @@ export interface RootMovePlan {
   steps: RootMoveStep[]
   /** Each old folder's new place, longest first, for the paths Seti keeps in its database. */
   rewrites: Move[]
-  /** The working folder Seti made and its new place, where checkouts are repaired; else null. */
+  /** The working folder or worktree Seti made and its new place, where git is repaired; else null. */
   work: Move | null
+  /** What the move carries into `rw/work`; null when it carries nothing there. */
+  shape: RootMoveShape | null
+  /** A moved worktree's repository, whose record of the worktree the move points at its new place. */
+  worktree: { common: string; record: string } | null
+  /** The agent runs in Seti's sandbox; otherwise it keeps the user's home after the move too. */
+  sandboxed: boolean
   /** The working directory after the move: the same unless it lies in the moved working folder. */
   cwd: string
   /** The session the agent resumes, which its first turn after the move must carry on. */
@@ -51,7 +59,7 @@ const RESERVED = new Set(['rw', 'files', 'secrets'])
 
 /** The folders of the older layout the agent has, each checked; `entries` are the sandbox's. */
 interface Sources {
-  work: string | null
+  work: WorkSource | null
   workspace: string | null
   secrets: string | null
   sandbox: string | null
@@ -79,8 +87,7 @@ async function sandboxEntries(sandbox: string | null): Promise<string[]> {
 }
 
 async function readSources(task: Task): Promise<Sources> {
-  const scratch = scratchDirOf(task)
-  const work = scratch === null ? null : requireFolder(scratch)
+  const work = workSourceOf(task)
   const workspace = optional(workspaceDir(task.id))
   const sandbox = optional(sandboxDirOf(task.id))
   return {
@@ -105,13 +112,22 @@ function existingAbove(dir: string): string {
 function otherMount(sources: Sources, mounts: readonly MountPoint[] | null | undefined): string | null {
   const target = existingAbove(AGENTS_ROOT)
   const known = mounts === undefined ? readMounts() : mounts
-  const held = [sources.work, sources.workspace, sources.sandbox].filter((dir) => dir !== null)
+  const held = [sources.work?.dir ?? null, sources.workspace, sources.sandbox].filter((dir) => dir !== null)
   return held.find((dir) => !sameMount(dir, target, known)) ?? null
 }
 
 /** A rename into the root, or a fresh folder there when the older layout had none. */
 const placed = (from: string | null, to: string): RootMoveStep =>
   from === null ? { kind: 'mkdir', path: to } : { kind: 'rename', from, to }
+
+/** The working folder's steps: renamed to `rw/work`, or a worktree renamed into a fresh `rw/work`. */
+function workSteps(rw: string, work: WorkSource | null): RootMoveStep[] {
+  const to = path.join(rw, 'work')
+  if (work?.shape !== 'worktree') {
+    return [placed(work?.dir ?? null, to)]
+  }
+  return [placed(null, to), placed(work.dir, workPlace(work, rw))]
+}
 
 /** Where each old folder goes: work, home and /tmp into `rw/`, the rest beside it. */
 function folderMoves(root: string, sources: Sources): { steps: RootMoveStep[]; moves: Move[] } {
@@ -122,7 +138,7 @@ function folderMoves(root: string, sources: Sources): { steps: RootMoveStep[]; m
   const steps: RootMoveStep[] = [
     { kind: 'root', path: root },
     { kind: 'mkdir', path: rw },
-    placed(sources.work, path.join(rw, 'work')),
+    ...workSteps(rw, sources.work),
     placed(inSandbox('home'), path.join(rw, 'home')),
     placed(inSandbox('tmp'), path.join(rw, 'tmp')),
     placed(sources.secrets, path.join(root, 'secrets')),
@@ -153,7 +169,7 @@ function agentProblem(task: Task): string | null {
     return 'it is archived'
   }
   if (task.home_access) {
-    return 'its sandbox shows your home folders, which a root does not hold'
+    return 'its sandbox shows your home folders, which a root does not hold; turn Home folders off in its access'
   }
   const root = newAgentRoot(task.id)
   return lstat(root) === undefined ? socketDepthProblem(task.id) : `${root} already exists`
@@ -178,6 +194,11 @@ export async function planRootMove(
   }
 }
 
+/** Whether the nightly sweep may move the agent: sandboxed, its working folder the one Seti made. */
+export const nightlyMove = (plan: RootMovePlan): boolean => plan.shape === 'folder' && plan.sandboxed
+
+const BY_HAND = 'a worktree, or an agent outside the sandbox, moves only when you run seti roots move'
+
 /** What a move would do for an agent of the older layout, for Storage; null for one with a root. */
 export async function previewRootMove(task: Task, at = Date.now()): Promise<RootMovePreview | null> {
   if (task.root !== null) {
@@ -186,6 +207,9 @@ export async function previewRootMove(task: Task, at = Date.now()): Promise<Root
   const { plan, refusal } = await planRootMove(task, at)
   if (plan === null) {
     return { state: 'skipped', reason: refusal.reason, steps: [], cwd: null }
+  }
+  if (!nightlyMove(plan)) {
+    return { state: 'skipped', reason: `${BY_HAND} ${task.id}`, steps: [], cwd: null }
   }
   const state = refusal === null ? 'ready' : 'waiting'
   return { state, reason: refusal?.reason ?? null, steps: plan.steps, cwd: plan.cwd }
@@ -204,8 +228,8 @@ async function planned(task: Task, at: number, mounts: readonly MountPoint[] | n
   const root = newAgentRoot(task.id)
   const { steps, moves } = folderMoves(root, sources)
   const rewrites = moves.toSorted((a, b) => b.from.length - a.from.length)
-  const work = moves.find((move) => move.from === sources.work) ?? null
-  const skip = (await ineligibleReason(task, work)) ?? localMcpProblem(work)
+  const work = moves.find((move) => move.from === sources.work?.dir) ?? null
+  const skip = ineligibleReason(task, work) ?? localMcpProblem(work)
   if (skip !== null) {
     return lasting(skip)
   }
@@ -216,6 +240,9 @@ async function planned(task: Task, at: number, mounts: readonly MountPoint[] | n
     steps: [...steps, ...links(moves, sources.secrets), ...projects],
     rewrites,
     work,
+    shape: sources.work?.shape ?? null,
+    worktree: sources.work?.shape === 'worktree' ? { common: sources.work.common, record: sources.work.record } : null,
+    sandboxed: task.sandbox && (await sandboxPolicy.get()).enabled,
     cwd: rewritten(task.cwd, rewrites),
     sessionId: task.session_id,
   }

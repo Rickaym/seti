@@ -8,7 +8,8 @@ import { rootMoves } from './store/root-moves.js'
 
 /**
  * Where a moved agent's working folder and workspace were, for the links its sandbox keeps at
- * those paths until it is archived; undefined for any other agent.
+ * those paths until it is archived, and the worktree Seti made that moved into `rw/work` with its
+ * repository, whose git the sandbox still honours; undefined for any other agent.
  */
 export async function movedFromOf(task: Pick<Task, 'id' | 'root'>): Promise<MovedFrom | undefined> {
   const row = await rootMoves.get(task.id)
@@ -16,7 +17,11 @@ export async function movedFromOf(task: Pick<Task, 'id' | 'root'>): Promise<Move
     return undefined
   }
   const from = (target: string) => row.links.find((link) => link.target === target)?.path ?? null
-  return { work: from(path.join(task.root, 'rw', 'work')), workspace: from(path.join(task.root, 'files')) }
+  const work = row.record?.work ?? null
+  const worktree = row.record?.worktree ?? null
+  const moved = work !== null && worktree !== null ? { worktree: { dir: work.to, common: worktree.common } } : {}
+  const workTo = work?.to ?? path.join(task.root, 'rw', 'work')
+  return { work: from(workTo), workTo, workspace: from(path.join(task.root, 'files')), ...moved }
 }
 
 const isEmptyDir = async (dir: string) =>

@@ -1,4 +1,4 @@
-import type { RootMoveStep } from '@seti/shared'
+import type { RootMoveShape, RootMoveStep } from '@seti/shared'
 import type { Db } from '../db.js'
 
 /** A stored path or value the move changed: what it was and what it became. */
@@ -10,8 +10,14 @@ interface Changed {
 /** Everything an undo needs to put the agent back: the steps, the files and rows it changed. */
 export interface MoveRecord {
   steps: RootMoveStep[]
-  /** The working folder Seti made and its place in the root; null when the cwd stayed. */
+  /** The working folder or worktree Seti made and its place in the root; null when the cwd stayed. */
   work: Changed | null
+  /** What the move carried into `rw/work`; absent in a record from before worktrees moved. */
+  shape?: RootMoveShape | null
+  /** A moved worktree's repository and its record of the worktree; absent or null for any other. */
+  worktree?: { common: string; record: string } | null
+  /** The agent ran in Seti's sandbox when it moved; absent in a record from before that was asked. */
+  sandboxed?: boolean
   /** Git pointer files in the moved working folder, by path in the root, and what they held. */
   pointers: { file: string; before: string }[]
   cwd: Changed

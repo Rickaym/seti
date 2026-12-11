@@ -252,7 +252,11 @@ nightly moves by the first moved agent's resumed turn (`root-move-turn.ts`). The
 agent's sandbox links its old paths through `sandbox-moved.ts` (ENT-29); `root-move-guard.ts` is
 the one guard every entry point asks (ENT-30), `root-move-recover.ts` takes back a cut-off move
 or undo at start-up, `root-move-projects.ts` finds every Claude Code project folder of the work
-folder, and `root-move-verify-sandbox.ts` runs the check's tests in the agent's sandbox.
+folder, and `root-move-verify-sandbox.ts` runs the check's tests in the agent's sandbox, or on the
+host for an agent outside it. `root-move-work.ts` finds what moves into `rw/work`, the folder Seti
+made or a worktree it made, `root-move-worktree.ts` points a moved worktree's repository at its new
+place, and `root-move-report.ts` lists for the dry run the extra folders kept, the home folders a
+home-access agent loses and the folders its recent sessions worked in.
 Reading the host for that list (home folders, every repository's worktrees, the covers it makes)
 runs once per sandbox in a worker thread (`sandbox-view.ts`); the server then assembles the mounts
 from that view without touching the disk.

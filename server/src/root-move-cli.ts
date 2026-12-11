@@ -12,11 +12,13 @@ Moves agents made before roots into one root each, through the running Seti, as 
 
 Commands:
   plan [<agent id>]    dry run: what each agent's move would rename, with sizes, or why not
+  plan --all           the dry run for every agent with detail: extra folders kept, home folders
+                       it loses, and folders its recent sessions worked in outside its own
   move <agent id>      move one idle agent now, after writing a manifest of its old layout
   verify <agent id>    check a moved agent without running a turn; prints a table
   move-all             move every ready agent one after another, stopping at the first failure;
-                       refused until a moved agent passed verify, unless given
-                       ${STAGING_FLAG}
+                       an agent moves only once one of its kind (worktree or folder, in or out of
+                       the sandbox) passed verify, unless given ${STAGING_FLAG}
   undo <agent id>      take one agent's move back to its old layout
 `
 
@@ -64,12 +66,29 @@ const mb = (bytes: number, capped: boolean) => `${(bytes / 1024 ** 2).toFixed(1)
 
 const yes = (on: boolean) => (on ? 'yes' : 'no')
 
+/** The kind of move an agent makes, which one verified move of the same kind vouches for. */
+const kindOf = (check: RootMoveCheck) =>
+  `${check.shape ?? 'none'}, ${check.sandboxed ? 'sandboxed' : 'outside the sandbox'}`
+
+function printDetail(check: RootMoveCheck): void {
+  for (const dir of check.kept_folders) {
+    say(`  kept as a mount: ${dir}`)
+  }
+  for (const dir of check.home_folders) {
+    say(`  home folder it loses: ${dir}`)
+  }
+  for (const dir of check.outside_paths ?? []) {
+    say(`  recent sessions worked in: ${dir}`)
+  }
+}
+
 function printCheck(check: RootMoveCheck): void {
   const why = check.reason === null ? '' : `: ${check.reason}`
   say(`${check.state.toUpperCase()} ${check.task_id} "${check.title}"${why}`)
   say(
     `  runtime ${check.runtime}, sandboxed ${yes(check.sandboxed)}, docker ${yes(check.docker)}, keeps its working directory ` +
-      `${yes(check.keeps_cwd)}, verified ${yes(check.verified)}, ${mb(check.bytes, check.capped)} in all`,
+      `${yes(check.keeps_cwd)}, moves ${check.shape ?? 'nothing'} into rw/work, verified ${yes(check.verified)}, ` +
+      `${mb(check.bytes, check.capped)} in all`,
   )
   if (check.root !== '') {
     say(`  root ${check.root}`)
@@ -80,10 +99,20 @@ function printCheck(check: RootMoveCheck): void {
   for (const folder of check.folders) {
     say(`  ${folder.from} -> ${folder.to} (${mb(folder.bytes, folder.capped)})`)
   }
+  printDetail(check)
+}
+
+/** The dry query: every agent in summary, or with detail one agent or, with `--all`, every one. */
+function planQuery(id: string | undefined): string {
+  if (id === undefined) {
+    return ''
+  }
+  return id === '--all' ? '?detail=true' : `?task_id=${encodeURIComponent(id)}&detail=true`
 }
 
 async function plan(id: string | undefined): Promise<number> {
-  const checks = await call<RootMoveCheck[]>('GET', id === undefined ? '' : `?task_id=${encodeURIComponent(id)}`)
+  const query = planQuery(id)
+  const checks = await call<RootMoveCheck[]>('GET', query)
   checks.forEach(printCheck)
   const ready = checks.filter((check) => check.state === 'ready').length
   say(`${String(ready)} ready, ${String(checks.length - ready)} not, of ${String(checks.length)} agents`)
@@ -104,18 +133,24 @@ async function move(id: string): Promise<boolean> {
 
 /**
  * Moves every ready agent in turn, after naming each skipped one with its reason; one refused now
- * is left, and the first failure stops the run. Refused until a moved agent passed verify, unless
- * the operator types the flag that overrides it.
+ * is left, and the first failure stops the run. An agent waits until a moved agent of its kind
+ * passed verify, and the run is refused until any did, unless the operator types the flag that
+ * overrides both.
  */
 async function moveAll(flags: readonly string[]): Promise<number> {
   const checks = await call<RootMoveCheck[]>('GET', '')
-  if (!checks.some((check) => check.state === 'moved' && check.verified) && !flags.includes(STAGING_FLAG)) {
+  const vouched = new Set(checks.filter((check) => check.state === 'moved' && check.verified).map(kindOf))
+  const override = flags.includes(STAGING_FLAG)
+  if (vouched.size === 0 && !override) {
     say(`No moved agent has passed verify yet. Move one, verify it, or pass ${STAGING_FLAG}.`)
     return 1
   }
-  const ready = checks.filter((check) => check.state === 'ready')
   for (const check of checks.filter((each) => each.state === 'skipped')) {
     say(`SKIPPED ${check.task_id}: ${check.reason ?? ''}`)
+  }
+  const ready = checks.filter((check) => check.state === 'ready' && (override || vouched.has(kindOf(check))))
+  for (const check of checks.filter((each) => each.state === 'ready' && !ready.includes(each))) {
+    say(`HELD ${check.task_id}: no moved agent of its kind (${kindOf(check)}) passed verify; move and verify one first`)
   }
   for (const check of ready) {
     if (!(await move(check.task_id))) {

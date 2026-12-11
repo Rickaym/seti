@@ -85,18 +85,27 @@ between two steps; an interrupt; a hook at subagent start.
   the agents root is an agent's id. The root holds `rw/` with the agent's `home/`, `tmp/` and
   `work/`, and beside it `files/` (its workspace), `run/`, `ssh/` and `secrets/`. The agent
   starts in `rw/work`. An agent without a root keeps the folders it had until it moves (ENT-27).
-- ENT-27: An idle Claude Code agent without a root, sandboxed, with Docker off and working in the
-  folder the control room made for it, moves into one once (DRM-21), only by rename on one mount:
-  the working folder the control room made to `rw/work`, the sandbox folder's `home/` and `tmp/` to
-  `rw/`, its other entries (`run/`, `ssh/` and the rest) beside `rw/`, the workspace's `secrets/` to
-  `secrets/` and the workspace to `files/`; a folder the older layout lacks is made empty. An agent
-  working in a folder the user gave it or in a worktree the control room made, a Codex or Gemini
-  agent, one outside the sandbox and one with Docker on stay where they are, listed with the reason.
-  The working directory, extra folders and repos inside the moved working folder take their new
+- ENT-27: An idle Claude Code agent without a root, with Docker off, moves into one once, only by
+  rename on one mount, when its working directory lies in the folder the control room made for it
+  (at any depth, that folder listed as an extra folder or not) or in a worktree the control room
+  made, or an extra folder lies in that folder: the folder the control room made to `rw/work`, its
+  working directory staying the same subfolder, or the worktree to `rw/work/<its name>`; the
+  sandbox folder's `home/` and `tmp/` to `rw/`, its other entries (`run/`, `ssh/` and the rest)
+  beside `rw/`, the workspace's `secrets/` to `secrets/` and the workspace to `files/`; a folder the
+  older layout lacks is made empty. An agent outside the sandbox moves the same way and keeps the
+  user's home; its `rw/home` and `rw/tmp` are made empty when it had none. The nightly sweep
+  (DRM-21) moves only a sandboxed agent whose folder the control room made; a worktree or an agent
+  outside the sandbox moves only by the user's hand (ENT-28). An agent working in a folder the
+  user gave it, a Codex or Gemini agent and one with Docker on stay where they are, listed with the
+  reason. Extra folders outside what moves stay where they are and are mounted by their paths as
+  before. The working directory, extra folders and repos inside the moved folder take their new
   paths. A symlink is left at each old path, so paths written into files resolve on the host, and
   goes when the agent is archived or deleted. Each main checkout in the working folder and its
   worktrees there are pointed at their new paths, then `git worktree repair` runs and git must still
-  find every worktree there; only then does every Claude Code project folder of the working folder
+  find every worktree there; for a moved worktree, its repository's record (a plain file in the
+  repository's `worktrees` folder, never through a link) is pointed at the new place and `git
+worktree repair` runs in the worktree in the jail (HST-2), and git must list the worktree at its
+  new place, not lost, and no longer at its old one; only then does every Claude Code project folder of the working folder
   and the folders below it, with transcripts and auto memory, move to the slug of its folder's new
   path; a folder is told by the `cwd` its transcripts record, or with none by one of the agent's own
   folders, and one that cannot be told refuses the move. The database then records, in one
@@ -115,20 +124,28 @@ between two steps; an interrupt; a hook at subagent start.
   symlink, another user's or on another mount than the agents root, a destination exists, another
   agent that is not archived uses a folder it renames or shares a file in one, the root would be too
   deep for the agent's sockets, the user's `~/.claude.json` keeps MCP servers of its own for a
-  folder that moves, the agent is archived or its sandbox shows the home folders. A change that
+  folder that moves, the agent is archived or its sandbox shows the home folders (until the user,
+  never the EA or an agent, turns home access off, ENT-8). A change that
   fails takes back every change before it, last first, so the agent is as it was; a move that cannot
   be taken back is recorded as stuck. Each move, refusal and failure is audited with paths, never
   contents. The agent's first turn after the move carries one line saying where its folders are now,
   that the old paths do not resolve inside its sandbox, and until when its `/tmp` and caches are
-  kept.
+  kept; for an agent outside the sandbox, that its old paths link to the new ones, its home is
+  unchanged and where its `/tmp` is now.
 - ENT-28: The user, and never the EA or an agent (refused on the server), moves agents through
   `/api/root-moves` and `seti roots`. The dry run changes nothing and lists, per agent, moved,
   ready, waiting, skipped, stuck or undone with the reason; its runtime, whether it runs sandboxed,
-  has Docker on, keeps its working directory and passed the check; and each folder's source,
-  destination and size. A move of one agent waits for no quiet day but is refused while the agent
-  runs, its session is open or a process uses its folders; it runs to its end on the server whatever
-  the client does. `move-all` moves the ready agents without Docker one after another and stops at
-  the first failure; it is refused until a moved agent passed the check, unless the user types
+  has Docker on, keeps its working directory, what it carries into `rw/work` (its folder or a
+  worktree) and passed the check; each folder's source, destination and size; its extra folders
+  that stay mounted by their paths; and, while it has home access, the top-level home folders its
+  sandbox shows and would lose. With detail (`seti roots plan --all`, or `plan <id>`) it also lists
+  the folders outside the agent's own that its recent sessions worked in, read only from the
+  working directory each transcript entry records, never from a message. A move of one agent waits
+  for no quiet day but is refused while the agent runs, its session is open or a process uses its
+  folders; it runs to its end on the server whatever the client does. `move-all` moves the ready
+  agents without Docker one after another and stops at the first failure; it is refused until a
+  moved agent passed the check, and holds an agent, with the reason, until a moved agent of its
+  kind (folder or worktree, in or out of the sandbox) passed the check, unless the user types
   `--before-any-agent-is-verified`. An undo, while the agent is not archived, is recorded as
   `undoing` before its first change; it writes the git pointers back, renames the sandbox state a
   start wrote beside `rw/` back into the old sandbox folder, reverses every step last first and, in
@@ -141,13 +158,19 @@ between two steps; an interrupt; a hook at subagent start.
   the next turn resumes (the stored session under the working directory's slug) with its size, git
   in each clone at its old HEAD with no lost worktree, each share's file, and in the agent's own
   sandbox that the program a turn starts runs (`--version`) through the mounts a turn gets, a no-op
-  runs, the old working folder and workspace resolve, each venv runs by its old path and a hard link
-  from the home cache into the working folder works; a pass is recorded. The
+  runs, the old working folder and workspace resolve, git works in a moved worktree, each venv runs
+  by its old path and a hard link from the home cache into the working folder works. For an agent
+  outside the sandbox those checks run on the host as its turns start, without bwrap, in its
+  working directory with its launcher's environment and none of its connections: the program a
+  turn starts runs (`--version`), a no-op runs, the old paths resolve and `TMPDIR` is `rw/tmp`; the
+  model is never asked and none of the agent's code runs on the host. A pass is recorded. The
   session check fails for a runtime whose session the control room cannot check. Every move, by the
   sweep, by `move-all` or by id, takes only an agent ENT-27 allows; there is no override. An undone
   agent stays where it is at the sweep. Each is audited.
 - ENT-29: A moved agent's sandbox, until the agent is archived, shows its old working folder and
-  workspace as links to `rw/work` and `files`, and the old home path (the user's home, where the
+  workspace as links to their new places (`rw/work` or the worktree's folder in it, and `files`),
+  and honours a moved worktree's `.git` pointer as it does in the control room's worktree folder,
+  only toward the repository its move recorded. The old home path (the user's home, where the
   old sandbox showed the agent's home) holds a link to each entry of `rw/home` that the sandbox
   does not mount from the host (toolchains, PATH folders and ssh files stay the host's, as in the
   old sandbox). No link sits at or above the destination of any other mount of the sandbox, the
@@ -3144,7 +3167,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   dream log says so; on the night before the grace period ends the log names each `/tmp` entry
   the next night would remove, and from then on the root is swept as any other.
 - DRM-21: The nightly sweep first moves covered agents without a root into one (ENT-27), the most
-  recently active first, each only when its plan holds and its last activity is `move_quiet` old.
+  recently active first, each only when its plan holds, it runs sandboxed in the folder the control
+  room made for it, and its last activity is `move_quiet` old.
   The moves are staged by evidence, with no setting: no agent moves while a move is recorded as
   `moving` or `stuck`, or after a moved agent's first turn ended well in another session than it
   had; until a moved agent's first turn after its move ends well in the session it had, at most one

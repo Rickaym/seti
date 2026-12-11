@@ -14,6 +14,7 @@ import { whileMoving } from './root-move-guard.js'
 import { writeManifest } from './root-move-manifest.js'
 import { MOVE_QUIET_MS, planRootMove, rewritten, type RootMovePlan } from './root-move-plan.js'
 import { PartialFailure, runActions, stepAction, type MoveAction, type MoveRun } from './root-move-steps.js'
+import { repairWorktree, worktreePointers } from './root-move-worktree.js'
 import { isRunning, sessionState } from './runner.js'
 import { forgetStorage } from './storage-overview.js'
 import { rootMoves, type MoveLink, type MoveRecord } from './store/root-moves.js'
@@ -93,9 +94,10 @@ function restoreAll(pointers: MoveRecord['pointers']): void {
 }
 
 /**
- * Points the checkouts of the moved working folder at their new paths, after recording what the
- * pointer files held; undone by writing them back. A failure after a partial rewrite that cannot
- * be written back is reported as left over, so the move is marked stuck.
+ * Points the checkouts of the moved working folder at their new paths, and a moved worktree's
+ * repository at the worktree's new place, after recording what the pointer files held; undone by
+ * writing them back. A failure after a partial rewrite that cannot be written back is reported as
+ * left over, so the move is marked stuck.
  */
 function gitAction(taskId: string, plan: RootMovePlan, kept: Kept): MoveAction[] {
   const { work } = plan
@@ -107,10 +109,14 @@ function gitAction(taskId: string, plan: RootMovePlan, kept: Kept): MoveAction[]
     if (mains === null) {
       throw new Error(`${work.to} holds too many folders to look through for checkouts`)
     }
-    const pointers = await readPointers(mains, work)
+    const own = plan.worktree === null ? [] : worktreePointers(plan.worktree, work)
+    const pointers = [...own, ...(await readPointers(mains, work))]
     await rootMoves.notePointers(taskId, pointers)
     try {
       rewritePointers(pointers, work)
+      if (plan.worktree !== null) {
+        await repairWorktree(work)
+      }
       await repairCheckouts(mains, work.to)
     } catch (e) {
       throw new PartialFailure(errorText(e), restorePointers(pointers))
@@ -120,7 +126,8 @@ function gitAction(taskId: string, plan: RootMovePlan, kept: Kept): MoveAction[]
       restoreAll(pointers)
     }
   }
-  return [{ what: `repaired the git checkouts in ${work.to}`, make }]
+  const what = plan.worktree === null ? `repaired the git checkouts in ${work.to}` : `repaired the worktree ${work.to}`
+  return [{ what, make }]
 }
 
 const linksOf = (plan: RootMovePlan): MoveLink[] =>
@@ -267,6 +274,9 @@ function startRecord(task: Task, plan: RootMovePlan): MoveRecord {
   return {
     steps: [...plan.steps.filter((step) => !project(step)), ...plan.steps.filter(project)],
     work: plan.work,
+    shape: plan.shape,
+    worktree: plan.worktree,
+    sandboxed: plan.sandboxed,
     pointers: [],
     cwd: { from: task.cwd, to: plan.cwd },
     dirs: [],
