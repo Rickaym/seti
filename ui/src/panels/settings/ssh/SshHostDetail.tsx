@@ -4,13 +4,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiDelete, apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { SettingsLink } from '@/components/SettingsLink'
-import { PageHeader } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { navigate } from '@/lib/route'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { SettingRow, SettingsBody, SettingsCard, SettingsPageBack } from '../layout'
+import { SettingRow, SettingsBody, SettingsCard, SettingsDetailHeader } from '../layout'
 import { RenameTitle } from './RenameTitle'
 import { SshHostDefault } from './SshHostDefault'
 import { HostFactsCard } from './SshHostFields'
@@ -52,7 +51,10 @@ function LoginResult({ check }: { check: SshCheck }) {
     <p
       role="status"
       aria-label="SSH login"
-      className={cn('flex items-start gap-1.5 break-all', ok ? 'text-success' : 'text-destructive')}
+      className={cn(
+        'flex items-start gap-1.5 break-all',
+        ok ? 'text-success calm:text-foreground' : 'text-destructive',
+      )}
     >
       <Icon className="mt-px size-3.5 shrink-0" aria-hidden />
       {ok ? detail : `Login failed: ${detail}`}
@@ -276,10 +278,7 @@ export function SshHostDetail({ alias, state }: { alias: string; state: SshState
     const loading = status === null && error === ''
     const message = status === null ? error : 'No such SSH host. It may have been deleted.'
     return (
-      <SettingsBody
-        narrow
-        header={<PageHeader level={2} title={alias} back={<SettingsPageBack page="ssh" label="SSH" />} />}
-      >
+      <SettingsBody narrow header={<SettingsDetailHeader title={alias} parent="ssh" label="SSH" />}>
         <p className={loading ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
           {loading ? 'Loading...' : message}
         </p>
@@ -290,12 +289,12 @@ export function SshHostDetail({ alias, state }: { alias: string; state: SshState
     <SettingsBody
       narrow
       header={
-        <PageHeader
-          level={2}
+        <SettingsDetailHeader
           title={host.alias}
           heading={<HostTitle key={host.alias} host={host} onUpdate={setStatus} />}
           description={host.route}
-          back={<SettingsPageBack page="ssh" label="SSH" />}
+          parent="ssh"
+          label="SSH"
           actions={<DeleteHost host={host} onUpdate={setStatus} />}
         />
       }

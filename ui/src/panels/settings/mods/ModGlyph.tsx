@@ -90,7 +90,10 @@ export function ModGlyph({ icon, size = 'md' }: { icon: ModIcon | null; size?: k
   return (
     <span
       aria-hidden
-      className={cn('grid shrink-0 place-items-center border border-border bg-muted text-muted-foreground', tile)}
+      className={cn(
+        'grid shrink-0 place-items-center border border-border bg-muted text-muted-foreground calm:rounded-[0.5625rem]',
+        tile,
+      )}
     >
       {icon?.kind === 'image' ? (
         <img src={icon.url} alt="" draggable={false} className={cn('object-contain', glyph)} />

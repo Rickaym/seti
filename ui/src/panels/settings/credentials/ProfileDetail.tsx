@@ -1,12 +1,11 @@
 import type { CredentialProfile, CredentialsOverview } from '@seti/shared'
 import { Check, Trash2 } from 'lucide-react'
 import { apiDelete, errorText } from '@/api'
-import { PageHeader } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { navigate } from '@/lib/route'
 import { toast } from '@/lib/toast'
-import { SettingsBody, SettingsPageBack } from '../layout'
+import { SettingsBody, SettingsDetailHeader } from '../layout'
 import { ProfileAccess } from './ProfileAccess'
 import { ProfileAgents } from './ProfileAgents'
 import { ProfileAws } from './ProfileAws'
@@ -79,13 +78,7 @@ export function ProfileDetail({
     return (
       <SettingsBody
         narrow
-        header={
-          <PageHeader
-            level={2}
-            title="Credentials"
-            back={<SettingsPageBack page="credentials" label="credentials" />}
-          />
-        }
+        header={<SettingsDetailHeader title="Credentials" parent="credentials" label="credentials" />}
       >
         <p className={loading ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
           {loading ? 'Loading...' : status}
@@ -97,12 +90,12 @@ export function ProfileDetail({
     <SettingsBody
       narrow
       header={
-        <PageHeader
-          level={2}
+        <SettingsDetailHeader
           title={profile.name}
           heading={<ProfileTitle key={profile.name} profile={profile} onRenamed={reload} />}
           description={profile.builtin ? DESCRIPTION.builtin : DESCRIPTION.custom}
-          back={<SettingsPageBack page="credentials" label="credentials" />}
+          parent="credentials"
+          label="credentials"
           actions={profile.builtin ? undefined : <DeleteProfile profile={profile} />}
         />
       }

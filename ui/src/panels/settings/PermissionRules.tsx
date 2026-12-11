@@ -28,10 +28,10 @@ import { readDraft } from './rule-draft'
 import { useRuleEffects } from './use-rule-effects'
 
 const BEHAVIOR_MARK: Record<PermissionBehavior, string> = {
-  allow: 'bg-success',
-  ask: 'bg-warning',
+  allow: 'bg-success calm:bg-foreground',
+  ask: 'bg-warning calm:bg-muted-foreground',
   deny: 'bg-muted-foreground',
-  review: 'bg-primary',
+  review: 'bg-primary calm:bg-muted-foreground',
 }
 
 const PLACEHOLDER: Record<PermissionBehavior, string> = {

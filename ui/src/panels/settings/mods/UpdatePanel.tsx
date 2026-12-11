@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input'
 import { refreshMods } from '@/hooks/useMods'
 import { withStepUp } from '@/lib/passkeys'
 import { toast } from '@/lib/toast'
+import { cn } from '@/lib/utils'
+import { CALM_FRAME } from '@/panels/settings/card-style'
 import { ConsentLine } from './ConsentView'
 import { allBound, pendingNote, type Bindings } from './install-state'
 
@@ -42,7 +44,10 @@ export function PendingUpdate({ mod, install }: { mod: ModInfo; install: ModInst
   }
   const base = `/mod-admin/mods/${mod.id}`
   return (
-    <section aria-label="Pending update" className="space-y-2 border border-primary/40 bg-primary/5 p-3">
+    <section
+      aria-label="Pending update"
+      className="space-y-2 border border-primary/40 bg-primary/5 p-3 calm:rounded-[1rem]"
+    >
       <p className="text-sm font-medium">{pendingNote(install)}</p>
       {pending.changes.length === 0 ? (
         <p className="text-muted-foreground">It asks for nothing new.</p>
@@ -139,7 +144,7 @@ export function UpdateSettings({ mod, install }: { mod: ModInfo; install: ModIns
       {install.versions.length === 0 ? (
         <p className="text-muted-foreground">Seti keeps no earlier version to roll back to yet.</p>
       ) : (
-        <ul aria-label="Kept versions" className="border border-border bg-card">
+        <ul aria-label="Kept versions" className={cn('border border-border bg-card', CALM_FRAME)}>
           {install.versions.map((version) => (
             <li
               key={version.hash}
