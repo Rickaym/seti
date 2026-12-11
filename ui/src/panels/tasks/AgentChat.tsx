@@ -19,6 +19,9 @@ type TranscriptProps = ComponentProps<typeof TranscriptPane>
 
 const NONE: ReadonlySet<string> = new Set()
 
+/** The Calm reading column: centred at 720px, its rows settling at the bottom like a chat. */
+const CALM_COLUMN = 'calm:mx-auto calm:flex calm:min-h-full calm:max-w-180 calm:flex-col calm:justify-end'
+
 /** The task's unsent messages that the transcript rows do not hold yet; the rest are dropped. */
 function usePendingRows(taskId: string, rows: TranscriptProps['stream']['messages']) {
   const { store, sends, added } = usePendingSends(taskId)
@@ -48,6 +51,8 @@ interface AgentChatProps {
   onDraftChange: (draft: string) => void
   /** The agent and what its view lends the composer's setting commands. */
   host: CommandHost
+  /** Stops the turn or the shell command. */
+  onStop: () => void
 }
 
 /** The agent's transcript, the updates it has not read and the composer below. */
@@ -63,6 +68,7 @@ export function AgentChat({
   draft,
   onDraftChange,
   host,
+  onStop,
 }: AgentChatProps) {
   const running = status === 'running'
   const { store, unsent } = usePendingRows(task.id, transcript.stream.messages)
@@ -75,6 +81,7 @@ export function AgentChat({
         unsent={unsent}
         blocks={blocks}
         running={running}
+        contentClassName={CALM_COLUMN}
         empty="No messages yet. A reply below starts this agent's first turn."
       >
         <RequestCards taskId={task.id} blocked={task.blocked} version={permissions} />
@@ -101,6 +108,7 @@ export function AgentChat({
         draft={draft}
         onDraftChange={onDraftChange}
         sends={store}
+        onStop={onStop}
       />
     </>
   )

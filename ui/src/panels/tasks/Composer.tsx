@@ -1,11 +1,12 @@
 import { checkComposer, confirmationFor, type AttachmentRef, type ComposerCheck } from '@seti/shared'
 import { ListPlus, Play, Send, SquareTerminal, Zap } from 'lucide-react'
-import { memo, useRef, useState } from 'react'
+import { memo, useRef, useState, type ReactElement } from 'react'
 import { apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { MessageFindBar } from '@/components/find/FindBar'
 import { FindButton } from '@/components/find/FindButton'
 import { useFind } from '@/components/find/useFind'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { useAttachments, type Attachments } from '@/hooks/useAttachments'
@@ -22,11 +23,12 @@ import { ModOffNotice } from '@/mods/ModOffNotice'
 import { runModCommand } from '@/mods/commands'
 import { useModSlash, type ModSlash, type ModSlashUi } from '@/mods/slash'
 import { AttachButton, DraftAttachments } from '@/panels/tasks/AttachmentChips'
+import { CalmBar, CalmMessageBox, CALM_FIELD } from '@/panels/tasks/CalmMessageBox'
 import { CommandField, ComposerStatus } from '@/panels/tasks/CommandField'
 import { SettingCommandCard } from '@/panels/tasks/commands/SettingCommandCard'
 import type { CommandHost } from '@/panels/tasks/commands/types'
 import { useSettingCommand, type SettingCommand } from '@/panels/tasks/commands/useSettingCommand'
-import { HINTS, hintKey, ROOMY_PX, useWiderThan } from '@/panels/tasks/composer-hints'
+import { calmPlaceholder, HINTS, hintKey, ROOMY_PX, useWiderThan } from '@/panels/tasks/composer-hints'
 
 const CONFIRM_TITLES: Partial<Record<ComposerCheck['kind'], string>> = {
   unknown: 'Unknown command',
@@ -116,6 +118,9 @@ const SEND_LABEL: Record<SendMode, string> = {
   send: 'Send',
 }
 
+const sendLabelOf = (mode: SendMode, slash: ModSlash | null) =>
+  slash?.kind === 'run' ? slash.command.title : SEND_LABEL[mode]
+
 const SEND_ICON = { shell: SquareTerminal, action: Play, queue: ListPlus, send: Send } as const
 
 interface SendButtonProps {
@@ -145,6 +150,45 @@ function SendButton({ mode, slash, ui, onClick, disabled }: SendButtonProps) {
   )
 }
 
+/** The composer's status, or why a mod's slash command cannot run while its mod is off. */
+function SlashStatus({ slash, children }: { slash: ModSlash | null; children: ReactElement }): ReactElement {
+  return slash?.kind === 'off' ? <ModOffNotice mod={slash.mod} /> : children
+}
+
+/** The field's placeholder and classes: short in the Calm box, whose keys show under it. */
+function fieldLook(calm: boolean, state: Parameters<typeof hintKey>[0], touch: boolean, roomy: boolean) {
+  if (calm) {
+    return { placeholder: calmPlaceholder(state, touch), className: CALM_FIELD }
+  }
+  return {
+    placeholder: HINTS[hintKey(state, touch)][roomy ? 0 : 1],
+    className: 'max-md:min-h-11 pointer-coarse:placeholder:text-sm',
+  }
+}
+
+/** Stops the turn and sends the draft instead, beside the box while the agent works. */
+function InterruptButton({ calm, disabled, onClick }: { calm: boolean; disabled: boolean; onClick: () => void }) {
+  return (
+    <Hint text="Stop the agent's turn and send this instead (Alt+Enter)" side="top">
+      <Button
+        size="sm"
+        variant="outline"
+        aria-label="Interrupt and send"
+        className={calm ? CALM_INTERRUPT : CLASSIC_INTERRUPT}
+        onMouseDown={keepFocus}
+        onClick={onClick}
+        disabled={disabled}
+      >
+        <Zap />
+        <span className={calm ? 'max-md:hidden' : '@max-[37.5rem]/composer:hidden'}>Interrupt</span>
+      </Button>
+    </Hint>
+  )
+}
+
+const CALM_INTERRUPT = 'rounded-[9px] pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+const CLASSIC_INTERRUPT = '@max-[37.5rem]/composer:w-7 @max-[37.5rem]/composer:px-0 pointer-coarse:min-w-11'
+
 /**
  * The reply box of a task: messages and slash commands go to the agent and `!` commands run here.
  * Seti's setting commands and a mod's slash command, such as the side chat's, run in Seti and
@@ -158,6 +202,7 @@ export const Composer = memo(function ComposerView({
   draft,
   onDraftChange: setDraft,
   sends,
+  onStop,
 }: {
   /** The agent, and what its view lends the setting commands. */
   host: CommandHost
@@ -169,7 +214,10 @@ export const Composer = memo(function ComposerView({
   onDraftChange: (draft: string) => void
   /** Sends messages one at a time and shows them in the transcript until their rows arrive. */
   sends: PendingStore
+  /** Stops the turn or the shell command, which the Calm box offers in place of Send. */
+  onStop: () => void
 }) {
+  const [calm] = useCalmLayout()
   const { id: taskId, cwd } = host.task
   const rewind = useCapabilities(host.task)?.rewind !== false
   const confirm = useConfirm()
@@ -233,6 +281,97 @@ export const Composer = memo(function ComposerView({
     }
   }
 
+  const state = { agentRunning, compacting, shellRunning, rewind }
+  const look = fieldLook(calm, state, touch, roomy)
+  const status = (
+    <ComposerStatus
+      check={check}
+      commands={commands}
+      shellCwd={cwd}
+      idle={attachments.pending}
+      refused={refused}
+      action={slashUi.status}
+    />
+  )
+  const field = (
+    <CommandField
+      value={draft}
+      onChange={setDraft}
+      onTyped={setTypedText}
+      onPicked={(text) => {
+        setTypedText(typedText === draft ? text : null)
+      }}
+      onEscape={() => setting?.dismiss() === true}
+      {...wordChoices(setting)}
+      commands={commands}
+      label="Reply"
+      placeholder={look.placeholder}
+      rows={2}
+      className={look.className}
+      disabled={shellRunning}
+      placement="above"
+      primary
+      onSubmit={(trusted) => void send(false, trusted)}
+      enterSends={!touch}
+      onAltSubmit={agentRunning ? (trusted) => void send(true, trusted) : undefined}
+      attach={{ text: attachments.addText, files: attachments.addFiles }}
+      find={find}
+    />
+  )
+  const attach = (
+    <AttachButton
+      disabled={shellRunning}
+      onFiles={(picked) => {
+        setDraft(withTokens(draft, attachments.addFiles(picked)))
+      }}
+    />
+  )
+  const interruptButton = (
+    <InterruptButton
+      calm={calm}
+      disabled={blocked || mode === 'action'}
+      onClick={() => {
+        void send(true)
+      }}
+    />
+  )
+  const above = (
+    <>
+      <SettingCommandCard command={setting} dialog={settingDialog} />
+      <SlashStatus slash={modSlash}>{status}</SlashStatus>
+      <MessageFindBar find={find} editable={!shellRunning} />
+    </>
+  )
+  if (calm) {
+    return (
+      <CalmMessageBox
+        box={box}
+        above={above}
+        attachments={<DraftAttachments attachments={attachments} />}
+        field={field}
+        bar={
+          <CalmBar
+            host={host}
+            attach={attach}
+            find={find}
+            touch={touch}
+            interrupt={interruptButton}
+            running={{ agent: agentRunning, shell: shellRunning }}
+            typed={{ draft, files }}
+            onStop={onStop}
+            send={{
+              label: sendLabelOf(mode, modSlash),
+              disabled: blocked,
+              onSend: (trusted) => void send(false, trusted),
+            }}
+          />
+        }
+        hint={HINTS[hintKey(state, touch)][1]}
+        touch={touch}
+      />
+    )
+  }
+
   return (
     <div
       ref={box}
@@ -241,66 +380,13 @@ export const Composer = memo(function ComposerView({
     >
       <SettingCommandCard command={setting} dialog={settingDialog} />
       <DraftAttachments attachments={attachments} />
-      {modSlash?.kind === 'off' ? (
-        <ModOffNotice mod={modSlash.mod} />
-      ) : (
-        <ComposerStatus
-          check={check}
-          commands={commands}
-          shellCwd={cwd}
-          idle={attachments.pending}
-          refused={refused}
-          action={slashUi.status}
-        />
-      )}
+      <SlashStatus slash={modSlash}>{status}</SlashStatus>
       <MessageFindBar find={find} editable={!shellRunning} />
       <div className="flex items-end gap-2">
-        <CommandField
-          value={draft}
-          onChange={setDraft}
-          onTyped={setTypedText}
-          onPicked={(text) => {
-            setTypedText(typedText === draft ? text : null)
-          }}
-          onEscape={() => setting?.dismiss() === true}
-          {...wordChoices(setting)}
-          commands={commands}
-          label="Reply"
-          placeholder={HINTS[hintKey({ agentRunning, compacting, shellRunning, rewind }, touch)][roomy ? 0 : 1]}
-          rows={2}
-          className="max-md:min-h-11 pointer-coarse:placeholder:text-sm"
-          disabled={shellRunning}
-          placement="above"
-          primary
-          onSubmit={(trusted) => void send(false, trusted)}
-          enterSends={!touch}
-          onAltSubmit={agentRunning ? (trusted) => void send(true, trusted) : undefined}
-          attach={{ text: attachments.addText, files: attachments.addFiles }}
-          find={find}
-        />
+        {field}
         {touch && <FindButton find={find} />}
-        <AttachButton
-          disabled={shellRunning}
-          onFiles={(picked) => {
-            setDraft(withTokens(draft, attachments.addFiles(picked)))
-          }}
-        />
-        {agentRunning && (
-          <Hint text="Stop the agent's turn and send this instead (Alt+Enter)" side="top">
-            <Button
-              size="sm"
-              variant="outline"
-              aria-label="Interrupt and send"
-              className="@max-[37.5rem]/composer:w-7 @max-[37.5rem]/composer:px-0 pointer-coarse:min-w-11"
-              onMouseDown={keepFocus}
-              onClick={() => void send(true)}
-              disabled={blocked || mode === 'action'}
-            >
-              <Zap />
-              <span className="@max-[37.5rem]/composer:hidden">Interrupt</span>
-            </Button>
-          </Hint>
-        )}
+        {attach}
+        {agentRunning && interruptButton}
         {touch && (
           <SendButton
             mode={mode}
