@@ -717,7 +717,7 @@ interrupted only for that.
 | Tier      | Events                                                                                    | Surfaces allowed                | Default |
 | --------- | ----------------------------------------------------------------------------------------- | ------------------------------- | ------- |
 | `urgent`  | needs-you, failed turn, failed CI, critical alert, mention of or direct message to the EA | `push`, `toast`                 | `push`  |
-| `active`  | finished turn of an unwatched agent, reminder, follow-up, alert, model fallback           | `push`, `toast`, `brief`, `off` | `push`  |
+| `active`  | finished turn (ATT-39) of an unwatched agent, reminder, follow-up, alert, model fallback  | `push`, `toast`, `brief`, `off` | `push`  |
 | `digest`  | routine news of an agent the EA watches                                                   | same                            | `brief` |
 | `passive` | what only informs the EA                                                                  | same                            | `off`   |
 
@@ -735,14 +735,30 @@ interrupted only for that.
 - ATT-11: An agent the EA watches or waits for MUST get no push or toast of its own; the EA's
   inbox item, routed by this section, is its one surface. Its turn ended by a stop is routine news
   (`digest`); a turn a restart cut off is `urgent`, and startup reports each one it did not resume.
+- ATT-39: A turn that ends idle MUST be a finished-turn event (a push, a page notice, its chime, a
+  line of the brief) only when the user started it or took part in it. When the turn ends, the
+  agent records `turn_origin`: `user` when any prompt of the turn (written since its previous turn
+  ended, less those taken back from the queue) is the user's own (a message, a retry of one, a
+  slash command, the first message of an agent the user started), or when the user answered it
+  during the turn or while it was idle before it (a permission request, a question, including an
+  answer the EA relays, a secret or a change request) or acted on it (Hand over of its waiting
+  updates, stopping one of its processes); otherwise who started it: `ea` or `agent` for a
+  message one wrote (a new agent's first message), `mod`, `seti` for a resume after a restart or
+  Seti's continue after a usage limit, `updates` for updates with no text (group chat and direct
+  messages, channels, webhooks, reminders, PRs and CI, Away's return), and `background` for a
+  turn with no prompt, which background work reporting back starts (a subagent, a command). A
+  dream starts no turn of the agent. Only `user` announces; any other origin, and none recorded,
+  ends silently. Needs-you events (ATT-1) notify whatever started the turn, and the EA's inbox
+  item about an agent it watches (ATT-11) is unchanged. One shared function makes this decision
+  for the server's push and brief and the page's notices.
 - ATT-13: Tier surfaces are a notification setting, not a security setting: delegates at full
   reach MAY change them. `urgent` MUST NOT be set below `toast`.
 
 ### 6.3 Push
 
-- ATT-14: A push (`finished`, `needs_you`, `ea`) goes out for a turn end, a status that needs the
-  user, a new reason line, or agents left interrupted at startup, only to known push service
-  hosts over HTTPS. It MUST be skipped when the agent is muted or archived, the state was already
+- ATT-14: A push (`finished`, `needs_you`, `ea`) goes out for a turn end ATT-39 announces, a
+  status that needs the user, a new reason line, or agents left interrupted at startup, only to
+  known push service hosts over HTTPS. It MUST be skipped when the agent is muted or archived, the state was already
   notified, the EA carries the agent, or the router did not return `push`.
 - ATT-16: A device hears about an agent when the event concerns no agent, the device reported no
   workspace, its "Active workspace only" setting (default on) is off, or the agent is in the
@@ -778,8 +794,8 @@ interrupted only for that.
   The user is away after `away_after` with no focused page and no live call.
 - ATT-25: The first report after an absence builds one brief: up to `brief_needs` agents that need
   the user, with reason lines; then up to `brief_changes` changes (agents whose turn ended since
-  the user left, quoting `closing_line`, then inbox items routed `push` or `digest`); then a count
-  of the rest. Muted agents, inbox items about them included, and tiers set `off` are left out. A
+  the user left and ATT-39 announces, quoting `closing_line`, then inbox items routed `push` or
+  `digest`); then a count of the rest. Muted agents, inbox items about them included, and tiers set `off` are left out. A
   waiting brief grows across absences, is held in memory only, and closes on every device when
   dismissed or when a call takes it.
 

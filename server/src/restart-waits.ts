@@ -1,4 +1,4 @@
-import { timedOutMessage, timeoutMinutesOf, type PermissionRequest } from '@seti/shared'
+import { SETI_AUTHOR, timedOutMessage, timeoutMinutesOf, type PermissionRequest } from '@seti/shared'
 import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
@@ -45,7 +45,7 @@ async function sendLate(taskId: string, text: string, what: string): Promise<boo
   await restartCuts.forgetOne(taskId)
   const prompt = cut !== undefined && cut.background > 0 ? `${text} ${BACKGROUND_NOTE}` : text
   try {
-    await runTurn(taskId, prompt, { from: 'Seti' })
+    await runTurn(taskId, prompt, { from: SETI_AUTHOR })
   } catch (e) {
     process.stderr.write(`resume: task ${taskId}: ${errorText(e)}\n`)
     return false

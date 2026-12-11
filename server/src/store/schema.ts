@@ -136,6 +136,7 @@ import {
   TASK_SESSION,
   TASK_DOCKER,
   TASK_ROOT,
+  TASK_TURN_ORIGIN,
   TASK_UNSANDBOXED_PROXY,
   LIMIT_WAITS,
 } from './schema-tasks.js'
@@ -374,4 +375,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 194, name: 'team_message_client_id', sql: TEAM_MESSAGE_CLIENT_ID },
   { version: 195, name: 'account_readings', sql: ACCOUNT_READINGS },
   { version: 196, name: 'limit_waits', sql: LIMIT_WAITS },
+  { version: 197, name: 'task_turn_origin', sql: TASK_TURN_ORIGIN },
 ]
