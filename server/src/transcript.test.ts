@@ -102,6 +102,22 @@ describe('wireRow', () => {
     expect(wired.type === 'user' && 'tool_use_result' in wired).toBe(false)
   })
 
+  it("keeps of an edit's report only its kind, file and the marks of its changed lines", () => {
+    const report = {
+      type: 'update',
+      filePath: '/repo/a.ts',
+      content: LONG,
+      originalFile: LONG,
+      structuredPatch: [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, lines: [' keep', '-old', '+new'] }],
+    }
+    const wired = payloadOf(wireRow(toolResult('ok', { tool_use_result: report })))
+    expect(wired.type === 'user' ? wired.tool_use_result : null).toEqual({
+      type: 'update',
+      filePath: '/repo/a.ts',
+      structuredPatch: [{ lines: ['-', '+'] }],
+    })
+  })
+
   it('cuts long strings in tool inputs and names the call', () => {
     const wired = wireRow(
       sdkRow({

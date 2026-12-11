@@ -27,12 +27,6 @@ export type Plot = ModSkyPlot
 /** Where the day stands: night, the hour before sunrise, day, or the hour after sunset. */
 export type SkyPhase = 'night' | 'dawn' | 'day' | 'dusk'
 
-/** The next time the sun crosses the horizon after now, if it does before the day ends. */
-export interface SunEvent {
-  kind: 'sunrise' | 'sunset'
-  at: number
-}
-
 const clamp = (value: number) => Math.max(0, Math.min(1, value))
 
 export const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
@@ -102,18 +96,6 @@ export function phaseOf(sky: Sky, now: number): SkyPhase {
     return 'night'
   }
   return (now - sky.start) / (sky.end - sky.start) < sky.noon ? 'dawn' : 'dusk'
-}
-
-/** The next sunrise or sunset after `now` within the day, or null when none is left. */
-export function nextSunEvent(day: Daylight, now: number): SunEvent | null {
-  const events: SunEvent[] = []
-  if (day.sunrise !== null) {
-    events.push({ kind: 'sunrise', at: day.sunrise })
-  }
-  if (day.sunset !== null) {
-    events.push({ kind: 'sunset', at: day.sunset })
-  }
-  return events.find((event) => event.at > now) ?? null
 }
 
 /** The sun's colour by altitude, greyed toward the clouds as much as they veil it. */

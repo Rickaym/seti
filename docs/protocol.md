@@ -3295,8 +3295,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   MAY draw the weather into it through the `sky` point, at most one entry per mod and one sky mod
   drawing at a time; third-party mods MUST NOT. The band shows the mod's reading only once it is
   ready, so a reading that is off, loading or missing leaves the day drawn and says nothing. The
-  `header` view place is retired. Beside the band the Calm sky bar names the time, the weather in
-  words and the next sunrise or sunset; the band or the words open Today (a sheet on a phone) with
+  `header` view place is retired. Beside the band the Calm sky bar names the time and, once a
+  reading is ready, the weather in words, and nothing about sunrise, sunset or an unset place; the band or the words open Today (a sheet on a phone) with
   sunrise, sunset, the day's length, the moon, where the day is placed, the sky mod's hours and
   facts, its settings as its own page saves them, and links to that page.
 
@@ -3445,8 +3445,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   in an outline for waiting. Only the
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
   agent list opens with the Needs you agents in one raised tray, each with its reason line, then
-  Running and Idle, each group with its count. A running row shows its live line and its steps
-  done; a row waiting for a usage limit (TURN-22) shows when it continues as its reason line; no row shows a PR or its checks, which the open agent's header carries (API-26). An
+  Running and Idle, each group with its count. On a phone the tray is a band across the screen
+  between hairlines, its rows on the same edge as the rows below, and it is absent when empty. A
+  running row shows its live line and its steps done; a row waiting for a usage limit (TURN-22)
+  shows when it continues as its reason line; no row shows a PR or its checks, which the open
+  agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
   as a stripe or a tinted row. Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
@@ -3471,6 +3474,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   height with its own scroll that Esc, a click outside or the line closes, and it starts closed on
   every visit whatever the classic layout remembered. A pending request has one frame, its card,
   in the chat column, the agent's right panel and the Requests page alike.
+- API-28: A turn that edited files ends, before its result line, with one quiet line: "Edited N
+  files" and the lines added and removed. The figures come from the turn's own edit and write
+  calls that finished, its subagents' included, summed per file over the calls since the previous
+  turn ended; a command that changes files, such as a formatter, is not an edit call and is not
+  counted, and a call whose counts are not on record leaves the totals out rather than guess. A
+  turn whose start is not among the rows read, and a turn that edited nothing, get no line.
+  Opening the line lists the files with their status and counts. In the Calm layout its Diff
+  button opens the agent's Diff tab (HST-15), and a listed file opens that tab on the file in the
+  repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
+  transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
+  with the same summary and the files' paths.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

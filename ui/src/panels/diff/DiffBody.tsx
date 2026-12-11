@@ -6,8 +6,10 @@ import { OptionSelect } from '@/components/OptionSelect'
 import { VirtualList } from '@/components/VirtualList'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import type { DiffFocus } from '@/panels/tasks/agent-panel'
 import { ChangeCounts } from './ChangeCounts'
 import { DiffCard } from './DiffCard'
+import { useDiffFocus, wantedFile } from './diff-focus'
 import type { AgentChangesState } from './useAgentChanges'
 import { useFileChange } from './useFileChange'
 
@@ -102,10 +104,11 @@ function FileRow({ file, picked, onPick }: { file: ChangedFile; picked: boolean;
   )
 }
 
-/** The changed files, then the picked file's diff; the first file is picked until another is. */
-function Changes({ taskId, changes }: { taskId: string; changes: CloneChanges }) {
+/** The changed files, then the picked file's diff; the wanted or first file until one is picked. */
+function Changes({ taskId, changes, want }: { taskId: string; changes: CloneChanges; want: string | null }) {
   const [picked, setPicked] = useState<string | null>(null)
-  const file = changes.files.find((each) => each.path === picked) ?? changes.files[0] ?? null
+  const file =
+    changes.files.find((each) => each.path === picked) ?? wantedFile(changes.files, want) ?? changes.files[0] ?? null
   const diff = useFileChange(taskId, { clone: changes.clone, base: changes.base ?? undefined }, file)
   if (file === null) {
     const against = changes.base ?? 'the last commit'
@@ -143,8 +146,18 @@ function Changes({ taskId, changes }: { taskId: string; changes: CloneChanges })
 }
 
 /** The Diff tab: what the agent changed against a base branch, one repository at a time. */
-export function DiffBody({ taskId, state }: { taskId: string; state: AgentChangesState }) {
+export function DiffBody({
+  taskId,
+  state,
+  focus,
+}: {
+  taskId: string
+  state: AgentChangesState
+  /** The file the tab was opened on, picked until the user picks another. */
+  focus: DiffFocus | null
+}) {
   const { data, error, refresh } = state
+  const want = useDiffFocus(state, focus)
   if (data === undefined) {
     return error === null ? <Note text="Reading the changes..." /> : <Note text={error} retry={refresh} />
   }
@@ -155,7 +168,12 @@ export function DiffBody({ taskId, state }: { taskId: string; state: AgentChange
   return (
     <div data-testid="diff-body" className="flex min-h-0 flex-1 flex-col">
       <Toolbar state={state} changes={changes} />
-      <Changes key={`${changes.clone} ${changes.base ?? ''}`} taskId={taskId} changes={changes} />
+      <Changes
+        key={`${changes.clone} ${changes.base ?? ''} ${String(focus?.seq ?? 0)}`}
+        taskId={taskId}
+        changes={changes}
+        want={want}
+      />
     </div>
   )
 }
