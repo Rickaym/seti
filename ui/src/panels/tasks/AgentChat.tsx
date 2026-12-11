@@ -13,14 +13,12 @@ import { ShellLive } from '@/panels/tasks/ShellEntry'
 import { QueuedInputs } from '@/panels/tasks/TaskInputs'
 import { TranscriptPane } from '@/panels/tasks/TranscriptPane'
 import { WaitingRequests } from '@/panels/tasks/WaitingRequests'
+import { CALM_COLUMN } from '@/panels/tasks/calm-classes'
 import type { CommandHost } from '@/panels/tasks/commands/types'
 
 type TranscriptProps = ComponentProps<typeof TranscriptPane>
 
 const NONE: ReadonlySet<string> = new Set()
-
-/** The Calm reading column: centred at 720px, its rows settling at the bottom like a chat. */
-const CALM_COLUMN = 'calm:mx-auto calm:flex calm:min-h-full calm:max-w-180 calm:flex-col calm:justify-end'
 
 /** The task's unsent messages that the transcript rows do not hold yet; the rest are dropped. */
 function usePendingRows(taskId: string, rows: TranscriptProps['stream']['messages']) {
