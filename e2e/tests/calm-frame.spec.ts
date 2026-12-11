@@ -65,7 +65,7 @@ test('the icon grid opens Terminals, Pad, Context, mod sections and Settings, an
   const names = await tools(page)
     .getByRole('button')
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
-  expect(names).toEqual(['Terminals', 'Pad', 'Context', 'Sample', 'Settings'])
+  expect(names).toEqual(['Terminals', 'Pad', 'Context', 'Sample', 'Group chat', 'Settings'])
 
   await tool(page, 'Sample').click()
   await expect.poll(() => hashOf(page)).toBe('#sample.home')

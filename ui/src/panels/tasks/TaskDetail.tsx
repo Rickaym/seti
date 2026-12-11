@@ -286,26 +286,25 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
         {...(frame === null ? PANEL : {})}
         className={cn('flex h-full min-h-0 min-w-0 flex-1 flex-col', frame === null && '@container/agent')}
       >
-        <div className="agent-tint shrink-0">
-          <AgentHeader
-            task={task}
-            onChanged={onChanged}
-            frame={frame}
-            narrow={narrow}
-            pill={pill}
-            light={light}
-            subtasks={subtasks}
-            titleDraft={titleDraft}
-            onTitleDraft={setTitleDraft}
-            settings={settings}
-            running={running}
-            shell={shellRunning}
-            on={handlers}
-            processes={processes}
-            filesPane={filesPane}
-            panel={panel}
-          />
-        </div>
+        <AgentHeader
+          task={task}
+          onChanged={onChanged}
+          frame={frame}
+          narrow={narrow}
+          status={shownStatus}
+          pill={pill}
+          light={light}
+          subtasks={subtasks}
+          titleDraft={titleDraft}
+          onTitleDraft={setTitleDraft}
+          settings={settings}
+          running={running}
+          shell={shellRunning}
+          on={handlers}
+          processes={processes}
+          filesPane={filesPane}
+          panel={panel}
+        />
         {headPlan}
         <ProcessesSheet taskId={task.id} processes={processes} held={panel !== null} />
         {calm ? (

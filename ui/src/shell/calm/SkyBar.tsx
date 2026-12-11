@@ -4,7 +4,6 @@ import { ScrollFade } from '@/components/ScrollFade'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { SkyArea } from '@/components/sky/SkyArea'
 import { SkyStatus } from '@/components/status-bar/SkyStatus'
-import { TeamChatToggle } from '@/components/team/TeamChatToggle'
 import { Button } from '@/components/ui/button'
 import { toggleCalmSidebar, useCalmSidebarOpen } from './sidebar-state'
 
@@ -43,9 +42,6 @@ export function SkyBar() {
       <SkyArea phone={false} />
       <div data-slot="sky-status" className="flex min-w-0 shrink items-stretch pr-1">
         <SkyStatus phone={false} />
-        <div className="flex items-center border-l border-border pl-1">
-          <TeamChatToggle className="size-7 rounded-md" />
-        </div>
       </div>
     </header>
   )
