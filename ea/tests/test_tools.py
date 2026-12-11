@@ -253,8 +253,8 @@ async def test_an_agent_waiting_for_its_usage_limit_shows_when_it_continues_and_
     assert "Fix the logout button: waiting for its usage limit, continues by itself in 2 hours" in listed
     detail = (await tools.call("get_task", {"task": "logout"})).text
     assert (
-        "A usage limit stopped its turn (You've hit your limit, resets 2pm); it continues by itself in 2 hours."
-        in detail
+        "A usage limit stopped its turn (You've hit your limit, resets 2pm); "
+        "it continues by itself in 2 hours." in detail
     )
     stopped = await tools.call("stop_task", {"task": "logout"})
     assert stopped.ok
