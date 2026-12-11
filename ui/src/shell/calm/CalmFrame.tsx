@@ -7,6 +7,7 @@ import { useTeamSlotHeld } from '@/components/team/team-slot'
 import { PANEL } from '@/lib/panels'
 import type { Route } from '@/lib/route'
 import type { SectionKey } from '@/lib/sections'
+import { cn } from '@/lib/utils'
 import { CalmSidebar } from './CalmSidebar'
 import { MorePage } from './MorePage'
 import { SkyBar, SkyStrip } from './SkyBar'
@@ -44,8 +45,9 @@ export function CalmFrame({ route, narrow, main, page, chatOver, children }: Cal
   const [moreAt, setMoreAt] = useState<Route | null>(null)
   const more = narrow && moreAt === route
   const teamHeld = useTeamSlotHeld()
+  const tabs = narrow && !(detailOpen(route) && !more)
   return (
-    <div data-frame="calm" className={ROOT}>
+    <div data-frame="calm" className={cn(ROOT, narrow && !tabs && 'pb-[env(safe-area-inset-bottom)] typing:pb-0')}>
       {narrow ? <SkyStrip /> : <SkyBar />}
       <DemoNotice />
       <BisectBar />
@@ -66,7 +68,7 @@ export function CalmFrame({ route, narrow, main, page, chatOver, children }: Cal
         </main>
         {(narrow || !teamHeld) && <TeamChatPanel overlay={chatOver} />}
       </div>
-      {narrow && !(detailOpen(route) && !more) && (
+      {tabs && (
         <TabBar
           current={more ? 'more' : tabOf(route.section)}
           onMore={(open) => {

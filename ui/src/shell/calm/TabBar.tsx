@@ -1,6 +1,9 @@
 import { Bot, Ellipsis, Inbox, Orbit } from 'lucide-react'
 import { useId, type ComponentType } from 'react'
 import { NeedsYouCount } from '@/components/NeedsYouCount'
+import { NewsDot } from '@/components/NewsDot'
+import { describedBy } from '@/lib/described-by'
+import { useNewsPages } from '@/lib/mod-views'
 import { navigate } from '@/lib/route'
 import { sectionRegistry, useSectionBadge, type SidebarItem } from '@/lib/sections'
 import { cn } from '@/lib/utils'
@@ -25,16 +28,19 @@ interface TabButtonProps {
   icon: ComponentType<{ className?: string }>
   current: boolean
   count: { count: number; description: string } | null
+  /** Marks a tab that leads to something the user has not seen, as More to What's new. */
+  news: boolean
   onSelect: () => void
 }
 
-function TabButton({ label, icon: Icon, current, count, onSelect }: TabButtonProps) {
+function TabButton({ label, icon: Icon, current, count, news, onSelect }: TabButtonProps) {
   const countId = useId()
+  const newsId = useId()
   return (
     <button
       type="button"
       aria-current={current ? 'page' : undefined}
-      aria-describedby={count === null ? undefined : countId}
+      aria-describedby={describedBy(count !== null && countId, news && newsId)}
       onClick={onSelect}
       className={cn(
         'focus-ring-inset flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs text-muted-foreground',
@@ -44,6 +50,7 @@ function TabButton({ label, icon: Icon, current, count, onSelect }: TabButtonPro
       <span className="relative">
         <Icon className="size-5" />
         {count !== null && <NeedsYouCount {...count} id={countId} className="absolute -top-1.5 left-full -ml-1" />}
+        {news && <NewsDot id={newsId} className="absolute -top-0.5 -right-1" />}
       </span>
       {label}
     </button>
@@ -53,6 +60,7 @@ function TabButton({ label, icon: Icon, current, count, onSelect }: TabButtonPro
 /** The phone's bottom bar of the Calm frame; `onMore` opens More, or closes it for another tab. */
 export function TabBar({ current, onMore }: { current: Tab; onMore: (open: boolean) => void }) {
   const requests = useRequestsCount()
+  const news = useNewsPages().length > 0
   return (
     <nav
       aria-label="Tabs"
@@ -65,6 +73,7 @@ export function TabBar({ current, onMore }: { current: Tab; onMore: (open: boole
           icon={icon}
           current={current === tab}
           count={tab === 'requests' ? requests : null}
+          news={tab === 'more' && news}
           onSelect={() => {
             onMore(tab === 'more')
             if (tab !== 'more') {
