@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from seti_ea.access_tools import AGENT_ACCESS_SPEC, SSH_HOSTS_SPEC
 from seti_ea.actions import ACTION_SPECS, CONFIRM_TOOLS, AgentActions
+from seti_ea.agent_changes import CHANGES_ARG, agent_changes
 from seti_ea.agent_files import read_agent_file
 from seti_ea.asks import (
     CONFIRM_ASKED,
@@ -362,7 +363,8 @@ TOOL_SPECS: list[ToolSpec] = [
         "follows for replies, what its "
         "second opinions cost and the latest reviews of its PRs, its latest rewinds, and a condensed "
         "recent transcript, "
-        "or with files the files it changed, or with window what it "
+        "or with files the files it changed, or with changes its diff against each repository's "
+        "base branch, or with window what it "
         "did then, such as yesterday. To ask an agent why it did something, use the side chat mod's "
         "ask action through run_mod_action while that mod is on.",
         {
@@ -373,6 +375,7 @@ TOOL_SPECS: list[ToolSpec] = [
                 "transcript. " + str(HISTORY_WINDOW["description"]),
             },
             "files": FILES_ARG,
+            "changes": CHANGES_ARG,
         },
         ["task"],
     ),
@@ -1299,6 +1302,8 @@ class EaTools:
 
     async def get_task(self, args: Mapping[str, Any]) -> ToolResult:
         task = await self.resolve_task(arg_str(args, "task"))
+        if arg_bool(args, "changes"):
+            return await agent_changes(self._seti, task)
         if arg_bool(args, "files"):
             return await recent_files(self._seti, task, self._now())
         task_id = str(task.get("id"))

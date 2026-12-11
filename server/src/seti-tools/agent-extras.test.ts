@@ -36,6 +36,11 @@ describe("an agent's extras for the other agents' tools", () => {
     expect(files.files.map((file) => file.path)).toContain('notes.md')
   })
 
+  it("reads an agent's changes in the repositories it works in, none in a plain folder", async () => {
+    const changes = JSON.parse((await call('get_task', { task: target.id, changes: true })).text) as unknown[]
+    expect(changes).toEqual([])
+  })
+
   it('refuses the output of a shell the agent does not have, and a malformed shell id', async () => {
     expect((await call('list_processes', { task: target.id, shell: 'b123' })).error).toBe(true)
     expect((await call('list_processes', { task: target.id, shell: '../x' })).error).toBe(true)

@@ -119,6 +119,8 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
       data-tool-group=""
       data-testid="tool-group"
       data-message-rows={rows.map((row) => row.id).join(' ')}
+      data-starts="tool"
+      data-ends="tool"
       className={cn(
         'border-l-2 border-border bg-muted/40 text-xs calm:border-l-0 calm:bg-transparent calm:text-[13.5px]',
         (failed > 0 || refused.length > 0) && 'border-destructive',
@@ -179,7 +181,7 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
         )}
       </button>
       {open && (
-        <div className="space-y-px border-t border-border bg-background/40 py-px pl-3 calm:border-t-0 calm:bg-transparent calm:pl-6">
+        <div className="space-y-px border-t border-border bg-background/40 py-px pl-3 calm-turns calm:space-y-0 calm:border-t-0 calm:bg-transparent calm:py-0 calm:pl-6">
           {rows.map(renderRow)}
         </div>
       )}

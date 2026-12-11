@@ -1,11 +1,13 @@
 import type { Task } from '@seti/shared'
-import { ChevronLeft, Cpu, FolderOpen, SquareTerminal, X } from 'lucide-react'
+import { ChevronLeft, Cpu, FileDiff, FolderOpen, SquareTerminal, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ResizablePane } from '@/components/resize/ResizablePane'
 import { Button } from '@/components/ui/button'
 import { PANES } from '@/lib/pane-size'
 import { cn } from '@/lib/utils'
+import { DiffBody } from '@/panels/diff/DiffBody'
+import { useAgentChanges, type AgentChangesState } from '@/panels/diff/useAgentChanges'
 import { FilesBody } from '@/panels/files/FilesSplit'
 import type { FilesPane } from '@/panels/files/useFilesPane'
 import { ProcessesBody } from '@/panels/processes/ProcessesPanel'
@@ -20,12 +22,14 @@ const TAB =
 
 const TABS: readonly { tab: PanelTab; label: string; icon: typeof FolderOpen }[] = [
   { tab: 'files', label: 'Files', icon: FolderOpen },
+  { tab: 'diff', label: 'Diff', icon: FileDiff },
   { tab: 'terminal', label: 'Terminal', icon: SquareTerminal },
   { tab: 'processes', label: 'Processes', icon: Cpu },
 ]
 
 const LABEL: Record<PanelShown, string> = {
   files: 'Files',
+  diff: 'Diff',
   terminal: 'Terminal',
   processes: 'Processes',
   dock: 'Dock',
@@ -43,30 +47,50 @@ function CloseButton({ label, onClose }: { label: string; onClose: () => void })
   )
 }
 
-/** Files, Terminal and Processes as tabs; the running count rides on Processes. */
-function PanelTabs({ panel, running, narrow }: { panel: Panel; running: number; narrow: boolean }) {
+const changedLabel = (count: number) => `Diff, ${String(count)} changed file${count === 1 ? '' : 's'}`
+
+/** The count a tab carries: running processes on Processes, changed files on Diff. */
+function tabCount(tab: PanelTab, counts: TabCounts): { count: number; label: string } | null {
+  if (tab === 'processes') {
+    return { count: counts.running, label: processesLabel(counts.running) }
+  }
+  return tab === 'diff' && counts.changed !== null
+    ? { count: counts.changed, label: changedLabel(counts.changed) }
+    : null
+}
+
+interface TabCounts {
+  running: number
+  changed: number | null
+}
+
+/** Files, Diff, Terminal and Processes as tabs; Diff and Processes carry their counts. */
+function PanelTabs({ panel, counts, narrow }: { panel: Panel; counts: TabCounts; narrow: boolean }) {
   return (
     <div className="flex shrink-0 items-center gap-0.5 border-b border-border py-2.5 pr-2.5 pl-3">
       <div role="tablist" aria-label="Panel tabs" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
-        {TABS.map(({ tab, label, icon: Icon }) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            aria-selected={panel.shown === tab}
-            aria-label={tab === 'processes' ? processesLabel(running) : label}
-            className={TAB}
-            onClick={() => {
-              panel.select(tab)
-            }}
-          >
-            <Icon aria-hidden />
-            {label}
-            {tab === 'processes' && running > 0 && (
-              <span className="text-xs text-muted-foreground tabular-nums">{running}</span>
-            )}
-          </button>
-        ))}
+        {TABS.map(({ tab, label, icon: Icon }) => {
+          const counted = tabCount(tab, counts)
+          return (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={panel.shown === tab}
+              aria-label={counted?.label ?? label}
+              className={TAB}
+              onClick={() => {
+                panel.select(tab)
+              }}
+            >
+              <Icon aria-hidden />
+              {label}
+              {counted !== null && counted.count > 0 && (
+                <span className="text-xs text-muted-foreground tabular-nums">{counted.count}</span>
+              )}
+            </button>
+          )
+        })}
       </div>
       {!narrow && <CloseButton label="Close panel" onClose={panel.close} />}
     </div>
@@ -111,6 +135,10 @@ function PhoneBar({ title, what, onClose }: { title: string; what: string; onClo
   )
 }
 
+/** What the phone bar says the panel shows: a dock's title or the tab's name. */
+const shownLabel = ({ shown, dock }: Panel) =>
+  shown === 'dock' && dock !== null ? dock.dock.title : LABEL[shown ?? 'files']
+
 interface AgentPanelProps {
   task: Pick<Task, 'id' | 'title'>
   panel: Panel
@@ -142,12 +170,26 @@ function useEscapeCloses(close: () => void) {
 }
 
 /** What the panel shows other than Files, which stays mounted to keep unsaved edits. */
-function SlotBody({ task, panel, processes, requests, narrow }: Omit<AgentPanelProps, 'files'>) {
+function SlotBody({
+  task,
+  panel,
+  processes,
+  requests,
+  narrow,
+  changes,
+}: Omit<AgentPanelProps, 'files'> & { changes: AgentChangesState }) {
   if (panel.shown === 'dock') {
     return <DockSlot task={task} panel={panel} />
   }
   if (panel.shown === 'requests') {
     return <RequestsDrawer taskId={task.id} onClose={requests.close} titled={!narrow} />
+  }
+  if (panel.shown === 'diff') {
+    return (
+      <ErrorBoundary name="Diff" resetKey={task.id}>
+        <DiffBody taskId={task.id} state={changes} />
+      </ErrorBoundary>
+    )
   }
   if (panel.shown === 'terminal') {
     return <AgentTerminals task={task} ask={panel.terminalAsk} narrow={narrow} />
@@ -164,17 +206,17 @@ function SlotBody({ task, panel, processes, requests, narrow }: Omit<AgentPanelP
 }
 
 /**
- * The Calm right panel beside the agent's chat: Files, Terminal and Processes as tabs, or a
+ * The Calm right panel beside the agent's chat: Files, Diff, Terminal and Processes as tabs, or a
  * mod's dock or the agent's Requests in the same slot; on a phone it covers the screen.
  */
 export function AgentPanel({ task, panel, files, processes, requests, narrow }: AgentPanelProps) {
   const { shown } = panel
   const escape = useEscapeCloses(panel.close)
+  const tabbed = shown === 'files' || shown === 'diff' || shown === 'terminal' || shown === 'processes'
+  const changes = useAgentChanges(task.id, tabbed, shown === 'diff')
   if (shown === null && files.request === null) {
     return null
   }
-  const tabbed = shown === 'files' || shown === 'terminal' || shown === 'processes'
-  const label = shown === 'dock' && panel.dock !== null ? panel.dock.dock.title : LABEL[shown ?? 'files']
   return (
     <ResizablePane
       spec={PANES.files}
@@ -183,9 +225,22 @@ export function AgentPanel({ task, panel, files, processes, requests, narrow }: 
       className={cn('flex flex-col border-l border-border bg-sidebar', PHONE, shown === null && 'hidden')}
     >
       <section ref={escape} aria-label="Agent panel" data-agent-panel={shown} className="flex min-h-0 flex-1 flex-col">
-        {narrow && <PhoneBar title={task.title} what={label} onClose={panel.close} />}
-        {tabbed && <PanelTabs panel={panel} running={processes.running} narrow={narrow} />}
-        <SlotBody task={task} panel={panel} processes={processes} requests={requests} narrow={narrow} />
+        {narrow && <PhoneBar title={task.title} what={shownLabel(panel)} onClose={panel.close} />}
+        {tabbed && (
+          <PanelTabs
+            panel={panel}
+            counts={{ running: processes.running, changed: changes.data?.changes?.files.length ?? null }}
+            narrow={narrow}
+          />
+        )}
+        <SlotBody
+          task={task}
+          panel={panel}
+          processes={processes}
+          requests={requests}
+          narrow={narrow}
+          changes={changes}
+        />
         <div className={cn('min-h-0 flex-1 flex-col', shown === 'files' ? 'flex' : 'hidden')}>
           <FilesBody taskId={task.id} pane={files} readOnly={false} />
         </div>

@@ -1,4 +1,4 @@
-import { FolderOpen, Terminal } from 'lucide-react'
+import { FileDiff, FolderOpen, Terminal } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import type { AgentPanel, PanelTab } from '@/panels/tasks/agent-panel'
@@ -34,7 +34,7 @@ function PanelButton({ panel, tab, label, hint, icon: Icon }: PanelButtonProps) 
   )
 }
 
-/** The Calm header's way into the right panel: Files and Terminal; Processes is a tab there. */
+/** The Calm header's way into the right panel: Files, Diff and Terminal; Processes is a tab there. */
 export function PanelButtons({ panel }: { panel: AgentPanel }) {
   return (
     <>
@@ -44,6 +44,13 @@ export function PanelButtons({ panel }: { panel: AgentPanel }) {
         label="Files"
         icon={FolderOpen}
         hint="Files: what the agent wrote, PDFs to read and notes to edit together"
+      />
+      <PanelButton
+        panel={panel}
+        tab="diff"
+        label="Diff"
+        icon={FileDiff}
+        hint="Diff: what the agent changed against its base branch"
       />
       <PanelButton
         panel={panel}

@@ -69,6 +69,7 @@ import { auditRoutes } from './routes/audit.js'
 import { authRoutes } from './routes/auth.js'
 import { capabilityRoutes } from './routes/capabilities.js'
 import { changeRequestRoutes } from './routes/change-requests.js'
+import { taskChangeRoutes } from './routes/changes.js'
 import { channelRoutes, eaChannelRoutes, taskChannelRoutes } from './routes/channels.js'
 import { compactRoutes, taskCompactRoutes } from './routes/compact.js'
 import { commandRoutes, taskComposerRoutes } from './routes/composer.js'
@@ -310,6 +311,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/tasks', taskRoutes)
   app.route('/api/tasks', taskFolderRoutes)
   app.route('/api/tasks', taskFileRoutes)
+  app.route('/api/tasks', taskChangeRoutes)
   app.route('/api/tasks', taskProcessRoutes)
   app.route('/api/tasks', taskCompactRoutes)
   app.route('/api/tasks', taskDreamRoutes)
