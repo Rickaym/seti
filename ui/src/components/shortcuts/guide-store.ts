@@ -2,15 +2,26 @@ import { useSyncExternalStore } from 'react'
 import { CHORDS, matchesChord } from '@/components/shortcuts/chords'
 
 let open = false
+let returnFocus: HTMLElement | null = null
 const listeners = new Set<() => void>()
 
 export function setGuideOpen(next: boolean): void {
   if (open !== next) {
     open = next
+    if (next) {
+      returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    }
     for (const listener of listeners) {
       listener()
     }
   }
+}
+
+/** Where focus was when the guide opened, handed out once. */
+export function takeGuideReturnFocus(): HTMLElement | null {
+  const element = returnFocus
+  returnFocus = null
+  return element
 }
 
 export const openGuide = (): void => {

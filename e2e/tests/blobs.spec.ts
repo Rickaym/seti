@@ -17,7 +17,7 @@ import {
   titleStarts,
 } from './support/blobs.js'
 import { expect, test } from './support/fixtures.js'
-import { needsYouList, sidebarButton } from './support/frame.js'
+import { needsYouList } from './support/frame.js'
 import { setModEnabled } from './support/mods.js'
 
 test.afterEach(async ({ request }) => {
@@ -112,7 +112,7 @@ test('the legend draws its statuses as blobs while the list shows them', async (
   await setModEnabled(request, 'blobs', true)
   await page.goto('/#agents')
   const open = async () => {
-    await sidebarButton(page, 'Shortcuts').click()
+    await page.keyboard.press('Control+Slash')
     return page.getByRole('dialog', { name: 'Shortcuts' }).getByRole('region', { name: 'Agent status' })
   }
   await expect((await open()).getByTestId('status-blob')).toHaveCount(8)

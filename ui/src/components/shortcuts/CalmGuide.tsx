@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Legend } from '@/components/shortcuts/Legend'
+import { takeGuideReturnFocus } from '@/components/shortcuts/guide-store'
 import { CALM_KBD } from '@/components/ui/calm-overlay'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
@@ -95,7 +96,14 @@ export function CalmGuideDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="flex max-h-[85dvh] flex-col gap-3 sm:max-w-3xl">
+      <DialogContent
+        aria-describedby={undefined}
+        className="flex max-h-[85dvh] flex-col gap-3 sm:max-w-3xl"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          takeGuideReturnFocus()?.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>

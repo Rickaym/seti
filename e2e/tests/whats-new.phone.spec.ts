@@ -6,10 +6,10 @@ import { expectFitsPhone } from './support/phone-layout.js'
 
 test("on a phone What's new is part of Seti: no switch, and its dot and About page stay", async ({ page, request }) => {
   await seeChangelogBefore(request)
+  await page.goto('/#settings')
+  await expect(menuButton(page).locator('[data-news]')).toBeVisible()
   await page.goto('/#settings/mods')
   const main = page.getByRole('main')
-  const menu = menuButton(page)
-  await expect(menu.locator('[data-news]')).toBeVisible()
 
   const row = main.getByRole('region', { name: 'Mods' }).getByRole('listitem', { name: "What's new" })
   await row.scrollIntoViewIfNeeded()
