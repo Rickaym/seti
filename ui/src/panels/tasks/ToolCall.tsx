@@ -17,11 +17,13 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { type ReactNode } from 'react'
+import { type ReactElement, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { useCalmLayout } from '@/components/theme/layout'
 import { useNow } from '@/hooks/useNow'
 import { useSlackSummary } from '@/lib/slack-names'
 import { elapsedLabel } from '@/lib/time'
+import { toolSentence } from '@/lib/tool-sentence'
 import {
   commandLine,
   durationOf,
@@ -42,8 +44,10 @@ import {
 } from '@/lib/transcript'
 import { cn } from '@/lib/utils'
 import { ToolFileButton } from '@/panels/files/FileLink'
+import { EditDiff } from '@/panels/tasks/EditDiff'
 import { EditedTag, RanInput } from '@/panels/tasks/SentCall'
 import { TrimmedText } from '@/panels/tasks/TrimmedText'
+import { CALM_DETAIL, CALM_ROW } from '@/panels/tasks/calm-classes'
 import { useSentCall } from '@/panels/tasks/sent-calls'
 
 /** The file a call that edits one changes, whose card links to it in Files. */
@@ -96,14 +100,22 @@ export function ToolDetails({
 }) {
   return (
     <details
-      className={cn('group/tool border-l-2 border-border bg-muted/40 text-xs', className)}
+      className={cn(
+        'group/tool border-l-2 border-border bg-muted/40 text-xs calm:border-l-0 calm:bg-transparent calm:text-[13.5px]',
+        className,
+      )}
       data-result-row={resultRow}
     >
-      <summary className="flex min-h-7 cursor-pointer list-none items-center gap-2 px-2 py-1 hover:bg-muted/60 pointer-coarse:min-h-11">
-        <ChevronRight className="size-3 shrink-0 transition-transform group-open/tool:rotate-90 motion-reduce:transition-none" />
+      <summary
+        className={cn(
+          'flex min-h-7 cursor-pointer list-none items-center gap-2 px-2 py-1 hover:bg-muted/60 pointer-coarse:min-h-11',
+          CALM_ROW,
+        )}
+      >
+        <ChevronRight className="size-3 shrink-0 transition-transform group-open/tool:rotate-90 motion-reduce:transition-none calm:text-muted-foreground/70" />
         {summary}
       </summary>
-      <div className="space-y-2 border-t border-border px-2 py-2">{children}</div>
+      <div className="space-y-2 border-t border-border px-2 py-2 calm:border-t-0 calm:pr-0 calm:pl-6">{children}</div>
     </details>
   )
 }
@@ -115,7 +127,7 @@ export function RunningFor({ since }: { since: string }) {
 }
 
 export function Spinner() {
-  return <Loader2 aria-hidden className="size-3 shrink-0 animate-spin motion-reduce:animate-none" />
+  return <Loader2 aria-hidden className="size-3 shrink-0 animate-spin motion-reduce:animate-none calm:text-running" />
 }
 
 /** Marks a call that acts beyond this machine, which the audit log records. */
@@ -128,7 +140,7 @@ export function OutwardMark({ count }: { count?: number }) {
         role="img"
         aria-label={label}
         data-testid="tool-outward"
-        className="flex shrink-0 items-center gap-0.5 text-warning-text"
+        className="flex shrink-0 items-center gap-0.5 text-warning-text calm:text-muted-foreground"
       >
         <AlertTriangle aria-hidden className="size-3" />
         {count !== undefined && count > 1 && <span className="tabular-nums">{count}</span>}
@@ -209,11 +221,39 @@ export function CallStatus({ block, startedAt, result, running, background }: St
   )
 }
 
+/** The call as a sentence with its quiet detail, as the Calm column reads it. */
+function CallSentence({ block, live, failed }: { block: ToolUseBlock; live: boolean; failed: boolean }) {
+  const { text, detail } = toolSentence(block, live)
+  return (
+    <>
+      <ToolKindIcon kind={toolKind(block)} className="size-3.5 text-muted-foreground/70" />
+      <Hint slow text={block.name}>
+        <span className={cn('min-w-0 truncate font-medium text-foreground', failed && 'text-destructive')}>{text}</span>
+      </Hint>
+      <span className={cn('min-w-0 flex-1 truncate', CALM_DETAIL)} data-testid="tool-summary">
+        {detail}
+      </span>
+    </>
+  )
+}
+
+interface NameProps {
+  block: ToolUseBlock
+  running: boolean
+  /** Its result is in. */
+  done: boolean
+  failed: boolean
+}
+
 /** The tool's icon and name, and what the call does; a phone shows only where a Slack send goes. */
-function CallName({ block }: { block: ToolUseBlock }) {
+function CallName({ block, running, done, failed }: NameProps) {
+  const [calm] = useCalmLayout()
   const name = toolName(block.name)
   const slack = useSlackSummary(block)
   const summary = slack ?? toolSummary(block)
+  if (calm && slack === null) {
+    return <CallSentence block={block} live={running && !done} failed={failed} />
+  }
   return (
     <>
       <ToolKindIcon kind={toolKind(block)} className="size-3 text-muted-foreground" />
@@ -246,6 +286,23 @@ export interface ToolCallProps {
   background: BackgroundStatus | undefined
 }
 
+/** An edit's diff card in the Calm column; any other call, or classic, shows its input as sent. */
+function CallInputOrDiff({
+  block,
+  path,
+  input,
+}: {
+  block: ToolUseBlock
+  path: string | undefined
+  input: ReactElement
+}): ReactElement {
+  const [calm] = useCalmLayout()
+  if (!calm || path === undefined || toolKind(block) !== 'edit') {
+    return input
+  }
+  return <EditDiff call={block} path={path} fallback={input} />
+}
+
 /**
  * One call on one line; opening it shows the full input and the result. A call the user edited
  * before it ran shows its input as it ran, with the agent's draft under it once opened.
@@ -270,18 +327,21 @@ export function ToolCall({
   const touched = touchedFile(block)
   return (
     <ToolDetails
-      className={cn(outward && 'border-warning bg-warning/10', (failed || refused.length > 0) && 'border-destructive')}
+      className={cn(
+        outward && 'border-warning bg-warning/10 calm:bg-transparent',
+        (failed || refused.length > 0) && 'border-destructive',
+      )}
       resultRow={result?.rowId}
       summary={
         <>
-          <CallName block={shown} />
+          <CallName block={shown} running={running} done={result !== undefined} failed={failed} />
           {touched !== undefined && <ToolFileButton path={touched} />}
           {sent !== undefined && <EditedTag />}
           {outward && <OutwardMark />}
           {refused.length > 0 && (
             <Hint text={refused.join('\n')}>
               <span
-                className="flex shrink-0 items-center gap-1 font-semibold text-destructive"
+                className="flex shrink-0 items-center gap-1 font-semibold text-destructive calm:font-normal calm:text-muted-foreground"
                 data-testid="sandbox-blocked"
               >
                 <ShieldAlert className="size-3" /> blocked
@@ -292,7 +352,11 @@ export function ToolCall({
         </>
       }
     >
-      <RanInput block={block} sent={sent} source={inputSource} taskId={taskId} />
+      <CallInputOrDiff
+        block={block}
+        path={touched}
+        input={<RanInput block={block} sent={sent} source={inputSource} taskId={taskId} />}
+      />
       {result ? (
         <div className="space-y-2 border-t border-border pt-2">
           <ToolOutput taskId={taskId} result={result} />
