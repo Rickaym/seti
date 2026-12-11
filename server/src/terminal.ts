@@ -430,6 +430,11 @@ export function terminalStatus(id: string): TerminalStatus | null {
   return terminals.get(id)?.status() ?? null
 }
 
+/** Every running terminal, in the home folder or an agent's, oldest first. */
+export function runningTerminals(): TerminalStatus[] {
+  return [...terminals.values()].map((terminal) => terminal.status())
+}
+
 /** The agent's running terminals, oldest first. */
 export function agentTerminals(taskId: string): TerminalStatus[] {
   return [...terminals.values()].filter((terminal) => terminal.taskId === taskId).map((terminal) => terminal.status())

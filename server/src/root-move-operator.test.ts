@@ -44,7 +44,7 @@ async function lateAgent(title: string): Promise<OldAgent> {
 }
 
 const sandboxOk = async () => Promise.resolve(null)
-const sandboxFails = async () => Promise.resolve({ code: 1, out: '' })
+const sandboxFails = async () => Promise.resolve({ code: 1, out: '', start: null })
 
 const watched = async () =>
   (await sql<{ path: string }[]>`SELECT path FROM folder_settings_watch`).map((row) => row.path)
