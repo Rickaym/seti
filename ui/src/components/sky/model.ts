@@ -6,7 +6,7 @@ import { type ZoneLocation, zoneLocation } from './zone-location'
 
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 const STEPS = 144
-export const FRAME: ArcFrame = { top: 0.14, horizon: 0.66, bottom: 0.96 }
+const FRAME: ArcFrame = { top: 0.14, horizon: 0.66, bottom: 0.96 }
 const STARS = starField(60)
 
 /** Today's sky from midnight to midnight at one place, worked out once per day and place. */
