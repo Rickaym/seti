@@ -26,6 +26,33 @@
   }
 }
 
+/* The Calm chat's rhythm: turns 16px apart, a turn's own output 8px, tool lines touching. */
+@utility calm-turns {
+  [data-layout='calm'] & {
+    & > * + * {
+      margin-top: --spacing(4);
+    }
+    & > [data-ends] + [data-starts] {
+      margin-top: --spacing(2);
+    }
+    & > [data-ends='tool'] + [data-starts='tool'] {
+      margin-top: 0;
+    }
+  }
+}
+
+/* Inside one agent message: its words and cards 8px apart, its tool lines touching. */
+@utility calm-message {
+  [data-layout='calm'] & {
+    & > * + * {
+      margin-top: --spacing(2);
+    }
+    & > [data-ends='tool'] + [data-starts='tool'] {
+      margin-top: 0;
+    }
+  }
+}
+
 @variant dark (&:where(.dark, .dark *));
 
 /* Phones in landscape are wide but short, so they get the one-pane phone layout too. */

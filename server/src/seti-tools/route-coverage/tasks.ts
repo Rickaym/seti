@@ -15,6 +15,8 @@ export const TASKS_ROUTES: CoverageTable = {
   ),
   'POST /api/tasks/:id/archive': ea('archive_agent'),
   'GET /api/tasks/:id/change-requests': same('GET /api/requests'),
+  'GET /api/tasks/:id/changes': ea('get_task'),
+  'GET /api/tasks/:id/changes/file': same('GET /api/tasks/:id/changes'),
   'POST /api/tasks/:id/change-requests/:request_id': user(
     'security',
     'Allow or deny a change request. Approving access',

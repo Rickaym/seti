@@ -10,7 +10,7 @@ import { closeAgentDock, useAgentDock } from '@/panels/tasks/agent-docks'
 import type { AgentFrame } from '@/panels/tasks/agent-frame'
 
 /** The tabs of the Calm right panel. */
-export type PanelTab = 'files' | 'terminal' | 'processes'
+export type PanelTab = 'files' | 'diff' | 'terminal' | 'processes'
 
 /** What fills the right panel: one of its tabs, a mod's dock or the agent's Requests. */
 export type PanelShown = PanelTab | 'dock' | 'requests'
@@ -37,7 +37,7 @@ interface PanelParts {
 }
 
 /** The one thing the panel shows, by what was opened: a dock or Requests over the tabs. */
-function shownOf(parts: PanelParts, dockOpen: boolean, terminal: boolean): PanelShown | null {
+function shownOf(parts: PanelParts, dockOpen: boolean, tab: 'terminal' | 'diff' | null): PanelShown | null {
   if (dockOpen) {
     return 'dock'
   }
@@ -47,14 +47,14 @@ function shownOf(parts: PanelParts, dockOpen: boolean, terminal: boolean): Panel
   if (parts.processes.open) {
     return 'processes'
   }
-  if (terminal) {
-    return 'terminal'
+  if (tab !== null) {
+    return tab
   }
   return parts.files.request === null ? null : 'files'
 }
 
 /**
- * The Calm right panel over an agent: Files, Terminal and Processes as tabs, with a mod's dock,
+ * The Calm right panel over an agent: Files, Diff, Terminal and Processes as tabs, with a dock,
  * the agent's Requests and the group chat taking the same slot one at a time. The group chat
  * covers the panel while open; closing it shows the panel again.
  */
@@ -65,7 +65,7 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
   const dock = useAgentDock(taskId)
   const team = useTeamChatStore()
   const teamOpen = useTeamChat().open
-  const [terminal, setTerminal] = useState(false)
+  const [tab, setTab] = useState<'terminal' | 'diff' | null>(null)
   const [terminalAsk, setTerminalAsk] = useState(0)
   const setProcesses = processes.setOpen
   const closeRequests = requests.close
@@ -75,7 +75,7 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
   if (seenSeq !== seq) {
     setSeenSeq(seq)
     if (on && seq !== undefined) {
-      setTerminal(false)
+      setTab(null)
       setProcesses(false)
     }
   }
@@ -85,7 +85,7 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
     }
   }, [on, seq, taskId])
 
-  const raw = shownOf(parts, dock !== null, terminal)
+  const raw = shownOf(parts, dock !== null, tab)
   const shown = on && teamOpen ? null : raw
   const leaveTeam = useEffectEvent(() => {
     if (teamOpen) {
@@ -103,23 +103,25 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
     closeAgentDock(taskId)
     closeRequests()
     setProcesses(false)
-    setTerminal(false)
+    setTab(null)
   }
   const close = () => {
     closeTabs()
     files.setOpen(false)
   }
-  const select = (tab: PanelTab) => {
+  const select = (picked: PanelTab) => {
     closeTabs()
     team.setOpen(false)
-    if (tab === 'files' && files.request === null) {
+    if (picked === 'files' && files.request === null) {
       files.setOpen(true)
     }
-    if (tab === 'processes') {
+    if (picked === 'processes') {
       setProcesses(true)
     }
-    if (tab === 'terminal') {
-      setTerminal(true)
+    if (picked === 'terminal' || picked === 'diff') {
+      setTab(picked)
+    }
+    if (picked === 'terminal') {
       setTerminalAsk((n) => n + 1)
     }
   }
@@ -131,11 +133,11 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
     dock,
     terminalAsk,
     select,
-    toggle: (tab) => {
-      if (shown === tab) {
+    toggle: (picked) => {
+      if (shown === picked) {
         close()
       } else {
-        select(tab)
+        select(picked)
       }
     },
     close,
