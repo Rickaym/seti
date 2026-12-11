@@ -28,14 +28,14 @@ export function WeatherWords({ report, className }: { report: ModSkyReport | nul
 }
 
 /** "Sunset 04:02 PM", or tomorrow's sunrise once the sun has set. */
-function SunWords() {
+function SunWords({ className }: { className?: string }) {
   const { sky, now } = useSkyReading()
   const event = upcomingSunEvent(sky, now)
   if (event === null) {
     return null
   }
   return (
-    <span className="whitespace-nowrap">
+    <span className={cn('whitespace-nowrap', className)}>
       {event.kind === 'sunrise' ? 'Sunrise' : 'Sunset'} <span className="tabular-nums">{clock(event.at)}</span>
     </span>
   )
@@ -64,5 +64,5 @@ export function Readout() {
 export function StripReadout() {
   const { report } = useSkyReading()
   const weather = report !== null && report.state !== 'off'
-  return weather ? <WeatherWords report={report} /> : <SunWords />
+  return weather ? <WeatherWords report={report} /> : <SunWords className="min-w-0 truncate" />
 }
