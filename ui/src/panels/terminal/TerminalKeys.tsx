@@ -106,7 +106,7 @@ export function TerminalKeys({ held, onKey, onModifier, onPaste }: TerminalKeysP
         key={key}
         variant="outline"
         size="sm"
-        className="h-11 min-w-11 flex-1 shrink-0 snap-start px-2 font-mono text-sm"
+        className="h-11 min-w-11 flex-1 shrink-0 snap-start px-2 font-mono text-sm calm:rounded-lg"
         aria-label={NAMES[key] ?? key}
         onPointerDown={(event) => {
           keep(event)
@@ -135,7 +135,7 @@ export function TerminalKeys({ held, onKey, onModifier, onPaste }: TerminalKeysP
         variant="outline"
         size="sm"
         className={cn(
-          'h-11 min-w-11 flex-1 shrink-0 snap-start px-2 font-mono text-sm',
+          'h-11 min-w-11 flex-1 shrink-0 snap-start px-2 font-mono text-sm calm:rounded-lg',
           on && 'border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground',
         )}
         aria-label={name}
@@ -164,7 +164,7 @@ export function TerminalKeys({ held, onKey, onModifier, onPaste }: TerminalKeysP
       <Button
         variant="outline"
         size="sm"
-        className="h-11 min-w-11 flex-1 shrink-0 snap-start px-2"
+        className="h-11 min-w-11 flex-1 shrink-0 snap-start px-2 calm:rounded-lg"
         aria-label="Paste"
         onPointerDown={keep}
         onClick={() => {

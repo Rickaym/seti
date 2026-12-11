@@ -152,9 +152,9 @@ async function verifyNow(taskId: string, run: SandboxRun): Promise<VerifyCheck[]
  * every old path resolves through its link, every path of the manifest is at its new place
  * (transcripts no smaller), git works in each clone and stands where it stood, the transcript
  * the next turn resumes is where the runner looks, every project folder moved, each share reads
- * its file, and in its own sandbox, built without its Docker engine, the old paths resolve, its
- * venvs run and a hard link from its home cache into its working folder works. A pass of every
- * check is recorded, which `move-all` asks for.
+ * its file, and in its own sandbox, built without its Docker engine, a turn's program starts
+ * with a turn's mounts, the old paths resolve, its venvs run and a hard link from its home cache
+ * into its working folder works. A pass of every check is recorded, which `move-all` asks for.
  */
 export async function verifyRootMove(taskId: string, run: SandboxRun = runInSandbox): Promise<VerifyCheck[]> {
   return inLane(taskId, async () => verifyNow(taskId, run))

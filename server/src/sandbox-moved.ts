@@ -44,7 +44,8 @@ function homeLinks(oldHome: string, newHome: string, reserved: readonly string[]
  * old working folder to `rw/work`, at its old workspace to `files`, and at the old home path (the
  * user's home, where the old sandbox showed the agent's home) to each entry of `rw/home`. `$HOME`
  * stays at `rw/home`, so caches keep sharing the working folder's mount. `mounted` are the
- * sandbox's own mount points, which the links leave as they are.
+ * sandbox's own mount points, which the links leave as they are; `sandboxMounts` then drops any
+ * link at or above a mount it adds later, such as the program a turn starts.
  */
 export function movedLinks(
   layout: { home: string; rw: string; workspace: string | null; movedFrom: MovedFrom },

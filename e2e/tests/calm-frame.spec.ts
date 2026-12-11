@@ -81,6 +81,9 @@ test('the icon grid opens Terminals, Pad, Context, mod sections and Settings, an
   await expect(page.getByRole('region', { name: 'Pad' })).toHaveCount(0)
 
   await tool(page, 'Terminals').click()
+  await expect.poll(() => hashOf(page)).toBe('#agents/terminal')
+  await expect(tool(page, 'Terminals')).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('main').getByRole('button', { name: 'New terminal' }).click()
   await expect.poll(() => hashOf(page)).toMatch(/^#agents\/terminal\//)
   await expect(tool(page, 'Terminals')).toHaveAttribute('aria-current', 'page')
   await expect(tool(page, 'Terminals')).toHaveAccessibleDescription('1 terminal open')
