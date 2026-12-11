@@ -7,14 +7,15 @@ import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Tabs' })
 const tab = (page: Page, name: string) => tabs(page).getByRole('button', { name, exact: true })
 const more = (page: Page) => page.getByRole('region', { name: 'More' })
-const eaRow = (page: Page) => more(page).getByRole('button', { name: 'EA', exact: true }).first()
+const eaRow = (page: Page) =>
+  more(page).locator('button:not([data-slot="status-section"] *)').getByText('EA', { exact: true }).first()
 const hashOf = (page: Page) => new URL(page.url()).hash
 
 test('the phone shows the sky strip and four tabs, and an open agent takes the whole screen', async ({ page }) => {
   await startCalm(page)
   const id = await seedIdleAgent('Phone frame agent')
   await page.goto('/')
-  await expect(page.getByRole('banner').locator('[data-slot="sky-status"]')).toBeVisible()
+  await expect(page.getByRole('banner').locator('[data-slot="sky-status"]')).toBeAttached()
   await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0)
   await expect(tabs(page).getByRole('button')).toHaveText(['Agents', 'Home', 'Requests', 'More'])
   await expect(tab(page, 'Home')).toHaveAttribute('aria-current', 'page')

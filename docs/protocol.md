@@ -3336,16 +3336,20 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - API-17: Every flow, full configuration included, MUST work on a phone-sized client.
 - API-24: The web client has two layouts, classic by default and Calm, chosen per browser on
   Settings, General or from the palette; the choice is a display preference of that browser, so
-  no tool sets it. Calm draws a sky bar across the top of every screen with the wordmark, the
-  day's band and the status items, which stand in for the status bar wherever this document names
-  it: the work items (one "N need you" item among them) and the plan meter at its right end, then
-  every health item that warns or fails as itself, then one dot in the worst health tone that opens
-  Status, a row per health item linking to its page. The band keeps at least 200 px. The status
-  items share one row and never overlap or shrink: once the band is at its minimum, the items the
-  row has no room for fold into Status as rows, mods' items first, then Away, Missed, Update, the
-  plan meter, the EA, the warning health items and last the needs-you count, and the dot counts
-  them. The EA never folds during a call. In an installed app that draws its own title bar the sky
-  bar is that title bar: as tall as the window's title bar area, clear of the window's own
+  no tool sets it. Calm draws a sky bar across the top of every screen, as tall as the classic
+  header so the day's band keeps its size, with the wordmark, the day's band, the time and the
+  weather in words, the "N need you" item and, during an EA call, the call's item, and nothing
+  else. The other status items, which with the needs-you item stand in for the status bar wherever
+  this document names it, sit in a Status section under the sidebar's tools: the work items on one
+  line, then a health mark in the worst health state, every health item that warns or fails as
+  itself, and the plan meter on the next. Only a failure takes the failure colour there; warnings
+  and the rest are muted, and the mark's shape says the state. The mark opens Status, a row per
+  item the section has no room for and per health item, each linking to its page; the palette's
+  Status command opens it too. Items never overlap or shrink: those a line has no room for fold
+  into Status, mods' items first, then Away, Missed, Update, the plan meter, the EA and last the
+  warning health items, and the mark counts them. Collapsed to a rail the section is the mark
+  alone and every item waits in Status. In an installed app that draws its own title bar the sky
+  bar is that title bar: at least the classic height, clear of the window's own
   controls, draggable where it holds no control. Under it a sidebar holds New agent, search, Home, Requests and the EA, the agent list, and at
   its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
   Context, the sections mods add, the group chat and Settings, each with its count and a mark on
@@ -3353,10 +3357,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
   1100 px wide it starts as a rail. Opening Settings or Context puts that area's list in the
   sidebar in place of its content, under a Back row that returns to the page open before. On a
-  phone a strip with the band and the status items sits under the system bar, and a tab bar holds
+  phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
   and the mods' navigation views; an open agent or settings page takes the screen without the tab
-  bar.
+  bar. The phone strip keeps the sky bar's short set; the other status items sit in one block
+  under More, below the tools, and the strip marks health only while something has failed, which
+  opens Status as a sheet.
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for
@@ -3364,8 +3370,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
   agent list opens with the Needs you agents in one raised tray, each with its reason line, then
   Running and Idle, each group with its count. A running row shows its live line and its steps
-  done; a resting row shows the PR linked last with its check state, in the failure colour only
-  when CI failed. Collapsed to a rail, the sidebar shows each agent as its shape in the list's
+  done; no row shows a PR or its checks, which the open agent's header carries (API-26). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.

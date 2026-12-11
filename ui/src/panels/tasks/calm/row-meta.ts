@@ -9,7 +9,7 @@ import {
 import { failingChecks } from '@/panels/tasks/pr-ci'
 import { reasonLine } from '@/panels/tasks/status-label'
 
-/** A PR as a resting row shows it: its number, its state in a word or two, and its full name. */
+/** A PR as the agent header shows it: its number, its state in a word or two, and its full name. */
 export interface PrMeta {
   number: string
   state: string
@@ -17,9 +17,6 @@ export interface PrMeta {
   failing: boolean
   label: string
 }
-
-/** The PR a resting row speaks for: the one linked last. */
-export const rowPrUrl = (task: Pick<TaskListEntry, 'pr_urls'>): string | null => task.pr_urls.at(-1) ?? null
 
 const prNumber = (url: string): string | null => /\/pull\/(\d+)/.exec(url)?.[1] ?? null
 
@@ -42,7 +39,7 @@ function openState(pr: PullRequest): Pick<PrMeta, 'state' | 'failing' | 'label'>
   return { state: '', failing: false, label: 'open' }
 }
 
-/** What a resting row says about its PR, from its last polled state and, while open, its checks. */
+/** What the header says about a PR, from its last polled state and, while open, its checks. */
 export function prMeta(url: string, linked: LinkedPrState | undefined, open: PullRequest | undefined): PrMeta | null {
   const number = prNumber(url)
   if (number === null) {

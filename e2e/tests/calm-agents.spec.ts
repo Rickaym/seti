@@ -1,6 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { ArchivedTaskEntry } from '@seti/shared'
-import { filterList, groupTitles, mockCalmPrs, rowOf, seedCalmAgents } from './support/calm-agents.js'
+import { expectNoPrText, filterList, groupTitles, mockCalmPrs, rowOf, seedCalmAgents } from './support/calm-agents.js'
 import { startCalm } from './support/calm-layout.js'
 import { apiData, armed, expect, test, toasts } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -38,13 +38,9 @@ test('the Calm sidebar lists agents in a Needs you tray, then Running and Idle w
 
   await expect(group(page, 'Idle').getByRole('heading')).toHaveText(/Idle\s*4/)
   const idle = group(page, 'Idle')
-  await expect(rowOf(idle, seeded.passing).locator('[data-row-pr]')).toHaveText('#482passing')
-  const failing = rowOf(idle, seeded.failing).locator('[data-row-pr]')
-  await expect(failing).toHaveAccessibleName('PR 486, 1 check fails')
-  await expect(failing.getByText('1 failing')).toHaveClass(/text-destructive/)
-  await expect(rowOf(idle, seeded.passing).locator('.text-destructive')).toHaveCount(0)
+  await expect(rowOf(idle, seeded.passing)).toContainText('retry captures')
+  await expectNoPrText(sidebar(page))
   await expect(rowOf(idle, seeded.merged).locator('[data-glyph="complete"]')).toBeVisible()
-  await expect(rowOf(idle, seeded.merged).locator('[data-row-pr]')).toHaveText('#479merged')
   await expect(rowOf(idle, seeded.plain).locator('[data-glyph="idle"]')).toBeVisible()
 
   const plain = rowOf(idle, seeded.plain)
@@ -54,6 +50,12 @@ test('the Calm sidebar lists agents in a Needs you tray, then Running and Idle w
   await plain.click()
   await expect.poll(() => hashOf(page)).toBe(`#agents/${seeded.plain}`)
   await expect(plain).toHaveAttribute('aria-current', 'true')
+
+  await rowOf(idle, seeded.failing).click()
+  const chip = page.getByRole('main').locator('[data-pr-chip]')
+  await expect(chip).toContainText('#486')
+  await expect(chip).toContainText('1 failing')
+  await expectNoPrText(sidebar(page))
 })
 
 test('the diamond marks needs you in the sky bar, the Requests row and the open agent', async ({ page, request }) => {
@@ -83,8 +85,6 @@ test('Archive shows on a row on hover and on every row from the list menu', asyn
   const plainTitle = `${seeded.prefix} plain idle`
   const archive = sidebar(page).getByRole('button', { name: `Archive ${plainTitle}`, exact: true })
   await expect(archive).toHaveCSS('opacity', '0')
-  await rowOf(sidebar(page), seeded.passing).hover()
-  await expect(rowOf(sidebar(page), seeded.passing).locator('[data-row-pr]').locator('..')).toHaveCSS('opacity', '0')
   await rowOf(sidebar(page), seeded.plain).hover()
   await expect(archive).toHaveCSS('opacity', '1')
   await archive.hover()

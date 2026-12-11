@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { filterList, groupTitles, mockCalmPrs, rowOf, seedCalmAgents } from './support/calm-agents.js'
+import { expectNoPrText, filterList, groupTitles, mockCalmPrs, rowOf, seedCalmAgents } from './support/calm-agents.js'
 import { startCalm } from './support/calm-layout.js'
 import { armed, expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -28,7 +28,8 @@ test('the phone Agents tab heads the list with the Needs you tray, then Running 
   await expect(rowOf(tray(page), seeded.blocked)).toContainText('Asks to run terraform apply')
   await expect(group(page, 'Running').getByRole('heading')).toHaveText(/Running\s*1/)
   await expect(group(page, 'Idle').getByRole('heading')).toHaveText(/Idle\s*4/)
-  await expect(rowOf(group(page, 'Idle'), seeded.failing).getByText('1 failing')).toHaveClass(/text-destructive/)
+  await expect(rowOf(group(page, 'Idle'), seeded.failing)).toBeVisible()
+  await expectNoPrText(main(page))
   for (const id of [seeded.blocked, seeded.running, seeded.plain]) {
     await expectTouchTarget(rowOf(main(page), id), 'agent row')
   }

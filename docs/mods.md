@@ -354,7 +354,11 @@ so does a page that navigates away. Seti sends its theme as custom properties, s
 
 A `statusBar` entry is `{ id, title, icon?, command? }`. Its logic sets the text with
 `seti.statusBar.set(id, { text })`, at most 40 characters and once a second; Seti draws the text
-itself, never markup, and pressing the item runs the named command.
+itself, never markup, and pressing the item runs the named command. A bundled mod's
+`registerStatusBarItem` view joins the same row. In the classic layout the items sit in the
+status bar; in the Calm layout they sit on the work line of the Status section under the sidebar's
+tools (in one block under More on a phone), and they are the first to fold into the Status list
+when the line has no room, where the list draws the view again as a row.
 
 A `contextProviders` entry has fixed `text` of at most 2000 characters, shown verbatim at consent.
 The only substitutions are `{{settings.<key>}}`, filled from the user's own settings. Seti adds it

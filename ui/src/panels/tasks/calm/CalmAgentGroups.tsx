@@ -1,4 +1,3 @@
-import type { PullRequest } from '@seti/shared'
 import { ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { StatusGlyph } from '@/components/StatusGlyph'
@@ -7,9 +6,7 @@ import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { useOpenFromNeedsYou } from '@/panels/requests/useRequestsPane'
 import { byState, type AgentRow } from '@/panels/tasks/agent-list'
-import { usePrStatuses } from '@/panels/tasks/usePrStatuses'
 import { CalmAgentRow } from './CalmAgentRow'
-import { rowPrUrl } from './row-meta'
 import { useRowArrows } from './useRowArrows'
 
 const COUNT = 'font-medium text-muted-foreground/80 tabular-nums'
@@ -79,20 +76,6 @@ const showAgent = (taskId: string) => {
   navigate('agents', taskId)
 }
 
-/** The open PRs the resting rows speak for, so one batched lookup serves the whole list. */
-function usePrsOf(rows: readonly AgentRow[]): ReadonlyMap<string, PullRequest> {
-  const urls = useMemo(
-    () =>
-      rows.flatMap((row) => {
-        const url = rowPrUrl(row.task)
-        const state = url === null ? undefined : row.task.pr_states.by_url[url]
-        return url === null || state === 'merged' || state === 'closed' ? [] : [url]
-      }),
-    [rows],
-  )
-  return usePrStatuses(urls).statuses
-}
-
 interface CalmAgentGroupsProps {
   needsYou: readonly AgentRow[]
   others: readonly AgentRow[]
@@ -113,7 +96,6 @@ export function CalmAgentGroups({
   children,
 }: CalmAgentGroupsProps) {
   const { running, idle } = useMemo(() => byState(others), [others])
-  const prs = usePrsOf(idle)
   const scroller = useRef<HTMLDivElement>(null)
   useRowArrows(scroller)
   const fromNeedsYou = useOpenFromNeedsYou()
@@ -124,21 +106,17 @@ export function CalmAgentGroups({
   const openFromTray = useCallback((taskId: string) => {
     latest.current(taskId)
   }, [])
-  const rowOf = (place: 'list' | 'needsYou') => (row: AgentRow) => {
-    const url = rowPrUrl(row.task)
-    return (
-      <CalmAgentRow
-        key={row.task.id}
-        row={row}
-        selected={row.task.id === selectedId}
-        draggable={draggable}
-        place={place}
-        archiving={archiving}
-        pr={url === null ? undefined : prs.get(url)}
-        onOpen={place === 'needsYou' ? openFromTray : showAgent}
-      />
-    )
-  }
+  const rowOf = (place: 'list' | 'needsYou') => (row: AgentRow) => (
+    <CalmAgentRow
+      key={row.task.id}
+      row={row}
+      selected={row.task.id === selectedId}
+      draggable={draggable}
+      place={place}
+      archiving={archiving}
+      onOpen={place === 'needsYou' ? openFromTray : showAgent}
+    />
+  )
   return (
     <div ref={scroller} data-calm-agents="" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
       {children}

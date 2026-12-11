@@ -40,7 +40,7 @@ test('the sky bar draws the day with the Weather mod off, at the time zone city'
   await expect(skyBand(page).locator('canvas')).toHaveCount(0)
   const box = await skyBand(page).boundingBox()
   expect(box?.width ?? 0).toBeGreaterThan(400)
-  expect(box?.height).toBe(39)
+  expect(box?.height).toBe(47)
   expect(asked).toEqual([])
 })
 

@@ -5,6 +5,7 @@ import { NeedsYouCount } from '@/components/NeedsYouCount'
 import { SectionCount } from '@/components/SectionCount'
 import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-store'
 import { chordAria, chordLabel, CHORDS, sectionChord } from '@/components/shortcuts/chords'
+import { StatusSection } from '@/components/status-bar/StatusSection'
 import { Button } from '@/components/ui/button'
 import { mayLeave } from '@/lib/leave-guard'
 import { navigate, type Route } from '@/lib/route'
@@ -196,7 +197,7 @@ function Rail({ route }: { route: Route }) {
   )
 }
 
-/** The Calm frame's left side on wide screens, in full or as a rail of icons. */
+/** The Calm frame's left side on wide screens, in full or as a rail of icons, over the status. */
 export function CalmSidebar({ route }: { route: Route }) {
   const open = useCalmSidebarOpen()
   return (
@@ -208,6 +209,7 @@ export function CalmSidebar({ route }: { route: Route }) {
       {open ? <FullSidebar route={route} /> : <Rail route={route} />}
       <div className="shrink-0 border-t border-border">
         <ToolGrid shape={open ? 'row' : 'column'} route={route} />
+        <StatusSection shape={open ? 'lines' : 'rail'} />
       </div>
     </aside>
   )

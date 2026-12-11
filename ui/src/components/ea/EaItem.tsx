@@ -74,9 +74,9 @@ function useCallShortcut(onPress: () => void) {
 }
 
 const IDLE: Record<IdleLook, { label: string; tone: string }> = {
-  ready: { label: 'Start an EA call', tone: 'text-foreground/80' },
+  ready: { label: 'Start an EA call', tone: 'text-foreground/80 calm:text-muted-foreground' },
   failed: { label: 'Start an EA call', tone: 'text-destructive' },
-  setup: { label: 'EA needs setup', tone: 'text-warning-text' },
+  setup: { label: 'EA needs setup', tone: 'text-warning-text calm:text-muted-foreground' },
 }
 
 const ITEM = 'flex h-full min-w-0 items-center gap-1.5 px-2 whitespace-nowrap outline-none'
@@ -273,7 +273,7 @@ export function EaItem() {
       ref={root}
       role="group"
       aria-label="EA"
-      className="relative flex h-full min-w-0 items-stretch border-r border-border"
+      className="relative flex h-full min-w-0 items-stretch border-r border-border calm:border-r-0"
       data-testid="ea-item"
       data-join={joining}
       {...disclosure.handlers}
