@@ -5,6 +5,7 @@ import { apiGet, apiPatch, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { InfoTip } from '@/components/InfoTip'
 import { clockTime } from '@/components/account/format'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -12,6 +13,7 @@ import { dismissQuestion, waitingReason, type WaitingKind } from '@/lib/queued-i
 import { toast } from '@/lib/toast'
 import { queuedInputs } from '@/lib/transcript'
 import { cn } from '@/lib/utils'
+import { CalmQueued } from '@/panels/tasks/CalmQueued'
 
 const MODE_LABELS: Record<InputMode, string> = {
   wake: 'Wake the agent',
@@ -89,6 +91,7 @@ export function QueuedInputs({
   const count = queued.length
   const [sending, setSending] = useState(false)
   const confirm = useConfirm()
+  const [calm] = useCalmLayout()
   const pausedUntil = usePausedUntil(task.id, count > 0 && task.input_mode === 'wake' && !running, count)
   const newest = queued.at(-1)
   if (newest === undefined) {
@@ -118,6 +121,20 @@ export function QueuedInputs({
   const { kind, text } = waitingReason(task.input_mode, running, pausedUntil, inputs)
   const style = WAITING_STYLES[kind]
   const Icon = style.icon
+  if (calm) {
+    return (
+      <CalmQueued
+        updates={queued.map((row) => ({ id: row.id, title: row.payload.title }))}
+        icon={Icon}
+        spinning={kind === 'soon'}
+        until={kind === 'paused' ? pausedUntil : null}
+        reason={`${String(count)} ${noun} for the agent. ${text}`}
+        sending={sending}
+        onDeliver={() => void act('deliver')}
+        onDismiss={() => void dismiss()}
+      />
+    )
+  }
   return (
     <div
       className={cn('flex shrink-0 items-center gap-2 border-t border-border px-5 py-1.5 text-xs', style.bar)}

@@ -3,7 +3,7 @@ export const CALM_COLUMN = 'calm:mx-auto calm:flex calm:min-h-full calm:max-w-18
 
 /** A quiet tool line in the Calm column: full width past the column's padding, rounded on hover. */
 export const CALM_ROW =
-  'calm:-mx-2.5 calm:min-h-8 calm:pointer-coarse:min-h-11 calm:w-[calc(100%+1.25rem)] calm:gap-2.5 calm:rounded-lg calm:px-2.5 calm:hover:bg-muted/50'
+  'calm:-mx-2.5 calm:min-h-7 calm:pointer-coarse:min-h-11 calm:w-[calc(100%+1.25rem)] calm:gap-2.5 calm:rounded-lg calm:px-2.5 calm:hover:bg-muted/50'
 
 /** The detail after a tool line's sentence: paths, commands and counts in quiet mono. */
 export const CALM_DETAIL = 'calm:font-mono calm:text-xs calm:text-muted-foreground/80'
