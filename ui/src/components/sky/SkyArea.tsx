@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { cn } from '@/lib/utils'
 import { DaylightBand } from './DaylightBand'
 import { Readout, StripReadout } from './Readout'
 import { Today, TodayLinks } from './Today'
@@ -47,7 +48,7 @@ function WideSky() {
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-96 p-4"
+        className="w-96 rounded-xl p-4"
         aria-label="Today"
         onFocusOutside={(event) => {
           event.preventDefault()
@@ -72,10 +73,10 @@ function PhoneSky() {
   return (
     <>
       <button type="button" aria-haspopup="dialog" className="flex min-w-0 flex-1 items-stretch" onClick={show}>
-        <span data-slot="sky-band" className="flex min-w-0 flex-1 items-stretch">
+        <span data-slot="sky-band" className="flex min-w-40 flex-1 items-stretch">
           <DaylightBand />
         </span>
-        <span data-slot="sky-readout" className={READOUT}>
+        <span data-slot="sky-readout" className={cn(READOUT, 'shrink overflow-hidden')}>
           <StripReadout />
         </span>
       </button>

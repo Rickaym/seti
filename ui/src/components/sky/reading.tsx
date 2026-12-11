@@ -1,10 +1,15 @@
 import type { ModSkyDay } from '@seti/mod-api'
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMinute } from '@/hooks/useMinute'
 import { dayBounds, type Sky, skyOf } from './model'
-import { ReadingContext } from './reading-context'
+import { ReadingContext, type SkyReading } from './reading-context'
 import { type SkyEntry, useSkyEntry } from './sky-entries'
 import type { GeoPoint } from './solar'
+
+/** What the sky mod read of the day, with the entry it came from. */
+interface ModReading extends Omit<SkyReading, 'now'> {
+  key: string
+}
 
 function useSky(now: number, chosen: GeoPoint | null): Sky {
   const { start, end } = dayBounds(now)
@@ -13,15 +18,16 @@ function useSky(now: number, chosen: GeoPoint | null): Sky {
   return useMemo(() => skyOf(start, end, lat === null || lon === null ? null : { lat, lon }), [start, end, lat, lon])
 }
 
-function Plain({ children }: { children: ReactNode }) {
-  const now = useMinute()
-  const sky = useSky(now, null)
-  const reading = useMemo(() => ({ now, sky, report: null, Layer: null }), [now, sky])
-  return <ReadingContext value={reading}>{children}</ReadingContext>
-}
-
-function WithSkyMod({ entry, children }: { entry: SkyEntry; children: ReactNode }) {
-  const now = useMinute()
+/** Calls the sky mod's hooks and hands their reading up, so the band never remounts for a mod. */
+function SkyModReader({
+  entry,
+  now,
+  onReading,
+}: {
+  entry: SkyEntry
+  now: number
+  onReading: (reading: ModReading | null) => void
+}) {
   const sky = useSky(now, entry.sky.useLocation())
   const { start, end, location } = sky
   const day = useMemo<ModSkyDay>(
@@ -29,19 +35,38 @@ function WithSkyMod({ entry, children }: { entry: SkyEntry; children: ReactNode 
     [start, end, now, location],
   )
   const report = entry.sky.useReport(day)
+  const { key } = entry
   const { Layer } = entry.sky
-  const reading = useMemo(() => ({ now, sky, report, Layer }), [now, sky, report, Layer])
-  return <ReadingContext value={reading}>{children}</ReadingContext>
+  useEffect(() => {
+    onReading({ key, sky, report, Layer })
+  }, [onReading, key, sky, report, Layer])
+  useEffect(
+    () => () => {
+      onReading(null)
+    },
+    [onReading],
+  )
+  return null
 }
 
 /** Works out the day once for the band and the words beside it, with the sky mod that is on. */
 export function SkyReadingProvider({ children }: { children: ReactNode }) {
   const entry = useSkyEntry()
-  return entry === null ? (
-    <Plain>{children}</Plain>
-  ) : (
-    <WithSkyMod key={entry.key} entry={entry}>
-      {children}
-    </WithSkyMod>
+  const now = useMinute()
+  const plain = useSky(now, null)
+  const [fromMod, setFromMod] = useState<ModReading | null>(null)
+  const current = entry !== null && fromMod?.key === entry.key ? fromMod : null
+  const reading = useMemo<SkyReading>(
+    () =>
+      current === null
+        ? { now, sky: plain, report: null, Layer: null }
+        : { now, sky: current.sky, report: current.report, Layer: current.Layer },
+    [now, plain, current],
+  )
+  return (
+    <>
+      {entry !== null && <SkyModReader key={entry.key} entry={entry} now={now} onReading={setFromMod} />}
+      <ReadingContext value={reading}>{children}</ReadingContext>
+    </>
   )
 }

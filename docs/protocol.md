@@ -3213,7 +3213,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   MAY draw the weather into it through the `sky` point, at most one entry per mod and one sky mod
   drawing at a time; third-party mods MUST NOT. The band shows the mod's reading only once it is
   ready, so a reading that is off, loading or missing leaves the day drawn and says nothing. The
-  `header` view place is retired.
+  `header` view place is retired. Beside the band the Calm sky bar names the time, the weather in
+  words and the next sunrise or sunset; the band or the words open Today (a sheet on a phone) with
+  sunrise, sunset, the day's length, the moon, where the day is placed, the sky mod's hours and
+  facts, its settings as its own page saves them, and links to that page.
 
 ## 18. Public surfaces
 

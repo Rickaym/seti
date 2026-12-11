@@ -480,8 +480,8 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.40.0, which adds the bundled-only `sky` point (`registerSky`) and
-retires the `header` view place, whose one user was the Weather mod; 1.39.0 let the kit's
+This Seti offers mod API 1.41.0, which adds `Today` and `settings` to the `sky` point; 1.40.0 added
+the bundled-only `sky` point (`registerSky`) and retired the `header` view place, whose one user was the Weather mod; 1.39.0 let the kit's
 `FloatingWindow` take `header`, content such as tabs drawn in its header in place of the title; 1.38.0 added `release`, the release version
 such as 0.2.0, to the version `api.version` reports; 1.37.0 dropped `api.app.useTheme` and `api.agents.shown`, which no
 mod uses any more, and let a `modPage` command's `when` hide it; 1.36.0 added `api.documents`
@@ -745,7 +745,7 @@ lookup. A bundled mod draws into it through the `sky` point; `mods/weather/` is 
 Declare one entry, then register it:
 
 ```tsx
-api.registerSky({ id: 'weather', Layer: WeatherLayer, useReport, useLocation })
+api.registerSky({ id: 'weather', Layer: WeatherLayer, useReport, useLocation, Today, settings: ['weather', 'units'] })
 ```
 
 `useReport(day)` is a hook Seti calls once per band with the day's `start` and `end`, `now` and
@@ -757,7 +757,11 @@ sky and under the sun and moon, inside the band's fade, only while the reading i
 the `day`, the band's `plot` (`width`, `height`, `x(offset)`, `y(altitude)` and `horizon`), the
 sun's `altitude(offset)`, the `darkness(offset)` that shows stars, solar `noon`, the `stars` Seti
 drew and `reducedMotion`. `useLocation` returns the place the user set, or null for the time
-zone's city. The first sky mod registered draws; Seti's registry is `skyEntries` in
+zone's city. The Calm sky bar names the time, the reading's `icon` and `words` and the next sunrise
+or sunset beside the band, and the band or the words open Today. `Today` draws the mod's part of it
+while the reading is not `off`: with `part: 'hours'` the hours ahead, with `part: 'facts'` rows such
+as the wind, each drawn with the `Fact` Seti passes. `settings` names the mod's own settings Today
+offers, drawn and saved as its settings page does; Today also links to that page. The first sky mod registered draws; Seti's registry is `skyEntries` in
 `ui/src/components/sky/sky-entries.ts`. The classic header draws the band only while a sky mod is
 on; the Calm sky bar draws it always.
 

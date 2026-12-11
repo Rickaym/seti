@@ -33,8 +33,9 @@ test('on a phone the strip names the weather or the next sun event and opens Tod
   await expectFitsPhone(page, 'Today on a phone')
 
   await tapOption(sheet.getByRole('combobox', { name: 'Units' }), 'Fahrenheit')
-  await expect(readout(page)).toHaveText('Light rain, 56 F')
+  await expect(sheet.getByRole('heading', { name: 'Light rain, 56 F' })).toBeVisible()
   await sheet.getByRole('link', { name: 'Weather mod' }).click()
   await expect(page).toHaveURL(/#settings\/weather\.settings$/)
   await expect(sheet).toHaveCount(0)
+  await expect(readout(page)).toHaveText('Light rain, 56 F')
 })
