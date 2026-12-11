@@ -3444,13 +3444,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the open page or the open group chat, which docks in the agent's right panel slot.
   Terminals opens a page listing every running terminal, in the home folder or an agent's, with
   whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
-  them for it and refuses the EA, as every terminal route does.
+  them for it and refuses the EA, as every terminal route does. While the agent grid fills the
+  page, Terminals adds a new terminal to it as a panel instead.
   Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
-  1100 px wide it starts as a rail. Opening Settings or Context puts that area's list in the
-  sidebar in place of its content, under a Back row that returns to the page open before. On a
+  1100 px wide it starts as a rail. The open sidebar's width follows a splitter on its edge, kept
+  per browser. Opening Settings or Context puts that area's list in the sidebar in place of its
+  content, under a Back row that returns to the page open before; under the settings list a View
+  group holds Shortcuts and a Dark mode switch, which the palette also offers. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
-  Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
-  and the mods' navigation views; an open agent or settings page takes the screen without the tab
+  Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA,
+  Shortcuts, a Dark mode switch and the mods' navigation views, and carries a dot while What's new
+  has something unseen; an open agent or settings page takes the screen without the tab
   bar. The phone strip keeps the sky bar's short set; the other status items sit in one block
   under More, below the tools, and the strip marks health only while something has failed, which
   opens Status as a sheet.
