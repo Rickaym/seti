@@ -9,7 +9,9 @@ import { tapOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-test('continuing on another runtime fits a phone, from the cog to the transcript note', async ({ page }) => {
+test('in the classic layout continuing on another runtime fits a phone, from the cog to the transcript note', async ({
+  page,
+}) => {
   const id = await seedIdleCodexAgent(unique('Move on a phone'))
   await page.goto(`/#agents/${id}`)
   await openAgentSettings(page)

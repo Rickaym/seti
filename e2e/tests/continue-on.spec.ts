@@ -14,7 +14,7 @@ import { closeList, groupNames, openList, pickOption } from './support/select.js
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-test('a Codex agent continues on Claude Code from its settings, keeping its conversation', async ({
+test('in the classic layout a Codex agent continues on Claude Code from its settings, keeping its conversation', async ({
   page,
   request,
 }) => {
@@ -44,7 +44,10 @@ test('a Codex agent continues on Claude Code from its settings, keeping its conv
   await expect(transcript(page)).toContainText('resumed none')
 })
 
-test('a Claude Code agent shows no picker while no other runtime is on', async ({ page, request }) => {
+test('in the classic layout a Claude Code agent shows no picker while no other runtime is on', async ({
+  page,
+  request,
+}) => {
   await codexOff(request)
   const db = openSeedDb()
   const id = randomUUID()
