@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { WorkspaceEntry } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import { sidebarButton } from './support/frame.js'
-import { screenOf, terminalIn, tileIn, typedInput, openTerminalAlone } from './support/terminal.js'
+import { screenOf, terminalIn, tileIn, typedInput, openTerminalAlone, addTerminalTile } from './support/terminal.js'
 import { addRunbook, clearRunbook, runbookIn } from './support/text-pad.js'
 
 const CHORD = 'Control+Shift+Y'
@@ -88,7 +88,7 @@ test('a grid terminal panel has the Runbook icon and Find, and the chord pastes 
   await addRunbook(request, [{ command: 'echo grid-$((5+5))', title: 'Grid sum' }])
   await page.goto('/#agents')
   await page.getByRole('button', { name: 'Grid', exact: true }).click()
-  await openTerminalAlone(page)
+  await addTerminalTile(page)
   const tile = tileIn(page)
   const input = await shellReady(tile)
 
