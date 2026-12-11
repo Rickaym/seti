@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { seedCalmAgents } from './support/calm-agents.js'
 import { startCalm, tokenColour } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
-import { seedShipped } from './support/home.js'
+import { graphFilter, seedShipped } from './support/home.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -40,16 +40,16 @@ test('Calm Home marks needs-you with the diamond, keeps the graph, metrics and b
   await expect(chip.locator('[data-status-light] [data-glyph]')).toBeVisible()
   await expect(strip(page)).toHaveCSS('background-color', await tokenColour(page, '--background'))
 
-  const tools = toolbar(page).getByRole('button', { name: 'Tools' })
-  await expect(tools).toHaveAttribute('aria-pressed', 'true')
-  await expect(tools).toHaveCSS('background-color', await tokenColour(page, '--accent'))
-  await expect(tools).toHaveCSS('color', await tokenColour(page, '--foreground'))
-  const archived = toolbar(page).getByRole('button', { name: 'Archived' })
-  await expect(archived).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  for (const name of ['Show', 'Fit']) {
+    await expect(toolbar(page).getByRole('button', { name })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  }
+  const tools = await graphFilter(page, 'Tools')
+  await expect(tools).toHaveAttribute('aria-checked', 'true')
   await tools.click()
-  await expect(tools).toHaveAttribute('aria-pressed', 'false')
+  await expect(tools).toHaveAttribute('aria-checked', 'false')
   await tools.click()
-  await expect(toolbar(page).getByRole('button', { name: 'Fit' })).toBeVisible()
+  await expect(tools).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
 
   await expect(page.getByTestId('home-graph')).toBeVisible()
   await expect(metrics(page).getByRole('heading', { name: 'Shipped' })).toBeVisible()

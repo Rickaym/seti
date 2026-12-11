@@ -60,7 +60,12 @@ function RunLine({ run }: { run: PollerRun }) {
   const detail = [...(run.error === null ? [] : [run.error]), ...run.invalid, ...run.logs]
   const summary = (
     <span className="flex min-w-0 flex-1 items-start gap-2">
-      <span className={cn('w-14 shrink-0 font-semibold uppercase', run.ok ? 'text-success' : 'text-destructive')}>
+      <span
+        className={cn(
+          'w-14 shrink-0 font-semibold uppercase calm:font-medium calm:normal-case',
+          run.ok ? 'text-success' : 'text-destructive',
+        )}
+      >
         {run.ok ? 'ok' : 'failed'}
       </span>
       <span className="min-w-0 flex-1 break-words">{runSummary(run)}</span>
@@ -85,7 +90,14 @@ function ReminderRunLine({ run }: { run: ReminderRun }) {
   const detail = [...(run.message?.includes('\n') === true ? [run.message] : []), ...run.logs]
   const summary = (
     <span className="flex min-w-0 flex-1 items-start gap-2">
-      <span className={cn('w-16 shrink-0 font-semibold uppercase', REMINDER_TONE[run.outcome])}>{run.outcome}</span>
+      <span
+        className={cn(
+          'w-16 shrink-0 font-semibold uppercase calm:font-medium calm:normal-case',
+          REMINDER_TONE[run.outcome],
+        )}
+      >
+        {run.outcome}
+      </span>
       <span className="min-w-0 flex-1 truncate">{text.split('\n')[0]}</span>
       <span className="shrink-0 text-muted-foreground">
         {run.trigger === 'manual' ? 'by hand, ' : ''}
@@ -101,7 +113,7 @@ function EventLine({ event }: { event: ChannelEvent }) {
     <li className="flex items-start gap-2 border-b border-border px-3 py-2 last:border-b-0">
       <span
         className={cn(
-          'w-16 shrink-0 font-semibold uppercase',
+          'w-16 shrink-0 font-semibold uppercase calm:font-medium calm:normal-case',
           STATE_TONE[event.state ?? ''] ?? 'text-muted-foreground',
         )}
       >
@@ -174,7 +186,12 @@ function DeliveryLine({ delivery }: { delivery: ChannelDelivery }) {
   const summary = (
     <span className="flex min-w-0 flex-1 flex-col">
       <span className="flex min-w-0 items-start gap-2">
-        <span className={cn('w-24 shrink-0 font-semibold uppercase', DELIVERY_TONE[delivery.status])}>
+        <span
+          className={cn(
+            'w-24 shrink-0 font-semibold uppercase calm:font-medium calm:normal-case',
+            DELIVERY_TONE[delivery.status],
+          )}
+        >
           {STATUS_LABEL[delivery.status] ?? delivery.status}
         </span>
         <span className="w-8 shrink-0 font-mono text-muted-foreground">

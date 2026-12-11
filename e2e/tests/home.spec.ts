@@ -1,6 +1,6 @@
 import { expect, test } from './support/fixtures.js'
 import { sectionButton } from './support/frame.js'
-import { findNode, seedShipped } from './support/home.js'
+import { findNode, graphFilter, seedShipped } from './support/home.js'
 
 test('Home is the landing page and counts what each agent shipped', async ({ page }) => {
   const agent = await seedShipped('Home shipped')
@@ -35,19 +35,18 @@ test('hovering a node shows its card, and clicking the node opens the agent', as
   await expect(page).toHaveURL(new RegExp(`#agents/${agent.id}$`))
 })
 
-test('graph filters are toggles that stay set after a reload', async ({ page }) => {
+test('graph filters sit in the Show menu and stay set after a reload', async ({ page }) => {
   await seedShipped('Home filters')
   await page.goto('/')
-  const toolbar = page.getByRole('toolbar', { name: 'Graph' })
-  const tools = toolbar.getByRole('button', { name: 'Tools' })
-  await expect(tools).toHaveAttribute('aria-pressed', 'true')
+  const tools = await graphFilter(page, 'Tools')
+  await expect(tools).toHaveAttribute('aria-checked', 'true')
   await expect(
     page.getByText(/^Graph of [1-9]\d* agents, \d+ running, with \d+ repos and \d+ subagents running$/),
   ).toBeAttached()
   await tools.click()
-  await expect(tools).toHaveAttribute('aria-pressed', 'false')
-  await toolbar.getByRole('button', { name: 'Archived' }).click()
+  await expect(tools).toHaveAttribute('aria-checked', 'false')
+  await page.getByRole('menuitemcheckbox', { name: 'Archived' }).click()
   await page.reload()
-  await expect(toolbar.getByRole('button', { name: 'Tools' })).toHaveAttribute('aria-pressed', 'false')
-  await expect(toolbar.getByRole('button', { name: 'Archived' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(await graphFilter(page, 'Tools')).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Archived' })).toHaveAttribute('aria-checked', 'true')
 })

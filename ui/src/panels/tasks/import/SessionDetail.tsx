@@ -19,16 +19,16 @@ function fileSize(bytes: number | null): string {
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-2xs text-muted-foreground">{label}</dt>
-      <dd className="truncate text-xs">{children}</dd>
+      <dt className="text-2xs text-muted-foreground calm:text-meta">{label}</dt>
+      <dd className="truncate text-xs calm:text-ui">{children}</dd>
     </div>
   )
 }
 
 function PrLink({ url, tag }: { url: string; tag: string }) {
   return (
-    <li className="flex items-center gap-2 text-xs">
-      <a className="text-primary hover:underline" href={url} target="_blank" rel="noreferrer">
+    <li className="flex items-center gap-2 text-xs calm:text-ui">
+      <a className="text-primary hover:underline calm:text-foreground" href={url} target="_blank" rel="noreferrer">
         {prLabel(url)}
       </a>
       <Tag tone="muted">{tag}</Tag>
@@ -78,8 +78,10 @@ export function SessionDetail({
     <section aria-label="Session detail" className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold break-words">{row.title}</h3>
-          <p className="font-mono text-2xs break-all text-muted-foreground">{row.cwd ?? 'unknown folder'}</p>
+          <h3 className="text-sm font-semibold break-words calm:font-heading calm:text-subheading">{row.title}</h3>
+          <p className="font-mono text-2xs break-all text-muted-foreground calm:text-meta">
+            {row.cwd ?? 'unknown folder'}
+          </p>
           {!row.cwd_exists && (
             <p className="flex items-center gap-1 text-xs text-warning-text">
               <AlertTriangle className="size-3.5 shrink-0" />
@@ -94,7 +96,7 @@ export function SessionDetail({
           <Stat label="Last message">{when(detail ? detail.last_at : row.last_modified)}</Stat>
         </dl>
         <div className="space-y-1.5">
-          <div className="text-xs font-medium">Pull requests</div>
+          <div className="text-xs font-medium calm:text-meta calm:text-muted-foreground">Pull requests</div>
           {detail ? (
             <FoundPrs row={row} detail={detail} />
           ) : (
@@ -105,7 +107,7 @@ export function SessionDetail({
           <ImportFields row={row} detail={detail} draft={draft} repos={repos} onChange={onChange} />
         </div>
       </div>
-      <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border px-4 py-3">
+      <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border px-4 py-3 calm:border-t-0 calm:pt-0">
         {issue !== null && <span className="text-xs text-muted-foreground">{issue}</span>}
         <Button
           size="sm"

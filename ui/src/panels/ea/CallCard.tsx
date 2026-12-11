@@ -26,7 +26,7 @@ function Speech({ item }: { item: SpeechItem }) {
     <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-1" data-kind={item.kind}>
       <span
         className={cn(
-          'pt-0.5 text-2xs font-semibold tracking-wider uppercase',
+          'pt-0.5 text-2xs font-semibold tracking-wider uppercase calm:font-medium calm:tracking-normal calm:normal-case',
           item.kind === 'bot' ? 'text-primary' : 'text-muted-foreground',
         )}
       >
@@ -131,7 +131,7 @@ export function CallCard({ call, touch }: { call: CallState; touch: boolean }) {
       <div className="flex min-h-11 items-center gap-2.5 px-3 py-1.5 calm:min-h-11.5 calm:pr-2 calm:pl-3.5">
         <span className={cn('size-2 shrink-0', LIGHT[status.light])} aria-hidden="true" />
         <span
-          className="font-semibold tracking-wider uppercase calm:text-meta calm:tracking-[0.09em]"
+          className="font-semibold tracking-wider uppercase calm:text-meta calm:font-medium calm:tracking-normal calm:normal-case"
           data-testid="ea-call-status"
         >
           {status.label}
