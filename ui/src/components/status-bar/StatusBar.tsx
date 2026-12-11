@@ -6,7 +6,7 @@ import { useStatusItems } from '@/components/status-bar/items'
 import { useNarrow } from '@/hooks/useMedia'
 
 /** One item, so a crash in it leaves a reload button in its slot and the rest of the bar works. */
-function Item({ name, children }: { name: string; children: ReactNode }) {
+export function Item({ name, children }: { name: string; children: ReactNode }) {
   return (
     <ErrorBoundary kind="item" name={name}>
       {children}
@@ -15,7 +15,7 @@ function Item({ name, children }: { name: string; children: ReactNode }) {
 }
 
 /** Every registered item of one slot, each in its own error boundary. */
-function SlotItems({ slot }: { slot: 'work' | 'account' | 'health' }) {
+export function SlotItems({ slot }: { slot: 'work' | 'account' | 'health' }) {
   return (
     <>
       {useStatusItems(slot).map(({ key, name, view: View }) => (
@@ -28,7 +28,7 @@ function SlotItems({ slot }: { slot: 'work' | 'account' | 'health' }) {
 }
 
 /** Work that needs a look, then plan usage and health past a hairline; one Health item on phones. */
-export function StatusItems() {
+function StatusItems() {
   const narrow = useNarrow()
   return (
     <>
