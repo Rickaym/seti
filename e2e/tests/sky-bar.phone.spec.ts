@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { appHeader } from './support/frame.js'
+import { appHeader, stripText } from './support/frame.js'
 import { setModEnabled } from './support/mods.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { mockWeather, NOW, resetWeatherMod, weatherOn } from './support/weather.js'
@@ -26,6 +26,7 @@ test('the phone strip draws the day with or without the Weather mod, and the wea
   await page.goto('/')
   await expect(skyBand(page)).toHaveAccessibleName(/^Daylight, 02:30 PM\. Sunrise .+, sunset .+$/)
   await expect(skyBand(page)).toHaveAttribute('data-weather', 'absent')
+  expect(await stripText(page)).toBe('')
   const box = await skyBand(page).boundingBox()
   expect(box?.width ?? 0).toBeGreaterThan(150)
   await expectFitsPhone(page, 'the sky strip with the Weather mod off')
@@ -38,5 +39,6 @@ test('the phone strip draws the day with or without the Weather mod, and the wea
 
   await page.goto('/?weather=snow')
   await expect(skyBand(page)).toHaveAccessibleName(/\. Snow, -2 C$/)
+  expect(await stripText(page)).toBe('')
   await expectFitsPhone(page, 'the sky strip with snow')
 })

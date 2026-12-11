@@ -1,6 +1,6 @@
 import type { ChannelAttention, ChannelProblem } from '@seti/shared'
 import { RadioTower } from 'lucide-react'
-import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
+import { CalmWord, ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { channelsTone } from '@/components/status-bar/tone'
 import { useChannelsSummary } from '@/hooks/useSummaries'
 import { navigate } from '@/lib/route'
@@ -39,6 +39,7 @@ export function ChannelsItem() {
       }}
     >
       <RadioTower className="size-3" />
+      <CalmWord>Channels</CalmWord>
       <span>{n}</span>
     </StatusBarItem>
   )

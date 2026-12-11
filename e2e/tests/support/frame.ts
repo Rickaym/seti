@@ -53,8 +53,23 @@ export const eaItem = (page: Page) =>
   inFrame(
     page,
     () => statusBar(page).getByRole('group', { name: 'EA', exact: true }),
-    () => calmStatus(page).getByRole('group', { name: 'EA', exact: true }),
+    () => appHeader(page).getByRole('group', { name: 'EA', exact: true }),
   )
+
+/** The count of agents that need the user on the Calm phone: on the Agents tab, not the strip. */
+export const agentsTabCount = (page: Page) =>
+  page
+    .getByRole('navigation', { name: 'Tabs' })
+    .getByRole('button', { name: /^Agents/ })
+    .locator('[data-section-count]')
+
+/** The words the Calm phone strip shows, which should be none: it is the band alone. */
+export const stripText = async (page: Page) =>
+  appHeader(page).evaluate((node) => (node instanceof HTMLElement ? node.innerText.trim() : ''))
+
+/** The EA's row in the Calm sidebar, with its state and call controls at the end. */
+export const eaRow = (page: Page) =>
+  page.getByRole('complementary', { name: 'Sidebar' }).locator('[data-slot="ea-row"]')
 
 /** The count of agents that need the user: always at the sky's end in Calm. */
 export const needsYouItem = (page: Page) =>
