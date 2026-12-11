@@ -97,14 +97,18 @@ interface RuleSources {
 export const appliesTo = (rule: BuiltInRule, sandboxed: boolean) =>
   rule.applies === 'all' || (rule.applies === 'sandboxed') === sandboxed
 
-/** Every rule an agent runs with, by behavior, each once. */
+/**
+ * Every rule an agent runs with, by behavior, each once. A review rule goes to the runtime as an
+ * ask rule too: Claude Code's auto mode hands a call an ask rule names to Seti, never to its
+ * classifier, so the classifier cannot turn down a call before Seti holds it for review.
+ */
 export function composeRules(sources: RuleSources): PermissionSettings {
   const stored = sources.stored.filter((rule) => !setiOnlyRule(rule.rule))
   const rules = [...sources.builtIn.filter((rule) => appliesTo(rule, sources.sandboxed)), ...stored]
-  const of = (behavior: ClaudeBehavior) => [
-    ...new Set(rules.filter((rule) => rule.behavior === behavior).map((rule) => rule.rule)),
+  const of = (...behaviors: PermissionRule['behavior'][]) => [
+    ...new Set(rules.filter((rule) => behaviors.includes(rule.behavior)).map((rule) => rule.rule)),
   ]
-  return { allow: of('allow'), ask: of('ask'), deny: [...new Set([...of('deny'), ...sources.fixedDeny])] }
+  return { allow: of('allow'), ask: of('ask', 'review'), deny: [...new Set([...of('deny'), ...sources.fixedDeny])] }
 }
 
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])

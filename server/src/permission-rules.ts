@@ -29,6 +29,7 @@ import { changedFields, withFields } from './permission-edits.js'
 import { builtInRules, GUARDS } from './permission-policy.js'
 import { allowed, denied, inputText, resolveRequest, waitingInput, waitsFor } from './permission-requests.js'
 import { answerFields, editAdds } from './permission-text.js'
+import { heldDenial } from './request-text.js'
 import { deliverLateDecision, isLateRequest } from './restart-waits.js'
 import { reviewCoverage, reviewGaps } from './review-coverage.js'
 import { permissionRequests, permissionRules } from './store/permissions.js'
@@ -334,7 +335,7 @@ export async function answerPermission(
     noteUserAllowed(task.id, settled.call_id)
   }
   const result = deny
-    ? denied(message, edited)
+    ? heldDenial(settled, denied(message, edited))
     : allowed(settled, call, await permissionModeOf(task), input.decision === 'always')
   await noteEdit(task, settled)
   await resolveRequest(settled, result, deny || names.length === 0 ? undefined : editedRunNote(edited))
