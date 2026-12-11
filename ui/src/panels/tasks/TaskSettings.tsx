@@ -223,14 +223,16 @@ export const TaskSettings = memo(function TaskSettingsView({
   )
   const actions = (
     <div className="grid gap-2">
-      <ContinueOn
-        task={task}
-        running={running}
-        onChanged={() => {
-          setOpen(false)
-          onChanged()
-        }}
-      />
+      {!calm && (
+        <ContinueOn
+          task={task}
+          running={running}
+          onChanged={() => {
+            setOpen(false)
+            onChanged()
+          }}
+        />
+      )}
       <LifecycleActions
         busy={busy}
         onRestart={() => {
