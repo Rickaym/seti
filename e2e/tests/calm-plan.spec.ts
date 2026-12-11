@@ -15,8 +15,8 @@ import { expect, test } from './support/fixtures.js'
 
 test.use({ layout: 'calm' })
 
-test.afterEach(async ({ request }) => {
-  await dropLongPlans(request)
+test.afterEach(async () => {
+  await dropLongPlans()
 })
 
 const OLD_OPEN_KEY = (taskId: string) => `seti.agent.todos-open.${taskId}`

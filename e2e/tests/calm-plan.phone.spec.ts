@@ -13,8 +13,8 @@ import { expectTouchTarget } from './support/phone-layout.js'
 
 test.use({ layout: 'calm' })
 
-test.afterEach(async ({ request }) => {
-  await dropLongPlans(request)
+test.afterEach(async () => {
+  await dropLongPlans()
 })
 
 test('on a phone a 150-step plan is one strip, and its list opens only from it', async ({ page }) => {

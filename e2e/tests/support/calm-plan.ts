@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { APIRequestContext, Locator, Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { seedChangeRequest } from './change-requests.js'
 import { openSeedDb, type SeedDb } from './db.js'
 import { expect } from './fixtures.js'
@@ -60,12 +60,12 @@ export async function seedLongPlan(): Promise<{ taskId: string; title: string }>
   return { taskId, title }
 }
 
-/** Deletes the seeded agents and their requests, so nothing of them waits in later specs. */
-export async function dropLongPlans(request: APIRequestContext): Promise<void> {
+/** Drops the seeded agents' requests and waits, so nothing of them waits on later specs. */
+export async function dropLongPlans(): Promise<void> {
   const db = openSeedDb()
   for (const id of seeded) {
     await db.run('DELETE FROM change_request WHERE task_id = ?', id)
-    expect((await request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
+    await db.run('UPDATE task SET blocked = NULL WHERE id = ?', id)
     seeded.delete(id)
   }
   await db.close()
