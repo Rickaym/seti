@@ -12,9 +12,7 @@ import { useNewsPages } from '@/lib/mod-views'
 import { navigate, TERMINAL_ROUTE, type Route } from '@/lib/route'
 import { useSectionBadge, useSectionGroups, type SidebarItem } from '@/lib/sections'
 import { cn } from '@/lib/utils'
-import { TERMINAL_SHORTCUT, TERMINAL_SHORTCUT_ARIA } from '@/panels/terminal/terminal-shortcut'
 import { useTerminalList } from '@/panels/terminal/terminal-store'
-import { useOpenTerminal } from '@/panels/terminal/useOpenTerminal'
 
 /** A row at the sidebar's foot, a column in its rail, labelled tiles on the phone's More. */
 type GridShape = 'row' | 'column' | 'tiles'
@@ -127,7 +125,6 @@ const counted = (count: number) =>
   count === 0 ? null : { count, description: count === 1 ? '1 terminal open' : `${String(count)} terminals open` }
 
 function TerminalsTool({ shape, route, onPick }: GridProps) {
-  const open = useOpenTerminal()
   const count = useTerminalList().terminals.length
   return (
     <Tool
@@ -135,12 +132,11 @@ function TerminalsTool({ shape, route, onPick }: GridProps) {
       icon={SquareTerminal}
       shape={shape}
       current={route.section === 'agents' && route.id === TERMINAL_ROUTE}
-      hint={`Terminals (${TERMINAL_SHORTCUT})`}
+      hint="Terminals"
       onPick={onPick}
-      keys={TERMINAL_SHORTCUT_ARIA}
       count={counted(count)}
       onSelect={() => {
-        void open()
+        navigate('agents', TERMINAL_ROUTE)
       }}
     />
   )

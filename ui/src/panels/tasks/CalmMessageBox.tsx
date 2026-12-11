@@ -93,13 +93,15 @@ interface CalmMessageBoxProps {
   field: ReactNode
   /** Attach, model and mode, then send or stop at the right. */
   bar: ReactNode
-  /** The keys, under the box on a keyboard. */
-  hint: string
+  /** The keys, under the box on a keyboard; none where `below` says more. */
+  hint?: string
+  /** What sits under the box, such as a new agent's facts. */
+  below?: ReactNode
   touch: boolean
 }
 
 /** The Calm message box: one rounded box in the reading column with its controls inside. */
-export function CalmMessageBox({ box, above, attachments, field, bar, hint, touch }: CalmMessageBoxProps) {
+export function CalmMessageBox({ box, above, attachments, field, bar, hint, below, touch }: CalmMessageBoxProps) {
   return (
     <div
       ref={box}
@@ -116,7 +118,8 @@ export function CalmMessageBox({ box, above, attachments, field, bar, hint, touc
           {field}
           <div className="flex min-w-0 items-center gap-1">{bar}</div>
         </div>
-        {!touch && <p className="pt-1 text-center text-xs text-muted-foreground">{hint}</p>}
+        {below}
+        {!touch && hint !== undefined && <p className="pt-1 text-center text-xs text-muted-foreground">{hint}</p>}
       </div>
     </div>
   )

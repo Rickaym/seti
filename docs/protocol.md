@@ -139,8 +139,9 @@ between two steps; an interrupt; a hook at subagent start.
   (transcripts no smaller), every project folder at its new slug with its entries, the transcript
   the next turn resumes (the stored session under the working directory's slug) with its size, git
   in each clone at its old HEAD with no lost worktree, each share's file, and in the agent's own
-  sandbox that a no-op runs, the old working folder and workspace resolve, each venv runs by its old
-  path and a hard link from the home cache into the working folder works; a pass is recorded. The
+  sandbox that the program a turn starts runs (`--version`) through the mounts a turn gets, a no-op
+  runs, the old working folder and workspace resolve, each venv runs by its old path and a hard link
+  from the home cache into the working folder works; a pass is recorded. The
   session check fails for a runtime whose session the control room cannot check. Every move, by the
   sweep, by `move-all` or by id, takes only an agent ENT-27 allows; there is no override. An undone
   agent stays where it is at the sweep. Each is audited.
@@ -148,7 +149,9 @@ between two steps; an interrupt; a hook at subagent start.
   workspace as links to `rw/work` and `files`, and the old home path (the user's home, where the
   old sandbox showed the agent's home) holds a link to each entry of `rw/home` that the sandbox
   does not mount from the host (toolchains, PATH folders and ssh files stay the host's, as in the
-  old sandbox). The links are views, not mounts, so hard links and renames through an old path
+  old sandbox). No link sits at or above the destination of any other mount of the sandbox, the
+  program a turn starts included, so an empty mount point the old sandbox left in the agent's home
+  stays unlinked. The links are views, not mounts, so hard links and renames through an old path
   stay within the one `rw/` mount; `$HOME` stays `rw/home`.
 - ENT-30: Nothing starts on an agent whose folders are being moved or put back, or whose move is
   recorded as `moving`, `undoing` or `stuck`: turns, warm sessions, dreams, terminals, shell
@@ -3350,6 +3353,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
   Context, the sections mods add, the group chat and Settings, each with its count and a mark on
   the open page or the open group chat, which docks in the agent's right panel slot.
+  Terminals opens a page listing every running terminal, in the home folder or an agent's, with
+  whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
+  them for it and refuses the EA, as every terminal route does.
   Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
   1100 px wide it starts as a rail. Opening Settings or Context puts that area's list in the
   sidebar in place of its content, under a Back row that returns to the page open before. On a

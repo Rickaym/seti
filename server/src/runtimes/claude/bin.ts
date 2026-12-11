@@ -21,7 +21,7 @@ export function claudeOnPath(pathEnv: string): string | null {
 }
 
 /** The native Claude Code the Agent SDK ships for this machine, which its sessions run. */
-function sdkClaude(): string | null {
+export function sdkClaude(): string | null {
   try {
     const require = createRequire(fileURLToPath(import.meta.resolve(SDK)))
     const base = `${SDK}-${process.platform}-${process.arch}`
