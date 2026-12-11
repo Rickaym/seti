@@ -269,11 +269,18 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
   return (
     <>
       {!inSidebar && (
-        <AgentsHeader narrow={narrow} searching={showArchived ? null : searching} onSearching={setSearching} />
+        <AgentsHeader
+          narrow={narrow}
+          searching={showArchived ? null : searching}
+          onSearching={setSearching}
+          title={calm ? <WorkspaceSwitcher workspaces={view.workspaces} current={view.shown} inTitle /> : undefined}
+        />
       )}
-      <SwitcherPlace inSidebar={inSidebar}>
-        <WorkspaceSwitcher workspaces={view.workspaces} current={view.shown} />
-      </SwitcherPlace>
+      {(inSidebar || !calm) && (
+        <SwitcherPlace inSidebar={inSidebar}>
+          <WorkspaceSwitcher workspaces={view.workspaces} current={view.shown} />
+        </SwitcherPlace>
+      )}
       <ListFailure error={error} loaded={loaded} />
       {showArchived ? (
         <ArchivedList

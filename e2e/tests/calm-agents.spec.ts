@@ -1,6 +1,14 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { ArchivedTaskEntry } from '@seti/shared'
-import { expectNoPrText, filterList, groupTitles, mockCalmPrs, rowOf, seedCalmAgents } from './support/calm-agents.js'
+import {
+  expectNoPrText,
+  expectPlainNeedsYou,
+  filterList,
+  groupTitles,
+  mockCalmPrs,
+  rowOf,
+  seedCalmAgents,
+} from './support/calm-agents.js'
 import { startCalm } from './support/calm-layout.js'
 import { openSeedDb } from './support/db.js'
 import { apiData, armed, expect, test, toasts } from './support/fixtures.js'
@@ -17,7 +25,9 @@ const hashOf = (page: Page) => new URL(page.url()).hash
 const archivedIds = async (request: APIRequestContext) =>
   (await apiData<ArchivedTaskEntry[]>(request, '/tasks/archived')).map((task) => task.id)
 
-test('the Calm sidebar lists agents in a Needs you tray, then Running and Idle with their counts', async ({ page }) => {
+test('the Calm sidebar lists agents in Needs you, then Running and Idle, as plain groups with counts', async ({
+  page,
+}) => {
   const seeded = await seedCalmAgents()
   const name = (title: string) => `${seeded.prefix} ${title}`
   await startCalm(page)
@@ -25,11 +35,7 @@ test('the Calm sidebar lists agents in a Needs you tray, then Running and Idle w
   await page.goto('/#home')
   await filterList(sidebar(page), seeded.prefix)
 
-  await expect(tray(page).getByRole('button', { name: /^Needs you/ })).toHaveText(/Needs you\s*2/)
-  await expect(tray(page)).toHaveAttribute('data-tray', 'card')
-  expect(
-    Number.parseFloat(await tray(page).evaluate((node) => getComputedStyle(node).borderTopLeftRadius)),
-  ).toBeGreaterThan(8)
+  await expectPlainNeedsYou(tray(page), group(page, 'Running'))
   expect(await groupTitles(tray(page))).toEqual([name('upgrade Postgres'), name('flaky cart test')])
   await expect(rowOf(tray(page), seeded.blocked)).toContainText('Asks to run terraform apply')
   await expect(rowOf(tray(page), seeded.asking)).toContainText('Asked in its reply')
