@@ -321,7 +321,7 @@ between two steps; an interrupt; a hook at subagent start.
   show their thinking as the default runtime's do. Reasoning the model seals for its own next call
   MUST NOT be stored, served or shown by the control room.
 - RT-15: The user, the EA after the user's yes, or an agent at `full` MAY move another agent to a
-  runtime the user has on (Continue on, `POST /api/tasks/:id/session/restart` with `runtime` and
+  runtime the user has on (the model menu, `POST /api/tasks/:id/session/restart` with `runtime` and
   an optional `model`). The move MUST keep the agent, its title, folders, links, transcript and
   cost; MUST start the new runtime's session afresh, or resume the session the agent last had on
   that runtime; and MUST give the agent a brief of its work (DLG-4) once, with its next message.
@@ -3446,8 +3446,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
   them for it and refuses the EA, as every terminal route does.
   Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
-  1100 px wide it starts as a rail. Opening Settings or Context puts that area's list in the
-  sidebar in place of its content, under a Back row that returns to the page open before. On a
+  1100 px wide it starts as a rail. The button sits at the sky bar's left end over the rail's
+  column, before the SETI wordmark, so it stays in one place whether the sidebar is open or a
+  rail. In the sidebar the agent list has no header of its own: its groups follow the section
+  rows, and each group heading holds the list's actions (Archive on every row, the archived agents,
+  Import) on right-click, long-press and a More button shown on hover or focus; the palette has
+  each too. The agent layouts, such as the grid, toggle on Home's header and from the palette. The
+  phone's Agents tab keeps its title row with Filter, New agent and the list menu. Opening
+  Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
   and the mods' navigation views; an open agent or settings page takes the screen without the tab
@@ -3461,7 +3467,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   in an outline for waiting. Only the
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
   agent list opens with the Needs you agents in one raised tray, each with its reason line, then
-  Running and Idle, each group with its count. On a phone the tray is a band across the screen
+  Running and Idle, each group with its count. A row is at least 36 px tall, 44 px on a touch
+  screen, with its reason on a second line. On a phone the tray is a band across the screen
   between hairlines, its rows on the same edge as the rows below, and it is absent when empty. A
   running row shows its live line and its steps done; a row waiting for a usage limit (TURN-22)
   shows when it continues as its reason line; no row shows a PR or its checks, which the open
