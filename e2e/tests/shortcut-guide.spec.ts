@@ -16,7 +16,7 @@ const seedTask = async (title: string) => seedIdleAgent(title, { at: new Date(Da
 const rows = async (region: Locator) =>
   region.locator('dt').evaluateAll((terms) =>
     terms.map((term) => {
-      const chords = [...term.querySelectorAll(':scope > span > span')].map((chord) =>
+      const chords = [...term.querySelectorAll(':scope > span > span:has(kbd)')].map((chord) =>
         [...chord.querySelectorAll('kbd')].map((key) => key.textContent).join('+'),
       )
       const keys = chords.length > 0 ? chords.join(', ') : term.textContent
