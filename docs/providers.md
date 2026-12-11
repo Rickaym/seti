@@ -33,7 +33,7 @@ your package manager first; the installer then warns that it has no package mana
 Every agent runs in bubblewrap with its own namespaces, inside a systemd scope that caps its
 memory and CPU. Ubuntu 23.10 and later need the AppArmor profile in [Sandbox](setup.md#sandbox),
 which the installer adds after asking. Without a working sandbox an agent fails to start; it never
-runs unsandboxed unless you turn the sandbox off in Settings, Sandbox.
+runs unsandboxed unless the sandbox is off in Settings, Sandbox.
 
 macOS and Windows are not supported. On macOS the installer can set up PostgreSQL and Seti starts,
 but agents run only with the sandbox off, as your user, with no memory caps and no service unit.

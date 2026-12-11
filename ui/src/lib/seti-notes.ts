@@ -28,3 +28,16 @@ export function openFailure(messages: readonly WireRow[]): number | null {
   }
   return null
 }
+
+/** The note of a memory cap that ended the latest turn, which names the cause its error does not. */
+export function memoryStop(messages: readonly WireRow[]): string | null {
+  for (const row of messages.toReversed()) {
+    if (row.kind === 'prompt') {
+      return null
+    }
+    if (row.kind === 'seti' && row.payload.memory !== undefined && row.payload.ended_turn === true) {
+      return row.payload.error
+    }
+  }
+  return null
+}

@@ -78,7 +78,7 @@ export function prepareWork(layout: SandboxLayout, readDirs: readonly string[]):
   for (const workDir of [layout.cwd, ...layout.dirs, ...readDirs]) {
     const problem = mountProblem(workDir, layout)
     if (problem !== null) {
-      throw new Error(`The sandbox cannot run this agent: ${problem}. Start it without the sandbox instead.`)
+      throw new Error(`The sandbox cannot run this agent: ${problem}. Give it a narrower folder, such as one project.`)
     }
   }
   if (layout.workspace !== undefined && layout.workspace !== null) {
