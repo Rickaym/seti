@@ -38,12 +38,12 @@ test('the Calm frame has the sky bar, the primary rows and the agent list in the
   await expect(sections(page).getByRole('button')).toHaveText(['Home', 'Requests', 'EA'])
   await expect(sections(page).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
   await expect(sidebar(page).getByRole('button', { name: 'New agent', exact: true }).first()).toBeVisible()
-  await expect(sidebar(page).getByRole('heading', { name: 'Agents' })).toBeVisible()
+  await expect(sidebar(page).getByRole('heading', { name: 'Agents', exact: true })).toBeVisible()
 
   await sidebar(page).getByText('Calm frame agent').click()
   await expect.poll(() => hashOf(page)).toBe(`#agents/${id}`)
   await expect(page.getByRole('main').getByText('Calm frame agent').first()).toBeVisible()
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents' })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', exact: true })).toHaveCount(0)
 
   await sections(page).getByRole('button', { name: 'EA' }).click()
   await expect.poll(() => hashOf(page)).toBe('#ea')
@@ -120,14 +120,14 @@ test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', asy
   await page.keyboard.press('Control+b')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
   expect((await sidebar(page).boundingBox())?.width).toBeLessThan(80)
-  await expect(sidebar(page).getByRole('heading', { name: 'Agents' })).toHaveCount(0)
+  await expect(sidebar(page).getByRole('heading', { name: 'Agents', exact: true })).toHaveCount(0)
   await expect(tool(page, 'Settings')).toBeVisible()
 
   const rail = sidebar(page).getByRole('navigation', { name: 'Agents' })
   await rail.getByRole('button', { name: 'Agent beside the rail, idle' }).click()
   await expect.poll(() => hashOf(page)).toBe(`#agents/${id}`)
   await expect(page.getByRole('main').getByText('Agent beside the rail').first()).toBeVisible()
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents' })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', exact: true })).toHaveCount(0)
 
   await page.reload()
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
@@ -135,7 +135,7 @@ test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', asy
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await toggle.click()
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'open')
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents' })).toHaveCount(0)
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', exact: true })).toHaveCount(0)
 })
 
 test('below 1100 pixels the Calm sidebar starts as a rail', async ({ page }) => {
