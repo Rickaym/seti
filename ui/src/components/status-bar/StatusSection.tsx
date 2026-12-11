@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 import { Item } from '@/components/status-bar/StatusBar'
 import { StatusMark, StatusPopover } from '@/components/status-bar/StatusList'
-import { lendEaBox } from '@/components/status-bar/ea-box'
 import { flaggedTone, useHealthToneMap } from '@/components/status-bar/health-tones'
 import { useListedItems, useStatusItems, type StatusItem } from '@/components/status-bar/items'
 import { useStatusFold } from '@/components/status-bar/useStatusFold'
@@ -24,10 +23,10 @@ function FoldBox({ item, folded }: { item: StatusItem; folded: boolean }) {
   )
 }
 
-/** The box the EA item moves into between calls; during a call it sits in the sky instead. */
-function EaBox({ folded }: { folded: boolean }) {
-  return <div ref={lendEaBox} data-fold-key="ea" hidden={folded} className={BOX} />
-}
+type LineKey = 'work' | 'stats'
+
+/** Away sits with the stats on the second line; update, missed and mods' items on the first. */
+const lineOf = (item: StatusItem): LineKey => (item.slot === 'work' && item.key !== 'away' ? 'work' : 'stats')
 
 const LINE: Record<SectionShape, string> = {
   lines: 'flex min-w-0 items-stretch',
@@ -36,8 +35,9 @@ const LINE: Record<SectionShape, string> = {
 }
 
 /**
- * Every status item the sky leaves out, in the Calm sidebar under its tools: the work items on
- * one line, then the health mark, any health item that wants a look and the plan on the next.
+ * Every status item the sky leaves out, in the Calm sidebar under its tools: update, missed and
+ * mods' items on one line, then the health mark, any health item that wants a look, Away and the
+ * plan on the next. An empty first line takes no room, so the section is then one line.
  * What a line has no room for folds into the Status list behind the mark, which counts it; the
  * rail keeps only the mark, and every item waits in the list.
  */
@@ -51,12 +51,8 @@ export function StatusSection({ shape }: { shape: SectionShape }) {
   const bottom = useStatusFold(health, shape === 'lines')
   const rail = shape === 'rail'
   const folded = (key: string) => rail || top.folded.has(key) || bottom.folded.has(key)
-  const box = (item: StatusItem) =>
-    item.key === 'ea' ? (
-      <EaBox key={item.key} folded={folded(item.key)} />
-    ) : (
-      <FoldBox key={item.key} item={item} folded={folded(item.key)} />
-    )
+  const box = (item: StatusItem) => <FoldBox key={item.key} item={item} folded={folded(item.key)} />
+  const onLine = (line: LineKey) => listed.filter((item) => lineOf(item) === line)
   return (
     <section
       aria-label="Status"
@@ -65,7 +61,7 @@ export function StatusSection({ shape }: { shape: SectionShape }) {
       className={cn('text-xs', rail ? 'pb-2' : 'px-2 pb-1.5', shape === 'block' && 'pt-1.5')}
     >
       <div ref={work} role="group" aria-label="Work" hidden={rail} className={LINE[shape]}>
-        {listed.filter((item) => item.slot === 'work').map(box)}
+        {onLine('work').map(box)}
       </div>
       <div ref={health} className={LINE[shape]}>
         <div role="group" aria-label="Health" className="flex min-w-0 items-stretch">
@@ -80,7 +76,7 @@ export function StatusSection({ shape }: { shape: SectionShape }) {
           )}
           {flagged.map(box)}
         </div>
-        {listed.filter((item) => item.slot === 'account').map(box)}
+        {onLine('stats').map(box)}
       </div>
     </section>
   )

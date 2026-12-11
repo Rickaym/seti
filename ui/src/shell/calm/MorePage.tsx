@@ -1,6 +1,8 @@
 import { ChevronRight, CircleQuestionMark, Headset, Moon, Search } from 'lucide-react'
 import { useId, type ComponentType, type ReactNode } from 'react'
 import { NavBottomViews } from '@/components/NavBottomViews'
+import { EaRowState } from '@/components/ea/EaNavState'
+import { useEaNavState } from '@/components/ea/ea-nav-state'
 import { openPalette } from '@/components/palette/palette-store'
 import { openGuide } from '@/components/shortcuts/guide-store'
 import { StatusSection } from '@/components/status-bar/StatusSection'
@@ -28,6 +30,27 @@ function Row({ icon: Icon, label, end, onSelect }: RowProps) {
       <span className="flex-1">{label}</span>
       {end ?? <ChevronRight className="size-4 text-muted-foreground" />}
     </button>
+  )
+}
+
+/** The EA's row under More, with what the EA is doing at its end, as in the sidebar. */
+function EaMoreRow({ onPick }: { onPick: () => void }) {
+  const state = useEaNavState()
+  return (
+    <Row
+      icon={Headset}
+      label="EA"
+      end={
+        <span className="flex items-center gap-2">
+          <EaRowState state={state} compact={false} />
+          <ChevronRight className="size-4 text-muted-foreground" />
+        </span>
+      }
+      onSelect={() => {
+        onPick()
+        navigate('ea')
+      }}
+    />
   )
 }
 
@@ -74,14 +97,7 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
         <StatusSection shape="block" />
       </div>
       <div className="mx-2 my-2 flex shrink-0 flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-popover">
-        <Row
-          icon={Headset}
-          label="EA"
-          onSelect={() => {
-            onPick()
-            navigate('ea')
-          }}
-        />
+        <EaMoreRow onPick={onPick} />
         <Row icon={CircleQuestionMark} label="Shortcuts" onSelect={openGuide} />
         <DarkModeRow />
       </div>

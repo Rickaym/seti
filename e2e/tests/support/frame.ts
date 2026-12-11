@@ -63,8 +63,12 @@ export const eaItem = (page: Page) =>
     page,
     'the EA item',
     () => statusBar(page).getByRole('group', { name: 'EA', exact: true }),
-    () => calmStatus(page).getByRole('group', { name: 'EA', exact: true }),
+    () => appHeader(page).getByRole('group', { name: 'EA', exact: true }),
   )
+
+/** The EA's row in the Calm sidebar, with its state and call controls at the end. */
+export const eaRow = (page: Page) =>
+  page.getByRole('complementary', { name: 'Sidebar' }).locator('[data-slot="ea-row"]')
 
 /** The count of agents that need the user: always at the sky's end in Calm. */
 export const needsYouItem = (page: Page) =>
