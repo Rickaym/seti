@@ -762,7 +762,8 @@ button. A rail view may float a window of its own over the page with fixed posit
 `mods/text-pad/` is the example. `registerNews` puts a dot on
 the way to an `about` view while its signal is on. `registerDock` draws a view the manifest places
 in `agentDock` over an agent's chat: a panel on a wide screen and in a layout's panel, a bottom
-sheet on a phone. Seti draws its frame, with the view's icon, title, `description` and a close
+sheet on a phone; in the Calm layout it takes the agent's right panel, the slot Files, Terminal
+and Processes share, which covers the screen on a phone. Seti draws its frame, with the view's icon, title, `description` and a close
 button, and Esc closes it; `api.agents.openDock(agent, id)` opens it, again to focus it, and
 `onClose` runs when it closes or the agent's view goes away. A dock whose view lists `needs` never
 opens over an agent whose runtime lacks one. `api.agents.send(agent, prompt, files?)` messages an

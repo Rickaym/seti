@@ -1,0 +1,30 @@
+import type { Locator, Page } from '@playwright/test'
+import { expect } from './fixtures.js'
+
+/** The Calm right panel beside an agent's chat. */
+export const agentPanel = (page: Page) => page.getByRole('region', { name: 'Agent panel', exact: true })
+
+/** One of the panel's tabs: Files, Terminal or Processes, which may say how many run. */
+export const panelTab = (page: Page, name: 'Files' | 'Terminal' | 'Processes') =>
+  agentPanel(page)
+    .getByRole('tablist', { name: 'Panel tabs' })
+    .getByRole('tab', { name: new RegExp(`^${name}(, \\d+ running)?$`, 'u') })
+
+/** The terminals of the agent's folder, as sub-tabs of the Terminal tab. */
+export const terminalTabs = (page: Page) =>
+  agentPanel(page).getByRole('tablist', { name: 'Terminals' }).getByRole('tab')
+
+/** Expects the tab to be the one the panel shows. */
+export async function expectTab(page: Page, name: 'Files' | 'Terminal' | 'Processes'): Promise<void> {
+  await expect(panelTab(page, name)).toHaveAttribute('aria-selected', 'true')
+}
+
+/** The panel's left edge sits at or right of the chat's right edge: beside it, not over it. */
+export async function expectBeside(page: Page, chat: Locator): Promise<void> {
+  const panel = await agentPanel(page).boundingBox()
+  const column = await chat.boundingBox()
+  if (panel === null || column === null) {
+    throw new Error('the panel or the chat is not laid out')
+  }
+  expect(panel.x).toBeGreaterThanOrEqual(column.x + column.width - 1)
+}

@@ -20,17 +20,17 @@ interface FilesSplitProps {
   /** The agent's Requests drawer, which holds the side pane instead of Files while open. */
   requests?: RequestsPane
   readOnly: boolean
+  /** The Calm right panel holds Files and Requests, so no side pane opens here. */
+  panelled?: boolean
   children: ReactNode
 }
 
-type SideProps = Omit<FilesSplitProps, 'children'>
+type SideProps = Omit<FilesSplitProps, 'children' | 'panelled'>
 
 const requestsOpen = (requests: RequestsPane | undefined) => requests?.open === true
 
-function SideBody({ taskId, pane, requests, readOnly }: SideProps) {
-  if (requests?.open === true) {
-    return <RequestsDrawer taskId={taskId} onClose={requests.close} />
-  }
+/** The agent's Files panel while it is open. */
+export function FilesBody({ taskId, pane, readOnly }: Omit<SideProps, 'requests'>) {
   if (pane.request === null) {
     return null
   }
@@ -41,6 +41,13 @@ function SideBody({ taskId, pane, requests, readOnly }: SideProps) {
       </Suspense>
     </ErrorBoundary>
   )
+}
+
+function SideBody({ requests, ...props }: SideProps) {
+  if (requests?.open === true) {
+    return <RequestsDrawer taskId={props.taskId} onClose={requests.close} />
+  }
+  return <FilesBody {...props} />
 }
 
 /** In a frame under a Files dock, Files and Requests open in that dock, one agent's at a time. */
@@ -84,15 +91,16 @@ function DockedSide({ dock, ...props }: SideProps & { dock: FilesDock }) {
  * The agent's page beside its side pane, which shows Files or the agent's Requests, one at a
  * time; below md the pane covers the screen while open.
  */
-export function FilesSplit({ children, ...props }: FilesSplitProps) {
+export function FilesSplit({ children, panelled = false, ...props }: FilesSplitProps) {
   const { pane, requests } = props
   const dock = useFilesDock()
+  const side = !panelled
   return (
     <FileLinksContext.Provider value={pane.links}>
       <div className="flex h-full min-h-0">
         {children}
-        {dock !== null && <DockedSide dock={dock} {...props} />}
-        {dock === null && (pane.request !== null || requestsOpen(requests)) && (
+        {side && dock !== null && <DockedSide dock={dock} {...props} />}
+        {side && dock === null && (pane.request !== null || requestsOpen(requests)) && (
           <ResizablePane
             spec={PANES.files}
             side="end"

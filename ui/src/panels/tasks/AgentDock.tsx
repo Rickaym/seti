@@ -74,20 +74,32 @@ interface AgentDockAreaProps {
   task: Pick<Task, 'id' | 'title'>
   /** A bottom sheet over the agent on phones; a dock over its transcript elsewhere. */
   sheet: boolean
+  /** The Calm right panel beside the chat, which holds the dock, so none draws over the chat. */
+  panel?: ReactNode
   children: ReactNode
 }
 
 /** The agent's chat with a mod's dock over it while one is open; closing it is the mod's cue. */
-export function AgentDockArea({ task, sheet, children }: AgentDockAreaProps) {
-  const open = useAgentDock(task.id)
+export function AgentDockArea({ task, sheet, panel, children }: AgentDockAreaProps) {
+  const dock = useAgentDock(task.id)
+  const open = panel === undefined ? dock : null
   const close = useCallback(() => {
     closeAgentDock(task.id)
   }, [task.id])
-  return (
+  const area = (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       {children}
       {open !== null && sheet && <div aria-hidden className="absolute inset-0 z-30 bg-overlay" onClick={close} />}
       {open !== null && <DockFrame task={task} dock={open.dock} focus={open.focus} sheet={sheet} onClose={close} />}
+    </div>
+  )
+  if (panel === undefined) {
+    return area
+  }
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1">
+      {area}
+      {panel}
     </div>
   )
 }

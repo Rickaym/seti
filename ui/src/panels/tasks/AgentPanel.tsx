@@ -1,0 +1,196 @@
+import type { Task } from '@seti/shared'
+import { ChevronLeft, Cpu, FolderOpen, SquareTerminal, X } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef } from 'react'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { ResizablePane } from '@/components/resize/ResizablePane'
+import { Button } from '@/components/ui/button'
+import { PANES } from '@/lib/pane-size'
+import { cn } from '@/lib/utils'
+import { FilesBody } from '@/panels/files/FilesSplit'
+import type { FilesPane } from '@/panels/files/useFilesPane'
+import { ProcessesBody } from '@/panels/processes/ProcessesPanel'
+import { processesLabel, type AgentProcessesState } from '@/panels/processes/useAgentProcesses'
+import { RequestsDrawer } from '@/panels/requests/RequestsDrawer'
+import type { RequestsPane } from '@/panels/requests/useRequestsPane'
+import { AgentTerminals } from '@/panels/tasks/AgentTerminals'
+import type { AgentPanel as Panel, PanelShown, PanelTab } from '@/panels/tasks/agent-panel'
+
+const TAB =
+  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:text-foreground aria-selected:bg-card aria-selected:text-foreground aria-selected:ring-1 aria-selected:ring-border [&_svg]:size-4'
+
+const TABS: readonly { tab: PanelTab; label: string; icon: typeof FolderOpen }[] = [
+  { tab: 'files', label: 'Files', icon: FolderOpen },
+  { tab: 'terminal', label: 'Terminal', icon: SquareTerminal },
+  { tab: 'processes', label: 'Processes', icon: Cpu },
+]
+
+const LABEL: Record<PanelShown, string> = {
+  files: 'Files',
+  terminal: 'Terminal',
+  processes: 'Processes',
+  dock: 'Dock',
+  requests: 'Requests',
+}
+
+const PHONE =
+  'max-md:fixed max-md:inset-0 max-md:z-40 max-md:w-full max-md:max-w-none max-md:border-l-0 max-md:bg-background max-md:pt-[env(safe-area-inset-top)] max-md:pr-[env(safe-area-inset-right)] max-md:pb-[env(safe-area-inset-bottom)] max-md:pl-[env(safe-area-inset-left)]'
+
+function CloseButton({ label, onClose }: { label: string; onClose: () => void }) {
+  return (
+    <Button variant="ghost" size="icon-sm" aria-label={label} className="ml-auto shrink-0" onClick={onClose}>
+      <X />
+    </Button>
+  )
+}
+
+/** Files, Terminal and Processes as tabs; the running count rides on Processes. */
+function PanelTabs({ panel, running, narrow }: { panel: Panel; running: number; narrow: boolean }) {
+  return (
+    <div className="flex shrink-0 items-center gap-0.5 border-b border-border py-2.5 pr-2.5 pl-3">
+      <div role="tablist" aria-label="Panel tabs" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
+        {TABS.map(({ tab, label, icon: Icon }) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={panel.shown === tab}
+            aria-label={tab === 'processes' ? processesLabel(running) : label}
+            className={TAB}
+            onClick={() => {
+              panel.select(tab)
+            }}
+          >
+            <Icon aria-hidden />
+            {label}
+            {tab === 'processes' && running > 0 && (
+              <span className="text-xs text-muted-foreground tabular-nums">{running}</span>
+            )}
+          </button>
+        ))}
+      </div>
+      {!narrow && <CloseButton label="Close panel" onClose={panel.close} />}
+    </div>
+  )
+}
+
+/** A mod's dock in the panel's slot: its name as the one tab, then its view. */
+function DockSlot({ task, panel }: { task: Pick<Task, 'id' | 'title'>; panel: Panel }) {
+  if (panel.dock === null) {
+    return null
+  }
+  const { dock, focus } = panel.dock
+  const { icon: Icon, view: View } = dock
+  return (
+    <div role="dialog" aria-label={dock.title} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-2 border-b border-border py-2.5 pr-2.5 pl-3">
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-card px-2.5 text-sm font-medium ring-1 ring-border">
+          <Icon className="size-4" />
+          {dock.title}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{dock.description}</span>
+        <CloseButton label={`Close ${dock.title}`} onClose={panel.close} />
+      </div>
+      <ErrorBoundary name={dock.title}>
+        <View agent={{ id: task.id, title: task.title }} focus={focus} close={panel.close} />
+      </ErrorBoundary>
+    </div>
+  )
+}
+
+function PhoneBar({ title, what, onClose }: { title: string; what: string; onClose: () => void }) {
+  return (
+    <div className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-2">
+      <Button variant="ghost" size="icon" aria-label="Back to the chat" onClick={onClose}>
+        <ChevronLeft />
+      </Button>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-base font-semibold">{title}</p>
+        <p className="text-sm text-muted-foreground">{what}</p>
+      </div>
+      <CloseButton label="Close panel" onClose={onClose} />
+    </div>
+  )
+}
+
+interface AgentPanelProps {
+  task: Pick<Task, 'id' | 'title'>
+  panel: Panel
+  files: FilesPane
+  processes: AgentProcessesState
+  requests: RequestsPane
+  narrow: boolean
+}
+
+/** Esc closes the panel unless a field or the shell inside it took the key first. */
+function useEscapeCloses(close: () => void) {
+  const ref = useRef<HTMLElement>(null)
+  const onEscape = useEffectEvent(close)
+  useEffect(() => {
+    const el = ref.current
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      const inShell = e.target instanceof Element && e.target.closest('.xterm') !== null
+      if (e.key === 'Escape' && !e.defaultPrevented && !inShell) {
+        e.preventDefault()
+        onEscape()
+      }
+    }
+    el?.addEventListener('keydown', onKeyDown)
+    return () => {
+      el?.removeEventListener('keydown', onKeyDown)
+    }
+  })
+  return ref
+}
+
+/** What the panel shows other than Files, which stays mounted to keep unsaved edits. */
+function SlotBody({ task, panel, processes, requests, narrow }: Omit<AgentPanelProps, 'files'>) {
+  if (panel.shown === 'dock') {
+    return <DockSlot task={task} panel={panel} />
+  }
+  if (panel.shown === 'requests') {
+    return <RequestsDrawer taskId={task.id} onClose={requests.close} />
+  }
+  if (panel.shown === 'terminal') {
+    return <AgentTerminals task={task} ask={panel.terminalAsk} narrow={narrow} />
+  }
+  if (panel.shown !== 'processes') {
+    return null
+  }
+  const { polled } = processes
+  return (
+    <ErrorBoundary name="Processes" resetKey={task.id}>
+      <ProcessesBody taskId={task.id} view={polled.data} error={polled.error} refresh={polled.refresh} />
+    </ErrorBoundary>
+  )
+}
+
+/**
+ * The Calm right panel beside the agent's chat: Files, Terminal and Processes as tabs, or a
+ * mod's dock or the agent's Requests in the same slot; on a phone it covers the screen.
+ */
+export function AgentPanel({ task, panel, files, processes, requests, narrow }: AgentPanelProps) {
+  const { shown } = panel
+  const escape = useEscapeCloses(panel.close)
+  if (shown === null && files.request === null) {
+    return null
+  }
+  const tabbed = shown === 'files' || shown === 'terminal' || shown === 'processes'
+  const label = shown === 'dock' && panel.dock !== null ? panel.dock.dock.title : LABEL[shown ?? 'files']
+  return (
+    <ResizablePane
+      spec={PANES.files}
+      side="end"
+      label="Resize panel"
+      className={cn('flex flex-col border-l border-border bg-sidebar', PHONE, shown === null && 'hidden')}
+    >
+      <section ref={escape} aria-label="Agent panel" data-agent-panel={shown} className="flex min-h-0 flex-1 flex-col">
+        {narrow && <PhoneBar title={task.title} what={label} onClose={panel.close} />}
+        {tabbed && <PanelTabs panel={panel} running={processes.running} narrow={narrow} />}
+        <SlotBody task={task} panel={panel} processes={processes} requests={requests} narrow={narrow} />
+        <div className={cn('min-h-0 flex-1 flex-col', shown === 'files' ? 'flex' : 'hidden')}>
+          <FilesBody taskId={task.id} pane={files} readOnly={false} />
+        </div>
+      </section>
+    </ResizablePane>
+  )
+}
