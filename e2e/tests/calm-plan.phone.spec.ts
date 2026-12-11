@@ -1,5 +1,6 @@
 import {
   chatCard,
+  dropLongPlans,
   expectStripApart,
   expectUncovered,
   LONG_PLAN,
@@ -11,6 +12,10 @@ import { expect, test } from './support/fixtures.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 
 test.use({ layout: 'calm' })
+
+test.afterEach(async ({ request }) => {
+  await dropLongPlans(request)
+})
 
 test('on a phone a 150-step plan is one strip, and its list opens only from it', async ({ page }) => {
   const { taskId } = await seedLongPlan()

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Locator, Page } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { seedChangeRequest } from './change-requests.js'
 import { openSeedDb, type SeedDb } from './db.js'
 import { expect } from './fixtures.js'
@@ -46,6 +46,8 @@ function longPlan(): Todo[] {
   })
 }
 
+const seeded = new Set<string>()
+
 /** An agent in an agent colour that waits on a host request and follows a 150-step plan. */
 export async function seedLongPlan(): Promise<{ taskId: string; title: string }> {
   const change = { kind: 'allow_host', host: '*.fixtures.example.com', port: 443 }
@@ -54,7 +56,19 @@ export async function seedLongPlan(): Promise<{ taskId: string; title: string }>
   await seedPlan(db, taskId, longPlan())
   await db.run('UPDATE task SET color = ? WHERE id = ?', '#e4a339', taskId)
   await db.close()
+  seeded.add(taskId)
   return { taskId, title }
+}
+
+/** Deletes the seeded agents and their requests, so nothing of them waits in later specs. */
+export async function dropLongPlans(request: APIRequestContext): Promise<void> {
+  const db = openSeedDb()
+  for (const id of seeded) {
+    await db.run('DELETE FROM change_request WHERE task_id = ?', id)
+    expect((await request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
+    seeded.delete(id)
+  }
+  await db.close()
 }
 
 /** The plan line over the message box and the list it opens. */

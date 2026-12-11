@@ -2,6 +2,7 @@ import { messageBox } from './support/calm-chat.js'
 import { agentPanel } from './support/calm-panel.js'
 import {
   chatCard,
+  dropLongPlans,
   expectStripApart,
   expectUncovered,
   framesBetween,
@@ -13,6 +14,10 @@ import {
 import { expect, test } from './support/fixtures.js'
 
 test.use({ layout: 'calm' })
+
+test.afterEach(async ({ request }) => {
+  await dropLongPlans(request)
+})
 
 const OLD_OPEN_KEY = (taskId: string) => `seti.agent.todos-open.${taskId}`
 
