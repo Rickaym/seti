@@ -28,7 +28,7 @@ const NO_ROLE = ''
 /** The box's choices drawn as its quiet pills, not as framed selects. */
 const PILLS = cn(
   '[&_[data-slot=select-trigger]]:h-7.5 [&_[data-slot=select-trigger]]:rounded-[9px] [&_[data-slot=select-trigger]]:border-0',
-  '[&_[data-slot=select-trigger]]:bg-transparent [&_[data-slot=select-trigger]]:px-2.5 [&_[data-slot=select-trigger]]:text-[13px]',
+  '[&_[data-slot=select-trigger]]:bg-transparent [&_[data-slot=select-trigger]]:px-2.5 [&_[data-slot=select-trigger]]:text-ui',
   '[&_[data-slot=select-trigger]]:text-muted-foreground dark:[&_[data-slot=select-trigger]]:bg-transparent',
   '[&_[data-slot=select-trigger]:hover]:bg-accent dark:[&_[data-slot=select-trigger]:hover]:bg-accent',
   'pointer-coarse:[&_[data-slot=select-trigger]]:min-h-11',
@@ -36,7 +36,7 @@ const PILLS = cn(
 
 /** A fact about the new agent under the box, or a toggle when the user may change it. */
 const CHIP =
-  'inline-flex h-7 items-center gap-1.5 rounded-full border border-border px-2.5 text-xs text-muted-foreground pointer-coarse:h-11 [&_svg]:size-3.5'
+  'inline-flex h-7 items-center gap-1.5 rounded-full border border-border px-2.5 text-meta text-muted-foreground pointer-coarse:h-11 [&_svg]:size-3.5'
 
 /** Role packs, the ones a start may name. */
 function useRoles(): ContextPack[] {
@@ -158,7 +158,7 @@ function SettingUp({ prompt, retrying, retryingLabel }: { prompt: string; retryi
   return (
     <div className="mx-auto flex w-full max-w-180 flex-col gap-4 px-8 pt-10 max-md:px-3 max-md:pt-4">
       {prompt.trim() !== '' && <div className={cn('calm:whitespace-pre-wrap', CALM_BUBBLE)}>{prompt}</div>}
-      <p role="status" className="flex items-center gap-2.5 text-sm text-muted-foreground">
+      <p role="status" className="flex items-center gap-2.5 text-ui text-muted-foreground">
         <Loader2 aria-hidden className="size-3.5 animate-spin text-running" />
         {retrying ? retryingLabel : 'Setting up the agent: picking context and tools...'}
       </p>
@@ -204,7 +204,7 @@ export function CalmStartPage({ start, greeting, idle, retryingLabel }: CalmStar
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border pr-3 pl-5 max-md:min-h-14 max-md:pl-3">
         <BackButton section="agents" label="agents" />
-        <h1 className="min-w-0 flex-1 truncate text-sm font-semibold max-md:text-base">New agent</h1>
+        <h1 className="min-w-0 flex-1 truncate font-heading text-subheading">New agent</h1>
         <Hint text="Bring in Claude Code sessions from this machine as idle agents (Alt+I)">
           <Button
             variant="ghost"
@@ -228,9 +228,7 @@ export function CalmStartPage({ start, greeting, idle, retryingLabel }: CalmStar
               box={box}
               above={
                 <>
-                  <h2 className="pb-4 font-heading text-[2rem]/tight max-md:pb-2 max-md:text-[1.625rem]/tight">
-                    {greeting}
-                  </h2>
+                  <h2 className="pb-4 font-heading text-display max-md:pb-2 max-md:text-heading">{greeting}</h2>
                   <MessageFindBar find={find} editable />
                 </>
               }

@@ -37,7 +37,7 @@ function TabButton({ label, icon: Icon, current, count, onSelect }: TabButtonPro
       aria-describedby={count === null ? undefined : countId}
       onClick={onSelect}
       className={cn(
-        'focus-ring-inset flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs text-muted-foreground',
+        'focus-ring-inset flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-meta text-muted-foreground',
         current && 'font-medium text-foreground',
       )}
     >

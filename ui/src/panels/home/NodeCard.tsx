@@ -138,7 +138,7 @@ export function NodeCard({
     <div
       role="dialog"
       aria-label={title}
-      className="flex flex-col gap-2 border border-border bg-popover p-3 text-xs text-popover-foreground shadow-md calm:rounded-[14px] calm:border-input calm:p-3.5 calm:text-[13px]"
+      className="flex flex-col gap-2 border border-border bg-popover p-3 text-xs text-popover-foreground shadow-md calm:rounded-[14px] calm:border-input calm:p-3.5 calm:text-ui"
     >
       <div className="flex items-start gap-2">
         {node.color !== null && (

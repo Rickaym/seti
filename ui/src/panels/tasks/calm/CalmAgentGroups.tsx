@@ -15,7 +15,7 @@ const COUNT = 'font-medium text-muted-foreground/80 tabular-nums'
 /** A group's sparse label and its count, which says how many agents it holds. */
 function GroupLabel({ label, count }: { label: string; count: number }) {
   return (
-    <h3 className="flex items-center gap-2 px-2.5 pt-4 pb-1 text-xs font-semibold text-muted-foreground">
+    <h3 className="flex items-center gap-2 px-2.5 pt-4 pb-1 text-meta font-semibold text-muted-foreground">
       {label}
       <span className={COUNT} aria-label={`${String(count)} ${count === 1 ? 'agent' : 'agents'}`}>
         {count}
@@ -53,7 +53,7 @@ function NeedsYouTray({ count, children }: { count: number; children: ReactNode 
         type="button"
         aria-expanded={!collapsed}
         aria-controls={id}
-        className="focus-ring-inset flex w-full items-center gap-2 rounded-lg px-2.5 pt-2.5 pb-1.5 text-left text-xs font-semibold pointer-coarse:min-h-11"
+        className="focus-ring-inset flex w-full items-center gap-2 rounded-lg px-2.5 pt-2.5 pb-1.5 text-left text-meta font-semibold pointer-coarse:min-h-11"
         onClick={() => {
           setCollapsed(!collapsed)
           storeCollapsed(!collapsed)

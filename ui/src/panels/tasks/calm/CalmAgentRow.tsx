@@ -49,7 +49,7 @@ function RowGlyph({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
 /** The short fact at the end of the first line: the age in Needs you, the steps while running. */
 function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
   const { task, status } = row
-  const fact = 'shrink-0 text-xs text-muted-foreground tabular-nums'
+  const fact = 'shrink-0 text-meta text-muted-foreground tabular-nums'
   if (place === 'needsYou') {
     return <span className={fact}>{ageLabel(task.updated_at)}</span>
   }
@@ -64,7 +64,7 @@ function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
 /** A row's second line: why a Needs you agent cannot go on, or when a waiting one continues. */
 function ReasonLine({ text }: { text: string | null }) {
   return text === null ? null : (
-    <span data-testid="status-line" className="block truncate text-xs text-muted-foreground">
+    <span data-testid="status-line" className="block truncate text-meta text-muted-foreground">
       {text}
     </span>
   )
@@ -107,7 +107,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
               {task.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
               <span
                 className={cn(
-                  'min-w-0 truncate text-sm font-medium',
+                  'min-w-0 truncate text-ui font-medium',
                   live === null ? 'flex-1' : 'shrink-[100]',
                   QUIET.has(status) && 'text-muted-foreground',
                 )}
@@ -117,7 +117,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
               {live !== null && (
                 <span
                   data-testid="status-line"
-                  className="min-w-0 flex-[1_1_10ch] truncate text-xs text-muted-foreground"
+                  className="min-w-0 flex-[1_1_10ch] truncate text-meta text-muted-foreground"
                 >
                   {live}
                 </span>

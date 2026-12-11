@@ -11,7 +11,7 @@ import { navigate, type Route } from '@/lib/route'
 import { SettingsGroupsNav } from '@/panels/settings/SettingsGroupsNav'
 import { ToolGrid } from './ToolGrid'
 
-const ROW = 'focus-ring-inset flex min-h-12 w-full items-center gap-3 px-3 text-left text-sm hover:bg-accent'
+const ROW = 'focus-ring-inset flex min-h-12 w-full items-center gap-3 px-3 text-left text-ui hover:bg-accent'
 
 interface RowProps {
   icon: ComponentType<{ className?: string }>
@@ -56,7 +56,7 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto" aria-label="More" role="region">
       <div className="flex h-14 shrink-0 items-center justify-between pr-2 pl-4">
-        <h1 className="text-xl font-semibold">More</h1>
+        <h1 className="text-heading font-semibold">More</h1>
         <Button
           variant="ghost"
           size="icon-lg"

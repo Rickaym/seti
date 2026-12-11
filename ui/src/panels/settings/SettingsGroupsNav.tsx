@@ -15,13 +15,13 @@ const GROUP: Record<GroupsShape, string> = {
 }
 
 const LABEL: Record<GroupsShape, string> = {
-  rows: 'px-4.5 pt-3.5 pb-1 text-[0.71875rem] font-semibold text-muted-foreground',
+  rows: 'px-4.5 pt-3.5 pb-1 text-meta font-semibold text-muted-foreground',
   cards: 'px-4.5 pt-4 pb-2 text-sm font-medium text-muted-foreground',
 }
 
 const ROW: Record<GroupsShape, string> = {
-  rows: 'mx-2 min-h-7 w-[calc(100%-1rem)] gap-2.5 rounded-lg px-2.5 text-[0.8125rem]',
-  cards: 'min-h-12 w-full gap-3 px-4 text-[0.9375rem]',
+  rows: 'mx-2 min-h-7 w-[calc(100%-1rem)] gap-2.5 rounded-lg px-2.5 text-ui',
+  cards: 'min-h-12 w-full gap-3 px-4 text-ui',
 }
 
 /**

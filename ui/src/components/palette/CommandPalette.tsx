@@ -167,7 +167,7 @@ function PaletteBody({ route, initialQuery, onPick }: BodyProps) {
           </CommandGroup>
         )}
       </CommandList>
-      <div className="flex shrink-0 items-center gap-3 border-t border-border px-3 py-1.5 text-2xs text-muted-foreground max-md:hidden calm:gap-2.5 calm:px-3.5 calm:py-2 calm:text-xs">
+      <div className="flex shrink-0 items-center gap-3 border-t border-border px-3 py-1.5 text-2xs text-muted-foreground max-md:hidden calm:gap-2.5 calm:px-3.5 calm:py-2 calm:text-meta">
         <span>
           <kbd className={KEY}>Enter</kbd> open
         </span>

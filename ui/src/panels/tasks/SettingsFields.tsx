@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 
 /** A Calm row: label left, control at the right, a hairline above every row but the first. */
 const CALM_DT =
-  'calm:min-h-11 calm:border-t calm:border-border calm:py-2.5 calm:pl-4 calm:text-[13px] calm:font-medium calm:text-foreground'
+  'calm:min-h-11 calm:border-t calm:border-border calm:py-2.5 calm:pl-4 calm:text-ui calm:font-medium calm:text-foreground'
 const CALM_DD =
   'calm:min-h-11 calm:border-t calm:border-border calm:py-2.5 calm:pr-4 calm:pl-3 calm:[&>*]:justify-self-end calm:[&>button]:justify-self-end'
 
@@ -48,7 +48,7 @@ export function Row({
 /** One tab's rows, with a fixed label column so every tab lines up. */
 export function Fields({ children }: { children: ReactNode }) {
   return (
-    <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs max-md:grid-cols-[5.5rem_minmax(0,1fr)] calm:grid-cols-[8rem_minmax(0,1fr)] calm:gap-x-0 calm:gap-y-0 calm:text-[13px] calm:[&>:nth-child(-n+2)]:border-t-0 calm:max-md:grid-cols-[7rem_minmax(0,1fr)]">
+    <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs max-md:grid-cols-[5.5rem_minmax(0,1fr)] calm:grid-cols-[8rem_minmax(0,1fr)] calm:gap-x-0 calm:gap-y-0 calm:text-ui calm:[&>:nth-child(-n+2)]:border-t-0 calm:max-md:grid-cols-[7rem_minmax(0,1fr)]">
       {children}
     </dl>
   )

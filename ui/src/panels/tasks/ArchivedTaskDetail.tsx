@@ -155,7 +155,7 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
         <div
           role="status"
           aria-label="Archived agent"
-          className="flex shrink-0 items-start gap-2 border-b border-border bg-muted/50 px-5 py-2 text-xs text-muted-foreground max-md:px-3 calm:gap-2.5 calm:bg-secondary/60 calm:py-2.5 calm:text-[0.8125rem]"
+          className="flex shrink-0 items-start gap-2 border-b border-border bg-muted/50 px-5 py-2 text-xs text-muted-foreground max-md:px-3 calm:gap-2.5 calm:bg-secondary/60 calm:py-2.5 calm:text-ui"
         >
           <Archive className="mt-0.5 size-3.5 shrink-0" />
           <span>

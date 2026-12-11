@@ -58,7 +58,7 @@ export function AgentBoard({
                 onBlur={() => {
                   onHighlight(null)
                 }}
-                className="focus-ring flex w-full items-center gap-2 py-1.5 text-left text-xs hover:bg-accent max-md:min-h-11 calm:gap-2.5 calm:rounded-lg calm:px-1.5 calm:text-[13px]"
+                className="focus-ring flex w-full items-center gap-2 py-1.5 text-left text-xs hover:bg-accent max-md:min-h-11 calm:gap-2.5 calm:rounded-lg calm:px-1.5 calm:text-ui"
               >
                 <span className="w-4 shrink-0 text-right text-muted-foreground tabular-nums calm:hidden">
                   {index + 1}

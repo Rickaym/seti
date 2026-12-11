@@ -13,7 +13,7 @@ import { HeaderRequests, ToolRule } from './header-parts'
 export function Crumb({ children }: { children: ReactNode }) {
   return (
     <>
-      <span className="max-w-40 shrink-0 truncate text-sm text-muted-foreground @max-[36rem]/agent:hidden">
+      <span className="max-w-40 shrink-0 truncate text-ui text-muted-foreground @max-[36rem]/agent:hidden">
         {children}
       </span>
       <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground/60 @max-[36rem]/agent:hidden" />

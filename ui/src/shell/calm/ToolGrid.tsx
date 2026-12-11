@@ -37,7 +37,7 @@ interface ToolProps {
 const CELL: Record<GridShape, string> = {
   row: 'h-11 w-11 min-w-0 shrink justify-center rounded-lg',
   column: 'size-11 justify-center rounded-lg',
-  tiles: 'min-h-16 flex-col justify-center gap-1 rounded-xl px-1 text-xs',
+  tiles: 'min-h-16 flex-col justify-center gap-1 rounded-xl px-1 text-meta',
 }
 
 /** A panel's tool says it is pressed while open; a page's says it is the current page. */

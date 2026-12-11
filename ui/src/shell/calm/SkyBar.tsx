@@ -30,7 +30,7 @@ export function SkyBar() {
   return (
     <header
       data-slot="app-header"
-      className="flex h-12 shrink-0 items-stretch border-b border-border bg-sidebar text-xs select-none"
+      className="flex h-12 shrink-0 items-stretch border-b border-border bg-sidebar text-meta select-none"
     >
       <div className="flex w-48 shrink-0 items-center justify-between pr-2 pl-3">
         <span data-slot="app-logo" className="text-sm font-semibold">
@@ -49,7 +49,7 @@ export function SkyStrip() {
   return (
     <header
       data-slot="app-header"
-      className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-stretch border-b border-border bg-sidebar pt-[env(safe-area-inset-top)] text-xs select-none typing:hidden"
+      className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-stretch border-b border-border bg-sidebar pt-[env(safe-area-inset-top)] text-meta select-none typing:hidden"
     >
       <SkyArea phone />
       <SkyStatus phone />

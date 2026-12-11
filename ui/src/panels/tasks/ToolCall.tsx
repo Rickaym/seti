@@ -101,7 +101,7 @@ export function ToolDetails({
   return (
     <details
       className={cn(
-        'group/tool border-l-2 border-border bg-muted/40 text-xs calm:border-l-0 calm:bg-transparent calm:text-[13.5px]',
+        'group/tool border-l-2 border-border bg-muted/40 text-xs calm:border-l-0 calm:bg-transparent calm:text-ui',
         className,
       )}
       data-result-row={resultRow}

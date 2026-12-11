@@ -31,7 +31,7 @@ function SecondLine({ task, status, light }: LineProps) {
   const doing = status === 'running' ? liveLine(task, status) : null
   const words = doing ?? [stateWord(status), crumb].filter((part) => part !== null).join(' \u00b7 ')
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+    <span className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
       {light}
       <span className="truncate">{words}</span>
     </span>
@@ -55,7 +55,7 @@ export function CalmPhoneRow({ back, title, line, tools }: PhoneRowProps) {
     >
       {back}
       <div data-slot="crumb" className="flex min-w-0 flex-1 flex-col justify-center px-1">
-        <div className="flex min-w-0 items-center gap-1.5 [&>h2]:text-[0.9375rem]">{title}</div>
+        <div className="flex min-w-0 items-center gap-1.5 [&>h2]:text-subheading">{title}</div>
         {line}
       </div>
       <div data-slot="tools" className="flex shrink-0 items-center gap-0.5">

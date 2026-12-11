@@ -177,7 +177,7 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
       data-testid="subtask-card"
       data-result-row={result?.rowId}
       className={cn(
-        'min-w-0 border-l-2 bg-muted/40 text-xs calm:rounded-[12px] calm:border calm:bg-transparent calm:text-[13px]',
+        'min-w-0 border-l-2 bg-muted/40 text-xs calm:rounded-[12px] calm:border calm:bg-transparent calm:text-ui',
         brief.status === 'failed' ? 'border-destructive calm:border-border' : 'border-primary/60 calm:border-border',
       )}
     >

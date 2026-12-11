@@ -26,7 +26,7 @@ export function NeedsYouStrip({ tasks }: { tasks: readonly TaskListEntry[] }) {
   return (
     <section
       aria-label="Needs you"
-      className="flex shrink-0 items-center gap-3 overflow-x-auto border-b border-border bg-card px-4 py-2 text-xs max-md:flex-col max-md:items-stretch max-md:gap-1 max-md:px-3 calm:gap-2 calm:bg-background calm:px-5 calm:py-2.5 calm:text-[13px] calm:max-md:px-3"
+      className="flex shrink-0 items-center gap-3 overflow-x-auto border-b border-border bg-card px-4 py-2 text-xs max-md:flex-col max-md:items-stretch max-md:gap-1 max-md:px-3 calm:gap-2 calm:bg-background calm:px-5 calm:py-2.5 calm:text-ui calm:max-md:px-3"
     >
       <button
         type="button"

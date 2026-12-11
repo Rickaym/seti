@@ -41,7 +41,7 @@ function proposerText(note: KnowledgeNote): string {
 
 function Meta({ note }: { note: KnowledgeNote }) {
   return (
-    <p className="text-2xs text-muted-foreground calm:text-xs">
+    <p className="text-2xs text-muted-foreground calm:text-meta">
       <span className="hidden calm:inline">
         {KNOWLEDGE_KIND_LABELS[note.kind]}, {note.repo_slug ?? 'All repos'}
         {note.corrects_id !== null && ', corrects an earlier note'}.{' '}
@@ -92,13 +92,11 @@ function Action({
 function NoteText({ note }: { note: KnowledgeNote }) {
   return (
     <>
-      <h3 className="text-sm font-semibold wrap-anywhere calm:flex calm:items-start calm:gap-2 calm:text-[0.875rem]">
+      <h3 className="text-sm font-semibold wrap-anywhere calm:flex calm:items-start calm:gap-2 calm:text-ui">
         <Lightbulb aria-hidden className="mt-0.5 hidden size-4 shrink-0 text-muted-foreground calm:block" />
         {note.title}
       </h3>
-      <p className="text-sm whitespace-pre-wrap wrap-anywhere calm:font-prose calm:text-[0.9375rem] calm:leading-relaxed">
-        {note.body}
-      </p>
+      <p className="text-sm whitespace-pre-wrap wrap-anywhere calm:font-prose calm:text-prose">{note.body}</p>
     </>
   )
 }

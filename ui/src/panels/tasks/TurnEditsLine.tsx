@@ -54,7 +54,7 @@ export function TurnEditsLine({ edits }: { edits: TurnEdits }) {
   const label = editedFiles(edits.files.length)
   const shown = shownPaths(edits.files)
   return (
-    <div data-testid="turn-edits" className="text-xs text-muted-foreground calm:text-[13px]">
+    <div data-testid="turn-edits" className="text-xs text-muted-foreground calm:text-ui">
       <div className={cn('flex items-center gap-2 hover:bg-muted/60', CALM_ROW)}>
         <button
           type="button"
@@ -73,7 +73,7 @@ export function TurnEditsLine({ edits }: { edits: TurnEdits }) {
           />
           <FilePen aria-hidden className="size-3.5 shrink-0 calm:text-muted-foreground/70" />
           <span className="min-w-0 truncate">{label}</span>
-          <ChangeCounts added={edits.added} removed={edits.removed} className="text-xs calm:text-[13px]" />
+          <ChangeCounts added={edits.added} removed={edits.removed} className="text-xs calm:text-ui" />
         </button>
         {openDiff !== null && (
           <Hint text="Open the Diff tab">

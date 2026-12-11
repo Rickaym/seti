@@ -20,7 +20,7 @@ function Pill({ icon: Icon, label, ...props }: PillProps) {
     <Button
       variant="ghost"
       size="sm"
-      className="h-7.5 min-w-0 shrink gap-1.5 rounded-[9px] px-2.5 text-[13px] text-muted-foreground max-md:px-2 pointer-coarse:min-h-11"
+      className="h-7.5 min-w-0 shrink gap-1.5 rounded-[9px] px-2.5 text-ui text-muted-foreground max-md:px-2 pointer-coarse:min-h-11"
       onMouseDown={keepFocus}
       {...props}
     >

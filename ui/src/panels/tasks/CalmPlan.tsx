@@ -61,7 +61,7 @@ export function CalmPlan({ todos, lead, label, agent }: CalmPlanProps) {
         <button
           type="button"
           aria-label={label}
-          className="focus-ring-inset flex h-8 w-full min-w-0 items-center gap-2.5 rounded-lg text-left text-[13px] text-muted-foreground pointer-coarse:min-h-11"
+          className="focus-ring-inset flex h-8 w-full min-w-0 items-center gap-2.5 rounded-lg text-left text-ui text-muted-foreground pointer-coarse:min-h-11"
         >
           {todos.length > MAX_SEGMENTS ? <Bar todos={todos} /> : <Segments todos={todos} />}
           <span aria-hidden data-testid="plan-step" className="shrink-0 tabular-nums">
@@ -79,7 +79,7 @@ export function CalmPlan({ todos, lead, label, agent }: CalmPlanProps) {
         aria-label="Plan"
         className="max-h-[min(20rem,50dvh)] w-(--radix-popover-trigger-width) gap-0 overflow-y-auto rounded-[12px] p-1"
       >
-        <PlanRows todos={todos} agent={agent} rowClassName="rounded-md px-2.5 text-[13px]" />
+        <PlanRows todos={todos} agent={agent} rowClassName="rounded-md px-2.5 text-ui" />
       </PopoverContent>
     </Popover>
   )

@@ -3453,7 +3453,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and the mods' navigation views; an open agent or settings page takes the screen without the tab
   bar. The phone strip keeps the sky bar's short set; the other status items sit in one block
   under More, below the tools, and the strip marks health only while something has failed, which
-  opens Status as a sheet.
+  opens Status as a sheet. Calm text takes one of seven sizes, each with its line height: micro, meta, UI,
+  prose, subheading, heading and display; prose and headings are serif, the interface sans.
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for

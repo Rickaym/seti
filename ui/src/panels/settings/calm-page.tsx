@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 /** Direction A's radii for the shadcn controls on a page, which are square in the classic frame. */
 const ROUNDED_CONTROLS = cn(
   '[&_[data-slot=button]]:rounded-lg [&_[data-slot=input]]:rounded-lg [&_[data-slot=textarea]]:rounded-lg',
-  '[&_[data-slot$=-trigger]]:rounded-lg [&_[data-slot=badge]]:rounded-md [&_[data-slot=table]]:text-[0.8125rem]',
+  '[&_[data-slot$=-trigger]]:rounded-lg [&_[data-slot=badge]]:rounded-md [&_[data-slot=table]]:text-ui',
   '[&_[data-slot=card]]:rounded-[1rem] [&_[data-slot=card]]:bg-popover',
 )
 
@@ -99,7 +99,7 @@ export function CalmSettingsHeader({
   const narrow = useContext(NarrowColumn)
   const phone = useNarrow()
   const name = heading ?? (
-    <h2 className={phone ? 'min-w-0 flex-auto truncate text-base font-semibold' : 'font-heading text-[1.625rem]/tight'}>
+    <h2 className={phone ? 'min-w-0 flex-auto truncate font-heading text-subheading' : 'font-heading text-heading'}>
       {title}
     </h2>
   )

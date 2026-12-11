@@ -28,7 +28,7 @@ interface EaDetailsProps {
 const POPOVER =
   'absolute bottom-full left-0 z-50 mb-px flex w-80 max-w-[calc(100vw-1rem)] flex-col border border-border bg-popover text-xs text-popover-foreground shadow-md motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1'
 
-const CALM_LOOK = 'calm:rounded-xl calm:border-input calm:text-[13px] calm:[&_[data-slot=button]]:rounded-lg'
+const CALM_LOOK = 'calm:rounded-xl calm:border-input calm:text-ui calm:[&_[data-slot=button]]:rounded-lg'
 
 /** During a call the Calm item sits in the sky bar at the top right, so the details open below. */
 const CALM_BELOW =
