@@ -151,7 +151,7 @@ function ClassicStartPage({ start, name }: { start: StartAgent; name: string | n
 }
 
 /** The start of every agent: one message, and Seti sets the rest up. */
-export function StartPage() {
+export function StartPage({ routeId = null }: { routeId?: string | null }) {
   const name = useUserName()
   const start = useStartAgent()
   const [calm] = useCalmLayout()
@@ -162,6 +162,7 @@ export function StartPage() {
         greeting={`${greeting(name)}.`}
         idle={idleHint(start.sandboxed, start.touch, start.runtimeHint)}
         retryingLabel={RETRYING_LABEL}
+        routeId={routeId}
       />
     )
   }

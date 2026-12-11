@@ -16,6 +16,8 @@ import { TranscriptPane } from '@/panels/tasks/TranscriptPane'
 import { WaitingRequests } from '@/panels/tasks/WaitingRequests'
 import { CALM_COLUMN } from '@/panels/tasks/calm-classes'
 import type { CommandHost } from '@/panels/tasks/commands/types'
+import { StartingLine } from '@/panels/tasks/start/StartingLine'
+import { firstTurnStarting, STARTING } from '@/panels/tasks/start/launch'
 
 type TranscriptProps = ComponentProps<typeof TranscriptPane>
 
@@ -101,6 +103,7 @@ export function AgentChat({
             <ShellLive progress={shell} />
           </div>
         )}
+        {firstTurnStarting(running, messages) && <StartingLine text={STARTING} />}
       </TranscriptPane>
       <QueuedInputs task={task} messages={messages} running={running} />
       {plan !== null && <div className="shrink-0 px-8 max-md:px-3.5">{plan}</div>}

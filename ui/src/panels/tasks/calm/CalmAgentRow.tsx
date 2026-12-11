@@ -11,6 +11,7 @@ import { ModAgentAccent } from '@/panels/tasks/ModAgentAccent'
 import { ModStatusMarker } from '@/panels/tasks/ModStatusMarker'
 import { UnseenDot } from '@/panels/tasks/UnseenDot'
 import { AGENT_DRAG_TYPE, rowHint, type AgentRow } from '@/panels/tasks/agent-list'
+import { useRowArrival } from '@/panels/tasks/start/useRowArrival'
 import { statusLightTitle } from '@/panels/tasks/status-label'
 import { AgentTick } from './AgentTick'
 import { CalmArchiveButton, FADES_FOR_ARCHIVE } from './CalmArchiveButton'
@@ -75,8 +76,9 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
   const reason = rowReason(task, status, place)
   const live = status === 'running' ? liveLine(task, status) : null
   const hint = [rowHint(task, task.updated_at), statusLightTitle(status, running), reason ?? live]
+  const arrival = useRowArrival(task.id)
   return (
-    <div className="group/row relative" data-task-id={task.id}>
+    <div ref={arrival} className="group/row relative" data-task-id={task.id}>
       <Hint slow text={hint.filter((line) => line !== null).join('\n')}>
         <button
           type="button"
@@ -106,6 +108,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
             <span className="flex h-5 min-w-0 items-center gap-1.5">
               {task.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
               <span
+                data-row-title=""
                 className={cn(
                   'min-w-0 truncate text-sm font-medium',
                   live === null ? 'flex-1' : 'shrink-[100]',
