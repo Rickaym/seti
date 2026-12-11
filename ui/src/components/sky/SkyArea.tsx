@@ -35,9 +35,13 @@ interface Overlay {
 }
 
 /** A soft pill behind an overlaid group, shorter than the bar, so it reads over any sky. */
-const SCRIM = 'sky-scrim pointer-events-none absolute inset-y-1.5 -z-10 rounded-full'
+const SCRIM = 'sky-scrim pointer-events-none absolute inset-y-1.5 rounded-full'
 
-const GROUP = 'relative isolate flex shrink-0 items-stretch py-1.5'
+/** No stacking context here, so the EA call's details still open over the page below the bar. */
+const GROUP = 'relative flex shrink-0 items-stretch py-1.5'
+
+/** Positioned after the scrim, so it paints over it. */
+const ON_SCRIM = 'relative flex min-w-0 items-stretch'
 
 /**
  * The sky as the bar's whole background with the groups laid over it. The day's path keeps to the
@@ -70,27 +74,29 @@ function WideSky({ start, end }: Overlay) {
       </div>
       <div ref={left} data-slot="sky-start" className={GROUP}>
         <span aria-hidden className={`${SCRIM} right-0 left-2`} />
-        {start}
+        <div className={ON_SCRIM}>{start}</div>
       </div>
       <div className="min-w-0 flex-1" />
       <div ref={right} data-slot="sky-end" className={`${GROUP} mr-2`}>
         <span aria-hidden className={`${SCRIM} inset-x-0`} />
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            data-slot="sky-readout"
-            className={READOUT}
-            onPointerDown={() => {
-              byPointer.current = true
-            }}
-            onKeyDown={() => {
-              byPointer.current = false
-            }}
-          >
-            <Readout />
-          </button>
-        </PopoverTrigger>
-        {end}
+        <div className={ON_SCRIM}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              data-slot="sky-readout"
+              className={READOUT}
+              onPointerDown={() => {
+                byPointer.current = true
+              }}
+              onKeyDown={() => {
+                byPointer.current = false
+              }}
+            >
+              <Readout />
+            </button>
+          </PopoverTrigger>
+          {end}
+        </div>
       </div>
       <PopoverContent
         align="end"
