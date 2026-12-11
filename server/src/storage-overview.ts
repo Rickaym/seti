@@ -37,7 +37,22 @@ const DISK_FRESH_MS = 60_000
 const WEEK_MS = 7 * 24 * 60 * 60_000
 
 /** Each agent's rebuildable folders, worked out in the background, since that walks and runs git. */
-const plans = new BackgroundMemo<string[]>('plan', PLAN_TTL_MS)
+const plans = new BackgroundMemo<PlanLook>('plan', PLAN_TTL_MS)
+
+/** A plan as the overview keeps it: each target, a file's size kept, and a moved root's grace. */
+interface PlanLook {
+  targets: { dir: string; fileBytes: number | null }[]
+  keptUntil: string | null
+}
+
+async function lookAtPlan(task: Task): Promise<PlanLook> {
+  const { plan, files } = await planClean(task)
+  const targets = plan.targets.map(({ dir, bytes }) => ({ dir, fileBytes: files.has(dir) ? (bytes ?? 0) : null }))
+  return { targets, keptUntil: plan.kept_until }
+}
+
+const targetSize = ({ dir, fileBytes }: PlanLook['targets'][number]): FolderSize | null =>
+  fileBytes === null ? cachedSize(dir) : { bytes: fileBytes, files: 1, capped: false, measured_at: null }
 interface Looks {
   scanned: OrphanLooks['scanned']
   clones: Map<string, string[]>
@@ -101,8 +116,9 @@ async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStora
     size: folder.kind === 'root' && root !== null ? root.size : cachedSize(folder.path),
     owned: folder.owned !== null,
   }))
-  const targets = plans.get(task.id, async () => (await planClean(task)).plan.targets.map((target) => target.dir))
-  const rebuildable = targets === null ? null : sumSizes(targets.map((dir) => cachedSize(dir)))
+  const look = plans.get(task.id, async () => lookAtPlan(task))
+  const targets = look?.targets ?? null
+  const rebuildable = targets === null ? null : sumSizes(targets.map(targetSize))
   return {
     task_id: task.id,
     title: task.title,
@@ -112,6 +128,7 @@ async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStora
     rebuildable_bytes: targets !== null && targets.length === 0 ? 0 : (rebuildable?.bytes ?? null),
     folders,
     root,
+    clean_kept_until: look?.keptUntil ?? null,
     move: await previewRootMove(task),
   }
 }

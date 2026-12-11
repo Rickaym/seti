@@ -1083,7 +1083,9 @@ interrupted only for that.
   links from its cache copied every package into every checkout.
 - SBX-23: Before every start of a rooted agent's sandbox the control room MUST check that `rw/`,
   `rw/home`, `rw/tmp` and `rw/work` are each a real folder, not a link, and refuse to start
-  otherwise, naming the folder. Inside the agents root a sandbox MAY mount only the agent's own
+  otherwise, naming the folder. A `rw/tmp` that is simply missing inside a real `rw/` is made again,
+  mode 700, and audited instead; a missing `rw/home` or `rw/work`, or a link anywhere, still
+  refuses. Inside the agents root a sandbox MAY mount only the agent's own
   `rw/` and `files/`; a folder above the agents root MUST be refused for a rooted agent and is
   covered over it for an older one.
   Why: the agent can rename those folders and plant a link that the control room would then
@@ -2698,9 +2700,13 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   move, waiting with the reason, or skipped with the reason.
 - RES-16: Clean removes only rebuildable folders (dependencies, virtualenvs, caches by name; build
   output only where its repository ignores it) inside folders the control room made for one agent,
-  and only those both its preview and the confirm name. In an agent's root it also empties the
-  root's `/tmp` and never enters the control room's own state beside `rw/` (run files, ssh files,
-  secrets). It MUST NOT remove a folder version control
+  and only those both its preview and the confirm name. In an agent's root it also removes the
+  entries of the root's `/tmp` nobody used or changed for `tmp_idle` that hold no unsaved work
+  (RES-25), the same rule as the nightly sweep (DRM-20), and never enters the control room's own
+  state beside `rw/` (run files, ssh files, secrets). No clean of any kind removes `rw/` or its
+  `home`, `tmp` or `work` folder themselves, only what is in them. During a moved root's
+  `move_grace` (ENT-27) no clean removes anything in its `/tmp` or home; Storage says until when on
+  the agent's row and counts none of it as what Clean would free. It MUST NOT remove a folder version control
   tracks files in, reach through a symlink, or run while the agent runs a turn or background work.
   Every removal, by Clean or of an orphan, is audited with its path and the bytes freed, never
   file contents.
@@ -2711,7 +2717,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   unsaved work (RES-25) MUST NOT be removed; it is listed with the reason. One whose check has not
   answered yet is listed as being checked and stays until it answers.
 - RES-18: The automatic clean is off by default. When on, it cleans agents idle past 7, 14 or 30
-  days and archived agents, never a running one, and records what it freed.
+  days and archived agents, never a running one, and records what it freed. It removes what Clean
+  would (RES-16), with the same `/tmp` rule and move grace.
 - RES-19: Sizes are measured in the background; a read MUST NOT wait for a walk. The background walk
   runs to the end within `size_walk_full`, resting after each slice as long as the slice took, and a
   size then stands for `size_ttl` or 30 times its walk's length, whichever is longer. A walk on a
