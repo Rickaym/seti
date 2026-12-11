@@ -1,4 +1,3 @@
-import fs from 'node:fs'
 import {
   diskDockerText,
   diskHoldsText,
@@ -6,12 +5,13 @@ import {
   formatBytes,
   NO_DISK_HEALTH,
   type DiskHealth,
-  type DiskHold,
   type DiskLevel,
   type DiskWatch,
 } from '@seti/shared'
 import { audit } from './audit.js'
-import { SCRATCH_ROOT, SETI_HOME } from './config.js'
+import { diskFloor, floorUnder, freshFloorRefusal } from './disk-floor.js'
+import { diskMounts, type Mount } from './disk-mounts.js'
+import { readRoom } from './disk-room.js'
 import { diskLevel, diskTrend, TREND_WINDOW_MS, worsened, worstLevel } from './disk-trend.js'
 import { dockerBytesOn } from './docker-usage.js'
 import { errorText } from './error-text.js'
@@ -26,49 +26,29 @@ const NOTIFY_EVERY_MS = 24 * 60 * 60_000
 const PAUSED_JOBS = ['nightly dreams', 'EA search indexing'] as const
 
 let health: DiskHealth = NO_DISK_HEALTH
-let postgresDir: { dir: string | null } | null = null
 
-/** The disks as last read; nothing until the first read. */
-export const diskHealth = (): DiskHealth => health
+/** What waits while a disk is under Seti's floor, besides the optional jobs. */
+const FLOOR_PAUSED = ['new turns and agents', 'clones and worktrees Seti makes'] as const
+
+/** The disks as last read, with the floor as last read; nothing until the first read. */
+export const diskHealth = (): DiskHealth => {
+  const floor = diskFloor()
+  const paused = floor.under ? [...FLOOR_PAUSED, ...PAUSED_JOBS] : health.paused
+  return { ...health, paused, floor }
+}
 
 /** Why Seti's own optional jobs wait now, or null when they may run. */
 export const diskPause = (): string | null =>
-  health.level === 'failure' ? 'a disk Seti uses is nearly full, so Seti pauses its optional jobs' : null
-
-interface Mount {
-  path: string
-  holds: DiskHold[]
-  dev: number
-}
-
-/** The disks holding Seti's data, the work root and PostgreSQL's data, one entry per device. */
-async function mounts(): Promise<Mount[]> {
-  postgresDir ??= { dir: await diskStore.postgresDir() }
-  const wanted: [DiskHold, string | null][] = [
-    ['data', SETI_HOME],
-    ['work', SCRATCH_ROOT],
-    ['postgres', postgresDir.dir],
-  ]
-  const found: Mount[] = []
-  for (const [hold, dir] of wanted) {
-    const stat = dir === null ? null : await fs.promises.stat(dir).catch(() => null)
-    const same = stat === null ? undefined : found.find((mount) => mount.dev === stat.dev)
-    if (same !== undefined) {
-      same.holds.push(hold)
-    } else if (stat !== null && dir !== null) {
-      found.push({ path: dir, holds: [hold], dev: stat.dev })
-    }
-  }
-  return found
-}
+  floorUnder() || health.level === 'failure'
+    ? 'a disk Seti uses is nearly full, so Seti pauses its optional jobs'
+    : null
 
 async function readDisk(mount: Mount, at: number): Promise<DiskWatch | null> {
-  const stats = await fs.promises.statfs(mount.path).catch(() => null)
-  if (stats === null) {
+  const room = await readRoom(mount.path)
+  if (room === null) {
     return null
   }
-  const total = stats.blocks * stats.bsize
-  const free = stats.bavail * stats.bsize
+  const { total, free } = room
   const key = mount.holds.join('+')
   await diskStore.add(key, new Date(at).toISOString(), free, total)
   const trend = diskTrend(await diskStore.since(key, new Date(at - TREND_WINDOW_MS).toISOString()), total, at)
@@ -106,10 +86,13 @@ export async function announce(before: DiskLevel | null, next: DiskHealth, at: n
     return
   }
   await diskStore.notified(next.level, new Date(at).toISOString())
+  const floorSaid = next.level === 'failure' && floorUnder()
   const lines = next.disks.filter((disk) => disk.level !== 'ok').map(diskLine)
   const paused = next.paused.length > 0 ? ` Paused: ${next.paused.join(', ')}.` : ''
   const body = `${lines.join(' ')}${paused} Open Storage to free space.`
-  await pushToEveryDevice({ title: TITLES[next.level], body, tag: 'disk', url: '/#settings/storage', kind: 'disk' })
+  if (!floorSaid) {
+    await pushToEveryDevice({ title: TITLES[next.level], body, tag: 'disk', url: '/#settings/storage', kind: 'disk' })
+  }
   await audit.record({
     actor: 'system',
     kind: 'system.disk_level_changed',
@@ -119,25 +102,33 @@ export async function announce(before: DiskLevel | null, next: DiskHealth, at: n
   })
 }
 
-/** Reads every disk once, keeps the sample and tells the user when one got worse. */
+/**
+ * Reads every disk once, keeps the sample and tells the user when one got worse; the floor's
+ * own notice already told them when a disk under it is nearly full.
+ */
 export async function checkDisks(at = Date.now()): Promise<DiskHealth> {
   const before = health.checked_at === null ? null : health.level
-  const disks = (await Promise.all((await mounts()).map(async (mount) => readDisk(mount, at)))).filter(
+  const disks = (await Promise.all((await diskMounts()).map(async (mount) => readDisk(mount, at)))).filter(
     (disk) => disk !== null,
   )
   const level = worstLevel(disks.map((disk) => disk.level))
-  health = { level, disks, checked_at: new Date(at).toISOString(), paused: level === 'failure' ? [...PAUSED_JOBS] : [] }
+  const paused = level === 'failure' ? [...PAUSED_JOBS] : []
+  health = { level, disks, checked_at: new Date(at).toISOString(), paused, floor: diskFloor() }
   await diskStore.prune(new Date(at - TREND_WINDOW_MS).toISOString())
   await announce(before, health, at)
-  return health
+  return diskHealth()
 }
 
 let checking: Promise<DiskHealth> | null = null
 
-/** The disks as read within `maxAgeMs`, else read now; statfs is cheap, so opening Storage may. */
+/**
+ * The disks as read within `maxAgeMs`, else read now, and the floor as read within seconds;
+ * statfs is cheap, so opening Storage may.
+ */
 export async function diskHealthWithin(maxAgeMs: number, at = Date.now()): Promise<DiskHealth> {
+  await freshFloorRefusal(at)
   if (health.checked_at !== null && at - Date.parse(health.checked_at) <= maxAgeMs) {
-    return health
+    return diskHealth()
   }
   checking ??= checkDisks(at).finally(() => {
     checking = null

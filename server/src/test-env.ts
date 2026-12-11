@@ -33,6 +33,9 @@ const proven = [
 ]
 fs.writeFileSync(proof, JSON.stringify({ rows: proven.flat() }))
 process.env.SETI_PROOF_FILE ??= proof
+/** Every disk reads as one with room; the disk floor tests write their own readings here. */
+process.env.SETI_TEST_DISK_FILE ??= path.join(root, 'disk.json')
+fs.writeFileSync(process.env.SETI_TEST_DISK_FILE, JSON.stringify({ free: 500 * 1024 ** 3, total: 1024 ** 4 }))
 /** The sample mod joins the mod host, off until a test turns it on. */
 process.env.SETI_TEST_MODS ??= '1'
 

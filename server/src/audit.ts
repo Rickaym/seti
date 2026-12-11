@@ -241,27 +241,33 @@ export async function auditTask(
   })
 }
 
-/** Records a message the user sent, and whether it was queued for or stopped the running turn. */
+const SENT_SUMMARY = {
+  queued: (title: string) => `Queued a message for the running turn of task "${title}"`,
+  interrupted: (title: string) => `Interrupted the agent with a message to task "${title}"`,
+  held: (title: string) => `Sent a message to task "${title}", held until the disk has room`,
+} as const
+
+/**
+ * Records a message the user sent, and whether it was queued for or stopped the running turn, or
+ * waits for disk space.
+ */
 export async function auditMessage(
   task: { id: string; title: string },
   prompt: string,
-  outcome: SendOutcome,
+  outcome: SendOutcome | 'held',
   extra: AuditDetail = {},
 ): Promise<void> {
   if (outcome === 'started') {
     await auditTask('task.message_sent', task, { prompt, ...extra })
     return
   }
-  const queued = outcome === 'queued'
   await record({
     actor: 'user',
     kind: 'task.message_sent',
     subject_type: 'task',
     subject_id: task.id,
-    summary: queued
-      ? `Queued a message for the running turn of task "${task.title}"`
-      : `Interrupted the agent with a message to task "${task.title}"`,
-    detail: { title: task.title, prompt, ...extra, ...(queued ? { queued: true } : { interrupted: true }) },
+    summary: SENT_SUMMARY[outcome](task.title),
+    detail: { title: task.title, prompt, ...extra, [outcome]: true },
   })
 }
 

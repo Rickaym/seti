@@ -732,6 +732,17 @@ Containers run without an AppArmor profile: an engine in a user namespace cannot
 docker-default, so their confinement is the user namespace, seccomp, Docker's default
 capabilities and the sandbox, and they can create nested user namespaces as the agent can.
 
+## A full disk pauses new work
+
+Seti starts no new turn, agent, worktree, dream or index job while a disk it uses has less free
+space than 5 percent of the disk or 10 GB, whichever is larger, and starts them again once free
+space is a fifth above that. Running turns go on. Your messages to an agent wait and go in order
+once there is room; the EA and agents are told why instead. On PostgreSQL's disk, when it is on
+this machine and shares a disk with Seti's data folder, Seti keeps a reserve file of up to 2 GB in
+`~/.seti/reserve/` and deletes it when free space falls to half the floor, so the database can
+finish its writes. That file is the only one Seti deletes for this, by its exact path and never
+through a link.
+
 ## Agents can message each other
 
 Every agent is in the one group chat at every Seti control level (CHAT-1). It posts by appending

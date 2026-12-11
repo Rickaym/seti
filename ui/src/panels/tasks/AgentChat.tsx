@@ -5,6 +5,7 @@ import { useTranscriptBlocks } from '@/hooks/useTranscriptBlocks'
 import { confirmedIds } from '@/lib/pending-sends'
 import { CompactingNote } from '@/panels/tasks/CompactingNote'
 import { Composer } from '@/panels/tasks/Composer'
+import { DiskWaitNotice } from '@/panels/tasks/DiskWaitNotice'
 import { TaskFailure } from '@/panels/tasks/FailureNotice'
 import { LimitWaitNotice } from '@/panels/tasks/LimitWaitNotice'
 import { PendingSends } from '@/panels/tasks/PendingSends'
@@ -94,7 +95,12 @@ export function AgentChat({
         {(status === 'error' || status === 'interrupted') && (
           <TaskFailure task={task} status={status} onChanged={host.onChanged} />
         )}
-        {status === 'waiting' && <LimitWaitNotice task={task} onChanged={host.onChanged} />}
+        {status === 'waiting' &&
+          (task.disk_wait === null ? (
+            <LimitWaitNotice task={task} onChanged={host.onChanged} />
+          ) : (
+            <DiskWaitNotice taskId={task.id} wait={task.disk_wait} onChanged={host.onChanged} />
+          ))}
         {compacting !== null && <CompactingNote since={compacting} />}
         {shell !== null && (
           <div className="mt-3">

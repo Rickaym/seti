@@ -264,8 +264,12 @@ function idleTag(view: TaskView, age: string): string {
     : `IDLE ${age}`
 }
 
-/** A wait on a usage limit, with when Seti continues the agent by itself. */
-function limitTag(wait: LimitWait | null): string {
+/** A wait on a usage limit or for disk space, with when Seti continues the agent by itself. */
+function waitTag(task: Pick<TaskView['task'], 'limit_wait' | 'disk_wait'>): string {
+  if (task.disk_wait !== null) {
+    return 'WAITING FOR DISK SPACE, continues by itself once the disk is back over its floor'
+  }
+  const wait: LimitWait | null = task.limit_wait
   const when = (wait?.resets_at ?? null) === null ? 'when the limit allows' : `at ${wait?.continues_at ?? ''}`
   return `WAITING FOR ITS USAGE LIMIT, continues by itself ${when}`
 }
@@ -290,7 +294,7 @@ function statusTag(view: TaskView, now: number): string {
     case 'interrupted':
       return `${view.status.toUpperCase()} ${age} ago`
     case 'waiting':
-      return limitTag(view.task.limit_wait)
+      return waitTag(view.task)
   }
 }
 

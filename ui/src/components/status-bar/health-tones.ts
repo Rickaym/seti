@@ -1,3 +1,4 @@
+import type { DiskHealth, DiskLevel } from '@seti/shared'
 import { useConnection } from '@/components/status-bar/connection'
 import {
   apiTone,
@@ -13,6 +14,9 @@ import { useResourceSummary } from '@/hooks/useResources'
 import { useCapabilitySummary, useChannelsSummary } from '@/hooks/useSummaries'
 import { useSystem } from '@/hooks/useSystem'
 
+/** A disk under Seti's floor warns even when no disk is nearly full by its share. */
+const shownLevel = (disk: DiskHealth): DiskLevel => (disk.level === 'ok' && disk.floor.under ? 'warning' : disk.level)
+
 /** The tone of each health item by its key, as the bar colours it. */
 export function useHealthToneMap(): Readonly<Record<string, StatusTone>> {
   const connection = useConnection().state
@@ -26,7 +30,7 @@ export function useHealthToneMap(): Readonly<Record<string, StatusTone>> {
     channels: channels ? channelsTone(channels) : 'default',
     api: apiTone(connection),
     sandbox: system?.sandbox ? sandboxTone(system.sandbox.enabled) : 'default',
-    disk: system ? diskTone(system.disk.level) : 'default',
+    disk: system ? diskTone(shownLevel(system.disk)) : 'default',
     push: system ? pushTone(system.push) : 'default',
   }
 }

@@ -50,6 +50,7 @@ import type { ActionHandlers } from '@/panels/tasks/agent-actions'
 import { useAgentFrame, type AgentFrame } from '@/panels/tasks/agent-frame'
 import { diffOpenerOf, panelOpeners, rightPanel, useAgentPanel } from '@/panels/tasks/agent-panel'
 import type { CommandHost, SettingsRequest } from '@/panels/tasks/commands/types'
+import { waitKind } from '@/panels/tasks/status-label'
 import { DiffOpenerContext } from '@/panels/tasks/turn-edits'
 import { useCompactingResync } from '@/panels/tasks/useCompactingResync'
 import { useMarkSeen } from '@/panels/tasks/useMarkSeen'
@@ -248,7 +249,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   const pill = (
     <>
       <HeaderUnseenDot unseen={task.unseen} status={status} />
-      <StatusPill status={shownStatus} subagents={runningSubagents} />
+      <StatusPill status={shownStatus} subagents={runningSubagents} wait={waitKind(task)} />
       {badges}
     </>
   )

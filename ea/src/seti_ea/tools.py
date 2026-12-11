@@ -30,6 +30,7 @@ from seti_ea.format import (
     and_list,
     asked,
     clip,
+    disk_wait,
     duration,
     headings,
     limit_wait,
@@ -478,8 +479,8 @@ TOOL_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "stop_task",
-        "Stop a running task's current turn, or keep a task waiting for its usage limit from continuing "
-        "by itself. Ask first unless the user named this one agent to stop.",
+        "Stop a running task's current turn, or keep a task waiting for its usage limit or for disk space "
+        "from continuing by itself. Ask first unless the user named this one agent to stop.",
         {"task": TASK_REF},
         ["task"],
     ),
@@ -805,9 +806,17 @@ def todo_line(task: Mapping[str, Any]) -> str | None:
 
 
 def wait_note(task: Mapping[str, Any], now: datetime) -> str:
-    """`, continues by itself in 2 hours` for a task waiting for its usage limit, else nothing."""
+    """`, continues by itself in 2 hours` for a task waiting for its usage limit or for disk
+    space, else nothing."""
+    if disk_wait(task):
+        return f" ({disk_wait(task)}), continues by itself once the disk has room"
     words = limit_wait(task, now)
     return f", {words}" if words else ""
+
+
+def state_word(task: Mapping[str, Any]) -> str:
+    """The status in words, naming disk space for a task that waits for it."""
+    return "waiting for disk space" if disk_wait(task) else status_word(shown_status(task))
 
 
 def shown_status(task: Mapping[str, Any]) -> str:
@@ -1257,9 +1266,7 @@ class EaTools:
                 "" if ref or len(names) < 2 else f" in {names.get(str(t.get('workspace_id')), 'a workspace')}"
             )
             seen = ", not seen yet" if t.get("unseen") is True else ""
-            state = (
-                f"{status_word(shown_status(t))}{question_note(t)}{status_note(t)}{wait_note(t, now)}{seen}"
-            )
+            state = f"{state_word(t)}{question_note(t)}{status_note(t)}{wait_note(t, now)}{seen}"
             lines.append(
                 f"- {title_of(t)}{where}: {state}, {task_repos(t)}, updated {ago(t.get('updated_at'), now)}"
             )
@@ -1322,7 +1329,7 @@ class EaTools:
         now = self._now()
         worktree = " in a worktree" if task.get("worktree") is True else ""
         lines = [
-            f"Task {title_of(task)} is {status_word(shown_status(task))}, in {task_repos(task)}"
+            f"Task {title_of(task)} is {state_word(task)}, in {task_repos(task)}"
             f"{worktree}. Started {ago(task.get('created_at'), now)}, last change "
             f"{ago(task.get('updated_at'), now)}. Cost so far at API prices {money(task.get('cost_usd'))}."
         ]
@@ -1348,6 +1355,12 @@ class EaTools:
         if limit_wait(task, now):
             reason = clip(str((task.get("limit_wait") or {}).get("reason")), 160)
             lines.append(f"A usage limit stopped its turn ({reason}); it {limit_wait(task, now)}.")
+        if disk_wait(task):
+            held = plural(int((task.get("disk_wait") or {}).get("messages") or 0), "message")
+            lines.append(
+                f"Its turn could not start: the disk is under Seti's floor ({disk_wait(task)}). Seti holds "
+                f"{held} for it and continues it by itself once the disk has room."
+            )
         outward = task.get("outward_count")
         if isinstance(outward, int) and outward > 0:
             lines.append(f"It made {plural(outward, 'call')} that reach outside the machine.")
