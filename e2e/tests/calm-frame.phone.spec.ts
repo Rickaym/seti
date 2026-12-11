@@ -7,6 +7,7 @@ import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Tabs' })
 const tab = (page: Page, name: string) => tabs(page).getByRole('button', { name, exact: true })
 const more = (page: Page) => page.getByRole('region', { name: 'More' })
+const eaRow = (page: Page) => more(page).getByRole('button', { name: 'EA', exact: true }).first()
 const hashOf = (page: Page) => new URL(page.url()).hash
 
 test('the phone shows the sky strip and four tabs, and an open agent takes the whole screen', async ({ page }) => {
@@ -43,7 +44,7 @@ test('More holds the tools, the EA and the pad, and opens Settings as a list the
     await expectTouchTarget(grid.getByRole('button', { name, exact: true }), `${name} tile`, 'both')
   }
   await expect(more(page).getByRole('textbox', { name: 'Pad' })).toBeVisible()
-  await expect(more(page).getByRole('button', { name: 'EA', exact: true })).toBeVisible()
+  await expect(eaRow(page)).toBeVisible()
   await expectFitsPhone(page, 'More in the Calm frame')
 
   await grid.getByRole('button', { name: 'Settings', exact: true }).tap()
@@ -57,7 +58,7 @@ test('More holds the tools, the EA and the pad, and opens Settings as a list the
 
   await page.goBack()
   await tab(page, 'More').tap()
-  await more(page).getByRole('button', { name: 'EA', exact: true }).tap()
+  await eaRow(page).tap()
   await expect.poll(() => hashOf(page)).toBe('#ea')
   await expect(more(page)).toHaveCount(0)
 })

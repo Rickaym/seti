@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { useId, useSyncExternalStore, type ReactElement } from 'react'
 import { NewsDot } from '@/components/NewsDot'
 import { DetailPane, ListPane } from '@/components/SplitPane'
+import { useCalmLayout } from '@/components/theme/layout'
 import { useNarrow } from '@/hooks/useMedia'
 import { useNewsPages } from '@/lib/mod-views'
 import { PANES } from '@/lib/pane-size'
@@ -21,6 +22,7 @@ import { ReposPage } from '@/panels/settings/ReposPage'
 import { ResourcesPage } from '@/panels/settings/ResourcesPage'
 import { RuntimesPage } from '@/panels/settings/RuntimesPage'
 import { SandboxPage } from '@/panels/settings/SandboxPage'
+import { SettingsGroupsNav } from '@/panels/settings/SettingsGroupsNav'
 import { SharedToolsPage } from '@/panels/settings/SharedToolsPage'
 import { SharingPage } from '@/panels/settings/SharingPage'
 import { SignInPage } from '@/panels/settings/SignInPage'
@@ -130,19 +132,40 @@ function SettingsNav({ selected, opened, nested }: { selected: string; opened: b
   )
 }
 
+/** The settings groups in the Calm layout: rows in the sidebar or its own pane, cards on a phone. */
+function CalmSettingsNav({ selected, opened, nested }: { selected: string; opened: boolean; nested: boolean }) {
+  const narrow = useNarrow()
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <SettingsGroupsNav
+        shape={narrow ? 'cards' : 'rows'}
+        selected={opened || !narrow ? selected : null}
+        nested={nested || !opened}
+      />
+    </div>
+  )
+}
+
 export function SettingsPanel({ page, detail }: { page: string | null; detail: string | null }) {
   useSyncExternalStore(settingsPages.subscribe, settingsPages.list)
+  const [calm] = useCalmLayout()
   const opened = page !== null
   const selected = isSettingsPage(page) ? page : DEFAULT_PAGE
-  const nav = <SettingsNav selected={selected} opened={opened} nested={detail !== null} />
+  const Nav = calm ? CalmSettingsNav : SettingsNav
+  const nav = <Nav selected={selected} opened={opened} nested={detail !== null} />
   return (
     <div className="flex h-full min-h-0">
       {useListsInSidebar() ? (
         <SidebarTakeover title="Settings">{nav}</SidebarTakeover>
       ) : (
-        <ListPane detailOpen={opened} pane={PANES.settings} label="Resize settings list" className="bg-card">
-          <div className="flex h-10 shrink-0 items-center border-b border-border px-3">
-            <h1 className="text-sm font-semibold">Settings</h1>
+        <ListPane
+          detailOpen={opened}
+          pane={PANES.settings}
+          label="Resize settings list"
+          className="bg-card calm:bg-sidebar max-md:calm:bg-background"
+        >
+          <div className="flex h-10 shrink-0 items-center border-b border-border px-3 max-md:calm:h-14 max-md:calm:border-b-0 max-md:calm:px-4.5">
+            <h1 className="text-sm font-semibold max-md:calm:text-xl">Settings</h1>
           </div>
           {nav}
         </ListPane>
