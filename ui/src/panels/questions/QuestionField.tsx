@@ -26,7 +26,7 @@ interface FieldProps {
 }
 
 const OPTION =
-  'focus-ring flex min-h-9 w-full items-start gap-2 border border-border px-3 py-2 text-left text-sm hover:bg-accent pointer-coarse:min-h-11'
+  'focus-ring flex min-h-9 w-full items-start gap-2 border border-border px-3 py-2 text-left text-sm hover:bg-accent pointer-coarse:min-h-11 calm:gap-2.5 calm:rounded-[11px] calm:border-input calm:py-2.5'
 
 function OptionText({ option }: { option: QuestionOption }) {
   return (
@@ -52,7 +52,7 @@ function YesNo({ question, draft, onDraft }: FieldProps) {
               role="radio"
               aria-checked={picked}
               variant={picked ? 'default' : 'outline'}
-              className="min-w-20 flex-1 sm:flex-none"
+              className="min-w-20 flex-1 sm:flex-none calm:h-10 calm:rounded-[11px]"
               onClick={() => {
                 onDraft(toggleOption(question, draft, option.label))
               }}
@@ -79,7 +79,7 @@ function SingleChoice({ question, draft, onDraft }: FieldProps) {
             type="button"
             role="radio"
             aria-checked={picked}
-            className={cn(OPTION, picked && 'border-primary bg-accent')}
+            className={cn(OPTION, picked && 'border-primary bg-accent calm:border-foreground')}
             onClick={() => {
               onDraft(toggleOption(question, draft, option.label))
             }}
@@ -201,6 +201,7 @@ export function QuestionField({ question, draft, onDraft, onDismiss }: FieldProp
         <Input
           aria-label={`Other answer to ${question.header}`}
           placeholder={server === null ? 'Other: in your own words' : 'Your answer'}
+          className="calm:h-10 calm:rounded-[11px]"
           value={draft.other}
           maxLength={QUESTION_OTHER_MAX}
           onChange={(event) => {
