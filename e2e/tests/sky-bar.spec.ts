@@ -26,6 +26,13 @@ const sunBelow = (page: Page) => skyBand(page).locator('circle[fill="none"][stro
 
 test.use({ layout: 'calm' })
 
+/** The words beside the band name no sunrise or sunset, and no location left unset. */
+async function expectQuietReadout(page: Page, state: string): Promise<void> {
+  const readout = appHeader(page).locator('[data-slot="sky-readout"]')
+  await expect(readout, state).not.toContainText(/Sunset|Sunrise|Time zone/)
+  await expect(readout.locator('svg.lucide-map-pin-off'), state).toHaveCount(0)
+}
+
 test.afterEach(async ({ request }) => {
   await resetWeatherMod(request)
 })
@@ -50,6 +57,7 @@ test('a new install draws the sun and moon and looks nothing up until Weather is
   await page.goto('/')
   await expect(skyBand(page)).toHaveAttribute('data-weather', 'off')
   await expect(skyBand(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expectQuietReadout(page, 'weather off')
   expect(asked).toEqual([])
 })
 
@@ -65,6 +73,7 @@ test('with Weather on the band draws each condition and names it', async ({ page
     await page.goto(`/?weather=${condition}`)
     await expect(skyBand(page), condition).toHaveAccessibleName(new RegExp(`\\. ${words}$`))
     await expect(skyBand(page).locator('canvas')).toHaveCount(3)
+    await expectQuietReadout(page, condition)
   }
 })
 

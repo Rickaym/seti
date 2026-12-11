@@ -3337,8 +3337,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   MAY draw the weather into it through the `sky` point, at most one entry per mod and one sky mod
   drawing at a time; third-party mods MUST NOT. The band shows the mod's reading only once it is
   ready, so a reading that is off, loading or missing leaves the day drawn and says nothing. The
-  `header` view place is retired. Beside the band the Calm sky bar names the time, the weather in
-  words and the next sunrise or sunset; the band or the words open Today (a sheet on a phone) with
+  `header` view place is retired. Beside the band the Calm sky bar names the time and, once a
+  reading is ready, the weather in words, and nothing about sunrise, sunset or an unset place; the band or the words open Today (a sheet on a phone) with
   sunrise, sunset, the day's length, the moon, where the day is placed, the sky mod's hours and
   facts, its settings as its own page saves them, and links to that page.
 
@@ -3487,9 +3487,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   in an outline for waiting. Only the
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
   agent list opens with the Needs you agents in one raised tray, each with its reason line, then
-  Running and Idle, each group with its count. A running row shows its live line and its steps
-  done; a row waiting for a usage limit (TURN-22) shows when it continues as its reason line, and one
-  waiting for disk space (RES-35) its free space and the floor; no row shows a PR or its checks, which the open agent's header carries (API-26). An
+  Running and Idle, each group with its count. On a phone the tray is a band across the screen
+  between hairlines, its rows on the same edge as the rows below, and it is absent when empty. A
+  running row shows its live line and its steps done; a row waiting for a usage limit (TURN-22)
+  shows when it continues as its reason line, and one waiting for disk space (RES-35) its free
+  space and the floor; no row shows a PR or its checks, which the open agent's header carries
+  (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
   as a stripe or a tinted row. Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
