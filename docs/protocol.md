@@ -3353,7 +3353,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   warning health items, and the mark counts them. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least the classic height, clear of the window's own
-  controls, draggable where it holds no control. Under it a sidebar holds New agent, search, Home, Requests and the EA, the agent list, and at
+  controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home, Requests and the EA, the agent list, and at
   its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
   Context, the sections mods add, the group chat and Settings, each with its count and a mark on
   the open page or the open group chat, which docks in the agent's right panel slot.
@@ -3376,7 +3376,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
   agent list opens with the Needs you agents in one raised tray, each with its reason line, then
   Running and Idle, each group with its count. A running row shows its live line and its steps
-  done; no row shows a PR or its checks, which the open agent's header carries (API-26). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
+  done; no row shows a PR or its checks, which the open agent's header carries (API-26). An
+  agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
+  as a stripe or a tinted row. Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.

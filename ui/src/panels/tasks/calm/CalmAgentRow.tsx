@@ -12,6 +12,7 @@ import { ModStatusMarker } from '@/panels/tasks/ModStatusMarker'
 import { UnseenDot } from '@/panels/tasks/UnseenDot'
 import { AGENT_DRAG_TYPE, rowHint, type AgentRow } from '@/panels/tasks/agent-list'
 import { reasonLine, statusLightTitle } from '@/panels/tasks/status-label'
+import { AgentTick } from './AgentTick'
 import { CalmArchiveButton, FADES_FOR_ARCHIVE } from './CalmArchiveButton'
 import { liveLine, stepCount } from './row-meta'
 import { CALM_ROW } from './row-style'
@@ -90,7 +91,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
             onOpen(task.id)
           }}
           aria-current={selected ? 'true' : undefined}
-          className={cn(CALM_ROW, selected && (task.color === null ? 'bg-accent' : 'agent-tint'), archiving && 'pr-12')}
+          className={cn(CALM_ROW, selected && 'bg-accent', archiving && 'pr-12')}
         >
           <ModAgentAccent
             status={status}
@@ -99,6 +100,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
             place={place}
             className="-my-1.5 -ml-1.5 self-stretch"
           />
+          <AgentTick color={task.color} className="top-2.5" />
           <RowGlyph row={row} place={place} />
           <span className="min-w-0 flex-1">
             <span className="flex h-5 min-w-0 items-center gap-1.5">

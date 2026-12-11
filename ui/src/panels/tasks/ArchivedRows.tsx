@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { bytesLabel } from '@/panels/resources/format'
 import { ArchivedLight } from '@/panels/tasks/StatusPill'
 import { ROW, rowHint } from '@/panels/tasks/agent-list'
+import { AgentTick } from '@/panels/tasks/calm/AgentTick'
 import { CALM_ROW } from '@/panels/tasks/calm/row-style'
 
 /** An archived row's height before it is measured: one line of text, padding and a border. */
@@ -41,11 +42,12 @@ const ArchivedListItem = memo(function ArchivedListItemView({ task, selected, ca
         }}
         className={cn(
           calm ? CALM_ROW : cn(ROW, 'agent-stripe'),
-          selected && (task.color === null ? 'bg-accent' : 'agent-tint'),
+          selected && (calm || task.color === null ? 'bg-accent' : 'agent-tint'),
         )}
       >
         {calm ? (
           <>
+            <AgentTick color={task.color} className="top-2.5" />
             <span className="flex h-5 items-center">
               <StatusGlyph state="archived" />
             </span>

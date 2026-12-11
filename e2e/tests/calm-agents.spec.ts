@@ -2,6 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import type { ArchivedTaskEntry } from '@seti/shared'
 import { expectNoPrText, filterList, groupTitles, mockCalmPrs, rowOf, seedCalmAgents } from './support/calm-agents.js'
 import { startCalm } from './support/calm-layout.js'
+import { openSeedDb } from './support/db.js'
 import { apiData, armed, expect, test, toasts } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { deployingAgent } from './support/requests.js'
@@ -149,6 +150,50 @@ test('Up and Down move through the groups, and the rail shows each agent as its 
   await page.keyboard.press('ArrowDown')
   await expect(rail.getByRole('button', { name: next, exact: true })).toBeFocused()
 })
+
+test('the workspace row heads the sidebar, and an agent colour is a rounded tick by its glyph', async ({ page }) => {
+  const seeded = await seedCalmAgents()
+  const db = openSeedDb()
+  await db.run('UPDATE task SET color = ? WHERE id IN (?, ?)', '#5488ec', seeded.plain, seeded.blocked)
+  await db.close()
+  await startCalm(page)
+  await mockCalmPrs(page)
+  await page.goto(`/#agents/${seeded.plain}`)
+  await filterList(sidebar(page), seeded.prefix)
+
+  const switcher = sidebar(page).getByRole('button', { name: /^Workspace: / })
+  const newAgent = sidebar(page).getByRole('button', { name: 'New agent', exact: true }).first()
+  const above = await switcher.boundingBox()
+  const below = await newAgent.boundingBox()
+  expect((above?.y ?? 0) + (above?.height ?? 0)).toBeLessThanOrEqual(below?.y ?? 0)
+  const radius = (node: Element) => getComputedStyle(node).borderTopLeftRadius
+  expect(Number.parseFloat(await switcher.evaluate(radius))).toBeGreaterThan(4)
+  await switcher.click()
+  const menu = page.getByRole('menu')
+  await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveCount(1)
+  expect(Number.parseFloat(await menu.evaluate(radius))).toBeGreaterThan(8)
+  await page.keyboard.press('Escape')
+  await expectTicks(page, seeded)
+})
+
+async function expectTicks(page: Page, seeded: Awaited<ReturnType<typeof seedCalmAgents>>): Promise<void> {
+  for (const row of [rowOf(group(page, 'Idle'), seeded.plain), rowOf(tray(page), seeded.blocked)]) {
+    const tick = row.locator('[data-agent-tick]')
+    await expect(tick).toBeVisible()
+    await expect(row).toHaveCSS('background-image', 'none')
+    const tickBox = await tick.boundingBox()
+    const glyphBox = await row.locator('[data-glyph]').boundingBox()
+    expect((tickBox?.x ?? 0) + (tickBox?.width ?? 0)).toBeLessThan(glyphBox?.x ?? 0)
+    expect(tickBox?.height ?? 0).toBeLessThan(16)
+  }
+  await expect(rowOf(group(page, 'Idle'), seeded.plain)).toHaveAttribute('aria-current', 'true')
+  await expect(rowOf(group(page, 'Idle'), seeded.passing).locator('[data-agent-tick]')).toHaveCount(0)
+
+  await page.keyboard.press('Control+b')
+  const rail = sidebar(page).getByRole('navigation', { name: 'Agents' })
+  await expect(rail.locator(`[data-task-id="${seeded.plain}"] [data-agent-tick]`)).toBeVisible()
+  await page.keyboard.press('Control+b')
+}
 
 test('with the Calm layout off the agent list keeps its classic groups', async ({ page }) => {
   const seeded = await seedCalmAgents()

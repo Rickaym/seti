@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 import { AgentList } from '@/panels/tasks/AgentList'
 import { AgentRail } from '@/panels/tasks/calm/AgentRail'
 import { ToolGrid } from './ToolGrid'
-import { useCalmSidebarOpen } from './sidebar-state'
+import { lendWorkspaceRow, useCalmSidebarOpen } from './sidebar-state'
 import { lendTakeoverActions, lendTakeoverSlot, useTakeoverTitle } from './takeover'
 
 /** The primary sections as labelled rows, or icons in the rail above the agents' glyphs. */
@@ -170,6 +170,7 @@ function FullSidebar({ route }: { route: Route }) {
       <div ref={lendTakeoverSlot} hidden={title === null} className="min-h-0 flex-1 overflow-y-auto" />
       {title === null && (
         <>
+          <div ref={lendWorkspaceRow} data-slot="workspace-row" className="shrink-0 empty:hidden" />
           <div className="flex shrink-0 gap-2 p-2">
             <NewAgentButton rail={false} />
             <SearchButton />

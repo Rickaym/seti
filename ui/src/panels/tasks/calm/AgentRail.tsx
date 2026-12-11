@@ -3,13 +3,13 @@ import { Hint } from '@/components/Hint'
 import { StatusGlyph } from '@/components/StatusGlyph'
 import { glyphName } from '@/components/glyph-name'
 import { useArchivedTasks, useTasks } from '@/hooks/useTasks'
-import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { byState, listedGroups, type AgentRow } from '@/panels/tasks/agent-list'
 import { useLiveSubtasks } from '@/panels/tasks/live-subtasks'
 import { useAgentRows } from '@/panels/tasks/useAgentRows'
 import { useShownWorkspace } from '@/panels/tasks/workspaces/useShownWorkspace'
+import { AgentTick } from './AgentTick'
 import { useRowArrows } from './useRowArrows'
 
 const RailAgent = memo(function RailAgentView({ row, selected }: { row: AgentRow; selected: boolean }) {
@@ -23,15 +23,15 @@ const RailAgent = memo(function RailAgentView({ row, selected }: { row: AgentRow
         data-task-id={task.id}
         aria-label={`${task.title}, ${state}`}
         aria-current={selected ? 'true' : undefined}
-        {...agentColorAttr(task.color)}
         onClick={() => {
           navigate('agents', task.id)
         }}
         className={cn(
-          'focus-ring flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-accent active:bg-accent/70 pointer-coarse:size-11',
-          selected && (task.color === null ? 'bg-accent' : 'agent-tint'),
+          'focus-ring relative flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-accent active:bg-accent/70 pointer-coarse:size-11',
+          selected && 'bg-accent',
         )}
       >
+        <AgentTick color={task.color} className="top-1/2 -translate-y-1/2" />
         <StatusGlyph state={status} label={null} />
       </button>
     </Hint>

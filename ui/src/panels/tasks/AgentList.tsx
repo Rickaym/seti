@@ -1,6 +1,7 @@
 import type { ArchivedTaskEntry, TaskListEntry } from '@seti/shared'
 import { ArrowLeft, Check, ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Hint } from '@/components/Hint'
 import { CHORDS, useChords } from '@/components/shortcuts/chords'
 import { useCalmLayout } from '@/components/theme/layout'
@@ -25,6 +26,7 @@ import { useLiveSubtasks, type LiveSubtasks } from '@/panels/tasks/live-subtasks
 import { useAgentRows } from '@/panels/tasks/useAgentRows'
 import { WorkspaceSwitcher } from '@/panels/tasks/workspaces/WorkspaceSwitcher'
 import { useShownWorkspace } from '@/panels/tasks/workspaces/useShownWorkspace'
+import { useWorkspaceRow } from '@/shell/calm/sidebar-state'
 
 const showAgent = (taskId: string) => {
   navigate('agents', taskId)
@@ -220,6 +222,15 @@ function ArchivedList({
   )
 }
 
+/** The workspace switcher atop the Calm sidebar, or above the list everywhere else. */
+function SwitcherPlace({ inSidebar, children }: { inSidebar: boolean; children: ReactNode }) {
+  const slot = useWorkspaceRow()
+  if (!inSidebar) {
+    return <>{children}</>
+  }
+  return <>{slot !== null && createPortal(children, slot)}</>
+}
+
 /** The agent list with its header, filter, archived view and import, beside the agent. */
 export function AgentList({ selectedId }: { selectedId: string | null }) {
   const { tasks, loaded, error, refresh } = useTasks()
@@ -273,7 +284,9 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
           setImporting(true)
         }}
       />
-      <WorkspaceSwitcher workspaces={view.workspaces} current={view.shown} />
+      <SwitcherPlace inSidebar={calm && !narrow}>
+        <WorkspaceSwitcher workspaces={view.workspaces} current={view.shown} />
+      </SwitcherPlace>
       <ListFailure error={error} loaded={loaded} />
       {showArchived ? (
         <ArchivedList
