@@ -44,6 +44,7 @@ import {
   type LoadedEdges,
   type TimedBlock,
 } from '@/lib/transcript-blocks'
+import { flowEdges, type FlowEdges } from '@/lib/transcript-flow'
 import { FileLink } from '@/panels/files/FileLink'
 import { useFileLinks } from '@/panels/files/file-links'
 import { QuestionCall } from '@/panels/questions/QuestionCall'
@@ -129,7 +130,7 @@ function AssistantMessage({ props, events }: { props: RowProps; events: readonly
   const trimmed = new Set(row.trimmed)
   let call = 0
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 calm-message calm:space-y-0">
       {events.map((event, index) => {
         const key = `${String(row.id)}-${String(index)}`
         if (event.type === 'message' && event.role === 'agent' && event.text.trim() !== '') {
@@ -266,11 +267,23 @@ const sameRow = (a: RowProps, b: RowProps) =>
   sameItems(a.background, b.background) &&
   sameItems(a.orphans, b.orphans)
 
+/** A row too malformed to read has no ends, so it keeps the room around it. */
+function edgesOf(row: WireRow): FlowEdges | null {
+  try {
+    return flowEdges(row)
+  } catch {
+    return null
+  }
+}
+
 /** One message; re-renders only when its own row or linked results change. */
 const TranscriptRow = memo(function MessageView(props: RowProps) {
+  const edges = edgesOf(props.row)
   return shown(props) ? (
     <div
       data-message-id={props.row.id}
+      data-starts={edges?.starts}
+      data-ends={edges?.ends}
       data-orphan={props.orphans.length > 0 ? '' : undefined}
       data-find-text={props.row.kind === 'input' ? '' : undefined}
     >
@@ -405,7 +418,7 @@ export const Transcript = memo(function TranscriptList({
   return (
     <SentCallsContext value={sent}>
       <SessionServersContext value={index.servers}>
-        <div className="space-y-3 calm:space-y-4">
+        <div className="space-y-3 calm-turns calm:space-y-0">
           {views.map((view) => {
             const first = viewStart(view)?.id
             const before = first === undefined ? undefined : placed.before.get(first)
