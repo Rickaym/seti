@@ -4,7 +4,7 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { sidebarButton } from './support/frame.js'
-import { openInGrid } from './support/grid.js'
+import { expectGridOn, openInGrid, toggleGrid } from './support/grid.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
   run,
@@ -117,17 +117,17 @@ test('a terminal moves into the grid and opens alone again, keeping its shell', 
 
   await terminal.getByRole('button', { name: 'Open in grid' }).click()
   const tile = tileIn(page)
-  await expect(page.getByRole('button', { name: 'Grid', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expectGridOn(page, true)
   await run(tile, 'echo tile-pid-$$')
   await expect(screenOf(tile)).toContainText(`tile-pid-${pid}`)
 
   await tile.getByRole('button', { name: 'More terminal actions' }).click()
   await page.getByRole('menuitem', { name: 'Open alone' }).click()
   await expect(page).toHaveURL(/#agents\/terminal\//u)
-  await expect(page.getByRole('button', { name: 'Grid', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await expectGridOn(page, false)
   await expect(screenOf(terminal)).toContainText(`tile-pid-${pid}`)
 
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  await toggleGrid(page)
   await expect(tile).toBeVisible()
   await tile.getByRole('button', { name: 'More terminal actions' }).click()
   await page.getByRole('menuitem', { name: 'Remove from grid' }).click()

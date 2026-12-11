@@ -3,6 +3,7 @@ import { expectNoPrText, filterList, groupTitles, mockCalmPrs, rowOf, seedCalmAg
 import { startCalm } from './support/calm-layout.js'
 import { openSeedDb } from './support/db.js'
 import { armed, expect, test } from './support/fixtures.js'
+import { listMenuButton } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { deployingAgent } from './support/requests.js'
@@ -68,7 +69,7 @@ test('on the phone the list menu puts Archive on every row and one tap archives'
   const title = `${seeded.prefix} plain idle`
   const archive = main(page).getByRole('button', { name: `Archive ${title}`, exact: true })
   await expect(archive).toBeHidden()
-  await main(page).getByRole('button', { name: 'More list actions' }).tap()
+  await listMenuButton(main(page)).tap()
   await page.getByRole('menuitemcheckbox', { name: 'Archive agents' }).tap()
   await expect(archive).toBeVisible()
   await expectTouchTarget(archive, 'Archive', 'both')
