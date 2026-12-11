@@ -10,6 +10,9 @@ export type Pins = Readonly<Record<string, Readonly<Record<string, string>>>>
 
 /** Tests that prove the classic layout is unchanged; they go when the classic layout goes. */
 const CLASSIC_ONLY: Readonly<Record<string, readonly string[]>> = {
+  'calm-agent-colour.spec.ts': [
+    'with the Calm layout off an agent view sets no colour variable and keeps its classic box',
+  ],
   'calm-agent-settings.phone.spec.ts': [
     'with the Calm layout off the phone settings sheet keeps its square corners and underlined tabs',
   ],
