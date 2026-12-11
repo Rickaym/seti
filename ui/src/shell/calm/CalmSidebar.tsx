@@ -1,6 +1,7 @@
 import { ChevronLeft, Plus, Search } from 'lucide-react'
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import { Hint } from '@/components/Hint'
+import { NeedsYouCount } from '@/components/NeedsYouCount'
 import { SectionCount } from '@/components/SectionCount'
 import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-store'
 import { chordAria, chordLabel, CHORDS, sectionChord } from '@/components/shortcuts/chords'
@@ -11,17 +12,17 @@ import { sectionRegistry, useSectionBadge, type SectionKey, type SidebarItem } f
 import { openStartPage } from '@/lib/start-context'
 import { cn } from '@/lib/utils'
 import { AgentList } from '@/panels/tasks/AgentList'
+import { AgentRail } from '@/panels/tasks/calm/AgentRail'
 import { ToolGrid } from './ToolGrid'
 import { useCalmSidebarOpen } from './sidebar-state'
 import { lendTakeoverActions, lendTakeoverSlot, useTakeoverTitle } from './takeover'
 
-/** The primary sections as labelled rows; the rail adds Agents, whose list it has no room for. */
+/** The primary sections as labelled rows, or icons in the rail above the agents' glyphs. */
 const PRIMARY: readonly SectionKey[] = ['home', 'requests', 'ea']
-const RAIL: readonly SectionKey[] = [...PRIMARY, 'agents']
 
-function usePrimarySections(rail: boolean): SidebarItem[] {
+function usePrimarySections(): SidebarItem[] {
   const items = useSyncExternalStore(sectionRegistry.subscribe, sectionRegistry.list)
-  return (rail ? RAIL : PRIMARY).flatMap((key) => items.filter((item) => item.key === key))
+  return PRIMARY.flatMap((key) => items.filter((item) => item.key === key))
 }
 
 function SectionRow({ item, current, rail }: { item: SidebarItem; current: boolean; rail: boolean }) {
@@ -52,7 +53,7 @@ function SectionRow({ item, current, rail }: { item: SidebarItem; current: boole
         )}
       </span>
       {!rail && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
-      {!rail && badge !== null && <SectionCount {...badge} id={countId} className="static translate-x-0" />}
+      {!rail && badge !== null && <NeedsYouCount {...badge} id={countId} />}
     </button>
   )
   const hint = chord === null ? item.label : `${item.label} (${chordLabel(chord)})`
@@ -68,7 +69,7 @@ function SectionRow({ item, current, rail }: { item: SidebarItem; current: boole
 function Sections({ route, rail }: { route: Route; rail: boolean }) {
   return (
     <nav aria-label="Sections" className={cn('flex flex-col gap-0.5', rail ? 'items-center' : 'px-2')}>
-      {usePrimarySections(rail).map((item) => (
+      {usePrimarySections().map((item) => (
         <SectionRow key={item.key} item={item} current={route.section === item.key} rail={rail} />
       ))}
     </nav>
@@ -189,6 +190,8 @@ function Rail({ route }: { route: Route }) {
       <SearchButton />
       <div aria-hidden className="h-px w-8 bg-border" />
       <Sections route={route} rail />
+      <div aria-hidden className="h-px w-8 shrink-0 bg-border" />
+      <AgentRail selectedId={route.section === 'agents' ? route.id : null} />
     </div>
   )
 }
