@@ -38,6 +38,33 @@ function SecondLine({ task, status, light }: LineProps) {
   )
 }
 
+interface PhoneRowProps {
+  back: ReactNode
+  /** The name with its marks, over `line`. */
+  title: ReactNode
+  line: ReactNode
+  tools: ReactNode
+}
+
+/** The Calm phone header row every view of an open agent shares: Back, a name over a line, tools. */
+export function CalmPhoneRow({ back, title, line, tools }: PhoneRowProps) {
+  return (
+    <div
+      data-testid="agent-header"
+      className="flex h-14 shrink-0 items-center gap-0.5 border-b border-border pr-1.5 pl-1 typing:hidden"
+    >
+      {back}
+      <div data-slot="crumb" className="flex min-w-0 flex-1 flex-col justify-center px-1">
+        <div className="flex min-w-0 items-center gap-1.5 [&>h2]:text-[0.9375rem]">{title}</div>
+        {line}
+      </div>
+      <div data-slot="tools" className="flex shrink-0 items-center gap-0.5">
+        {tools}
+      </div>
+    </div>
+  )
+}
+
 interface CalmPhoneHeaderProps extends LineProps {
   title: ReactNode
   subtasks: readonly SubtaskBrief[]
@@ -71,41 +98,42 @@ export function CalmPhoneHeader({
     prs.detail = String(linked)
   }
   return (
-    <div
-      data-testid="agent-header"
-      className="flex h-14 shrink-0 items-center gap-0.5 border-b border-border pr-1.5 pl-1 typing:hidden"
-    >
-      <CalmPhoneBack />
-      <div data-slot="crumb" className="flex min-w-0 flex-1 flex-col justify-center px-1">
-        <div className="flex min-w-0 items-center gap-1.5 [&>h2]:text-[0.9375rem]">
-          {title}
-          <FallbackMark fallback={task.model_fallback} />
-        </div>
-        <SecondLine task={task} {...line} />
-      </div>
-      <div data-slot="tools" className="flex shrink-0 items-center gap-0.5">
-        <HeaderRequests taskId={task.id} pressed={panel.shown === 'requests'} onToggle={on.requests} />
-        <Hint text="Files, terminal and processes">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Panel"
-            aria-pressed={panel.shown !== null}
-            className="size-10 text-muted-foreground"
-            onClick={() => {
-              if (panel.shown === null) {
-                panel.select('files')
-              } else {
-                panel.close()
-              }
-            }}
-          >
-            <PanelRight className="size-5" />
-          </Button>
-        </Hint>
-        {settings}
-        <PhoneActions task={task} subtasks={subtasks} running={running} on={on} extra={[prs]} />
-      </div>
+    <>
+      <CalmPhoneRow
+        back={<CalmPhoneBack />}
+        title={
+          <>
+            {title}
+            <FallbackMark fallback={task.model_fallback} />
+          </>
+        }
+        line={<SecondLine task={task} {...line} />}
+        tools={
+          <>
+            <HeaderRequests taskId={task.id} pressed={panel.shown === 'requests'} onToggle={on.requests} />
+            <Hint text="Files, terminal and processes">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Panel"
+                aria-pressed={panel.shown !== null}
+                className="size-10 text-muted-foreground"
+                onClick={() => {
+                  if (panel.shown === null) {
+                    panel.select('files')
+                  } else {
+                    panel.close()
+                  }
+                }}
+              >
+                <PanelRight className="size-5" />
+              </Button>
+            </Hint>
+            {settings}
+            <PhoneActions task={task} subtasks={subtasks} running={running} on={on} extra={[prs]} />
+          </>
+        }
+      />
       {prsOpen && (
         <LinkedPrs
           task={task}
@@ -114,6 +142,6 @@ export function CalmPhoneHeader({
           }}
         />
       )}
-    </div>
+    </>
   )
 }

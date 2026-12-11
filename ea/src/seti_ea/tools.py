@@ -32,6 +32,7 @@ from seti_ea.format import (
     clip,
     duration,
     headings,
+    limit_wait,
     local_time,
     matching_lines,
     money,
@@ -99,7 +100,7 @@ from seti_ea.toolkit import (
     title_of,
     word_score,
 )
-from seti_ea.usage_view import USAGE_QUERY, usage_lines
+from seti_ea.usage_view import USAGE_QUERY, limit_lines, usage_lines
 from seti_ea.workspace_tools import LIST_WORKSPACES_SPEC, resolve_workspace, workspace_list, workspace_names
 
 TASK_STATUSES = ("running", "idle", "asking", "blocked", "error", "interrupted", "stopped")
@@ -477,7 +478,8 @@ TOOL_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "stop_task",
-        "Stop a running task's current turn. Ask first unless the user named this one agent to stop.",
+        "Stop a running task's current turn, or keep a task waiting for its usage limit from continuing "
+        "by itself. Ask first unless the user named this one agent to stop.",
         {"task": TASK_REF},
         ["task"],
     ),
@@ -604,8 +606,10 @@ TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         "account_status",
         "The Claude account Seti's agents use: the saved login in use, login health, plan usage "
-        "windows and rate limits, and the Claude Code version and default model they run.",
-        {"refresh": {"type": "boolean", "description": "Fetch the usage from Claude again first."}},
+        "windows and rate limits, and the Claude Code version and default model they run; then the "
+        "limits of every account agents sign in with (Claude logins, the Claude token, Codex and "
+        "Gemini keys, custom endpoints), nearest a limit first, or why one has none to read.",
+        {"refresh": {"type": "boolean", "description": "Read the limits from the providers again first."}},
     ),
     ToolSpec(
         "schedule_followup",
@@ -798,6 +802,12 @@ def todo_line(task: Mapping[str, Any]) -> str | None:
         return f"{line}."
     text = current.get("active_form") or current.get("content") or "an item"
     return f'{line}; now: "{clip(str(text), 120)}".'
+
+
+def wait_note(task: Mapping[str, Any], now: datetime) -> str:
+    """`, continues by itself in 2 hours` for a task waiting for its usage limit, else nothing."""
+    words = limit_wait(task, now)
+    return f", {words}" if words else ""
 
 
 def shown_status(task: Mapping[str, Any]) -> str:
@@ -1247,7 +1257,9 @@ class EaTools:
                 "" if ref or len(names) < 2 else f" in {names.get(str(t.get('workspace_id')), 'a workspace')}"
             )
             seen = ", not seen yet" if t.get("unseen") is True else ""
-            state = f"{status_word(shown_status(t))}{question_note(t)}{status_note(t)}{seen}"
+            state = (
+                f"{status_word(shown_status(t))}{question_note(t)}{status_note(t)}{wait_note(t, now)}{seen}"
+            )
             lines.append(
                 f"- {title_of(t)}{where}: {state}, {task_repos(t)}, updated {ago(t.get('updated_at'), now)}"
             )
@@ -1333,6 +1345,9 @@ class EaTools:
             lines.append(f'Its status line reads "{task.get("status_line")}", set {since}.')
         if task.get("status") == "error" and task.get("last_error"):
             lines.append(f"Last error: {clip(str(task.get('last_error')), 200)}")
+        if limit_wait(task, now):
+            reason = clip(str((task.get("limit_wait") or {}).get("reason")), 160)
+            lines.append(f"A usage limit stopped its turn ({reason}); it {limit_wait(task, now)}.")
         outward = task.get("outward_count")
         if isinstance(outward, int) and outward > 0:
             lines.append(f"It made {plural(outward, 'call')} that reach outside the machine.")
@@ -1812,7 +1827,7 @@ class EaTools:
     async def stop_task(self, args: Mapping[str, Any]) -> ToolResult:
         task = await self.resolve_task(arg_str(args, "task"))
         title = title_of(task)
-        if task.get("status") != "running":
+        if task.get("status") not in ("running", "waiting"):
             raise ToolError(
                 f"{title} is not running; it is {status_word(task.get('status'))}. Nothing to stop.",
                 f"{clip(title, 50)} was not running",
@@ -2190,8 +2205,11 @@ class EaTools:
         return f"Claude Code {version} runs agents on {model} unless one picks another model."
 
     async def account_status(self, args: Mapping[str, Any]) -> ToolResult:
-        refresh = arg_bool(args, "refresh")
-        data = await (self._seti.post("/account/refresh") if refresh else self._seti.get("/account"))
+        if arg_bool(args, "refresh"):
+            limits = await _attempt(self._seti.post("/account/limits/refresh", {}))
+        else:
+            limits = await _attempt(self._seti.get("/account/limits"))
+        data = await self._seti.get("/account")
         status: dict[str, Any] = data if isinstance(data, dict) else {}
         now = self._now()
         health = status.get("health") if isinstance(status.get("health"), dict) else {}
@@ -2223,6 +2241,10 @@ class EaTools:
                 f"Task {error.get('task_title')} failed on the login {ago(error.get('at'), now)} "
                 f"({error.get('error')}){said}"
             )
+        if isinstance(limits, SetiError):
+            lines.append(f"Account limits unavailable: {limits.title}.")
+        else:
+            lines.extend(limit_lines(limits, now))
         return ToolResult("\n".join(lines), "Read account status")
 
     def _followup_line(self, item: Mapping[str, Any], now: datetime) -> str:

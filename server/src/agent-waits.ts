@@ -123,8 +123,11 @@ async function deliver(task: Task, status: TaskStatus, waits: readonly AgentWait
   }
 }
 
-/** A turn's end goes once to everyone who waited for it, each in its own lane. */
+/** A turn's end, but not a limit wait, goes once to each who waited for it, in its own lane. */
 export async function deliverAgentWaits(taskId: string, status: TaskStatus): Promise<void> {
+  if (status === 'waiting') {
+    return
+  }
   const waits = await agentWaits.take(taskId)
   const task = waits.length === 0 ? undefined : await tasks.get(taskId)
   if (task !== undefined) {

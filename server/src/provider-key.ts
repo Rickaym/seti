@@ -20,6 +20,10 @@ export async function providerKeyConnection(task: Task, provider: ProviderId): P
 const holdsKey = (provider: ProviderId) => (row: ConnectionRow) =>
   carriesKey(provider)(row) && Object.keys(row.slots).length > 0
 
+/** The connections that hold the provider's key, by id and name; never a value. */
+export const providerKeyConnections = async (provider: ProviderId): Promise<{ id: string; name: string }[]> =>
+  (await connectionRows.list()).filter(holdsKey(provider)).map(({ id, name }) => ({ id, name }))
+
 /** Whether an agent on this credential would hold the provider's key. */
 export const credentialHasKey = async (provider: ProviderId, profileId: string): Promise<boolean> =>
   (await connectionRows.ofProfile(profileId)).some(holdsKey(provider))

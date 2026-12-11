@@ -273,7 +273,8 @@ ACTION_SPECS: list[ToolSpec] = [
     ToolSpec(
         "retry_agent_turn",
         "Send an agent's last message again, as after a turn that failed or that a Seti restart cut "
-        "off, like the Retry turn button under its transcript. With switch_back_model, instead send "
+        "off, like the Retry turn button under its transcript; for an agent waiting for its usage limit "
+        "this continues it now, like its Continue now button. With switch_back_model, instead send "
         "/model with the model Claude Code switched the agent away from after a safeguard refused "
         "a request, like its Switch back button; that waits until the agent's turn ends.",
         {

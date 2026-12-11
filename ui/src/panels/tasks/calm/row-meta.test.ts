@@ -1,6 +1,6 @@
 import type { AgentTodo, PrCheck, PullRequest } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { liveLine, prMeta, stepCount } from './row-meta'
+import { liveLine, prMeta, rowReason, stepCount } from './row-meta'
 
 const URL = 'https://github.com/acme/shop/pull/486'
 
@@ -62,5 +62,25 @@ describe('liveLine', () => {
     const todos = [todo('completed', 'Read'), todo('in_progress', 'Draft the guide', 'Drafting the guide')]
     expect(liveLine({ ...task, todos }, 'running')).toBe('Drafting the guide')
     expect(liveLine(task, 'running')).toBeNull()
+  })
+})
+
+describe('rowReason', () => {
+  const quiet = { blocked: null, last_error: null, status_line: null, limit_wait: null }
+
+  it('gives a waiting agent its continue time on any row, and other resting rows nothing', () => {
+    const wait = {
+      kind: 'plan' as const,
+      resets_at: '2026-12-11T13:00:00.000Z',
+      continues_at: '2026-12-11T13:01:00.000Z',
+      reason: 'limit',
+      continues: 0,
+    }
+    expect(rowReason({ ...quiet, limit_wait: wait }, 'waiting', 'list')).toMatch(/^Waiting for limit, continues at /)
+    expect(rowReason({ ...quiet, limit_wait: { ...wait, resets_at: null } }, 'waiting', 'list')).toBe(
+      'Waiting for limit, continues when the limit allows',
+    )
+    expect(rowReason(quiet, 'idle', 'list')).toBeNull()
+    expect(rowReason({ ...quiet, blocked: 'Asks to use Bash' }, 'blocked', 'needsYou')).toBe('Asks to use Bash')
   })
 })

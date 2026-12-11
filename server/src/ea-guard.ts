@@ -178,3 +178,11 @@ export function refuseDelegates(what: string): void {
     throw new HttpError(403, `The EA cannot ${what}; the user does that in Seti`)
   }
 }
+
+/** Agents change no agent's access; SSH hosts and AWS stay the user's, refused to the EA too. */
+export function refuseAccessChange(kind: AccessKind, what: string): void {
+  refuseAgent(what)
+  if (isSecurityAccess(kind)) {
+    refuseDelegates('choose ssh hosts or AWS for agents')
+  }
+}

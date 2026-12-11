@@ -21,6 +21,8 @@ import { messages, tasks } from './db.js'
 import { followCallGrants, forgetCallGrants } from './egress-grants.js'
 import { withGeminiCost } from './gemini-spend.js'
 import { noteGmailReads } from './gmail/reads.js'
+import { forgetLimitSignals, noteLimitSignals } from './limit-signals.js'
+import { settleLimitEnd, turnStarted } from './limit-wait.js'
 import { reportMemoryEvent } from './memory-scope.js'
 import { serveNode } from './node-link.js'
 import { outwardCalls } from './outward.js'
@@ -94,6 +96,7 @@ async function withCost(taskId: string, m: ClaudeMessage): Promise<ClaudeMessage
 
 async function record(taskId: string, body: MessageBody, events: readonly RuntimeEvent[]): Promise<void> {
   const outward = outwardCalls(events)
+  noteLimitSignals(taskId, body)
   trackToolCalls(taskId, events)
   followCallGrants(taskId, events)
   const row = await appendMessage(taskId, body, outward)
@@ -151,7 +154,8 @@ async function storeRuntimeMessage(taskId: string, runtime: StoredRuntime, paylo
   }
 }
 
-async function reportEnd(taskId: string, status: TaskStatus, lastError: string | null): Promise<void> {
+/** Records how the task stopped working and tells the turn-end listeners. */
+export async function reportTurnEnd(taskId: string, status: TaskStatus, lastError: string | null): Promise<void> {
   await recordTurnOrigin(taskId)
   await tasks.endTurn(taskId, {
     status,
@@ -183,8 +187,15 @@ type Ingest = { [T in JournalEntry['type']]: (taskId: string, entry: EntryOf<T>)
 const ingest: Ingest = {
   // The runtime adapter of the session wrote the payload.
   message: async (taskId, { runtime, payload }) => storeRuntimeMessage(taskId, runtime, payload),
-  'turn.started': async (taskId) => setStatus(taskId, 'running'),
-  'turn.ended': async (taskId, { status, error }) => reportEnd(taskId, status, error),
+  'turn.started': async (taskId) => {
+    forgetLimitSignals(taskId)
+    await turnStarted(taskId)
+    await setStatus(taskId, 'running')
+  },
+  'turn.ended': async (taskId, ended) => {
+    const { status, error } = await settleLimitEnd(taskId, ended)
+    await reportTurnEnd(taskId, status, error)
+  },
   note: async (taskId, { error }) => appendMessage(taskId, { kind: 'seti', payload: { error } }),
   'queued.settled': async (taskId, { promptId, state }) => markQueued(taskId, promptId, state),
   'session.opened': (taskId) => sessionSince.delete(taskId),

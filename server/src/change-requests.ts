@@ -21,7 +21,7 @@ import { answerIfAway } from './away-answers.js'
 import { sandboxed } from './aws-access.js'
 import { inBackground } from './background.js'
 import { closeRequest } from './change-request-notes.js'
-import { refuseAgent } from './ea-guard.js'
+import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { keyAsk, placeKeyRequest } from './key-requests.js'
 import { unloadable } from './mcp-selection.js'
@@ -248,7 +248,7 @@ function pastedKey(request: ChangeRequest, answer: AnswerChangeInput): string | 
 
 /** The user's answer to a request; only the user answers, never the EA or an agent. */
 export async function answerChangeRequest(task: Task, id: string, answer: AnswerChangeInput): Promise<ChangeRequest> {
-  refuseAgent('answer change requests')
+  refuseDelegates('answer change requests')
   const request = await changeRequests.get(id)
   if (request?.task_id !== task.id) {
     throw new HttpError(404, 'No change request with that id for this agent')
@@ -279,7 +279,7 @@ const REFUSED_REASON = 'The sandbox refused this host, and the user chose Allow 
  * answers it with the user's Allow, the path an agent's request takes. Never the EA or an agent.
  */
 export async function allowRefusedHost(task: Task, input: AllowRefusedHostInput): Promise<ChangeRequest> {
-  refuseAgent("allow a host an agent's sandbox refused")
+  refuseDelegates("allow a host an agent's sandbox refused")
   if ((await refusedHostLines.find(task.id, input.host)) === undefined) {
     throw new HttpError(404, `The sandbox of this agent has not refused ${input.host}`)
   }

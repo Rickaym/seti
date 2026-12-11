@@ -9,6 +9,7 @@ import { DEFAULT_PROFILE_ID } from './credentials.js'
 import type { EaNotice } from './ea.js'
 import { INPUT_MODES, type InputMode, type TaskInput } from './inputs.js'
 import { lenientArray, opaque, orDefault, type ResponseSchema } from './lenient.js'
+import { limitWaitField, type LimitWait } from './limit-wait.js'
 import { mcpChoiceFields } from './mcp.js'
 import type { MemoryEvent } from './memory.js'
 import type { ModelFallback } from './model-fallback.js'
@@ -29,7 +30,7 @@ import { TURN_ORIGINS, type TurnOrigin } from './turn-origin.js'
 import type { WarmCacheSeed } from './warm-caches.js'
 import { workspaceId } from './workspaces.js'
 
-export const TASK_STATUSES = ['idle', 'running', 'error', 'stopped', 'interrupted'] as const
+export const TASK_STATUSES = ['idle', 'running', 'error', 'stopped', 'interrupted', 'waiting'] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
 
 /** Where a linked PR stands on GitHub; a draft is still open. */
@@ -363,6 +364,8 @@ export interface Task {
   turn_origin: TurnOrigin | null
   /** Why its work cannot go on without the user, such as a tool call to allow; null otherwise. */
   blocked: string | null
+  /** While it is `waiting`: the usage limit it waits on and when Seti continues it; else null. */
+  limit_wait: LimitWait | null
   /** The agent whose start_task started it; null when the user or the EA started it. */
   delegated_by: string | null
   /** The folder holding every folder Seti keeps for the agent; null for the older layout. */
@@ -585,6 +588,7 @@ export const taskFields = {
   closing_line: maybeText('closing_line'),
   turn_origin: orDefault<TurnOrigin | null>('turn_origin', z.enum(TURN_ORIGINS).nullable(), null),
   blocked: maybeText('blocked'),
+  limit_wait: limitWaitField,
   delegated_by: maybeText('delegated_by'),
   root: maybeText('root'),
 }

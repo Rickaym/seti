@@ -48,7 +48,7 @@ const assistant = (content: unknown[]) => ({
   uuid: randomUUID(),
 })
 
-const LONG_CODE = `Here is the change:\n\n\`\`\`ts\nexport const line = '${'x'.repeat(240)}'\n\`\`\``
+const LONG_CODE = `Here is the change:\n\n\`\`\`ts\nexport const line = '${'x'.repeat(240)}'\nexport const next = line\n\`\`\``
 
 /** An idle task with `steps` assistant messages, written straight into the database. */
 async function seedTask(title: string, steps: number): Promise<string> {

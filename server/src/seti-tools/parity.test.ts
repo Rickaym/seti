@@ -51,8 +51,7 @@ const NOT_FOR_AGENTS: Record<string, string> = {
   set_memory_cap: 'Memory and CPU caps are a security setting only the user changes.',
   set_mcp_default: 'It turns an MCP server on for every agent, the calling one included.',
   add_mcp_server: "A new server's host joins the sandbox's network allowlist.",
-  add_plugin: 'A plugin folder an agent wrote would run its hooks in other agents, unsandboxed ones too.',
-  set_plugin_enabled: 'It turns a plugin on for every new agent.',
+  set_plugin_enabled: 'It turns default plugins and shared tools off for every agent, the calling one included.',
   run_mod_action: 'Agents get one mod_<mod>_<command> tool per mod command offered to them.',
   answer_question:
     "Passes on the user's own answer to an agent's question, and answers a held call only on the user's " +

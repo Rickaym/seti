@@ -1,5 +1,6 @@
+import type { AccountLimit } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { costBasis, usageLines, usageMeter, usageWords } from './format'
+import { accountWords, costBasis, hotElsewhere, usageLines, usageMeter, usageWords } from './format'
 
 const NOW = Date.parse('2026-10-02T10:00:00Z')
 const HOUR = 3_600_000
@@ -123,5 +124,36 @@ describe('costBasis', () => {
     expect(costBasis({ account: account('max'), health: { state: 'api_key', message: '' } })).toBe(estimate)
     expect(costBasis({ account: account(null), health: ok })).toBe(estimate)
     expect(costBasis(undefined)).toBe(estimate)
+  })
+})
+
+const limit = (key: string, inUse: boolean, windows: ReturnType<typeof window>[]): AccountLimit => ({
+  key,
+  runtime: 'claude',
+  label: key,
+  detail: null,
+  in_use: inUse,
+  windows,
+  source: windows.length === 0 ? null : 'usage_api',
+  read_at: windows.length === 0 ? null : new Date(NOW).toISOString(),
+  note: windows.length === 0 ? 'No limits to read' : null,
+  agents: [],
+  agent_count: 0,
+})
+
+describe('account limits on the meter', () => {
+  it('names each window of an account in a few words, or nothing for an account without', () => {
+    expect(accountWords(limit('Work', true, [fiveHour(64), weekly(38)]))).toBe('5-hour 64%, weekly 38%')
+    expect(accountWords(limit('openai', false, []))).toBeNull()
+  })
+
+  it('picks the fullest window of another account once it runs hot, never the login in use', () => {
+    const accounts = [
+      limit('Work', true, [fiveHour(97)]),
+      limit('Home', false, [fiveHour(40), weekly(88)]),
+      limit('Lab', false, [weekly(81)]),
+    ]
+    expect(hotElsewhere(accounts)).toMatchObject({ account: { key: 'Home' }, window: { key: 'seven_day' } })
+    expect(hotElsewhere([limit('Work', true, [fiveHour(97)]), limit('Home', false, [fiveHour(50)])])).toBeNull()
   })
 })

@@ -97,15 +97,30 @@ export function connectorOf(host: string, requestPath: string): string | null {
   return match?.[1] ?? null
 }
 
-/** Loopback, unspecified and link-local addresses, cloud metadata services among them. */
-const INTERNAL_ADDRESS = [
-  /^127\./,
-  /^0\./,
-  /^169\.254\./,
-  /^::1?$/,
-  /^fe[89ab][0-9a-f]:/i,
-  /^::ffff:(127|0|169\.254)\./i,
-]
+/**
+ * Loopback, unspecified and link-local addresses, cloud metadata services among them, in every
+ * spelling and in IPv4-mapped form. Private networks stay reachable through names (EGR-1).
+ */
+/* eslint-disable sonarjs/no-hardcoded-ip -- the ranges the proxy refuses to connect to */
+function internalAddresses(): net.BlockList {
+  const list = new net.BlockList()
+  list.addSubnet('127.0.0.0', 8, 'ipv4')
+  list.addSubnet('0.0.0.0', 8, 'ipv4')
+  list.addSubnet('169.254.0.0', 16, 'ipv4')
+  list.addSubnet('::', 96, 'ipv6')
+  list.addSubnet('fe80::', 10, 'ipv6')
+  list.addAddress('fd00:ec2::254', 'ipv6')
+  return list
+}
+/* eslint-enable sonarjs/no-hardcoded-ip -- only the refused ranges need it */
+
+const INTERNAL_ADDRESS = internalAddresses()
+
+/** True for an address on this machine or its metadata service; a mapped IPv4 counts as IPv4. */
+function isInternalAddress(address: string): boolean {
+  const family = net.isIP(address)
+  return family !== 0 && INTERNAL_ADDRESS.check(address, family === 6 ? 'ipv6' : 'ipv4')
+}
 
 /**
  * Resolves a host once and connects to that address, so a name on the allowlist cannot point
@@ -120,7 +135,7 @@ export async function directAddress(
     return { host, port }
   }
   const { address } = await lookup(host)
-  if (INTERNAL_ADDRESS.some((pattern) => pattern.test(address))) {
+  if (isInternalAddress(address)) {
     throw new Error(`${host} resolves to ${address}, an address on this machine`)
   }
   return { host: address, port }

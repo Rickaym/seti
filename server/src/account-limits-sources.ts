@@ -1,0 +1,96 @@
+import { customEndpointName, endpointHost, type AccountStatus, type Task } from '@seti/shared'
+import { claudeKey, TOKEN_KEY, type ClaudeAccount, type KeyAccount, type LimitAgent } from './account-limits.js'
+import { hostLoginKey } from './claude-logins.js'
+import { tasks } from './db.js'
+import { providerKeyConnection, providerKeyConnections } from './provider-key.js'
+import { loginRows } from './store/claude-logins.js'
+import { codexSettings } from './store/codex-settings.js'
+import { geminiSettings } from './store/gemini-settings.js'
+import { endpointRows } from './store/model-endpoints.js'
+import { sandboxPolicy } from './store/sandbox.js'
+
+/** The key of the login Claude Code on this machine uses now; null when it is signed out. */
+export function hostAccountKey(): string | null {
+  const identity = hostLoginKey()
+  return identity === null ? null : claudeKey(identity)
+}
+
+/** The saved Claude logins and, when it is not one of them, the login Claude Code uses now. */
+export async function claudeAccounts(status: AccountStatus, hostKey: string | null): Promise<ClaudeAccount[]> {
+  const saved = (await loginRows.list()).map((row) => ({
+    key: claudeKey(row.identity),
+    name: row.name,
+    email: row.email,
+    plan: row.plan,
+    in_use: row.id === status.logins.active_id,
+  }))
+  if (hostKey === null || saved.some((login) => login.in_use)) {
+    return saved
+  }
+  const unsaved = {
+    key: hostKey,
+    name: null,
+    email: status.logins.unsaved?.email ?? status.account?.email ?? null,
+    plan: status.account?.subscription_type ?? null,
+    in_use: true,
+  }
+  return [unsaved, ...saved]
+}
+
+interface Signing {
+  hostKey: string | null
+  tokenSince: string | null
+  sandboxOn: boolean
+}
+
+/** The key of the account an agent signs in with, or null when it has none to sign in with. */
+async function accountOf(task: Task, signing: Signing): Promise<string | null> {
+  if (task.runtime === 'claude') {
+    const sandboxed = task.sandbox && signing.sandboxOn
+    return sandboxed && signing.tokenSince !== null ? TOKEN_KEY : signing.hostKey
+  }
+  const endpoint = task.runtime === 'codex' ? customEndpointName(task.requested_model) : null
+  if (endpoint !== null) {
+    return `endpoint:${endpoint}`
+  }
+  const key = await providerKeyConnection(task, task.runtime === 'codex' ? 'openai' : 'google')
+  return key === null ? null : `${task.runtime}:${key.id}`
+}
+
+/** The agents not archived, each with the key of the account it signs in with. */
+export async function limitAgents(hostKey: string | null, tokenSince: string | null): Promise<LimitAgent[]> {
+  const signing = { hostKey, tokenSince, sandboxOn: (await sandboxPolicy.get()).enabled }
+  const live = await tasks.list()
+  const accounts = await Promise.all(live.map(async (task) => accountOf(task, signing)))
+  return live.flatMap((task, i) => {
+    const account = accounts[i] ?? null
+    return account === null ? [] : [{ id: task.id, title: task.title, account }]
+  })
+}
+
+/** The accounts that sign in with a key: Codex's and Gemini's while on, and every endpoint. */
+export async function keyAccounts(): Promise<KeyAccount[]> {
+  const [codex, gemini, endpoints] = await Promise.all([codexSettings.get(), geminiSettings.get(), endpointRows.list()])
+  const keys = async (on: boolean, provider: 'openai' | 'google') => (on ? providerKeyConnections(provider) : [])
+  const [openai, google] = await Promise.all([keys(codex.enabled, 'openai'), keys(gemini.enabled, 'google')])
+  return [
+    ...openai.map((c) => ({
+      key: `codex:${c.id}`,
+      runtime: 'codex' as const,
+      label: c.name,
+      detail: 'OpenAI API key',
+    })),
+    ...google.map((c) => ({
+      key: `gemini:${c.id}`,
+      runtime: 'gemini' as const,
+      label: c.name,
+      detail: 'Gemini API key',
+    })),
+    ...endpoints.map((e) => ({
+      key: `endpoint:${e.name}`,
+      runtime: 'endpoint' as const,
+      label: e.name,
+      detail: `Custom endpoint at ${endpointHost(e.base_url)}`,
+    })),
+  ]
+}

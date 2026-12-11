@@ -1,4 +1,4 @@
-import type { BrowserContext, Locator, Page } from '@playwright/test'
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { LAYOUT_KEY } from './calm-layout.js'
 
 /** The frame a page draws: classic, or Calm behind the layout switch. */
@@ -104,6 +104,44 @@ export const healthSheet = (page: Page) =>
     () => page.getByRole('dialog', { name: 'Health' }),
     () => page.getByRole('dialog', { name: 'Status' }),
   )
+
+/** Waits two frames, so a Status line's fold has measured what it holds now. */
+async function foldSettled(page: Page): Promise<void> {
+  await page.evaluate(
+    async () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve()
+          })
+        })
+      }),
+  )
+}
+
+/**
+ * A status item where the user finds it: on the classic bar; in Calm on its Status line or, once
+ * the line folded it, in the Status list behind the health mark; on a phone in the More block.
+ */
+export async function reachStatusItem(page: Page, name: string | RegExp): Promise<Locator> {
+  const item = statusItem(page, name)
+  if (layouts.get(page.context()) !== 'calm') {
+    return item
+  }
+  const more = menuButton(page)
+  await expect(appHeader(page)).toBeVisible()
+  if (await more.isVisible()) {
+    await more.click()
+    return item
+  }
+  await expect(statusBar(page).getByRole('button', { name, includeHidden: true })).toBeAttached()
+  await foldSettled(page)
+  if (await item.isVisible()) {
+    return item
+  }
+  await healthButton(page).click()
+  return healthSheet(page).getByRole('button', { name })
+}
 
 /** The sections: the sidebar or phone menu in classic; Calm rows, icon grid, tab bar and More. */
 export const sectionNav = (page: Page) =>

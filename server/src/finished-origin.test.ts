@@ -2,6 +2,7 @@ import { EA_AUTHOR, type ChannelInput, type NotificationStatus, type Task } from
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { tasks } from './db.js'
+import { retryLastPrompt } from './dropped-prompt.js'
 import { resetAttention } from './ea-attention.js'
 import { browser, decrypt, subscription, type Browser } from './fake-push.js'
 import { deliverInputs, wakeTask } from './inputs.js'
@@ -9,7 +10,7 @@ import { resetPresence } from './presence.js'
 import { endSession, runTurn } from './runner.js'
 import { ensureMember, postTeamMessage } from './team.js'
 import { userApi } from './test-api.js'
-import { noteUserPart } from './turn-origin.js'
+import { noteSetiContinue, noteUserPart } from './turn-origin.js'
 import { waitIdle } from './wait-idle.js'
 
 const FAIL = 'please fail'
@@ -161,6 +162,20 @@ describe('Finished pushes follow who started the turn', () => {
     await channelEvent(task, 'Deploy went out', userHandsOver)
     await settled(task.id, 1)
     expect(kinds(desk)).toEqual(['finished'])
+    expect(await storedOrigin(task.id)).toBe('user')
+  })
+
+  it("stays silent for Seti's automatic continue after a usage limit, a user retry notifying", async () => {
+    const task = await newAgent()
+    await userMessage(task)
+    await settled(task.id, 1)
+    noteSetiContinue(task.id)
+    await retryLastPrompt(task.id)
+    await settled(task.id, 1)
+    expect(await storedOrigin(task.id)).toBe('seti')
+    expect((await sendRaw('POST', `/tasks/${task.id}/retry`, {})).status).toBe(200)
+    await settled(task.id, 2)
+    expect(kinds(desk)).toEqual(['finished', 'finished'])
     expect(await storedOrigin(task.id)).toBe('user')
   })
 

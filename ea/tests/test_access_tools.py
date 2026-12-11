@@ -141,6 +141,15 @@ async def test_set_agent_access_turns_a_plugin_on_for_one_agent(tools: EaTools, 
     assert fake_seti.task_access[TASK_LOGOUT] == {"plugin:847905ff-1788-49e3-a9df-1625d3b54de9": True}
 
 
+async def test_set_agent_access_never_turns_a_plugin_on_for_every_agent(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    args = {"every_agent": True, "kind": "plugin", "enable": ["old-tools"], "confirmed": True}
+    refused = await tools.call("set_agent_access", args)
+    assert refused.summary == "User only"
+    assert fake_seti.writes() == []
+
+
 async def test_set_agent_access_says_when_nothing_changes(tools: EaTools, fake_seti: FakeSeti) -> None:
     same = await tools.call("set_agent_access", {"task": "logout", "kind": "mcp", "enable": ["slack"]})
     assert same.text.startswith("No change. ")

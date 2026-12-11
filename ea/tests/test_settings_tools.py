@@ -461,8 +461,8 @@ class SettingsFake(FakeSeti):
                         for s in body["sessions"]
                     ]
                 )
-            case "POST", ["account", "refresh"]:
-                return ok({**self.account, "fetched_at": "2026-09-27T12:00:00.000Z"})
+            case "POST", ["account", "limits", "refresh"]:
+                return ok({**self.account_limits, "checked_at": "2026-09-27T12:00:00.000Z"})
             case "POST", ["capabilities", "refresh"]:
                 return ok(self.capabilities)
             case "GET", ["repos", repo_id, "warm-caches"]:
@@ -719,7 +719,6 @@ def test_every_settings_write_is_gated_and_announced() -> None:
         ("run_archive_sweep", {}),
         ("write_context_file", {"file": "user", "append": "Be brief."}),
         ("mark_changes_seen", {"pack": "triage"}),
-        ("add_plugin", {"path": "/home/u/plugins/review"}),
         ("remove_plugin", {"plugin": "acme"}),
         ("set_plugin_enabled", {"plugin": "acme", "enabled": False}),
         ("add_mcp_server", {"name": "tracker", "url": "https://mcp.tracker.test/mcp"}),
@@ -1235,14 +1234,21 @@ async def test_a_dreams_unsubscribe_is_listed_and_undone_after_a_yes(
     assert writes(fake)[-1][0:2] == ("POST", "/api/dreams/tidies/7/undo")
 
 
-async def test_plugins_are_added_switched_and_removed(tools: EaTools, fake: SettingsFake) -> None:
-    bad = await confirm(tools, "add_plugin", {"path": "relative"})
-    assert bad[1].text == "Seti did not do it: path must be absolute"
-    already = await tools.call("set_plugin_enabled", {"plugin": "acme", "enabled": True})
-    assert already.summary.endswith("already on")
-    _, off = await confirm(tools, "set_plugin_enabled", {"plugin": "acme", "enabled": False})
+async def test_default_plugins_are_turned_off_but_never_added_or_turned_on(
+    tools: EaTools, fake: SettingsFake
+) -> None:
+    assert "add_plugin" not in {spec.name for spec in SETTINGS_SPECS}
+    on = await tools.call("set_plugin_enabled", {"plugin": "acme", "enabled": True, "confirmed": True})
+    assert on.summary == "User only"
+    assert writes(fake) == []
+    asked, off = await confirm(tools, "set_plugin_enabled", {"plugin": "acme", "enabled": False})
+    assert "only the user turns it back on" in asked.text
     assert off.ok
-    assert writes(fake)[-1][0:2] == ("PATCH", f"/api/plugins/defaults/{fake.plugins['defaults'][0]['id']}")
+    assert writes(fake)[-1] == (
+        "PATCH",
+        f"/api/plugins/defaults/{fake.plugins['defaults'][0]['id']}",
+        {"enabled": False},
+    )
 
 
 async def test_a_shared_tool_is_turned_off_and_removed_but_never_turned_on(
@@ -1314,7 +1320,7 @@ async def test_refreshes_resources_ea_settings_schedule_and_security(
 ) -> None:
     await tools.call("account_status", {"refresh": True})
     await tools.call("list_mcp_servers", {"refresh": True})
-    assert [p for p, _ in fake.posts()] == ["/api/account/refresh", "/api/capabilities/refresh"]
+    assert [p for p, _ in fake.posts()] == ["/api/account/limits/refresh", "/api/capabilities/refresh"]
     usage = await tools.call("resource_usage", {})
     assert usage.text.splitlines()[0] == (
         "CPU 23 percent busy across 8 cores, load 1.2. Memory 50 percent used (8 GB of 16 GB); "

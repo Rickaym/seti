@@ -1,6 +1,8 @@
 import { Hono } from 'hono'
+import { currentPublicHost } from '../access.js'
 import { receiver } from '../channels/service.js'
 import { fail, ok } from '../http.js'
+import { clientKey } from '../rate-limit.js'
 
 /** Webhook deliveries; each request proves itself with its channel's signature, not with Access. */
 export const hookRoutes = new Hono()
@@ -9,7 +11,8 @@ export const hookRoutes = new Hono()
     c.res.headers.set('Cache-Control', 'no-store')
   })
   .post('/:id', async (c) => {
-    const result = await receiver.receive(c.req.param('id'), c.req.raw)
+    const client = clientKey(c, currentPublicHost() !== null)
+    const result = await receiver.receive(c.req.param('id'), c.req.raw, client)
     if (result.retryAfterS !== undefined) {
       c.header('Retry-After', String(result.retryAfterS))
     }
