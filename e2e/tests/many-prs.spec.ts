@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { armed, expect, test } from './support/fixtures.js'
+import { openInGrid } from './support/grid.js'
 import {
   boxOf,
   linkedCount,
@@ -100,7 +101,7 @@ test('a grid panel keeps the PR row to one line and opens the same list', async 
   const many = await startAgent(request, 'Grid many PRs')
   await linkManyPrs(many.id)
   await page.goto(`/#agents/${many.id}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   const panel = page.locator('[data-grid-item]').filter({ has: page.getByRole('heading', { name: many.title }) })
   const header = panel.getByTestId('agent-header')
   await expect(header.getByRole('group', { name: 'Pull request many#150' })).toBeVisible()

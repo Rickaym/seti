@@ -74,6 +74,7 @@ const POSTGRES_ONLY: Readonly<Record<string, readonly string[]>> = {
     'docker',
     'unsandboxed_proxy',
     'root',
+    'turn_origin',
   ],
   task_message: EVENT_COLUMNS,
   task_context_pack: ['linked'],

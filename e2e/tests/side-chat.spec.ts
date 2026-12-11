@@ -3,7 +3,7 @@ import type { AuditPage, MessagePage, Task } from '@seti/shared'
 import { HOLD_PROMPT } from './support/fake-claude.js'
 import { SIDE_ANSWER, SIDE_READ, SLOW_QUESTION } from './support/fake-side-chat.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { panelOf, startAgent } from './support/grid.js'
+import { panelOf, startAgent, openInGrid } from './support/grid.js'
 import { setModEnabled } from './support/mods.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { reloadData, seedSession, sideChat } from './support/side-chat.js'
@@ -177,7 +177,7 @@ test("a grid panel's menu opens the side chat inside the panel", async ({ page, 
   const id = await startAgent(request, title)
   await seedSession(id)
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   const panel = panelOf(page, title)
   await panel.getByRole('button', { name: 'More actions' }).click()
   await page.getByRole('menuitem', { name: 'Ask aside' }).click()
@@ -248,7 +248,7 @@ test("a grid panel's menu drops Ask aside while the side chat is off", async ({ 
   await seedSession(id)
   const asidesLoaded = page.waitForResponse((r) => r.url().endsWith(`/side-chat/tasks/${id}/asides`) && r.ok())
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   const panel = panelOf(page, title)
   await asidesLoaded
   try {

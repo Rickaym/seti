@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test, unique } from './support/fixtures.js'
-import { focusedPanel, grid, panelOf, rectOf, startAgent, status, toolbar } from './support/grid.js'
+import { focusedPanel, grid, panelOf, rectOf, startAgent, status, toolbar, openInGrid } from './support/grid.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -17,7 +17,7 @@ test('an agent opened from the palette below the fold scrolls into view and take
   const leftId = await startAgent(request, left)
   const rightId = await startAgent(request, right)
   await page.goto(`/#agents/${leftId}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   await expect.poll(async () => rectOf(panelOf(page, left))).toEqual([0, 0, 12, 24])
   await toolbar(page)
     .getByRole('button', { name: /^Panels per screen/ })
