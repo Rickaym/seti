@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- The Dreams log draws as Seti's own pages do, through the kit's `Page`. With the Calm layout on,
+  the results are rounded figures in a row and each night is a card of its agents. Needs mod API
+  1.42.
+
 ## 1.3.0
 
 - Each agent's line also says what the sweep cleared from its /tmp and the caches it pruned while

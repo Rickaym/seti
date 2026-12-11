@@ -37,10 +37,12 @@ const SKIP_WORDS: Record<string, string> = {
 /** One measured result over the log's days: a figure and what it is made of. */
 function Result({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <div className="min-w-0 rounded-md border border-border p-2">
-      <p className="text-2xs text-muted-foreground">{label}</p>
-      <p className="text-base font-semibold tabular-nums">{value}</p>
-      <p className="text-2xs break-words text-muted-foreground">{detail}</p>
+    <div className="min-w-0 rounded-md border border-border p-2 calm:rounded-[14px] calm:bg-card calm:px-3.5 calm:py-3">
+      <p className="text-2xs text-muted-foreground calm:text-xs">{label}</p>
+      <p className="text-base font-semibold tabular-nums calm:mt-0.5 calm:font-prose calm:text-[1.375rem] calm:leading-tight calm:font-medium">
+        {value}
+      </p>
+      <p className="text-2xs break-words text-muted-foreground calm:mt-1 calm:leading-snug">{detail}</p>
     </div>
   )
 }
@@ -52,7 +54,7 @@ function Results({ log }: { log: DreamLog }) {
   const perNight = t.nights === 0 ? 0 : t.cost_usd / t.nights
   const perGb = t.cost_per_gb === null ? '' : `, ${dollars(t.cost_per_gb)} per GB freed`
   return (
-    <section aria-label="Results" className="grid grid-cols-2 gap-2">
+    <section aria-label="Results" className="grid grid-cols-2 gap-2 calm:gap-3 md:calm:grid-cols-4">
       <Result
         label="Freed"
         value={bytesText(freed)}
@@ -91,7 +93,16 @@ function Bars({ label, values, text }: { label: string; values: number[]; text: 
       >
         {values.map((value, i) => {
           const height = top === 0 || value === 0 ? 0 : Math.max(1, (value / top) * 20)
-          return <rect key={i} x={i * 4} y={20 - height} width={3} height={height} className="fill-primary" />
+          return (
+            <rect
+              key={i}
+              x={i * 4}
+              y={20 - height}
+              width={3}
+              height={height}
+              className="fill-primary calm:fill-muted-foreground"
+            />
+          )
         })}
       </svg>
     </figure>
@@ -104,7 +115,10 @@ function Trend({ nights }: { nights: DreamLogNight[] }) {
     return null
   }
   return (
-    <section aria-label="Trend" className="grid gap-2">
+    <section
+      aria-label="Trend"
+      className="grid gap-2 calm:grid-cols-2 calm:gap-3 calm:rounded-[14px] calm:border calm:border-border calm:bg-card calm:px-3.5 calm:py-3 max-md:calm:grid-cols-1"
+    >
       <Bars
         label="Freed"
         values={oldest.map((n) => n.freed.rebuildable + n.freed.clone + n.freed.trash)}
@@ -142,11 +156,11 @@ function UndoButton({ api, item, onDone }: { api: UiModApi; item: DreamUndoItem;
 function RunRow({ api, run, onChange }: { api: UiModApi; run: DreamLogRun; onChange: () => void }) {
   const { Button } = api.kit
   return (
-    <li className="grid gap-1 border-b border-border py-2 text-xs">
+    <li className="grid gap-1 border-b border-border py-2 text-xs calm:border-t calm:border-b-0 calm:px-4 calm:py-2 calm:text-[0.8125rem]">
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0">
           <span className="font-medium">{run.title}</span>
-          <span className="block break-words text-muted-foreground">{runLine(run)}</span>
+          <span className="block break-words text-muted-foreground calm:text-xs">{runLine(run)}</span>
         </span>
         <Button
           size="icon-sm"
@@ -185,9 +199,13 @@ interface NightProps {
 function Night({ api, night, open, onChange }: NightProps) {
   const left = skippedText(night.skipped)
   return (
-    <details open={open} className="border-b border-border">
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-        <span className="font-medium tabular-nums">{night.night}</span>
+    <details
+      open={open}
+      className="border-b border-border calm:overflow-hidden calm:rounded-[16px] calm:border calm:bg-card"
+    >
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm calm:px-4">
+        <Moon aria-hidden className="hidden size-4 shrink-0 text-muted-foreground calm:block" />
+        <span className="font-medium tabular-nums calm:font-semibold">{night.night}</span>
         <span className="min-w-0 truncate text-xs text-muted-foreground">{nightLine(night)}</span>
       </summary>
       <ul aria-label={`Dreams of ${night.night}`} className="grid">
@@ -198,14 +216,21 @@ function Night({ api, night, open, onChange }: NightProps) {
       {night.clones.length > 0 && (
         <ul aria-label={`Clones of ${night.night}`} className="grid">
           {night.clones.map((line) => (
-            <li key={line.task_id ?? ''} className="border-b border-border py-2 text-xs">
+            <li
+              key={line.task_id ?? ''}
+              className="border-b border-border py-2 text-xs calm:border-t calm:border-b-0 calm:px-4 calm:text-[0.8125rem]"
+            >
               <span className="font-medium">{cloneOwner(line)}</span>
               <span className="block break-words text-muted-foreground">{cloneLine(line)}</span>
             </li>
           ))}
         </ul>
       )}
-      {left !== '' && <p className="py-1 text-2xs text-muted-foreground">{left}</p>}
+      {left !== '' && (
+        <p className="py-1 text-2xs text-muted-foreground calm:border-t calm:border-border calm:px-4 calm:py-2">
+          {left}
+        </p>
+      )}
     </details>
   )
 }
@@ -218,7 +243,7 @@ function Log({ api, log, onChange }: { api: UiModApi; log: DreamLog; onChange: (
       </p>
       <Results log={log} />
       <Trend nights={log.nights} />
-      <section aria-label="Nights">
+      <section aria-label="Nights" className="calm:flex calm:flex-col calm:gap-3">
         {log.nights.length === 0 && <p className="text-muted-foreground">No dreams in these days.</p>}
         {log.nights.map((night, i) => (
           <Night key={night.night} api={api} night={night} open={i === 0} onChange={onChange} />
@@ -230,7 +255,7 @@ function Log({ api, log, onChange }: { api: UiModApi; log: DreamLog; onChange: (
 
 const dreamsView = (api: UiModApi) =>
   function DreamsView() {
-    const { Button, Hint } = api.kit
+    const { Button, Hint, Page } = api.kit
     const [log, setLog] = useState<DreamLog | null>(null)
     const [started, setStarted] = useState<DreamNowResult | null>(null)
     const load = useCallback(() => {
@@ -245,24 +270,23 @@ const dreamsView = (api: UiModApi) =>
       })
     }
     return (
-      <div className="mx-auto max-w-2xl space-y-4 p-4 text-sm">
-        <header className="flex items-center justify-between gap-2">
-          <h1 className="flex items-center gap-2 text-lg font-semibold">
-            <Moon className="size-4" />
-            Dreams
-          </h1>
+      <Page
+        title="Dreams"
+        icon={Moon}
+        actions={
           <Hint text="One dream of each agent that may dream, one after another">
             <Button size="sm" variant="outline" onClick={dreamNow}>
               <Sparkles />
               Dream now
             </Button>
           </Hint>
-        </header>
+        }
+      >
         {started !== null && (
           <p className="text-xs text-muted-foreground">Dreaming {String(started.queued)} agents, one after another.</p>
         )}
         {log !== null && <Log api={api} log={log} onChange={load} />}
-      </div>
+      </Page>
     )
   }
 

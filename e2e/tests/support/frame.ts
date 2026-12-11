@@ -177,4 +177,9 @@ export const needsYouList = (page: Page) =>
 
 /** A list of the Context section, Roles, Context packs or Knowledge: the sidebar takeover in Calm. */
 export const contextRegion = (page: Page, name: 'Roles' | 'Context packs' | 'Knowledge') =>
-  inFrame(page, 'the Context lists', () => page.getByRole('region', { name }))
+  inFrame(
+    page,
+    'the Context lists',
+    () => page.getByRole('region', { name }),
+    () => page.getByRole('region', { name, exact: true }),
+  )

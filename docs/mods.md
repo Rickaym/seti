@@ -480,7 +480,8 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.41.0, which adds `Today` and `settings` to the `sky` point; 1.40.0 added
+This Seti offers mod API 1.42.0, which adds the kit's `Page`, the page Seti draws its own sections
+with; 1.41.0 added `Today` and `settings` to the `sky` point; 1.40.0 added
 the bundled-only `sky` point (`registerSky`) and retired the `header` view place, whose one user was the Weather mod; 1.39.0 let the kit's
 `FloatingWindow` take `header`, content such as tabs drawn in its header in place of the title; 1.38.0 added `release`, the release version
 such as 0.2.0, to the version `api.version` reports; 1.37.0 dropped `api.app.useTheme` and `api.agents.shown`, which no
@@ -810,8 +811,11 @@ audited as Files' are. `api.stream` reads one of the mod's `stream` routes. `mod
 draws from the mod's settings. `api.request` calls the mod's own routes, `api.poll` polls one
 while a view reads it, `api.useSettings` and `api.saveSettings` read and save its settings on the
 server, `api.kit` holds Seti's buttons, fields, toggles, dialog (which gives focus back to where it was when
-it closes), status item, markdown, transcript lines and failure toast,
-and `api.onDispose` takes anything else to undo. `registerAgentsLayout` adds a way to show several
+it closes), status item, markdown, transcript lines and failure toast, and `Page`, which draws a
+section as Seti draws its own: the title with its icon and actions over one scrolling column, the
+Calm layout's page when that is on. A view's classes may use the `calm:` variant, which applies
+only while the Calm layout is on; `mods/dreaming/` uses both. `api.onDispose` takes anything else
+to undo. `registerAgentsLayout` adds a way to show several
 agents at once for a view in `agentsLayout`: the Agents section shows it instead of one agent while
 it is on, at most one layout is on, and a view with `phone: false` never shows on a narrow screen.
 `registerTerminalSource` lists the mod's terminals beside the device's own.
