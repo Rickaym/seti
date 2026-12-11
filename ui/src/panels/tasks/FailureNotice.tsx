@@ -60,6 +60,8 @@ function useResetLabel(failure: Failure): string | null {
   return `Resets ${resetClock(when, when.getTime() - now)}.`
 }
 
+const CALM_BUTTON = 'calm:h-9 calm:rounded-[10px] calm:px-3.5 calm:text-sm'
+
 interface NoticeProps {
   failure: Failure
   raw: string | null
@@ -74,12 +76,12 @@ function Notice({ failure, raw, detail, children }: NoticeProps) {
     <section
       aria-label="Turn failed"
       data-failure={failure.kind}
-      className="mt-3 border border-destructive/40 bg-destructive/5 px-3 py-2.5 text-xs"
+      className="mt-3 border border-destructive/40 bg-destructive/5 px-3 py-2.5 text-xs calm:mt-4 calm:rounded-[16px] calm:bg-card calm:px-4 calm:py-3.5 calm:text-[13px]"
     >
       <div className="flex items-start gap-2">
         <TriangleAlert className="mt-px size-3.5 shrink-0 text-destructive" aria-hidden />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="font-medium text-foreground">
+          <p className="font-medium text-foreground calm:text-[15px] calm:font-semibold">
             {failure.title}
             {reset !== null && <span className="ml-1.5 font-normal tabular-nums">{reset}</span>}
           </p>
@@ -144,11 +146,11 @@ export function TaskFailure({
 
   return (
     <Notice failure={failure} raw={raw} detail={failure.kind === 'context' ? <ContextParts taskId={task.id} /> : null}>
-      <Button size="xs" variant="outline" disabled={retrying} onClick={() => void retry()}>
+      <Button size="xs" variant="outline" className={CALM_BUTTON} disabled={retrying} onClick={() => void retry()}>
         <RotateCcw />
         Retry turn
       </Button>
-      <Button size="xs" variant="ghost" onClick={() => void restart()}>
+      <Button size="xs" variant="ghost" className={CALM_BUTTON} onClick={() => void restart()}>
         <RotateCw />
         Restart session
       </Button>

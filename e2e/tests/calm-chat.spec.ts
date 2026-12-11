@@ -50,7 +50,7 @@ test('the Calm chat reads in one centred column with the prose in the reading ty
   expect(await fontOf(outro)).toContain('Source Serif')
 
   await expectCentred(page)
-  const header = page.getByRole('main').getByTestId('agent-state')
+  const header = page.getByRole('main').locator('[data-status-mark]').first()
   await expect(header).toHaveText('Idle')
   await expect(page.getByRole('main').getByRole('button', { name: 'Terminal', exact: true })).toBeVisible()
 })
@@ -86,7 +86,7 @@ test('Stop replaces Send while the agent works and stops the turn', async ({ pag
   const stop = composer.getByRole('button', { name: 'Stop the agent' })
   await expect(stop).toBeVisible()
   await expect(composer.getByRole('button', { name: 'Queue message' })).toHaveCount(0)
-  await expect(page.getByRole('main').getByTestId('agent-state')).toHaveText('Running')
+  await expect(page.getByRole('main').locator('[data-status-mark]').first()).toHaveText('Running')
 
   await reply(page).fill('Then tidy the docs')
   await expect(stop).toHaveCount(0)

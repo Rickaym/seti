@@ -49,13 +49,10 @@ import { HeaderUnseenDot } from '@/panels/tasks/UnseenDot'
 import type { ActionHandlers } from '@/panels/tasks/agent-actions'
 import { useAgentFrame, type AgentFrame } from '@/panels/tasks/agent-frame'
 import type { CommandHost, SettingsRequest } from '@/panels/tasks/commands/types'
-import { statusLabel } from '@/panels/tasks/status-label'
 import { useCompactingResync } from '@/panels/tasks/useCompactingResync'
 import { useMarkSeen } from '@/panels/tasks/useMarkSeen'
 import { usePin } from '@/panels/tasks/usePin'
 import { useAgentHasTerminal } from '@/panels/terminal/terminal-sources'
-
-const sentence = (word: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`
 
 /** Find floats at the top right of the Calm reading area instead of taking a row. */
 const CALM_FIND =
@@ -255,16 +252,8 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
       {badges}
     </>
   )
-  const state = (
-    <>
-      <HeaderUnseenDot unseen={task.unseen} status={status} />
-      <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" data-testid="agent-state">
-        {light}
-        {sentence(statusLabel(shownStatus))}
-      </span>
-      {badges}
-    </>
-  )
+  const plan = <TodoStrip taskId={task.id} todos={stream.todos ?? task.todos} agent={shownStatus} />
+  const [headPlan, boxPlan] = calm ? [null, plan] : [plan, null]
   const settings = (compact = false) => (
     <ErrorBoundary name="Agent settings" kind="item">
       <TaskSettings
@@ -310,7 +299,6 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
             narrow={narrow}
             pill={pill}
             light={light}
-            state={state}
             subtasks={subtasks}
             titleDraft={titleDraft}
             onTitleDraft={setTitleDraft}
@@ -322,7 +310,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
             filesPane={filesPane}
           />
         </div>
-        <TodoStrip taskId={task.id} todos={stream.todos ?? task.todos} agent={shownStatus} />
+        {headPlan}
         <ProcessesSheet taskId={task.id} processes={processes} />
         {calm ? (
           <div className="relative z-20 h-0">
@@ -351,6 +339,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
             onDraftChange={setDraft}
             host={host}
             onStop={stopNow}
+            plan={boxPlan}
           />
         </AgentDockArea>
         {rewinding && (
