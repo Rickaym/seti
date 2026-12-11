@@ -5,7 +5,7 @@ export interface FoldItem {
 }
 
 /** An item that never folds, such as the EA while a call is on. */
-export const PINNED = Number.POSITIVE_INFINITY
+const PINNED = Number.POSITIVE_INFINITY
 
 /** How long each item stays in the bar as room runs out; mods and unknown keys fold first (0). */
 const RANKS: Readonly<Record<string, number>> = {
