@@ -30,7 +30,12 @@ test('the Calm frame has the sky bar, the primary rows and the agent list in the
   const id = await seedIdleAgent('Calm frame agent')
   await page.goto('/')
   const bar = page.getByRole('banner')
-  await expect(bar.getByText('Seti', { exact: true })).toBeVisible()
+  const logo = bar.getByRole('img', { name: 'SETI' })
+  await expect(logo.locator('.wordmark-logo')).toHaveText('SETI')
+  await logo.hover()
+  await expect(logo).toHaveAttribute('data-open', 'true')
+  await page.mouse.move(600, 400)
+  await expect(logo).toHaveAttribute('data-open', 'false')
   await expect(bar.getByRole('button', { name: 'Sidebar' })).toHaveAttribute('aria-expanded', 'true')
   await expect(
     sidebar(page).locator('[data-slot="status-section"]').getByRole('group', { name: 'Work' }),
@@ -44,7 +49,7 @@ test('the Calm frame has the sky bar, the primary rows and the agent list in the
   ])
   await expect(sections(page).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
   await expect(sidebar(page).getByRole('button', { name: 'New agent', exact: true }).first()).toBeVisible()
-  await expect(sidebar(page).getByRole('heading', { name: 'Agents', exact: true })).toBeVisible()
+  await expect(sidebar(page).getByRole('button', { name: /^(Filter agents|More list actions)$/ })).toHaveCount(0)
 
   await sidebar(page).getByText('Calm frame agent').click()
   await expect.poll(() => hashOf(page)).toBe(`#agents/${id}`)
@@ -130,9 +135,16 @@ test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', asy
   const id = await seedIdleAgent('Agent beside the rail')
   await page.goto('/#home')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'open')
+  const toggleBox = async () => page.getByRole('banner').getByRole('button', { name: 'Sidebar' }).boundingBox()
+  const openBox = await toggleBox()
   await page.keyboard.press('Control+b')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
-  expect((await sidebar(page).boundingBox())?.width).toBeLessThan(80)
+  const sidebarBox = await sidebar(page).boundingBox()
+  expect(sidebarBox?.width).toBeLessThan(80)
+  const railBox = await toggleBox()
+  expect(railBox).toEqual(openBox)
+  const middle = (railBox?.x ?? 0) + (railBox?.width ?? 0) / 2
+  expect(Math.abs(middle - ((sidebarBox?.x ?? 0) + (sidebarBox?.width ?? 0) / 2))).toBeLessThan(1)
   await expect(sidebar(page).getByRole('heading', { name: 'Agents', exact: true })).toHaveCount(0)
   await expect(tool(page, 'Settings')).toBeVisible()
 

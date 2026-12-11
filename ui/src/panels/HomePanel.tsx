@@ -15,6 +15,7 @@ import { NodeCard, type CardContext } from '@/panels/home/NodeCard'
 import { buildGraph, type GraphModel, type GraphNodeSpec } from '@/panels/home/graph-model'
 import { useGraphFilters } from '@/panels/home/useGraphFilters'
 import { useHome } from '@/panels/home/useHome'
+import { HomeLayoutToggles } from '@/panels/tasks/LayoutToggles'
 
 function openNode(node: GraphNodeSpec): void {
   if (node.taskId === null) {
@@ -82,13 +83,16 @@ export function HomePanel() {
       <PageHeader
         title="Home"
         actions={
-          <GraphToolbar
-            filters={filters}
-            onChange={setFilter}
-            onFit={() => {
-              setFitSignal((n) => n + 1)
-            }}
-          />
+          <div className="flex items-center">
+            <GraphToolbar
+              filters={filters}
+              onChange={setFilter}
+              onFit={() => {
+                setFitSignal((n) => n + 1)
+              }}
+            />
+            <HomeLayoutToggles />
+          </div>
         }
       />
       <NeedsYouStrip tasks={tasks} />

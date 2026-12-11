@@ -127,6 +127,7 @@ function TakeoverHead({ title, onBack }: { title: string | null; onBack: () => v
 function FullSidebar({ route }: { route: Route }) {
   const title = useTakeoverTitle()
   const back = useBackTarget(route)
+  const agentsId = useId()
   return (
     <>
       <TakeoverHead title={title} onBack={back} />
@@ -139,9 +140,16 @@ function FullSidebar({ route }: { route: Route }) {
             <SearchButton />
           </div>
           <Sections route={route} rail={false} />
-          <div data-slot="sidebar-agents" className="mt-2 flex min-h-0 flex-1 flex-col border-t border-border">
+          <section
+            aria-labelledby={agentsId}
+            data-slot="sidebar-agents"
+            className="mt-2 flex min-h-0 flex-1 flex-col border-t border-border"
+          >
+            <h1 id={agentsId} className="sr-only">
+              Agents
+            </h1>
             <AgentList selectedId={route.section === 'agents' ? route.id : null} />
-          </div>
+          </section>
         </>
       )}
     </>

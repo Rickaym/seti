@@ -33,7 +33,7 @@ export function CalmArchiveButton({ row, pinned }: { row: AgentRow; pinned: bool
         aria-label={`Archive ${task.title}`}
         aria-disabled={busy || pending}
         className={cn(
-          'absolute top-1 right-1.5 rounded-md bg-card text-muted-foreground shadow-none dark:bg-card pointer-coarse:top-0 pointer-coarse:size-11 pointer-coarse:border-0 pointer-coarse:bg-transparent',
+          'absolute top-1.5 right-1.5 rounded-md bg-card text-muted-foreground shadow-none dark:bg-card pointer-coarse:top-0 pointer-coarse:size-11 pointer-coarse:border-0 pointer-coarse:bg-transparent',
           'aria-disabled:cursor-not-allowed aria-disabled:[&_svg]:opacity-50',
           pinned ? 'flex' : ON_ROW,
         )}

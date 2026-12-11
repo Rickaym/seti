@@ -6,6 +6,7 @@ import { onRevealNeedsYou, storeCollapsed, storedCollapsed } from '@/lib/needs-y
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { useOpenFromNeedsYou } from '@/panels/requests/useRequestsPane'
+import { HeadingActions } from '@/panels/tasks/ListActions'
 import { byState, type AgentRow } from '@/panels/tasks/agent-list'
 import { CalmAgentRow } from './CalmAgentRow'
 import { useRowArrows } from './useRowArrows'
@@ -15,20 +16,24 @@ const COUNT = 'font-medium text-muted-foreground/80 tabular-nums'
 /** A group's sparse label and its count, which says how many agents it holds. */
 function GroupLabel({ label, count }: { label: string; count: number }) {
   return (
-    <h3 className="flex items-center gap-2 px-2.5 pt-4 pb-1 text-xs font-semibold text-muted-foreground">
-      {label}
-      <span className={COUNT} aria-label={`${String(count)} ${count === 1 ? 'agent' : 'agents'}`}>
-        {count}
-      </span>
-    </h3>
+    <HeadingActions className="pt-5 pr-1 pb-1.5 pl-2.5">
+      <h3 className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-muted-foreground">
+        {label}
+        <span className={COUNT} aria-label={`${String(count)} ${count === 1 ? 'agent' : 'agents'}`}>
+          {count}
+        </span>
+      </h3>
+    </HeadingActions>
   )
 }
 
-/** One soft raised card at the top of the list, holding only the agents that need the user. */
+/** A group's rows, a little apart so each name and reason reads on its own. */
+const ROWS = 'space-y-0.5'
+
 /** A raised card in the sidebar; on a phone a band across the screen, set apart by hairlines. */
 const TRAY = {
-  card: 'mt-1 rounded-xl border border-border bg-popover px-1 pb-1 text-popover-foreground',
-  band: '-mx-2 mt-1 border-y border-border bg-popover px-2 pb-1 text-popover-foreground',
+  card: 'mt-2 rounded-xl border border-border bg-popover px-1 pb-1.5 text-popover-foreground',
+  band: '-mx-2 mt-2 border-y border-border bg-popover px-2 pb-1.5 text-popover-foreground',
 }
 
 function NeedsYouTray({ count, children }: { count: number; children: ReactNode }) {
@@ -48,28 +53,30 @@ function NeedsYouTray({ count, children }: { count: number; children: ReactNode 
   )
   return (
     <section aria-label="Needs you" data-tray={band ? 'band' : 'card'} className={band ? TRAY.band : TRAY.card}>
-      <button
-        ref={header}
-        type="button"
-        aria-expanded={!collapsed}
-        aria-controls={id}
-        className="focus-ring-inset flex w-full items-center gap-2 rounded-lg px-2.5 pt-2.5 pb-1.5 text-left text-xs font-semibold pointer-coarse:min-h-11"
-        onClick={() => {
-          setCollapsed(!collapsed)
-          storeCollapsed(!collapsed)
-        }}
-      >
-        <StatusGlyph state="blocked" size="count" label={null} />
-        <span>Needs you</span>
-        <span className={COUNT} aria-label={`${String(count)} agents`}>
-          {count}
-        </span>
-        <ChevronDown
-          className={cn('ml-auto size-3.5 text-muted-foreground transition-transform', collapsed && '-rotate-90')}
-          aria-hidden
-        />
-      </button>
-      <div id={id} hidden={collapsed}>
+      <HeadingActions className="pr-1">
+        <button
+          ref={header}
+          type="button"
+          aria-expanded={!collapsed}
+          aria-controls={id}
+          className="focus-ring-inset flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 pt-3 pb-2 text-left text-xs font-semibold pointer-coarse:min-h-11"
+          onClick={() => {
+            setCollapsed(!collapsed)
+            storeCollapsed(!collapsed)
+          }}
+        >
+          <StatusGlyph state="blocked" size="count" label={null} />
+          <span>Needs you</span>
+          <span className={COUNT} aria-label={`${String(count)} agents`}>
+            {count}
+          </span>
+          <ChevronDown
+            className={cn('ml-auto size-3.5 text-muted-foreground transition-transform', collapsed && '-rotate-90')}
+            aria-hidden
+          />
+        </button>
+      </HeadingActions>
+      <div id={id} hidden={collapsed} className={ROWS}>
         {children}
       </div>
     </section>
@@ -128,13 +135,13 @@ export function CalmAgentGroups({
       {running.length > 0 && (
         <section aria-label="Running">
           <GroupLabel label="Running" count={running.length} />
-          {running.map(rowOf('list'))}
+          <div className={ROWS}>{running.map(rowOf('list'))}</div>
         </section>
       )}
       {idle.length > 0 && (
         <section aria-label="Idle">
           <GroupLabel label="Idle" count={idle.length} />
-          {idle.map(rowOf('list'))}
+          <div className={ROWS}>{idle.map(rowOf('list'))}</div>
         </section>
       )}
     </div>
