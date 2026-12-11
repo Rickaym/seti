@@ -3,7 +3,9 @@ import path from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { findBinary } from './binaries.js'
 import { sandboxFor } from './launch-plan.js'
+import { inSandboxChecks, runInSandbox } from './root-move-verify-sandbox.js'
 import { moveIntoRoot } from './root-move.js'
+import { sdkClaude } from './runtimes/claude/bin.js'
 import { sandboxContext } from './session-options.js'
 import { setSharing } from './shares.js'
 import { removeTaskSandbox } from './task-sandbox.js'
@@ -78,4 +80,35 @@ describe.skipIf(!bwrap)("a moved agent's old paths inside its own sandbox", () =
     ])
     await removeTaskSandbox(task.id)
   }, 120_000)
+
+  const program = sdkClaude()
+  const underHome = program?.startsWith(`${sandboxContext().home}${path.sep}`)
+
+  it.skipIf(underHome !== true)(
+    "starts a turn's program when its old home held that program's mount point",
+    async () => {
+      const agent = await oldAgent('Mount point left behind')
+      const stub = path.join(agent.sandbox, 'home', path.relative(sandboxContext().home, program ?? ''))
+      write(stub, '')
+      write(path.join(agent.sandbox, 'home', 'notes', 'todo.md'), '# Todo\n')
+      expect(await moveIntoRoot(agent.task.id, { operator: true })).toMatchObject({ moved: true })
+      const task = await reload(agent.task.id)
+      const pathEnv = process.env.PATH ?? ''
+      // A PATH folder in the checkout, such as node_modules/.bin, would keep the stub unlinked anyway
+      process.env.PATH = pathEnv
+        .split(path.delimiter)
+        .filter((dir) => !dir.startsWith(`${sandboxContext().home}${path.sep}`))
+        .join(path.delimiter)
+      try {
+        const checks = await inSandboxChecks(task, { manifest: null, movedFrom: null, run: runInSandbox })
+        expect(checks.filter((each) => each.problem !== null)).toEqual([])
+        expect(checks[0]?.check).toContain(program ?? '')
+        expect(await inSandbox(task.id, `cat "${sandboxContext().home}/notes/todo.md"`)).toBe('# Todo\n')
+      } finally {
+        process.env.PATH = pathEnv
+        await removeTaskSandbox(task.id)
+      }
+    },
+    120_000,
+  )
 })
