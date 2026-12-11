@@ -27,6 +27,10 @@ interface EaDetailsProps {
 const POPOVER =
   'absolute bottom-full left-0 z-50 mb-px flex w-80 max-w-[calc(100vw-1rem)] flex-col border border-border bg-popover text-xs text-popover-foreground shadow-md motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1'
 
+/** In Calm the item sits in the sky bar at the top right, so the details open below it. */
+const CALM_POPOVER =
+  'calm:top-full calm:right-0 calm:bottom-auto calm:left-auto calm:mt-1 calm:mb-0 calm:rounded-xl calm:border-input calm:text-[13px] calm:motion-safe:slide-in-from-top-1 calm:[&_[data-slot=button]]:rounded-lg'
+
 /** Touch screens skip the hint: a sheet focuses this button first, which would pop it open. */
 function SettingsButton({ touch, onClose }: { touch: boolean; onClose: () => void }) {
   const button = (
@@ -82,7 +86,10 @@ function DetailsHeader({ call, setup, touch, onClose, closable }: HeaderProps) {
 /** Why the EA cannot take a call yet; the settings page says how to fix it. */
 function SetupNotice({ need, onClose }: { need: SetupNeed; onClose: () => void }) {
   return (
-    <p className="mx-3 mb-3 flex items-start gap-1.5 border border-warning/40 bg-warning/10 px-2.5 py-2" role="status">
+    <p
+      className="mx-3 mb-3 flex items-start gap-1.5 border border-warning/40 bg-warning/10 px-2.5 py-2 calm:rounded-lg"
+      role="status"
+    >
       <TriangleAlert className="mt-px size-3.5 shrink-0 text-warning-text" aria-hidden="true" />
       <span className="min-w-0">
         {need.kind === 'down' ? 'The EA is not running.' : 'The EA needs a few keys.'}{' '}
@@ -160,7 +167,7 @@ export function EaDetails({ id, call, need, touch, sheet, panel, onClose }: EaDe
       <DetailsHeader call={call} setup={setup} touch={touch} onClose={onClose} closable={sheet} />
       <Levels call={call} />
       {call.phase === 'error' && call.error !== null && (
-        <p className="mx-3 mb-3 border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-destructive">
+        <p className="mx-3 mb-3 border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-destructive calm:rounded-lg">
           {call.error}
         </p>
       )}
@@ -171,7 +178,7 @@ export function EaDetails({ id, call, need, touch, sheet, panel, onClose }: EaDe
   )
   if (!sheet) {
     return (
-      <section id={id} aria-label="EA call" className={POPOVER}>
+      <section id={id} aria-label="EA call" className={cn(POPOVER, CALM_POPOVER)}>
         {body}
       </section>
     )

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SECTION_LABEL } from '@/lib/section-label'
 import { toast } from '@/lib/toast'
+import { cn } from '@/lib/utils'
 
 interface Scheduled {
   followups: EaFollowup[]
@@ -57,7 +58,7 @@ function Line({
 }
 
 /** Follow-ups and reminders the EA has scheduled and the tasks it watches, each removable. */
-export function InboxMenu() {
+export function InboxMenu({ className }: { className?: string }) {
   const [open, setOpen] = useState(false)
   const [scheduled, setScheduled] = useState<Scheduled>(EMPTY)
   const failed = (e: unknown) => {
@@ -81,7 +82,12 @@ export function InboxMenu() {
     <Popover open={open} onOpenChange={setOpen}>
       <Hint text="What the EA has scheduled and the agents it watches">
         <PopoverTrigger asChild>
-          <Button size="xs" variant="ghost" aria-label="Watch: scheduled and watched" className="text-muted-foreground">
+          <Button
+            size="xs"
+            variant="ghost"
+            aria-label="Watch: scheduled and watched"
+            className={cn('text-muted-foreground', className)}
+          >
             <AlarmClock className="size-4" />
             Watch
             {count > 0 && <span className="tabular-nums">{count}</span>}
