@@ -1423,7 +1423,7 @@ seti doctor
 | `No Claude login found`                                                 | `claude`, then `/login`; or `claude setup-token` and paste the token in Settings, Credentials                 |
 | PRs never show up                                                       | `gh auth login`                                                                                               |
 | Port 3006 is taken                                                      | Set `SETI_PORT` in `~/.seti/seti.env`, or run the installer with `--port`                                     |
-| macOS: every agent fails to start                                       | Turn the sandbox off in Settings, Sandbox; bubblewrap is Linux-only                                           |
+| macOS: every agent fails to start                                       | bubblewrap is Linux-only; with the sandbox off, agents can read your home and Seti's data                     |
 | Doctor: `memory caps only: the user manager has no cpu controller`      | Add `Delegate=cpu cpuset io memory pids` in a drop-in for `user@.service`                                     |
 
 ### Sandbox

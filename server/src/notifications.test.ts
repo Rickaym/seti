@@ -288,7 +288,7 @@ describe('turn notifications', () => {
     }
     const payload = decrypt(desk, push.body)
     expect(payload.kind).toBe('needs_you')
-    expect(payload.body).toMatch(/^Failed/)
+    expect(payload.body).toMatch(/^Stopped with an error/)
     expect(payload.badge).toBe(await needsYouCount())
     expect(payload.badge).toBeGreaterThan(0)
     expect(push.headers.Urgency).toBe('high')
