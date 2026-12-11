@@ -5,10 +5,7 @@ import { PromptText } from '@/panels/tasks/AttachmentChips'
 import { QueueNote, type PromptRow } from '@/panels/tasks/QueueNote'
 import { Line } from '@/panels/tasks/TranscriptLines'
 import { Spoken } from '@/panels/tasks/TranscriptMarks'
-
-/** The user's own message as a bubble at the right of the Calm reading column. */
-const CALM_BUBBLE =
-  'calm:ml-auto calm:w-fit calm:max-w-[78%] calm:rounded-[18px_18px_6px_18px] calm:border-0 calm:bg-accent calm:px-4 calm:py-2.5 calm:text-[14.5px] calm:leading-normal'
+import { CALM_BUBBLE } from '@/panels/tasks/calm-classes'
 
 const updates = (count: number) => `${String(count)} ${count === 1 ? 'update' : 'updates'}`
 

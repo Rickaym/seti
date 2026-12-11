@@ -31,7 +31,10 @@ function outcome(result: ShellResult): { label: string; variant: BadgeVariant } 
 
 function Frame({ command, badge, children }: { command: string; badge: ReactNode; children: ReactNode }) {
   return (
-    <div className="border-l-2 border-shell bg-muted/40 font-mono text-xs" data-kind="shell">
+    <div
+      className="border-l-2 border-shell bg-muted/40 font-mono text-xs calm:rounded-[10px] calm:border calm:border-border calm:bg-code calm:text-[13px]"
+      data-kind="shell"
+    >
       <div className="flex items-start gap-2 px-2 py-1.5">
         <SquareTerminal className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 break-all whitespace-pre-wrap">
@@ -47,7 +50,7 @@ function Frame({ command, badge, children }: { command: string; badge: ReactNode
 
 function Output({ text, stream, source }: { text: string; stream: Stream; source: FullSource | null }) {
   return (
-    <div className={cn(stream === 'stderr' && 'border-l-2 border-warning pl-2')}>
+    <div className={cn(stream === 'stderr' && 'border-l-2 border-warning pl-2 calm:border-border')}>
       {stream === 'stderr' && <div className="text-2xs text-muted-foreground uppercase">stderr</div>}
       <TrimmedText text={text} source={source} label="Full output" className="max-h-96" />
     </div>

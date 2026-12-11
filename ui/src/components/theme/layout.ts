@@ -66,5 +66,5 @@ export const isCalmLayout = (): boolean => document.documentElement.getAttribute
 
 /** The Calm layout switch of this browser, and a setter the whole page follows at once. */
 export function useCalmLayout(): [boolean, (calm: boolean) => void] {
-  return [useSyncExternalStore(subscribe, calmLayout), setCalmLayout]
+  return [useSyncExternalStore(subscribe, calmLayout, calmLayout), setCalmLayout]
 }

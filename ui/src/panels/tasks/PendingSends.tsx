@@ -5,6 +5,7 @@ import { RETRYING_LABEL } from '@/hooks/useClientSend'
 import type { PendingSend, PendingStore } from '@/lib/pending-sends'
 import { cn } from '@/lib/utils'
 import { PendingText } from '@/panels/tasks/AttachmentChips'
+import { CALM_BUBBLE } from '@/panels/tasks/calm-classes'
 
 const ACTION = 'pointer-coarse:min-h-11 pointer-coarse:px-3'
 
@@ -76,6 +77,7 @@ function PendingRow({ send, store }: { send: PendingSend; store: PendingStore })
       <div
         className={cn(
           'border border-primary/30 bg-primary/10 px-3 py-2 text-sm whitespace-pre-wrap',
+          CALM_BUBBLE,
           send.state !== 'sent' && 'opacity-60',
           send.state === 'failed' && 'border-dashed',
         )}

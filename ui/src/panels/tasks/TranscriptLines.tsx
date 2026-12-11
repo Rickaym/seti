@@ -26,10 +26,15 @@ export function Line({
   children: ReactNode
 }) {
   return (
-    <div className={cn('flex items-center gap-2 text-xs text-muted-foreground', error && 'text-destructive')}>
-      <Icon className="size-3.5 shrink-0" />
+    <div
+      className={cn(
+        'flex items-center gap-2 text-xs text-muted-foreground calm:gap-2.5 calm:text-[13px]',
+        error && 'text-destructive',
+      )}
+    >
+      <Icon className={cn('size-3.5 shrink-0', !error && 'calm:text-muted-foreground/70')} />
       <span className="min-w-0">{children}</span>
-      {action}
+      {action !== undefined && <span className="contents calm:ml-auto calm:flex calm:shrink-0">{action}</span>}
     </div>
   )
 }
