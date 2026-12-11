@@ -62,6 +62,9 @@ const CALM_FIND =
 /** Rows a framed agent view renders at first; scrolling up reveals the rest of what is loaded. */
 const PANEL_ROWS = 60
 
+/** Calm spends the agent's colour on its stripe alone, so only classic fills the header with it. */
+const headerBand = (calm: boolean) => (calm ? 'shrink-0' : 'agent-tint shrink-0')
+
 /** A framed view's newest rows, rendered in turn so frames do not all render at once. */
 function usePanelRows(stream: TaskStream, frame: AgentFrame | null) {
   const rows = useTailWindow(stream, frame === null ? null : PANEL_ROWS)
@@ -286,7 +289,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
         {...(frame === null ? PANEL : {})}
         className={cn('flex h-full min-h-0 min-w-0 flex-1 flex-col', frame === null && '@container/agent')}
       >
-        <div className="agent-tint shrink-0">
+        <div className={headerBand(calm)}>
           <AgentHeader
             task={task}
             onChanged={onChanged}
