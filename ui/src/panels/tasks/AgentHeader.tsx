@@ -1,11 +1,10 @@
-import type { SubtaskBrief, Task, TaskListEntry } from '@seti/shared'
+import type { SubtaskBrief, Task, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
 import { OctagonX, Pin, Square } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { FindButton } from '@/components/ChatFindBar'
 import { Hint } from '@/components/Hint'
 import { DetailHeader } from '@/components/SplitPane'
 import { ToggleButton } from '@/components/ToggleButton'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { ModHeaderActions } from '@/mods/ModHeaderActions'
 import { AgentModTabs } from '@/mods/ModViewSheet'
@@ -15,7 +14,6 @@ import { ProcessesButton } from '@/panels/processes/ProcessesPanel'
 import type { AgentProcessesState } from '@/panels/processes/useAgentProcesses'
 import { AgentRequestsButton } from '@/panels/requests/AgentRequestsButton'
 import { CompactAgentHeader } from '@/panels/tasks/CompactAgentHeader'
-import { PanelButtons } from '@/panels/tasks/PanelButtons'
 import { PhoneHeader } from '@/panels/tasks/PhoneHeader'
 import { StatusLine } from '@/panels/tasks/StatusLine'
 import { SubagentsButton } from '@/panels/tasks/SubagentStrip'
@@ -24,6 +22,8 @@ import { TaskTitle } from '@/panels/tasks/TaskTitle'
 import type { ActionHandlers, Running } from '@/panels/tasks/agent-actions'
 import type { AgentFrame } from '@/panels/tasks/agent-frame'
 import type { AgentPanel } from '@/panels/tasks/agent-panel'
+import { CalmAgentHeader } from '@/panels/tasks/calm/CalmAgentHeader'
+import { CalmPhoneHeader } from '@/panels/tasks/calm/CalmPhoneHeader'
 import { usePin } from '@/panels/tasks/usePin'
 
 /** Most PRs the header row shows, fewer when they do not fit one line; the rest open from a list. */
@@ -83,6 +83,8 @@ interface AgentHeaderProps {
   /** The frame the agent shows in, which gets the compact header. */
   frame: AgentFrame | null
   narrow: boolean
+  /** The status as it shows, which the Calm phone header words. */
+  status: TaskDisplayStatus
   /** The status pill with its unseen dot and badges. */
   pill: ReactNode
   /** The status as a small light, for the phone's one-row header. */
@@ -98,14 +100,13 @@ interface AgentHeaderProps {
   on: ActionHandlers
   processes: AgentProcessesState
   filesPane: FilesPane
-  /** The Calm right panel, which the header's Files, Terminal and Processes open. */
+  /** The Calm right panel, which has the Calm header; null keeps the classic one. */
   panel: AgentPanel | null
 }
 
-/** The agent's header: compact in a frame, a phone's own, else the full desktop row. */
-export function AgentHeader(props: AgentHeaderProps) {
+/** The agent's header: compact in a frame, a phone's own, Calm's one row, else the classic rows. */
+function HeaderRows(props: AgentHeaderProps) {
   const { task, onChanged, frame, pill, subtasks, titleDraft, onTitleDraft, settings, running, on } = props
-  const [calm] = useCalmLayout()
   const compactTitle = (
     <TaskTitle task={task} onChanged={onChanged} draft={titleDraft} onDraftChange={onTitleDraft} compact />
   )
@@ -131,6 +132,22 @@ export function AgentHeader(props: AgentHeaderProps) {
       </CompactAgentHeader>
     )
   }
+  const { panel } = props
+  if (props.narrow && panel !== null) {
+    return (
+      <CalmPhoneHeader
+        task={task}
+        title={compactTitle}
+        status={props.status}
+        light={props.light}
+        subtasks={subtasks}
+        settings={settings()}
+        running={running}
+        on={on}
+        panel={panel}
+      />
+    )
+  }
   if (props.narrow) {
     return (
       <PhoneHeader
@@ -144,11 +161,33 @@ export function AgentHeader(props: AgentHeaderProps) {
       />
     )
   }
+  if (panel !== null) {
+    return (
+      <CalmAgentHeader
+        task={task}
+        title={
+          <TaskTitle
+            task={task}
+            onChanged={onChanged}
+            draft={titleDraft}
+            onDraftChange={onTitleDraft}
+            calm
+            trailing={pill}
+          />
+        }
+        subtasks={subtasks}
+        settings={settings()}
+        running={running}
+        on={on}
+        panel={panel}
+      />
+    )
+  }
   return (
     <DetailHeader
       actions={
         <>
-          {running.busy && !calm && (
+          {running.busy && (
             <Hint text={props.shell ? 'Stop the shell command (Esc)' : 'Stop the agent (Esc)'}>
               <Button variant="outline" size="sm" onClick={on.stop}>
                 <Square />
@@ -165,13 +204,9 @@ export function AgentHeader(props: AgentHeaderProps) {
           <AgentRequestsButton taskId={task.id} onToggle={on.requests} />
           <SubagentsButton taskId={task.id} subtasks={subtasks} />
           <FindButton onClick={on.find} />
-          {props.panel === null && <ProcessesButton processes={props.processes} />}
+          <ProcessesButton processes={props.processes} />
           <AgentModTabs taskId={task.id} />
-          {props.panel === null ? (
-            <FilesToggle pane={props.filesPane} variant="ghost" />
-          ) : (
-            <PanelButtons panel={props.panel} processes={props.processes} />
-          )}
+          <FilesToggle pane={props.filesPane} variant="ghost" />
           <HeaderLinkPr task={task} />
           <PinToggle task={task} onChanged={onChanged} />
           <ModHeaderActions agent={task.id} />
@@ -185,5 +220,17 @@ export function AgentHeader(props: AgentHeaderProps) {
         {pill}
       </div>
     </DetailHeader>
+  )
+}
+
+/** The header on the agent's tint in the classic layout; Calm's draws on the plain page. */
+export function AgentHeader(props: AgentHeaderProps) {
+  if (props.panel !== null) {
+    return <HeaderRows {...props} />
+  }
+  return (
+    <div className="agent-tint shrink-0">
+      <HeaderRows {...props} />
+    </div>
   )
 }
