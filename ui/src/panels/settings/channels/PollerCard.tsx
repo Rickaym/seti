@@ -157,7 +157,10 @@ export function PollerCard({
       }
     >
       <SettingRow label="Status" description={statusText(info)}>
-        <span className={cn('font-semibold uppercase', status.tone)} data-testid="poller-status">
+        <span
+          className={cn('font-semibold uppercase calm:font-medium calm:normal-case', status.tone)}
+          data-testid="poller-status"
+        >
           {status.label}
         </span>
       </SettingRow>

@@ -19,6 +19,7 @@ import { hookTurnOf } from './fake-review.js'
 import { sideChatQuery } from './fake-side-chat.js'
 import { actSteps, gateOf, type StepActor } from './fake-steps.js'
 import { SubagentPlayer } from './fake-subagent.js'
+import { saveTranscript } from './fake-transcripts.js'
 
 /** What a prompt asks for to get a background shell from this fake. */
 export const SHELL_PROMPT = 'start a background shell'
@@ -129,6 +130,9 @@ class FakeClaude {
   }
 
   private sdk(m: Message): void {
+    if (m.type === 'system' && m.subtype === 'init') {
+      saveTranscript(this.options.cwd, this.session)
+    }
     this.outbox.push({ session_id: this.session, uuid: randomUUID(), ...m })
   }
 

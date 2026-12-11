@@ -18,7 +18,10 @@ export interface TranscriptMarks {
 export function NoteLine({ note }: { note: TranscriptNote }) {
   return (
     <Hint slow text={note.detail}>
-      <div className="flex items-center gap-3 text-2xs tracking-wider text-muted-foreground uppercase" data-note="">
+      <div
+        className="flex items-center gap-3 text-2xs tracking-wider text-muted-foreground uppercase calm:tracking-normal calm:normal-case"
+        data-note=""
+      >
         <span className="h-px flex-1 bg-border" />
         <span>{note.text}</span>
         <span className="h-px flex-1 bg-border" />

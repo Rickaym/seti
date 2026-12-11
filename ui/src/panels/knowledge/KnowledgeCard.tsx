@@ -139,7 +139,7 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
       className="space-y-2 border border-border bg-card p-3 calm:rounded-[16px] calm:px-4 calm:py-3.5"
     >
       <div className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground calm:hidden">
-        <span className="border border-border px-1.5 py-0.5 font-semibold uppercase">
+        <span className="border border-border px-1.5 py-0.5 font-semibold uppercase calm:rounded-md calm:font-medium calm:normal-case">
           {KNOWLEDGE_KIND_LABELS[note.kind]}
         </span>
         <span>{note.repo_slug ?? 'All repos'}</span>

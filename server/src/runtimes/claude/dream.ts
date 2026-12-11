@@ -6,6 +6,7 @@ import type { Launcher } from '../../launcher.js'
 import { projectSlug } from '../../sandbox-mounts.js'
 import type { DreamHost, DreamSpec, DreamTool } from '../adapter.js'
 import { claudeLaunch, ownMemory } from './realise.js'
+import { KEEP_SESSIONS } from './retention.js'
 import { inProcessServer } from './tool-server.js'
 
 /** Claude Code's tools a dream gets; the gate decides each call to them. */
@@ -82,7 +83,7 @@ export function dreamOptions(
     mcpServers: hostServers(host.tools),
     strictMcpConfig: true,
     settingSources: [],
-    settings: { autoDreamEnabled: false, ...ownMemory(spec.cwd) },
+    settings: { autoDreamEnabled: false, ...ownMemory(spec.cwd), ...KEEP_SESSIONS },
     systemPrompt: { type: 'preset', preset: 'claude_code', append: spec.append },
     persistSession: false,
     maxTurns: spec.maxTurns,

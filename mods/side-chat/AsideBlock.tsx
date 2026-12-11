@@ -31,7 +31,7 @@ export function asideBlockView(api: UiModApi, chats: SideChats): ComponentType<M
         role="group"
         aria-label="Aside"
         data-testid="aside"
-        className="rounded-md border border-dashed border-border bg-muted/40 px-3 py-2 text-sm"
+        className="rounded-md border border-dashed border-border bg-muted/40 px-3 py-2 text-sm calm:rounded-xl calm:border-solid calm:bg-transparent calm:px-3.5 calm:py-2.5 calm:text-ui"
       >
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <button
@@ -42,7 +42,7 @@ export function asideBlockView(api: UiModApi, chats: SideChats): ComponentType<M
           >
             <Chevron open={open} />
             <MessageCircleQuestionMark className="size-3.5 shrink-0" />
-            <span className="font-medium tracking-wider uppercase">Aside</span>
+            <span className="font-medium tracking-wider uppercase calm:tracking-normal calm:normal-case">Aside</span>
             {label !== null && <span className="shrink-0">{label}</span>}
             {!open && <span className="min-w-0 truncate">{question}</span>}
           </button>

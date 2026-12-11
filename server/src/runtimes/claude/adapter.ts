@@ -7,7 +7,7 @@ import { claudeMemory, dreamOptions } from './dream.js'
 import { claudePrompt } from './input.js'
 import { oneShotOptions } from './one-shot.js'
 import { realise } from './realise.js'
-import { rewoundOptions } from './resume.js'
+import { rewoundOptions, sessionGoneIn } from './resume.js'
 import { claudeSession, type ClaudeShapes } from './session.js'
 
 /** Starts Claude Code through the SDK; a development server may load a fake instead. */
@@ -47,6 +47,7 @@ export const claudeAdapter: RuntimeAdapter<ClaudeShapes, 'claude'> = {
   },
   // Claude Code wrote it, live or as Seti stored it.
   project: (raw) => projectClaude(raw as SDKMessage),
+  sessionGone: sessionGoneIn,
   realise,
   open: async (options, input, rewind) => {
     const started = rewind === null ? options : rewoundOptions(options, rewind)

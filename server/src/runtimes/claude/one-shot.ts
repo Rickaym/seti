@@ -2,6 +2,7 @@ import type { CanUseTool, HookCallback, Options } from '@anthropic-ai/claude-age
 import type { Launcher } from '../../launcher.js'
 import type { OneShotRequest } from '../one-shot.js'
 import { claudeLaunch } from './realise.js'
+import { KEEP_SESSIONS } from './retention.js'
 
 const REFUSAL = 'This call offers no tools; answer from what you were given.'
 
@@ -27,7 +28,7 @@ export function oneShotOptions(request: OneShotRequest, launcher: Launcher, abor
     mcpServers: {},
     strictMcpConfig: true,
     settingSources: [],
-    settings: { autoDreamEnabled: false },
+    settings: { autoDreamEnabled: false, ...KEEP_SESSIONS },
     systemPrompt: request.system,
     persistSession: false,
     maxTurns: 1,

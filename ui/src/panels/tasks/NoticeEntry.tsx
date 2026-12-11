@@ -32,7 +32,9 @@ export function NoticeEntry({ notice }: { notice: EaNotice }) {
       <div className="flex items-start gap-2 px-2 py-1.5">
         <Icon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <div className="text-2xs tracking-wider text-muted-foreground uppercase">{label(notice)}</div>
+          <div className="text-2xs tracking-wider text-muted-foreground uppercase calm:tracking-normal calm:normal-case">
+            {label(notice)}
+          </div>
           <div className="font-medium break-words text-foreground">{notice.title}</div>
         </div>
         {notice.url !== null && (

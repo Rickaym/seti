@@ -32,6 +32,7 @@ import { markQueued } from './queued-prompts.js'
 import { noteRefusedHost } from './refused-hosts.js'
 import { sessionTotal, withTurnCost } from './runtimes/claude/cost.js'
 import { secretAnswers } from './secret-asks.js'
+import { sessionLost } from './session-lost.js'
 import { mirrorSession } from './session-mirror.js'
 import { processStarted, recordStart, settleRewind, setupAnswers } from './session-setup.js'
 import { unstored } from './session-start.js'
@@ -231,6 +232,7 @@ serveNode({
   journal,
   answer: {
     'prompt.open': async (taskId, ask) => openPrompt(taskId, ask, appendMessage),
+    'session.lost': async (taskId, ask) => sessionLost(taskId, ask, appendMessage),
     ...setupAnswers,
     ...turnAnswers,
     ...secretAnswers,

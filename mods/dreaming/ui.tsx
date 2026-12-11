@@ -38,8 +38,8 @@ const SKIP_WORDS: Record<string, string> = {
 function Result({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
     <div className="min-w-0 rounded-md border border-border p-2 calm:rounded-[14px] calm:bg-card calm:px-3.5 calm:py-3">
-      <p className="text-2xs text-muted-foreground calm:text-xs">{label}</p>
-      <p className="text-base font-semibold tabular-nums calm:mt-0.5 calm:font-prose calm:text-[1.375rem] calm:leading-tight calm:font-medium">
+      <p className="text-2xs text-muted-foreground calm:text-meta">{label}</p>
+      <p className="text-base font-semibold tabular-nums calm:mt-0.5 calm:font-prose calm:text-heading calm:font-medium">
         {value}
       </p>
       <p className="text-2xs break-words text-muted-foreground calm:mt-1 calm:leading-snug">{detail}</p>
@@ -156,7 +156,7 @@ function UndoButton({ api, item, onDone }: { api: UiModApi; item: DreamUndoItem;
 function RunRow({ api, run, onChange }: { api: UiModApi; run: DreamLogRun; onChange: () => void }) {
   const { Button } = api.kit
   return (
-    <li className="grid gap-1 border-b border-border py-2 text-xs calm:border-t calm:border-b-0 calm:px-4 calm:py-2 calm:text-[0.8125rem]">
+    <li className="grid gap-1 border-b border-border py-2 text-xs calm:border-t calm:border-b-0 calm:px-4 calm:py-2 calm:text-ui">
       <div className="flex items-center justify-between gap-2">
         <span className="min-w-0">
           <span className="font-medium">{run.title}</span>
@@ -218,7 +218,7 @@ function Night({ api, night, open, onChange }: NightProps) {
           {night.clones.map((line) => (
             <li
               key={line.task_id ?? ''}
-              className="border-b border-border py-2 text-xs calm:border-t calm:border-b-0 calm:px-4 calm:text-[0.8125rem]"
+              className="border-b border-border py-2 text-xs calm:border-t calm:border-b-0 calm:px-4 calm:text-ui"
             >
               <span className="font-medium">{cloneOwner(line)}</span>
               <span className="block break-words text-muted-foreground">{cloneLine(line)}</span>

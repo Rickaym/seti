@@ -304,7 +304,10 @@ export function ProcessesBody({ taskId, view, error, refresh }: PanelBodyProps) 
           </p>
         ) : (
           <>
-            <div aria-hidden="true" className="flex items-center gap-2 pr-1 text-2xs text-muted-foreground uppercase">
+            <div
+              aria-hidden="true"
+              className="flex items-center gap-2 pr-1 text-2xs text-muted-foreground uppercase calm:normal-case"
+            >
               <span className="w-16 shrink-0">pid</span>
               <span className="flex-1">command</span>
               <span className="w-10 shrink-0 text-right">cpu</span>

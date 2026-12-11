@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 import { unique } from './fixtures.js'
@@ -62,4 +62,10 @@ export async function findNode(
     }
   }
   return null
+}
+
+/** A graph filter in Home's Show menu, which this opens. */
+export async function graphFilter(page: Page, name: string): Promise<Locator> {
+  await page.getByRole('toolbar', { name: 'Graph' }).getByRole('button', { name: 'Show' }).click()
+  return page.getByRole('menuitemcheckbox', { name })
 }

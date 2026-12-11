@@ -23,7 +23,14 @@ function TestRow({ row }: { row: WebhookFilterTestRow }) {
   return (
     <li className="border-b border-border px-2 py-1.5 last:border-b-0" data-outcome={row.outcome}>
       <div className="flex min-w-0 items-start gap-2">
-        <span className={cn('w-16 shrink-0 font-semibold uppercase', FILTER_TONE[row.outcome])}>{row.outcome}</span>
+        <span
+          className={cn(
+            'w-16 shrink-0 font-semibold uppercase calm:font-medium calm:normal-case',
+            FILTER_TONE[row.outcome],
+          )}
+        >
+          {row.outcome}
+        </span>
         <span className="min-w-0 flex-1 break-words">
           <code className="text-muted-foreground">{row.event === '' ? 'no name' : row.event}</code> {row.title}
         </span>

@@ -1,5 +1,8 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { connect, databaseOf, forceDrop } from '../../../server/src/pg.js'
 import { ADMIN_DATABASE_URL, DATABASE_PREFIX, DATABASE_URL, DEMO_DATABASE_PREFIX, DEMO_DATABASE_URL } from './env.js'
+import { projectDir } from './sessions.js'
 
 export type SeedValue = string | number | null
 
@@ -16,7 +19,10 @@ export interface TaskSeed {
 export interface SeedDb {
   /** Runs one statement; `?` placeholders take the values in order. */
   run: (query: string, ...values: SeedValue[]) => Promise<void>
-  /** Inserts an idle task with no repo, so no agent turn ever starts, at a time or with a seed. */
+  /**
+   * Inserts an idle task with no repo, so no agent turn ever starts, at a time or with a seed; a
+   * seeded session gets its transcript, as one Claude Code saved.
+   */
   idleTask: (id: string, title: string, cwd: string, when: string | (TaskSeed & { at: string })) => Promise<void>
   /** Appends one transcript row with its payload already as JSON text. */
   message: (taskId: string, kind: string, payload: string, at: string) => Promise<void>
@@ -41,6 +47,10 @@ export function openSeedDb(): SeedDb {
           (id, title, repo_id, cwd, worktree, status, sandbox, input_mode, pinned, session_id, created_at, updated_at)
         VALUES (${id}, ${title}, NULL, ${cwd}, 0, ${status}, ${sandbox ? 1 : 0}, ${inputMode}, ${pinned},
           ${sessionId}, ${at}, ${at})`
+      if (sessionId !== null) {
+        fs.mkdirSync(projectDir(cwd), { recursive: true })
+        fs.writeFileSync(path.join(projectDir(cwd), `${sessionId}.jsonl`), `${JSON.stringify({ type: 'system' })}\n`)
+      }
     },
     message: async (taskId, kind, payload, at) => {
       await sql`INSERT INTO task_message (task_id, kind, payload, outward, created_at)
