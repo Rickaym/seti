@@ -32,6 +32,7 @@ import { answerFields, editAdds } from './permission-text.js'
 import { deliverLateDecision, isLateRequest } from './restart-waits.js'
 import { reviewCoverage, reviewGaps } from './review-coverage.js'
 import { permissionRequests, permissionRules } from './store/permissions.js'
+import { noteUserPart } from './turn-origin.js'
 
 /** Hands every open session the permission rules its task has now, or only the one task's. */
 async function refreshPermissions(taskId?: string): Promise<void> {
@@ -324,6 +325,7 @@ export async function answerPermission(
   if (settled === undefined) {
     throw new HttpError(409, 'The agent no longer waits on this request')
   }
+  noteUserPart(task.id)
   if (input.decision === 'always') {
     await keepRules(task, settled, input.scope ?? 'agent')
   }

@@ -17,6 +17,14 @@ function read(key: string): WindowState {
 
 const viewport = (): Viewport => ({ width: window.innerWidth, height: window.innerHeight })
 
+/** The right edge of the Calm sidebar, whose tools and status a new window must leave in view. */
+function calmSidebarEdge(): number | undefined {
+  if (document.documentElement.dataset.layout !== 'calm') {
+    return undefined
+  }
+  return document.querySelector('[data-frame="calm"] aside[aria-label="Sidebar"]')?.getBoundingClientRect().right
+}
+
 /** Whether this device shows a floating window and where; each device keeps its own, by key. */
 export class WindowPlace {
   private state: WindowState
@@ -42,7 +50,7 @@ export class WindowPlace {
   /** Where the window sits now, fitted into the viewport as it is. */
   frame(): Frame {
     const view = viewport()
-    return clampFrame(this.state.frame ?? firstFrame(view, this.size), view)
+    return clampFrame(this.state.frame ?? firstFrame(view, this.size, calmSidebarEdge()), view)
   }
 
   setOpen(open: boolean): void {

@@ -16,6 +16,7 @@ import {
 import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { messages, tasks } from './db.js'
+import { fromDelegate } from './ea-guard.js'
 import { watchUpdatesWaiting } from './ea-watch.js'
 import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
@@ -25,6 +26,7 @@ import { shellTurnGuard } from './shell-context.js'
 import { taskInputs } from './store/inputs.js'
 import { onAnyTaskEvent } from './task-events.js'
 import { inLane, outsideLane } from './task-lane.js'
+import { noteUserPart } from './turn-origin.js'
 import { startFailed } from './unstarted.js'
 import { signalWorkspaces } from './workspace/dir.js'
 
@@ -141,6 +143,9 @@ export async function deliverPending(taskId: string, actor: AuditActor, how: Han
   }
   clearTimeout(debouncedWakes.get(taskId)?.timer)
   debouncedWakes.delete(taskId)
+  if (actor === 'user' && !fromDelegate()) {
+    noteUserPart(taskId)
+  }
   const count = await runAutoTurn(taskId, how)
   await audit.record({
     actor,

@@ -80,9 +80,13 @@ test('the icon grid opens Terminals, Pad, Context, mod sections and Settings, an
   await expect(tool(page, 'Settings').locator('[data-current-mark]')).toHaveCount(0)
 
   await tool(page, 'Pad').click()
-  await expect(page.getByRole('region', { name: 'Pad' })).toBeVisible()
-  await page.getByRole('region', { name: 'Pad' }).getByRole('button', { name: 'Close pad' }).click()
-  await expect(page.getByRole('region', { name: 'Pad' })).toHaveCount(0)
+  const pad = page.getByRole('region', { name: 'Pad' })
+  await expect(pad).toBeVisible()
+  const opened = await pad.boundingBox()
+  const side = await sidebar(page).boundingBox()
+  expect(opened?.x ?? 0).toBeGreaterThanOrEqual((side?.x ?? 0) + (side?.width ?? 0))
+  await tool(page, 'Pad').click()
+  await expect(pad).toHaveCount(0)
 
   await tool(page, 'Terminals').click()
   await expect.poll(() => hashOf(page)).toBe('#agents/terminal')

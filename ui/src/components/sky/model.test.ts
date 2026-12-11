@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextSunEvent, phaseOf, plotOf, skyOf, sunAlong, visibleStars } from './model'
+import { phaseOf, plotOf, skyOf, sunAlong, visibleStars } from './model'
 
 const HOUR = 3_600_000
 const START = Date.parse('2026-06-20T22:00:00Z')
@@ -24,17 +24,11 @@ describe('the sky of a day', () => {
     expect(phaseOf(sky, at('2026-06-21T19:45:00Z'))).toBe('dusk')
   })
 
-  it('gives the next sunrise or sunset left in the day, and none after sunset', () => {
-    const { sunrise, sunset } = sky.day
-    expect(nextSunEvent(sky.day, at('2026-06-21T01:00:00Z'))).toEqual({ kind: 'sunrise', at: sunrise })
-    expect(nextSunEvent(sky.day, at('2026-06-21T10:00:00Z'))).toEqual({ kind: 'sunset', at: sunset })
-    expect(nextSunEvent(sky.day, at('2026-06-21T21:00:00Z'))).toBeNull()
-  })
-
   it('says the sun neither rises nor sets in a polar day', () => {
     const polar = skyOf(START, END, { lat: 78.2, lon: 15.6 })
     expect(polar.day.polar).toBe('day')
-    expect(nextSunEvent(polar.day, START + HOUR)).toBeNull()
+    expect(polar.day.sunrise).toBeNull()
+    expect(polar.day.sunset).toBeNull()
   })
 
   it('puts the sun high at noon and low at midnight on the plot', () => {

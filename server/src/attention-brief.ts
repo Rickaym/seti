@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import {
   agentUrl,
+  announcesFinished,
   NO_CLOSING_LINE,
   type AttentionBrief,
   type AttentionBriefLine,
@@ -65,8 +66,8 @@ interface Changed {
 }
 
 /**
- * Agents whose turn ended since the user left, and EA items about anything else, newest first. A
- * muted agent has no line of either kind.
+ * Agents whose turn the user started or took part in ended since the user left, and EA items
+ * about anything else, newest first. A muted agent has no line of either kind.
  */
 async function changedSince(since: string, skip: ReadonlySet<string>, tiers: AttentionTiers): Promise<Changed> {
   const [list, carried, items, ended] = await Promise.all([
@@ -79,7 +80,8 @@ async function changedSince(since: string, skip: ReadonlySet<string>, tiers: Att
   const muted = new Set(list.filter((task) => task.notifications_muted).map((task) => task.id))
   const finished = list
     .filter((task) => !skip.has(task.id) && !muted.has(task.id) && ended.has(task.id))
-    .filter((task) => task.status === 'idle' && tiers[watched.has(task.id) ? 'digest' : 'active'] !== 'off')
+    .filter((task) => task.status === 'idle' && announcesFinished(task.turn_origin))
+    .filter((task) => tiers[watched.has(task.id) ? 'digest' : 'active'] !== 'off')
     .map((task) => agentLine(task, task.closing_line ?? NO_CLOSING_LINE))
   const listed = new Set([...skip, ...finished.flatMap((line) => (line.task_id === null ? [] : [line.task_id]))])
   const updates: AttentionBriefLine[] = []
