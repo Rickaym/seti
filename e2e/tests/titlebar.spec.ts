@@ -1,32 +1,11 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
 import { appHeader, menu, menuButton } from './support/frame.js'
-
-interface Strip {
-  visible: boolean
-  x: number
-  y: number
-  width: number
-  height: number
-}
+import { stubOverlay, type Strip } from './support/titlebar.js'
 
 const WINDOWS: Strip = { visible: true, x: 0, y: 0, width: 1302, height: 33 }
 const MAC: Strip = { visible: true, x: 78, y: 0, width: 1362, height: 28 }
 const HIDDEN: Strip = { visible: false, x: 0, y: 0, width: 0, height: 0 }
-
-/** Headless Chromium has the overlay object but never shows it, so its answers come from here. */
-function stubOverlay(initial: Strip): void {
-  const overlay = Reflect.get(navigator, 'windowControlsOverlay') as EventTarget
-  let strip = initial
-  Object.defineProperty(overlay, 'visible', { get: () => strip.visible })
-  Object.defineProperty(overlay, 'getTitlebarAreaRect', {
-    value: () => new DOMRect(strip.x, strip.y, strip.width, strip.height),
-  })
-  Reflect.set(window, 'setTitlebarStrip', (next: Strip) => {
-    strip = next
-    overlay.dispatchEvent(new Event('geometrychange'))
-  })
-}
 
 async function setStrip(page: Page, strip: Strip): Promise<void> {
   await page.evaluate((next) => {

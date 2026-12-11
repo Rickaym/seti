@@ -3340,7 +3340,13 @@ Optional and off by default: a maintenance session per agent that consolidates i
   day's band and the status items, which stand in for the status bar wherever this document names
   it: the work items (one "N need you" item among them) and the plan meter at its right end, then
   every health item that warns or fails as itself, then one dot in the worst health tone that opens
-  Status, a row per health item linking to its page. The band keeps at least 200 px. Under it a sidebar holds New agent, search, Home, Requests and the EA, the agent list, and at
+  Status, a row per health item linking to its page. The band keeps at least 200 px. The status
+  items share one row and never overlap or shrink: once the band is at its minimum, the items the
+  row has no room for fold into Status as rows, mods' items first, then Away, Missed, Update, the
+  plan meter, the EA, the warning health items and last the needs-you count, and the dot counts
+  them. The EA never folds during a call. In an installed app that draws its own title bar the sky
+  bar is that title bar: as tall as the window's title bar area, clear of the window's own
+  controls, draggable where it holds no control. Under it a sidebar holds New agent, search, Home, Requests and the EA, the agent list, and at
   its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
   Context, the sections mods add, the group chat and Settings, each with its count and a mark on
   the open page or the open group chat, which docks in the agent's right panel slot.

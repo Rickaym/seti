@@ -1,6 +1,7 @@
 import { Registry } from '@seti/shared'
 import { useSyncExternalStore, type ComponentType } from 'react'
 import { EaItem } from '@/components/ea/EaItem'
+import { EaRow } from '@/components/ea/EaRow'
 import { AccountItem } from '@/components/status-bar/AccountItem'
 import { ApiStatusItem } from '@/components/status-bar/ApiStatusItem'
 import { AwayItem } from '@/components/status-bar/AwayItem'
@@ -18,12 +19,14 @@ import { UpdateItem } from '@/components/status-bar/UpdateItem'
 /** Work that needs a look on the left; plan usage, then health past a hairline on the right. */
 type StatusSlot = 'work' | 'account' | 'health'
 
-interface StatusItem {
+export interface StatusItem {
   key: string
   /** What its error boundary calls it when it crashes. */
   name: string
   slot: StatusSlot
   view: ComponentType
+  /** What the Status list shows when the item folds there, if not its view drawn as a row. */
+  row?: ComponentType
 }
 
 /** The items of the status bar, Seti's own and the ones enabled mods add, in the work slot. */
@@ -31,7 +34,7 @@ export const statusBarItems = new Registry<StatusItem>('status bar item', (item)
 
 for (const item of [
   { key: 'update', name: 'Update', slot: 'work', view: UpdateItem },
-  { key: 'ea', name: 'EA', slot: 'work', view: EaItem },
+  { key: 'ea', name: 'EA', slot: 'work', view: EaItem, row: EaRow },
   { key: 'needs-you', name: 'Agents that need you', slot: 'work', view: NeedsYouItem },
   { key: 'away', name: 'Away', slot: 'work', view: AwayItem },
   { key: 'missed', name: 'Missed', slot: 'work', view: MissedItem },

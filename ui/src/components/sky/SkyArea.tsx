@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -29,6 +29,7 @@ function TodayBody({ onGo }: { onGo: () => void }) {
 /** The sky bar's band and the words beside it; either opens Today, a popover on wide screens. */
 function WideSky() {
   const [open, setOpen] = useState(false)
+  const byPointer = useRef(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the readout is the keyboard path to Today */}
@@ -36,13 +37,24 @@ function WideSky() {
         data-slot="sky-band"
         className="flex min-w-[200px] flex-1 cursor-pointer items-stretch"
         onClick={() => {
+          byPointer.current = true
           setOpen(true)
         }}
       >
         <DaylightBand />
       </div>
       <PopoverTrigger asChild>
-        <button type="button" data-slot="sky-readout" className={READOUT}>
+        <button
+          type="button"
+          data-slot="sky-readout"
+          className={READOUT}
+          onPointerDown={() => {
+            byPointer.current = true
+          }}
+          onKeyDown={() => {
+            byPointer.current = false
+          }}
+        >
           <Readout />
         </button>
       </PopoverTrigger>
@@ -52,6 +64,11 @@ function WideSky() {
         aria-label="Today"
         onFocusOutside={(event) => {
           event.preventDefault()
+        }}
+        onCloseAutoFocus={(event) => {
+          if (byPointer.current) {
+            event.preventDefault()
+          }
         }}
       >
         <TodayBody
