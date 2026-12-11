@@ -12,6 +12,10 @@ describe('the floating window frame', () => {
     expect(small.y + small.height).toBeLessThanOrEqual(292)
   })
 
+  it('first opens beside a wider sidebar when given its edge', () => {
+    expect(firstFrame(view, undefined, 288)).toMatchObject({ x: 296, y: 492 })
+  })
+
   it('moves by a drag and stays wholly in view', () => {
     expect(moved(frame, 40, -20)).toEqual({ ...frame, x: 140, y: 180 })
     expect(clampFrame(moved(frame, 5000, 5000), view)).toEqual({ ...frame, x: 1112, y: 532 })
