@@ -3,7 +3,7 @@ import { isQuestionCall } from '@/lib/question-calls'
 import { isAgentTool } from '@/lib/subtasks'
 
 /** What an agent message shows at one end: its words, a tool line, or a card such as a subagent. */
-export type Flow = 'prose' | 'tool' | 'card'
+type Flow = 'prose' | 'tool' | 'card'
 
 /** What a message starts and ends with, which sets how close the Calm chat draws its neighbours. */
 export interface FlowEdges {

@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 const ACTION = 'h-8 rounded-lg text-[13px] text-muted-foreground pointer-coarse:min-h-11'
 
 /** One waiting update by its transcript row. */
-export interface QueuedUpdate {
+interface QueuedUpdate {
   id: number
   title: string
 }

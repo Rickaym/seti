@@ -6,7 +6,7 @@ import { paths } from './env.js'
 const PR = 'https://github.com/e2e/web/pull/31'
 
 /** One unbroken token far wider than any phone, as a pasted hash or URL arrives. */
-export const LONG_TOKEN = `sha256-${'a1b2c3d4e5'.repeat(11)}x`
+const LONG_TOKEN = `sha256-${'a1b2c3d4e5'.repeat(11)}x`
 
 /** A long update title: plain words, then the unbroken token, past 300 characters in all. */
 export const LONG_TITLE = `CI failed on e2e/web#31 after the cursor change, ${'the orders route test keeps failing on the second page '.repeat(4)}${LONG_TOKEN}`
