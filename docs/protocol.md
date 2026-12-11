@@ -3578,6 +3578,13 @@ Optional and off by default: a maintenance session per agent that consolidates i
   attention colour marks what to answer. An agent without a colour, the EA and the start page use
   the neutral accent. Where several agents show together, on Home and in the group chat, each
   name carries the same small rounded tick.
+- API-30: In the Calm layout every request card, a tool permission or a change an agent asks for,
+  answers with Allow in the attention colour, the one colour on the card besides its mark; a
+  host request asks whether every agent reaches the host with an All agents switch, as a tool
+  permission asks about its rule. Raw text on a card, such as a call's full input, folds under a
+  line whose chevron turns as it opens. Home keeps the graph's filters in one Show menu beside
+  Fit, and its agents list reads as the sidebar does: the tick and state, the name over what the
+  agent shipped in 30 days.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

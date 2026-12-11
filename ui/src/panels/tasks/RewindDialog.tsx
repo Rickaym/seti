@@ -59,7 +59,7 @@ function TargetList({ targets, onPick }: { targets: RewindTarget[] | null; onPic
       tabIndex={0}
       aria-label="Earlier prompts"
       aria-activedescendant={`${listId}-${String(active)}`}
-      className="focus-ring max-h-80 overflow-y-auto py-1"
+      className="focus-ring max-h-80 overflow-y-auto py-1 calm:-mx-1 calm:rounded-xl calm:p-1"
       onKeyDown={onKeyDown}
     >
       {targets.map((target, index) => (
@@ -82,7 +82,9 @@ function TargetList({ targets, onPick }: { targets: RewindTarget[] | null; onPic
           }}
         >
           <Hint slow text={new Date(target.created_at).toLocaleString()}>
-            <span className="w-16 shrink-0 text-muted-foreground">{relativeTime(target.created_at)}</span>
+            <span className="w-16 shrink-0 text-muted-foreground calm:order-last calm:w-auto calm:text-meta">
+              {relativeTime(target.created_at)}
+            </span>
           </Hint>
           <span className="min-w-0 flex-1 truncate">{firstLine(target.text)}</span>
         </div>
