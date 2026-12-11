@@ -31,7 +31,7 @@ const ROW_ICON = 'hidden size-4 shrink-0 text-muted-foreground calm:block'
 function SectionHeader({ title, count, action }: { title: string; count?: number; action?: ReactNode }) {
   return (
     <div className="flex h-9 items-center justify-between border-b border-border px-3 calm:h-auto calm:border-b-0 calm:px-2.5 calm:pt-3.5 calm:pb-1">
-      <span className={cn(SECTION_LABEL, 'calm:text-xs calm:tracking-normal calm:normal-case')}>
+      <span className={cn(SECTION_LABEL, 'calm:text-meta calm:tracking-normal calm:normal-case')}>
         {title}
         {count !== undefined && (
           <span className="ml-2 hidden font-normal text-muted-foreground tabular-nums calm:inline">{count}</span>
@@ -72,7 +72,7 @@ function Item({
           <span className={cn('min-w-0 truncate text-sm font-medium', muted && 'text-muted-foreground')}>{title}</span>
           {agentChanged && <AgentChangedMark />}
         </span>
-        <span className="mt-0.5 block truncate text-2xs text-muted-foreground calm:mt-0 calm:text-xs">{detail}</span>
+        <span className="mt-0.5 block truncate text-2xs text-muted-foreground calm:mt-0 calm:text-meta">{detail}</span>
       </span>
     </button>
   )
@@ -187,12 +187,12 @@ function KnowledgeItem({ selected, onSelect }: Omit<ListProps, 'agentChanged'>) 
         <Lightbulb className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">Notes</span>
-          <span className="block truncate text-2xs text-muted-foreground calm:text-xs">
+          <span className="block truncate text-2xs text-muted-foreground calm:text-meta">
             {waiting === 0 ? 'Lessons agents share' : `${String(waiting)} waiting for you`}
           </span>
         </span>
         {waiting > 0 && (
-          <span className="rounded-full bg-primary px-1.5 text-2xs/4 font-semibold text-primary-foreground tabular-nums calm:bg-transparent calm:text-xs calm:text-foreground">
+          <span className="rounded-full bg-primary px-1.5 text-2xs/4 font-semibold text-primary-foreground tabular-nums calm:bg-transparent calm:text-meta calm:text-foreground">
             {waiting}
           </span>
         )}

@@ -193,7 +193,7 @@ test('the composer stays visible when the keyboard shrinks the viewport', async 
   const send = page.getByRole('button', { name: 'Send' })
   await reply.tap()
   await expect(reply).toBeFocused()
-  expect(await reply.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px')
+  expect(await reply.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16)
   expect(await reply.getAttribute('placeholder')).not.toContain('Ctrl')
 
   const size = page.viewportSize() ?? { width: 390, height: 844 }

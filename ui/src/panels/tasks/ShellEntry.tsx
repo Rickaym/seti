@@ -32,7 +32,7 @@ function outcome(result: ShellResult): { label: string; variant: BadgeVariant } 
 function Frame({ command, badge, children }: { command: string; badge: ReactNode; children: ReactNode }) {
   return (
     <div
-      className="border-l-2 border-shell bg-muted/40 font-mono text-xs calm:rounded-[10px] calm:border calm:border-border calm:bg-code calm:text-[13px]"
+      className="border-l-2 border-shell bg-muted/40 font-mono text-xs calm:rounded-[10px] calm:border calm:border-border calm:bg-code calm:text-ui"
       data-kind="shell"
     >
       <div className="flex items-start gap-2 px-2 py-1.5">

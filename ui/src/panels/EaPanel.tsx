@@ -155,7 +155,7 @@ function Hinted({ text, touch, children }: { text: string; touch: boolean; child
 }
 
 /** Calm header buttons: rounded, a step larger, and a thumb's height on a touch screen. */
-const CALM_ACTION = 'calm:h-8 calm:rounded-lg calm:px-2.5 calm:text-sm calm:pointer-coarse:h-11'
+const CALM_ACTION = 'calm:h-8 calm:rounded-lg calm:px-2.5 calm:text-ui calm:pointer-coarse:h-11'
 
 /** Starts a call from the page; while the EA lacks what calls need, it leads to the settings. */
 function CallButton({ health, touch, calm }: { health: HealthState; touch: boolean; calm: boolean }) {

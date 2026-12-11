@@ -192,7 +192,7 @@ export function AccessSummary({
                     data-state={chip.state}
                     className={cn(
                       'flex max-w-56 items-center gap-1 border px-1.5 py-px text-2xs',
-                      'calm:gap-1.5 calm:rounded-full calm:px-2.5 calm:py-0.5 calm:text-xs',
+                      'calm:gap-1.5 calm:rounded-full calm:px-2.5 calm:py-0.5 calm:text-meta',
                       CHIP_TONE[chip.state],
                     )}
                   >

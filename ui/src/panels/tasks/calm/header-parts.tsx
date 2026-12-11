@@ -27,7 +27,7 @@ export function HeaderRequests({ taskId, pressed, onToggle, className }: HeaderR
         aria-label={`Answer ${requestsText(count)}`}
         aria-pressed={pressed}
         className={cn(
-          'gap-1.5 px-2 text-xs font-semibold text-foreground tabular-nums aria-pressed:bg-accent',
+          'gap-1.5 px-2 text-meta font-semibold text-foreground tabular-nums aria-pressed:bg-accent',
           className,
         )}
         onClick={onToggle}

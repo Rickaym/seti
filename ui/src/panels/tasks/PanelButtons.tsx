@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import type { AgentPanel, PanelTab } from '@/panels/tasks/agent-panel'
 
 const TOOL =
-  'h-8 gap-1.5 rounded-[9px] px-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground'
+  'h-8 gap-1.5 rounded-[9px] px-2.5 text-ui font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground'
 
 interface PanelButtonProps {
   panel: AgentPanel

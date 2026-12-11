@@ -27,7 +27,7 @@ export function ModLog({ id }: { id: string }) {
   return (
     <ul
       aria-label="Log"
-      className="max-h-64 space-y-0.5 overflow-y-auto border border-border bg-card p-2 font-mono calm:rounded-xl text-[11px]"
+      className="max-h-64 space-y-0.5 overflow-y-auto border border-border bg-card p-2 font-mono text-2xs calm:rounded-xl"
     >
       {lines.length === 0 && <li className="text-muted-foreground">Nothing logged yet.</li>}
       {lines.map((line, i) => (

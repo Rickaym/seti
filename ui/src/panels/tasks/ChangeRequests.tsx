@@ -266,7 +266,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
           </Icon>
         </RequestMark>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="font-medium text-foreground calm:text-sm calm:font-semibold">{title(edit.shown, scope)}</p>
+          <p className="font-medium text-foreground calm:text-ui calm:font-semibold">{title(edit.shown, scope)}</p>
           <p className="text-muted-foreground">{request.reason}</p>
           <ChangeDetail request={edit.shown} scope={scope} />
           <HostEditor

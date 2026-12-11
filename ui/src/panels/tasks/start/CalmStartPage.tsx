@@ -109,7 +109,7 @@ export function CalmStartPage({ start, greeting, idle, retryingLabel, routeId }:
         />
       ) : (
         <div ref={heading} className="shrink-0 px-8 pt-[12vh] max-md:px-2.5 max-md:pt-4">
-          <h2 className="mx-auto max-w-180 pb-3.5 font-heading text-[2rem]/tight max-md:pb-1.5 max-md:text-[1.625rem]/tight">
+          <h2 className="mx-auto max-w-180 pb-3.5 font-heading text-display max-md:pb-1.5 max-md:text-heading">
             {greeting}
           </h2>
         </div>

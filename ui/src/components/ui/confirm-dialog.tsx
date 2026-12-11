@@ -76,7 +76,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <Button
               variant="outline"
               size="sm"
-              className="calm:h-9 calm:border-transparent calm:bg-transparent calm:px-3.5 calm:text-sm calm:dark:bg-transparent calm:[&>svg]:hidden"
+              className="calm:h-9 calm:border-transparent calm:bg-transparent calm:px-3.5 calm:text-ui calm:dark:bg-transparent calm:[&>svg]:hidden"
               disabled={pending}
               onClick={() => {
                 close(false)
@@ -88,7 +88,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <Button
               variant={removes ? 'destructive' : 'default'}
               size="sm"
-              className={cn('calm:h-9 calm:px-3.5 calm:text-sm', removes && CALM_REMOVE)}
+              className={cn('calm:h-9 calm:px-3.5 calm:text-ui', removes && CALM_REMOVE)}
               disabled={pending}
               aria-busy={pending}
               onClick={() => void accept()}

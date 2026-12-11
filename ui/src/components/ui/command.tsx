@@ -58,7 +58,7 @@ function CommandInput({ className, ...props }: React.ComponentProps<typeof Comma
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(
-          'h-full w-full min-w-0 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 calm:text-base',
+          'h-full w-full min-w-0 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 calm:text-prose',
           className,
         )}
         {...props}
@@ -110,7 +110,7 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
       data-slot="command-item"
       className={cn(
         "group/command-item relative flex cursor-default items-center gap-2.5 rounded-none px-3 py-1.5 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground max-md:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        'calm:min-h-9 calm:rounded-lg calm:px-2.5 calm:text-[0.84375rem] calm:max-md:min-h-11',
+        'calm:min-h-9 calm:rounded-lg calm:px-2.5 calm:text-ui calm:max-md:min-h-11',
         className,
       )}
       {...props}

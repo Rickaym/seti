@@ -44,7 +44,7 @@ export function RewoundGroup({
       <button
         type="button"
         aria-expanded={open}
-        className="flex w-full items-center gap-2 bg-warning/10 px-3 py-1.5 text-left text-xs calm:rounded-[12px] calm:bg-transparent calm:text-[13px]"
+        className="flex w-full items-center gap-2 bg-warning/10 px-3 py-1.5 text-left text-xs calm:rounded-[12px] calm:bg-transparent calm:text-ui"
         onClick={() => {
           setExpanded((value) => !value)
         }}
@@ -76,7 +76,7 @@ export function RewindNote({ rewind }: { rewind: TaskRewind }) {
     <Hint slow text={rewind.files_changed.join('\n')}>
       <div
         className={cn(
-          'flex items-center gap-2 text-xs text-muted-foreground calm:gap-2.5 calm:text-[13px]',
+          'flex items-center gap-2 text-xs text-muted-foreground calm:gap-2.5 calm:text-ui',
           refused && 'text-warning-text calm:text-muted-foreground',
         )}
         data-rewind-note={rewind.id}

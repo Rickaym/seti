@@ -9,7 +9,7 @@ import { useCrumb } from './header-crumb'
 
 function ArchivedMark() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-meta whitespace-nowrap text-muted-foreground">
       <Archive aria-hidden className="size-3.5" />
       Archived
     </span>
@@ -20,7 +20,7 @@ function ArchivedMark() {
 export function CalmArchivedHeader({ task, actions }: { task: Task; actions: ReactNode }) {
   const narrow = useNarrow()
   const crumb = useCrumb(task)
-  const name = <h2 className="min-w-0 truncate text-[0.9375rem] font-semibold">{task.title}</h2>
+  const name = <h2 className="min-w-0 truncate font-heading text-subheading">{task.title}</h2>
   if (narrow) {
     return (
       <CalmPhoneRow
@@ -28,7 +28,7 @@ export function CalmArchivedHeader({ task, actions }: { task: Task; actions: Rea
         back={<CalmPhoneBack />}
         title={name}
         line={
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
             <Archive aria-hidden className="size-3 shrink-0" />
             <span className="truncate">{['Archived', crumb].filter((part) => part !== null).join(' \u00b7 ')}</span>
           </span>

@@ -97,7 +97,9 @@ function PairDialog({ known, onPaired, onClose }: { known: string[]; onPaired: (
                 <CopyButton text={pairing.code} label="Copy pairing code" />
                 <CopyButton text={pairing.url} label="Copy pairing link" />
               </div>
-              <p className="text-muted-foreground calm:text-center calm:text-xs">Works once, for {countdown(left)}.</p>
+              <p className="text-muted-foreground calm:text-center calm:text-meta">
+                Works once, for {countdown(left)}.
+              </p>
             </>
           )}
           {pairing !== null && left <= 0 && (

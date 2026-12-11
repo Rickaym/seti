@@ -13,11 +13,14 @@ import { useRowArrows } from './useRowArrows'
 
 const COUNT = 'font-medium text-muted-foreground/80 tabular-nums'
 
+/** Every group heading's text, Needs you included; its diamond alone sets it apart. */
+const HEADING = 'flex min-w-0 flex-1 items-center gap-2 text-meta font-semibold text-muted-foreground'
+
 /** A group's sparse label and its count, which says how many agents it holds. */
 function GroupLabel({ label, count }: { label: string; count: number }) {
   return (
     <HeadingActions className="pt-5 pr-1 pb-1.5 pl-2.5">
-      <h3 className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-muted-foreground">
+      <h3 className={HEADING}>
         {label}
         <span className={COUNT} aria-label={`${String(count)} ${count === 1 ? 'agent' : 'agents'}`}>
           {count}
@@ -59,7 +62,7 @@ function NeedsYouTray({ count, children }: { count: number; children: ReactNode 
           type="button"
           aria-expanded={!collapsed}
           aria-controls={id}
-          className="focus-ring-inset flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 pt-3 pb-2 text-left text-xs font-semibold pointer-coarse:min-h-11"
+          className={cn(HEADING, 'focus-ring-inset rounded-lg px-2.5 pt-3 pb-2 text-left pointer-coarse:min-h-11')}
           onClick={() => {
             setCollapsed(!collapsed)
             storeCollapsed(!collapsed)

@@ -69,7 +69,7 @@ function SwitcherButton({ name, elsewhere, calm, className, ...trigger }: Switch
       data-workspace-switcher=""
       className={cn(
         'focus-ring flex w-full min-w-0 items-center text-left font-medium hover:bg-accent pointer-coarse:min-h-11',
-        calm ? 'h-9 gap-3 rounded-lg px-2.5 text-sm' : 'gap-1.5 px-1.5 py-1 text-xs',
+        calm ? 'h-9 gap-3 rounded-lg px-2.5 text-ui' : 'gap-1.5 px-1.5 py-1 text-xs',
         className,
       )}
     >

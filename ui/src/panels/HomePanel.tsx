@@ -43,7 +43,7 @@ function EmptyGraph() {
         No agents yet. Each agent you start shows here with its repos and tools.
       </p>
       <Button
-        className="pointer-events-auto calm:h-9 calm:rounded-[10px] calm:px-3.5 calm:text-sm"
+        className="pointer-events-auto calm:h-9 calm:rounded-[10px] calm:px-3.5 calm:text-ui"
         onClick={() => {
           openStartPage()
         }}

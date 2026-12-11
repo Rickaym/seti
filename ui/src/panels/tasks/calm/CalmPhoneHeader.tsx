@@ -25,7 +25,7 @@ interface LineProps {
   todos: readonly AgentTodo[]
 }
 
-const LINE = 'flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'
+const LINE = 'flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground'
 
 /** The line of an agent with a plan: its state, the plan's progress and where it works. */
 function PlanLine({ task, status, light, todos }: LineProps) {
@@ -91,7 +91,7 @@ export function CalmPhoneRow({ color, back, title, line, tools }: PhoneRowProps)
     >
       {back}
       <div data-slot="crumb" className="flex min-w-0 flex-1 flex-col justify-center px-1">
-        <div className="relative flex min-w-0 items-center gap-1.5 [&>h2]:text-[0.9375rem]">
+        <div className="relative flex min-w-0 items-center gap-1.5 [&>h2]:text-subheading">
           <AgentTick color={color} selected className="top-1/2 -left-1.5 -translate-y-1/2" />
           {title}
         </div>
