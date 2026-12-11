@@ -1,7 +1,9 @@
 import type { McpServer, McpStatus, McpTool } from '@seti/shared'
 import { ChevronDown, ChevronRight, KeyRound } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Fold } from '@/components/Fold'
 import { Hint } from '@/components/Hint'
+import { FOLD_TEXT } from '@/components/fold-text'
 import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { explainMcpError } from '@/lib/mcp-error'
@@ -115,14 +117,9 @@ function ErrorNote({ error }: { error: string }) {
   return (
     <div className="space-y-1 px-3 pb-2 pl-9">
       <p className="text-destructive">{explainMcpError(error)}</p>
-      <details>
-        <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
-          Raw error
-        </summary>
-        <pre className="mt-1 max-h-40 overflow-auto bg-muted p-2 font-mono text-2xs break-all whitespace-pre-wrap text-muted-foreground">
-          {error}
-        </pre>
-      </details>
+      <Fold summary="Raw error">
+        <pre className={FOLD_TEXT}>{error}</pre>
+      </Fold>
     </div>
   )
 }
@@ -214,7 +211,9 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }
                 '-'
               ) : (
                 <>
-                  <span className="mr-2 text-2xs font-semibold uppercase">{server.transport.type}</span>
+                  <span className="mr-2 text-2xs font-semibold uppercase calm:font-medium calm:normal-case">
+                    {server.transport.type}
+                  </span>
                   {server.transport.target}
                 </>
               )}

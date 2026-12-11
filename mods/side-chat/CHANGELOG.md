@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2
+
+With the Calm layout on, your questions are bubbles at the right as in the chat, asides are rounded
+cards, and New chat and Aside read in sentence case.
+
 ## 1.2.1
 
 Its routes name the commands the EA runs for the same thing: Ask aside for a question and Clear

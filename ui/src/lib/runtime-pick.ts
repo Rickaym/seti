@@ -70,7 +70,7 @@ function optionsOf({ runtime, models }: RuntimeOffer): ModelOption[] {
   if (runtime !== DEFAULT_RUNTIME) {
     return named
   }
-  return [{ value: valueOf(runtime, null), label: 'Default', runtime, model: null, custom: false }, ...named]
+  return [{ value: valueOf(runtime, null), label: 'Default model', runtime, model: null, custom: false }, ...named]
 }
 
 /** The selector's groups, in the order the server offers the runtimes. */

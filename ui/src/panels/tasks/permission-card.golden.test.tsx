@@ -66,7 +66,7 @@ describe('the permission card', () => {
     const html = card({ ...REQUEST, prs: [...prs, pr(2, 'b', 'pending'), pr(3, null, null)] })
     expect(html).toContain('aria-label="Pull request tool#2136"')
     expect(html).toContain('Fix lease renewal after TTL')
-    expect(html).toContain('ci pass')
+    expect(html).toContain('CI pass')
     expect(html).toContain('href="https://github.com/acme/tool/pull/2136" target="_blank" rel="noreferrer"')
     expect(html).toContain('aria-label="Pull request tool#1"')
     expect(html).not.toContain('Pull request tool#2"')

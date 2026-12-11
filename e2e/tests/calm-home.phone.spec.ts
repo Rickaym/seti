@@ -31,7 +31,7 @@ test('a phone reads Calm Home as today: strip, graph, then metrics, nothing side
   const metrics = page.getByRole('complementary', { name: 'Metrics' })
   await expect(graph).toBeVisible()
   const toolbar = page.getByRole('toolbar', { name: 'Graph' })
-  for (const name of ['Repos', 'Tools', 'Subagents', 'Archived', 'Cost', 'Fit']) {
+  for (const name of ['Show', 'Fit']) {
     await expect(toolbar.getByRole('button', { name })).toBeVisible()
   }
   const row = metrics.getByRole('button', { name: new RegExp(shipped.title) })

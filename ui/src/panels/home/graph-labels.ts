@@ -5,8 +5,10 @@ import type { SimNode } from './graph-sim'
 
 const LABEL_FONT = '500 11px "JetBrains Mono Variable", monospace'
 const HUB_FONT = '400 10px "JetBrains Mono Variable", monospace'
-const CALM_LABEL_FONT = '500 11.5px "Instrument Sans Variable", sans-serif'
-const LINE_HEIGHT = 13
+/** Calm's labels at the type scale's meta and micro steps, 12px and 11px. */
+const CALM_LABEL_FONT = '500 12px "Instrument Sans Variable", sans-serif'
+const CALM_HUB_FONT = '500 11px "Instrument Sans Variable", sans-serif'
+const LINE_HEIGHT = 14
 const PAD = 3
 /** Labels show from this zoom; closer in for subagents, which crowd their agent. */
 const MIN_K = 0.45
@@ -58,14 +60,16 @@ export function drawLabels(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.lineJoin = 'round'
   ctx.lineWidth = 3
   ctx.strokeStyle = ink.background
-  const label = isCalmLayout() ? CALM_LABEL_FONT : LABEL_FONT
+  const calm = isCalmLayout()
+  const label = calm ? CALM_LABEL_FONT : LABEL_FONT
+  const hub = calm ? CALM_HUB_FONT : HUB_FONT
   for (const { node } of order) {
     const x = (node.x ?? 0) * view.k + view.x
     const y = ((node.y ?? 0) + node.radius) * view.k + view.y + 5
     if (x < -200 || x > scene.width + 200 || y < -40 || y > scene.height + 40) {
       continue
     }
-    ctx.font = isHub(node) ? HUB_FONT : label
+    ctx.font = isHub(node) ? hub : label
     const half = ctx.measureText(node.label).width / 2
     const box = { left: x - half - PAD, top: y - PAD, right: x + half + PAD, bottom: y + LINE_HEIGHT + PAD }
     if (placed.some((other) => overlaps(box, other))) {

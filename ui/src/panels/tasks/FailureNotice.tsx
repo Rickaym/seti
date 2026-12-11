@@ -2,7 +2,9 @@ import { classifyFailure, INTERRUPTED, type Failure, type Task, type WireRow } f
 import { RotateCcw, RotateCw, TriangleAlert } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { errorText } from '@/api'
+import { Fold } from '@/components/Fold'
 import { resetClock } from '@/components/account/format'
+import { FOLD_TEXT } from '@/components/fold-text'
 import { useCommands } from '@/components/palette/useCommands'
 import { Button } from '@/components/ui/button'
 import { useAccount } from '@/hooks/useAccount'
@@ -20,14 +22,9 @@ import { useRestartAction } from '@/panels/tasks/useSessionRestart'
 
 function RawText({ raw }: { raw: string }) {
   return (
-    <details>
-      <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
-        Error details
-      </summary>
-      <pre className="mt-1 max-h-40 overflow-auto bg-muted p-2 font-mono text-2xs break-all whitespace-pre-wrap text-muted-foreground">
-        {raw}
-      </pre>
-    </details>
+    <Fold summary="Error details">
+      <pre className={FOLD_TEXT}>{raw}</pre>
+    </Fold>
   )
 }
 

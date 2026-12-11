@@ -220,6 +220,33 @@
     @apply font-sans;
   }
 
+  /* Calm's radii for the shared controls; in the base layer, so a part's own rounding wins. */
+  [data-layout='calm']
+    :is([data-slot='button'], [data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']) {
+    border-radius: var(--radius-lg);
+  }
+
+  [data-layout='calm']
+    :is([data-slot='popover-content'], [data-slot='hover-card-content'], [data-slot='select-content']) {
+    border-radius: var(--radius-xl);
+  }
+
+  [data-layout='calm'] [data-slot='card'] {
+    border-radius: 1rem;
+  }
+
+  [data-layout='calm'] :is([data-slot='select-item'], [data-slot='tabs-trigger']) {
+    border-radius: var(--radius-md);
+  }
+
+  [data-layout='calm'] :is([data-slot='tabs-list'], [data-slot='tooltip-content']) {
+    border-radius: var(--radius-lg);
+  }
+
+  [data-layout='calm'] [data-slot='checkbox'] {
+    border-radius: 5px;
+  }
+
   /* Ligatures redraw -> and => under the caret while typing; fields show what was typed. */
   input,
   textarea,

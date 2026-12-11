@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+With the Calm layout on, the log's figures and rows use the type scale's sizes.
+
 ## 1.4.0
 
 - The Dreams log draws as Seti's own pages do, through the kit's `Page`. With the Calm layout on,

@@ -35,7 +35,7 @@ test('a phone reads the metrics below the graph and nothing scrolls sideways', a
   await row.scrollIntoViewIfNeeded()
   expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40)
   const toolbar = page.getByRole('toolbar', { name: 'Graph' })
-  for (const name of ['Repos', 'Tools', 'Subagents', 'Archived', 'Cost', 'Fit']) {
+  for (const name of ['Show', 'Fit']) {
     await expect(toolbar.getByRole('button', { name })).toBeVisible()
   }
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)

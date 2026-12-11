@@ -31,7 +31,7 @@ const OPUS_PICK = { runtime: 'claude', model: 'opus', effort: null } as const
 describe('the model selector', () => {
   it('groups the offered models by runtime, Claude Code first with its default', () => {
     expect(modelGroups([CLAUDE, CODEX]).map((group) => [group.label, group.options.map((o) => o.label)])).toEqual([
-      ['Claude Code', ['Default', 'Opus', 'Haiku']],
+      ['Claude Code', ['Default model', 'Opus', 'Haiku']],
       ['Codex', ['gpt-5.5']],
     ])
     expect(modelGroups([CLAUDE_ONLY_DEFAULT]).flatMap((group) => group.options)).toHaveLength(1)

@@ -34,7 +34,7 @@ test('on a phone the PR line stays on one line with its title cut, and fits the 
   await page.goto(`/#agents/${id}`)
   const chip = requestCard(page).getByRole('group', { name: 'Pull request tool#2136' })
   await expect(chip).toContainText(LEASE_TITLE)
-  await expect(chip).toContainText('ci pass')
+  await expect(chip).toContainText('CI pass')
   await expect(chip.getByRole('link', { name: 'Open tool#2136 on GitHub' })).toHaveAttribute('href', LEASE_URL)
   const box = await chip.boundingBox()
   expect(box?.height ?? 0, 'one line, the 44px link included').toBeLessThanOrEqual(46)

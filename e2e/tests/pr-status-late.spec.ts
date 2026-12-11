@@ -19,7 +19,7 @@ test('a chip says its status is loading, and shows it once GitHub answered later
 
   await expect(late).not.toHaveAttribute('aria-busy', { timeout: 15_000 })
   await expectHint(page, late, 'Arrives late')
-  await expect(main.getByRole('group', { name: 'Pull request late#4' })).toContainText('ci pass')
+  await expect(main.getByRole('group', { name: 'Pull request late#4' })).toContainText('CI pass')
   expect(lookups.count).toBe(3)
   await page.request.delete(`/api/tasks/${id}`)
 })

@@ -81,12 +81,14 @@ export function DetailSkeleton() {
   }
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 space-y-2 border-b border-border px-5 py-3 max-md:px-3 max-md:py-2">
-        <Skeleton className="h-6 w-64 max-w-3/5" />
-        <Skeleton className="h-3 w-40 max-w-2/5" />
+      <div className="shrink-0 space-y-2 border-b border-border px-5 py-3 max-md:px-3 max-md:py-2 calm:flex calm:min-h-14 calm:items-center calm:py-0">
+        <Skeleton className="h-6 w-64 max-w-3/5 calm:rounded-md" />
+        <Skeleton className="h-3 w-40 max-w-2/5 calm:hidden" />
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden px-5 py-4 max-md:px-3 max-md:py-3">
-        <TranscriptSkeleton slow={slow} />
+      <div className="min-h-0 flex-1 overflow-hidden px-5 py-4 max-md:px-3 max-md:py-3 calm:pt-6">
+        <div className="calm:mx-auto calm:max-w-180">
+          <TranscriptSkeleton slow={slow} />
+        </div>
       </div>
     </div>
   )

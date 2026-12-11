@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+With the Calm layout on, the key guide uses the interface font and sentence-case group headings.
+
 ## 1.2.0
 
 { and } step back and forward through your own messages in the transcript on screen, as Alt+[ and Alt+] do.
