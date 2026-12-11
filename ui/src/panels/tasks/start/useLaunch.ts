@@ -110,7 +110,7 @@ export function useLaunch(start: StartAgent, parts: LaunchParts, routeId: string
       if (!alive.current) {
         return
       }
-      dispatch({ type: 'created', taskId: task.id, title: task.title })
+      dispatch({ type: 'created', taskId: task.id, title: task.title, color: task.color })
       beginHandoff(task.id)
       navigate('agents', task.id)
     },

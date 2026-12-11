@@ -3,6 +3,7 @@ import { useMemo, useRef, useState, type Ref } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { refreshTaskLists } from '@/hooks/useTasks'
+import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { ImportSessionsDialog } from '@/panels/tasks/import/ImportSessionsDialog'
@@ -82,10 +83,12 @@ export function CalmStartPage({ start, greeting, idle, retryingLabel, routeId }:
   )
   const { launch, queued, flow, sendNext } = useLaunch(start, parts, routeId)
   const launched = launch.phase !== 'idle'
+  const created = launch.phase === 'created' ? launch : null
   return (
     <div
       ref={root}
       data-start-page=""
+      {...agentColorAttr(created?.color ?? null)}
       className={cn(
         '@container/agent relative flex h-full min-h-0 flex-col bg-background',
         launched ? 'overflow-hidden' : 'overflow-y-auto',
@@ -93,7 +96,8 @@ export function CalmStartPage({ start, greeting, idle, retryingLabel, routeId }:
     >
       <StartHeader
         launched={launched}
-        title={launch.phase === 'created' ? launch.title : null}
+        title={created?.title ?? null}
+        color={created?.color ?? null}
         tools={<ImportButton tools={tools} />}
       />
       {launched ? (

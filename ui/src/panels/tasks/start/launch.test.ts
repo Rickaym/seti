@@ -3,13 +3,13 @@ import { shiftBetween } from '@/lib/motion'
 import { firstTurnStarting, handOverDue, IDLE, launched, launchStep, PAINT_WAIT_MS, type Launch } from './launch'
 
 const sending: Launch = { phase: 'sending', text: 'Fix the login' }
-const created: Launch = { phase: 'created', text: 'Fix the login', taskId: 't1', title: 'Login fix' }
+const created: Launch = { phase: 'created', text: 'Fix the login', taskId: 't1', title: 'Login fix', color: null }
 
 describe('launchStep', () => {
   it('goes from idle to sending to created, keeping the message', () => {
     const next = launchStep(IDLE, { type: 'send', text: 'Fix the login' })
     expect(next).toEqual(sending)
-    expect(launchStep(next, { type: 'created', taskId: 't1', title: 'Login fix' })).toEqual(created)
+    expect(launchStep(next, { type: 'created', taskId: 't1', title: 'Login fix', color: null })).toEqual(created)
   })
 
   it('returns to idle when the start fails, so the page can put the message back', () => {
@@ -18,7 +18,7 @@ describe('launchStep', () => {
 
   it('ignores events out of turn', () => {
     expect(launchStep(sending, { type: 'send', text: 'again' })).toBe(sending)
-    expect(launchStep(IDLE, { type: 'created', taskId: 't1', title: 'x' })).toBe(IDLE)
+    expect(launchStep(IDLE, { type: 'created', taskId: 't1', title: 'x', color: null })).toBe(IDLE)
     expect(launchStep(created, { type: 'failed' })).toBe(created)
     expect(launchStep(created, { type: 'send', text: 'more' })).toBe(created)
   })

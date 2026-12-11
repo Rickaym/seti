@@ -1,4 +1,4 @@
-import type { WireRow } from '@seti/shared'
+import type { AgentColor, WireRow } from '@seti/shared'
 
 /**
  * The start page's own states as a first message turns it into the agent's chat: idle with the
@@ -7,11 +7,11 @@ import type { WireRow } from '@seti/shared'
 export type Launch =
   | { phase: 'idle' }
   | { phase: 'sending'; text: string }
-  | { phase: 'created'; text: string; taskId: string; title: string }
+  | { phase: 'created'; text: string; taskId: string; title: string; color: AgentColor | null }
 
 export type LaunchEvent =
   | { type: 'send'; text: string }
-  | { type: 'created'; taskId: string; title: string }
+  | { type: 'created'; taskId: string; title: string; color: AgentColor | null }
   | { type: 'failed' }
   /** The user went back to a fresh start page before the agent's view took over. */
   | { type: 'reset' }
@@ -27,7 +27,7 @@ export function launchStep(state: Launch, event: LaunchEvent): Launch {
       return state.phase === 'idle' ? { phase: 'sending', text: event.text } : state
     case 'created':
       return state.phase === 'sending'
-        ? { phase: 'created', text: state.text, taskId: event.taskId, title: event.title }
+        ? { phase: 'created', text: state.text, taskId: event.taskId, title: event.title, color: event.color }
         : state
     case 'failed':
       return state.phase === 'sending' ? IDLE : state

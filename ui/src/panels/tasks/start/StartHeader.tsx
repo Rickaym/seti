@@ -1,3 +1,4 @@
+import type { AgentColor } from '@seti/shared'
 import type { ReactNode } from 'react'
 import { useNarrow } from '@/hooks/useMedia'
 import { useCurrentWorkspace } from '@/hooks/useWorkspaces'
@@ -41,6 +42,8 @@ interface StartHeaderProps {
   launched: boolean
   /** The name Seti gave the agent, once it has one. */
   title: string | null
+  /** The agent's colour once it exists, a tick where its own header has one. */
+  color: AgentColor | null
   /** Tools of the empty page, such as Import, which leave once the message is sent. */
   tools: ReactNode
 }
@@ -49,7 +52,7 @@ interface StartHeaderProps {
  * The start page's header in the agent header's own row and height, so the name lands where
  * the agent's view shows it, with the workspace as its crumb.
  */
-export function StartHeader({ launched, title, tools }: StartHeaderProps) {
+export function StartHeader({ launched, title, color, tools }: StartHeaderProps) {
   const narrow = useNarrow()
   const workspace = useCurrentWorkspace().current?.name ?? null
   const name = <Name launched={launched} title={title} />
@@ -57,6 +60,7 @@ export function StartHeader({ launched, title, tools }: StartHeaderProps) {
   if (narrow) {
     return (
       <CalmPhoneRow
+        color={color}
         back={<CalmPhoneBack />}
         title={name}
         line={
@@ -72,6 +76,7 @@ export function StartHeader({ launched, title, tools }: StartHeaderProps) {
   }
   return (
     <CalmHeaderRow
+      color={color}
       crumbs={
         launched &&
         workspace !== null && (
