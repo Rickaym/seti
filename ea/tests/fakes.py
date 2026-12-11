@@ -815,6 +815,7 @@ class FakeSeti:
     rewinds: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     pack_links: dict[str, dict[str, Any]] = field(default_factory=dict)
     recent_files: dict[str, dict[str, Any]] = field(default_factory=dict)
+    changes: dict[str, dict[str, Any]] = field(default_factory=dict)
     shell_output: dict[str, dict[str, Any]] = field(default_factory=dict)
     task_access: dict[str, dict[str, bool]] = field(default_factory=dict)
     aws_outcomes: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -1327,6 +1328,9 @@ class FakeSeti:
                 return ok(self.rewinds.get(task_id, []))
             case ["tasks", task_id, "second-opinions"]:
                 return ok(self.second_opinions.get(task_id, {"spend": [], "reviews": []}))
+            case ["tasks", task_id, "changes"]:
+                found = self.changes.get(f"{task_id}:{params.get('clone', '')}")
+                return ok(found or self.changes.get(task_id, {"clones": [], "changes": None}))
             case ["tasks", task_id, "files", "recent"]:
                 return ok(self.recent_files.get(task_id, {"files": [], "since": "", "truncated": False}))
             case ["tasks", _, "shells", shell_id, "output"]:
