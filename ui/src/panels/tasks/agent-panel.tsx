@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, type ComponentProps } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
 import { TeamChatPanel } from '@/components/team/TeamChatPanel'
 import { useTeamChat, useTeamChatStore } from '@/components/team/team-context'
 import { useHoldTeamSlot } from '@/components/team/team-slot'
@@ -20,10 +20,19 @@ export interface AgentPanel {
   dock: ReturnType<typeof useAgentDock>
   /** Bumps each time the Terminal tab is picked, so it can start a shell when it has none. */
   terminalAsk: number
+  /** The file the Diff tab was last opened on, as the agent named it, with a count per opening. */
+  diffFocus: DiffFocus | null
   select: (tab: PanelTab) => void
+  /** Shows the Diff tab, on a file the agent named when given. */
+  openDiff: (path: string | null) => void
   /** Picks the tab, or closes the panel when the tab already shows. */
   toggle: (tab: PanelTab) => void
   close: () => void
+}
+
+export interface DiffFocus {
+  path: string | null
+  seq: number
 }
 
 interface PanelParts {
@@ -67,6 +76,12 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
   const teamOpen = useTeamChat().open
   const [tab, setTab] = useState<'terminal' | 'diff' | null>(null)
   const [terminalAsk, setTerminalAsk] = useState(0)
+  const [diffFocus, setDiffFocus] = useState<DiffFocus | null>(null)
+  const selectNow = useRef<(tab: PanelTab) => void>(() => undefined)
+  const openDiff = useCallback((path: string | null) => {
+    selectNow.current('diff')
+    setDiffFocus((last) => ({ path, seq: (last?.seq ?? 0) + 1 }))
+  }, [])
   const setProcesses = processes.setOpen
   const closeRequests = requests.close
 
@@ -125,6 +140,9 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
       setTerminalAsk((n) => n + 1)
     }
   }
+  useLayoutEffect(() => {
+    selectNow.current = select
+  })
   if (!on) {
     return null
   }
@@ -132,7 +150,9 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
     shown,
     dock,
     terminalAsk,
+    diffFocus,
     select,
+    openDiff,
     toggle: (picked) => {
       if (shown === picked) {
         close()
@@ -186,3 +206,6 @@ export function rightPanel({
     </>
   )
 }
+
+/** What opens the Diff tab from the chat: the Calm panel's opener, or nothing without a panel. */
+export const diffOpenerOf = (panel: AgentPanel | null) => panel?.openDiff ?? null
