@@ -8,16 +8,17 @@ import { useScopedRequests } from '@/hooks/useScope'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { KnowledgeCard } from '@/panels/knowledge/KnowledgeCard'
-import { AgentQuestions, SubmitBar } from '@/panels/questions/QuestionsForm'
+import { SubmitBar } from '@/panels/questions/QuestionsForm'
 import type { Answers } from '@/panels/questions/useAnswers'
 import { AckSection } from '@/panels/requests/AckSection'
 import { KindFilterBar } from '@/panels/requests/KindFilter'
+import { QuestionsCard } from '@/panels/requests/QuestionsCard'
 import { KIND_LABEL, kindsWaiting, type RequestGroup } from '@/panels/requests/groups'
 import { REQUESTS } from '@/panels/requests/label'
 import { useRequestsList } from '@/panels/requests/useRequestsList'
 import { ChangeCard } from '@/panels/tasks/ChangeRequests'
 import { PermissionCard } from '@/panels/tasks/PermissionRequests'
-import { CALM_ANSWER, CALM_BUTTON, CALM_CARD } from '@/panels/tasks/calm-classes'
+import { CALM_ANSWER, CALM_BUTTON } from '@/panels/tasks/calm-classes'
 
 /** Kinds in the order the page lists them: what holds an agent up first. */
 const ORDER: readonly RequestKind[] = ['tools', 'plans', 'questions', 'access', 'notes']
@@ -63,11 +64,7 @@ interface KindProps {
 /** One agent's requests of one kind, each in the same card its chat shows. */
 function KindCards({ kind, group, answers, onAnswered }: KindProps) {
   if (kind === 'questions') {
-    return (
-      <div className={cn('border', CALM_CARD, 'calm:overflow-hidden calm:p-0 calm:[&>section]:border-0')}>
-        <AgentQuestions title={group.title} questions={group.questions} answers={answers} />
-      </div>
-    )
+    return <QuestionsCard title={group.title} questions={group.questions} answers={answers} />
   }
   const done = (id: string) => () => {
     onAnswered(id)

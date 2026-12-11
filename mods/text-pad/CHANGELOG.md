@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.2
+
+With the Calm layout on, the pad's icon sits in the sidebar's row of tools and marks the open pad,
+the window is rounded on the card surface, tabs are small rounded chips, the text is in the
+monospace face, and the runbook palette and its tags are rounded.
+
 ## 1.4.1
 
 The tabs, New pad and the tab menu sit in the pad's one header row: in the window's header in

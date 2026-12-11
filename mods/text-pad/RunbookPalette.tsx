@@ -20,7 +20,7 @@ type Mode =
 let cached: RunbookEntry[] | null = null
 
 const DESKTOP =
-  'top-[12vh] flex max-h-[min(36rem,76vh)] translate-y-0 flex-col gap-0 p-0 sm:max-w-xl [&>[data-slot=dialog-header]]:px-3 [&>[data-slot=dialog-header]]:py-2'
+  'top-[12vh] flex max-h-[min(36rem,76vh)] translate-y-0 flex-col gap-0 p-0 sm:max-w-xl [&>[data-slot=dialog-header]]:px-3 [&>[data-slot=dialog-header]]:py-2 calm:overflow-hidden'
 const PHONE =
   'max-md:top-auto max-md:bottom-0 max-md:left-0 max-md:max-h-[85dvh] max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:rounded-b-none max-md:pb-[env(safe-area-inset-bottom)]'
 
