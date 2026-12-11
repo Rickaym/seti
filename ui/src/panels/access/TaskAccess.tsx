@@ -2,10 +2,10 @@ import {
   awsOutcomeLine,
   SETI_CONTROL_HINTS,
   SETI_CONTROL_LABELS,
+  startsNoAgentsNote,
   type AccessItem,
   type AccessKind,
   type AwsOutcome,
-  type SetiControlLevel,
   type Task,
   type TaskAccessInput,
   type TaskAccessView,
@@ -95,13 +95,17 @@ function mcpChip(items: readonly AccessItem[]): Chip {
   }
 }
 
-const setiChip = (level: SetiControlLevel): Chip => ({
-  key: 'seti',
-  icon: SETI_CONTROL_ICONS[level],
-  label: level === 'off' ? 'Seti' : `Seti ${SETI_CONTROL_LABELS[level]}`,
-  state: level === 'off' ? 'off' : 'on',
-  hint: `Seti control ${SETI_CONTROL_LABELS[level]}: ${SETI_CONTROL_HINTS[level].toLowerCase()}`,
-})
+function setiChip({ seti_control: level, workers }: TaskAccessView, delegatedBy: string | null): Chip {
+  const hint = `Seti control ${SETI_CONTROL_LABELS[level]}: ${SETI_CONTROL_HINTS[level].toLowerCase()}`
+  const startsNone = startsNoAgentsNote({ seti_control: level, workers, delegated_by: delegatedBy })
+  return {
+    key: 'seti',
+    icon: SETI_CONTROL_ICONS[level],
+    label: level === 'off' ? 'Seti' : `Seti ${SETI_CONTROL_LABELS[level]}`,
+    state: level === 'off' ? 'off' : 'on',
+    hint: startsNone === null ? hint : `${hint}. ${startsNone}`,
+  }
+}
 
 /** Unsandboxed, AWS is the host's own; on without a role in the set, it does not work. */
 function awsChipState(aws: AwsOutcome, enabled: number): ChipState {
@@ -159,7 +163,13 @@ function CredentialsRow({ task, onChanged }: { task: Task; onChanged: () => void
 }
 
 /** The agent's access at a glance in its details: what is on, muted what is off. */
-export function AccessSummary({ task, onOpen }: { task: Pick<Task, 'id' | 'runtime'>; onOpen: () => void }) {
+export function AccessSummary({
+  task,
+  onOpen,
+}: {
+  task: Pick<Task, 'id' | 'runtime' | 'delegated_by'>
+  onOpen: () => void
+}) {
   const { view } = useTaskAccess(task.id)
   const unavailable = unavailableKinds(useCapabilities(task))
   return (
@@ -168,7 +178,7 @@ export function AccessSummary({ task, onOpen }: { task: Pick<Task, 'id' | 'runti
         <span className="text-muted-foreground">Loading...</span>
       ) : (
         <ul aria-label="Access" className="flex min-w-0 flex-1 flex-wrap gap-1">
-          {[...chips(view, unavailable), setiChip(view.seti_control)].map((chip) => {
+          {[...chips(view, unavailable), setiChip(view, task.delegated_by)].map((chip) => {
             const Icon = chip.icon
             return (
               <li key={chip.key} className="min-w-0">
@@ -289,6 +299,7 @@ export function TaskAccessDialog({
             <SetiControlRow
               task={task}
               level={view.seti_control}
+              workers={view.workers}
               onSaved={(level) => {
                 setView({ ...view, seti_control: level })
                 onChanged()

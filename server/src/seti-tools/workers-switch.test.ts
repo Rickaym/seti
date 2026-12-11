@@ -107,13 +107,24 @@ describe('the Workers switch', () => {
     expect(await leadingOf(done)).toBe('none')
   })
 
-  it('mentions workers in the system context only while the agent may start or still has them', async () => {
-    const off = await setiToolsContext((await newTask()).id)
-    expect(off).not.toMatch(/worker/i)
+  it('tells the agent in one sentence why it cannot start agents, and only while it cannot', async () => {
+    const offNote = 'Your Workers switch is off, so you cannot start Seti agents; the user can turn on Workers'
+    for (const level of ['self', 'full'] as const) {
+      const off = await setiToolsContext((await newTask({ level })).id)
+      expect(off, level).toContain(offNote)
+      expect(off?.match(/Workers switch/g), level).toHaveLength(1)
+      const on = await setiToolsContext((await newTask({ level, workers: true })).id)
+      expect(on, level).not.toContain('Workers switch is off')
+      expect(on, level).not.toContain('cannot start')
+    }
     expect(await setiToolsContext((await newTask({ workers: true })).id)).toContain('You may start workers')
     const lead = await newTask()
     await newTask({ by: lead.id })
-    expect(await setiToolsContext(lead.id)).toContain('You cannot start agents; you manage only the workers')
+    expect(await setiToolsContext(lead.id)).toContain(`${offNote} in your Access settings. Meanwhile you manage only`)
+    const worker = await newTask({ level: 'full', by: lead.id, workers: true })
+    const context = await setiToolsContext(worker.id)
+    expect(context).toContain('Another agent started you, so you cannot start agents.')
+    expect(context).not.toContain('Workers switch')
   })
 })
 
