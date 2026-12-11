@@ -134,15 +134,15 @@ export function FloatingWindow({ title, escapeCloses = true, place, onClose, hea
       aria-label={title}
       data-floating-window=""
       style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
-      className="fixed z-50 flex flex-col border border-border bg-popover text-popover-foreground shadow-lg"
+      className="fixed z-50 flex flex-col border border-border bg-popover text-popover-foreground shadow-lg calm:overflow-hidden calm:rounded-[14px] calm:border-input calm:bg-card calm:text-card-foreground calm:shadow-xl"
     >
-      <div className="flex h-8 shrink-0 items-center border-b border-border">
+      <div className="flex h-8 shrink-0 items-center border-b border-border calm:h-10 calm:gap-0.5 calm:px-1">
         <Hint text="Drag to move. Arrow keys move it, Shift with them resizes it">
           <button
             type="button"
             aria-label={`Move ${title.toLowerCase()}`}
             className={cn(
-              'focus-ring-inset flex h-full cursor-move touch-none items-center gap-2 px-2 text-xs text-muted-foreground select-none',
+              'focus-ring-inset flex h-full cursor-move touch-none items-center gap-2 px-2 text-xs text-muted-foreground select-none calm:rounded-lg',
               header === undefined ? 'min-w-0 flex-1' : 'shrink-0',
             )}
             onPointerDown={begin(null)}
@@ -157,7 +157,7 @@ export function FloatingWindow({ title, escapeCloses = true, place, onClose, hea
         <button
           type="button"
           aria-label={`Close ${title.toLowerCase()}`}
-          className="focus-ring-inset flex size-8 shrink-0 items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="focus-ring-inset flex size-8 shrink-0 items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground calm:rounded-lg"
           onClick={onClose}
         >
           <X className="size-4" />

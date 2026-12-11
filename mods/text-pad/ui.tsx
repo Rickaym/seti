@@ -38,7 +38,7 @@ interface FieldProps {
 }
 
 const FIELD_CLASS =
-  'field-sizing-fixed min-h-0 flex-1 resize-none border-0 px-4 py-2 text-base focus-visible:ring-inset md:text-sm dark:bg-transparent'
+  'field-sizing-fixed min-h-0 flex-1 resize-none border-0 px-4 py-2 text-base focus-visible:ring-inset md:text-sm dark:bg-transparent calm:bg-transparent calm:px-4.5 calm:py-3 calm:font-mono calm:leading-relaxed'
 
 const FULL = `This pad is full at ${PAD_MAX.toLocaleString('en')} characters.`
 
@@ -147,8 +147,10 @@ function RailPad({ tabs, api, place }: { tabs: PadTabs; api: UiModApi; place: Mo
           aria-pressed={open}
           data-pad-toggle=""
           className={cn(
-            'relative size-9 p-0',
-            open ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'text-foreground/70',
+            'relative size-9 p-0 calm:size-11 calm:rounded-lg',
+            open
+              ? 'bg-primary text-primary-foreground hover:bg-primary/90 calm:bg-accent calm:text-accent-foreground calm:hover:bg-accent'
+              : 'text-foreground/70 calm:text-muted-foreground calm:hover:text-foreground',
           )}
           onClick={() => {
             setClicked(!open)
@@ -158,6 +160,13 @@ function RailPad({ tabs, api, place }: { tabs: PadTabs; api: UiModApi; place: Mo
         >
           <NotepadText className="size-[18px]" />
           {failed && <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-destructive" />}
+          {open && (
+            <span
+              aria-hidden
+              data-current-mark=""
+              className="absolute inset-x-3 bottom-0.5 hidden h-0.5 rounded-full bg-foreground calm:block"
+            />
+          )}
         </Button>
       </Hint>
       {open && (

@@ -810,7 +810,9 @@ shows the agent with the file open in its Files, and `api.agents.useList()` is t
 shows, for a view that asks which agent.
 `api.kit.windowPlace(key, size)` and `api.kit.FloatingWindow` give a view the pad's kind of window
 over the page, which the user drags and resizes and each device keeps by `key`; `mods/text-pad/`
-opens its pad in one, with its tabs as the window's `header` in place of the title. Both are the user's own file writes and opens,
+opens its pad in one, with its tabs as the window's `header` in place of the title. In the Calm
+layout the window is rounded on the card surface, and a `navBottom` view sits in the sidebar's row
+of tools on a wide screen and under More on a phone. Both are the user's own file writes and opens,
 audited as Files' are. `api.stream` reads one of the mod's `stream` routes. `mods/side-chat/` is the example. `registerSettingsPage` replaces the page Seti
 draws from the mod's settings. `api.request` calls the mod's own routes, `api.poll` polls one
 while a view reads it, `api.useSettings` and `api.saveSettings` read and save its settings on the
