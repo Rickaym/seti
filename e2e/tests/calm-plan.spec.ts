@@ -69,12 +69,16 @@ test('the plan opens only from its strip, scrolls in its own box, and closes wit
   await expect(list).toHaveCount(0)
 })
 
-test('the agent header carries no colour fill, and a request in the right panel has one frame', async ({ page }) => {
+test('the agent header carries no fill of the agent colour', async ({ page }) => {
   const { taskId } = await seedLongPlan()
   await page.goto(`/#agents/${taskId}`)
   const header = page.getByRole('main').locator('[data-agent-color] > div').first()
   await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+})
 
+test('a request has one frame in the chat column and in the right panel', async ({ page }) => {
+  const { taskId } = await seedLongPlan()
+  await page.goto(`/#agents/${taskId}`)
   await expect(chatCard(page)).toBeVisible()
   expect(await framesBetween(chatCard(page).locator('> *').first(), page.getByRole('main'))).toBe(1)
 

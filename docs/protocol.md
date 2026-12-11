@@ -3361,6 +3361,13 @@ Optional and off by default: a maintenance session per agent that consolidates i
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
+- API-26: In the Calm layout an agent's plan is one line over the message box: its progress (a
+  segment per step up to twelve steps, one bar past that), "N of M" and the step under way, cut
+  short rather than overlapping. The whole plan opens only from that line, as a popover of bounded
+  height with its own scroll that Esc, a click outside or the line closes, and it starts closed on
+  every visit whatever the classic layout remembered. The agent's header carries no fill of the
+  agent's colour, and a pending request has one frame, its card, in the chat column, the agent's
+  right panel and the Requests page alike.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files
