@@ -35,6 +35,7 @@ async function newTask(title: string, fields: Partial<Task> = {}, ended?: string
   const at = fields.updated_at ?? new Date().toISOString()
   await sql`UPDATE task SET status = ${fields.status ?? 'idle'}, closing_line = ${fields.closing_line ?? null},
     blocked = ${fields.blocked ?? null}, notifications_muted = ${fields.notifications_muted ?? false},
+    turn_origin = ${fields.turn_origin === undefined ? 'user' : fields.turn_origin},
     updated_at = ${at}, turn_ended_at = ${ended ?? at} WHERE id = ${id}`
   const task = await tasks.get(id)
   if (task === undefined) {
@@ -166,12 +167,26 @@ describe('the since-you-left brief', () => {
   })
 
   it.each([
-    { name: 'a turn that ended since', muted: false, ended: 'after', listed: true },
-    { name: 'a rename or pin since, its turn long over', muted: false, ended: 'before', listed: false },
-    { name: 'a muted agent whose turn ended since', muted: true, ended: 'after', listed: false },
-  ] as const)('lists an agent as finished only for $name', async ({ muted, ended, listed }) => {
+    { name: 'a turn that ended since', muted: false, ended: 'after', origin: 'user', listed: true },
+    { name: 'a rename or pin since, its turn long over', muted: false, ended: 'before', origin: 'user', listed: false },
+    { name: 'a muted agent whose turn ended since', muted: true, ended: 'after', origin: 'user', listed: false },
+    {
+      name: "a turn the user started, not another agent's",
+      muted: false,
+      ended: 'after',
+      origin: 'updates',
+      listed: false,
+    },
+    { name: 'a turn the user started, not the EA', muted: false, ended: 'after', origin: 'ea', listed: false },
+    { name: 'a turn with a recorded origin', muted: false, ended: 'after', origin: null, listed: false },
+  ] as const)('lists an agent as finished only for $name', async ({ muted, ended, origin, listed }) => {
     const since = new Date().toISOString()
-    const fields = { closing_line: 'Done', notifications_muted: muted, updated_at: justAfter(since) }
+    const fields = {
+      closing_line: 'Done',
+      notifications_muted: muted,
+      updated_at: justAfter(since),
+      turn_origin: origin,
+    }
     const task = await newTask('Changed', fields, ended === 'after' ? justAfter(since) : '2020-01-01T00:00:00.000Z')
     const brief = await buildBrief(since, new Date().toISOString())
     expect(brief?.changed.some((line) => line.task_id === task.id) ?? false).toBe(listed)

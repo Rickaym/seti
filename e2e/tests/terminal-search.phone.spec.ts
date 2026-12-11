@@ -1,15 +1,15 @@
 import { expect, test } from './support/fixtures.js'
-import { menuButton, menuItem } from './support/frame.js'
+import { menuButton } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, terminalIn } from './support/terminal.js'
+import { run, screenOf, terminalIn, openTerminalAlone } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
 test('the find button searches the output on a phone', async ({ page }) => {
   await page.goto('/#agents')
   await menuButton(page).tap()
-  await menuItem(page, 'Terminal').tap()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await run(terminal, 'echo needle-$((3*3)); seq 1 300')
   await expect(screenOf(terminal)).toContainText('300')

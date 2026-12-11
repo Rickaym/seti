@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { fakeEa } from './support/fake-ea.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { statusBar } from './support/frame.js'
-import { items, panelOf, startAgent, toolbar } from './support/grid.js'
+import { items, panelOf, startAgent, toolbar, openInGrid } from './support/grid.js'
 import { expectCoversNothing, expectSitsOn, failureShows, gapAbove } from './support/notice-placement.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { clearScenario } from './support/workspace-notify.js'
@@ -67,7 +67,7 @@ test('in a grid the stack clears the bottom right panel only, however many panel
     agents.push(await startAgent(request, title))
   }
   await page.goto(`/#agents/${agents[0] ?? ''}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   await expect(items(page)).toHaveCount(1)
   await page.goto(`/#agents/${agents[1] ?? ''}`)
   await expect(items(page)).toHaveCount(2)

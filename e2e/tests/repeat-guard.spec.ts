@@ -30,7 +30,7 @@ test('an agent that repeats a call with the same result waits in Needs you until
   await page.goto('/#agents')
   const row = needsYou(page).locator(`[data-task-id="${id}"]`)
   await expect(row).toContainText(REPEAT_REASON)
-  await row.getByRole('button').click()
+  await row.getByRole('button').first().click()
 
   await expect(card(page)).toContainText(REPEAT_COMMAND)
   await expect(card(page)).toContainText(REPEAT_REASON)

@@ -5,7 +5,7 @@ import { FAIL_PROMPT } from './fake-claude.js'
 import { COMMAND_PROMPT } from './fake-permission.js'
 import { PUSH_PROMPT, PUSH_QUESTION } from './fake-question.js'
 import { apiData, expect, toasts, unique } from './fixtures.js'
-import { needsYouList } from './frame.js'
+import { needsYouList, agentList } from './frame.js'
 import { askingAgent, lastReply } from './questions.js'
 import { BENIGN_COMMAND, expectClearOfComposers, notice, notices, phoneLayout, showNotices } from './request-notices.js'
 import { startIdleAgent } from './terminal.js'
@@ -45,7 +45,7 @@ export async function requestWaitsInItsWorkspace(page: Page, request: APIRequest
   await expect(count).toHaveText(/^\d+$/)
   await expect(count).not.toHaveClass(/destructive/)
   await expect(notice(page, 'Permission', agent.title)).toHaveCount(0)
-  await expect(page.getByRole('main').locator(`[data-task-id="${agent.id}"]`)).toHaveCount(0)
+  await expect(agentList(page).locator(`[data-task-id="${agent.id}"]`)).toHaveCount(0)
 
   await switchWorkspace(page, a.name)
   await expect(needsYou(page)).toContainText(agent.title)
