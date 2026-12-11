@@ -1,35 +1,12 @@
-import { requestCount, type PendingRequests } from '@seti/shared'
+import type { PendingRequests } from '@seti/shared'
 import { Inbox } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { refreshKnowledgeWaiting } from '@/hooks/useKnowledgeWaiting'
-import { refreshRequests } from '@/hooks/useRequests'
+import type { ReactNode } from 'react'
 import { useTasks } from '@/hooks/useTasks'
 import { SubmitBar } from '@/panels/questions/QuestionsForm'
-import { useAnswers } from '@/panels/questions/useAnswers'
 import { KindFilterBar } from '@/panels/requests/KindFilter'
 import { RequestGroupCard } from '@/panels/requests/RequestGroupCard'
-import { kindCounts, kindsWaiting, requestGroups, type KindFilter } from '@/panels/requests/groups'
-
-const unanswered = (requests: PendingRequests, gone: ReadonlySet<string>): PendingRequests => ({
-  questions: requests.questions,
-  access: requests.access.filter((request) => !gone.has(request.id)),
-  permissions: requests.permissions.filter((request) => !gone.has(request.id)),
-  notes: requests.notes.filter((note) => !gone.has(note.id)),
-  shares: requests.shares,
-})
-
-/** Calls `onEmpty` once the requests that showed are all settled, however that happened. */
-function useRetract(count: number, onEmpty: (() => void) | undefined) {
-  const seen = useRef(false)
-  useEffect(() => {
-    if (count > 0) {
-      seen.current = true
-    } else if (seen.current) {
-      seen.current = false
-      onEmpty?.()
-    }
-  }, [count, onEmpty])
-}
+import { kindsWaiting } from '@/panels/requests/groups'
+import { useRequestsList } from '@/panels/requests/useRequestsList'
 
 interface RequestsViewProps {
   requests: PendingRequests
@@ -49,19 +26,7 @@ interface RequestsViewProps {
  */
 export function RequestsView({ requests, submitLabel, bare = false, onEmpty, children }: RequestsViewProps) {
   const { tasks } = useTasks()
-  const [gone, setGone] = useState<ReadonlySet<string>>(new Set())
-  const [filter, setFilter] = useState<KindFilter>('all')
-  const shown = useMemo(() => unanswered(requests, gone), [requests, gone])
-  const counts = kindCounts(shown)
-  const kind = filter !== 'all' && counts[filter] === 0 ? 'all' : filter
-  const groups = requestGroups(shown, kind)
-  const answers = useAnswers(groups.flatMap((group) => group.questions))
-  useRetract(requestCount(shown), onEmpty)
-  const answered = (id: string) => {
-    setGone((prev) => new Set([...prev, id]))
-    refreshRequests()
-    refreshKnowledgeWaiting()
-  }
+  const { counts, kind, setFilter, groups, answers, answered } = useRequestsList(requests, onEmpty)
   return (
     <>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 max-md:px-3 max-md:py-3">

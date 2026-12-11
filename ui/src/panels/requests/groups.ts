@@ -33,6 +33,15 @@ export interface RequestGroup extends Owner {
   since: string
 }
 
+/** What each kind is called, in the filter and in the Calm page's sections. */
+export const KIND_LABEL: Readonly<Record<RequestKind, string>> = {
+  questions: 'Questions',
+  access: 'Access',
+  plans: 'Plans',
+  tools: 'Tools',
+  notes: 'Notes',
+}
+
 /** How many requests of each kind wait. */
 export function kindCounts(pending: PendingRequests): Record<RequestKind, number> {
   const plans = pending.permissions.filter(isPlanRequest).length

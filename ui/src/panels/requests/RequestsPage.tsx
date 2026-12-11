@@ -1,11 +1,13 @@
 import { ArrowLeft } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { DetailHeader } from '@/components/SplitPane'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { useRequestAcks } from '@/hooks/useRequestAcks'
 import { useScopedRequests } from '@/hooks/useScope'
 import { goBack } from '@/lib/route'
 import { AckSection } from '@/panels/requests/AckSection'
+import { CalmRequestsPage } from '@/panels/requests/CalmRequestsPage'
 import { RequestsView } from '@/panels/requests/RequestsView'
 import { REQUESTS } from '@/panels/requests/label'
 
@@ -20,6 +22,11 @@ const noop = () => undefined
  * goes back once all are settled and nothing waits to be acknowledged.
  */
 export function RequestsPage() {
+  const [calm] = useCalmLayout()
+  return calm ? <CalmRequestsPage /> : <ClassicRequestsPage />
+}
+
+function ClassicRequestsPage() {
   const { requests } = useScopedRequests()
   const missed = useRequestAcks().acks.length
   return (

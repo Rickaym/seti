@@ -36,8 +36,8 @@ export function AckSection() {
     return null
   }
   return (
-    <section ref={ref} aria-label={MISSED} className="scroll-mt-3 border border-border">
-      <div className="flex items-center gap-2 border-b border-border py-1 pr-1 pl-3">
+    <section ref={ref} aria-label={MISSED} className="scroll-mt-3 border border-border calm:border-0">
+      <div className="flex items-center gap-2 border-b border-border py-1 pr-1 pl-3 calm:border-0 calm:pl-1">
         <History aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
           <Hint text="Seti answered these for you while you were away or did not answer in time; nothing was allowed">
@@ -52,7 +52,7 @@ export function AckSection() {
           </Button>
         </Hint>
       </div>
-      <ul className="divide-y divide-border">
+      <ul className="divide-y divide-border calm:divide-y-0">
         {acks.map((ack) => (
           <AckRow key={ack.id} ack={ack} />
         ))}
