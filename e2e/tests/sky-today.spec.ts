@@ -13,48 +13,46 @@ test.afterEach(async ({ request }) => {
   await resetWeatherMod(request)
 })
 
-test('beside the band the sky bar names the time, the next sun event, and the weather once on', async ({
-  page,
-  request,
-}) => {
+/** The readout never names a sunrise or sunset, nor that no location is set. */
+async function expectQuietReadout(page: Page): Promise<void> {
+  await expect(readout(page)).not.toContainText(/Sunset|Sunrise|Time zone/)
+  await expect(readout(page).locator('svg.lucide-map-pin-off')).toHaveCount(0)
+}
+
+test('beside the band the sky bar names the time, and the weather once there is one', async ({ page, request }) => {
   await mockWeather(page)
   await page.clock.setFixedTime(NOW)
   await page.goto('/')
-  await expect(readout(page)).toHaveText(/^02:30 PMSunset 09:3\d PM$/)
+  await expect(readout(page)).toHaveText('02:30 PM')
+  await expectQuietReadout(page)
 
   await weatherOn(request)
   await page.reload()
-  await expect(readout(page)).toHaveText(/^02:30 PMLight rain, 14 CSunset 09:3\d PMTime zone$/)
+  await expect(readout(page)).toHaveText('02:30 PMLight rain, 14 C')
   await expect(readout(page).locator('svg.lucide-cloud-rain')).toHaveCount(1)
+  await expectQuietReadout(page)
 
   await page.clock.setFixedTime(new Date('2026-06-21T23:10:00+02:00'))
   await page.reload()
-  await expect(readout(page)).toContainText(/Sunrise 04:4\d AM/)
+  await expect(readout(page)).toHaveText('11:10 PMLight rain, 14 C')
+  await expectQuietReadout(page)
 })
 
-test('while the forecast loads or is missing the words say so, in the text colour', async ({ page, request }) => {
+test('while the forecast loads or is missing the bar shows only the time', async ({ page, request }) => {
   await weatherOn(request)
   await page.route(/\/api\/mods\/weather\/forecast\?/, () => undefined)
   await page.clock.setFixedTime(NOW)
   await page.goto('/')
-  await expect(readout(page)).toContainText('Weather...')
+  await expect(readout(page)).toHaveText('02:30 PM')
+  await expectQuietReadout(page)
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await page.route(/\/api\/mods\/weather\/forecast\?/, async (route) => {
     await route.fulfill({ json: { data: null, meta: {} } })
   })
   await page.reload()
-  await expect(readout(page)).toContainText('No forecast')
-  await expect(readout(page).locator('svg.lucide-cloud-off')).toHaveCount(1)
-  const colour = await readout(page).evaluate((node) => getComputedStyle(node).color)
-  const failure = await page.evaluate(() => {
-    const probe = document.createElement('span')
-    probe.style.color = 'var(--destructive)'
-    document.body.append(probe)
-    const value = getComputedStyle(probe).color
-    probe.remove()
-    return value
-  })
-  expect(colour).not.toBe(failure)
+  await expect(readout(page)).toHaveText('02:30 PM')
+  await expect(readout(page).locator('svg')).toHaveCount(0)
+  await expectQuietReadout(page)
 })
 
 test('Today opens from the words or the band with the day, the hours, the moon and the settings', async ({
@@ -99,13 +97,14 @@ test('Today opens from the words or the band with the day, the hours, the moon a
   await expect(page.getByRole('main').getByRole('textbox', { name: 'Location' })).toBeVisible()
 })
 
-test('a location set in the Weather mod takes the Time zone mark away and moves Today', async ({ page, request }) => {
+test('a location set in the Weather mod moves Today and leaves the bar as it was', async ({ page, request }) => {
   await weatherOn(request)
   await request.patch('/api/mods/weather', { data: { settings: { location: '40.42, -3.7' } } })
   await mockWeather(page)
   await page.clock.setFixedTime(NOW)
   await page.goto('/')
-  await expect(readout(page)).not.toContainText('Time zone')
+  await expect(readout(page)).toHaveText('02:30 PMLight rain, 14 C')
+  await expectQuietReadout(page)
   await readout(page).click()
   await expect(today(page).getByRole('definition').filter({ hasText: '40.4, -3.7' })).toHaveCount(1)
   await today(page).getByRole('link', { name: 'Weather mod' }).click()

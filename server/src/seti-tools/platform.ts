@@ -291,7 +291,7 @@ const setNotifications = setiTool({
       .enum(URGENT_SURFACES)
       .optional()
       .describe('Agents that need the user, failed turns and CI, critical alerts: push or toast only.'),
-    active: tierArg('Finished turns of agents the EA does not watch, reminders, mentions and alerts.'),
+    active: tierArg('Finished turns the user started, of agents the EA does not watch; reminders, mentions, alerts.'),
     digest: tierArg("A watched agent's routine news: a finished turn, CI passed, a merge, waiting updates."),
     passive: tierArg('What only informs the EA, such as a linked PR.'),
   },

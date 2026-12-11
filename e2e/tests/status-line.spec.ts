@@ -2,6 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
 import { setiPrompt } from './support/fake-claude.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { openInGrid } from './support/grid.js'
 import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -47,7 +48,7 @@ test('an agent status shows on its row and its headers, whole on hover, and clea
   await expect(inHeader).toHaveText(STATUS)
   await expectHint(page, inHeader, STATUS)
 
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   const panel = page.locator('[data-grid-item]').filter({ has: page.getByRole('heading', { name: title }) })
   const inCell = panel.getByTestId('agent-header').getByTestId('status-line')
   await expect(inCell).toHaveText(STATUS)

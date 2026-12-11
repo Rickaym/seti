@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect } from './fixtures.js'
+import { agentsHeading } from './frame.js'
 
 /** The boundary logs the crash it caught before Seti reloads the page. */
 export const CAUGHT_CRASH = /^Seti could not render /
@@ -46,7 +47,7 @@ export async function loseContextChunk(page: Page, failures: number): Promise<St
 /** Opens the agents list, then moves to Context in the same page, as a tap in the nav does. */
 export async function openContextFromAgents(page: Page): Promise<void> {
   await page.goto('/#agents')
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
+  await expect(agentsHeading(page)).toBeVisible()
   await page.evaluate(() => {
     window.location.hash = '#context'
   })

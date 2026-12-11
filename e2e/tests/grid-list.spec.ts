@@ -1,6 +1,6 @@
 import { CHECKS_PROMPT, CHECKS_QUESTION, REPORT_QUESTION } from './support/fake-question.js'
 import { expect, test, unique } from './support/fixtures.js'
-import { boxOf, grid, panelOf, startAgent, toolbar } from './support/grid.js'
+import { boxOf, grid, panelOf, startAgent, toolbar, openInGrid } from './support/grid.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { askingAgent } from './support/questions.js'
 
@@ -14,7 +14,7 @@ test('grid panels show their transcripts and reply boxes, with no Calm toggle', 
     localStorage.setItem('seti.agents.grid.prefs', JSON.stringify({ calm: true, listHidden: false }))
   })
   await page.goto(`/#agents/${ids.left}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   await expect(page.locator('[data-grid-item]')).toHaveCount(1)
   await page.goto(`/#agents/${ids.right}`)
   await expect(page.locator('[data-grid-item]')).toHaveCount(2)
@@ -31,7 +31,7 @@ test('a question in a grid panel wraps inside the panel', async ({ page, request
   test.setTimeout(60_000)
   const asker = await askingAgent(request, 'Grid asker', CHECKS_PROMPT)
   await page.goto(`/#agents/${asker.id}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   await expect(page.locator('[data-grid-item]')).toHaveCount(1)
   await page.goto(`/#agents/${await startAgent(request, unique('Grid other'))}`)
   await expect(page.locator('[data-grid-item]')).toHaveCount(2)
@@ -49,7 +49,7 @@ test('the List toggle hides the agents list beside the grid and brings it back',
   const title = unique('Grid list')
   const id = await startAgent(request, title)
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   const list = page.getByRole('heading', { name: 'Agents', level: 1 })
   const toggle = toolbar(page).getByRole('button', { name: 'List', exact: true })
   await expect(list).toBeVisible()

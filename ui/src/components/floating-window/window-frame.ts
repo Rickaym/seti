@@ -42,9 +42,12 @@ export function clampFrame(frame: Frame, view: Viewport): Frame {
   }
 }
 
-/** Where the window first opens: beside the rail, near the bottom where the rail's views are. */
-export const firstFrame = (view: Viewport, size: WindowSize = FIRST): Frame =>
-  clampFrame({ x: RAIL_WIDTH + MARGIN, y: view.height - size.height - 48, ...size }, view)
+/**
+ * Where the window first opens: beside the rail, or beside the sidebar ending at `side`, near the
+ * bottom where the views that open it are, so it never covers them.
+ */
+export const firstFrame = (view: Viewport, size: WindowSize = FIRST, side: number = RAIL_WIDTH): Frame =>
+  clampFrame({ x: side + MARGIN, y: view.height - size.height - 48, ...size }, view)
 
 export const moved = (frame: Frame, dx: number, dy: number): Frame => ({ ...frame, x: frame.x + dx, y: frame.y + dy })
 

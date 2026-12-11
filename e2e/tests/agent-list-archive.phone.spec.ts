@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { ArchivedTaskEntry, TaskListEntry } from '@seti/shared'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { apiData, armed, expect, test, toasts, unique } from './support/fixtures.js'
+import { agentList } from './support/frame.js'
 import { setModEnabled } from './support/mods.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { expectArchiveClear, expectFlushAtRest, seedEveryMark } from './support/row-marks.js'
@@ -14,7 +15,7 @@ async function box(locator: Locator): Promise<{ x: number; width: number; height
   return found
 }
 
-const main = (page: Page) => page.getByRole('main')
+const main = (page: Page) => agentList(page)
 const row = (page: Page, id: string) => main(page).locator(`[data-task-id="${id}"]`)
 const archiveOf = (page: Page, title: string) =>
   main(page).getByRole('button', { name: `Archive ${title}`, exact: true })
