@@ -1,3 +1,4 @@
+import { SETI_AUTHOR } from '@seti/shared'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { errorText } from './error-text.js'
@@ -120,7 +121,7 @@ async function resumeOne({ taskId, kind, background }: Resume, at: number): Prom
     await inLane(taskId, async () =>
       appendMessage(taskId, { kind: 'seti', payload: { error: RESUMED_NOTE, resumed: true } }),
     )
-    await runTurn(taskId, prompt, { from: 'Seti' })
+    await runTurn(taskId, prompt, { from: SETI_AUTHOR })
   } catch (e) {
     const why = `Could not resume after the restart: ${errorText(e)}`
     await tasks.endTurn(taskId, {

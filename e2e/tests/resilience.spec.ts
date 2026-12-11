@@ -3,7 +3,7 @@ import type { MessagePage } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { sectionButton, statusBar } from './support/frame.js'
+import { sectionButton, statusBar, agentsHeading } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 import { transcript } from './support/restart.js'
 import { sse } from './support/transcript-loading.js'
@@ -71,7 +71,7 @@ test('a linked PR with a null preview leaves the agent header and the rest of th
   expect(warnings.join('\n')).toMatch(/Seti repaired a malformed response from \/prs\/lookup: .*preview/)
 
   await sectionButton(page, 'Agents').click()
-  await expect(main.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
+  await expect(agentsHeading(page)).toBeVisible()
   await page.request.delete(`/api/tasks/${id}`)
 })
 
@@ -173,5 +173,5 @@ test('a crashed section offers a reload and the rest of the app keeps working', 
   await expect(main.getByRole('heading', { name: 'Context', level: 1 })).toBeVisible()
 
   await sectionButton(page, 'Agents').click()
-  await expect(main.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
+  await expect(agentsHeading(page)).toBeVisible()
 })

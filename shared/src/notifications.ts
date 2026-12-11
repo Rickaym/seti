@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { attentionTiersInput, type AttentionTiers } from './attention.js'
+import { needsYou, type TaskDisplayStatus, type TaskStatus } from './tasks.js'
+import { announcesFinished, type TurnOrigin } from './turn-origin.js'
 import { workspaceId } from './workspaces.js'
 
 /** What a push is about: a turn that ended, a state that waits on the user, or an EA item. */
@@ -10,6 +12,21 @@ export type AgentNotifyKind = Exclude<NotifyKind, 'ea'>
 
 /** What a finished turn's toast and push say when the turn left no words to quote. */
 export const NO_CLOSING_LINE = 'Ended its turn without a reply'
+
+/**
+ * What an agent's state asks of the user, for every surface: needs you whatever started its turn,
+ * Finished for an idle agent whose turn the user started or took part in, or nothing.
+ */
+export function turnAttention(
+  status: TaskStatus,
+  shown: TaskDisplayStatus,
+  origin: TurnOrigin | null,
+): AgentNotifyKind | null {
+  if (needsYou(status) || needsYou(shown)) {
+    return 'needs_you'
+  }
+  return status === 'idle' && shown !== 'running' && announcesFinished(origin) ? 'finished' : null
+}
 
 /** Where each attention tier reaches the user, for every device. */
 export type NotificationSettings = AttentionTiers

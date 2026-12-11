@@ -341,7 +341,10 @@ ACTION_SPECS: list[ToolSpec] = [
             "active": {
                 "type": "string",
                 "enum": list(TIER_SURFACES),
-                "description": "Turns of agents you do not watch, reminders, mentions and alerts.",
+                "description": (
+                    "Finished turns the user started, of agents you do not watch; "
+                    "reminders, mentions and alerts."
+                ),
             },
             "digest": {
                 "type": "string",

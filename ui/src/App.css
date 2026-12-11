@@ -96,7 +96,7 @@
   --font-sans:
     ui-sans-serif, system-ui, 'Seti Emoji', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
     'Noto Color Emoji';
-  --font-prose: 'Source Serif 4 Variable', Georgia, serif;
+  --font-prose: 'Source Serif 4 Variable', Georgia, 'Seti Emoji', serif;
 }
 
 :root[data-layout='calm'] {
