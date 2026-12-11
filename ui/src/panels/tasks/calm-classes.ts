@@ -1,3 +1,6 @@
+/** The Calm reading column: centred at 720px, its rows settling at the bottom like a chat. */
+export const CALM_COLUMN = 'calm:mx-auto calm:flex calm:min-h-full calm:max-w-180 calm:flex-col calm:justify-end'
+
 /** A quiet tool line in the Calm column: full width past the column's padding, rounded on hover. */
 export const CALM_ROW =
   'calm:-mx-2.5 calm:min-h-8 calm:pointer-coarse:min-h-11 calm:w-[calc(100%+1.25rem)] calm:gap-2.5 calm:rounded-lg calm:px-2.5 calm:hover:bg-muted/50'

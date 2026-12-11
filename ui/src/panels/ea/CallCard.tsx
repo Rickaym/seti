@@ -42,7 +42,7 @@ function ActionState({ item }: { item: ActionItem }) {
     return <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label="Running" />
   }
   if (item.ok === true) {
-    return <Check className="size-3.5 shrink-0 text-success" aria-label="Done" />
+    return <Check className="size-3.5 shrink-0 text-success calm:text-muted-foreground" aria-label="Done" />
   }
   if (item.ok === false) {
     return <X className="size-3.5 shrink-0 text-destructive" aria-label="Failed" />
@@ -57,7 +57,10 @@ function Action({ item }: { item: ActionItem }) {
       <div
         className={cn(
           'flex min-w-0 items-center gap-2 border-l-2 bg-muted/50 px-2 py-1',
-          item.ok === false ? 'border-l-destructive' : 'border-l-primary/60',
+          'calm:rounded-lg calm:border calm:bg-sidebar calm:px-2.5 calm:py-1.5',
+          item.ok === false
+            ? 'border-l-destructive calm:border-destructive/50'
+            : 'border-l-primary/60 calm:border-border',
         )}
       >
         <Wrench className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -83,7 +86,11 @@ function Feed({ items }: { items: readonly FeedItem[] }) {
     }
   }, [items])
   return (
-    <ol ref={box} aria-label="Live" className="max-h-44 overflow-y-auto border-t border-border px-3 py-1.5">
+    <ol
+      ref={box}
+      aria-label="Live"
+      className="max-h-44 overflow-y-auto border-t border-border px-3 py-1.5 calm:px-3.5 calm:pb-2"
+    >
       {items.map((item) =>
         item.kind === 'action' ? <Action key={item.id} item={item} /> : <Speech key={item.id} item={item} />,
       )}
@@ -119,11 +126,14 @@ export function CallCard({ call, touch }: { call: CallState; touch: boolean }) {
     <section
       aria-label="Live call"
       data-call-controls
-      className="border border-primary/30 bg-card text-xs text-card-foreground shadow-sm select-text"
+      className="border border-primary/30 bg-card text-xs text-card-foreground shadow-sm select-text calm:overflow-hidden calm:rounded-[16px] calm:border-input calm:text-[13px] calm:shadow-none"
     >
-      <div className="flex min-h-11 items-center gap-2.5 px-3 py-1.5">
+      <div className="flex min-h-11 items-center gap-2.5 px-3 py-1.5 calm:min-h-11.5 calm:pr-2 calm:pl-3.5">
         <span className={cn('size-2 shrink-0', LIGHT[status.light])} aria-hidden="true" />
-        <span className="font-semibold tracking-wider uppercase" data-testid="ea-call-status">
+        <span
+          className="font-semibold tracking-wider uppercase calm:text-xs calm:tracking-[0.09em]"
+          data-testid="ea-call-status"
+        >
           {status.label}
         </span>
         <MeterBars

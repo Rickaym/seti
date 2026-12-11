@@ -86,12 +86,13 @@ test.describe('in the Calm layout', () => {
     await expect(terminalTabs(page)).toHaveCount(1)
   })
 
-  test('Processes lists what the agent runs, with Stop, in the same panel', async ({ page, request }) => {
+  test('Processes, from More, lists what the agent runs, with Stop, in the same panel', async ({ page, request }) => {
     const id = await startShellAgent(request)
     await page.goto(`/#agents/${id}`)
-    const button = header(page).getByRole('button', { name: /^Processes/ })
-    await expect(button).toHaveAccessibleName('Processes, 1 running')
-    await button.click()
+    await header(page).getByRole('button', { name: 'More actions' }).click()
+    const item = page.getByRole('menu').getByRole('menuitem', { name: /^Processes/ })
+    await expect(item).toHaveAccessibleName('Processes, 1 running')
+    await item.click()
     await expectTab(page, 'Processes')
     await expect(page.getByRole('dialog', { name: 'Processes' })).toHaveCount(0)
     const row = agentPanel(page).getByRole('region', { name: 'Background shells' }).getByTestId('shell-row')

@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { useRef } from 'react'
 import { useEaCall } from '@/components/ea/call-context'
 import { callActive } from '@/components/ea/call-state'
 import { HealthDot } from '@/components/status-bar/HealthDot'
@@ -25,8 +25,6 @@ const EA_CALL: ReadonlySet<string> = new Set(['ea'])
 
 interface SkyStatusProps {
   phone: boolean
-  /** What closes the row on wide screens, such as the group chat toggle; it never folds. */
-  end?: ReactNode
 }
 
 /**
@@ -34,7 +32,7 @@ interface SkyStatusProps {
  * item that wants a look, then one dot for the rest. Items the row has no room for fold into
  * Status behind the dot, the least urgent first; on a phone the plan always lives there.
  */
-export function SkyStatus({ phone, end }: SkyStatusProps) {
+export function SkyStatus({ phone }: SkyStatusProps) {
   const root = useRef<HTMLDivElement>(null)
   const tones = useHealthToneMap()
   const work = useStatusItems('work')
@@ -66,7 +64,6 @@ export function SkyStatus({ phone, end }: SkyStatusProps) {
           <HealthDot phone={phone} flagged={flagged.length} tones={Object.values(tones)} folded={rows} more={count} />
         </Item>
       </div>
-      {end}
     </div>
   )
 }
