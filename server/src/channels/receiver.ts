@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { clip, type ChannelDeliveryStatus, type ChannelRoute } from '@seti/shared'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import { rateLimiter } from '../rate-limit.js'
 import { redactSecrets } from '../scrub.js'
 import { readableFields } from '../slack/readable.js'
 import { channelStore, type Accepted, type ChannelRecord } from '../store/channels.js'
@@ -42,6 +43,8 @@ interface Extra {
 interface RateLimits {
   perChannel: number
   global: number
+  /** Requests one client may make for ids that match no webhook, on a budget of their own. */
+  missesPerClient: number
   windowMs: number
 }
 
@@ -53,7 +56,10 @@ export interface ReceiverDeps {
   filters?: FilterPool
 }
 
-const DEFAULT_LIMITS: RateLimits = { perChannel: 60, global: 600, windowMs: 60_000 }
+const DEFAULT_LIMITS: RateLimits = { perChannel: 60, global: 600, missesPerClient: 30, windowMs: 60_000 }
+
+/** The client key of a caller the tunnel did not name, as loopback callers share one. */
+const LOCAL_CLIENT = 'loopback'
 
 const NOT_FOUND: HookResult = { http: 404, status: 'not_found', reason: 'no such webhook' }
 const UNREADABLE_SECRET = 'the stored secret does not open with the current key; rotate it'
@@ -146,6 +152,17 @@ export function createReceiver(deps: ReceiverDeps) {
   const clock = () => now().getTime()
   const channelLimit = createRateLimiter(limits.perChannel, limits.windowMs, clock)
   const globalLimit = createRateLimiter(limits.global, limits.windowMs, clock)
+  const misses = rateLimiter(limits.missesPerClient, limits.windowMs)
+  const tooManyMisses: HookResult = {
+    http: 429,
+    status: 'rate_limited',
+    reason: 'too many requests for unknown webhooks',
+    retryAfterS: Math.ceil(limits.windowMs / 1000),
+  }
+  const missed = (client: string): HookResult => {
+    misses.take(client, clock())
+    return NOT_FOUND
+  }
 
   async function finish(channel: ChannelRecord, at: string, result: Recorded, extra: Extra = {}): Promise<HookResult> {
     await channelStore.delivered({
@@ -215,18 +232,20 @@ export function createReceiver(deps: ReceiverDeps) {
   }
 
   return {
-    /** One request to /hooks/<id>: unknown ids cost no writes, and floods stop before the body. */
-    receive: async (id: string, request: Request): Promise<HookResult> => {
-      if (!HOOK_ID.test(id)) {
-        return NOT_FOUND
+    /**
+     * One request to /hooks/<id> from one client: unknown ids cost no writes and spend only that
+     * client's own budget, never the overall one, and floods stop before the body.
+     */
+    receive: async (id: string, request: Request, client: string = LOCAL_CLIENT): Promise<HookResult> => {
+      if (misses.full(client, clock())) {
+        return tooManyMisses
       }
-      const overall = globalLimit('all')
-      if (!overall.ok) {
-        return { http: 429, status: 'rate_limited', reason: 'too many deliveries', retryAfterS: overall.retryAfterS }
+      if (!HOOK_ID.test(id)) {
+        return missed(client)
       }
       const channel = await channelStore.get(id)
       if (channel === undefined) {
-        return NOT_FOUND
+        return missed(client)
       }
       const at = now().toISOString()
       const rate = channelLimit(id)
@@ -238,6 +257,10 @@ export function createReceiver(deps: ReceiverDeps) {
           retryAfterS: rate.retryAfterS,
         }
         return rate.first ? finish(channel, at, result) : result
+      }
+      const overall = globalLimit('all')
+      if (!overall.ok) {
+        return { http: 429, status: 'rate_limited', reason: 'too many deliveries', retryAfterS: overall.retryAfterS }
       }
       const body = await readCapped(request, HOOK_BODY_MAX)
       if (body === null) {

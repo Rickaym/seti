@@ -22,13 +22,16 @@ const validId = valid('param', setiPluginParams)
 const validPlugin = valid('param', installedPluginParams)
 const validMarketplace = valid('param', marketplaceParams)
 const userOnly = notEa('install, remove or change Claude Code plugins and marketplaces')
+const addsDefaults = notEa('add default plugins')
 
 export const pluginRoutes = new Hono()
   .get('/', valid('query', pluginListQuery), async (c) =>
     ok(c, await pluginCatalog.list(c.req.valid('query').refresh === '1')),
   )
   .get('/defaults', async (c) => ok(c, await setiPlugins.list()))
-  .post('/defaults', validJson(setiPluginInput), async (c) => ok(c, await addDefaultPlugin(c.req.valid('json').path)))
+  .post('/defaults', addsDefaults, validJson(setiPluginInput), async (c) =>
+    ok(c, await addDefaultPlugin(c.req.valid('json').path)),
+  )
   .patch('/defaults/:id', validId, validJson(setiPluginUpdateInput), async (c) =>
     ok(c, await setDefaultPluginEnabled(c.req.valid('param').id, c.req.valid('json').enabled)),
   )

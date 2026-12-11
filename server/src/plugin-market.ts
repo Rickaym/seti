@@ -8,7 +8,7 @@ import {
   type PluginPreview,
 } from '@seti/shared'
 import { audit } from './audit.js'
-import { refuseAgent } from './ea-guard.js'
+import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
 import {
   changeArgs,
@@ -275,7 +275,7 @@ export function createPluginMarket(options: PluginMarketOptions = {}) {
     [verb, done]: [string, string],
     args: (scope: ChangeableScope) => string[],
   ): Promise<PluginActionResult> => {
-    refuseAgent(`${verb} Claude Code plugins`)
+    refuseDelegates(`${verb} Claude Code plugins`)
     return serialized(async () => {
       const scope = await installedScope(id)
       const summary = `${done} Claude Code plugin ${id}`
@@ -284,7 +284,7 @@ export function createPluginMarket(options: PluginMarketOptions = {}) {
   }
 
   const install = async (id: string): Promise<PluginActionResult> => {
-    refuseAgent('install Claude Code plugins')
+    refuseDelegates('install Claude Code plugins')
     return serialized(async () =>
       run({
         kind: 'plugin.installed',
@@ -308,7 +308,7 @@ export function createPluginMarket(options: PluginMarketOptions = {}) {
     changeInstalled(id, 'plugin.updated', ['update', 'Updated'], (scope) => changeArgs.update(id, scope))
 
   const addMarketplace = async (source: string): Promise<PluginActionResult> => {
-    refuseAgent('add plugin marketplaces')
+    refuseDelegates('add plugin marketplaces')
     return serialized(async () =>
       run({
         kind: 'plugin.marketplace_added',
@@ -321,7 +321,7 @@ export function createPluginMarket(options: PluginMarketOptions = {}) {
   }
 
   const updateMarketplace = async (name: string): Promise<PluginActionResult> => {
-    refuseAgent('update plugin marketplaces')
+    refuseDelegates('update plugin marketplaces')
     return serialized(async () =>
       run({
         kind: 'plugin.marketplace_updated',
@@ -334,7 +334,7 @@ export function createPluginMarket(options: PluginMarketOptions = {}) {
   }
 
   const removeMarketplace = async (name: string): Promise<PluginActionResult> => {
-    refuseAgent('remove plugin marketplaces')
+    refuseDelegates('remove plugin marketplaces')
     return serialized(async () => {
       const entry = (await cli.marketplaces()).find((marketplace) => marketplace.name === name)
       if (entry === undefined) {

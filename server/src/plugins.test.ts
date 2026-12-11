@@ -3,6 +3,7 @@ import path from 'node:path'
 import type * as Sdk from '@anthropic-ai/claude-agent-sdk'
 import type { AuditPage, InstalledPlugin, SetiPlugin, Task } from '@seti/shared'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { asAgent } from './access.js'
 import { createApp } from './app.js'
 import { tasks } from './db.js'
 import type { HttpError } from './http.js'
@@ -10,16 +11,19 @@ import type { DetailsTarget, PluginCli } from './plugin-cli.js'
 import { readPluginFolder, resolvePluginPath } from './plugin-folder.js'
 import { pluginStateFiles, stateWatch } from './plugin-state.js'
 import {
+  addDefaultPlugin,
   createPluginCatalog,
   retireBundledPlugins,
   sdkPlugins,
   serverPlugin,
+  setDefaultPluginEnabled,
   taskPluginConfigs,
   taskPluginsOff,
 } from './plugins.js'
 import { auditEvents } from './store/audit.js'
 import { setiPlugins, taskPluginChoices } from './store/plugins.js'
 import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -199,6 +203,51 @@ describe('Seti default plugin routes', () => {
       summary: `Added Seti default plugin alpha (${dir})`,
       detail: { name: 'alpha', path: dir, version: '1.0.0' },
     })
+  })
+})
+
+describe('Seti default plugins for the EA and agents', () => {
+  const agent = { id: 'plugin-agent', title: 'Plugin agent', seti_control: 'full' as const }
+  const defaultsAdded = async () => (await auditEvents.latest('plugin.default_added'))?.id ?? null
+
+  it('refuse the EA and agents adding one, and add nothing', async () => {
+    const dir = makePlugin('hooked')
+    const before = await defaultsAdded()
+    const ea = await send('POST', '/plugins/defaults', { path: dir }, EA_AUTH)
+    expect(ea.status).toBe(403)
+    expect(ea.error).toBe('The EA cannot add default plugins; the user does that in Seti')
+    await expect(asAgent(agent, async () => addDefaultPlugin(dir))).rejects.toThrow(
+      'Agents cannot add default plugins; only the user does that, in Seti',
+    )
+    expect((await setiPlugins.list()).map((plugin) => plugin.path)).not.toContain(dir)
+    expect(await defaultsAdded()).toBe(before)
+  })
+
+  it('refuse the EA and agents turning one on, for new agents or as every agent default', async () => {
+    const plugin = await setiPlugins.create({ ...readPluginFolder(makePlugin('dormant')), path: makePlugin('dormant') })
+    await setiPlugins.setEnabled(plugin.id, false)
+    const on = { enabled: true }
+    expect((await send('PATCH', `/plugins/defaults/${plugin.id}`, on, EA_AUTH)).error).toBe(
+      'The EA cannot turn default plugins on; the user does that in Seti',
+    )
+    const viaAccess = await send('PUT', '/access/defaults', { kind: 'plugin', id: plugin.id, enabled: true }, EA_AUTH)
+    expect(viaAccess.status).toBe(403)
+    await expect(asAgent(agent, async () => setDefaultPluginEnabled(plugin.id, true))).rejects.toThrow(
+      'Agents cannot turn default plugins on',
+    )
+    expect((await setiPlugins.get(plugin.id))?.enabled).toBe(false)
+    expect((await send<SetiPlugin>('PATCH', `/plugins/defaults/${plugin.id}`, on)).data.enabled).toBe(true)
+    expect(await auditEvents.latest('plugin.default_enabled')).toMatchObject({ actor: 'user', subject_id: plugin.id })
+  })
+
+  it('let the EA turn one off and remove it', async () => {
+    const plugin = await setiPlugins.create({
+      ...readPluginFolder(makePlugin('retiring')),
+      path: makePlugin('retiring'),
+    })
+    const off = await send<SetiPlugin>('PATCH', `/plugins/defaults/${plugin.id}`, { enabled: false }, EA_AUTH)
+    expect(off.data.enabled).toBe(false)
+    expect((await send('DELETE', `/plugins/defaults/${plugin.id}`, undefined, EA_AUTH)).status).toBe(204)
   })
 })
 

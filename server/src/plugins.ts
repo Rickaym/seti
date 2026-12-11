@@ -12,7 +12,7 @@ import {
 import { audit } from './audit.js'
 import { followedChoices } from './credential-access.js'
 import { tasks } from './db.js'
-import { refuseAgent } from './ea-guard.js'
+import { refuseDelegates } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { cliErrorText, createPluginCli, type DetailsTarget, type PluginCli } from './plugin-cli.js'
@@ -204,7 +204,7 @@ async function requireSetiPlugin(id: string): Promise<SetiPlugin> {
 }
 
 export async function addDefaultPlugin(rawPath: string): Promise<SetiPlugin> {
-  refuseAgent('add default plugins')
+  refuseDelegates('add default plugins')
   const folder = resolvePluginPath(rawPath)
   const manifest = readPluginFolder(folder)
   const plugin = await setiPlugins.create({ ...manifest, path: folder })
@@ -214,7 +214,7 @@ export async function addDefaultPlugin(rawPath: string): Promise<SetiPlugin> {
 
 export async function setDefaultPluginEnabled(id: string, enabled: boolean): Promise<SetiPlugin> {
   if (enabled) {
-    refuseAgent('turn default plugins on')
+    refuseDelegates('turn default plugins on')
   }
   const before = await requireSetiPlugin(id)
   if (before.enabled === enabled) {
