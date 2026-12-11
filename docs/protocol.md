@@ -3393,7 +3393,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   every other action of the agent and its mods; and the settings cog. The header never repeats
   what the agent asks, which its request card and the
   Needs you tray carry. On a phone the name sits over one line: the state while the agent waits
-  on the user, else that PR, else what it does or its state.
+  on the user, else that PR, else what it does or its state. A subagent's view uses the same row:
+  the agent and any parent subagent as the crumb, each opening its view, then the subagent's name
+  and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
+  and report in the reading column. On a phone its Back opens the parent and its line names it.
+  An archived agent's view uses the same row with Restore and Delete.
 - API-27: In the Calm layout an agent's plan is one line over the message box: its progress (a
   segment per step up to twelve steps, one bar past that), "N of M" and the step under way, cut
   short rather than overlapping. The whole plan opens only from that line, as a popover of bounded
