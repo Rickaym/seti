@@ -6,6 +6,9 @@ export const LAYOUT_KEY = 'seti.layout'
 /** Starts the page in the Calm layout unless the test has already chosen one. */
 export async function startCalm(page: Page): Promise<void> {
   await page.addInitScript((key) => {
+    if (window !== window.top) {
+      return
+    }
     if (localStorage.getItem(key) === null) {
       localStorage.setItem(key, 'calm')
     }

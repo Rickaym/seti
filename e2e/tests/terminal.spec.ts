@@ -13,10 +13,10 @@ import {
   shellRows,
   startIdleAgent,
   switchTo,
-  terminalButton,
   terminalIn,
   tileIn,
   typedInput,
+  openTerminalAlone,
 } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -28,7 +28,7 @@ test('with an agent open alone, the button opens a terminal alone in its folder 
   const title = unique('Terminal')
   const id = await startIdleAgent(request, title)
   await page.goto(`/#agents/${id}`)
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   await expect(page).toHaveURL(/#agents\/terminal\/[\w-]+$/u)
   const terminal = terminalIn(page)
   await expect(terminal.getByRole('button', { name: 'Switch terminal' })).toHaveText(title)
@@ -59,7 +59,7 @@ test('with an agent open alone, the button opens a terminal alone in its folder 
 
 test('the switcher opens, names and switches terminals, and a stopped shell restarts', async ({ page }) => {
   await page.goto('/#settings')
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   const switcher = terminal.getByRole('button', { name: 'Switch terminal' })
   await expect(switcher).toHaveText('Terminal')
@@ -96,7 +96,7 @@ test('the switcher opens, names and switches terminals, and a stopped shell rest
   await page.goto('about:blank')
   expect((await page.request.post(`/api/terminals/${id}/stop`, { data: {} })).ok(), 'stop it unseen').toBe(true)
   await page.goto('/#settings')
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   await expect(switcher).toHaveText('build')
   await expect(terminal.getByRole('button', { name: 'Restart', exact: true })).toHaveCount(0)
   await run(terminal, 'echo again-$((3+3))')
@@ -108,7 +108,7 @@ test('a terminal moves into the grid and opens alone again, keeping its shell', 
   const empty = { layout: { panels: [], locked: false } }
   expect((await request.put(`/api/mods/grid/layouts/${main?.id ?? ''}`, { data: empty })).ok()).toBe(true)
   await page.goto('/#settings')
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await run(terminal, 'echo moving-$((6*7)); echo pid-$$')
   await expect(screenOf(terminal)).toContainText('moving-42')
@@ -155,7 +155,7 @@ test('the dock a viewer left becomes terminals the button opens', async ({ page 
     localStorage.setItem('seti.terminal.dock', stored)
   }, JSON.stringify(dock))
   await page.reload()
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   await expect(page).toHaveURL(new RegExp(`#agents/terminal/${id}$`, 'u'))
   const terminal = terminalIn(page)
   await expect(terminal.getByRole('button', { name: 'Switch terminal' })).toHaveText('Old shell')
@@ -178,7 +178,7 @@ test('the shell gets every row the view has, and Ctrl+C, Ctrl+V and copy work as
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/#settings')
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await run(terminal, 'echo ready-$((1+1))')
   await expect(screenOf(terminal)).toContainText('ready-2')
@@ -226,7 +226,7 @@ test('Shift+Enter sends a new line, and a program copies to the clipboard throug
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const sent = typedInput(page)
   await page.goto('/#settings')
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await run(terminal, 'echo ready-$((1+1))')
   await expect(screenOf(terminal)).toContainText('ready-2')

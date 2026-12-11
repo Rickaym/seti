@@ -16,7 +16,7 @@ import { apiData, expect, test } from './support/fixtures.js'
 import { grid } from './support/grid.js'
 import { modToggle, setModEnabled } from './support/mods.js'
 import { pickOption } from './support/select.js'
-import { screenOf, terminalButton, terminalIn, typedInput } from './support/terminal.js'
+import { screenOf, terminalIn, typedInput, openTerminalAlone } from './support/terminal.js'
 import { filesPanel, openViewerFile } from './support/viewer-files.js'
 
 test.use({ allowedConsoleErrors: [EXCALIDRAW_UNLOAD] })
@@ -135,7 +135,7 @@ test('Ctrl+Shift+D makes a drawing with nothing focused, in the chat box and in 
     const shell = ((await created.json()) as { data: { id: string } }).data.id
     await page.goto(`/#agents/${shell}`)
     const sent = typedInput(page)
-    await terminalButton(page).click()
+    await openTerminalAlone(page)
     const scope = terminalIn(page)
     await expect(screenOf(scope)).toContainText('$ ')
     await scope.locator('.xterm-helper-textarea').focus()

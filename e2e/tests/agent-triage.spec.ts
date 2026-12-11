@@ -113,7 +113,7 @@ test('opening an agent that needs you takes it out of Needs you and the status b
     (await bar.count()) === 0 ? 0 : Number((await bar.getAttribute('aria-label'))?.split(' ')[0])
   const before = await count()
 
-  await row.getByRole('button').click()
+  await row.getByRole('button').first().click()
   await expect(page).toHaveURL(new RegExp(`#agents/${id}$`))
   await expect(row).toHaveCount(0)
   await expect(list(page).locator(`[data-task-id="${id}"]`).getByRole('img', { name: 'error' })).toBeVisible()

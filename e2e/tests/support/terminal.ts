@@ -1,7 +1,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task, TerminalStatus } from '@seti/shared'
 import { apiData, expect } from './fixtures.js'
-import { sidebarButton } from './frame.js'
+import { calmFrame, menuItem, sidebarButton } from './frame.js'
 
 /** Starts an unsandboxed agent on the fake Claude Code and waits for its first turn to end. */
 export async function startIdleAgent(request: APIRequestContext, title: string): Promise<string> {
@@ -72,6 +72,24 @@ export async function screenRows(scope: Locator): Promise<{ drawn: number; fit: 
 
 /** The terminal button in the desktop sidebar. */
 export const terminalButton = (page: Page) => sidebarButton(page, 'Terminal')
+
+/**
+ * Opens a terminal alone from the sidebar, or from the phone menu once it is open. Calm goes
+ * through its Terminals page: the first shell it lists, or a new one when it lists none.
+ */
+export async function openTerminalAlone(page: Page): Promise<void> {
+  const phone = (page.viewportSize()?.width ?? Infinity) < 768
+  if (!calmFrame(page)) {
+    await (phone ? menuItem(page, 'Terminal', { exact: true }) : terminalButton(page)).click()
+    return
+  }
+  await (phone ? menuItem(page, 'Terminals', { exact: true }) : sidebarButton(page, 'Terminals')).click()
+  const main = page.getByRole('main')
+  const listed = main.getByRole('list', { name: 'Terminals' }).getByRole('button', { name: /^Open / })
+  const none = main.getByText('No terminals are open.')
+  await expect(listed.or(none).first()).toBeVisible()
+  await ((await none.isVisible()) ? main.getByRole('button', { name: 'New terminal' }) : listed.first()).click()
+}
 
 /** Picks a terminal, or a new one, from the alone view's switcher. */
 export async function switchTo(page: Page, terminal: Locator, name: string): Promise<void> {

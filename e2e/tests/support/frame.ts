@@ -11,6 +11,9 @@ export async function startLayout(context: BrowserContext, layout: Layout): Prom
   layouts.set(context, layout)
   if (layout === 'calm') {
     await context.addInitScript((key) => {
+      if (window !== window.top) {
+        return
+      }
       if (localStorage.getItem(key) === null) {
         localStorage.setItem(key, 'calm')
       }
@@ -18,9 +21,12 @@ export async function startLayout(context: BrowserContext, layout: Layout): Prom
   }
 }
 
+/** Whether the page draws the Calm frame. */
+export const calmFrame = (page: Page) => layouts.get(page.context()) === 'calm'
+
 /** Reaches a part of the frame the classic way or the Calm way, by the context's layout. */
 function inFrame(page: Page, classic: () => Locator, calm: () => Locator): Locator {
-  return layouts.get(page.context()) === 'calm' ? calm() : classic()
+  return calmFrame(page) ? calm() : classic()
 }
 
 interface NameOptions {
@@ -165,6 +171,17 @@ export const settingsNav = (page: Page) =>
     () => page.getByRole('main').getByRole('navigation', { name: 'Settings pages' }),
     () => page.getByRole('navigation', { name: 'Settings pages' }),
   )
+
+/** Where the agent rows sit: the page in classic and on the phone, the Calm desktop sidebar. */
+export const agentList = (page: Page) =>
+  inFrame(
+    page,
+    () => page.getByRole('main'),
+    () => ((page.viewportSize()?.width ?? Infinity) < 768 ? page.getByRole('main') : sidebar(page)),
+  )
+
+/** The agent list's heading: atop the page in classic and on the phone, in the Calm sidebar. */
+export const agentsHeading = (page: Page) => page.getByRole('heading', { name: 'Agents', level: 1, exact: true })
 
 /** The button that opens one settings page, such as About or JSON. */
 export const settingsPageButton = (page: Page, name: string) => settingsNav(page).getByRole('button', { name })
