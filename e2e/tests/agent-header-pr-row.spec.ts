@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
+import { openInGrid } from './support/grid.js'
 
 const PR = 'https://github.com/e2e/dashboard/pull/431'
 
@@ -102,7 +103,7 @@ test('a framed agent with no PRs has a one-row header, and Link PR opens the pic
   const linkedId = await seedAgent(linked, [PR])
   await page.goto(`/#agents/${bareId}`)
   await expect(page.getByRole('main').getByRole('heading', { name: bare, level: 2 })).toBeVisible()
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   const headers = page.getByTestId('agent-header')
   await expect(headers.filter({ hasText: bare })).toBeVisible()
   await page.goto(`/#agents/${linkedId}`)

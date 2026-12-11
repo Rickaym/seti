@@ -14,7 +14,7 @@ test('a finished agent shows a dot in the phone list until it is opened', async 
   await expect(dot).toBeVisible()
   await expectFitsPhone(page, 'agent list with an unseen agent')
 
-  await row.getByRole('button').tap()
+  await row.getByRole('button').first().tap()
   await expect(page.getByRole('combobox', { name: 'Reply' })).toBeVisible()
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${agent.id}`)).unseen).toBe(false)
   await page.goto('/#agents')

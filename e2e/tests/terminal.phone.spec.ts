@@ -1,12 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import type { Task, WorkspaceEntry } from '@seti/shared'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { menuButton, menuItem } from './support/frame.js'
+import { menuButton } from './support/frame.js'
 import { mainGrid } from './support/grid.js'
 import { tapMoreAction } from './support/phone-agent.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, startIdleAgent, terminalIn, terminalInput, typedInput } from './support/terminal.js'
+import {
+  run,
+  screenOf,
+  startIdleAgent,
+  terminalIn,
+  terminalInput,
+  typedInput,
+  openTerminalAlone,
+} from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -74,7 +82,7 @@ test('terminal tiles from the desktop grid open alone, since phones have no grid
   expect((await request.put(`/api/mods/grid/layouts/${main?.id ?? ''}`, { data: { layout } })).ok()).toBe(true)
   await page.goto('/#agents')
   await menuButton(page).tap()
-  await menuItem(page, 'Terminal').tap()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await expect(terminal.getByRole('button', { name: 'Switch terminal' })).toHaveText('Grid shell')
   await expect(terminal.getByRole('button', { name: 'Restart', exact: true })).toHaveCount(0)
@@ -94,7 +102,7 @@ test('Shift+Enter on the input line sends a new line, and an OSC 52 copy reaches
   const sent = typedInput(page)
   await page.goto('/#agents')
   await menuButton(page).tap()
-  await menuItem(page, 'Terminal').tap()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await run(terminal, 'echo ready-$((1+1))')
   await expect(screenOf(terminal)).toContainText('ready-2')

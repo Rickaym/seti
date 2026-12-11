@@ -1,6 +1,6 @@
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, terminalButton, terminalIn } from './support/terminal.js'
+import { run, screenOf, terminalIn, openTerminalAlone } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -9,7 +9,7 @@ const LINK = 'https://example.com/seti-desk'
 test('a link printed in the terminal opens in a new tab on click', async ({ page, context }) => {
   await context.route('https://example.com/**', async (route) => route.fulfill({ body: 'docs' }))
   await page.goto('/#settings')
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await run(terminal, `clear; echo see ${LINK} now`)
   const row = screenOf(terminal)

@@ -1,7 +1,7 @@
 import { expect, test } from './support/fixtures.js'
-import { menuButton, menuItem } from './support/frame.js'
+import { menuButton } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
-import { screenOf, terminalIn, terminalInput } from './support/terminal.js'
+import { screenOf, terminalIn, terminalInput, openTerminalAlone } from './support/terminal.js'
 import { addRunbook, clearRunbook, runbookIn } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {
@@ -18,7 +18,7 @@ test('the terminal bar opens the runbook as a sheet; a tap fills a blank and pas
   ])
   await page.goto('/')
   await menuButton(page).tap()
-  await menuItem(page, 'Terminal', { exact: true }).tap()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await expect(terminal.getByText('Connecting...')).toHaveCount(0)
   await expect(screenOf(terminal)).toContainText('$ ')

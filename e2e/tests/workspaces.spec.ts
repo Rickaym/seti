@@ -3,6 +3,7 @@ import type { Task, WorkspaceEntry } from '@seti/shared'
 import { openAgentSettings, settingsDialog } from './support/agent-settings.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
 import { needsYouItem, needsYouList } from './support/frame.js'
+import { openInGrid } from './support/grid.js'
 import { pickOption } from './support/select.js'
 import {
   agentRow,
@@ -121,7 +122,7 @@ test('each workspace keeps its own grid', async ({ page, request }) => {
   const here = await seedAgent(hereTitle)
   const there = await seedAgent(thereTitle, { workspaceId: other.id })
   await page.goto(`/#agents/${here}`)
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   await expect(panelOf(page, hereTitle)).toHaveCount(1)
 
   await switchWorkspace(page, other.name)

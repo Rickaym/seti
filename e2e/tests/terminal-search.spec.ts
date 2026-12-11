@@ -1,12 +1,12 @@
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, terminalButton, terminalIn } from './support/terminal.js'
+import { run, screenOf, terminalIn, openTerminalAlone } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
 test('Ctrl+Shift+F finds output that scrolled away, steps between matches and hands focus back', async ({ page }) => {
   await page.goto('/#settings')
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await run(terminal, 'echo needle-$((2*3)); echo needle-$((2*3)); seq 1 300')
   await expect(screenOf(terminal)).toContainText('300')

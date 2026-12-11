@@ -1,5 +1,5 @@
 import { apiData, expect, test } from './support/fixtures.js'
-import { screenOf, terminalButton, terminalIn } from './support/terminal.js'
+import { screenOf, terminalIn, openTerminalAlone } from './support/terminal.js'
 import { clearRunbook, runbookIn } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {
@@ -11,7 +11,7 @@ test('the form marks blanks as they are typed and lists them; the fill step mark
   request,
 }) => {
   await page.goto('/#settings')
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await expect(screenOf(terminal)).toContainText('$ ')
   await terminal.getByRole('button', { name: 'Runbook' }).click()

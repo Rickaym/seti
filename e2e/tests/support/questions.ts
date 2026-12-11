@@ -61,7 +61,8 @@ export async function expectNoSentToast(page: Page): Promise<void> {
 export const requestsSection = (page: Page) => sectionButton(page, 'Requests', { exact: true })
 
 /** The number a section's row shows, absent while it counts nothing. */
-export const sectionCount = (row: Locator) => row.locator('[data-section-count] > [aria-hidden="true"]')
+export const sectionCount = (row: Locator) =>
+  row.locator('[data-section-count] > [aria-hidden="true"]:not([data-glyph])')
 
 /** Opens the phone menu and taps Requests in it. */
 export async function openRequestsFromMenu(page: Page): Promise<void> {

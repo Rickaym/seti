@@ -7,9 +7,9 @@ import {
   screenRows,
   shellPid,
   shellRows,
-  terminalButton,
   terminalIn,
   tileIn,
+  openTerminalAlone,
 } from './support/terminal.js'
 
 test.beforeEach(async ({ request }) => {
@@ -29,7 +29,7 @@ test('in the grid the terminal button adds a tile that keeps its shell across a 
 }) => {
   await page.goto('/#agents')
   await page.getByRole('button', { name: 'Grid', exact: true }).click()
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const tile = tileIn(page)
   await expect(tile).toBeVisible()
   await expect(page.locator('[data-grid-panel][data-grid-focused="true"]')).toHaveAttribute('data-grid-terminal', '')
@@ -49,7 +49,7 @@ test('in the grid the terminal button adds a tile that keeps its shell across a 
   await run(tile, 'echo after-reload-$$')
   await expect(screenOf(tile)).toContainText(`after-reload-${pid}`)
 
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const second = tileIn(page, 'Terminal 2')
   await expect(second).toBeVisible()
   await expect(toolbar(page)).toContainText('2 panels')
