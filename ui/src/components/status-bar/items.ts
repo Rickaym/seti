@@ -59,8 +59,11 @@ export function useStatusItems(slot: StatusSlot): StatusItem[] {
 /** The one item the Calm sky keeps beside a live EA call. */
 export const NEEDS_YOU = 'needs-you'
 
+/** Items the Calm sidebar's Status section leaves out: the sky's, and the EA, which has its row. */
+const ELSEWHERE: ReadonlySet<string> = new Set([NEEDS_YOU, 'ea'])
+
 /** The work items the Calm sky leaves to the Status section, then the plan, in their order. */
 export function useListedItems(): StatusItem[] {
-  const work = useStatusItems('work').filter((item) => item.key !== NEEDS_YOU)
+  const work = useStatusItems('work').filter((item) => !ELSEWHERE.has(item.key))
   return [...work, ...useStatusItems('account')]
 }

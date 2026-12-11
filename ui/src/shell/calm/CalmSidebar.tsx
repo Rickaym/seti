@@ -1,19 +1,19 @@
 import { ChevronLeft, Plus, Search } from 'lucide-react'
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import { Hint } from '@/components/Hint'
-import { NeedsYouCount } from '@/components/NeedsYouCount'
-import { ICON_CORNER, SectionCount } from '@/components/SectionCount'
 import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-store'
-import { chordAria, chordLabel, CHORDS, sectionChord } from '@/components/shortcuts/chords'
+import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { StatusSection } from '@/components/status-bar/StatusSection'
 import { Button } from '@/components/ui/button'
 import { mayLeave } from '@/lib/leave-guard'
 import { navigate, type Route } from '@/lib/route'
-import { sectionRegistry, useSectionBadge, type SectionKey, type SidebarItem } from '@/lib/sections'
+import { sectionRegistry, type SectionKey, type SidebarItem } from '@/lib/sections'
 import { openStartPage } from '@/lib/start-context'
 import { cn } from '@/lib/utils'
 import { AgentList } from '@/panels/tasks/AgentList'
 import { AgentRail } from '@/panels/tasks/calm/AgentRail'
+import { EaRow } from './EaRow'
+import { SectionRow } from './SectionRow'
 import { ToolGrid } from './ToolGrid'
 import { lendWorkspaceRow, useCalmSidebarOpen } from './sidebar-state'
 import { lendTakeoverActions, lendTakeoverSlot, useTakeoverTitle } from './takeover'
@@ -26,51 +26,16 @@ function usePrimarySections(): SidebarItem[] {
   return PRIMARY.flatMap((key) => items.filter((item) => item.key === key))
 }
 
-function SectionRow({ item, current, rail }: { item: SidebarItem; current: boolean; rail: boolean }) {
-  const countId = useId()
-  const badge = useSectionBadge(item)
-  const Icon = item.icon
-  const chord = item.digit === null ? null : sectionChord(item.digit)
-  const row = (
-    <button
-      type="button"
-      aria-label={rail ? item.label : undefined}
-      aria-current={current ? 'page' : undefined}
-      aria-keyshortcuts={chord === null ? undefined : chordAria(chord)}
-      aria-describedby={badge === null ? undefined : countId}
-      onClick={() => {
-        navigate(item.key)
-      }}
-      className={cn(
-        'focus-ring relative flex items-center rounded-lg text-ui text-foreground/85 transition-colors hover:bg-accent hover:text-foreground',
-        rail ? 'size-11 justify-center' : 'h-9 w-full gap-3 px-2.5',
-        current && 'bg-accent font-medium text-accent-foreground',
-      )}
-    >
-      <span className="relative">
-        <Icon className="size-[18px] text-muted-foreground" />
-        {rail && badge !== null && <SectionCount {...badge} id={countId} className={ICON_CORNER} />}
-      </span>
-      {!rail && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
-      {!rail && badge !== null && <NeedsYouCount {...badge} id={countId} />}
-    </button>
-  )
-  const hint = chord === null ? item.label : `${item.label} (${chordLabel(chord)})`
-  return rail ? (
-    <Hint text={hint} side="right">
-      {row}
-    </Hint>
-  ) : (
-    row
-  )
-}
-
 function Sections({ route, rail }: { route: Route; rail: boolean }) {
   return (
     <nav aria-label="Sections" className={cn('flex flex-col gap-0.5', rail ? 'items-center' : 'px-2')}>
-      {usePrimarySections().map((item) => (
-        <SectionRow key={item.key} item={item} current={route.section === item.key} rail={rail} />
-      ))}
+      {usePrimarySections().map((item) =>
+        item.key === 'ea' ? (
+          <EaRow key={item.key} item={item} current={route.section === item.key} rail={rail} />
+        ) : (
+          <SectionRow key={item.key} item={item} current={route.section === item.key} rail={rail} />
+        ),
+      )}
     </nav>
   )
 }

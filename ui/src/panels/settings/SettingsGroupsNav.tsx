@@ -32,18 +32,23 @@ export function SettingsGroupsNav({
   shape,
   selected = null,
   nested = false,
+  without = null,
   onPick,
 }: {
   shape: GroupsShape
   selected?: string | null
   /** A page below the selected one is open, such as a credential, so its row still leads back. */
   nested?: boolean
+  /** A page left out because a row beside the groups already leads there, as the EA under More. */
+  without?: string | null
   /** Runs after a page is picked, as when More closes. */
   onPick?: () => void
 }) {
   const news = useNewsPages()
   const newsId = useId()
   const groups = useSettingsGroups()
+    .map((group) => ({ ...group, pages: group.pages.filter((page) => page.key !== without) }))
+    .filter((group) => group.pages.length > 0)
   const cards = shape === 'cards'
   return (
     <nav aria-label="Settings pages" className={cn(cards ? 'pb-4' : 'pb-3')}>
