@@ -1,5 +1,12 @@
 import type { TestInfo } from '@playwright/test'
+import { CALM_GAPS } from './calm-gaps.js'
+import { UNCONVERTED_A_L } from './calm-unconverted-a-l.js'
+import { UNCONVERTED_M_Z } from './calm-unconverted-m-z.js'
+import { UNCONVERTED_PHONE } from './calm-unconverted-phone.js'
 import type { Layout } from './frame.js'
+
+/** Tests by spec file, then by title, each with why it runs classic. */
+export type Pins = Readonly<Record<string, Readonly<Record<string, string>>>>
 
 /** Tests that prove the classic layout is unchanged; they go when the classic layout goes. */
 const CLASSIC_ONLY: Readonly<Record<string, readonly string[]>> = {
@@ -14,7 +21,10 @@ const CLASSIC_ONLY: Readonly<Record<string, readonly string[]>> = {
   'calm-chat.phone.spec.ts': ['with the Calm layout off the phone keeps its reply box without model or mode'],
   'calm-chat.spec.ts': ['with the Calm layout off the chat keeps its full width, its box and no Send on a keyboard'],
   'calm-chrome.phone.spec.ts': ['with the Calm layout off a phone keeps the centred square confirm'],
-  'calm-chrome.spec.ts': ['with the Calm layout off the palette, dialogs, guide and crash view keep their square look'],
+  'calm-chrome.spec.ts': [
+    'with the Calm layout off the palette, dialogs, guide and crash view keep their square look',
+    'signed out > with the Calm layout off the sign-in page keeps its card',
+  ],
   'calm-context.phone.spec.ts': ['with the Calm layout off a phone keeps the classic knowledge card'],
   'calm-context.spec.ts': ['with the Calm layout off, Context, Knowledge and Dreams keep their classic look'],
   'calm-diff.phone.spec.ts': ['with the Calm layout off a phone agent has no panel tabs'],
@@ -30,7 +40,11 @@ const CLASSIC_ONLY: Readonly<Record<string, readonly string[]>> = {
   'calm-header.spec.ts': ['with the Calm layout off the agent header keeps its rows, its tint and its buttons'],
   'calm-home.phone.spec.ts': ['with the Calm layout off the phone Home strip keeps its alert'],
   'calm-home.spec.ts': ['with the Calm layout off Home keeps its alert, stripes and outlined toggles'],
-  'calm-layout.spec.ts': ['the Calm layout is off until turned on, brings its palette and type, and stays on'],
+  'calm-layout.phone.spec.ts': ['the phone turns the Calm layout on and off from Settings, General'],
+  'calm-layout.spec.ts': [
+    'the Calm layout is off until turned on, brings its palette and type, and stays on',
+    'the current section reads in the selection colour in Calm and in the primary one in classic',
+  ],
   'calm-lines.phone.spec.ts': ['with the Calm layout off the phone keeps the ruled tool group'],
   'calm-lines.spec.ts': ['with the Calm layout off tool calls keep their rule and edits their input'],
   'calm-pad.phone.spec.ts': ['with the Calm layout off the phone pad stays in the menu drawer'],
@@ -51,18 +65,20 @@ const CLASSIC_ONLY: Readonly<Record<string, readonly string[]>> = {
   'calm-sidebar-status.spec.ts': ['with Calm off the classic band and status bar stay as they were'],
   'calm-start.phone.spec.ts': ['with the Calm layout off a phone keeps the classic start page'],
   'calm-start.spec.ts': ['with the Calm layout off the start page and an archived agent keep their classic look'],
+  'calm-subagents.spec.ts': ['with the Calm layout off a subagent keeps the classic header and strip'],
   'calm-terminals.phone.spec.ts': ['with the Calm layout off the phone menu still opens a terminal alone'],
   'calm-terminals.spec.ts': ['with the Calm layout off the terminal shows alone under its classic bar'],
   'calm-tool-spacing.spec.ts': ['with the Calm layout off tool lines keep the classic room around them'],
+  'turn-edits.spec.ts': ['with the Calm layout off the line lists the edited files without a Diff button'],
 }
 
-/** Tests that still run classic because the Calm layout lacks what they check, with the gap. */
-const CALM_GAPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {}
+const PINNED: readonly Pins[] = [CALM_GAPS, UNCONVERTED_A_L, UNCONVERTED_M_Z, UNCONVERTED_PHONE]
 
-/** The layout a test runs in unless it chooses one: Calm, or classic for the tests pinned above. */
+/** The layout a test runs in unless it chooses one: Calm, or classic for the tests listed. */
 export function defaultLayout(testInfo: TestInfo): Layout {
   const [file = '', ...titles] = testInfo.titlePath
   const title = titles.join(' > ')
-  const classic = CLASSIC_ONLY[file]?.includes(title) === true || CALM_GAPS[file]?.[title] !== undefined
+  const classic =
+    CLASSIC_ONLY[file]?.includes(title) === true || PINNED.some((pins) => pins[file]?.[title] !== undefined)
   return classic ? 'classic' : 'calm'
 }

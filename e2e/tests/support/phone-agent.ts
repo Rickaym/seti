@@ -2,11 +2,11 @@ import type { Locator, Page } from '@playwright/test'
 import { expect } from './fixtures.js'
 import { calmFrame } from './frame.js'
 
-/** A row of the open More actions sheet, by its label; a row with a count adds it after a comma. */
+/** A row of the open More actions sheet, by its label; a count follows after a comma or a space. */
 export const moreRow = (page: Page, label: string): Locator =>
   page
     .getByRole('dialog', { name: 'Agent actions' })
-    .getByRole('button', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,|$)`) })
+    .getByRole('button', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(,| \\d|$)`) })
 
 /** Taps a row of the phone agent's More actions sheet. */
 export async function tapMoreAction(page: Page, name: string): Promise<void> {
