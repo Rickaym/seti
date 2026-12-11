@@ -31,7 +31,7 @@ test.describe('in the Calm layout', () => {
     expect(await fontOf(greeting)).toContain('Source Serif 4')
     await expect(box(page)).toHaveCSS('border-top-left-radius', '22px')
 
-    const sandbox = main(page).getByRole('button', { name: 'Sandbox' })
+    const sandbox = main(page).getByRole('button', { name: 'Sandbox', exact: true })
     await expect(sandbox).toHaveAttribute('aria-pressed', 'true')
     await expect(sandbox).toHaveText('Sandboxed')
     await sandbox.click()
@@ -84,7 +84,7 @@ test('with the Calm layout off the start page and an archived agent keep their c
   await expect(page.locator('html')).not.toHaveAttribute('data-layout')
   await expect(main(page).getByRole('heading', { name: /^Your move/, level: 1 })).toBeVisible()
   await expect(box(page)).toHaveCount(0)
-  await expect(main(page).getByRole('button', { name: 'Sandbox' })).toHaveText('')
+  await expect(main(page).getByRole('button', { name: 'Sandbox', exact: true })).toHaveText('')
   await expect(main(page).getByRole('combobox', { name: 'Role' })).toHaveCount(0)
 
   const id = await archived(page, unique('Classic archived'))

@@ -16,7 +16,7 @@ test.describe('in the Calm layout', () => {
     const box = main(page).getByTestId('message-box')
     await expect(box).toHaveCSS('border-top-left-radius', '22px')
     await expectFitsPhone(page, 'the Calm start page')
-    await expectTouchTarget(main(page).getByRole('button', { name: 'Sandbox' }), 'Sandbox')
+    await expectTouchTarget(main(page).getByRole('button', { name: 'Sandbox', exact: true }), 'Sandbox')
     await expectTouchTarget(box.getByRole('button', { name: 'Start agent' }), 'Start agent')
     await main(page).getByLabel('Message').fill('Phone start')
     await box.getByRole('button', { name: 'Start agent' }).tap()
