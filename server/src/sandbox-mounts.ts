@@ -464,13 +464,32 @@ function programFiles(layout: SandboxLayout, view: HostView, programs: readonly 
   return programs.filter((file) => !isSystem(file) && !secrets.within(file) && !writable.within(file))
 }
 
+/** Every mount destination and each folder above one. */
+function occupied(mounts: readonly Mount[]): Set<string> {
+  const taken = new Set<string>()
+  for (const { dest } of mounts) {
+    for (let at = dest; !taken.has(at) && at !== path.dirname(at); at = path.dirname(at)) {
+      taken.add(at)
+    }
+  }
+  return taken
+}
+
 /**
  * Every mount of a task's sandbox, in the order bwrap applies them: the system read-only, a
  * private home and /tmp, the task's directories and caches, then covers for what must not
  * change or show, and last the proxy socket and CA. It reads no disk: `view` holds what the host
- * has, and each of `programs` is an absolute path that exists.
+ * has, and each of `programs` is an absolute path that exists. A moved agent's link never sits at
+ * or above another mount's destination, since bwrap cannot make a mount point through a link.
  */
 export function sandboxMounts(layout: SandboxLayout, view: HostView, programs: readonly string[] = []): Mount[] {
+  const mounts = assembled(layout, view, programs, [])
+  const taken = occupied(mounts)
+  const links = (view.moved ?? []).filter((link) => !taken.has(link.dest))
+  return links.length === 0 ? mounts : assembled(layout, view, programs, links)
+}
+
+function assembled(layout: SandboxLayout, view: HostView, programs: readonly string[], links: Mount[]): Mount[] {
   const workspace = layout.workspace ?? null
   const user: Mount[] = [
     ...view.writable.map((dir): Mount => ({ kind: 'bind', src: dir, dest: dir })),
@@ -482,7 +501,7 @@ export function sandboxMounts(layout: SandboxLayout, view: HostView, programs: r
     })),
     ...view.homeTools.map((src): Mount => ({ kind: 'ro-bind', src, dest: inHomeInside(layout, src) })),
     ...view.runtime,
-    ...(view.moved ?? []),
+    ...links,
   ]
   const unique = [...new Map(maintained(user, layout).map((mount) => [mount.dest, mount])).values()].sort(byDest)
   const ca: Mount[] = [

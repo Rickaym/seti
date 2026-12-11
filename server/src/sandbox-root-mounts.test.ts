@@ -161,6 +161,25 @@ describe("a rooted agent's mounts", () => {
   })
 })
 
+describe("a moved agent's links at its old home", () => {
+  it('links no entry at or above a mount point the old sandbox left, and links the others', () => {
+    const program = path.join(home, 'install', 'node_modules', '.pnpm', 'sdk@1', 'node_modules', 'sdk', 'claude')
+    fs.mkdirSync(path.dirname(program), { recursive: true })
+    fs.writeFileSync(program, '')
+    const stub = path.join(rw, 'home', path.relative(home, program))
+    fs.mkdirSync(path.dirname(stub), { recursive: true })
+    fs.writeFileSync(stub, '')
+    fs.writeFileSync(path.join(rw, 'home', '.bashrc'), '')
+    make(rw, 'home', 'notes')
+    const layout = rooted({ movedFrom: { work: null, workspace: null } })
+    const mounts = sandboxMounts(layout, hostView(layout), [program])
+    const links = mounts.filter((mount) => mount.kind === 'symlink').map((mount) => mount.dest)
+    expect(links.filter((dest) => program === dest || program.startsWith(`${dest}${path.sep}`))).toEqual([])
+    expect(links).toEqual(expect.arrayContaining([path.join(home, '.bashrc'), path.join(home, 'notes')]))
+    expect(find(mounts, program)).toEqual([{ kind: 'ro-bind', src: program, dest: program }])
+  })
+})
+
 describe("an older agent's mounts", () => {
   it('covers the agents root when a folder it mounts holds it', () => {
     const layout: SandboxLayout = {
