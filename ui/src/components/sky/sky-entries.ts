@@ -5,6 +5,8 @@ import { useSyncExternalStore } from 'react'
 /** A bundled mod's part of the daylight band, such as the weather. */
 export interface SkyEntry {
   key: string
+  /** The mod's id, for its settings. */
+  mod: string
   /** What the band's error boundary calls it when it crashes. */
   name: string
   sky: ModSky

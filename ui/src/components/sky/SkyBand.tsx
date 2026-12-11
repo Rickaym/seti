@@ -3,17 +3,14 @@ import { DaylightBand } from './DaylightBand'
 import { SkyReadingProvider } from './reading'
 import { useSkyEntry } from './sky-entries'
 
-/**
- * The daylight band across the bar. The Calm sky bar draws it `always`; the classic header keeps
- * today's behaviour and draws it only while a sky mod is on, else the gap it would fill.
- */
-export function SkyBand({ always = false }: { always?: boolean }) {
+/** The classic header's band, drawn while a sky mod is on, else the gap it would fill. */
+export function SkyBand() {
   const entry = useSkyEntry()
-  if (!always && entry === null) {
+  if (entry === null) {
     return <div aria-hidden data-slot="header-gap" className="min-w-0 flex-1 self-stretch" />
   }
   return (
-    <ErrorBoundary name={entry?.name ?? 'Daylight'} kind="item">
+    <ErrorBoundary name={entry.name} kind="item">
       <SkyReadingProvider>
         <DaylightBand />
       </SkyReadingProvider>

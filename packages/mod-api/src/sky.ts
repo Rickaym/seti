@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import type { ModIcon } from './ui.js'
 
 /** A place on Earth in degrees, north and east positive. */
@@ -66,6 +66,14 @@ export interface ModSkyReport {
   veiling: (offset: number) => number
 }
 
+/** What a sky mod's `Today` gets: the day, which part Seti asks for, and how Seti draws a fact. */
+export interface ModSkyTodayProps {
+  day: ModSkyDay
+  /** `hours` is the strip of the hours ahead; `facts` are rows such as the wind, each a `Fact`. */
+  part: 'hours' | 'facts'
+  Fact: ComponentType<{ label: string; children: ReactNode }>
+}
+
 /** A bundled mod's part of the daylight band, for the one `sky` entry its manifest declares. */
 export interface ModSky {
   id: string
@@ -75,4 +83,8 @@ export interface ModSky {
   useReport: (day: ModSkyDay) => ModSkyReport
   /** A hook: where the user set the band to be, or null for the time zone's city. */
   useLocation: () => ModGeoPoint | null
+  /** Its part of Today, drawn while its reading is not off. */
+  Today?: ComponentType<ModSkyTodayProps>
+  /** Its settings Today offers beside the day, such as the Weather switch and units. */
+  settings?: readonly string[]
 }

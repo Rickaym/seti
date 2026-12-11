@@ -223,7 +223,7 @@ export function uiApi(manifest: ModManifest, { track, ownPage, switches }: UiApi
     },
     registerSky: (sky) => {
       const { title } = declared(contributes.sky, sky.id, manifest)
-      return track(skyEntries.register({ key: modScoped(id, sky.id), name: title, sky }))
+      return track(skyEntries.register({ key: modScoped(id, sky.id), mod: id, name: title, sky }))
     },
     registerTranscriptBlocks: (source) => {
       const { title } = declared(contributes.transcriptBlocks, source.id, manifest)

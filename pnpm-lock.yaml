@@ -400,6 +400,9 @@ importers:
       '@seti/mod-api':
         specifier: workspace:*
         version: link:../../packages/mod-api
+      lucide-react:
+        specifier: ^1.75.0
+        version: 1.75.0(@types/react@19.3.0)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1

@@ -1,7 +1,18 @@
-import type { ModGeoPoint, ModSky, ModSkyDay, ModSkyLayerProps, ModSkyReport, UiModApi } from '@seti/mod-api'
+import type {
+  ModGeoPoint,
+  ModSky,
+  ModSkyDay,
+  ModSkyLayerProps,
+  ModSkyReport,
+  ModSkyTodayProps,
+  UiModApi,
+} from '@seti/mod-api'
 import { useMemo } from 'react'
 import { WeatherSky } from './WeatherSky'
+import { WeatherToday } from './WeatherToday'
+import { conditionIcon } from './icons'
 import { parseLocation } from './location'
+import type { WeatherReport } from './report.js'
 import type { WeatherScene } from './scene'
 import { forecastsOf, type Forecasts, useWeather } from './useWeather'
 import { clearness, type TemperatureUnit, veiling, type WeatherField, weatherField, weatherText } from './weather'
@@ -35,6 +46,7 @@ const unveiled = () => 0
 
 interface Reading {
   state: ModSkyReport['state']
+  report: WeatherReport | null
   field: WeatherField | null
   settings: BandSettings
 }
@@ -47,7 +59,7 @@ function reportOf(state: ModSkyReport['state'], field: WeatherField | null, unit
   return {
     state: 'ready',
     words: weatherText(field.current, units),
-    icon: null,
+    icon: conditionIcon(field.current),
     source: SOURCE,
     clearness: (offset) => clearness(field.at(offset)),
     veiling: (offset) => veiling(field.at(offset)),
@@ -64,7 +76,7 @@ function readingOf(api: UiModApi, forecasts: Forecasts) {
       () => (report === null ? null : weatherField(report, day.start, day.end)),
       [report, day.start, day.end],
     )
-    return { state, field, settings }
+    return { state, report, field, settings }
   }
 }
 
@@ -99,9 +111,18 @@ export function weatherSky(api: UiModApi): ModSky {
     return scene === null ? null : <WeatherSky scene={scene} />
   }
 
+  function Today({ day, part, Fact }: ModSkyTodayProps) {
+    const { report, settings } = useReading(day)
+    return report === null ? null : (
+      <WeatherToday report={report} now={day.now} units={settings.units} part={part} Fact={Fact} />
+    )
+  }
+
   return {
     id: 'weather',
     Layer: WeatherLayer,
+    Today,
+    settings: ['weather', 'units'],
     useReport,
     useLocation: () => {
       const values = api.useSettings()
