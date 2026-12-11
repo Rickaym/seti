@@ -3,6 +3,9 @@ import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import type { PadTab } from './pad-index.js'
 import { NAME_MAX } from './pad-text.js'
 
+/** In the Calm layout a tab is a small rounded chip, the open one framed. */
+const CALM_TAB = 'calm:my-1.5 calm:h-auto calm:rounded-md calm:border calm:px-2.5'
+
 export interface StripProps {
   kit: ModKit
   pads: readonly PadTab[]
@@ -84,8 +87,9 @@ function PadTabButton({ kit, pad, at, selected, touch, onDrag, onDropHere, onSel
         className={kit.cn(
           'focus-ring-inset max-w-40 shrink-0 truncate border-b-2',
           touch ? 'h-11 px-4 text-sm' : 'h-full px-3 text-xs',
+          CALM_TAB,
           selected
-            ? 'border-primary text-foreground'
+            ? 'border-primary text-foreground calm:border-input calm:bg-background'
             : 'border-transparent text-muted-foreground hover:text-foreground',
         )}
         onKeyDown={onStep}
