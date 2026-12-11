@@ -3353,6 +3353,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
   Context, the sections mods add, the group chat and Settings, each with its count and a mark on
   the open page or the open group chat, which docks in the agent's right panel slot.
+  Terminals opens a page listing every running terminal, in the home folder or an agent's, with
+  whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
+  them for it and refuses the EA, as every terminal route does.
   Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
   1100 px wide it starts as a rail. Opening Settings or Context puts that area's list in the
   sidebar in place of its content, under a Back row that returns to the page open before. On a
