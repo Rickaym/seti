@@ -13,11 +13,20 @@ test.afterEach(async ({ request }) => {
   await chooseTheme(request, 'default')
 })
 
-/** Everything the sky bar draws that a pointer can land on or read. */
+/** Everything the bar lays over its sky that a pointer can land on or read. */
 const barParts = (page: Page) =>
   appHeader(page).locator(
-    '[data-slot="app-logo"], [data-slot="sky-band"], [data-slot="sky-readout"], [data-slot="sky-status"] :is(button, [role="status"])',
+    '[data-slot="app-logo"], [data-slot="sky-readout"], [data-slot="sky-status"] :is(button, [role="status"])',
   )
+
+const skyBand = (page: Page) => appHeader(page).locator('[data-slot="sky-band"]')
+
+/** The groups laid over the sky and the stretch the day's path takes between them. */
+async function overlayBoxes(page: Page) {
+  const groups = await visibleBoxes(appHeader(page).locator('[data-slot="sky-start"], [data-slot="sky-end"]'))
+  const day = await visibleBoxes(skyBand(page).locator('polyline').first())
+  return { groups, day }
+}
 
 const appRegion = async (locator: Locator) =>
   locator.evaluate((node) => getComputedStyle(node).getPropertyValue('app-region'))
@@ -77,7 +86,9 @@ for (const width of [1280, 1440, 1920]) {
         expectClearOf(parts, { x: strip.x + strip.width, y: 0, width: width - strip.width, height: strip.height })
         return parts.length
       })
-      .toBeGreaterThanOrEqual(7)
+      .toBeGreaterThanOrEqual(6)
+    expect(await skyBand(page).boundingBox()).toMatchObject({ x: 0, width })
+    expect(await appRegion(skyBand(page))).toBe('drag')
   })
 }
 
@@ -101,7 +112,7 @@ test('in a browser tab the crowded app keeps the bar short and classic height, i
         expectApart(parts)
         return parts.length
       })
-      .toBeGreaterThanOrEqual(4)
+      .toBeGreaterThanOrEqual(3)
   }
 })
 
@@ -148,4 +159,44 @@ test('the time and weather show a ring only for keyboard focus', async ({ page }
   await page.keyboard.press('Escape')
   await expect(readout).toBeFocused()
   expect(await ringed()).toBe(true)
+})
+
+for (const width of [1280, 1440, 1920]) {
+  test(`at ${String(width)} px the sky runs the window's width, under groups clear of each other and the day`, async ({
+    page,
+    request,
+  }) => {
+    await crowdSky(page, request)
+    await crowdedCall(page, width)
+    for (const shape of ['open', 'rail'] as const) {
+      if (shape === 'rail') {
+        await page.keyboard.press('Control+b')
+        await expect(page.getByRole('complementary', { name: 'Sidebar' })).toHaveAttribute('data-shape', 'rail')
+      }
+      expect(await skyBand(page).boundingBox(), shape).toMatchObject({ x: 0, y: 0, width, height: 47 })
+      await expect
+        .poll(async () => {
+          const { groups, day } = await overlayBoxes(page)
+          expectApart([...groups, ...day.map((path) => ({ name: 'the day', box: { ...path.box, y: 0, height: 47 } }))])
+          return groups.length + day.length
+        })
+        .toBe(3)
+    }
+  })
+}
+
+test('a click on the sky anywhere outside the groups opens Today', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const today = page.getByRole('dialog', { name: 'Today' })
+  const { groups } = await overlayBoxes(page)
+  const ends = groups.map(({ box }) => box)
+  const left = Math.max(...ends.filter((box) => box.x < 720).map((box) => box.x + box.width))
+  const right = Math.min(...ends.filter((box) => box.x > 720).map((box) => box.x))
+  for (const x of [left + 4, 720, right - 4]) {
+    await page.mouse.click(x, 40)
+    await expect(today, String(x)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(today).toHaveCount(0)
+  }
 })

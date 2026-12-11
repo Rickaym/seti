@@ -331,6 +331,25 @@ html[data-titlebar='overlay']
   background: var(--sidebar);
 }
 
+/* What the Calm sky bar lays over its sky sits on a soft pill of the page colour, so it reads. */
+.sky-scrim,
+[data-slot='sky-start'] .wordmark-backdrop {
+  background: color-mix(in oklab, var(--background) 90%, transparent);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .sky-scrim,
+  [data-slot='sky-start'] .wordmark-backdrop {
+    background: color-mix(in oklab, var(--background) 72%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+}
+
+[data-slot='sky-start'] .wordmark-backdrop {
+  border-radius: 9999px;
+}
+
 .wordmark-text {
   position: relative;
   font-variant-ligatures: none;

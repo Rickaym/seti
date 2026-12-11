@@ -1316,6 +1316,10 @@ interrupted only for that.
 - PERM-1: A rule (`allow`, `ask`, `deny`, `review`) applies to one agent or all.
 - PERM-2: Rules and guards decide first; a classifier then allows or turns down each other call.
   A call it turns down never reaches the user: the agent gets the reason and the audit records it.
+  A call a `review` or `ask` rule names MUST never reach the classifier, in any session (new,
+  resumed, after a rule change, a subagent's) and wherever its tool server runs: the runtime gets
+  each review rule as an ask rule too, so the call comes to the user or, where the runtime can
+  show no request, is refused.
   A call an `ask` rule matches, or that nothing decides, becomes a request and the agent blocks.
   On a runtime with no classifier that asks before every call (Codex), guards and deny rules
   refuse at once and review and ask rules hold as for any agent. The rules decide there by
@@ -1345,7 +1349,9 @@ interrupted only for that.
 - PERM-7: Timeout is one install-wide setting: off, 15 min, 1 h (default), 4 h or 24 h from when
   the request was raised. A new value applies to waiting requests.
 - PERM-8: At the deadline the request MUST be denied with `timed_out`. The agent is told nobody
-  answered, that it is no judgement on the action, and to carry on or ask again. A timeout adds no
+  answered, that it is no judgement on the action, and to carry on or ask again; for a call a
+  review or Ask rule holds, also that the rule holds it, so it asks the user or waits for their
+  answer, as it is told when the user denies such a call. A timeout adds no
   rule and touches no other request; it leaves a row to acknowledge (AWAY-8). A request whose
   session is gone closes as `cancelled`.
   Why: an agent must never wait on the user for ever, and must not read silence as refusal.
@@ -1812,8 +1818,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   user turns it off; the EA with the user's yes.
   Why: an injected loop costs at most two runs before someone looks.
 - GRD-7: A review rule names a tool-server tool or a whole server. Each call it names MUST be held
-  as a `review` request, in bypass too, with no `always`. Deny wins over review. If review rules
-  cannot be read the call MUST be denied.
+  as a `review` request, in bypass too, with no `always`, before any classifier could turn it
+  down (PERM-2). Deny wins over review. If review rules cannot be read the call MUST be denied.
 - GRD-8: The user MAY edit a held call's top-level text fields before `allow` or `deny`, only
   when the request shows the input whole and unredacted and the runtime runs a call with the input
   a decision hands back (not Codex, which runs a call as it asked). The audit, the request's
@@ -3425,8 +3431,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - API-24: The web client has two layouts, classic by default and Calm, chosen per browser on
   Settings, General or from the palette; the choice is a display preference of that browser, so
   no tool sets it. Calm draws a sky bar across the top of every screen, as tall as the classic
-  header so the day's band keeps its size, with the wordmark, the day's band, the time and the
-  weather in words, the "N need you" item and, during an EA call, the call's item, and nothing
+  header so the day's band keeps its size. The sky runs the bar's whole width as its background,
+  under the window's own controls in an installed app; over it, each on a soft translucent pill,
+  sit the sidebar button and the wordmark at the left and the time and the weather in words, the
+  "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
+  the room between the pills, and a click on the sky outside them opens Today. The bar holds nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
   this document names it, sit in a Status section under the sidebar's tools: Update, Missed and
   mods' items on one line, which takes no room when empty, then a health mark in the worst health
