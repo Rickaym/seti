@@ -39,7 +39,7 @@ const TIERS: readonly TierRow[] = [
     tier: 'active',
     label: 'Active',
     icon: CircleAlert,
-    holds: 'Finished turns, reminders, alerts',
+    holds: 'Your finished turns, reminders, alerts',
     surfaces: TIER_SURFACES,
   },
   {

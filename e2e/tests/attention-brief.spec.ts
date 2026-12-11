@@ -1,5 +1,6 @@
 import { awayWhile, BRIEF_ENV, briefToast, finishedAgent, waitingBrief } from './support/attention.js'
 import { EA_HEADERS } from './support/env.js'
+import { briefOnlyForOwnTurn } from './support/finished-origin.js'
 import { expect, test, unique } from './support/fixtures.js'
 
 test.use({ serverEnv: BRIEF_ENV })
@@ -37,6 +38,11 @@ test('coming back after being away shows one brief: needs-you first, then what f
   await page.locator('[data-notice="toast"]').filter({ has: brief }).getByRole('button', { name: 'Dismiss' }).click()
   await expect(brief).toBeHidden()
   await expect.poll(async () => waitingBrief(request)).toBeNull()
+})
+
+test('the brief on return counts and lists only the finished turn the user started', async ({ page, request }) => {
+  test.setTimeout(90_000)
+  await briefOnlyForOwnTurn(page, request)
 })
 
 test('the EA takes the brief for a call, so the page no longer shows it', async ({ page, request }) => {

@@ -254,3 +254,6 @@ ALTER TABLE task ADD COLUMN unsandboxed_proxy BOOLEAN NOT NULL DEFAULT FALSE;
 
 /** The folder holding all of an agent's folders; null keeps the agent in the older layout. */
 export const TASK_ROOT = 'ALTER TABLE task ADD COLUMN root TEXT;'
+
+/** Who started an agent's last ended turn or took part in it; Finished announces the user's. */
+export const TASK_TURN_ORIGIN = 'ALTER TABLE task ADD COLUMN turn_origin TEXT;'

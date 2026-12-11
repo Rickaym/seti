@@ -136,6 +136,7 @@ import {
   TASK_SESSION,
   TASK_DOCKER,
   TASK_ROOT,
+  TASK_TURN_ORIGIN,
   TASK_UNSANDBOXED_PROXY,
 } from './schema-tasks.js'
 import {
@@ -371,4 +372,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 192, name: 'agent_root_moves', sql: AGENT_ROOT_MOVES },
   { version: 193, name: 'starter_rule_declines', sql: STARTER_RULE_DECLINES },
   { version: 194, name: 'team_message_client_id', sql: TEAM_MESSAGE_CLIENT_ID },
+  { version: 195, name: 'task_turn_origin', sql: TASK_TURN_ORIGIN },
 ]

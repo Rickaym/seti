@@ -1,3 +1,4 @@
+import { toastOnlyForOwnTurn } from './support/finished-origin.js'
 import { test } from './support/fixtures.js'
 import {
   answersFreeTextFromNotice,
@@ -27,6 +28,13 @@ test('a free-text question is answered from its notification and the agent goes 
 
 test('a finished turn notifies only while its agent is out of view', async ({ page, request }) => {
   agents = [await finishedOnlyOutOfView(page, request)]
+})
+
+test("a turn a group chat mention started ends without a Finished notice; the user's own turn notifies", async ({
+  page,
+  request,
+}) => {
+  agents = await toastOnlyForOwnTurn(page, request)
 })
 
 test('a failure stays in the notification look until dismissed', async ({ page, request }) => {

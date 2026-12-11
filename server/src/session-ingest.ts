@@ -46,6 +46,7 @@ import { followSentThreads } from './threads/follow.js'
 import { forgetToolCalls, trackToolCalls } from './tool-calls.js'
 import { turnAsks } from './turn-asking.js'
 import { auditRefusal, turnAnswers } from './turn-asks.js'
+import { recordTurnOrigin } from './turn-origin.js'
 import { learnWhatsappChats } from './whatsapp/learn.js'
 
 /**
@@ -151,6 +152,7 @@ async function storeRuntimeMessage(taskId: string, runtime: StoredRuntime, paylo
 }
 
 async function reportEnd(taskId: string, status: TaskStatus, lastError: string | null): Promise<void> {
+  await recordTurnOrigin(taskId)
   await tasks.endTurn(taskId, {
     status,
     last_error: status === 'error' ? lastError : null,

@@ -1,4 +1,12 @@
-import { DEFAULT_TIERS, listedSubtasks, prStates, type TaskListEntry, type TaskStatus } from '@seti/shared'
+import {
+  DEFAULT_TIERS,
+  listedSubtasks,
+  prStates,
+  TURN_ORIGINS,
+  type TaskListEntry,
+  type TaskStatus,
+  type TurnOrigin,
+} from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { failureId, pendingFailures } from './failure-toasts'
 import { turnEvents, wantedEvents, type TurnEvent } from './turn-events'
@@ -7,6 +15,7 @@ interface Extra {
   muted?: boolean
   created?: string
   running?: number
+  origin?: TurnOrigin | null
 }
 
 function task(id: string, status: TaskStatus, updated: string, extra: Extra = {}): TaskListEntry {
@@ -20,6 +29,7 @@ function task(id: string, status: TaskStatus, updated: string, extra: Extra = {}
     pr_states: prStates({}),
     subtask_counts: { ...listedSubtasks([]).subtask_counts, running: extra.running ?? 0 },
     notifications_muted: extra.muted ?? false,
+    turn_origin: extra.origin === undefined ? 'user' : extra.origin,
   } as unknown as TaskListEntry
 }
 
@@ -63,6 +73,19 @@ describe('turnEvents', () => {
       task('c', 'idle', '2026-10-02T12:03:00Z', { running: 1 }),
     ]
     expect(turnEvents(seen, after, SINCE, LOOKED).events).toEqual([])
+  })
+
+  it('reports a finished turn only when the user started it, and needs you whatever started it', () => {
+    const origins = [...TURN_ORIGINS, null]
+    const before = origins.map((origin) => task(`r-${String(origin)}`, 'running', '2026-10-02T12:01:00Z', { origin }))
+    const { seen } = turnEvents(null, before, SINCE, LOOKED)
+    const ended = origins.flatMap((origin) => [
+      task(`r-${String(origin)}`, 'idle', '2026-10-02T12:02:00Z', { origin }),
+      task(`f-${String(origin)}`, 'error', '2026-10-02T12:02:00Z', { origin, created: '2026-10-02T12:01:45Z' }),
+    ])
+    const events = kinds(turnEvents(seen, ended, SINCE, LOOKED).events)
+    expect(events.filter((event) => event.endsWith(':finished'))).toEqual(['r-user:finished'])
+    expect(events.filter((event) => event.endsWith(':needs_you'))).toHaveLength(origins.length)
   })
 })
 

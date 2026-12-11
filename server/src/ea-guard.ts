@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import { EA_ASK_HEADER, isSecurityAccess, type AccessKind } from '@seti/shared'
+import { EA_ASK_HEADER, EA_AUTHOR, isSecurityAccess, type AccessKind } from '@seti/shared'
 import type { Context, MiddlewareHandler } from 'hono'
 import { currentRequestSource } from './access.js'
 import { fail, HttpError } from './http.js'
@@ -77,7 +77,7 @@ export function refuseAgent(what: string): void {
 export function promptAuthor(): string | undefined {
   const source = currentRequestSource()
   if (source?.via === 'ea') {
-    return 'the EA'
+    return EA_AUTHOR
   }
   if (source?.via === 'mod') {
     return `the ${source.modId} mod`
