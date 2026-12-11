@@ -28,7 +28,7 @@ test.describe('in the Calm layout', () => {
     await expect(groups.getByRole('group')).toHaveText([/^App/, /^Agents/, /^Capabilities/, /^Security/, /^Mods/])
     await expectFitsPhone(page, 'More with the settings groups')
 
-    for (const name of ['General', 'Notifications', 'EA', 'JSON', 'Lifecycle', 'Repos', 'Resources', 'Usage']) {
+    for (const name of ['General', 'Notifications', 'JSON', 'Lifecycle', 'Repos', 'Resources', 'Usage']) {
       await fromMore(page, name)
       await expectFitsPhone(page, `${name} in the Calm layout`)
     }

@@ -39,7 +39,9 @@ test('the header keeps its height from the top edge, under the title bar, clear 
   expect(bandBox.y).toBe(0)
   expect(bandBox.height).toBeGreaterThan(WINDOWS.height)
   expect((await rect(header.getByText('SETI', { exact: true }))).x).toBeGreaterThanOrEqual(16)
-  expect(bandBox.x + bandBox.width).toBeLessThanOrEqual(WINDOWS.width - 8)
+  expect(bandBox).toMatchObject({ x: 0, width: page.viewportSize()?.width })
+  const end = await rect(header.locator('[data-slot="sky-end"]'))
+  expect(end.x + end.width).toBeLessThanOrEqual(WINDOWS.width - 8)
 
   expect(await appRegion(header)).toBe('drag')
 })

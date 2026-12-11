@@ -3483,7 +3483,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   each too. The agent layouts, such as the grid, toggle on Home's header and from the palette. The
   phone's Agents tab keeps its title row, whose title is the workspace switcher (with a chevron
   when there is another workspace), then Filter, New agent and the list menu. Opening
-  Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before. On a
+  Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before,
+  with the EA's row and its call controls kept under the list. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
   and the mods' navigation views; an open agent or settings page takes the screen without the tab

@@ -48,19 +48,23 @@ export const statusItem = (page: Page, name: string | RegExp, options: NameOptio
     () => calmStatus(page).getByRole('button', { name, ...options }),
   )
 
-/** The EA call's status item, with its state, line and controls; in the sky during a Calm call. */
+/** The EA call's item and controls: in Calm the sky's item while it shows, else the EA's row. */
 export const eaItem = (page: Page) =>
   inFrame(
     page,
     () => statusBar(page).getByRole('group', { name: 'EA', exact: true }),
-    () => appHeader(page).getByRole('group', { name: 'EA', exact: true }),
+    () => appHeader(page).getByRole('group', { name: 'EA', exact: true }).or(eaRow(page)).first(),
   )
 
-/** The count of agents that need the user on the Calm phone: on the Agents tab, not the strip. */
+/** The EA item's element wherever it is mounted, shown or not, for its join state. */
+export const eaJoin = (page: Page) => page.getByTestId('ea-item')
+
+/** The count of agents that need the user on the Calm phone: the Agents tab, or Back in one. */
 export const agentsTabCount = (page: Page) =>
   page
     .getByRole('navigation', { name: 'Tabs' })
     .getByRole('button', { name: /^Agents/ })
+    .or(page.getByRole('button', { name: 'Back to agents' }))
     .locator('[data-section-count]')
 
 /** The words the Calm phone strip shows, which should be none: it is the band alone. */
@@ -140,8 +144,19 @@ export async function reachStatusItem(page: Page, name: string | RegExp): Promis
   if (await item.isVisible()) {
     return item
   }
-  await healthButton(page).click()
+  if (!(await healthSheet(page).isVisible())) {
+    await healthButton(page).click()
+  }
   return healthSheet(page).getByRole('button', { name })
+}
+
+/** What a reached status item says beyond its icon: its hover hint, or its row's own lines. */
+export async function statusItemHint(page: Page, item: Locator): Promise<Locator> {
+  if ((await item.getAttribute('data-slot')) !== 'tooltip-trigger') {
+    return item
+  }
+  await item.hover()
+  return page.getByRole('tooltip')
 }
 
 /** The sections: the sidebar or phone menu in classic; Calm rows, icon grid, tab bar and More. */
