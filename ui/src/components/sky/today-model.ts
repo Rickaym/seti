@@ -1,18 +1,7 @@
-import { type Daylight, daylight } from './daylight'
-import { nextSunEvent, type Sky, type SunEvent } from './model'
+import type { Daylight } from './daylight'
 import type { MoonState } from './moon'
 
 const MINUTE = 60_000
-
-/** The next sunrise or sunset: later today, or tomorrow's sunrise once the sun has set. */
-export function upcomingSunEvent(sky: Sky, now: number): SunEvent | null {
-  const today = nextSunEvent(sky.day, now)
-  if (today !== null) {
-    return today
-  }
-  const sunrise = daylight(sky.end, sky.end + (sky.end - sky.start), sky.location).sunrise
-  return sunrise === null ? null : { kind: 'sunrise', at: sunrise }
-}
 
 /** How long the sun is up, such as "7 h 56", or the polar day or night in words. */
 export function dayLength(day: Daylight): string {

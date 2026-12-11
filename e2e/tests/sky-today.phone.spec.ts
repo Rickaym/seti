@@ -14,14 +14,12 @@ test.afterEach(async ({ request }) => {
   await resetWeatherMod(request)
 })
 
-test('on a phone the strip names the weather or the next sun event and opens Today as a sheet', async ({
-  page,
-  request,
-}) => {
+test('on a phone the strip names the weather or the time and opens Today as a sheet', async ({ page, request }) => {
   await mockWeather(page)
   await page.clock.setFixedTime(NOW)
   await page.goto('/')
-  await expect(readout(page)).toHaveText(/^Sunset 09:3\d PM$/)
+  await expect(readout(page)).toHaveText('02:30 PM')
+  await expect(readout(page)).not.toContainText(/Sunset|Sunrise|Time zone/)
 
   await weatherOn(request)
   await page.reload()
