@@ -2,10 +2,11 @@ import type { ReactNode } from 'react'
 import { CopyButton } from '@/components/CopyButton'
 import { cn } from '@/lib/utils'
 
-/** Above the reply's top right corner on hover, or a row under it on touch screens. */
+/** In the reply's top right corner on hover, else a row under it, clear of a code block's own. */
 const REPLY_COPY = cn(
   'flex justify-end pointer-coarse:-mt-1',
   'pointer-fine:absolute pointer-fine:-top-1 pointer-fine:right-0 pointer-fine:opacity-0',
+  'pointer-fine:group-has-[[data-code-block]:first-child]/reply:static',
   'pointer-fine:group-hover/reply:opacity-100 pointer-fine:group-focus-within/reply:opacity-100',
   'pointer-fine:has-data-copied:opacity-100',
 )
