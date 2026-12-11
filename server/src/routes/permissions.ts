@@ -2,6 +2,8 @@ import {
   addPermissionRuleInput,
   addPermissionRulesInput,
   answerPermissionInput,
+  applyStarterRulesInput,
+  declineStarterRulesInput,
   permissionRequestParams,
   permissionRuleParams,
   permissionTimeoutInput,
@@ -33,6 +35,7 @@ import {
 } from '../permission-rules.js'
 import { permissionTimeout, setPermissionTimeout } from '../permission-timeout.js'
 import { ruleEffects } from '../rule-effects.js'
+import { applyStarterRules, declineStarterRules, starterRuleSets } from '../starter-rules.js'
 import { policyShadow } from '../store/policy-shadow.js'
 
 /**
@@ -62,6 +65,14 @@ export const permissionRoutes = new Hono()
   .delete('/rules/:rule_id', valid('param', permissionRuleParams), async (c) => {
     await removePermissionRule(null, c.req.valid('param').rule_id)
     return c.body(null, 204)
+  })
+  .get('/starter-rules', async (c) => ok(c, await starterRuleSets()))
+  .post('/starter-rules', validJson(applyStarterRulesInput), async (c) =>
+    ok(c, await applyStarterRules(c.req.valid('json'))),
+  )
+  .post('/starter-rules/decline', validJson(declineStarterRulesInput), async (c) => {
+    await declineStarterRules(c.req.valid('json').server)
+    return ok(c, await starterRuleSets())
   })
   .get('/requests', async (c) => ok(c, await pendingRequests()))
   .get('/timeout', async (c) => ok(c, await permissionTimeout()))

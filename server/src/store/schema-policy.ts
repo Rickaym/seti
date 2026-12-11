@@ -20,3 +20,11 @@ CREATE TABLE policy_shadow (
   PRIMARY KEY (day, kind, tool, mode, sandboxed, slow, verdict, step, rule, runtime, result)
 );
 `
+
+/** Servers whose starter rules the user declined, so Seti offers them no more. */
+export const STARTER_RULE_DECLINES = `
+CREATE TABLE starter_rule_decline (
+  server TEXT PRIMARY KEY,
+  declined_at TEXT NOT NULL
+);
+`

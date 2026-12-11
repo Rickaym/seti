@@ -705,6 +705,8 @@ class FakeSeti:
     subtasks: dict[str, list[dict[str, Any]]] = field(default_factory=default_subtasks)
     subtask_details: dict[str, dict[str, Any]] = field(default_factory=default_subtask_details)
     packs: list[dict[str, Any]] = field(default_factory=default_packs)
+    examples: list[dict[str, Any]] = field(default_factory=list)
+    starter_rules: list[dict[str, Any]] = field(default_factory=list)
     files: list[dict[str, Any]] = field(default_factory=default_files)
     file_contents: dict[str, str] = field(default_factory=lambda: {"user": USER_CLAUDE_MD})
     capabilities: dict[str, Any] = field(default_factory=default_capabilities)
@@ -1384,6 +1386,10 @@ class FakeSeti:
                 return ok(self.ea_pack_prompt())
             case ["context", "packs"]:
                 return ok(self.packs)
+            case ["context", "examples"]:
+                return ok(self.examples)
+            case ["permissions", "starter-rules"]:
+                return ok(self.starter_rules)
             case ["context", "packs", pack_id, "links"]:
                 return ok(self.pack_links.get(pack_id, {"agents": [], "ea": False}))
             case ["context", "files"]:
@@ -1661,6 +1667,16 @@ class FakeSeti:
                 created = {"id": "new-pack", **body}
                 self.packs.append(created)
                 return ok(created)
+            case ["context", "examples", example_id]:
+                example = next((e for e in self.examples if e["id"] == example_id), None)
+                if example is None or example["added"]:
+                    return err(
+                        409, "Conflict", "A pack with that name exists already; Seti leaves it as it is"
+                    )
+                example["added"] = True
+                role = {"id": f"example-{example_id}", "name": example["name"], "kind": "role"}
+                self.packs.append(role)
+                return ok(role)
             case ["repos"]:
                 if not body["path"].startswith("/home/u/"):
                     return err(400, "Invalid request", "path must be a local git checkout")

@@ -38,3 +38,24 @@ export const WORKERS_HINT =
 
 /** Why the Workers switch does nothing at Seti control Off. */
 export const WORKERS_NEED_CONTROL = 'Workers need Seti control Self or Full'
+
+/** Why a worker's Workers switch does nothing: an agent another agent started never starts one. */
+export const WORKER_STARTS_NONE = 'Started by an agent, so it cannot start agents'
+
+/** Why an agent at Seti control Self or Full cannot start agents with its Workers switch off. */
+export const STARTS_NONE_WORKERS_OFF = 'Cannot start agents while Workers is off'
+
+/** Why an agent cannot start agents at its Seti control level, or null when it can or Off says so. */
+export function startsNoAgentsNote(task: {
+  seti_control: SetiControlLevel
+  workers: boolean
+  delegated_by: string | null
+}): string | null {
+  if (task.seti_control === 'off') {
+    return null
+  }
+  if (task.delegated_by !== null) {
+    return WORKER_STARTS_NONE
+  }
+  return task.workers ? null : STARTS_NONE_WORKERS_OFF
+}

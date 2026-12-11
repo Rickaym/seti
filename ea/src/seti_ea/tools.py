@@ -65,6 +65,7 @@ from seti_ea.location_tools import location_lines
 from seti_ea.metrics_tools import ea_usage_lines, metrics_lines, shadow_lines
 from seti_ea.mod_tools import mods_text, themes_text
 from seti_ea.my_pack_tools import LIST_MY_PACKS_SPEC
+from seti_ea.offers import example_role_lines, starter_rule_lines
 from seti_ea.process_tools import LIST_PROCESSES_SPEC
 from seti_ea.question_tools import list_questions, list_requests
 from seti_ea.relays import relay_id
@@ -1935,8 +1936,9 @@ class EaTools:
 
     async def list_context_packs(self, args: Mapping[str, Any]) -> ToolResult:
         packs = await self._list("/context/packs")
+        examples = await example_role_lines(self._seti)
         if not packs:
-            return ToolResult("There are no context packs.", "No context packs")
+            return ToolResult(" ".join(["There are no context packs.", *examples]), "No context packs")
         lines = [f"{plural(len(packs), 'context pack')}:"]
         for p in packs[:LIST_LIMIT]:
             description = f": {clip(str(p.get('description')), 100)}" if p.get("description") else ""
@@ -1950,6 +1952,7 @@ class EaTools:
             lines.append(f"- {name_of(p)}{description} (about {plural(words, 'word')}{tag_text})")
         if len(packs) > LIST_LIMIT:
             lines.append(f"And {len(packs) - LIST_LIMIT} more not listed.")
+        lines.extend(examples)
         return ToolResult("\n".join(lines), f"Listed {plural(len(packs), 'context pack')}")
 
     async def get_context_pack(self, args: Mapping[str, Any]) -> ToolResult:
@@ -2040,6 +2043,7 @@ class EaTools:
             )
         if len(servers) > 20:
             lines.append(f"And {len(servers) - 20} more not listed.")
+        lines.extend(await starter_rule_lines(self._seti))
         return ToolResult("\n".join(lines), f"Listed {plural(len(servers), 'MCP server')}")
 
     async def _find_connectors(self, query: str) -> ToolResult:
