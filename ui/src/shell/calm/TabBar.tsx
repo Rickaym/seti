@@ -1,6 +1,6 @@
 import { Bot, Ellipsis, Inbox, Orbit } from 'lucide-react'
 import { useId, type ComponentType } from 'react'
-import { SectionCount } from '@/components/SectionCount'
+import { NeedsYouCount } from '@/components/NeedsYouCount'
 import { navigate } from '@/lib/route'
 import { sectionRegistry, useSectionBadge, type SidebarItem } from '@/lib/sections'
 import { cn } from '@/lib/utils'
@@ -43,7 +43,7 @@ function TabButton({ label, icon: Icon, current, count, onSelect }: TabButtonPro
     >
       <span className="relative">
         <Icon className="size-5" />
-        {count !== null && <SectionCount {...count} id={countId} className="-top-1.5 -right-3 translate-x-0" />}
+        {count !== null && <NeedsYouCount {...count} id={countId} className="absolute -top-1.5 left-full -ml-1" />}
       </span>
       {label}
     </button>
