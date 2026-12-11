@@ -32,6 +32,7 @@ import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
 import { EA_URL, PERMISSION_MODE, PUBLIC_ACCESS, UI_DIST } from './config.js'
 import { continuedPreface } from './crew/continue-on.js'
+import { handoverBrief } from './crew/handover.js'
 import { deviceRefused } from './device-scopes.js'
 import { assetLinks } from './devices.js'
 import { diskHealth } from './disk-watch.js'
@@ -138,6 +139,7 @@ import { setProbeDirs, setProbePlugins } from './runtimes/claude/probe-plugins.j
 import { securityHeaders } from './security-headers.js'
 import { logServerErrors } from './server-errors.js'
 import { onSessionOpen } from './session-hooks.js'
+import { registerLostBrief } from './session-lost.js'
 import { restartPreface } from './session-restart.js'
 import { setiControlPreface } from './seti-control-note.js'
 import { sessionSetiServers } from './seti-tools/server.js'
@@ -384,6 +386,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   registerTurnPreface(stoppedPreface)
   registerTurnPreface(restartPreface)
   registerTurnPreface(continuedPreface)
+  registerLostBrief(handoverBrief)
   registerTurnPreface(setiControlPreface)
   registerTurnPreface(dreamPreface)
   registerTurnPreface(quotaPreface)

@@ -157,6 +157,11 @@ export class LiveSession {
     return this.input
   }
 
+  /** Puts the text before the first message the process reads, as a brief of the agent's work. */
+  briefFirst(text: string): void {
+    this.input.prefaceFirst(text)
+  }
+
   attach(runtime: DefaultSession): void {
     this.runtime = runtime
     if (this.closed) {

@@ -1,5 +1,6 @@
 import path from 'node:path'
 import type { AcpLaunch } from '../acp/adapter.js'
+import { failedWith } from '../adapter.js'
 
 /** Where Gemini CLI sends its model calls; the proxy adds the key on this host only. */
 const GEMINI_API = 'https://generativelanguage.googleapis.com'
@@ -36,11 +37,13 @@ const ADMIN_POLICY = [
 /**
  * The system settings, which outrank the home's and the folder's: no usage statistics or
  * telemetry, the API key as the only sign-in, no YOLO or "always allow", no checkpoints, hooks,
- * IDE, own sandbox or updates, and no `.env` read from the working folders.
+ * IDE, own sandbox or updates, no `.env` read from the working folders, and no clean-up of old
+ * sessions, which an agent idle for a month would otherwise lose.
  */
 const SYSTEM_SETTINGS = {
   general: {
     checkpointing: { enabled: false },
+    sessionRetention: { enabled: false },
     enableAutoUpdate: false,
     enableAutoUpdateNotification: false,
     enableNotifications: false,
@@ -152,4 +155,5 @@ export const geminiLaunch = (program: GeminiProgram): AcpLaunch => ({
   env: geminiEnv(program.config, program.apiUrl ?? GEMINI_API),
   keyVariable: GEMINI_KEY_ENV,
   model: program.model ?? GEMINI_DEFAULT_MODEL,
+  sessionGone: (failure, resume) => failedWith(failure, `Invalid session identifier "${resume}"`),
 })
