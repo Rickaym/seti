@@ -10,7 +10,7 @@ const sdk = (payload: Record<string, unknown>) =>
   JSON.stringify({ session_id: 'row-marks', uuid: randomUUID(), ...payload })
 
 /** A TodoWrite call and its result, which leave one of two todos open. */
-async function seedTodos(db: SeedDb, id: string, at: string): Promise<void> {
+export async function seedTodos(db: SeedDb, id: string, at: string): Promise<void> {
   const todos = [
     { content: 'Read', status: 'completed', activeForm: 'Reading' },
     { content: 'Write', status: 'pending', activeForm: 'Writing' },

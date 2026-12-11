@@ -2,6 +2,8 @@ import type { ModAgentPlace } from '@seti/mod-api'
 import type { AgentColor, SubtaskStatus, TaskDisplayStatus, TodoStatus } from '@seti/shared'
 import { Archive, Hand, MessageCircleQuestion } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { StatusGlyph } from '@/components/StatusGlyph'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { SUBTASK_LABEL, type SubagentMark } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
@@ -25,7 +27,27 @@ const TITLES: Partial<Record<TaskDisplayStatus, string>> = {
   blocked: 'It cannot go on until you answer it',
 }
 
+/** The Calm layout's state mark: the glyph and the state in plain words, no pill. */
+function CalmStatusMark({ status, hint }: { status: TaskDisplayStatus; hint: string | undefined }) {
+  const label = statusLabel(status)
+  return (
+    <Hint text={hint}>
+      <span
+        data-status-mark={status}
+        className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground"
+      >
+        <StatusGlyph state={status} size="header" label={null} />
+        {label.charAt(0).toUpperCase() + label.slice(1)}
+      </span>
+    </Hint>
+  )
+}
+
 export function StatusPill({ status, subagents = 0 }: { status: TaskDisplayStatus; subagents?: number }) {
+  const [calm] = useCalmLayout()
+  if (calm) {
+    return <CalmStatusMark status={status} hint={TITLES[status] ?? subagentsHint(subagents)} />
+  }
   return (
     <Hint text={TITLES[status] ?? subagentsHint(subagents)}>
       <Badge {...STATUS_STYLE[status]} className={cn(status === 'running' && 'animate-pulse')}>
