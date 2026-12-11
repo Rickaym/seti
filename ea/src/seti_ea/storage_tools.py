@@ -130,6 +130,8 @@ def entry_line(entry: Mapping[str, Any]) -> str:
 
 def _rebuildable_words(agent: Mapping[str, Any]) -> str:
     """What of an agent is rebuildable: its root's split when it has one, else what Clean frees."""
+    if agent.get("clean_kept_until"):
+        return f", its /tmp and caches kept until {agent.get('clean_kept_until')} after its move"
     root = agent.get("root")
     if isinstance(root, dict):
         rebuildable = root.get("rebuildable_bytes")
