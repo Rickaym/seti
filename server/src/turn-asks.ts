@@ -12,7 +12,7 @@ import { namedWrites } from './outward-push.js'
 import { askAboutRepeat, canUseToolFor } from './permission-requests.js'
 import { pushCall } from './push-asks.js'
 import { repeatReason } from './repeat-guard.js'
-import { reviewCall } from './review-hooks.js'
+import { reviewAsked, reviewCall } from './review-hooks.js'
 import { redactSecrets } from './scrub.js'
 import { callSessionTool, listSessionTools, noteSessionApproval } from './session-tools.js'
 import { archiveSettings } from './store/archive.js'
@@ -112,7 +112,8 @@ export const turnAnswers = {
   ): Promise<NodeAnswer<'permission.ask'>> => {
     // The node handed on the runtime's own options, without their signal.
     const asked = { ...(options as Omit<AskOptions, 'signal'>), signal }
-    const { result, note } = await canUseToolFor(taskId, signal)(tool, input, asked, cwd)
+    const review = await reviewAsked(await taskOf(taskId), { tool, id: asked.toolUseID, input }, signal)
+    const { result, note } = review ?? (await canUseToolFor(taskId, signal)(tool, input, asked, cwd))
     if (result.behavior === 'allow') {
       noteSessionApproval(taskId, tool, result.updatedInput ?? input)
       const command = tool === 'Bash' && typeof input.command === 'string' ? input.command : undefined
