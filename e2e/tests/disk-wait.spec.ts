@@ -2,7 +2,7 @@ import { NEEDS_YOU_STATUSES, type Task } from '@seti/shared'
 import { startCalm } from './support/calm-layout.js'
 import { DISK_LINE, diskNotice, diskWaitingAgent, floorRegion, setFloor } from './support/disk-wait.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { statusItem } from './support/frame.js'
+import { healthButton, healthSheet } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -23,8 +23,10 @@ test('a message under the disk floor waits quietly with the free space, and goes
   const notice = diskNotice(page)
   await expect(notice).toContainText(DISK_LINE)
   await expect(notice).toContainText('Seti holds your message and sends it once free space is back over the floor.')
-  await expect(page.getByText('waits for disk space', { exact: true }).first()).toBeVisible()
-  await expect(statusItem(page, 'New work waits for disk space')).toBeVisible()
+  await expect(page.getByRole('main').getByText(DISK_LINE, { exact: true }).first()).toBeVisible()
+  await healthButton(page).click()
+  await expect(healthSheet(page).getByRole('button', { name: 'New work waits for disk space' })).toBeVisible()
+  await page.keyboard.press('Escape')
 
   await setFloor(request, false)
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${task.id}`)).status).toBe('idle')
