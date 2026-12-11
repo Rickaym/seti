@@ -112,7 +112,7 @@ export const UNCONVERTED_M_Z: Pins = {
     'the old #questions and #agents/questions addresses open Requests and leave no entry':
       'Calm Requests is a primary section: no Back, stays on #requests when emptied',
     'the row counts pending requests, the Agents list offers no Requests, and the agent opens its drawer':
-      'counts the classic Agents header buttons; the Calm sidebar header differs',
+      'counts the classic Agents header buttons; the Calm sidebar has no Agents header',
   },
   'requests.spec.ts': {
     'one panel answers a question, an access request, a plan, a tool call and a note, counting down':
@@ -320,9 +320,7 @@ export const UNCONVERTED_M_Z: Pins = {
   },
   'titlebar.spec.ts': {
     'the header follows the strip as it changes and returns when the OS title bar does':
-      'Calm sky bar labels the app Seti in plain text, not the SETI logo the test measures',
-    'the header keeps its height from the top edge, under the title bar, clear of the window buttons':
-      'Calm sky bar labels the app Seti in plain text, not the SETI logo the test measures',
+      'Calm sky bar starts with the Sidebar button over the rail, so the SETI logo sits past 16 px',
     'the menu and its drawer take clicks over the title bar in a narrow window':
       'a 700px Calm window uses the phone frame with bottom tabs, not a header Menu over the title bar',
   },

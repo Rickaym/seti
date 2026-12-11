@@ -196,6 +196,7 @@ export default defineConfig(
       'e2e/pilot/pilot.config.ts',
       'e2e/tests/support/global-setup.ts',
       'e2e/tests/support/shard-by-time.ts',
+      'e2e/tests/support/failed-specs.ts',
       'knip.config.ts',
       'commitlint.config.js',
     ],
@@ -208,6 +209,10 @@ export default defineConfig(
   {
     files: ['**/*.test.ts'],
     rules: { 'max-lines': 'off' },
+  },
+  {
+    files: ['scripts/*.test.mjs'],
+    rules: { '@typescript-eslint/no-floating-promises': 'off' },
   },
   prettier,
   { rules: { curly: ['error', 'all'] } },

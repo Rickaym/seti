@@ -4,13 +4,24 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '23 1 * * *'
   workflow_dispatch:
+    inputs:
+      base:
+        description: Commit to diff against; empty means the merge base with main
+        type: string
+        default: ''
+      coverage:
+        description: Run every browser spec and record the e2e impact map
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,20 +37,55 @@ jobs:
       android: ${{ steps.filter.outputs.android }}
       archive: ${{ steps.filter.outputs.archive }}
       install: ${{ steps.filter.outputs.install }}
+      coverage: ${{ steps.select.outputs.coverage }}
+      e2e_run: ${{ steps.select.outputs.e2e_run }}
+      e2e_specs: ${{ steps.select.outputs.e2e_specs }}
+      e2e_matrix: ${{ steps.select.outputs.e2e_matrix }}
+      e2e_webkit: ${{ steps.select.outputs.e2e_webkit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - id: filter
+      - id: range
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ inputs.base || github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [[ -z $BASE ]]; then
             BASE="$(git merge-base origin/main "$HEAD" || true)"
           fi
-          bash scripts/ci-changes.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "head=$HEAD" >> "$GITHUB_OUTPUT"
+      - id: filter
+        env:
+          BASE: ${{ steps.range.outputs.base }}
+          HEAD: ${{ steps.range.outputs.head }}
+        run: bash scripts/ci-changes.sh "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/impact-map
+          key: e2e-impact-map-${{ github.sha }}
+          restore-keys: e2e-impact-map-
+      - id: select
+        env:
+          BASE: ${{ steps.range.outputs.base }}
+          HEAD: ${{ steps.range.outputs.head }}
+          E2E: ${{ steps.filter.outputs.e2e }}
+          FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.coverage == true }}
+          SETI_E2E_MAP: ${{ runner.temp }}/impact-map/impact-map.json
+        run: |
+          if [[ ! -f $SETI_E2E_MAP ]]; then
+            export SETI_E2E_MAP=e2e/impact-map.json
+          fi
+          echo "coverage=$FULL" >> "$GITHUB_OUTPUT"
+          if [[ $E2E != true ]]; then
+            printf '%s\n' e2e_run=false e2e_webkit=false 'e2e_matrix={"include":[{"shard":0,"shards":0,"node":"none"}]}' | tee -a "$GITHUB_OUTPUT"
+          elif [[ $FULL == true ]]; then
+            node scripts/ci-select-e2e.mjs --all "a $GITHUB_EVENT_NAME run on $GITHUB_REF_NAME runs every spec and records the impact map" | tee -a "$GITHUB_OUTPUT"
+          else
+            node scripts/ci-select-e2e.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+          fi
 
   static:
     name: static
@@ -69,6 +115,8 @@ jobs:
       - run: pnpm audit --audit-level high
         if: needs.changes.outputs.node == 'true'
       - run: pnpm -r --filter '!seti' --filter '!@seti/server' run test
+        if: needs.changes.outputs.node == 'true'
+      - run: node --test scripts/*.test.mjs
         if: needs.changes.outputs.node == 'true'
       - run: pnpm build
         if: needs.changes.outputs.node == 'true'
@@ -195,34 +243,15 @@ jobs:
   e2e-shard:
     name: e2e (${{ matrix.node == 'split' && 'split ' || '' }}${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
-    if: needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.e2e_run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
-        shards: [12]
-        node: [inline]
-        include:
-          - shard: 1
-            shards: 6
-            node: split
-          - shard: 2
-            shards: 6
-            node: split
-          - shard: 3
-            shards: 6
-            node: split
-          - shard: 4
-            shards: 6
-            node: split
-          - shard: 5
-            shards: 6
-            node: split
-          - shard: 6
-            shards: 6
-            node: split
+      matrix: ${{ fromJSON(needs.changes.outputs.e2e_matrix) }}
+    env:
+      SETI_E2E_SPECS: ${{ needs.changes.outputs.e2e_specs }}
+      COVERAGE: ${{ needs.changes.outputs.coverage == 'true' && matrix.node == 'inline' }}
     services:
       postgres:
         image: pgvector/pgvector:pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
@@ -276,11 +305,31 @@ jobs:
           test "$all" = "$parts"
           printf '%s shards cover all %s tests\n' "$SHARDS" "$(printf '%s\n' "$all" | wc -l)"
       - run: pnpm build
+        env:
+          SETI_UI_SOURCEMAP: ${{ env.COVERAGE == 'true' && '1' || '' }}
       - run: pnpm e2e --shard=${{ matrix.shard }}/${{ matrix.shards }} ${{ matrix.node == 'split' && '--project=desktop' || '' }}
         env:
           SETI_E2E_WORKERS: 2
           SETI_E2E_NODE: ${{ matrix.node }}
           SETI_E2E_TIMES: ${{ runner.temp }}/e2e-times/${{ matrix.node }}-${{ matrix.shard }}.json
+          SETI_E2E_FAILED: ${{ runner.temp }}/e2e-failed/${{ matrix.node }}-${{ matrix.shard }}.json
+          SETI_E2E_COVERAGE: ${{ env.COVERAGE == 'true' && format('{0}/e2e-coverage', runner.temp) || '' }}
+      - if: "!cancelled() && env.COVERAGE == 'true'"
+        run: node scripts/e2e-impact.mjs resolve "$RUNNER_TEMP/e2e-coverage" ui/dist "$RUNNER_TEMP/e2e-impact/${{ matrix.node }}-${{ matrix.shard }}.json"
+      - if: "!cancelled() && env.COVERAGE == 'true'"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: e2e-impact-${{ matrix.node }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/e2e-impact
+          if-no-files-found: ignore
+          retention-days: 7
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: e2e-failed-${{ matrix.node }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/e2e-failed
+          if-no-files-found: ignore
+          retention-days: 7
       - if: '!cancelled()'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -300,7 +349,7 @@ jobs:
   e2e-webkit:
     name: e2e (webkit)
     needs: changes
-    if: needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.e2e_webkit == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -348,6 +397,66 @@ jobs:
             e2e/playwright-report
             e2e/test-results
           retention-days: 1
+
+  e2e-impact:
+    name: e2e impact map
+    needs: [changes, e2e-shard]
+    if: always() && needs.changes.outputs.coverage == 'true' && contains(fromJSON('["success","failure"]'), needs.e2e-shard.result)
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: e2e-impact-*
+          path: ${{ runner.temp }}/impact
+          merge-multiple: true
+      - run: |
+          node scripts/e2e-impact.mjs merge "$GITHUB_SHA" "$RUNNER_TEMP/impact-map/impact-map.json" "$RUNNER_TEMP/impact" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/e2e-impact.mjs globals "$RUNNER_TEMP/impact-map/impact-map.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: e2e-impact-map
+          path: ${{ runner.temp }}/impact-map
+          retention-days: 30
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/impact-map
+          key: e2e-impact-map-${{ github.sha }}-${{ github.run_attempt }}
+
+  e2e-missed:
+    name: e2e missed specs
+    needs: [changes, e2e-shard]
+    if: always() && contains(fromJSON('["push","schedule"]'), github.event_name) && needs.e2e-shard.result == 'failure'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/impact-map
+          key: e2e-impact-map-${{ github.sha }}
+          restore-keys: e2e-impact-map-
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: e2e-failed-*
+          path: ${{ runner.temp }}/failed
+          merge-multiple: true
+      - env:
+          SETI_E2E_MAP: ${{ runner.temp }}/impact-map/impact-map.json
+        run: |
+          if [[ ! -f $SETI_E2E_MAP ]]; then
+            export SETI_E2E_MAP=e2e/impact-map.json
+          fi
+          node scripts/ci-select-e2e.mjs --missed "$RUNNER_TEMP/failed" "$GITHUB_SHA" 20
 
   ea:
     name: ea
@@ -613,8 +722,8 @@ jobs:
           expect static always
           expect lint node
           expect server-tests server
-          expect e2e-shard e2e
-          expect e2e-webkit e2e
+          expect e2e-shard e2e_run
+          expect e2e-webkit e2e_webkit
           expect ea ea
           expect android android
           expect archive archive

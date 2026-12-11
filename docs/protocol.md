@@ -321,7 +321,7 @@ between two steps; an interrupt; a hook at subagent start.
   show their thinking as the default runtime's do. Reasoning the model seals for its own next call
   MUST NOT be stored, served or shown by the control room.
 - RT-15: The user, the EA after the user's yes, or an agent at `full` MAY move another agent to a
-  runtime the user has on (Continue on, `POST /api/tasks/:id/session/restart` with `runtime` and
+  runtime the user has on (the model menu, `POST /api/tasks/:id/session/restart` with `runtime` and
   an optional `model`). The move MUST keep the agent, its title, folders, links, transcript and
   cost; MUST start the new runtime's session afresh, or resume the session the agent last had on
   that runtime; and MUST give the agent a brief of its work (DLG-4) once, with its next message.
@@ -3442,14 +3442,20 @@ Optional and off by default: a maintenance session per agent that consolidates i
   header so the day's band keeps its size, with the wordmark, the day's band, the time and the
   weather in words, the "N need you" item and, during an EA call, the call's item, and nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
-  this document names it, sit in a Status section under the sidebar's tools: the work items on one
-  line, then a health mark in the worst health state, every health item that warns or fails as
-  itself, and the plan meter on the next. Only a failure takes the failure colour there; warnings
+  this document names it, sit in a Status section under the sidebar's tools: Update, Missed and
+  mods' items on one line, which takes no room when empty, then a health mark in the worst health
+  state, every health item that warns or fails as itself, Away and the plan meter on the next.
+  Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
+  a tooltip and to screen readers. Only a failure takes the failure colour there; warnings
   and the rest are muted, and the mark's shape says the state. The mark opens Status, a row per
   item the section has no room for and per health item, each linking to its page; the palette's
   Status command opens it too. Items never overlap or shrink: those a line has no room for fold
-  into Status, mods' items first, then Away, Missed, Update, the plan meter, the EA and last the
-  warning health items, and the mark counts them. Collapsed to a rail the section is the mark
+  into Status, mods' items first, then Away, Missed, Update, the plan meter and last the warning
+  health items, and the mark counts them. The EA is not among them: its sidebar row shows what it
+  is doing as a shape and a word or its inbox count, with the call controls beside it (call
+  between calls, mute and hang up during one), its rail icon carries the shape at its corner, and
+  More's EA row the same; More then leaves the EA out of its settings groups, since the EA's page
+  opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least the classic height, clear of the window's own
   controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home, Requests and the EA, the agent list, and at
@@ -3460,14 +3466,22 @@ Optional and off by default: a maintenance session per agent that consolidates i
   whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
   them for it and refuses the EA, as every terminal route does.
   Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
-  1100 px wide it starts as a rail. Opening Settings or Context puts that area's list in the
-  sidebar in place of its content, under a Back row that returns to the page open before. On a
+  1100 px wide it starts as a rail. The button sits at the sky bar's left end over the rail's
+  column, before the SETI wordmark, so it stays in one place whether the sidebar is open or a
+  rail. In the sidebar the agent list has no header of its own: its groups follow the section
+  rows, and each group heading holds the list's actions (Archive on every row, the archived agents,
+  Import) on right-click, long-press and a More button shown on hover or focus; the palette has
+  each too. The agent layouts, such as the grid, toggle on Home's header and from the palette. The
+  phone's Agents tab keeps its title row with Filter, New agent and the list menu. Opening
+  Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
   and the mods' navigation views; an open agent or settings page takes the screen without the tab
-  bar. The phone strip keeps the sky bar's short set; the other status items sit in one block
-  under More, below the tools, and the strip marks health only while something has failed, which
-  opens Status as a sheet.
+  bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
+  carries the weather in words or the time for screen readers. The Agents tab counts the agents
+  that need the user; a live EA call is one small mark at the strip's end that opens the call's
+  controls; the strip marks health only while something has failed, which opens Status as a
+  sheet; and the other status items sit in one block under More, below the tools.
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for
@@ -3475,13 +3489,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   in an outline for waiting. Only the
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
   agent list opens with the Needs you agents in one raised tray, each with its reason line, then
-  Running and Idle, each group with its count. On a phone the tray is a band across the screen
+  Running and Idle, each group with its count. A row is at least 36 px tall, 44 px on a touch
+  screen, with its reason on a second line. On a phone the tray is a band across the screen
   between hairlines, its rows on the same edge as the rows below, and it is absent when empty. A
   running row shows its live line and its steps done; a row waiting for a usage limit (TURN-22)
   shows when it continues as its reason line; no row shows a PR or its checks, which the open
   agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
-  as a stripe or a tinted row. Collapsed to a rail, the sidebar shows each agent as its shape in the list's
+  as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
@@ -3498,12 +3513,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
   and report in the reading column. On a phone its Back opens the parent and its line names it.
   An archived agent's view uses the same row with Restore and Delete.
-- API-27: In the Calm layout an agent's plan is one line over the message box: its progress (a
-  segment per step up to twelve steps, one bar past that), "N of M" and the step under way, cut
-  short rather than overlapping. The whole plan opens only from that line, as a popover of bounded
-  height with its own scroll that Esc, a click outside or the line closes, and it starts closed on
-  every visit whatever the classic layout remembered. A pending request has one frame, its card,
-  in the chat column, the agent's right panel and the Requests page alike.
+- API-27: In the Calm layout an agent's plan shows in its header, right after the state: "N of M",
+  where N counts the steps completed and not the one under way, and a thin bar of that share in
+  the agent's colour. The header, the plan and the agent's row in the list word the count the same
+  way. A narrow header shortens it to "N/M" and then to the bar alone before it cuts the name
+  shorter, and nothing in the row overlaps; an agent without a plan shows none. On a phone "N/M"
+  sits beside the state on the line under the name. The step under way shows in the item's
+  tooltip and, while the turn runs, as a quiet last line of the transcript; nothing stands between
+  the transcript and the message box. The whole plan opens only from the item, starting with the
+  step it names, as a popover under it of bounded height with its own scroll (a bottom sheet on a
+  phone) that Esc, a click outside or the item closes, and it starts closed on every visit
+  whatever the classic layout remembered. A pending request has one frame, its card, in the chat
+  column, the agent's right panel and the Requests page alike.
 - API-28: A turn that edited files ends, before its result line, with one quiet line: "Edited N
   files" and the lines added and removed. The figures come from the turn's own edit and write
   calls that finished, its subagents' included, summed per file over the calls since the previous
@@ -3515,6 +3536,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
   transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
   with the same summary and the files' paths.
+- API-29: In the Calm layout an agent's colour is its identity, never a state, and shows in the
+  same few places in every view of it: a tick before its name in the header as on its row, the
+  running dot and its ring, the caret, a faint ring round the focused message box, the Send
+  control, its plan's progress, the mark of its "Edited N files" line, the chevron of a tool line
+  under the pointer, and a faint wash behind the user's own messages and its selected row. Marks take the colour fitted to the theme
+  at 3:1 on every surface they sit on and apart from the attention and failure colours; text on a
+  wash keeps AA. While the agent needs the user the ring and Send turn neutral, so only the
+  attention colour marks what to answer. An agent without a colour, the EA and the start page use
+  the neutral accent. Where several agents show together, on Home and in the group chat, each
+  name carries the same small rounded tick.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

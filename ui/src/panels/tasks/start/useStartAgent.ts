@@ -24,6 +24,15 @@ const SHELL_IN_PROMPT =
 const inWorkspace = (input: StartAgentInput, workspaceId: string | null): StartAgentInput =>
   workspaceId === null ? input : { ...input, workspace_id: workspaceId }
 
+/** How the Calm start page takes the message into its chat while the agent is set up. */
+export interface StartFlow {
+  /** The message is on its way; the page shows it as sent. */
+  onSending: (text: string) => void
+  onCreated: (task: Task) => void
+  /** The start failed after its toast; the page puts the message back. */
+  onFailed: (text: string) => void
+}
+
 /** The start page's draft and choices, and the one start that sends them and opens the agent. */
 export function useStartAgent() {
   const confirm = useConfirm()
@@ -44,7 +53,12 @@ export function useStartAgent() {
   const files = attachments.items.length
   const ready = (prompt.trim() !== '' || files > 0) && !starting && attachments.pending === null
 
-  const start = async () => {
+  /**
+   * Sends the draft as the new agent's first message. The Calm page passes `flow` to take the
+   * text into its chat at once and open the agent itself; without it the draft clears and the
+   * agent opens.
+   */
+  const start = async (flow?: StartFlow) => {
     if (!ready) {
       return
     }
@@ -55,26 +69,34 @@ export function useStartAgent() {
     ) {
       return
     }
+    const sent = prompt
     setStarting(true)
+    const body = {
+      ...inWorkspace(attachments.message(sent), currentId),
+      ...(sandboxed || !canUnsandbox ? {} : { sandbox: false }),
+      ...(role === null ? {} : { role }),
+      ...pickFields(pick),
+    }
+    flow?.onSending(sent)
     try {
-      const body = {
-        ...inWorkspace(attachments.message(prompt), currentId),
-        ...(sandboxed || !canUnsandbox ? {} : { sandbox: false }),
-        ...(role === null ? {} : { role }),
-        ...pickFields(pick),
-      }
       const task = await clientSend.run(JSON.stringify(body), async (clientId, options) =>
         apiSend<Task>('/tasks/start', { ...body, client_id: clientId }, options),
       )
       attachments.sent()
-      setPrompt('')
       setSandboxed(true)
       setRole(null)
+      if (flow === undefined) {
+        setPrompt('')
+        refresh()
+        navigate('agents', task.id, { force: true })
+        return
+      }
+      flow.onCreated(task)
       refresh()
-      navigate('agents', task.id, { force: true })
     } catch (e) {
       toast.error(errorText(e))
       setStarting(false)
+      flow?.onFailed(sent)
     }
   }
 
@@ -94,6 +116,7 @@ export function useStartAgent() {
     runtimeHint,
     canUnsandbox,
     retrying: clientSend.retrying,
+    setStarting,
     commands,
     check,
     files,

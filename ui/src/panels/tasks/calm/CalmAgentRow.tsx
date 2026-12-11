@@ -11,11 +11,12 @@ import { ModAgentAccent } from '@/panels/tasks/ModAgentAccent'
 import { ModStatusMarker } from '@/panels/tasks/ModStatusMarker'
 import { UnseenDot } from '@/panels/tasks/UnseenDot'
 import { AGENT_DRAG_TYPE, rowHint, type AgentRow } from '@/panels/tasks/agent-list'
+import { useRowArrival } from '@/panels/tasks/start/useRowArrival'
 import { statusLightTitle } from '@/panels/tasks/status-label'
 import { AgentTick } from './AgentTick'
 import { CalmArchiveButton, FADES_FOR_ARCHIVE } from './CalmArchiveButton'
 import { liveLine, rowReason, stepCount } from './row-meta'
-import { CALM_ROW } from './row-style'
+import { CALM_ROW, CALM_SELECTED } from './row-style'
 
 const QUIET = new Set(['complete', 'stopped'])
 
@@ -64,7 +65,7 @@ function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
 /** A row's second line: why a Needs you agent cannot go on, or when a waiting one continues. */
 function ReasonLine({ text }: { text: string | null }) {
   return text === null ? null : (
-    <span data-testid="status-line" className="block truncate text-xs text-muted-foreground">
+    <span data-testid="status-line" className="mt-0.5 block truncate text-xs text-muted-foreground">
       {text}
     </span>
   )
@@ -75,8 +76,9 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
   const reason = rowReason(task, status, place)
   const live = status === 'running' ? liveLine(task, status) : null
   const hint = [rowHint(task, task.updated_at), statusLightTitle(status, running), reason ?? live]
+  const arrival = useRowArrival(task.id)
   return (
-    <div className="group/row relative" data-task-id={task.id}>
+    <div ref={arrival} className="group/row relative" data-task-id={task.id}>
       <Hint slow text={hint.filter((line) => line !== null).join('\n')}>
         <button
           type="button"
@@ -91,21 +93,26 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
             onOpen(task.id)
           }}
           aria-current={selected ? 'true' : undefined}
-          className={cn(CALM_ROW, selected && 'bg-accent', archiving && 'pr-12')}
+          className={cn(
+            CALM_ROW,
+            selected && (place === 'needsYou' ? 'bg-accent' : CALM_SELECTED),
+            archiving && 'pr-12',
+          )}
         >
           <ModAgentAccent
             status={status}
             subagents={running}
             agent={task}
             place={place}
-            className="-my-1.5 -ml-1.5 self-stretch"
+            className="-my-2 -ml-1.5 self-stretch"
           />
-          <AgentTick color={task.color} className="top-2.5" />
+          <AgentTick color={task.color} selected={selected} className="top-3" />
           <RowGlyph row={row} place={place} />
           <span className="min-w-0 flex-1">
             <span className="flex h-5 min-w-0 items-center gap-1.5">
               {task.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
               <span
+                data-row-title=""
                 className={cn(
                   'min-w-0 truncate text-sm font-medium',
                   live === null ? 'flex-1' : 'shrink-[100]',

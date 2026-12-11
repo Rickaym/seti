@@ -63,6 +63,3 @@ export function apiTone(connection: Connection): StatusTone {
 
 /** Inside the phone's health sheet: items render as rows with their hint; a press closes it. */
 export const RowContext = createContext<{ onPick: () => void } | null>(null)
-
-/** True for items at the sidebar's foot, whose own panels open upward. */
-export const AtFoot = createContext(false)

@@ -16,6 +16,7 @@ import { openSeedDb } from './db.js'
 import { paths, USER_HEADERS } from './env.js'
 import { startLayout, type Layout } from './frame.js'
 import { startGeminiRegistry, stopGeminiRegistry } from './gemini-registry.js'
+import { collectsCoverage, recordCoverage } from './impact-coverage.js'
 import { defaultLayout } from './layout-pins.js'
 import { startDemoServer, startWorkerServer, type WorkerServer } from './server.js'
 import { FOLDED_KEYS, openFoldedCards } from './settings-fold.js'
@@ -90,6 +91,7 @@ interface Fixtures {
   emptyGrids: undefined
   leakGuardFile: undefined
   quietEa: undefined
+  impactCoverage: undefined
 }
 
 interface WorkerFixtures {
@@ -221,6 +223,17 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         await page.addInitScript(openFoldedCards, FOLDED_KEYS)
       }
       await use(undefined)
+    },
+    { auto: true },
+  ],
+  /** With SETI_E2E_COVERAGE set, records the UI functions each spec ran for the e2e impact map. */
+  impactCoverage: [
+    async ({ context, page, browserName, setiServer }, use, testInfo) => {
+      if (!collectsCoverage || browserName !== 'chromium') {
+        await use(undefined)
+        return
+      }
+      await recordCoverage({ context, page, origin: setiServer.baseURL, testInfo }, async () => use(undefined))
     },
     { auto: true },
   ],
