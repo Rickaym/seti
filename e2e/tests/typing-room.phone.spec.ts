@@ -5,6 +5,7 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { PERMISSION_COMMAND, PERMISSION_PROMPT } from './support/fake-permission.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { appHeader, menuButton, menuItem, statusBar } from './support/frame.js'
 import { mainGrid } from './support/grid.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -49,8 +50,6 @@ async function seedAgent(title: string): Promise<string> {
   return id
 }
 
-const appHeader = (page: Page) => page.getByRole('banner')
-const statusBar = (page: Page) => page.getByRole('contentinfo')
 const agentHeader = (page: Page) => page.getByTestId('agent-header')
 const transcript = (page: Page) => page.getByRole('region', { name: 'Transcript' })
 const reply = (page: Page) => page.getByLabel('Reply', { exact: true })
@@ -143,8 +142,8 @@ test('a permission request that arrives while typing shows above the keyboard', 
 /** Opens the terminal alone from the menu, as a phone has no sidebar or grid. */
 async function openTerminal(page: Page): Promise<Locator> {
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Terminal' }).tap()
+  await menuButton(page).tap()
+  await menuItem(page, 'Terminal').tap()
   return terminalIn(page)
 }
 

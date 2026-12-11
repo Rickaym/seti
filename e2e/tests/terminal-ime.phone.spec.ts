@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { menuButton, menuItem } from './support/frame.js'
 import { Gboard } from './support/gboard.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { screenOf, terminalIn, terminalInput, typedInput } from './support/terminal.js'
@@ -9,8 +10,8 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 /** Opens a terminal alone, taps its screen and returns it with Gboard typing into its line. */
 async function openTyping(page: Page): Promise<{ terminal: Locator; line: Locator; board: Gboard }> {
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Terminal' }).tap()
+  await menuButton(page).tap()
+  await menuItem(page, 'Terminal').tap()
   const terminal = terminalIn(page)
   await expect(terminal.getByText('Connecting...')).toHaveCount(0)
   await expect(screenOf(terminal)).toContainText('$ ')

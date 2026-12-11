@@ -17,6 +17,7 @@ import { HttpError } from './http.js'
 import { hostEnvFor, sandboxFor } from './launch-plan.js'
 import { planScope } from './memory-cap.js'
 import { launch } from './memory-scope.js'
+import { refuseMidMove } from './root-move-guard.js'
 import { sandboxStamp } from './sandbox-stamp.js'
 import { hostLimitsEnv } from './session-options.js'
 import { sandboxPolicy } from './store/sandbox.js'
@@ -330,6 +331,7 @@ async function terminalTask(taskId: string): Promise<Task> {
   if (task.archived_at !== null) {
     throw new HttpError(409, `Agent "${task.title}" is archived; restore it to open a terminal`)
   }
+  await refuseMidMove(taskId)
   return task
 }
 

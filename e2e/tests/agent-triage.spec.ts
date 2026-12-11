@@ -4,6 +4,7 @@ import { needsYou as needsYouStatus, type TaskStatus } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
+import { needsYouItem, needsYouList } from './support/frame.js'
 
 const PREFIX = `Triage ${randomUUID().slice(0, 6)}`
 
@@ -42,7 +43,7 @@ test.beforeAll(async () => {
 })
 
 const list = (page: Page) => page.getByRole('main')
-const needsYou = (page: Page) => list(page).getByRole('region', { name: 'Needs you' })
+const needsYou = (page: Page) => needsYouList(page)
 const others = (page: Page) => list(page).getByRole('region', { name: 'Other agents' })
 const filter = (page: Page) => list(page).getByRole('searchbox', { name: 'Filter agents' })
 const filterButton = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Filter agents' })
@@ -64,7 +65,7 @@ test('agents that need you come first, newest failure first, above pinned agents
   const header = needsYou(page).getByRole('button', { name: /^Needs you/ })
   await expect(header).toHaveAttribute('aria-expanded', 'true')
 
-  const bar = page.getByRole('contentinfo').getByRole('button', { name: /agents? needs? you$/ })
+  const bar = needsYouItem(page)
   const barCount = Number((await bar.getAttribute('aria-label'))?.split(' ')[0])
   await expect(header).toHaveText(new RegExp(`${String(barCount)}$`))
 
@@ -107,7 +108,7 @@ test('opening an agent that needs you takes it out of Needs you and the status b
   await page.goto('/#agents')
   const row = needsYou(page).locator(`[data-task-id="${id}"]`)
   await expect(row).toBeVisible()
-  const bar = page.getByRole('contentinfo').getByRole('button', { name: /agents? needs? you$/ })
+  const bar = needsYouItem(page)
   const count = async () =>
     (await bar.count()) === 0 ? 0 : Number((await bar.getAttribute('aria-label'))?.split(' ')[0])
   const before = await count()
@@ -129,7 +130,7 @@ test('the status bar item opens the Needs you group, unfolded', async ({ page })
   await expect(header).toHaveAttribute('aria-expanded', 'false')
 
   await page.goto('/#settings')
-  const item = page.getByRole('contentinfo').getByRole('button', { name: /agents? needs? you$/ })
+  const item = needsYouItem(page)
   await expect(item).toHaveText(/^\d+ need you$/)
   await item.click()
   await expect(page).toHaveURL(/#agents$/)

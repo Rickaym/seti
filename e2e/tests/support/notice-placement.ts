@@ -2,6 +2,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
 import { FAIL_PROMPT } from './fake-claude.js'
 import { expect, toasts, unique } from './fixtures.js'
+import { statusBar } from './frame.js'
 
 /** The space kept between the stack and what lies under it, the gap between cards. */
 const GAP = 12
@@ -9,7 +10,6 @@ const GAP = 12
 type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>
 
 const stack = (page: Page): Locator => page.locator('[data-notice-stack]')
-export const statusBar = (page: Page): Locator => page.getByRole('contentinfo')
 
 async function boxOf(locator: Locator): Promise<Box> {
   const box = await locator.boundingBox()

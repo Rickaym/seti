@@ -1,9 +1,10 @@
 import { expect, test, unique } from './support/fixtures.js'
+import { appHeader } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 
 test('the group chat box has a Find button on a phone that finds and replaces, and it fits', async ({ page }) => {
   await page.goto('/#agents')
-  await page.getByRole('banner').getByTestId('team-chat-toggle').tap()
+  await appHeader(page).getByTestId('team-chat-toggle').tap()
   const sheet = page.getByRole('dialog', { name: 'Group chat' })
   const composer = sheet.getByRole('combobox', { name: 'Message the group' })
   await composer.fill('Ship the fix, then say the fix is out')

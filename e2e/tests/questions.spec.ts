@@ -1,6 +1,7 @@
 import type { Question } from '@seti/shared'
 import { CHECKS_PROMPT, CHECKS_QUESTION, PUSH_PROMPT, PUSH_QUESTION, REPORT_QUESTION } from './support/fake-question.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
   agentQuestions,
@@ -23,7 +24,7 @@ test('two agents ask through AskUserQuestion and one Submit all answers both', a
   await page.goto('/#agents')
   await expect(sectionCount(requestsSection(page))).toHaveText('3')
   await page.goto(`/#agents/${checker.id}`)
-  const needsYou = page.getByRole('main').getByRole('region', { name: 'Needs you' })
+  const needsYou = needsYouList(page)
   await expect(needsYou.locator(`[data-task-id="${checker.id}"]`)).toContainText('Asks 2 questions')
   const call = page.getByTestId('question-call')
   await expect(call).toContainText('Asked you 2 questions')

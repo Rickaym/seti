@@ -175,7 +175,7 @@ interface Probe {
   longTasks: { start: number; duration: number }[]
   counting: boolean
   commits: number
-  /** Components rendered inside each grid panel, by panel id. */
+  /** Components rendered inside each grid panel by panel id, and inside each probed list by test id. */
   renders: Record<string, number>
 }
 
@@ -197,6 +197,7 @@ export function installProbe(): void {
     memoizedProps: unknown
   }
   const COMPONENT_TAGS = new Set([0, 1, 11, 14, 15])
+  const PROBED_LISTS = new Set(['subagents-popover', 'subagents-sheet'])
   const HOST_TAG = 5
   const PERFORMED_WORK = 1
   const panelOf = (fiber: Fiber, outer: string | null) => {
@@ -204,7 +205,11 @@ export function installProbe(): void {
       return outer
     }
     const id: unknown = Reflect.get(fiber.memoizedProps, 'data-grid-panel')
-    return typeof id === 'string' ? id : outer
+    const list: unknown = Reflect.get(fiber.memoizedProps, 'data-testid')
+    if (typeof id === 'string') {
+      return id
+    }
+    return outer === null && typeof list === 'string' && PROBED_LISTS.has(list) ? list : outer
   }
   const visit = (next: Fiber, prev: Fiber | null, outer: string | null) => {
     const panel = panelOf(next, outer)

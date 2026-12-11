@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { menu, menuButton, sectionNav } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { clearPad, expectSaved, pad } from './support/text-pad.js'
 
@@ -8,8 +9,8 @@ test.afterEach(async ({ request }) => {
 })
 
 const openMenu = async (page: Page) => {
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  return page.getByRole('dialog')
+  await menuButton(page).tap()
+  return menu(page)
 }
 
 test('the pad fills the drawer under the sections, saves itself and is there after a reload', async ({
@@ -20,7 +21,7 @@ test('the pad fills the drawer under the sections, saves itself and is there aft
   const drawer = await openMenu(page)
   const field = pad(drawer)
   await expect(field).toBeEditable()
-  const sections = drawer.getByRole('navigation', { name: 'Sections' })
+  const sections = sectionNav(page)
   const [fieldBox, sectionsBox, terminal] = [
     await field.boundingBox(),
     await sections.boundingBox(),
@@ -57,7 +58,7 @@ test('with the keyboard open the pad stays in view and the sections scroll', asy
   await expect(field).toBeFocused()
   await expect(field).toBeInViewport({ ratio: 1 })
   expect((await field.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(150)
-  const sections = drawer.getByRole('navigation', { name: 'Sections' })
+  const sections = sectionNav(page)
   expect(await sections.evaluate((nav) => nav.scrollHeight > nav.clientHeight)).toBe(true)
 })
 
@@ -66,7 +67,7 @@ test('a phone keeps the pad in the menu, never as a floating window', async ({ p
     localStorage.setItem('seti.text-pad.window', JSON.stringify({ open: true, frame: null }))
   })
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible()
+  await expect(menuButton(page)).toBeVisible()
   await expect(page.getByRole('region', { name: 'Pad' })).toHaveCount(0)
   await expect(pad(await openMenu(page))).toBeEditable()
 })

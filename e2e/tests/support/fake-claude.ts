@@ -16,6 +16,7 @@ import { ASK_REPLY, plainReply } from './fake-replies.js'
 import { hookTurnOf } from './fake-review.js'
 import { sideChatQuery } from './fake-side-chat.js'
 import { actSteps, gateOf, type StepActor } from './fake-steps.js'
+import { SubagentPlayer } from './fake-subagent.js'
 
 /** What a prompt asks for to get a background shell from this fake. */
 export const SHELL_PROMPT = 'start a background shell'
@@ -118,6 +119,7 @@ class FakeClaude {
   private cut = false
   private seti: InProcessClient | null = null
   private readonly fallback = new FallbackPlayer(this.sdk.bind(this))
+  private readonly subagent = new SubagentPlayer(this.sdk.bind(this))
 
   constructor(options: Options) {
     this.options = options
@@ -356,7 +358,7 @@ class FakeClaude {
       try {
         await (PERMISSION_PROMPTS.some((ask) => text(m).includes(ask))
           ? actPermission(this.options.canUseTool, this.actor(), text(m))
-          : (this.fallback.play(text(m), this.actor()) ?? this.answer(text(m))))
+          : (this.fallback.play(text(m), this.actor()) ?? this.subagent.play(text(m)) ?? this.answer(text(m))))
       } catch (e) {
         this.endOnFailure(e)
         return

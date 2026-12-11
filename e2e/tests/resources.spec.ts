@@ -1,5 +1,6 @@
 import { resourcesSchema, resourceSummarySchema } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
+import { statusItem } from './support/frame.js'
 import { HUNG_TASK, mockResources, QUIET_TASK } from './support/resources.js'
 
 test('the resources page shows the host, tasks and components, and stops a hung task', async ({ page }) => {
@@ -48,7 +49,7 @@ test('the status bar keeps both host numbers in the hint, fills once an anomaly 
 }) => {
   await mockResources(page)
   await page.goto('/#agents')
-  const item = page.getByRole('contentinfo').getByRole('button', { name: 'Resources' })
+  const item = statusItem(page, 'Resources')
   await item.hover()
   await expect(page.getByRole('tooltip')).toContainText('CPU 91%, memory 73% of 30.0 GB.')
   await expect(item.getByTestId('resource-anomalies')).toHaveText('5')
@@ -63,6 +64,6 @@ test('the real server answers both resource routes in their shapes', async ({ re
   expect(resources.components.find((c) => c.id === 'server')?.state).toBe('up')
   resourceSummarySchema.parse(await apiData(request, '/resources/summary'))
   await page.goto('/#agents')
-  const item = page.getByRole('contentinfo').getByRole('button', { name: 'Resources' })
+  const item = statusItem(page, 'Resources')
   await expect(item.getByRole('meter', { name: 'Host CPU and memory' })).toHaveAttribute('aria-valuenow', /^\d+$/)
 })

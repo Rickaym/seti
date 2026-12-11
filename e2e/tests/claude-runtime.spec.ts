@@ -1,5 +1,6 @@
 import { LOGINS_ENV, savedLogins, signInAs } from './support/claude-logins.js'
 import { expect, test } from './support/fixtures.js'
+import { settingsPageButton } from './support/frame.js'
 
 test.use({ serverEnv: LOGINS_ENV })
 
@@ -18,9 +19,7 @@ test('Runtimes holds Claude Code above Codex: its state, login, saved logins and
   const codex = main.getByRole('region', { name: 'Codex' })
   const [above, below] = await Promise.all([claude.boundingBox(), codex.boundingBox()])
   expect(above?.y ?? 0).toBeLessThan(below?.y ?? 0)
-  await expect(
-    page.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'Account' }),
-  ).toHaveCount(0)
+  await expect(settingsPageButton(page, 'Account')).toHaveCount(0)
 })
 
 test('the palette finds the Claude login and usage on Runtimes', async ({ page }) => {

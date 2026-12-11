@@ -1,6 +1,7 @@
 import type { Envelope, Task } from '@seti/shared'
 import { REPEAT_COMMAND, REPEAT_DONE, REPEAT_PROMPT, REPEAT_REASON } from './support/fake-repeat.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -15,7 +16,7 @@ test('a repeated call fits the phone, is allowed with a tap, and the switch is i
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).blocked).toBe(REPEAT_REASON)
 
   await page.goto('/#agents')
-  const row = page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${id}"]`)
+  const row = needsYouList(page).locator(`[data-task-id="${id}"]`)
   await expect(row).toContainText(REPEAT_REASON)
   await row.getByRole('button').tap()
   const card = page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })

@@ -1,12 +1,13 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
+import { sidebar, sidebarButton } from './support/frame.js'
 import { clearPad, expectSaved, pad, padTabs, savePad } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {
   await clearPad(request)
 })
 
-const rail = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
+const rail = (page: Page) => sidebar(page)
 const padWindow = (page: Page) => page.getByRole('region', { name: 'Pad', exact: true })
 
 const boxOf = async (locator: Locator) => {
@@ -154,14 +155,12 @@ test('turning the Pad mod off takes the pad out of the rail', async ({ page, req
     (response) => response.request().method() === 'GET' && /\/api\/mods\/text-pad\/pads\/[^/]+$/.test(response.url()),
   )
   await page.goto('/')
-  const button = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Pad', exact: true })
+  const button = sidebarButton(page, 'Pad', { exact: true })
   await expect(button).toBeVisible()
   await padLoaded
   await request.patch('/api/mods/text-pad', { data: { enabled: false } })
   await page.reload()
-  await expect(
-    page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Settings' }),
-  ).toBeVisible()
+  await expect(sidebarButton(page, 'Settings')).toBeVisible()
   await expect(button).toHaveCount(0)
   await request.patch('/api/mods/text-pad', { data: { enabled: true } })
 })

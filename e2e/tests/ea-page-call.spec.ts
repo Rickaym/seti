@@ -3,6 +3,7 @@ import type { EaHealth, EaLlmMessage } from '@seti/shared'
 import { EA_HEADERS } from './support/env.js'
 import { botClosed, botSays, fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
+import { eaItem } from './support/frame.js'
 
 test.use({ permissions: ['microphone'] })
 
@@ -36,7 +37,6 @@ async function saysBot(page: Page, segment: number, text: string) {
   })
 }
 
-const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 const said = (content: string): Entry => ({ kind: 'message', message: { role: 'user', content } })
 const answered = (content: string): Entry => ({ kind: 'message', message: { role: 'assistant', content } })
 const callStarted: Entry = { kind: 'call', message: { role: 'developer', content: 'A new call started.' } }

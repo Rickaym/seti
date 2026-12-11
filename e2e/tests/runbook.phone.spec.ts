@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { menuButton, menuItem } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { screenOf, terminalIn, terminalInput } from './support/terminal.js'
 import { addRunbook, clearRunbook, runbookIn } from './support/text-pad.js'
@@ -16,8 +17,8 @@ test('the terminal bar opens the runbook as a sheet; a tap fills a blank and pas
     { command: 'oc get pods -n example-shop', title: 'Shop pods' },
   ])
   await page.goto('/')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Terminal', exact: true }).tap()
+  await menuButton(page).tap()
+  await menuItem(page, 'Terminal', { exact: true }).tap()
   const terminal = terminalIn(page)
   await expect(terminal.getByText('Connecting...')).toHaveCount(0)
   await expect(screenOf(terminal)).toContainText('$ ')

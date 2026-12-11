@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { statusItem } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import {
   CAUGHT_CRASH,
@@ -50,7 +51,7 @@ test('a phone with unsaved changes keeps the page and offers Update', async ({ p
   await reportPreloadError(page)
 
   await name.blur()
-  await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Update', exact: true })).toBeVisible()
+  await expect(statusItem(page, 'Update', { exact: true })).toBeVisible()
   await expect(name).toHaveValue('Unsaved name')
   expect(loads).toBe(1)
   await expectFitsPhone(page, 'Update in the status bar')

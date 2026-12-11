@@ -247,9 +247,9 @@ A new agent keeps everything in one root, `SETI_AGENTS_ROOT/<task>` ([ENT-26](pr
 mode 700. Its sandbox binds only the root's `rw/` folder writable, holding the agent's home, `/tmp`
 and working folder, and its `files/` folder; the root, its `secrets/` folder and every other
 agent's root stay out of the sandbox, and `run/` and `ssh/`, which Seti writes, are read-only at
-their sandbox places ([SBX-22](protocol.md#72-sandbox)). A rooted agent gets none of the package
-caches older agents share: every tool's cache lives in its own home, so one agent cannot plant a
-package another installs, and a hard link from its cache reaches only its own files.
+their sandbox places ([SBX-22](protocol.md#72-sandbox)). No agent gets a package cache of the
+user's: every tool's cache lives in the agent's own home, so one agent cannot plant a package
+another installs, and a hard link from its cache reaches only its own files.
 
 The agent can rename its home, `/tmp` or working folder inside `rw/` and leave a link in its
 place. Seti checks each is a real folder before every start, archive and Files view of the agent,

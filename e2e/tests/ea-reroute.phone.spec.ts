@@ -3,6 +3,7 @@ import type { EaHealth } from '@seti/shared'
 import { audioSpy, plugHeadset, spyOnAudio } from './support/audio.js'
 import { fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
+import { eaItem } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { tapOption } from './support/select.js'
 
@@ -19,7 +20,6 @@ async function mockEa(page: Page) {
   return fakeEa(page)
 }
 
-const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 const eaSheet = (page: Page) => page.getByRole('region', { name: 'EA call' })
 const sent = async (page: Page) => (await audioSpy(page)).sent
 const horizontalOverflow = async (page: Page) =>

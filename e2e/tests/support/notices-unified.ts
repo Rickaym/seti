@@ -5,12 +5,13 @@ import { FAIL_PROMPT } from './fake-claude.js'
 import { COMMAND_PROMPT } from './fake-permission.js'
 import { PUSH_PROMPT, PUSH_QUESTION } from './fake-question.js'
 import { apiData, expect, toasts, unique } from './fixtures.js'
+import { needsYouList } from './frame.js'
 import { askingAgent, lastReply } from './questions.js'
 import { BENIGN_COMMAND, expectClearOfComposers, notice, notices, phoneLayout, showNotices } from './request-notices.js'
 import { startIdleAgent } from './terminal.js'
 import { createWorkspace, switchWorkspace, workspaceSwitcher } from './workspaces.js'
 
-const needsYou = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Needs you' })
+const needsYou = (page: Page) => needsYouList(page)
 
 /** Starts a fake agent in the workspace whose Bash call waits on the user. */
 async function askingIn(request: APIRequestContext, workspaceId: string): Promise<Task> {

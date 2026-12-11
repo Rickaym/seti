@@ -213,7 +213,7 @@ with another top-level folder.
 Each agent's runtime process, each `!` command, its terminal and the rewind helper run under
 bubblewrap with their own PID, network, IPC and UTS namespaces. `server/src/sandbox-mounts.ts`
 builds the mount list of SBX-2: a private home under `~/.seti/sandbox`, the agent's folder under
-`SETI_SCRATCH_ROOT`, its workspace and package caches read-write; the system, toolchains, Claude
+`SETI_SCRATCH_ROOT` and its workspace read-write; the system, toolchains, Claude
 Code configuration and approved shared tool folders read-only. The directory the server runs from
 is never mounted, except the shared tool server's own file, read-only. Ubuntu 23.10 and later need
 the AppArmor profile for `bwrap` that the installer adds ([Setup](setup.md#sandbox)).
@@ -222,6 +222,19 @@ folder of an agent from its id and `root`, `agent-root.ts` makes the root and ch
 entries (SBX-23), `sandbox-home.ts` lays the home, `/tmp` and ssh mounts for either layout, and
 `sandbox-mount-rules.ts` holds `mountProblem`. Code that has only an agent's id and no database,
 such as the egress proxy's socket and the ssh agent, finds the root on disk (`agentPathsOnDisk`).
+An agent of the older layout moves into a root once (ENT-27, DRM-21): `root-move-plan.ts` works
+out every step without changing anything, which Storage also shows, `root-move.ts` checks the
+agent and its folders in its lane and runs the steps through `root-move-steps.ts`, which takes
+each back when a later one fails, `root-move-git.ts` points checkouts at their new paths,
+`store/root-moves.ts` records the move in one transaction, and `dreams/root-moves.ts` stages the
+nightly moves by the first moved agent's resumed turn (`root-move-turn.ts`). The operator's path
+(ENT-28) is `routes/root-moves.ts` over `root-move-operator.ts`, with the manifest in
+`root-move-manifest.ts`, the undo in `root-move-undo.ts` and the check in `root-move-verify.ts`;
+`seti roots` runs `root-move-cli.ts`, which calls those routes with the local user token. A moved
+agent's sandbox links its old paths through `sandbox-moved.ts` (ENT-29); `root-move-guard.ts` is
+the one guard every entry point asks (ENT-30), `root-move-recover.ts` takes back a cut-off move
+or undo at start-up, `root-move-projects.ts` finds every Claude Code project folder of the work
+folder, and `root-move-verify-sandbox.ts` runs the check's tests in the agent's sandbox.
 Reading the host for that list (home folders, every repository's worktrees, the covers it makes)
 runs once per sandbox in a worker thread (`sandbox-view.ts`); the server then assembles the mounts
 from that view without touching the disk.

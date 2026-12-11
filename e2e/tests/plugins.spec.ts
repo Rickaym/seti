@@ -1,6 +1,7 @@
 import type { SetiPlugin } from '@seti/shared'
 import { paths, PLUGIN } from './support/env.js'
 import { apiData, expect, test, waitForToastsToClear } from './support/fixtures.js'
+import { settingsPageButton } from './support/frame.js'
 
 const PROBE_TIMEOUT_MS = 60_000
 const PROBING = /Starting Claude Code and waiting for MCP servers/
@@ -20,7 +21,7 @@ test('add a local plugin as a Seti default and see its skill under Skills', asyn
   const row = main.getByRole('button', { name: `${PLUGIN.name} plugin` })
   await expect(row).toContainText('Seti default')
   await expect(row).toContainText('0.1.0')
-  await page.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'Skills' }).click()
+  await settingsPageButton(page, 'Skills').click()
   await expect(page).toHaveURL(/#settings\/skills$/)
   await expect(main.getByText(PROBING)).toBeHidden({ timeout: PROBE_TIMEOUT_MS })
   const skill = main.getByText(`/${PLUGIN.name}:${PLUGIN.skill}`, { exact: true })

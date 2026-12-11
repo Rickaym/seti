@@ -16,6 +16,7 @@ import {
 import { EA_HEADERS } from './support/env.js'
 import { setiPrompt } from './support/fake-claude.js'
 import { apiData, armed, expect, toasts, unique } from './support/fixtures.js'
+import { sectionButton } from './support/frame.js'
 import { builderAgent, KITCHEN_SINK, sinkConnection } from './support/kitchen-sink.js'
 import { fixtureCopy, installFolder, removeMod } from './support/mod-fixtures.js'
 import { openModsInDevMode } from './support/mod-packages.js'
@@ -164,7 +165,7 @@ test('reads a signed webhook, shows its status item, and its view runs it throug
   expect(hook.status(), await hook.text()).toBe(200)
 
   await page.goto(`/#agents/${builder.id}`)
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Sink' }).click()
+  await sectionButton(page, 'Sink').click()
   const frame = page.frameLocator('iframe[title="Kitchen sink: Sink"]')
   const background = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--background').trim(),

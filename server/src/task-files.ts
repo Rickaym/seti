@@ -119,7 +119,8 @@ export function isSetiFile(real: string, rules: FileRules): boolean {
 
 const hasDotSegment = (rel: string) => rel.split(path.sep).some((part) => part.startsWith('.'))
 
-const rootId = (dir: string) => `dir-${createHash('sha256').update(dir).digest('hex').slice(0, 10)}`
+/** The Files root id of an extra directory of the agent, from its path. */
+export const rootId = (dir: string) => `dir-${createHash('sha256').update(dir).digest('hex').slice(0, 10)}`
 
 type RootSpec = Pick<FileRoot, 'id' | 'label' | 'path' | 'kind'>
 

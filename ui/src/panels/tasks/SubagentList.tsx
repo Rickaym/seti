@@ -1,5 +1,7 @@
-import { listedStatus, RUNTIME_NAMES, type TaskListEntry } from '@seti/shared'
+import { listedStatus, RUNTIME_NAMES, type SubtaskBrief, type TaskListEntry } from '@seti/shared'
+import { memo } from 'react'
 import { Hint } from '@/components/Hint'
+import { VirtualList } from '@/components/VirtualList'
 import { useNow } from '@/hooks/useNow'
 import { navigate } from '@/lib/route'
 import type { SubagentRow } from '@/lib/subagent-rows'
@@ -18,39 +20,40 @@ const ROW = cn(
   'focus-ring-inset flex w-full items-center gap-2 py-1 text-left text-xs hover:bg-accent pointer-coarse:min-h-11',
 )
 
+/** A row's height before it is measured; the phone's touch rows measure taller. */
+const ROW_PX = 24
+
 const SIDE = 'shrink-0 text-2xs text-muted-foreground tabular-nums'
 
 interface SubtaskRowProps {
   taskId: string
-  row: Extract<SubagentRow, { kind: 'subtask' }>
+  subtask: SubtaskBrief
+  depth: number
   selected: boolean
   onPick: () => void
 }
 
-function SubtaskRow({ taskId, row, selected, onPick }: SubtaskRowProps) {
-  const { subtask, depth } = row
+const SubtaskRow = memo(function SubtaskRowView({ taskId, subtask, depth, selected, onPick }: SubtaskRowProps) {
   const now = useNow(subtask.status === 'running')
   const elapsed = subtaskElapsed(subtask, now)
   return (
-    <li>
-      <button
-        type="button"
-        data-testid="subagent-row"
-        aria-current={selected ? 'page' : undefined}
-        onClick={() => {
-          onPick()
-          navigate('agents', subtaskRouteId(taskId, subtask.tool_use_id))
-        }}
-        className={cn(ROW, selected && 'agent-tint bg-accent')}
-      >
-        {depth > 0 && <span aria-hidden className="shrink-0" style={{ width: depth * INDENT_PX }} />}
-        <SubtaskLight status={subtask.status} />
-        <span className="min-w-0 flex-1 truncate">{subtask.description}</span>
-        {elapsed !== null && <span className={SIDE}>{elapsed}</span>}
-      </button>
-    </li>
+    <button
+      type="button"
+      data-testid="subagent-row"
+      aria-current={selected ? 'page' : undefined}
+      onClick={() => {
+        onPick()
+        navigate('agents', subtaskRouteId(taskId, subtask.tool_use_id))
+      }}
+      className={cn(ROW, selected && 'agent-tint bg-accent')}
+    >
+      {depth > 0 && <span aria-hidden className="shrink-0" style={{ width: depth * INDENT_PX }} />}
+      <SubtaskLight status={subtask.status} />
+      <span className="min-w-0 flex-1 truncate">{subtask.description}</span>
+      {elapsed !== null && <span className={SIDE}>{elapsed}</span>}
+    </button>
   )
-}
+})
 
 const workerModel = (worker: TaskListEntry) => worker.model ?? worker.requested_model ?? RUNTIME_NAMES[worker.runtime]
 
@@ -65,35 +68,33 @@ function workerHint(worker: TaskListEntry, mark: SubagentMark): string {
 }
 
 interface WorkerRowProps {
-  row: Extract<SubagentRow, { kind: 'worker' }>
+  worker: TaskListEntry
+  mark: SubagentMark
   onPick: () => void
 }
 
 /** An agent this one started, as a subagent row that opens its own chat and names its model. */
-function WorkerRow({ row, onPick }: WorkerRowProps) {
-  const { worker, mark } = row
+const WorkerRow = memo(function WorkerRowView({ worker, mark, onPick }: WorkerRowProps) {
   return (
-    <li>
-      <Hint slow text={workerHint(worker, mark)}>
-        <button
-          type="button"
-          data-testid="subagent-row"
-          data-worker-id={worker.id}
-          onClick={() => {
-            onPick()
-            navigate('agents', worker.id)
-          }}
-          className={ROW}
-        >
-          <SubtaskLight status={mark} />
-          <span className="min-w-0 flex-1 truncate">{worker.title}</span>
-          {worker.unseen && <UnseenDot />}
-          <span className={cn(SIDE, 'max-w-[12ch] truncate')}>{workerModel(worker)}</span>
-        </button>
-      </Hint>
-    </li>
+    <Hint slow text={workerHint(worker, mark)}>
+      <button
+        type="button"
+        data-testid="subagent-row"
+        data-worker-id={worker.id}
+        onClick={() => {
+          onPick()
+          navigate('agents', worker.id)
+        }}
+        className={ROW}
+      >
+        <SubtaskLight status={mark} />
+        <span className="min-w-0 flex-1 truncate">{worker.title}</span>
+        {worker.unseen && <UnseenDot />}
+        <span className={cn(SIDE, 'max-w-[12ch] truncate')}>{workerModel(worker)}</span>
+      </button>
+    </Hint>
   )
-}
+})
 
 interface ListProps {
   taskId: string
@@ -105,23 +106,26 @@ interface ListProps {
   onPick?: () => void
 }
 
-/** One row per subagent and worker, in the same design; a click opens it. */
-export function SubagentList({ taskId, rows, selected, id, className, onPick = () => undefined }: ListProps) {
+const NOTHING = () => undefined
+const rowKey = (row: SubagentRow) => (row.kind === 'subtask' ? row.subtask.tool_use_id : row.worker.id)
+
+/** One row per subagent and worker, in the same design; a click opens it. Long lists window. */
+export function SubagentList({ taskId, rows, selected, id, className, onPick = NOTHING }: ListProps) {
   return (
-    <ul id={id} className={cn('overflow-y-auto', className)}>
-      {rows.map((row) =>
+    <VirtualList id={id} className={className} items={rows} itemKey={rowKey} estimate={ROW_PX}>
+      {(row) =>
         row.kind === 'subtask' ? (
           <SubtaskRow
-            key={row.subtask.tool_use_id}
             taskId={taskId}
-            row={row}
+            subtask={row.subtask}
+            depth={row.depth}
             selected={row.subtask.tool_use_id === selected}
             onPick={onPick}
           />
         ) : (
-          <WorkerRow key={row.worker.id} row={row} onPick={onPick} />
-        ),
-      )}
-    </ul>
+          <WorkerRow worker={row.worker} mark={row.mark} onPick={onPick} />
+        )
+      }
+    </VirtualList>
   )
 }

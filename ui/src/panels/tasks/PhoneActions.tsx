@@ -1,6 +1,6 @@
 import type { SubtaskBrief, TaskListEntry } from '@seti/shared'
 import { EllipsisVertical, MessagesSquare, Network, Package, Terminal, TextSearch } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { openPalette } from '@/components/palette/palette-store'
 import { useTeamChat, useTeamChatStore } from '@/components/team/team-context'
 import { unreadCount } from '@/components/team/team-store'
@@ -91,6 +91,9 @@ interface PhoneActionsProps {
 export function PhoneActions({ task, subtasks, running, on }: PhoneActionsProps) {
   const [open, setOpen] = useState(false)
   const [subagentsOpen, setSubagentsOpen] = useState(false)
+  const closeSubagents = useCallback(() => {
+    setSubagentsOpen(false)
+  }, [])
   const chosen = useRef(false)
   const mods = useModAgentActions(task.id)
   const rows = useSubagentRows(task.id, subtasks)
@@ -166,15 +169,7 @@ export function PhoneActions({ task, subtasks, running, on }: PhoneActionsProps)
           {app.map(row)}
         </SheetContent>
       </Sheet>
-      {subagentsOpen && (
-        <SubagentsSheet
-          taskId={task.id}
-          rows={rows}
-          onClose={() => {
-            setSubagentsOpen(false)
-          }}
-        />
-      )}
+      {subagentsOpen && <SubagentsSheet taskId={task.id} rows={rows} onClose={closeSubagents} />}
     </>
   )
 }

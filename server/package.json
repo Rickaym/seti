@@ -11,6 +11,7 @@
     "codex-binary": "tsx src/codex-binary-cli.ts",
     "gemini-bundle": "tsx src/gemini-bundle-cli.ts",
     "doctor": "tsx src/doctor-cli.ts",
+    "roots": "tsx src/root-move-cli.ts",
     "prove": "tsx src/prove/main.ts",
     "ea-index": "tsx src/ea-index-cli.ts",
     "secrets": "tsx src/secrets-cli.ts",

@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { armed, expect, test, toasts } from './support/fixtures.js'
+import { menu, menuButton } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { clearPad, expectSaved, pad, padTabs } from './support/text-pad.js'
 
@@ -8,8 +9,8 @@ test.afterEach(async ({ request }) => {
 })
 
 const openMenu = async (page: Page) => {
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  const drawer = page.getByRole('dialog')
+  await menuButton(page).tap()
+  const drawer = menu(page)
   await expect(pad(drawer)).toBeEditable()
   return drawer
 }

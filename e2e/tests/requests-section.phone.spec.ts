@@ -1,5 +1,6 @@
 import { CHECKS_PROMPT, PUSH_PROMPT } from './support/fake-question.js'
 import { expect, test } from './support/fixtures.js'
+import { menuButton, sectionGroup } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
@@ -15,8 +16,8 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'requests-section.phone' })
 
 test('on a phone the menu lists Requests below Agents, with no count while none are open', async ({ page }) => {
   await page.goto('/#home')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  const work = page.getByRole('navigation', { name: 'Sections' }).getByRole('group', { name: 'Work' })
+  await menuButton(page).tap()
+  const work = sectionGroup(page, 'Work')
   await expect(work.getByRole('button')).toHaveText(['EA', 'Home', 'Agents', 'Requests'])
   await expect(sectionCount(requestsSection(page))).toHaveCount(0)
   await requestsSection(page).tap()
@@ -49,7 +50,7 @@ test('on a phone the menu counts pending requests, the Agents list offers none, 
   await expect(page.getByRole('menu').getByRole('menuitem')).toHaveCount(1)
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Menu' }).tap()
+  await menuButton(page).tap()
   const row = requestsSection(page)
   await expect(sectionCount(row)).toHaveText('3')
   await expect(row).toHaveAccessibleDescription('3 requests wait on you')

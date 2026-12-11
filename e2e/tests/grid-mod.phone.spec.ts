@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { WorkspaceEntry } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
+import { menuButton, menuItem } from './support/frame.js'
 import { modToggle, setModEnabled } from './support/mods.js'
 
 test.afterEach(async ({ request }) => {
@@ -18,8 +19,8 @@ test('with the grid mod off a phone lists only its own terminals, and Settings, 
   await setModEnabled(request, 'grid', false)
 
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Terminal' }).tap()
+  await menuButton(page).tap()
+  await menuItem(page, 'Terminal').tap()
   const switcher = page.getByRole('button', { name: 'Switch terminal' })
   await expect(switcher).not.toHaveText('Desk tile')
   await switcher.tap()

@@ -3,12 +3,12 @@ import type { EaHealth } from '@seti/shared'
 import { backgroundable, toBackground } from './support/background.js'
 import { botDrops, botLeaves, botSays, botSends, fakeEa } from './support/fake-ea.js'
 import { expect, test, toasts } from './support/fixtures.js'
+import { eaItem } from './support/frame.js'
 
 test.use({ permissions: ['microphone'] })
 
 const READY: EaHealth = { ok: true, configured: true, missing: [], model: 'gpt-4.1-mini', turn: true }
 
-const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
 const status = (page: Page) => eaItem(page).getByTestId('ea-bar-status')
 
 async function call(page: Page) {

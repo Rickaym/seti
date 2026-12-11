@@ -204,6 +204,22 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'DELETE /api/shared-tools/:name': ea('remove_plugin'),
   'GET /api/shared-tools/:name': same('GET /api/shared-tools'),
   'PATCH /api/shared-tools/:name': ea('set_plugin_enabled'),
+  'GET /api/root-moves': user(
+    'irreversible',
+    "Dry run of moving agents into roots. Server refuses delegates: the operator's own migration",
+  ),
+  'POST /api/root-moves/:id/move': user(
+    'irreversible',
+    "Move an agent's folders into its root. Server refuses delegates: renames the agent's folders",
+  ),
+  'POST /api/root-moves/:id/undo': user(
+    'irreversible',
+    "Take an agent's move back. Server refuses delegates: renames the agent's folders back",
+  ),
+  'POST /api/root-moves/:id/verify': user(
+    'irreversible',
+    "Check a moved agent. Server refuses delegates: part of the operator's own migration",
+  ),
   'GET /api/storage': ea('resource_usage'),
   'GET /api/storage/agents/:id/clean': ea('resource_usage'),
   'POST /api/storage/agents/:id/clean': ea('resource_usage'),

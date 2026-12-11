@@ -1,13 +1,12 @@
 import { expect, test } from './support/fixtures.js'
+import { sectionButton } from './support/frame.js'
 import { findNode, seedShipped } from './support/home.js'
 
 test('Home is the landing page and counts what each agent shipped', async ({ page }) => {
   const agent = await seedShipped('Home shipped')
   await page.goto('/')
   await expect(page.getByRole('main').getByRole('heading', { name: 'Home' })).toBeVisible()
-  await expect(
-    page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Home' }),
-  ).toHaveAttribute('aria-current', 'page')
+  await expect(sectionButton(page, 'Home')).toHaveAttribute('aria-current', 'page')
   const metrics = page.getByRole('complementary', { name: 'Metrics' })
   await expect(metrics.getByRole('heading', { name: 'Shipped' })).toBeVisible()
   await expect(metrics.getByRole('row', { name: /^Merged/ })).toBeVisible()

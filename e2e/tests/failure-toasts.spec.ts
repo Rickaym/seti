@@ -5,6 +5,7 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { FAIL_PROMPT } from './support/fake-claude.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
@@ -67,7 +68,7 @@ test('Dismiss sticks across a reload, and the agent still needs you', async ({ p
   await toast.getByRole('button', { name: 'Dismiss' }).click()
   await expect(toast).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('main').getByRole('region', { name: 'Needs you' })).toContainText(title)
+  await expect(needsYouList(page)).toContainText(title)
   await anotherFailure(page, request)
   await expect(toastOf(page, title)).toHaveCount(0)
 })
@@ -86,7 +87,7 @@ test('failures past three wait under +N more, which opens Needs you', async ({ p
     .getByRole('region', { name: 'Notifications' })
     .getByRole('button', { name: /^\+\d+ more$/ })
     .click()
-  await expect(page.getByRole('main').getByRole('region', { name: 'Needs you' })).toContainText(`${prefix} 1`)
+  await expect(needsYouList(page)).toContainText(`${prefix} 1`)
 })
 
 test('no toast for the agent on screen when it fails', async ({ page, request }) => {
@@ -103,9 +104,7 @@ test('no toast for the agent on screen when it fails', async ({ page, request })
   await expect(page.getByRole('main').getByRole('region', { name: 'Turn failed' })).toBeVisible()
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).unseen).toBe(false)
   await expect(page.getByRole('main').locator(`[data-task-id="${id}"]`)).toBeVisible()
-  await expect(
-    page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${id}"]`),
-  ).toHaveCount(0)
+  await expect(needsYouList(page).locator(`[data-task-id="${id}"]`)).toHaveCount(0)
   await page.goto('/#agents')
   await anotherFailure(page, request)
   await expect(toastOf(page, title)).toHaveCount(0)

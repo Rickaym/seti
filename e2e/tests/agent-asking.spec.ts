@@ -2,12 +2,13 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import type { Envelope, MessagePage, Task, TaskListEntry } from '@seti/shared'
 import { ASK_PROMPT, ASK_REPLY, CHOICE_OPTIONS, CHOICE_PROMPT, CHOICE_QUESTION } from './support/fake-replies.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
+import { needsYouItem, needsYouList } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 
-const needsYou = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Needs you' })
-const barItem = (page: Page) => page.getByRole('contentinfo').getByRole('button', { name: /agents? needs? you$/ })
+const needsYou = (page: Page) => needsYouList(page)
+const barItem = (page: Page) => needsYouItem(page)
 
 /** The status bar's count of agents that need the user; the item hides while none do. */
 async function barCount(page: Page): Promise<number> {

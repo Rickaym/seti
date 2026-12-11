@@ -1,11 +1,12 @@
 import { diskHealth, serveDiskHealth } from './support/disk.js'
 import { expect, test } from './support/fixtures.js'
+import { statusItem } from './support/frame.js'
 
 test('a filling disk warns on the bar, says its trend on hover and opens Storage', async ({ page }) => {
   await serveDiskHealth(page, diskHealth('warning'))
   await page.goto('/#agents')
 
-  const item = page.getByRole('contentinfo').getByRole('button', { name: 'Disk filling up' })
+  const item = statusItem(page, 'Disk filling up')
   await expect(item).toHaveAttribute('data-tone', 'warning')
   await expect(item).toHaveText('9%')
   await item.hover()
@@ -30,7 +31,7 @@ test('a nearly full disk fails on the bar and the Storage page lists the jobs it
   await serveDiskHealth(page, diskHealth('failure'))
   await page.goto('/#settings/storage')
 
-  const item = page.getByRole('contentinfo').getByRole('button', { name: 'Disk nearly full' })
+  const item = statusItem(page, 'Disk nearly full')
   await expect(item).toHaveAttribute('data-tone', 'danger')
   await expect(item).toHaveText('4%')
   const disks = page.getByRole('main').getByRole('region', { name: 'Disks' })
@@ -41,5 +42,5 @@ test('a nearly full disk fails on the bar and the Storage page lists the jobs it
 test('a disk with room shows no item on the bar', async ({ page }) => {
   await serveDiskHealth(page, { ...diskHealth('warning'), level: 'ok', disks: [] })
   await page.goto('/#agents')
-  await expect(page.getByRole('contentinfo').getByRole('button', { name: /^Disk/ })).toHaveCount(0)
+  await expect(statusItem(page, /^Disk/)).toHaveCount(0)
 })

@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
+import { appHeader } from './frame.js'
 import { setModEnabled } from './mods.js'
 
 /** The fields of the weather mod's forecast that the band reads. */
@@ -51,7 +52,7 @@ export async function mockWeather(page: Page): Promise<string[]> {
 }
 
 /** The daylight band in the app header. */
-export const band = (page: Page) => page.getByRole('banner').getByRole('img', { name: /^Daylight/ })
+export const band = (page: Page) => appHeader(page).getByRole('img', { name: /^Daylight/ })
 
 /** Turns the weather mod back on with its default settings, so the next test starts clean. */
 export async function resetWeatherMod(request: APIRequestContext): Promise<void> {

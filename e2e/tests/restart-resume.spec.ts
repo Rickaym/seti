@@ -2,6 +2,7 @@ import { type Envelope, isClaudeRow, type MessagePage, type Task } from '@seti/s
 import { paths, SPLIT_NODE } from './support/env.js'
 import { PUSH_PROMPT, PUSH_QUESTION } from './support/fake-question.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { needsYouList } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions, askingAgent, lastReply } from './support/questions.js'
 import { RESUME_PROMPT, RESUMED_NOTE, startWorkingAgent, transcript } from './support/restart.js'
@@ -19,9 +20,7 @@ test('a turn a restart cuts off resumes by itself, marked in the transcript', as
   await expect(transcript(page)).toContainText(RESUMED_NOTE)
   await expect(transcript(page)).toContainText(RESUME_PROMPT)
   await expect(transcript(page)).toContainText('Done.')
-  await expect(
-    page.getByRole('main').getByRole('region', { name: 'Needs you' }).locator(`[data-task-id="${id}"]`),
-  ).toHaveCount(0)
+  await expect(needsYouList(page).locator(`[data-task-id="${id}"]`)).toHaveCount(0)
 })
 
 test('a question survives a restart, and its answer resumes the agent', async ({ page, request, setiServer }) => {

@@ -2,6 +2,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
 import { COMMAND_PROMPT } from './fake-permission.js'
 import { apiData, expect, unique } from './fixtures.js'
+import { statusBar } from './frame.js'
 
 /** The stack of request notifications. */
 export const notices = (page: Page): Locator => page.getByRole('region', { name: 'Notifications' })
@@ -59,7 +60,7 @@ export async function expectClearOfComposers(page: Page): Promise<void> {
     return
   }
   const cards = await notices(page).locator('[data-notice-key]').all()
-  const covered = [...(await page.locator('[data-composer]').all()), page.getByRole('contentinfo')]
+  const covered = [...(await page.locator('[data-composer]').all()), statusBar(page)]
   for (const card of cards) {
     const box = await card.boundingBox()
     expect(box, 'a notification shows').not.toBeNull()
