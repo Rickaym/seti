@@ -38,11 +38,9 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
   const view = useShownWorkspace(selected ?? selectedArchived, tasks, archived)
   const listed = view.shownId !== null
   const place = useLayoutPlace(layout, { selectedId, terminalId, listed: selected !== undefined, loaded })
+  const terminalsPage = calm && selectedId === TERMINAL_ROUTE && terminalId === null
 
   const detail = () => {
-    if (calm && selectedId === TERMINAL_ROUTE && terminalId === null) {
-      return <TerminalsPage />
-    }
     if (selectedId === NEW || (selectedId === null && layout === null)) {
       return <StartPage />
     }
@@ -83,7 +81,7 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
       )}
       <DetailPane detailOpen={selectedId !== null}>
         <ErrorBoundary name="This agent" resetKey={`${selectedId ?? ''}/${subId ?? ''}`}>
-          <TerminalOr id={place.alone} detail={detail} />
+          {terminalsPage ? <TerminalsPage /> : <TerminalOr id={place.alone} detail={detail} />}
         </ErrorBoundary>
       </DetailPane>
     </div>
