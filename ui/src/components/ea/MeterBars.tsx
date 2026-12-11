@@ -80,10 +80,10 @@ export function MeterBars({
             bars.current[i] = el
           }}
           className={cn(
-            'h-full w-[3px] origin-center transition-colors duration-300',
+            'h-full w-[3px] origin-center transition-colors duration-300 calm:rounded-full',
             !active && 'bg-muted-foreground/35',
-            active && tone === 'user' && 'bg-voice-user',
-            active && tone === 'bot' && 'bg-voice-bot',
+            active && tone === 'user' && 'bg-voice-user calm:bg-foreground/70',
+            active && tone === 'bot' && 'bg-voice-bot calm:bg-foreground',
           )}
           style={{ transform: `scaleY(${String(rest[i] ?? FLOOR)})` }}
         />
