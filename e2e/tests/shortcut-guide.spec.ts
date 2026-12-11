@@ -5,21 +5,28 @@ import { seedIdleAgent } from './support/agent-chrome.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
-import { sidebar, sidebarButton } from './support/frame.js'
+import { viewGroup } from './support/frame.js'
 import { hintText } from './support/hint.js'
 
 const guide = (page: Page) => page.getByRole('dialog', { name: 'Shortcuts' })
 
 const seedTask = async (title: string) => seedIdleAgent(title, { at: new Date(Date.now() - 5 * 60_000).toISOString() })
 
+/** Each row as its keys, such as Ctrl+K, chords split by a comma, or its term; then its meaning. */
 const rows = async (region: Locator) =>
-  region
-    .locator('dt')
-    .evaluateAll((terms) => terms.map((term) => `${term.textContent} ${term.nextElementSibling?.textContent ?? ''}`))
+  region.locator('dt').evaluateAll((terms) =>
+    terms.map((term) => {
+      const chords = [...term.querySelectorAll(':scope > span > span')].map((chord) =>
+        [...chord.querySelectorAll('kbd')].map((key) => key.textContent).join('+'),
+      )
+      const keys = chords.length > 0 ? chords.join(', ') : term.textContent
+      return `${keys} ${term.nextElementSibling?.textContent ?? ''}`
+    }),
+  )
 
-test('the sidebar button opens a guide that lists every chord and no bare letter', async ({ page }) => {
-  await page.goto('/#agents')
-  const button = sidebarButton(page, 'Shortcuts')
+test('the Shortcuts row opens a guide that lists every chord and no bare letter', async ({ page }) => {
+  await page.goto('/#settings')
+  const button = viewGroup(page).getByRole('button', { name: 'Shortcuts' })
   await expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+/')
   await button.click()
   await expect(guide(page)).toBeVisible()
@@ -35,6 +42,7 @@ test('the sidebar button opens a guide that lists every chord and no bare letter
     'Alt+A Switch Claude login',
     'Alt+G Agent grid',
     'Ctrl+Shift+Y Runbook',
+    'Ctrl+B Toggle sidebar',
   ])
   expect(await rows(guide(page).getByRole('region', { name: 'Agents' }))).toEqual([
     'Alt+I Import sessions',
@@ -100,33 +108,18 @@ test('Ctrl+/ opens and closes the guide from anywhere, and ? only types', async 
   await expect(guide(page)).toBeVisible()
 })
 
-test('the guide button hint closes with the guide and with the page', async ({ page }) => {
-  await page.goto('/#agents')
-  const rail = sidebar(page)
-  const button = rail.getByRole('button', { name: 'Shortcuts' })
-  const hint = page.getByRole('tooltip', { name: /^Shortcuts/ })
-
+test('the Shortcuts row opens the guide and takes the focus back when it closes', async ({ page }) => {
+  await page.goto('/#settings')
+  const button = viewGroup(page).getByRole('button', { name: 'Shortcuts' })
   await button.click()
   await expect(guide(page)).toBeVisible()
-  await page.mouse.move(700, 450)
   await page.keyboard.press('Escape')
   await expect(guide(page)).toBeHidden()
   await expect(button).toBeFocused()
-  await expect(hint).toHaveCount(0)
-
   await page.keyboard.press('Control+Slash')
   await expect(guide(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(guide(page)).toBeHidden()
-  await expect(hint).toHaveCount(0)
-
-  await page.keyboard.press('Shift+Tab')
-  await page.keyboard.press('Tab')
-  await expect(button).toBeFocused()
-  await expect(hint).toBeVisible()
-  await page.keyboard.press('Alt+4')
-  await expect(page).toHaveURL(/#context/)
-  await expect(hint).toHaveCount(0)
 })
 
 test('list rows show the title and the status on one line, the place and age on hover', async ({ page, request }) => {

@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { healthGroup, sectionButton, sectionNav, statusBar, agentsHeading } from './support/frame.js'
+import { agentsHeading, healthGroup, sectionButton, sectionNav, statusBar, viewGroup } from './support/frame.js'
 
 const panelHeading = (label: string) => (main: Locator) => main.getByRole('heading', { name: label, level: 1 })
 
@@ -124,17 +124,15 @@ test('status bar shows the work and health groups and the API item', async ({ pa
   await expect(bar.getByRole('status', { name: 'Permission mode auto' })).toBeVisible()
 })
 
-test('theme toggle switches and remembers the dark class', async ({ page }) => {
-  await page.goto('/')
+test('the Dark mode switch under Settings, View switches and remembers the dark class', async ({ page }) => {
+  await page.goto('/#settings')
   const html = page.locator('html')
-  const toggle = page.getByRole('button', { name: 'Dark mode', exact: true })
+  const toggle = viewGroup(page).getByRole('switch', { name: 'Dark mode' })
   await expect(html).toHaveClass(/\blight\b/)
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-  await toggle.hover()
-  await expect(page.getByRole('tooltip')).toHaveText('Dark mode')
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
   await toggle.click()
   await expect(html).toHaveClass(/\bdark\b/)
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await page.reload()
   await expect(html).toHaveClass(/\bdark\b/)
   await toggle.click()

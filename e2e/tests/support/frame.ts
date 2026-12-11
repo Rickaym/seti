@@ -214,6 +214,9 @@ export const agentList = (page: Page) =>
 /** The agent list's heading: atop the page in classic and on the phone, in the Calm sidebar. */
 export const agentsHeading = (page: Page) => page.getByRole('heading', { name: 'Agents', level: 1, exact: true })
 
+/** The View group under the Calm settings list on a desktop: Shortcuts and Dark mode. */
+export const viewGroup = (page: Page) => sidebar(page).getByRole('group', { name: 'View', exact: true })
+
 /** The button that opens one settings page, such as About or JSON. */
 export const settingsPageButton = (page: Page, name: string) => settingsNav(page).getByRole('button', { name })
 
