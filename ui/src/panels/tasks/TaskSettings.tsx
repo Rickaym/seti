@@ -63,7 +63,7 @@ function cogStyle(compact: boolean | undefined, calm: boolean) {
     return { size: 'icon-xs' as const, button: undefined, label: 'hidden' }
   }
   return calm
-    ? { size: 'icon-sm' as const, button: undefined, label: 'hidden' }
+    ? { size: 'icon-sm' as const, button: 'text-muted-foreground', label: 'hidden' }
     : { size: 'icon-sm' as const, button: WIDE_BUTTON, label: WIDE_LABEL }
 }
 

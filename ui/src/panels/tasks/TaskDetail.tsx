@@ -50,6 +50,7 @@ import { HeaderUnseenDot } from '@/panels/tasks/UnseenDot'
 import type { ActionHandlers } from '@/panels/tasks/agent-actions'
 import { useAgentFrame, type AgentFrame } from '@/panels/tasks/agent-frame'
 import { diffOpenerOf, panelOpeners, rightPanel, useAgentPanel } from '@/panels/tasks/agent-panel'
+import { HeaderState } from '@/panels/tasks/calm/HeaderState'
 import type { CommandHost, SettingsRequest } from '@/panels/tasks/commands/types'
 import { planPlaces } from '@/panels/tasks/plan-places'
 import { DiffOpenerContext } from '@/panels/tasks/turn-edits'
@@ -260,7 +261,6 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   const todos = stream.todos ?? task.todos
   const plan = planPlaces({
     calm,
-    tile: frame !== null,
     running: status === 'running',
     taskId: task.id,
     todos,
@@ -269,8 +269,18 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   const pill = (
     <>
       <HeaderUnseenDot unseen={task.unseen} status={status} />
-      <StatusPill status={shownStatus} subagents={runningSubagents} />
-      {plan.header}
+      {calm ? (
+        <HeaderState
+          task={task}
+          status={shownStatus}
+          subagents={runningSubagents}
+          todos={todos}
+          tile={frame !== null}
+          requests={panel === null ? null : { pressed: panel.shown === 'requests', toggle: requestsPane.toggle }}
+        />
+      ) : (
+        <StatusPill status={shownStatus} subagents={runningSubagents} />
+      )}
       {badges}
     </>
   )

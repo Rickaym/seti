@@ -10,7 +10,6 @@ import { AgentTick } from './AgentTick'
 import { HeaderMenu } from './HeaderMenu'
 import { HeaderPrs } from './HeaderPrs'
 import { useCrumb } from './header-crumb'
-import { HeaderRequests, ToolRule } from './header-parts'
 
 /** One step of the crumb before a name: where the agent works, or a parent to go back to. */
 export function Crumb({ children }: { children: ReactNode }) {
@@ -60,10 +59,7 @@ export function CalmHeaderRow({ color, crumbs, title, tools }: HeaderRowProps) {
         {crumbs}
         {title}
       </div>
-      <div
-        data-slot="tools"
-        className="flex min-w-0 shrink items-center gap-0.5 [&>[data-tool-rule]:first-child]:hidden"
-      >
+      <div data-slot="tools" className="flex min-w-0 shrink items-center gap-1">
         {tools}
       </div>
     </div>
@@ -105,8 +101,8 @@ export function CalmFrameHeader({ task, title, subtasks, settings, running, on }
 }
 
 /**
- * The open agent's header in the Calm layout, one row: the crumb, the name and the state mark;
- * then its requests, its current PR, Files and Terminal, More and the cog.
+ * The open agent's header in the Calm layout, one row: the crumb, the name and its state phrase;
+ * then its current PR, Files, Diff and Terminal, More and the cog.
  */
 export function CalmAgentHeader({ task, title, subtasks, settings, running, on, panel }: CalmAgentHeaderProps) {
   const crumb = useCrumb(task)
@@ -117,11 +113,8 @@ export function CalmAgentHeader({ task, title, subtasks, settings, running, on, 
       title={title}
       tools={
         <>
-          <HeaderRequests taskId={task.id} pressed={panel.shown === 'requests'} onToggle={on.requests} />
           <HeaderPrs task={task} />
-          <ToolRule />
           <PanelButtons panel={panel} />
-          <ToolRule />
           <HeaderMenu task={task} subtasks={subtasks} running={running} on={on} />
           {settings}
         </>
