@@ -14,6 +14,7 @@ const TONE: Readonly<Record<GlyphState, string>> = {
   error: 'text-destructive',
   interrupted: 'text-foreground',
   stopped: 'text-muted-foreground',
+  waiting: 'text-muted-foreground',
   archived: 'text-muted-foreground',
 }
 
@@ -66,6 +67,14 @@ function GlyphShape({ state }: { state: GlyphState }) {
         <>
           <rect {...OUTLINE} />
           <path d="M9.25 3.5V7.25A2 2 0 0 1 7.25 9.25H3.5Z" fill="currentColor" />
+        </>
+      )
+    case 'waiting':
+      return (
+        <>
+          <rect {...OUTLINE} />
+          <rect x={3.1} y={3} width={1.3} height={4} rx={0.5} fill="currentColor" />
+          <rect x={5.6} y={3} width={1.3} height={4} rx={0.5} fill="currentColor" />
         </>
       )
     case 'stopped':

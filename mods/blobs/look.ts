@@ -13,6 +13,7 @@ export const EXPRESSION: Readonly<Record<TaskDisplayStatus, Expression>> = {
   stopped: 'neutral',
   error: 'error',
   interrupted: 'neutral',
+  waiting: 'asleep',
 }
 
 export const SIZES = ['Small', 'Medium', 'Large'] as const

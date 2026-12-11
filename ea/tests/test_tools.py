@@ -237,6 +237,30 @@ async def test_stop_task(tools: EaTools, fake_seti: FakeSeti) -> None:
     assert "is not running; it is idle" in idle.text
 
 
+async def test_an_agent_waiting_for_its_usage_limit_shows_when_it_continues_and_can_be_stopped(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    task = next(t for t in fake_seti.tasks if t["id"] == TASK_LOGOUT)
+    task["status"] = "waiting"
+    task["limit_wait"] = {
+        "kind": "plan",
+        "resets_at": "2026-09-27T14:00:00.000Z",
+        "continues_at": "2026-09-27T14:01:00.000Z",
+        "reason": "You've hit your limit, resets 2pm",
+        "continues": 0,
+    }
+    listed = (await tools.call("list_tasks", {})).text
+    assert "Fix the logout button: waiting for its usage limit, continues by itself in 2 hours" in listed
+    detail = (await tools.call("get_task", {"task": "logout"})).text
+    assert (
+        "A usage limit stopped its turn (You've hit your limit, resets 2pm); it continues by itself in 2 hours."
+        in detail
+    )
+    stopped = await tools.call("stop_task", {"task": "logout"})
+    assert stopped.ok
+    assert fake_seti.posts() == [(f"/api/tasks/{TASK_LOGOUT}/stop", {})]
+
+
 async def test_hand_over_updates(tools: EaTools, fake_seti: FakeSeti) -> None:
     result = await tools.call("hand_over_updates", {"task": "logout"})
     assert result.ok

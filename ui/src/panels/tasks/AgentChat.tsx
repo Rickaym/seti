@@ -6,6 +6,7 @@ import { confirmedIds } from '@/lib/pending-sends'
 import { CompactingNote } from '@/panels/tasks/CompactingNote'
 import { Composer } from '@/panels/tasks/Composer'
 import { TaskFailure } from '@/panels/tasks/FailureNotice'
+import { LimitWaitNotice } from '@/panels/tasks/LimitWaitNotice'
 import { PendingSends } from '@/panels/tasks/PendingSends'
 import { QuickReplies } from '@/panels/tasks/QuickReplies'
 import { RequestCards } from '@/panels/tasks/RequestCards'
@@ -93,6 +94,7 @@ export function AgentChat({
         {(status === 'error' || status === 'interrupted') && (
           <TaskFailure task={task} status={status} onChanged={host.onChanged} />
         )}
+        {status === 'waiting' && <LimitWaitNotice task={task} onChanged={host.onChanged} />}
         {compacting !== null && <CompactingNote since={compacting} />}
         {shell !== null && (
           <div className="mt-3">
