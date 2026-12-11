@@ -158,7 +158,10 @@ function LiveBar({ call, open, details, onToggle, onMic, onHangUp }: LiveProps) 
   const line = latestLine(call.captions)
   const micLabel = micOn ? 'Mute microphone' : 'Unmute microphone'
   return (
-    <div className="flex h-full min-w-0 items-stretch bg-primary/10" data-testid="ea-bar">
+    <div
+      className="flex h-full min-w-0 items-stretch bg-primary/10 calm:my-1 calm:h-auto calm:overflow-hidden calm:rounded-lg calm:border calm:border-input calm:bg-card calm:max-md:my-0 calm:max-md:border-0 calm:max-md:bg-transparent"
+      data-testid="ea-bar"
+    >
       <button
         type="button"
         aria-label="EA call controls"
@@ -172,7 +175,7 @@ function LiveBar({ call, open, details, onToggle, onMic, onHangUp }: LiveProps) 
           data-testid="ea-light"
           data-wake={wakeLook(call)}
         />
-        <span className="font-semibold tracking-wider text-primary">EA</span>
+        <span className="font-semibold tracking-wider text-primary calm:tracking-[0.08em]">EA</span>
         <Hint text={listeningLocally(call) ? LOCAL_HINT : undefined}>
           <span className="text-foreground/80" data-testid="ea-bar-status">
             {barStatus(call)}

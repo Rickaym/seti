@@ -10,7 +10,11 @@ import { asleep, callActive, type CallState } from './call-state'
 import { CALL_SHORTCUT } from './call-status'
 import type { EaCallStore } from './call-store'
 
-const PRESSED = 'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary'
+const PRESSED =
+  'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary calm:aria-pressed:border-foreground calm:aria-pressed:bg-accent calm:aria-pressed:text-foreground'
+
+/** Hang up keeps a red fill in Calm, the one destructive control on the call. */
+const HANG_UP = 'calm:bg-destructive calm:text-destructive-foreground calm:hover:bg-destructive/90'
 
 /** Touch screens have no hover, so their buttons skip the hint and grow to a thumb's size. */
 function Control({ hint, touch, ...props }: ComponentProps<typeof Button> & { hint: string; touch: boolean }) {
@@ -18,7 +22,7 @@ function Control({ hint, touch, ...props }: ComponentProps<typeof Button> & { hi
     <Button
       size={touch ? 'lg' : 'sm'}
       {...props}
-      className={cn('flex-1', touch ? 'h-11 px-1.5 text-sm' : 'h-8', props.className)}
+      className={cn('flex-1 calm:rounded-lg', touch ? 'h-11 px-1.5 text-sm' : 'h-8 calm:text-[13px]', props.className)}
     />
   )
   return touch ? button : <Hint text={hint}>{button}</Hint>
@@ -106,6 +110,7 @@ export function CallControls({ call, canStart, touch, className }: CallControlsP
         touch={touch}
         hint={`Hang up (${CALL_SHORTCUT.label})`}
         variant="destructive"
+        className={HANG_UP}
         onClick={() => void store.hangUp()}
       >
         <PhoneOff />

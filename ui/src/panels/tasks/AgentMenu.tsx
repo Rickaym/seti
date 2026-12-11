@@ -19,7 +19,8 @@ interface AgentMenuProps {
   dot?: boolean
 }
 
-function ActionItem({ action, onPick }: { action: AgentAction; onPick: (run: () => void) => void }) {
+/** One labeled row of a More actions menu, with its detail and its shortcut. */
+export function ActionItem({ action, onPick }: { action: AgentAction; onPick: (run: () => void) => void }) {
   const Icon = action.icon
   return (
     <DropdownMenuItem

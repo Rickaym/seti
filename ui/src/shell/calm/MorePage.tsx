@@ -1,10 +1,8 @@
-import { ChevronRight, CircleQuestionMark, Headset, MessagesSquare, Moon, Search } from 'lucide-react'
+import { ChevronRight, CircleQuestionMark, Headset, Moon, Search } from 'lucide-react'
 import { useId, type ComponentType, type ReactNode } from 'react'
 import { NavBottomViews } from '@/components/NavBottomViews'
 import { openPalette } from '@/components/palette/palette-store'
 import { openGuide } from '@/components/shortcuts/guide-store'
-import { useTeamChat, useTeamChatStore } from '@/components/team/team-context'
-import { unreadCount } from '@/components/team/team-store'
 import { useTheme } from '@/components/theme/theme-context'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -29,21 +27,6 @@ function Row({ icon: Icon, label, end, onSelect }: RowProps) {
       <span className="flex-1">{label}</span>
       {end ?? <ChevronRight className="size-4 text-muted-foreground" />}
     </button>
-  )
-}
-
-function GroupChatRow() {
-  const store = useTeamChatStore()
-  const unread = unreadCount(useTeamChat())
-  return (
-    <Row
-      icon={MessagesSquare}
-      label="Group chat"
-      end={unread > 0 ? <span className="text-xs text-muted-foreground tabular-nums">{unread} unread</span> : null}
-      onSelect={() => {
-        store.toggle()
-      }}
-    />
   )
 }
 
@@ -95,7 +78,6 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
             navigate('ea')
           }}
         />
-        <GroupChatRow />
         <Row icon={CircleQuestionMark} label="Shortcuts" onSelect={openGuide} />
         <DarkModeRow />
       </div>

@@ -16,7 +16,7 @@ const ROUND =
   'size-8.5 rounded-[11px] disabled:bg-primary disabled:text-primary-foreground disabled:opacity-35 pointer-coarse:size-11 pointer-coarse:rounded-[14px]'
 
 /** Send in the Calm box, for keyboards as well as touch. */
-function CalmSend({ label, disabled, onSend }: SendProps) {
+export function CalmSend({ label, disabled, onSend }: SendProps) {
   return (
     <Hint text={`${label} (Enter)`} side="top">
       <Button
@@ -34,8 +34,8 @@ function CalmSend({ label, disabled, onSend }: SendProps) {
   )
 }
 
-function StopButton({ shell, onStop }: { shell: boolean; onStop: () => void }) {
-  const what = shell ? 'shell command' : 'agent'
+/** Stop in the Calm box, where Send was; `what` names what it stops, such as the reply. */
+export function CalmStop({ what, onStop }: { what: string; onStop: () => void }) {
   return (
     <Hint text={`Stop the ${what} (Esc)`} side="top">
       <Button aria-label={`Stop the ${what}`} className={ROUND} onMouseDown={keepFocus} onClick={onStop}>
@@ -77,7 +77,7 @@ export function CalmBar({ host, attach, find, touch, interrupt, running, typed, 
       {touch && <FindButton find={find} />}
       {running.agent && !empty && interrupt}
       {(running.agent || running.shell) && empty ? (
-        <StopButton shell={running.shell} onStop={onStop} />
+        <CalmStop what={running.shell ? 'shell command' : 'agent'} onStop={onStop} />
       ) : (
         <CalmSend {...send} />
       )}

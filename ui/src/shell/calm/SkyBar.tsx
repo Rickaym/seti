@@ -1,10 +1,8 @@
 import { PanelLeft } from 'lucide-react'
 import { Hint } from '@/components/Hint'
-import { ScrollFade } from '@/components/ScrollFade'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { SkyArea } from '@/components/sky/SkyArea'
 import { SkyStatus } from '@/components/status-bar/SkyStatus'
-import { TeamChatToggle } from '@/components/team/TeamChatToggle'
 import { Button } from '@/components/ui/button'
 import { toggleCalmSidebar, useCalmSidebarOpen } from './sidebar-state'
 
@@ -41,12 +39,7 @@ export function SkyBar() {
         <SidebarToggle />
       </div>
       <SkyArea phone={false} />
-      <div data-slot="sky-status" className="flex min-w-0 shrink items-stretch pr-1">
-        <SkyStatus phone={false} />
-        <div className="flex items-center border-l border-border pl-1">
-          <TeamChatToggle className="size-7 rounded-md" />
-        </div>
-      </div>
+      <SkyStatus phone={false} />
     </header>
   )
 }
@@ -56,15 +49,10 @@ export function SkyStrip() {
   return (
     <header
       data-slot="app-header"
-      className="box-content flex h-8 shrink-0 items-stretch border-b border-border bg-sidebar pt-[env(safe-area-inset-top)] text-xs select-none typing:hidden"
+      className="box-content flex h-11 shrink-0 items-stretch border-b border-border bg-sidebar pt-[env(safe-area-inset-top)] text-xs select-none typing:hidden"
     >
       <SkyArea phone />
-      <ScrollFade
-        data-slot="sky-status"
-        className="flex max-w-[50%] min-w-0 shrink-0 items-stretch [scrollbar-width:none]"
-      >
-        <SkyStatus phone />
-      </ScrollFade>
+      <SkyStatus phone />
     </header>
   )
 }
