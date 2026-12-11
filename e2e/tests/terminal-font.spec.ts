@@ -1,6 +1,6 @@
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, screenRows, shellRows, terminalButton, terminalIn } from './support/terminal.js'
+import { run, screenOf, screenRows, shellRows, terminalIn, openTerminalAlone } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -8,7 +8,7 @@ test('Ctrl+= and Ctrl+- size the terminal font, the shell follows, and the size 
   page,
 }) => {
   await page.goto('/#settings')
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await run(terminal, 'echo ready-$((1+1))')
   await expect(screenOf(terminal)).toContainText('ready-2')

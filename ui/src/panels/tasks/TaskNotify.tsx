@@ -21,7 +21,7 @@ export function TaskNotify({ task, onChanged }: { task: Task; onChanged: () => v
       label="Notify"
       hint={
         on
-          ? 'Its finished turns and failures notify you. Switch off to mute it on every device.'
+          ? 'Turns you started notify you when they finish; failures always do. Switch off to mute it everywhere.'
           : 'Muted on every device: no push, toast or chime for it. Switch on to notify again.'
       }
     />

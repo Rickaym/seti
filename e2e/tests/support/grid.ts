@@ -1,6 +1,8 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task, WorkspaceEntry, WorkspaceGrid } from '@seti/shared'
+import { pickMore } from './calm-header.js'
 import { apiData, expect } from './fixtures.js'
+import { calmFrame } from './frame.js'
 
 /** Starts an agent on the fake Claude Code, which answers each message with "Done.". */
 export async function startAgent(request: APIRequestContext, title: string): Promise<string> {
@@ -11,6 +13,15 @@ export async function startAgent(request: APIRequestContext, title: string): Pro
   const { id } = ((await response.json()) as Envelope<Task>).data
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).status).toBe('idle')
   return id
+}
+
+/** Puts the open agent in the grid: its header's button, or the header's More menu in Calm. */
+export async function openInGrid(page: Page): Promise<void> {
+  if (calmFrame(page)) {
+    await pickMore(page, 'Open in grid')
+    return
+  }
+  await page.getByRole('button', { name: 'Open in grid' }).click()
 }
 
 export const grid = (page: Page) => page.getByTestId('agent-grid')

@@ -1,6 +1,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Task } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
+import { agentList } from './support/frame.js'
 import { gridStorage } from './support/grid-perf.js'
 import { expectHint } from './support/hint.js'
 import { startAgent } from './support/many-prs.js'
@@ -8,7 +9,7 @@ import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-const rowOf = (page: Page, id: string) => page.getByRole('main').locator(`[data-task-id="${id}"]`)
+const rowOf = (page: Page, id: string) => agentList(page).locator(`[data-task-id="${id}"]`)
 const dot = (scope: Locator) => scope.getByRole('img', { name: 'unseen' })
 const unseen = async (request: APIRequestContext, id: string) => (await apiData<Task>(request, `/tasks/${id}`)).unseen
 

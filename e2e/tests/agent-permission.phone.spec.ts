@@ -21,7 +21,7 @@ test('a permission request fits the phone and is answered with a tap', async ({ 
 
   await page.goto('/#agents')
   const row = needsYouList(page).locator(`[data-task-id="${id}"]`)
-  await row.getByRole('button').tap()
+  await row.getByRole('button').first().tap()
   const card = page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })
   await expect(card).toContainText(PERMISSION_COMMAND)
   await expectFitsPhone(page, 'permission request')

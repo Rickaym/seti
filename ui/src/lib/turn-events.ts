@@ -1,7 +1,7 @@
 import {
   listedStatus,
-  needsYou,
   tierToasts,
+  turnAttention,
   type AgentNotifyKind,
   type NotificationSettings,
   type TaskListEntry,
@@ -32,16 +32,12 @@ function changedSince(task: TaskListEntry, previous: Seen, since: number): boole
     : updated > Date.parse(before)
 }
 
-function kindOf(task: TaskListEntry): AgentNotifyKind | null {
-  const shown = listedStatus(task)
-  if (needsYou(task.status) || needsYou(shown)) {
-    return 'needs_you'
-  }
-  return task.status === 'idle' && shown !== 'running' ? 'finished' : null
-}
+const kindOf = (task: TaskListEntry): AgentNotifyKind | null =>
+  turnAttention(task.status, listedStatus(task), task.turn_origin)
 
 /**
- * Agents whose status changed since the previous list into a finished turn or a needs-you state.
+ * Agents whose status changed since the previous list into a needs-you state, or into a finished
+ * turn the user started or took part in.
  * Only status changes move updated_at, so a turn that started and ended between two polls counts,
  * as does an agent started and finished between them. The first list only sets the baseline.
  */

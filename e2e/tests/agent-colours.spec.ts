@@ -3,6 +3,7 @@ import type { Task } from '@seti/shared'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { expandColors, openAgentSettings } from './support/agent-settings.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { openInGrid } from './support/grid.js'
 
 /** The stripe and tint the page fitted for an element's agent colour, as computed rgb(). */
 async function inkOf(element: Locator): Promise<{ stripe: string; tint: string }> {
@@ -104,7 +105,7 @@ test('a preset or a typed hex marks the row, header, grid frame and reply box, p
   await expect(page.getByRole('option', { name: new RegExp(title) })).toHaveAttribute('data-agent-color', '#3388ff')
   await page.keyboard.press('Escape')
 
-  await main.getByRole('button', { name: 'Open in grid' }).click()
+  await openInGrid(page)
   const panel = page.locator('[data-grid-panel]').filter({ has: page.getByRole('heading', { name: title }) })
   await expect(panel).toHaveAttribute('data-agent-color', '#3388ff')
   expect(await frameOf(panel)).toBe(light.stripe)
