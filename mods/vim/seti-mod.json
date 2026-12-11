@@ -1,7 +1,7 @@
 {
   "id": "vim",
   "name": "Vim mode",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "seti": "^1.20",
   "description": "Single keys scroll and move between panels on a wide screen.",
   "author": "Seti",

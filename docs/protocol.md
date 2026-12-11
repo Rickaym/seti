@@ -3350,7 +3350,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - PUB-7: A share page is rendered once per published version, never on request, with no script
   or cookie, `no-store`, `noindex`, `no-referrer`, `nosniff` and `default-src 'none'`; downloads
   are never HTML or SVG. A file is shared only after path checks, a key and credential name deny
-  list, `share_size` and a secret scan.
+  list, `share_size` and a secret scan. The page wears Seti's Calm palette and type, light or dark
+  by the viewer's scheme, under one thin bar, with the faces the viewer has installed.
   This holds for every share but a rendered HTML share's page (PUB-10), whose code view at `/code`
   is this page.
 - PUB-10: An HTML file's share always renders as a page; there is no setting to turn it off. A

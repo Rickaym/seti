@@ -1,7 +1,7 @@
 {
   "id": "side-chat",
   "name": "Side chat",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "seti": "^1.25",
   "description": "Ask an agent about its work with /btw, without interrupting it; each answer stays in its transcript as an aside.",
   "author": "Seti",
