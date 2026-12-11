@@ -2,6 +2,7 @@ import type { Task } from '@seti/shared'
 import { Activity, KeyRound, Settings, SlidersHorizontal, Users, X, type LucideIcon } from 'lucide-react'
 import { memo, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -21,6 +22,7 @@ import { HeldBack } from '@/panels/tasks/StartFacts'
 import { TaskLocation } from '@/panels/tasks/TaskLocation'
 import type { SettingsRequest } from '@/panels/tasks/commands/types'
 import { SettingRows, type RowContext } from '@/panels/tasks/settings-rows'
+import { settingsStyle } from '@/panels/tasks/settings-style'
 import { useArchive } from '@/panels/tasks/useArchive'
 import { useCogState, type SectionId } from '@/panels/tasks/useCogState'
 import { useRestartAction } from '@/panels/tasks/useSessionRestart'
@@ -53,11 +55,15 @@ interface TaskSettingsProps {
   request?: SettingsRequest | null
 }
 
-/** The cog's size and wide label; framed agents take the smaller size and no label. */
-const cogStyle = (compact?: boolean) =>
-  compact === true
-    ? { size: 'icon-xs' as const, button: undefined, label: 'hidden' }
+/** The cog's size and wide label; framed agents take the smaller size and no label, Calm no label. */
+function cogStyle(compact: boolean | undefined, calm: boolean) {
+  if (compact === true) {
+    return { size: 'icon-xs' as const, button: undefined, label: 'hidden' }
+  }
+  return calm
+    ? { size: 'icon-sm' as const, button: undefined, label: 'hidden' }
     : { size: 'icon-sm' as const, button: WIDE_BUTTON, label: WIDE_LABEL }
+}
 
 const roleOwner = (task: Task): RoleOwner => ({
   packsPath: `/tasks/${task.id}/context-packs`,
@@ -67,7 +73,7 @@ const roleOwner = (task: Task): RoleOwner => ({
 
 /** What is not needed at a glance, behind a cog: a popover, or a bottom sheet on phones. */
 /** One tab's rows; an edge with more rows past it fades, so a phone sees the tab scrolls. */
-function SectionPanel({ id, children }: { id: SectionId; children: ReactNode }) {
+function SectionPanel({ id, className, children }: { id: SectionId; className: string; children: ReactNode }) {
   const { ref, edges } = useScrollEdges('y')
   return (
     <TabsContent
@@ -75,7 +81,7 @@ function SectionPanel({ id, children }: { id: SectionId; children: ReactNode }) 
       value={id}
       data-fade-top={edges.start ? '' : undefined}
       data-fade-bottom={edges.end ? '' : undefined}
-      className="min-h-56 overflow-y-auto overscroll-contain px-3 py-3 max-md:min-h-72 max-md:px-4"
+      className={className}
     >
       {children}
     </TabsContent>
@@ -98,7 +104,9 @@ export const TaskSettings = memo(function TaskSettingsView({
   const { open, setOpen, section, setSection, accessOpen, setAccessOpen, roleFocus, workspaceFocus, onOpenChange } =
     useCogState(task, request)
   const narrow = useNarrow()
-  const cog = cogStyle(compact)
+  const [calm] = useCalmLayout()
+  const look = settingsStyle(calm)
+  const cog = cogStyle(compact, calm)
   const [newRole, setNewRole] = useState<string | null>(null)
   const focusContent = (e: Event) => {
     e.preventDefault()
@@ -161,6 +169,16 @@ export const TaskSettings = memo(function TaskSettingsView({
       </SessionFields>
     ),
   }
+  const tabs = (
+    <TabsList variant={look.tabsVariant} aria-label="Sections" className={look.tabsList}>
+      {SECTIONS.map(({ id, label, icon: Icon }) => (
+        <TabsTrigger key={id} value={id} className={look.tabsTrigger}>
+          <Icon aria-hidden />
+          {label}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  )
   const details = (
     <Tabs
       value={section}
@@ -171,24 +189,9 @@ export const TaskSettings = memo(function TaskSettingsView({
       aria-label="Agent details"
       className="min-h-0 flex-1 gap-0"
     >
-      <TabsList
-        variant="line"
-        aria-label="Sections"
-        className="w-full shrink-0 justify-start gap-0 border-b border-border px-1 group-data-horizontal/tabs:h-9 pointer-coarse:group-data-horizontal/tabs:h-auto"
-      >
-        {SECTIONS.map(({ id, label, icon: Icon }) => (
-          <TabsTrigger
-            key={id}
-            value={id}
-            className="flex-none px-2 max-md:flex-1 pointer-coarse:min-h-11 [&_svg:not([class*='size-'])]:size-3.5"
-          >
-            <Icon aria-hidden />
-            {label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
+      {look.tabsBand === null ? tabs : <div className={look.tabsBand}>{tabs}</div>}
       {SECTIONS.map(({ id }) => (
-        <SectionPanel key={id} id={id}>
+        <SectionPanel key={id} id={id} className={look.panel}>
           {panels[id]}
         </SectionPanel>
       ))}
@@ -238,14 +241,15 @@ export const TaskSettings = memo(function TaskSettingsView({
               side="bottom"
               showCloseButton={false}
               aria-describedby={undefined}
-              className="max-h-[calc(var(--app-height,100dvh)-env(safe-area-inset-top)-1.5rem)] gap-0"
+              className={look.sheet}
               tabIndex={-1}
               onOpenAutoFocus={focusContent}
               onFocusOutside={keepForDialogs}
               onPointerDownOutside={keepForDialogs}
             >
-              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1 pr-1 pl-4">
-                <SheetTitle className="min-w-0 truncate text-sm font-semibold">Agent settings</SheetTitle>
+              {calm && <div aria-hidden className="mx-auto mt-2 h-1.25 w-9.5 shrink-0 rounded-full bg-input" />}
+              <div className={look.sheetHead}>
+                <SheetTitle className={look.sheetTitle}>Agent settings</SheetTitle>
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -258,7 +262,7 @@ export const TaskSettings = memo(function TaskSettingsView({
                 </Button>
               </div>
               {details}
-              <div className="shrink-0 border-t border-border px-4 py-2.5">{actions}</div>
+              <div className={look.footer(true)}>{actions}</div>
             </SheetContent>
           </Sheet>
         </>
@@ -274,14 +278,14 @@ export const TaskSettings = memo(function TaskSettingsView({
           </Hint>
           <PopoverContent
             align="end"
-            className="max-h-(--radix-popover-content-available-height) w-[26rem] gap-0 overflow-hidden p-0"
+            className={look.popover}
             tabIndex={-1}
             onOpenAutoFocus={focusContent}
             onFocusOutside={keepForDialogs}
             onPointerDownOutside={keepForDialogs}
           >
             {details}
-            <div className="shrink-0 border-t border-border px-3 py-2.5">{actions}</div>
+            <div className={look.footer(false)}>{actions}</div>
           </PopoverContent>
         </Popover>
       )}
