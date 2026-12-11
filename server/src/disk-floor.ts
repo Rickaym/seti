@@ -17,7 +17,7 @@ import { diskWaits } from './store/disk-waits.js'
 
 const GB = 1024 ** 3
 /** `floor_min`: no new work starts under Seti's failure level, or this much free if more. */
-export const WORK_FLOOR_MIN_BYTES = 10 * GB
+const WORK_FLOOR_MIN_BYTES = 10 * GB
 /** `floor_clear`: work starts again a fifth above the floor, so a disk near it does not flap. */
 const CLEAR_SHARE = 1.2
 /** `floor_critical`: at half the floor the database reserve goes to PostgreSQL. */
