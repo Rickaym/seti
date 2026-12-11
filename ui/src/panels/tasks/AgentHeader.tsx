@@ -107,8 +107,6 @@ interface AgentHeaderProps {
   pill: ReactNode
   /** The status as a small light, for the phone's one-row header. */
   light: ReactNode
-  /** The light, its word and the badges, which the Calm header shows in place of the pill. */
-  state: ReactNode
   subtasks: readonly SubtaskBrief[]
   /** The title as it is being renamed, or null. */
   titleDraft: string | null
@@ -199,7 +197,7 @@ export function AgentHeader(props: AgentHeaderProps) {
     >
       <div className="flex items-center gap-2">
         <TaskTitle task={task} onChanged={onChanged} draft={titleDraft} onDraftChange={onTitleDraft} />
-        {calm ? props.state : pill}
+        {pill}
       </div>
     </DetailHeader>
   )

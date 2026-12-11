@@ -63,7 +63,7 @@ test('Calm notices are plain lines; only the failed call and the stopped turn ta
   const card = transcript(page).getByTestId('subtask-card')
   await expect(card).toContainText(CALM_NOTICES.subagent)
   await expect(card.locator('[data-subtask-status]')).toHaveText('done')
-  await expect(card.locator('[data-subtask-status] [role="img"]')).not.toHaveCSS('color', failure)
+  await expect(card.locator('[data-subtask-status] [data-glyph="complete"]')).not.toHaveCSS('color', failure)
 
   const stopped = page.getByRole('region', { name: 'Turn failed' })
   await expect(stopped.getByRole('button', { name: 'Retry turn' })).toBeVisible()

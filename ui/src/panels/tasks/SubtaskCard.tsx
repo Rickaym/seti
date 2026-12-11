@@ -3,6 +3,8 @@ import { ArrowUpRight, Bot, ChevronRight, FileText, GitPullRequest } from 'lucid
 import { useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { StatusGlyph } from '@/components/StatusGlyph'
+import type { GlyphState } from '@/components/glyph-name'
 import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -13,7 +15,7 @@ import { progressLine, SUBTASK_LABEL, subtaskElapsed, subtaskRouteId } from '@/l
 import { toast } from '@/lib/toast'
 import { fullInputText, inputString, type ToolResultRef, type ToolUseBlock } from '@/lib/transcript'
 import { cn } from '@/lib/utils'
-import { SubtaskLight, SubtaskPill } from '@/panels/tasks/StatusPill'
+import { SubtaskPill } from '@/panels/tasks/StatusPill'
 import { ToolOutput } from '@/panels/tasks/ToolCall'
 import { TrimmedText } from '@/panels/tasks/TrimmedText'
 
@@ -138,6 +140,14 @@ function CardPrs({ urls }: { urls: readonly string[] }) {
   )
 }
 
+const GLYPH: Record<SubtaskStatus, GlyphState> = {
+  running: 'running',
+  completed: 'complete',
+  failed: 'error',
+  stopped: 'stopped',
+  unknown: 'idle',
+}
+
 /** The subagent's state: the pill, or in the Calm layout its glyph and word without a tint. */
 function SubtaskMark({ status }: { status: SubtaskStatus }) {
   const [calm] = useCalmLayout()
@@ -145,14 +155,8 @@ function SubtaskMark({ status }: { status: SubtaskStatus }) {
     return <SubtaskPill status={status} />
   }
   return (
-    <span
-      className={cn(
-        'flex shrink-0 items-center gap-1.5 text-muted-foreground',
-        status !== 'failed' && status !== 'running' && '[&_[role=img]]:text-muted-foreground',
-      )}
-      data-subtask-status={status}
-    >
-      <SubtaskLight status={status} />
+    <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground" data-subtask-status={status}>
+      <StatusGlyph state={GLYPH[status]} label={null} />
       {SUBTASK_LABEL[status]}
     </span>
   )
