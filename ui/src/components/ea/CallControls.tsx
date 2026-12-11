@@ -22,7 +22,7 @@ function Control({ hint, touch, ...props }: ComponentProps<typeof Button> & { hi
     <Button
       size={touch ? 'lg' : 'sm'}
       {...props}
-      className={cn('flex-1 calm:rounded-lg', touch ? 'h-11 px-1.5 text-sm' : 'h-8 calm:text-ui', props.className)}
+      className={cn('flex-1 calm:rounded-lg', touch ? 'h-11 px-1.5 text-sm' : 'h-8 calm:text-meta', props.className)}
     />
   )
   return touch ? button : <Hint text={hint}>{button}</Hint>
