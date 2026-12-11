@@ -18,7 +18,7 @@ export async function startLayout(context: BrowserContext, layout: Layout): Prom
   }
 }
 
-/** Reaches a part of the frame the classic way; Calm parts land with the Calm frame. */
+/** Reaches a part of the frame the classic way, or the Calm way once the Calm frame draws it. */
 function inFrame(page: Page, part: string, classic: () => Locator, calm?: () => Locator): Locator {
   if (layouts.get(page.context()) === 'calm') {
     if (calm === undefined) {
@@ -132,13 +132,15 @@ export const menuItem = (page: Page, name: string, options: NameOptions = {}) =>
 
 /** The settings groups and pages: the sidebar takeover under a Back row in Calm, or More. */
 export const settingsNav = (page: Page) =>
-  inFrame(page, 'the settings navigation', () =>
-    page.getByRole('main').getByRole('navigation', { name: 'Settings pages' }),
+  inFrame(
+    page,
+    'the settings navigation',
+    () => page.getByRole('main').getByRole('navigation', { name: 'Settings pages' }),
+    () => page.getByRole('navigation', { name: 'Settings pages' }),
   )
 
 /** The button that opens one settings page, such as About or JSON. */
-export const settingsPageButton = (page: Page, name: string) =>
-  inFrame(page, 'settings page buttons', () => settingsNav(page).getByRole('button', { name }))
+export const settingsPageButton = (page: Page, name: string) => settingsNav(page).getByRole('button', { name })
 
 /** The Needs you group of the agents: the Calm sidebar tray, the Agents tab on the phone. */
 export const needsYouList = (page: Page) =>

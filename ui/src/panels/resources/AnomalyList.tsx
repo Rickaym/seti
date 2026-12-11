@@ -1,6 +1,7 @@
 import type { Anomaly } from '@seti/shared'
 import { OctagonAlert, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { CALM_FRAME } from '@/panels/settings/card-style'
 
 /** Everything flagged now, the most severe first; a task's anomaly links to the task. */
 export function AnomalyList({ anomalies }: { anomalies: readonly Anomaly[] }) {
@@ -8,7 +9,10 @@ export function AnomalyList({ anomalies }: { anomalies: readonly Anomaly[] }) {
     return null
   }
   return (
-    <section aria-label="Anomalies" className="border border-border bg-card text-xs">
+    <section
+      aria-label="Anomalies"
+      className={cn('border border-border bg-card text-xs', CALM_FRAME, 'calm:overflow-hidden')}
+    >
       <h3 className="border-b border-border px-3 py-2 text-sm font-semibold">
         {anomalies.length} {anomalies.length === 1 ? 'anomaly' : 'anomalies'}
       </h3>

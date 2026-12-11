@@ -13,6 +13,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { readStored, writeStored } from '@/lib/dismissals'
 import { REVEAL_EVENT } from '@/lib/route'
+import { cn } from '@/lib/utils'
+import { CARD_FRAME, CARD_HEAD, CARD_TITLE } from './card-style'
 import { SettingsPageContext } from './json/json-card'
 
 const KEY = 'seti.settings.open:'
@@ -79,15 +81,9 @@ export function FoldedCard({
     }
   }, [open])
   return (
-    <section
-      ref={card}
-      id={id}
-      aria-label={title}
-      data-folded={open ? undefined : ''}
-      className="scroll-mt-4 border border-border bg-card text-xs"
-    >
-      <div className="flex min-h-9 items-center justify-between gap-3 px-3 py-2 max-[48rem]:flex-wrap max-[48rem]:gap-y-1">
-        <h3 className="min-w-0 text-sm font-semibold wrap-anywhere">{title}</h3>
+    <section ref={card} id={id} aria-label={title} data-folded={open ? undefined : ''} className={CARD_FRAME}>
+      <div className={cn(CARD_HEAD, !open && 'calm:pb-3.5')}>
+        <h3 className={CARD_TITLE}>{title}</h3>
         <div className="flex items-center gap-3 max-[48rem]:ml-auto">
           {open && actions}
           <Button
@@ -105,7 +101,7 @@ export function FoldedCard({
           </Button>
         </div>
       </div>
-      <div ref={body} id={bodyId} className={open ? 'border-t border-border' : undefined}>
+      <div ref={body} id={bodyId} className={open ? 'border-t border-border calm:border-t-0' : undefined}>
         {children}
       </div>
     </section>
