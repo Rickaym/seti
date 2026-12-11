@@ -62,6 +62,7 @@ export const brief = (task: Task | TaskListEntry) => ({
   workspace_id: task.workspace_id,
   ...(task.status_line === null ? {} : { status_line: task.status_line }),
   ...(task.last_error === null ? {} : { last_error: task.last_error }),
+  ...(task.limit_wait === null ? {} : { limit_wait: task.limit_wait }),
   ...('question' in task && task.question !== null ? { question: task.question } : {}),
   ...(task.archived_at === null ? {} : { archived_at: task.archived_at }),
 })
@@ -89,7 +90,8 @@ const listTasks = setiTool({
 
 const stopTaskTool = setiTool({
   name: 'stop_task',
-  description: "Stop another agent's running turn. You cannot stop yourself.",
+  description:
+    "Stop another agent's running turn, or keep one waiting for its usage limit from continuing by itself. You cannot stop yourself.",
   input: { task: taskRef },
   run: async ({ task: ref }, ctx) => {
     const task = await liveTask(ref)
@@ -350,7 +352,7 @@ const restartAgentSession = setiTool({
 const retryAgentTurn = setiTool({
   name: 'retry_agent_turn',
   description:
-    "Send another agent's last message again, unchanged, as after a turn that failed or that a Seti restart cut off. With switch_back_model, send /model with the model Claude Code switched away from after a safeguard refused a request, like the agent's Switch back button; it waits until the turn ends.",
+    "Send another agent's last message again, unchanged, as after a turn that failed or that a Seti restart cut off; for an agent waiting for its usage limit, this continues it now. With switch_back_model, send /model with the model Claude Code switched away from after a safeguard refused a request, like the agent's Switch back button; it waits until the turn ends.",
   input: {
     task: taskRef,
     switch_back_model: z

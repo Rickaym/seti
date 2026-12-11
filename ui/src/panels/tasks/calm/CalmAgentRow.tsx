@@ -11,10 +11,10 @@ import { ModAgentAccent } from '@/panels/tasks/ModAgentAccent'
 import { ModStatusMarker } from '@/panels/tasks/ModStatusMarker'
 import { UnseenDot } from '@/panels/tasks/UnseenDot'
 import { AGENT_DRAG_TYPE, rowHint, type AgentRow } from '@/panels/tasks/agent-list'
-import { reasonLine, statusLightTitle } from '@/panels/tasks/status-label'
+import { statusLightTitle } from '@/panels/tasks/status-label'
 import { AgentTick } from './AgentTick'
 import { CalmArchiveButton, FADES_FOR_ARCHIVE } from './CalmArchiveButton'
-import { liveLine, stepCount } from './row-meta'
+import { liveLine, rowReason, stepCount } from './row-meta'
 import { CALM_ROW } from './row-style'
 
 const QUIET = new Set(['complete', 'stopped'])
@@ -61,7 +61,7 @@ function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
   )
 }
 
-/** The second line a Needs you row carries: why the agent cannot go on, in plain text. */
+/** A row's second line: why a Needs you agent cannot go on, or when a waiting one continues. */
 function ReasonLine({ text }: { text: string | null }) {
   return text === null ? null : (
     <span data-testid="status-line" className="block truncate text-xs text-muted-foreground">
@@ -72,7 +72,7 @@ function ReasonLine({ text }: { text: string | null }) {
 
 function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }: CalmAgentRowProps) {
   const { task, running, status } = row
-  const reason = place === 'needsYou' ? reasonLine(task, status) : null
+  const reason = rowReason(task, status, place)
   const live = status === 'running' ? liveLine(task, status) : null
   const hint = [rowHint(task, task.updated_at), statusLightTitle(status, running), reason ?? live]
   return (
@@ -129,7 +129,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
                 <RowFact row={row} place={place} />
               </span>
             </span>
-            {place === 'needsYou' && <ReasonLine text={reason} />}
+            <ReasonLine text={reason} />
           </span>
         </button>
       </Hint>

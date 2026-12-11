@@ -254,3 +254,22 @@ ALTER TABLE task ADD COLUMN unsandboxed_proxy BOOLEAN NOT NULL DEFAULT FALSE;
 
 /** The folder holding all of an agent's folders; null keeps the agent in the older layout. */
 export const TASK_ROOT = 'ALTER TABLE task ADD COLUMN root TEXT;'
+
+/**
+ * Agents resting until a usage limit lets them go on, one row each: the limit, when Seti
+ * continues them, and how many automatic continues ran since the user last acted. A row stays
+ * through an automatic continue, marked by `continued_at`, so a limit hit again counts.
+ */
+export const LIMIT_WAITS = `
+CREATE TABLE limit_wait (
+  task_id TEXT PRIMARY KEY REFERENCES task(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('plan', 'burst')),
+  resets_at TEXT,
+  continue_at TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  continues INTEGER NOT NULL DEFAULT 0,
+  since TEXT NOT NULL,
+  continued_at TEXT
+);
+CREATE INDEX limit_wait_due ON limit_wait (continue_at) WHERE continued_at IS NULL;
+`

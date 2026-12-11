@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { serveLimits } from './support/account-limits.js'
 import { expect, test } from './support/fixtures.js'
-import { statusItem } from './support/frame.js'
+import { reachStatusItem } from './support/frame.js'
 
 const accounts = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Accounts', exact: true })
 
@@ -49,7 +49,7 @@ test.describe('in the Calm layout', () => {
   test('the plan meter adds the fullest other window, and its hint lists every account', async ({ page }) => {
     await serveLimits(page)
     await page.goto('/#home')
-    const item = statusItem(page, /^Claude account/)
+    const item = await reachStatusItem(page, /^Claude account/)
     await expect(item).toHaveAccessibleName(/^Claude account: 5-hour 40%, weekly 20%.*; Home weekly 92%$/)
     const bars = item.getByTestId('usage-bar')
     await expect(bars).toHaveCount(2)
@@ -57,7 +57,7 @@ test.describe('in the Calm layout', () => {
     await expect(bars.last()).toHaveAttribute('data-level', 'warning')
 
     await item.hover()
-    const lines = page.getByRole('tooltip').getByTestId('account-lines')
+    const lines = page.getByTestId('account-lines').filter({ visible: true })
     await expect(lines).toContainText('Home: 5-hour 30%, weekly 92%')
     await expect(lines).toContainText('Work: 5-hour 40%, weekly 20%')
     await expect(lines).toContainText('openai: no limits to read')

@@ -58,7 +58,7 @@ between two steps; an interrupt; a hook at subagent start.
 - ENT-1: An agent MUST have: `id`, `title`, `cwd`, `sandbox`, `home_access`, `profile_id`,
   `seti_control`, `bypass_until`, `pr_urls`, `input_mode`, `session_id`, `status`, `model`,
   `cost_usd`, `last_error`, `archived_at`, `pinned`, `workspace_id`, `notifications_muted`,
-  `status_line`, `unseen`, `asking`, `closing_line`, `blocked`, `delegated_by`.
+  `status_line`, `unseen`, `asking`, `closing_line`, `blocked`, `limit_wait`, `delegated_by`.
 - ENT-2: Stored status. A turn start clears each; the turn end clears `running`.
 
 | Stored status | Set when                                                              |
@@ -68,6 +68,7 @@ between two steps; an interrupt; a hook at subagent start.
 | `error`       | the result is an error; the session fails or cannot start             |
 | `stopped`     | a stop ends the turn; the session is closed mid-turn                  |
 | `interrupted` | startup finds the agent still `running`; a resume fails               |
+| `waiting`     | a usage limit ends the turn and Seti will continue it (TURN-22)       |
 
 - ENT-3: Display status MUST be the first match of: `blocked` if `blocked` is set; `running` if a
   subagent runs; `complete` if idle, a linked PR merged and every linked PR is merged or closed;
@@ -598,6 +599,32 @@ between two steps; an interrupt; a hook at subagent start.
   answer and records nothing as held back for it. A new agent starts with the defaults and its
   credential's set (SEC-16), within its starter's access (SBX-11), and gains access only from the
   user.
+- TURN-22: A turn a usage limit ended leaves the agent `waiting`, not `error`, when the runtime
+  says so in a structured way: a plan window (Claude Code's rejected `rate_limit_event` for a 5-hour
+  or weekly window with its reset time, Codex's `usageLimitExceeded` with the reset of its full
+  window from `account/rateLimits/updated`) or a short burst limit (Claude Code's `rate_limit`
+  error without a plan rejection, Codex's `rateLimitExceeded` or 429). An overloaded provider, a
+  credit or spend cap (`overage`), a billing or sign-in failure, a turn that ends with only the
+  limit's words in its text, and a Gemini turn keep the status they had. `limit_wait` carries
+  `kind` (`plan`, `burst`), `resets_at` of the window that refused the turn (null when unknown),
+  `continues_at`, the provider's `reason` on one line and `continues`.
+- TURN-23: `continues_at` is `limit_margin` after a known reset; without one it is
+  `limit_backoff` from the turn's end, doubling with each automatic continue. The wait is stored,
+  so it survives a restart and a deploy.
+- TURN-24: When `continues_at` passes, the control room continues the agent itself as Retry does
+  (TURN-14), with no new words: the longest waiting first, paced by `limit_pace`, never all at once
+  after a start. It skips an archived agent and one no longer `waiting`. Each continue is audited as
+  `task.limit_continued` by `system` with reason `limit_reset`; the audit names the limit, never a
+  prompt or a secret. A continue that cannot start ends the agent `error` with the reason.
+- TURN-25: A turn an automatic continue started that ends on a limit again waits again with the
+  new time; after `limit_continues` automatic continues in a row it ends `error` with the
+  provider's message, as without this rule. Any turn the user, the EA or another source starts ends
+  the wait and starts the count over.
+- TURN-26: Retry on a `waiting` agent continues it now; Stop on one ends the wait and leaves it
+  `stopped`, audited as `task.stopped` with `limit_wait`. Both are the existing actions, so the EA
+  and agents' Seti tools reach them through `retry_agent_turn` and `stop_task`. Updates that arrive
+  while an agent waits do not wake it; they join the turn that continues it. An agent awaited by
+  another (TURN-19) is not done while it waits.
 
 ## 5. Updates and delivery
 
@@ -658,7 +685,8 @@ interrupted only for that.
   whose display status is `error`, `interrupted` or `asking`. A blocked agent stays until the block
   clears; the others leave when the user views them.
 - ATT-3: Needs you MUST hold only agents that cannot go on without the user. Failed CI, finished
-  turns and proposals that hold no agent MUST NOT enter it.
+  turns, agents `waiting` for a usage limit (TURN-22) and proposals that hold no agent MUST NOT
+  enter it. Starting to wait and an automatic continue send no push and no EA notice.
 - ATT-4: `blocked` is the first non-empty of: pending permission request; open questions; pending
   change request; resume hold (RES-8); stall.
 
@@ -950,7 +978,8 @@ interrupted only for that.
     requests (the EA on the user's word: PERM-17); publishing or re-enabling shared tools;
     reviewing knowledge notes;
   - identity: prompts as the user; share links; sign-in, passkeys and devices; installing
-    plugins; installing, granting or enabling third-party mods;
+    plugins, adding a default plugin or turning one on; installing, granting or enabling
+    third-party mods;
   - storage: removing orphans (RES-17); the automatic clean (RES-18); emptying the trash
     (DRM-11);
   - for delegates other than the EA: answering a question (the EA relays); memory and CPU caps
@@ -1116,7 +1145,9 @@ interrupted only for that.
 - EGR-1: The proxy allows, in order: the model provider; the agent's connection hosts; cloud
   endpoints when on; SSH first hops of usable hosts; the shared and the agent's allowlist (exact
   host, `*.suffix` or a host pattern (EGR-20), port 443 unless given). It refuses anything else, naming the host, and MUST
-  refuse a name that resolves to a loopback or link-local address.
+  refuse a name that resolves to a loopback, unspecified or link-local address or a cloud metadata
+  address, in any IPv6 or IPv4-mapped form; a name that resolves to a private network address
+  stays reachable.
 - EGR-4: The proxy terminates TLS only for hosts where it adds a credential, with a local CA
   name-constrained to them whose key stays outside the sandbox. Other hosts are tunnelled unread.
   A sandbox trusts those CAs through the system bundle and the usual CA variables and, when the
@@ -2128,7 +2159,9 @@ text/plain`), the message quoted as written and the note then; the card offers i
   room's own (hex HMAC-SHA256 of the raw body in `X-Seti-Signature`, or the secret as a bearer
   token), or a definition (CHN-31). A refusal is 401, logged without the body. A delivery id (the
   sender's, else a body hash) is taken once per channel within `hook_replay`; size and rates are
-  capped (`hook_limits`), the overall rate before the channel lookup.
+  capped (`hook_limits`). A request for an id that matches no channel spends only its client's own
+  budget for unknown ids, checked before the lookup; the overall rate counts only deliveries to a
+  channel that matched, so unknown ids cannot use it up.
 - CHN-31: A sender definition, from a catalog of named apps or written by the user, is data with no
   code: a header; a shared `token`, or an HMAC (`sha256`, `sha1`, `sha512`; `hex`, `base64`;
   prefix; separator; key as text or base64 bytes) over `{body}`, `{timestamp}.{body}`,
@@ -3408,11 +3441,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for
-  a failed turn, and part-filled or inner squares for interrupted, stopped and archived. Only the
+  a failed turn, part-filled or inner squares for interrupted, stopped and archived, and two bars
+  in an outline for waiting. Only the
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
   agent list opens with the Needs you agents in one raised tray, each with its reason line, then
   Running and Idle, each group with its count. A running row shows its live line and its steps
-  done; no row shows a PR or its checks, which the open agent's header carries (API-26). An
+  done; a row waiting for a usage limit (TURN-22) shows when it continues as its reason line; no row shows a PR or its checks, which the open agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
   as a stripe or a tinted row. Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
@@ -3426,7 +3460,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   every other action of the agent and its mods; and the settings cog. The header never repeats
   what the agent asks, which its request card and the
   Needs you tray carry. On a phone the name sits over one line: the state while the agent waits
-  on the user, else that PR, else what it does or its state.
+  on the user, else that PR, else what it does or its state. A subagent's view uses the same row:
+  the agent and any parent subagent as the crumb, each opening its view, then the subagent's name
+  and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
+  and report in the reading column. On a phone its Back opens the parent and its line names it.
+  An archived agent's view uses the same row with Restore and Delete.
 - API-27: In the Calm layout an agent's plan is one line over the message box: its progress (a
   segment per step up to twelve steps, one bar past that), "N of M" and the step under way, cut
   short rather than overlapping. The whole plan opens only from that line, as a popover of bounded
@@ -3633,7 +3671,7 @@ others.
 | Caps         | `mem_cap` 30% of host RAM in whole GB, 6 to 16 GB. `cpu_cap` 3 cores at half the control room's weight.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Shared tools | `tool_schema` 30 properties, depth 4, 8 KB; description 20 to 1500; timeout 1 to 600 s (default 120); 5 needs of 1 to 5 hosts. `tool_script` 64 KB. `tool_output` 256 KB.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Events       | Event `title` 200, `detail` 2000, `kind` 80. Subscription `events` 20 kinds. Log excerpt 1000. `route_retry` 30 s to 1 h, 12 attempts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Webhooks     | `hook_replay` 24 h. `hook_limits`: body 256 KB, 60 a minute per channel, 600 overall. Sender `max_age_s` 30 s to 1 day (default 300 s); detail 0 to 2000 characters (default 1000).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Webhooks     | `hook_replay` 24 h. `hook_limits`: body 256 KB, 60 a minute per channel, 600 overall, 30 unknown ids a minute per client. Sender `max_age_s` 30 s to 1 day (default 300 s); detail 0 to 2000 characters (default 1000).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Filters      | `filter_limits`: code 10,000 characters; 32 MB; compute and wall 1 s; 2 workers, 2 s wait for one; output 16 KB; 20 log lines. `filter_warn` 3. `filter_samples` 20, each at most 256 KB.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Pollers      | `poller_limits`: interval 1 min to 1 day (default 5 min); timeout 5 to 120 s (default 30); compute 1 s unawaited, 10 s a run; 48 MB; 500 items; output 1 MB; state 16 KB; 3 runs at once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Poller fetch | 20 requests a run, 5 redirects, 4 MB each, 12 MB a run. `poller_backoff` 6 h. `fail_streak` 5 (reminders 3).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -3644,6 +3682,7 @@ others.
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.                                                                                                                                                                                                                                                                                                                                                                   |
 | Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Limits       | `limit_pace` 3 continues 2 s apart, 30 s between groups. `limit_margin` 60 s. `limit_backoff` plan 15 min, burst 2 min, doubling to 60 and 16 min. `limit_continues` 3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `floor_save` 1 min. `size_cache` 50,000. `orphan_checks` 4. `orphan_reuse` 5 min. `orphan_removals` 4. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s. `docker_check` 10 min. `root_quota` 25 GiB. `quota_check` 1 h.                                                                                                                                                                                                                                                                                                           |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |

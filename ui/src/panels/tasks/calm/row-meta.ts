@@ -64,6 +64,15 @@ export function stepCount(task: Pick<TaskListEntry, 'todos'>): { text: string; l
   return { text: `${String(done)}/${String(total)}`, label: `${String(done)} of ${String(total)} steps done` }
 }
 
+/** A row's second line: why a Needs you agent cannot go on, or when a waiting agent continues. */
+export function rowReason(
+  task: Pick<TaskListEntry, 'blocked' | 'last_error' | 'status_line' | 'limit_wait'>,
+  status: TaskDisplayStatus,
+  place: 'list' | 'needsYou',
+): string | null {
+  return place === 'needsYou' || status === 'waiting' ? reasonLine(task, status) : null
+}
+
 /** What a running agent does now: the line it set itself, else the todo item in progress. */
 export function liveLine(
   task: Pick<TaskListEntry, 'blocked' | 'last_error' | 'status_line' | 'todos'>,

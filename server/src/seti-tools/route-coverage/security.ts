@@ -1,4 +1,4 @@
-import { ea, gap, same, ui, user, type CoverageTable } from './kinds.js'
+import { ea, gap, same, user, type CoverageTable } from './kinds.js'
 
 /** Security settings, credentials, connections, sign-in, devices, shares and installs. */
 export const SECURITY_ROUTES: CoverageTable = {
@@ -82,10 +82,10 @@ export const SECURITY_ROUTES: CoverageTable = {
   'POST /api/devices/pairing': user('signin', 'Start pairing. Devices'),
   'DELETE /api/local-session': user('signin', "Sign this machine's browser out. Auth"),
   'POST /api/local-session': user('signin', "Sign this machine's browser in. Auth"),
-  'DELETE /api/mod-admin/bisect': ui('End a mod bisect. Interactive troubleshooting the user runs'),
-  'POST /api/mod-admin/bisect': ui('Start a mod bisect. Interactive troubleshooting'),
-  'POST /api/mod-admin/bisect/answer': ui('Answer a bisect step. Interactive troubleshooting'),
-  'POST /api/mod-admin/bisect/keep': ui('Keep a bisect result. Interactive troubleshooting'),
+  'DELETE /api/mod-admin/bisect': user('installs', 'End a mod bisect. Turns mods on and off; consent route'),
+  'POST /api/mod-admin/bisect': user('installs', 'Start a mod bisect. Turns mods on and off; consent route'),
+  'POST /api/mod-admin/bisect/answer': user('installs', 'Answer a bisect step. Turns mods on and off; consent route'),
+  'POST /api/mod-admin/bisect/keep': user('installs', 'Keep a bisect result. Turns mods on and off; consent route'),
   'POST /api/mod-admin/dev': user('installs', 'Load a mod from a folder. Runs code'),
   'PUT /api/mod-admin/dev-mode': user('installs', 'Developer mode. Runs unreviewed code'),
   'POST /api/mod-admin/install': user('installs', "Install a mod. Runs code; needs the user's consent"),
@@ -131,7 +131,7 @@ export const SECURITY_ROUTES: CoverageTable = {
   'GET /api/plugins/catalog': user('installs', 'Browse the plugin catalog. Route refuses the EA with installs'),
   'GET /api/plugins/catalog/preview': user('installs', 'Preview a catalog plugin. Install flow'),
   'GET /api/plugins/defaults': ea('list_plugins'),
-  'POST /api/plugins/defaults': ea('add_plugin'),
+  'POST /api/plugins/defaults': user('installs', 'Add a default plugin. Its hooks run in every new agent'),
   'DELETE /api/plugins/defaults/:id': ea('remove_plugin'),
   'PATCH /api/plugins/defaults/:id': ea('set_plugin_enabled'),
   'POST /api/plugins/installed': user('installs', 'Install a plugin. Runs code'),

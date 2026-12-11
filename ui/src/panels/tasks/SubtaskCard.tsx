@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { StatusGlyph } from '@/components/StatusGlyph'
-import type { GlyphState } from '@/components/glyph-name'
 import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -18,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { SubtaskPill } from '@/panels/tasks/StatusPill'
 import { ToolOutput } from '@/panels/tasks/ToolCall'
 import { TrimmedText } from '@/panels/tasks/TrimmedText'
+import { SUBTASK_GLYPH } from '@/panels/tasks/calm/subtask-glyph'
 
 function provisionalStatus(result: ToolResultRef | undefined): SubtaskStatus {
   if (result === undefined) {
@@ -140,14 +140,6 @@ function CardPrs({ urls }: { urls: readonly string[] }) {
   )
 }
 
-const GLYPH: Record<SubtaskStatus, GlyphState> = {
-  running: 'running',
-  completed: 'complete',
-  failed: 'error',
-  stopped: 'stopped',
-  unknown: 'idle',
-}
-
 /** The subagent's state: the pill, or in the Calm layout its glyph and word without a tint. */
 function SubtaskMark({ status }: { status: SubtaskStatus }) {
   const [calm] = useCalmLayout()
@@ -156,7 +148,7 @@ function SubtaskMark({ status }: { status: SubtaskStatus }) {
   }
   return (
     <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground" data-subtask-status={status}>
-      <StatusGlyph state={GLYPH[status]} label={null} />
+      <StatusGlyph state={SUBTASK_GLYPH[status]} label={null} />
       {SUBTASK_LABEL[status]}
     </span>
   )
@@ -186,9 +178,7 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
       data-result-row={result?.rowId}
       className={cn(
         'min-w-0 border-l-2 bg-muted/40 text-xs calm:rounded-[12px] calm:border calm:bg-transparent calm:text-[13px]',
-        brief.status === 'failed'
-          ? 'border-destructive calm:border-destructive/40'
-          : 'border-primary/60 calm:border-border',
+        brief.status === 'failed' ? 'border-destructive calm:border-border' : 'border-primary/60 calm:border-border',
       )}
     >
       <div className="flex items-center gap-2 px-2 py-1.5">
