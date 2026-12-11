@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test, toasts, unique } from './support/fixtures.js'
+import { startLayout } from './support/frame.js'
 import { refusedPosts, SLOW_POST_MS, slowPosts } from './support/team-send.js'
 
 test.use({ allowedHttpStatuses: [400], failureToasts: true })
@@ -31,6 +32,20 @@ test('Send clears the box and shows the message at once while the server answers
   await expect(log(page).getByText(text)).toHaveCount(1)
   await expect(composer(page)).toHaveValue('Next thought')
   expect(posts()).toBe(1)
+})
+
+test('Send in the Calm layout clears the box at once too', async ({ page, context }) => {
+  await startLayout(context, 'calm')
+  await slowPosts(page)
+  await openChat(page)
+  const text = unique('Calm group note')
+
+  await composer(page).fill(text)
+  await composer(page).press('Enter')
+  await expect(composer(page)).toHaveValue('', { timeout: SLOW_POST_MS / 2 })
+  await expect(log(page).getByText(text)).toHaveCount(1, { timeout: SLOW_POST_MS / 2 })
+  await expect(status(page)).toHaveText('Posted')
+  await expect(log(page).getByText(text)).toHaveCount(1)
 })
 
 test('a refused send puts the text back with a failure toast that stays', async ({ page }) => {
