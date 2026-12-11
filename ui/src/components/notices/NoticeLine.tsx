@@ -13,7 +13,7 @@ const ACTION_LINE_MS = 5000
 
 /** Under the app header, inset like the content, clear of the notch. */
 const FRAME =
-  'fixed top-[calc(3.25rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] left-[calc(1rem+env(safe-area-inset-left))] flex h-11 items-center gap-2 border border-border bg-popover pl-3 text-sm text-popover-foreground shadow-md pointer-events-none typing:hidden motion-safe:animate-in motion-safe:fade-in-0'
+  'fixed top-[calc(3.25rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] left-[calc(1rem+env(safe-area-inset-left))] flex h-11 items-center gap-2 border border-border bg-popover pl-3 text-sm text-popover-foreground shadow-md pointer-events-none typing:hidden motion-safe:animate-in motion-safe:fade-in-0 calm:rounded-[14px] calm:border-input calm:shadow-xl calm:[&_[data-slot=button]]:rounded-lg'
 
 const text = (notice: ToastNotice): string =>
   typeof notice.title === 'string' ? notice.title : (notice.line ?? notice.label ?? 'Notice')
@@ -59,7 +59,9 @@ function useNewest(passing: readonly ToastNotice[]) {
 
 function Count({ more }: { more: number }) {
   return more > 0 ? (
-    <span className="shrink-0 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums">+{more}</span>
+    <span className="shrink-0 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums calm:rounded-md">
+      +{more}
+    </span>
   ) : null
 }
 
