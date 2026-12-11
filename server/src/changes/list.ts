@@ -8,7 +8,7 @@ import { readNewFile, textLines } from './new-file.js'
 const COUNT_BUDGET_BYTES = 16 * 1024 * 1024
 
 /** A changed path checked as the Files view checks it, or null where Files refuses it. */
-export function locateChange(files: FileContext, clone: Clone, rel: string): Located | null {
+function locateChange(files: FileContext, clone: Clone, rel: string): Located | null {
   if (keptFromReader(rel)) {
     return null
   }
@@ -30,7 +30,7 @@ interface Listed {
 }
 
 /** `git diff --name-status -z`: a status, then the path, or the old and new paths of a rename. */
-export function parseNameStatus(out: string): Map<string, Listed> {
+function parseNameStatus(out: string): Map<string, Listed> {
   const parts = out.split('\0')
   const listed = new Map<string, Listed>()
   for (let i = 0; i < parts.length;) {
@@ -49,7 +49,7 @@ export function parseNameStatus(out: string): Map<string, Listed> {
 const count = (text: string) => (text === '-' ? null : Number(text))
 
 /** `git diff --numstat -z`: added, removed and the path, or an empty path then the old and new. */
-export function parseNumstat(out: string): Map<string, { added: number | null; removed: number | null }> {
+function parseNumstat(out: string): Map<string, { added: number | null; removed: number | null }> {
   const parts = out.split('\0')
   const counts = new Map<string, { added: number | null; removed: number | null }>()
   for (let i = 0; i < parts.length;) {

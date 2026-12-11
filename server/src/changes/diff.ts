@@ -27,7 +27,7 @@ function headerStatus(lines: readonly string[]): ChangeStatus {
 }
 
 /** One file's `git diff` output as hunks of numbered lines. */
-export function parseUnified(text: string, file: string): FileChange {
+function parseUnified(text: string, file: string): FileChange {
   const lines = text.split('\n')
   const start = lines.findIndex((line) => line.startsWith('@@'))
   const header = start === -1 ? lines : lines.slice(0, start)

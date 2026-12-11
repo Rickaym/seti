@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from fakes import TASK_LOGIN, FakeSeti
 
 from seti_ea.question_tools import DATA_NOTE
@@ -81,7 +83,7 @@ async def test_get_task_with_files_lists_what_the_agent_changed(tools: EaTools, 
     assert dict(asked.url.params) == {"limit": "20"}
 
 
-def _clone_changes(clone: str, files: list[dict[str, object]]) -> dict[str, object]:
+def _clone_changes(clone: str, files: list[Mapping[str, object]]) -> dict[str, object]:
     return {
         "clone": clone,
         "branch": "feat/login",
@@ -97,7 +99,10 @@ def _clone_changes(clone: str, files: list[dict[str, object]]) -> dict[str, obje
 async def test_get_task_with_changes_lists_each_repository_diff(tools: EaTools, fake_seti: FakeSeti) -> None:
     empty = await tools.call("get_task", {"task": "login", "changes": True})
     assert empty.text.endswith("works in no repository.")
-    clones = [{"id": "cwd:api", "label": "api", "path": "/w/api"}, {"id": "cwd:web", "label": "web", "path": "/w/web"}]
+    clones = [
+        {"id": "cwd:api", "label": "api", "path": "/w/api"},
+        {"id": "cwd:web", "label": "web", "path": "/w/web"},
+    ]
     changed = {"path": "src/login.ts", "old_path": None, "status": "modified", "added": 9, "removed": 2}
     fake_seti.changes[TASK_LOGIN] = {"clones": clones, "changes": _clone_changes("cwd:api", [changed])}
     fake_seti.changes[f"{TASK_LOGIN}:cwd:web"] = {"clones": clones, "changes": _clone_changes("cwd:web", [])}
