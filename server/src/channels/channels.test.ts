@@ -24,7 +24,7 @@ interface Harness {
   clock: { at: number }
 }
 
-function harness(limits = { perChannel: 1000, global: 1000, windowMs: 60_000 }): Harness {
+function harness(limits = { perChannel: 1000, global: 1000, missesPerClient: 1000, windowMs: 60_000 }): Harness {
   const routed: ChannelEvent[] = []
   const clock = { at: Date.parse('2026-09-28T12:00:00.000Z') }
   const receiver = createReceiver({
@@ -141,7 +141,7 @@ describe('webhook receiver', () => {
   })
 
   it('rate-limits each channel and all hooks, and records one refusal per window', async () => {
-    const h = harness({ perChannel: 2, global: 5, windowMs: 60_000 })
+    const h = harness({ perChannel: 2, global: 3, missesPerClient: 1000, windowMs: 60_000 })
     const first = await generic('First')
     const second = await generic('Second')
     const deliver = async (hook: { id: string; secret: string }, n: number) =>
@@ -155,9 +155,29 @@ describe('webhook receiver', () => {
     const limited = (await deliveries(first.id)).filter((row) => row.status === 'rate_limited')
     expect(limited).toHaveLength(1)
     expect((await deliver(second, 0)).http).toBe(200)
-    expect((await deliver(second, 1)).http).toBe(429)
+    expect(await deliver(second, 1)).toMatchObject({ http: 429, reason: 'too many deliveries' })
     h.clock.at += 60_000
     expect((await deliver(second, 2)).http).toBe(200)
+  })
+
+  it('limits requests for unknown ids per client, on a budget real webhooks never share', async () => {
+    const h = harness({ perChannel: 1000, global: 3, missesPerClient: 2, windowMs: 60_000 })
+    const hook = await generic('Starved')
+    const unknown = async (client: string) => h.receiver.receive('U'.repeat(24), signed('x', {}), client)
+    const flood = []
+    for (let n = 0; n < 6; n++) {
+      flood.push((await unknown('198.51.100.7')).http)
+    }
+    expect(flood).toEqual([404, 404, 429, 429, 429, 429])
+    expect((await h.receiver.receive('../api/system', signed('x', {}), '198.51.100.7')).http).toBe(429)
+    expect((await unknown('203.0.113.5')).http).toBe(404)
+    const real = []
+    for (let n = 0; n < 3; n++) {
+      real.push((await h.receiver.receive(hook.id, signed(hook.secret, { title: `r${String(n)}` }), 'x')).http)
+    }
+    expect(real).toEqual([200, 200, 200])
+    h.clock.at += 60_000
+    expect((await unknown('198.51.100.7')).http).toBe(404)
   })
 
   it('answers unknown and malformed ids with 404 and writes nothing', async () => {

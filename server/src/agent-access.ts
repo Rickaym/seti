@@ -18,7 +18,7 @@ import { AWS_NAME, awsItem, sandboxed, taskAws, taskAwsOutcome, taskGitHubOutcom
 import { setPackLinkedByDefault } from './context-changes.js'
 import { tasks } from './db.js'
 import { dockerAccess } from './docker-access.js'
-import { fromEa, refuseAgent } from './ea-guard.js'
+import { fromEa, refuseAccessChange } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { mcpItems } from './mcp-access.js'
 import { mcpDefaultFor, setMcpDefault } from './mcp-selection.js'
@@ -269,7 +269,7 @@ export async function setTaskAccess(
   { kind, id, enabled }: TaskAccessInput,
   actor: AuditActor = 'user',
 ): Promise<TaskAccessView> {
-  refuseAgent("change an agent's access")
+  refuseAccessChange(kind, "change an agent's access")
   const item = await baseOf(kind, id, task)
   const current = (await overridesOf(task.id, kind))[id] ?? null
   const override = enabled === null ? null : overrideFor(item, enabled)
@@ -390,7 +390,7 @@ export async function setAccessDefault(
   enabled: boolean,
   actor: AuditActor = 'user',
 ): Promise<AccessDefault[]> {
-  refuseAgent('change what agents get by default')
+  refuseAccessChange(kind, 'change what agents get by default')
   const item = await defaultOf(kind, id)
   switch (kind) {
     case 'ssh':

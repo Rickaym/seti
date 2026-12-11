@@ -19,7 +19,7 @@ import { capabilityCache } from './capabilities.js'
 import { requireRuntime } from './codex-status.js'
 import { securityGain } from './credential-access.js'
 import { tasks, type BackfillMessage } from './db.js'
-import { fromEa, promptAuthor, refuseAgent, refuseOtherAgent } from './ea-guard.js'
+import { fromEa, promptAuthor, refuseAgent, refuseDelegates, refuseOtherAgent } from './ea-guard.js'
 import { watchPrLinked } from './ea-watch.js'
 import { HttpError } from './http.js'
 import { errorCode } from './pg.js'
@@ -245,7 +245,7 @@ export async function renameTask(task: Task, title: string): Promise<void> {
 
 /** Turns a task's sandbox on or off; the change applies at its next turn. */
 export async function setTaskSandbox(task: Task, on: boolean): Promise<void> {
-  refuseAgent("change an agent's sandbox")
+  refuseDelegates("change an agent's sandbox")
   refuseUndeclared(task, on || runsUnsandboxed(task.runtime), 'way to run outside the sandbox')
   if (task.sandbox === on) {
     return
@@ -268,7 +268,7 @@ export async function setTaskSandbox(task: Task, on: boolean): Promise<void> {
 
 /** Takes the user's home folders out of an older agent's sandbox, from its next turn and for good. */
 export async function dropTaskHomeAccess(task: Task): Promise<void> {
-  refuseAgent("change an agent's home folders")
+  refuseDelegates("change an agent's home folders")
   if (!task.home_access) {
     return
   }
@@ -289,7 +289,7 @@ export async function dropTaskHomeAccess(task: Task): Promise<void> {
  * level it had when that changed anything, else null.
  */
 export async function setTaskSetiControl(task: Task, level: SetiControlLevel): Promise<SetiControlLevel | null> {
-  refuseAgent("change an agent's Seti control")
+  refuseDelegates("change an agent's Seti control")
   if (task.seti_control === level) {
     return null
   }
