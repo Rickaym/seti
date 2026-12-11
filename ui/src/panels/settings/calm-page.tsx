@@ -3,12 +3,8 @@ import { createContext, useContext, type ReactNode, type Ref } from 'react'
 import { useNarrow } from '@/hooks/useMedia'
 import { cn } from '@/lib/utils'
 
-/** Direction A's radii for the shadcn controls on a page, which are square in the classic frame. */
-const ROUNDED_CONTROLS = cn(
-  '[&_[data-slot=button]]:rounded-lg [&_[data-slot=input]]:rounded-lg [&_[data-slot=textarea]]:rounded-lg',
-  '[&_[data-slot$=-trigger]]:rounded-lg [&_[data-slot=badge]]:rounded-md [&_[data-slot=table]]:text-ui',
-  '[&_[data-slot=card]]:rounded-[1rem] [&_[data-slot=card]]:bg-popover',
-)
+/** A Calm page's tables read at the interface size and its cards on the raised surface. */
+const PAGE_PARTS = '[&_[data-slot=table]]:text-ui [&_[data-slot=card]]:bg-popover'
 
 /** Whether the page caps its column at a form's width; the header's title lines up with it. */
 const NarrowColumn = createContext(false)
@@ -38,7 +34,7 @@ export function CalmSettingsBody({
       <div
         ref={scrollRef}
         data-slot="settings-page"
-        className={cn('h-full min-h-0 overflow-y-auto', fill && 'flex min-w-0 flex-1 flex-col', ROUNDED_CONTROLS)}
+        className={cn('h-full min-h-0 overflow-y-auto', fill && 'flex min-w-0 flex-1 flex-col', PAGE_PARTS)}
       >
         {header}
         <div

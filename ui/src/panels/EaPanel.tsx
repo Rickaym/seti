@@ -57,11 +57,7 @@ function Empty() {
 function Confirm({ onAnswer }: { onAnswer: (text: string) => void }) {
   return (
     <div className="shrink-0 px-5 pt-2 max-md:px-3 calm:px-8 calm:max-md:px-2.5">
-      <div
-        className="mx-auto flex w-full max-w-3xl items-center gap-2 calm:max-w-180 calm:[&_[data-slot=button]]:rounded-lg"
-        role="group"
-        aria-label="Answer"
-      >
+      <div className="mx-auto flex w-full max-w-3xl items-center gap-2 calm:max-w-180" role="group" aria-label="Answer">
         <Button
           size="sm"
           onClick={() => {

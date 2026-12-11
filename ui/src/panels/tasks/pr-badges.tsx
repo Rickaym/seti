@@ -19,10 +19,10 @@ export function Tag({ tone, children }: { tone: Tone; children: ReactNode }) {
 }
 
 const CI: Record<CiState, { tone: Tone; label: string }> = {
-  success: { tone: 'success', label: 'ci pass' },
-  failure: { tone: 'failure', label: 'ci fail' },
-  pending: { tone: 'warning', label: 'ci running' },
-  neutral: { tone: 'muted', label: 'ci neutral' },
+  success: { tone: 'success', label: 'CI pass' },
+  failure: { tone: 'failure', label: 'CI fail' },
+  pending: { tone: 'warning', label: 'CI running' },
+  neutral: { tone: 'muted', label: 'CI neutral' },
 }
 
 export function CiBadge({ state }: { state: CiState | null }) {

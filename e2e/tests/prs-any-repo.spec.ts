@@ -25,11 +25,11 @@ test('a PR in a repo Seti has no checkout of shows its status, takes Fix CI and 
   await expect(picker.getByPlaceholder('Search open PRs')).toBeVisible()
   await picker.getByLabel('Search pull requests').fill(authored.slug)
   const choice = picker.getByRole('button', { name: new RegExp(authored.title) })
-  await expect(choice).toContainText('ci pass')
+  await expect(choice).toContainText('CI pass')
   await choice.click()
   await expect(picker).toBeHidden()
   const added = main.getByRole('group', { name: `Pull request ${authored.label}` })
-  await expect(added).toContainText('ci pass')
+  await expect(added).toContainText('CI pass')
   await expectHint(page, added.getByRole('link', { name: authored.label }), authored.title)
 
   await main.getByRole('button', { name: `Failing checks of ${linked.label}` }).click()
