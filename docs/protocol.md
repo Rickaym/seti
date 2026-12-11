@@ -755,7 +755,8 @@ interrupted only for that.
 - ATT-18: Payload: `title`, `body`, `tag` (the agent id; a newer push replaces an older), `url`,
   `kind`, `badge` (Needs you count across workspaces). Body: finished -> `closing_line` or
   `Ended its turn without a reply`; blocked -> reason line; asking -> `Asks: <question>`; error ->
-  `Failed: <cause>`; interrupted -> `Cut off by a restart`.
+  the failure's cause as SBX-24 reads it, the line the agent's row shows; interrupted ->
+  `Cut off by a restart`.
 - ATT-21: Re-notify, once each: `ask_remind` after a turn ended on a prose question still
   unanswered (`Still waits: <question>`); when a permission request reaches four fifths of its
   timeout, and no later than 5 min before its end (reason line gains `, times out soon`).
@@ -1122,6 +1123,19 @@ interrupted only for that.
   covered over it for an older one.
   Why: the agent can rename those folders and plant a link that the control room would then
   follow on the host.
+- SBX-24: A failed turn MUST read as its cause, from an ordered table of rules over its error
+  text, the same words in the agent's notice, its row, the push and the EA's update: a path the
+  sandbox kept out names the path and offers that folder (KIT-4); a host the proxy refused names
+  it and offers Allow host, the user's answer to a host request; an SSH key error points to the
+  agent's SSH access; an MCP sign-in names the server and its sign-in; a memory cap that ended the
+  turn names the cap; the model provider's 5xx is told from Seti's proxy and from an MCP server's;
+  anything else reads `Stopped with an error` with the error's first line, and no cause is
+  guessed. No hint, failure, prompt or document MAY advise turning the sandbox off. Where nothing
+  narrower exists yet (traffic that is not HTTP, such as SIP or UDP, and a service on the host's
+  own localhost or Unix socket), the hint MAY name leaving the sandbox, only as its last sentence
+  and with its consequence: the agent can then read the user's home and Seti's own data.
+  Why: advice to leave the sandbox moved agents out of it for needs that Docker, a folder, a host
+  or a connection meets.
 - SBX-21: The user MAY turn on Seti's proxy for an agent while it runs unsandboxed; it is off for
   every agent until then, only the user changes it (ACT-3), and each change is audited and noted
   (ACT-7). While on, the agent's egress proxy also listens on the host's loopback, on a random

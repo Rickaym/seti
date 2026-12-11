@@ -1,4 +1,4 @@
-import type { Task, TaskEvent, TaskStatus } from '@seti/shared'
+import { classifyFailure, failureText, type Task, type TaskEvent, type TaskStatus } from '@seti/shared'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
 import { guarded, queueNotice, type WatchNotice } from './ea-watch.js'
@@ -18,6 +18,13 @@ function waitsOnUser(task: Task, words: string): WatchNotice {
   return { ...notice, title: `${task.title} is asking you`, body: words }
 }
 
+/** A failed turn as the UI and the push word it, with the error itself under it. */
+function failureBody(task: Task): string {
+  const raw = task.last_error ?? ''
+  const said = failureText(classifyFailure(raw, { sandboxed: task.sandbox }))
+  return raw === '' ? said : `${said}\nError: ${raw}`
+}
+
 /** How the task's turn ended, as the EA reads it; null for a status that ends no turn. */
 async function turnEndNotice(task: Task, status: TaskStatus): Promise<WatchNotice | null> {
   if (status === 'error') {
@@ -25,7 +32,7 @@ async function turnEndNotice(task: Task, status: TaskStatus): Promise<WatchNotic
     return {
       event: 'turn_errored',
       title,
-      body: task.last_error ?? '',
+      body: failureBody(task),
       severity: 'critical',
       urgent: true,
       subject: STATE,

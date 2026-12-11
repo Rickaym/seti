@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createClient } from '@redis/client'
+import { OUTSIDE_SANDBOX } from '@seti/shared'
 import { binaryPath } from './binaries.js'
 import { CLAUDE_BIN, CLAUDE_HOME, CREDENTIALS, DATABASE_URL, PORT, REDIS_URL, UI_DIST } from './config.js'
 import {
@@ -200,7 +201,7 @@ const APPARMOR_USERNS = '/proc/sys/kernel/apparmor_restrict_unprivileged_userns'
 export async function sandboxChecks(): Promise<Check[]> {
   const s = 'Sandbox'
   if (process.platform !== 'linux') {
-    const label = 'the agent sandbox needs Linux; turn it off in Settings, Sandbox, and agents run as you'
+    const label = `the agent sandbox needs Linux; agents run only with it off in Settings, Sandbox, as you. ${OUTSIDE_SANDBOX}`
     return [check(s, 'warn', label)]
   }
   const missing = Object.keys(SANDBOX_TOOLS).filter((tool) => binaryPath(tool) === null)

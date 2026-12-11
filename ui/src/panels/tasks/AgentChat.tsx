@@ -92,7 +92,13 @@ export function AgentChat({
           <QuickReplies key={task.updated_at} taskId={task.id} messages={messages} />
         )}
         {(status === 'error' || status === 'interrupted') && (
-          <TaskFailure task={task} status={status} onChanged={host.onChanged} />
+          <TaskFailure
+            task={task}
+            status={status}
+            messages={messages}
+            onChanged={host.onChanged}
+            openSettings={host.openSettings}
+          />
         )}
         {status === 'waiting' && <LimitWaitNotice task={task} onChanged={host.onChanged} />}
         {compacting !== null && <CompactingNote since={compacting} />}
