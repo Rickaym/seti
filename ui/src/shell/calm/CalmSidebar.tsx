@@ -1,5 +1,5 @@
 import { ChevronLeft, Plus, Search } from 'lucide-react'
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import { Hint } from '@/components/Hint'
 import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-store'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
