@@ -244,6 +244,10 @@ export interface SessionHost<S extends RuntimeShapes> {
   readonly toolServers: S['hostServers']
 }
 
+/** Whether a runtime failed with an error whose text holds `text`. */
+export const failedWith = (failure: unknown, text: string): boolean =>
+  failure instanceof Error && failure.message.includes(text)
+
 /** Seti's driver for one agent runtime, the only code that starts the runtime's sessions. */
 export interface RuntimeAdapter<S extends RuntimeShapes, Id extends string = RuntimeId> {
   readonly id: Id
@@ -253,6 +257,11 @@ export interface RuntimeAdapter<S extends RuntimeShapes, Id extends string = Run
    * message always gives the same events.
    */
   readonly project: (raw: unknown) => RuntimeEvent[]
+  /**
+   * Whether a message the runtime wrote before its session started, or the error it failed with,
+   * says it no longer has the session `resume`, so a new session must take its place.
+   */
+  readonly sessionGone: (failure: unknown, resume: string) => boolean
   /** What a session of the spec starts from, run by the launcher and answered by the host. */
   realise(
     spec: SessionSpec<Id>,

@@ -12,7 +12,8 @@ import { followInput, settleQueued } from './queued-prompts.js'
 import { resumeSession } from './rewind.js'
 import type { InputContent, InputReport, RewindRequest, SessionMessage } from './runtimes/adapter.js'
 import { moveSessionTo } from './session-files.js'
-import { openRealised, realise } from './session-realise.js'
+import { startedReports } from './session-gone.js'
+import { openRealised, realise, type Realised } from './session-realise.js'
 import type { SessionSpec } from './session-spec.js'
 import { inLane, outsideLane } from './task-lane.js'
 import { keepUnstarted, sessionError, takeUnstarted } from './unstarted.js'
@@ -94,13 +95,25 @@ async function sessionReports(session: LiveSession, task: Task): Promise<AsyncIt
   }
   const settle = async (id: number, state: 'applied' | 'refused', reason: string | null) =>
     nodeLink.journal(taskId, { type: 'rewind.settled', id, state, reason })
-  const open = async (at: RewindRequest | null) => {
-    const started = await openRealised(realised, session.openInput(), at)
+  const open = (from: Realised, brief: string | null) => async (at: RewindRequest | null) => {
+    const input = session.openInput()
+    if (brief !== null) {
+      session.briefFirst(brief)
+    }
+    const started = await openRealised(from, input, at)
     session.attach(started)
     await nodeLink.journal(taskId, { type: 'session.started', warm: session.warm })
     return started
   }
-  return resumeSession(rewind, settle, open, () => session.controller.signal.aborted)
+  const stopped = () => session.controller.signal.aborted
+  return startedReports(session, {
+    taskId,
+    cwd: handed.cwd,
+    resume: handed.resume,
+    realised,
+    resumed: () => resumeSession(rewind, settle, open(realised, null), stopped),
+    fresh: (from, brief) => resumeSession(null, settle, open(from, brief), stopped),
+  })
 }
 
 /** A pending rewind or changed settings need a new process, which waits for background work. */

@@ -4,6 +4,7 @@ import type { AuditEvent, RewindResult, RewindTarget, TaskRewind } from '@seti/s
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { messages, tasks } from './db.js'
+import { saveTranscript } from './fake-sdk.js'
 import { rewindPoints } from './rewind.js'
 import { refusalOf } from './runtimes/claude/resume.js'
 import { matchChain } from './runtimes/claude/rewind-files.js'
@@ -289,6 +290,7 @@ describe('task rewind', () => {
   it('lists earlier prompts newest first and rewinds the conversation on the next turn', async () => {
     await tasks.insert({ id: TASK, title: 'Rewind', repo_id: null, cwd: scratch, worktree: false, pr_urls: [] })
     await tasks.setSession(TASK, { sessionId: SESSION, permissionMode: 'bypassPermissions', model: 'claude' })
+    saveTranscript(scratch, SESSION)
     p1 = (await messages.insert(TASK, { kind: 'prompt', payload: { text: 'first' } }, [])).id
     await messages.insert(TASK, { kind: 'sdk', payload: init() }, [])
     await messages.insert(TASK, { kind: 'sdk', payload: reply('a1', 'one') }, [])

@@ -66,6 +66,18 @@ export async function realise(
   return { runtime: 'claude', options: await realiseClaude(spec, task, plan, abortController) }
 }
 
+/** The realised process with its setup kept, started anew instead of resuming its session. */
+export function withoutResume(realised: Realised): Realised {
+  if (realised.runtime === 'claude') {
+    const options = { ...realised.options }
+    delete options.resume
+    return { runtime: 'claude', options }
+  }
+  return realised.runtime === 'codex'
+    ? { runtime: 'codex', options: { ...realised.options, resume: null } }
+    : { runtime: 'gemini', options: { ...realised.options, resume: null } }
+}
+
 /** Opens the realised process; a Codex or Gemini session has only the controls all runtimes have. */
 export async function openRealised(
   realised: Realised,

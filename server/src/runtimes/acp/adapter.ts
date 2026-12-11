@@ -18,6 +18,8 @@ export interface AcpLaunch {
   keyVariable: string
   /** The model a session runs when its spec names none. */
   model: string
+  /** Whether the agent's refusal to load a session says it has no session `resume`. */
+  sessionGone: (failure: unknown, resume: string) => boolean
 }
 
 /** The launcher's spawn, once it is sandboxed and its environment holds the key's placeholder. */
@@ -99,6 +101,7 @@ export const acpAdapterFor = <Id extends string>(id: Id, launch: AcpLaunch): Run
   id,
   capabilities: capabilitiesOf(launch),
   project: projectAcp,
+  sessionGone: launch.sessionGone,
   realise: async (spec, launcher, host, abortController) =>
     Promise.resolve(
       realiseAcp(launch, launcher, {

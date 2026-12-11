@@ -1,5 +1,5 @@
 import { projectCodex } from '@seti/shared'
-import type { RuntimeAdapter } from '../adapter.js'
+import { failedWith, type RuntimeAdapter } from '../adapter.js'
 import { codexOneShotFor } from './one-shot.js'
 import { realiseCodex, SERVER_NAMES, type CodexProvider } from './realise.js'
 import { codexSession, type CodexShapes } from './session.js'
@@ -24,6 +24,7 @@ export const codexAdapterFor = (binary?: string, provider?: CodexProvider): Runt
     oneShot: codexOneShotFor(binary, provider),
   },
   project: projectCodex,
+  sessionGone: (failure, resume) => failedWith(failure, `no rollout found for thread id ${resume}`),
   realise: async (spec, launcher, host, abortController) =>
     Promise.resolve(
       realiseCodex(spec, launcher, {

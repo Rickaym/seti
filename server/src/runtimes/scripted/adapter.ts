@@ -1,5 +1,5 @@
 import type { Launcher } from '../../launcher.js'
-import type { RuntimeAdapter } from '../adapter.js'
+import { failedWith, type RuntimeAdapter } from '../adapter.js'
 import { oneInput } from '../one-shot.js'
 import type { Verdict } from './dialect.js'
 import { projectScripted } from './project.js'
@@ -51,6 +51,7 @@ export const scriptedAdapter: RuntimeAdapter<ScriptedShapes, 'scripted'> = {
     },
   },
   project: projectScripted,
+  sessionGone: (failure, resume) => failedWith(failure, `no saved session ${resume}`),
   realise: async (spec, launcher, host, abortController) =>
     Promise.resolve({
       ...launch(launcher, { cwd: spec.cwd, taskId: spec.taskId, resume: spec.resume }),

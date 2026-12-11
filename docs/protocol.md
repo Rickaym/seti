@@ -217,6 +217,19 @@ between two steps; an interrupt; a hook at subagent start.
   `idle_close`.
 - ENT-15: Every new process for an agent MUST resume the stored `session_id`; a change of sandbox,
   credential, tool level, access or working directory MUST apply this way from the next turn.
+- ENT-31: A session the runtime no longer has MUST NOT leave the agent unusable. When the control
+  room sees before a start that the runtime's transcript of the stored session is gone (Claude
+  Code's sessions folder holds no transcript of it under the working directory's project folder),
+  or the runtime refuses the resume because it has no such session (Claude Code's
+  `No conversation found with session ID`, Codex's `no rollout found for thread id`, Gemini CLI's
+  `Invalid session identifier`), it MUST start a new session in the same folders with the same
+  setup and hand it the messages that waited, each once, the first after a brief of the agent's
+  work built as RT-15 builds it (DLG-4). The transcript shows one quiet note that the earlier
+  conversation could not be resumed and the agent continues in a new session with a brief; the
+  turn does not fail and raises no error, Needs you item or push, a pending rewind is refused, and
+  Seti audits it as `task.session_lost` with the runtime, the session and whether it was seen
+  before the start or in the refusal. Any other resume failure fails the turn as before. An agent already in the error
+  state for this reason takes the same path on Retry and on its next message.
 - ENT-24: An MCP server or plugin the user turns on or off for an agent with an open process
   (its switch, its MCP choices, or Allow on its request) MUST reach that process without the user
   restarting it. Switches flipped within `tools_gather` reach it together. Where the runtime loads
@@ -447,6 +460,13 @@ between two steps; an interrupt; a hook at subagent start.
   compacts against its own. A runtime that takes no window without Compact at (RT-13) MUST start
   under the built-in rule exactly as under a rule that leaves the window to it, and a declared
   window (RT-17) keeps its own limit.
+- RT-20: The control room MUST keep its agents' sessions from the runtime's own clean-up of old
+  sessions while they can be resumed. Every Claude Code process it starts sets `cleanupPeriodDays`
+  to 3650 days, so none of them deletes a transcript a month old; Gemini CLI's
+  `general.sessionRetention` is off in Seti's settings; Codex deletes no thread by age. The cost is
+  the disk the transcripts take, which stay until the user removes them. Claude Code run by the
+  user outside the control room applies its own setting to the same sessions folder, so ENT-31
+  still applies.
 
 ### 3.6 What an agent is given
 
