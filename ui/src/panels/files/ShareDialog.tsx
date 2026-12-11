@@ -56,7 +56,7 @@ function ExpiryChoice({ value, onChange }: { value: ShareExpiryDays; onChange: (
           size="sm"
           variant="outline"
           aria-pressed={value === days}
-          className="flex-1 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
+          className="flex-1 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary calm:aria-pressed:border-input calm:aria-pressed:bg-accent calm:aria-pressed:text-foreground"
           onClick={() => {
             onChange(days)
           }}
@@ -117,7 +117,10 @@ function ShareFacts({ share }: { share: Share }) {
   const now = useNow(true, MINUTE_MS)
   const last = share.recent_views.at(0)
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" data-testid="share-facts">
+    <dl
+      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs calm:rounded-[10px] calm:bg-accent calm:px-3 calm:py-2.5"
+      data-testid="share-facts"
+    >
       <dt className="text-muted-foreground">Expires</dt>
       <dd>in {durationLabel(Date.parse(share.expires_at) - now)}</dd>
       <dt className="text-muted-foreground">Views</dt>

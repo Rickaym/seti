@@ -89,15 +89,15 @@ function PairDialog({ known, onPaired, onClose }: { known: string[]; onPaired: (
           {error !== '' && <p className="text-destructive">{error}</p>}
           {pairing !== null && image !== null && left > 0 && (
             <>
-              <img src={image} alt="Pairing QR code" className="mx-auto size-56" />
-              <div className="flex items-center gap-1">
+              <img src={image} alt="Pairing QR code" className="mx-auto size-56 calm:rounded-xl" />
+              <div className="flex items-center gap-1 calm:rounded-[10px] calm:border calm:border-border calm:bg-code calm:py-1 calm:pr-1 calm:pl-3">
                 <code className="min-w-0 flex-1 truncate font-mono text-xs" data-testid="pairing-code">
                   {pairing.code}
                 </code>
                 <CopyButton text={pairing.code} label="Copy pairing code" />
                 <CopyButton text={pairing.url} label="Copy pairing link" />
               </div>
-              <p className="text-muted-foreground">Works once, for {countdown(left)}.</p>
+              <p className="text-muted-foreground calm:text-center calm:text-xs">Works once, for {countdown(left)}.</p>
             </>
           )}
           {pairing !== null && left <= 0 && (

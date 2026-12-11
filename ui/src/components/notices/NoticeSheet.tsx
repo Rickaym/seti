@@ -85,7 +85,7 @@ export function NoticeSheet({ open, onOpenChange, items, entries }: SheetProps) 
         data-notice-sheet
       >
         <div className="flex touch-none flex-col items-center gap-2 px-4 pt-2 pb-3" {...swipe.handle}>
-          <span aria-hidden className="h-1 w-10 bg-muted-foreground/40" />
+          <span aria-hidden className="h-1 w-10 bg-muted-foreground/40 calm:rounded-full" />
           <SheetTitle className="self-start">Notifications</SheetTitle>
         </div>
         <SheetList items={items} entries={entries} />

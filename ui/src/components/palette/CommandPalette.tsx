@@ -3,6 +3,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Button } from '@/components/ui/button'
+import { CALM_KBD } from '@/components/ui/calm-overlay'
 import {
   Command,
   CommandDialog,
@@ -16,6 +17,7 @@ import {
 import { useTasks } from '@/hooks/useTasks'
 import { inChordsFirst } from '@/lib/panels'
 import { navigate, type Route } from '@/lib/route'
+import { cn } from '@/lib/utils'
 import { PaletteRow } from './PaletteRow'
 import {
   closePalette,
@@ -165,24 +167,24 @@ function PaletteBody({ route, initialQuery, onPick }: BodyProps) {
           </CommandGroup>
         )}
       </CommandList>
-      <div className="flex shrink-0 items-center gap-3 border-t border-border px-3 py-1.5 text-2xs text-muted-foreground max-md:hidden">
+      <div className="flex shrink-0 items-center gap-3 border-t border-border px-3 py-1.5 text-2xs text-muted-foreground max-md:hidden calm:gap-2.5 calm:px-3.5 calm:py-2 calm:text-xs">
         <span>
-          <kbd className="font-mono">Enter</kbd> open
+          <kbd className={KEY}>Enter</kbd> open
         </span>
         <span>
-          <kbd className="font-mono">Up/Down</kbd> move
+          <kbd className={KEY}>Up/Down</kbd> move
         </span>
         <span>
-          <kbd className="font-mono">Esc</kbd> close
+          <kbd className={KEY}>Esc</kbd> close
         </span>
         <span className="ml-auto">
           {commandMode ? (
             <>
-              <kbd className="font-mono">Backspace</kbd> places
+              <kbd className={KEY}>Backspace</kbd> places
             </>
           ) : (
             <>
-              <kbd className="font-mono">{COMMAND_PREFIX}</kbd> commands
+              <kbd className={KEY}>{COMMAND_PREFIX}</kbd> commands
             </>
           )}
         </span>
@@ -212,9 +214,19 @@ function usePaletteShortcut(): void {
   }, [])
 }
 
-const DESKTOP = 'top-[12vh] flex max-h-[min(36rem,76vh)] flex-col sm:max-w-xl'
+/** A key named in the footer; a small outlined cap in Calm. */
+const KEY = cn('font-mono', CALM_KBD, 'calm:mr-0.5')
+
+const DESKTOP = 'top-[12vh] flex max-h-[min(36rem,76vh)] flex-col sm:max-w-xl calm:sm:max-w-155'
 const PHONE =
   'max-md:inset-0 max-md:top-0 max-md:left-0 max-md:h-[var(--app-height,100dvh)] max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:overflow-hidden max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)] max-md:ring-0'
+
+/** On a Calm phone the palette floats as a rounded card under the sky strip instead of filling it. */
+const CALM_PHONE = cn(
+  'calm:max-md:inset-x-2.5 calm:max-md:top-[calc(env(safe-area-inset-top)+2.5rem)] calm:max-md:bottom-auto',
+  'calm:max-md:h-auto calm:max-md:max-h-[calc(var(--app-height,100dvh)-env(safe-area-inset-top)-3.5rem)]',
+  'calm:max-md:w-auto calm:max-md:pt-0 calm:max-md:pb-0 calm:max-md:border',
+)
 
 /** Go to places with Ctrl+K, or run commands after typing `>`, as in VS Code. */
 export function CommandPalette({ route }: { route: Route }) {
@@ -232,7 +244,7 @@ export function CommandPalette({ route }: { route: Route }) {
       }}
       title="Search Seti"
       description="Go to an agent, pull request or page. Type > for commands."
-      className={`${DESKTOP} ${PHONE}`}
+      className={cn(DESKTOP, PHONE, CALM_PHONE)}
       contentProps={{
         onCloseAutoFocus: (e) => {
           // A pick runs after the dialog unmounts, so focus it moves is not taken back.
@@ -259,7 +271,11 @@ export function CommandPalette({ route }: { route: Route }) {
         />
       </ErrorBoundary>
       <DialogPrimitive.Close asChild>
-        <Button variant="ghost" size="icon-sm" className="absolute top-[env(safe-area-inset-top)] right-1 md:hidden">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="absolute top-[env(safe-area-inset-top)] right-1 md:hidden calm:top-0.5 calm:right-0.5 calm:size-11"
+        >
           <XIcon />
           <span className="sr-only">Close</span>
         </Button>
