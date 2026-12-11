@@ -11,7 +11,9 @@ import {
 import { Check, CheckCheck, Hand, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { errorText } from '@/api'
+import { Fold } from '@/components/Fold'
 import { Hint } from '@/components/Hint'
+import { FOLD_TEXT } from '@/components/fold-text'
 import { EmailView } from '@/components/requests/EmailView'
 import { MessageEditor } from '@/components/requests/MessageEditor'
 import { ActionLine, PlainWords } from '@/components/requests/PlainWords'
@@ -75,14 +77,9 @@ function Details({ request }: { request: PermissionRequest }) {
   const mcp = mcpCallDetails(request.tool_name, request.input)
   const label = request.plain !== null && mcp !== null ? 'Details' : 'Full input'
   return (
-    <details open={plan !== null}>
-      <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
-        {plan === null ? label : 'Plan'}
-      </summary>
-      <pre className="mt-1 max-h-60 overflow-auto bg-muted p-2 font-mono text-2xs break-all whitespace-pre-wrap text-muted-foreground">
-        {plan ?? mcp ?? request.input}
-      </pre>
-    </details>
+    <Fold summary={plan === null ? label : 'Plan'} open={plan !== null}>
+      <pre className={FOLD_TEXT}>{plan ?? mcp ?? request.input}</pre>
+    </Fold>
   )
 }
 
@@ -102,12 +99,9 @@ function Command({ request }: { request: PermissionRequest }) {
     return <code className={COMMAND}>{request.summary}</code>
   }
   return (
-    <details>
-      <summary className="flex min-h-6 w-fit cursor-pointer items-center text-muted-foreground hover:text-foreground pointer-coarse:min-h-11">
-        Command
-      </summary>
+    <Fold summary="Command">
       <code className={cn('mt-1 block', COMMAND)}>{request.summary}</code>
-    </details>
+    </Fold>
   )
 }
 

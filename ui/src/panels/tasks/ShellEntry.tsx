@@ -51,7 +51,7 @@ function Frame({ command, badge, children }: { command: string; badge: ReactNode
 function Output({ text, stream, source }: { text: string; stream: Stream; source: FullSource | null }) {
   return (
     <div className={cn(stream === 'stderr' && 'border-l-2 border-warning pl-2 calm:border-border')}>
-      {stream === 'stderr' && <div className="text-2xs text-muted-foreground uppercase">stderr</div>}
+      {stream === 'stderr' && <div className="text-2xs text-muted-foreground uppercase calm:normal-case">stderr</div>}
       <TrimmedText text={text} source={source} label="Full output" className="max-h-96" />
     </div>
   )

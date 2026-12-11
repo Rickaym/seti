@@ -63,7 +63,10 @@ function DetailsHeader({ call, setup, touch, onClose, closable }: HeaderProps) {
   return (
     <header className="flex items-center gap-2 px-3 py-2">
       <span className={cn('size-2 shrink-0', LIGHT[status.light])} />
-      <span className="font-semibold tracking-wider uppercase" data-testid="ea-status">
+      <span
+        className="font-semibold tracking-wider uppercase calm:font-medium calm:tracking-normal calm:normal-case"
+        data-testid="ea-status"
+      >
         {status.label}
       </span>
       <span className="ml-auto text-muted-foreground">

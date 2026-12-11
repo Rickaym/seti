@@ -138,7 +138,10 @@ export function ReminderCard({
       }
     >
       <SettingRow label="Status" description={statusText(info)}>
-        <span className={cn('font-semibold uppercase', status.tone)} data-testid="reminder-status">
+        <span
+          className={cn('font-semibold uppercase calm:font-medium calm:normal-case', status.tone)}
+          data-testid="reminder-status"
+        >
           {status.label}
         </span>
       </SettingRow>

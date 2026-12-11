@@ -21,17 +21,16 @@ import {
   Plug,
   SlidersHorizontal,
   TriangleAlert,
-  User,
-  Users,
   Wrench,
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { useHostEdit } from '@/hooks/useHostEdit'
 import { refreshRequests } from '@/hooks/useRequests'
 import { useSeenCard } from '@/hooks/useSeenCard'
@@ -44,10 +43,11 @@ import { HostEditor } from './HostEdit'
 import { KeyReach } from './KeyReach'
 import { RequestMark } from './RequestMark'
 import { SharedToolProposal } from './SharedToolProposal'
-import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_QUIET } from './calm-classes'
+import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_CODE, CALM_QUIET } from './calm-classes'
 
 const ACTION = cn('pointer-coarse:h-11', CALM_BUTTON)
-const PRESSED = 'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary'
+const PRESSED =
+  'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary calm:text-muted-foreground calm:aria-pressed:border-transparent calm:aria-pressed:bg-accent calm:aria-pressed:text-foreground'
 
 const KIND_ICONS: Record<ChangeRequest['change']['kind'], LucideIcon> = {
   allow_host: Globe,
@@ -97,10 +97,15 @@ function Diff({
   const command = change.kind === 'command' ? null : commandLineOf(change)
   return (
     <div className="flex flex-col gap-0.5">
-      <code className="bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap">+ {line}</code>
-      {where !== null && <span className="text-2xs text-muted-foreground">{where}</span>}
+      <code className={cn('bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap', CALM_CODE)}>
+        + {line}
+      </code>
+      {where !== null && <span className="text-2xs text-muted-foreground calm:text-meta">{where}</span>}
       {command !== null && (
-        <code className="font-mono text-2xs break-all text-muted-foreground" aria-label="As a Seti command">
+        <code
+          className="font-mono text-2xs break-all text-muted-foreground calm:text-meta"
+          aria-label="As a Seti command"
+        >
           {command}
         </code>
       )}
@@ -120,29 +125,21 @@ function ChangeDetail({ request, scope }: { request: ChangeRequest; scope: HostS
   return <Diff change={change} scope={scope} existing={change.kind === 'api_key' ? existing : null} />
 }
 
-function ScopeChoice({ scope, onChange }: { scope: HostScope; onChange: (scope: HostScope) => void }) {
-  const options: [HostScope, LucideIcon, string][] = [
-    ['agent', User, 'This agent'],
-    ['all', Users, 'All agents'],
-  ]
+/** Whether every agent reaches the host or only this one, as the permission card asks it. */
+function ScopeSwitch({ scope, onChange }: { scope: HostScope; onChange: (scope: HostScope) => void }) {
+  const id = useId()
   return (
-    <div role="group" aria-label="Who reaches it" className="flex gap-1.5">
-      {options.map(([value, Icon, label]) => (
-        <Button
-          key={value}
-          size="sm"
-          variant="outline"
-          aria-pressed={scope === value}
-          className={`${ACTION} ${PRESSED}`}
-          onClick={() => {
-            onChange(value)
-          }}
-        >
-          <Icon />
-          {label}
-        </Button>
-      ))}
-    </div>
+    <span className="flex items-center gap-1.5 text-muted-foreground">
+      <Switch
+        id={id}
+        size="sm"
+        checked={scope === 'all'}
+        onCheckedChange={(all) => {
+          onChange(all ? 'all' : 'agent')
+        }}
+      />
+      <label htmlFor={id}>All agents</label>
+    </span>
   )
 }
 
@@ -188,7 +185,7 @@ function KeyField({
             variant="outline"
             aria-label={label}
             aria-pressed={shown}
-
+            className="pointer-coarse:size-11 calm:size-9 calm:rounded-[10px]"
             onClick={() => {
               setShown((prev) => !prev)
             }}
@@ -197,7 +194,7 @@ function KeyField({
           </Button>
         </Hint>
       </div>
-      {hint !== null && <span className="text-2xs text-muted-foreground">{hint}</span>}
+      {hint !== null && <span className="text-2xs text-muted-foreground calm:text-meta">{hint}</span>}
     </div>
   )
 }
@@ -280,7 +277,6 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
               {flag}
             </p>
           ))}
-          {host && <ScopeChoice scope={scope} onChange={setScope} />}
           {request.change.kind === 'api_key' && keyed && (
             <KeyField
               env={request.change.env}
@@ -293,7 +289,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <Button
               size="sm"
-              className={cn(ACTION, !host && CALM_ANSWER)}
+              className={cn(ACTION, CALM_ANSWER)}
               disabled={busy || edit.invalid}
               onClick={() => void answer(allow())}
             >
@@ -343,6 +339,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
                 </Button>
               </Hint>
             )}
+            {host && <ScopeSwitch scope={scope} onChange={setScope} />}
           </div>
         </div>
       </div>
