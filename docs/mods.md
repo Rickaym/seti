@@ -762,8 +762,8 @@ sky and under the sun and moon, inside the band's fade, only while the reading i
 the `day`, the band's `plot` (`width`, `height`, `x(offset)`, `y(altitude)` and `horizon`), the
 sun's `altitude(offset)`, the `darkness(offset)` that shows stars, solar `noon`, the `stars` Seti
 drew and `reducedMotion`. `useLocation` returns the place the user set, or null for the time
-zone's city. The Calm sky bar names the time, the reading's `icon` and `words` and the next sunrise
-or sunset beside the band, and the band or the words open Today. `Today` draws the mod's part of it
+zone's city. The Calm sky bar names the time and, while the reading is `ready`, its `icon` and `words`
+beside the band, and the band or the words open Today. `Today` draws the mod's part of it
 while the reading is not `off`: with `part: 'hours'` the hours ahead, with `part: 'facts'` rows such
 as the wind, each drawn with the `Fact` Seti passes. `settings` names the mod's own settings Today
 offers, drawn and saved as its settings page does; Today also links to that page. The first sky mod registered draws; Seti's registry is `skyEntries` in
