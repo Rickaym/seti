@@ -97,13 +97,13 @@ function PausedCell({ task, locked, onResume }: { task: TaskListEntry; locked: b
         <StatusLight status={status} place="grid" subagents={task.subtask_counts.running} agent={task} />
       </PanelBar>
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-4 text-center">
-        <p className="max-w-64 text-xs text-muted-foreground">
+        <p className="max-w-64 text-xs text-muted-foreground calm:text-ui">
           Paused: this connection streams a few agents at a time, the ones you focused last.
         </p>
         <Button
           variant="outline"
           size="xs"
-          className="calm:h-8 calm:gap-1.5 calm:rounded-[10px] calm:px-3 calm:text-sm calm:[&_svg]:size-3.5"
+          className="calm:h-9 calm:gap-1.5 calm:rounded-[10px] calm:px-3.5 calm:text-ui calm:[&_svg]:size-3.5"
           onClick={onResume}
         >
           <Play />

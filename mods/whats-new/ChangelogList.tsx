@@ -17,7 +17,7 @@ function EntryRow({ entry }: { entry: ChangelogEntry }) {
       {entry.unseen ? <NewsDot className="mt-1.5" /> : <span aria-hidden className="size-1.5 shrink-0" />}
       <span
         className={cn(
-          'w-14 shrink-0 text-2xs leading-5 font-semibold tracking-wide uppercase',
+          'w-14 shrink-0 text-2xs leading-5 font-semibold tracking-wide uppercase calm:font-medium calm:tracking-normal calm:normal-case',
           TYPE_TONE[entry.type ?? ''] ?? 'text-muted-foreground',
         )}
       >
@@ -79,7 +79,7 @@ function DeployDivider() {
     <li
       role="separator"
       aria-label="Earlier deploys"
-      className="flex items-center gap-2 border-b border-border bg-muted/50 px-3 py-1 text-2xs font-semibold tracking-wider text-muted-foreground uppercase"
+      className="flex items-center gap-2 border-b border-border bg-muted/50 px-3 py-1 text-2xs font-semibold tracking-wider text-muted-foreground uppercase calm:bg-transparent calm:pt-3 calm:text-meta calm:font-medium calm:tracking-normal calm:normal-case"
     >
       Earlier deploys
     </li>

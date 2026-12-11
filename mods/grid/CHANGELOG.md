@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3
+
+With the Calm layout on, the grid's bar is as tall as the agent header, and a paused panel's note and
+Resume take the interface size.
+
 ## 1.3.2
 
 With the Calm layout on, a paused or empty panel's bar is the agent header's compact row with the

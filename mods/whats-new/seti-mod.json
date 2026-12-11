@@ -1,7 +1,7 @@
 {
   "id": "whats-new",
   "name": "What's new",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "seti": "^1.38",
   "description": "Shows the Seti you run, whether a newer one waits, and what each deploy brought.",
   "author": "Seti",
