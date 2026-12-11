@@ -1,10 +1,11 @@
 import type { SubtaskBrief, Task, TaskListEntry } from '@seti/shared'
-import { OctagonX, Pin, Square } from 'lucide-react'
+import { OctagonX, Pin, Square, Terminal } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { FindButton } from '@/components/ChatFindBar'
 import { Hint } from '@/components/Hint'
 import { DetailHeader } from '@/components/SplitPane'
 import { ToggleButton } from '@/components/ToggleButton'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { ModHeaderActions } from '@/mods/ModHeaderActions'
 import { AgentModTabs } from '@/mods/ModViewSheet'
@@ -22,6 +23,8 @@ import { TaskTitle } from '@/panels/tasks/TaskTitle'
 import type { ActionHandlers, Running } from '@/panels/tasks/agent-actions'
 import type { AgentFrame } from '@/panels/tasks/agent-frame'
 import { usePin } from '@/panels/tasks/usePin'
+import { TERMINAL_SHORTCUT } from '@/panels/terminal/terminal-shortcut'
+import { useOpenTerminal } from '@/panels/terminal/useOpenTerminal'
 
 /** Most PRs the header row shows, fewer when they do not fit one line; the rest open from a list. */
 const SHOWN_PRS = 4
@@ -74,6 +77,26 @@ function PinToggle({ task, onChanged }: { task: Task; onChanged: () => void }) {
   )
 }
 
+/** Opens a terminal as Ctrl+` does, labelled beside Files in the Calm header. */
+function TerminalButton() {
+  const open = useOpenTerminal()
+  return (
+    <Hint text={`Terminal (${TERMINAL_SHORTCUT})`}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="gap-1.5"
+        onClick={() => {
+          void open()
+        }}
+      >
+        <Terminal />
+        Terminal
+      </Button>
+    </Hint>
+  )
+}
+
 interface AgentHeaderProps {
   task: TaskListEntry
   onChanged: () => void
@@ -100,6 +123,7 @@ interface AgentHeaderProps {
 /** The agent's header: compact in a frame, a phone's own, else the full desktop row. */
 export function AgentHeader(props: AgentHeaderProps) {
   const { task, onChanged, frame, pill, subtasks, titleDraft, onTitleDraft, settings, running, on } = props
+  const [calm] = useCalmLayout()
   const compactTitle = (
     <TaskTitle task={task} onChanged={onChanged} draft={titleDraft} onDraftChange={onTitleDraft} compact />
   )
@@ -142,7 +166,7 @@ export function AgentHeader(props: AgentHeaderProps) {
     <DetailHeader
       actions={
         <>
-          {running.busy && (
+          {running.busy && !calm && (
             <Hint text={props.shell ? 'Stop the shell command (Esc)' : 'Stop the agent (Esc)'}>
               <Button variant="outline" size="sm" onClick={on.stop}>
                 <Square />
@@ -162,6 +186,7 @@ export function AgentHeader(props: AgentHeaderProps) {
           <ProcessesButton processes={props.processes} />
           <AgentModTabs taskId={task.id} />
           <FilesToggle pane={props.filesPane} variant="ghost" />
+          {calm && <TerminalButton />}
           <HeaderLinkPr task={task} />
           <PinToggle task={task} onChanged={onChanged} />
           <ModHeaderActions agent={task.id} />

@@ -5,7 +5,7 @@ import { Hint } from '@/components/Hint'
 export function UnseenDot() {
   return (
     <Hint text="Unseen: finished since you last looked">
-      <span role="img" aria-label="unseen" className="size-1.5 shrink-0 rounded-full bg-primary" />
+      <span role="img" aria-label="unseen" className="size-1.5 shrink-0 rounded-full bg-primary calm:bg-running" />
     </Hint>
   )
 }

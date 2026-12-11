@@ -1,5 +1,5 @@
 import type { WireRow, ShellProgress, Task } from '@seti/shared'
-import { useEffect, useMemo, type ComponentProps } from 'react'
+import { useEffect, useMemo, type ComponentProps, type ReactNode } from 'react'
 import { usePendingSends } from '@/hooks/usePendingSends'
 import { useTranscriptBlocks } from '@/hooks/useTranscriptBlocks'
 import { confirmedIds } from '@/lib/pending-sends'
@@ -18,6 +18,9 @@ import type { CommandHost } from '@/panels/tasks/commands/types'
 type TranscriptProps = ComponentProps<typeof TranscriptPane>
 
 const NONE: ReadonlySet<string> = new Set()
+
+/** The Calm reading column: centred at 720px, its rows settling at the bottom like a chat. */
+const CALM_COLUMN = 'calm:mx-auto calm:flex calm:min-h-full calm:max-w-180 calm:flex-col calm:justify-end'
 
 /** The task's unsent messages that the transcript rows do not hold yet; the rest are dropped. */
 function usePendingRows(taskId: string, rows: TranscriptProps['stream']['messages']) {
@@ -48,6 +51,10 @@ interface AgentChatProps {
   onDraftChange: (draft: string) => void
   /** The agent and what its view lends the composer's setting commands. */
   host: CommandHost
+  /** Stops the turn or the shell command. */
+  onStop: () => void
+  /** The agent's plan, which the Calm layout shows just above the message box. */
+  plan: ReactNode
 }
 
 /** The agent's transcript, the updates it has not read and the composer below. */
@@ -63,6 +70,8 @@ export function AgentChat({
   draft,
   onDraftChange,
   host,
+  onStop,
+  plan,
 }: AgentChatProps) {
   const running = status === 'running'
   const { store, unsent } = usePendingRows(task.id, transcript.stream.messages)
@@ -75,6 +84,7 @@ export function AgentChat({
         unsent={unsent}
         blocks={blocks}
         running={running}
+        contentClassName={CALM_COLUMN}
         empty="No messages yet. A reply below starts this agent's first turn."
       >
         <RequestCards taskId={task.id} blocked={task.blocked} version={permissions} />
@@ -93,6 +103,7 @@ export function AgentChat({
         )}
       </TranscriptPane>
       <QueuedInputs task={task} messages={messages} running={running} />
+      {plan !== null && <div className="shrink-0 px-8 max-md:px-3.5">{plan}</div>}
       <Composer
         host={host}
         agentRunning={running}
@@ -101,6 +112,7 @@ export function AgentChat({
         draft={draft}
         onDraftChange={onDraftChange}
         sends={store}
+        onStop={onStop}
       />
     </>
   )

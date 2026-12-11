@@ -20,24 +20,24 @@ const SHAPES: readonly Shape[] = [
 function Block({ shape }: { shape: Shape }) {
   if (shape.kind === 'prompt') {
     return (
-      <div className="border border-primary/20 bg-primary/5 px-3 py-2.5">
-        <Skeleton className={`h-4 ${shape.width}`} />
+      <div className="border border-primary/20 bg-primary/5 px-3 py-2.5 calm:ml-auto calm:w-1/2 calm:rounded-[18px_18px_6px_18px] calm:border-0 calm:bg-accent calm:py-3.5">
+        <Skeleton className={`h-4 ${shape.width} calm:rounded-md calm:bg-transparent`} />
       </div>
     )
   }
   if (shape.kind === 'tool') {
     return (
-      <div className="flex items-center gap-2 border-l-2 border-border bg-muted/40 px-2 py-2">
-        <Skeleton className="size-3" />
-        <Skeleton className="h-3 w-10" />
-        <Skeleton className="h-3 w-full max-w-64" />
+      <div className="flex items-center gap-2 border-l-2 border-border bg-muted/40 px-2 py-2 calm:rounded-lg calm:border-l-0 calm:bg-transparent calm:px-0">
+        <Skeleton className="size-3 calm:rounded-sm" />
+        <Skeleton className="h-3 w-10 calm:rounded-md" />
+        <Skeleton className="h-3 w-full max-w-64 calm:rounded-md" />
       </div>
     )
   }
   return (
     <div className="space-y-2 py-0.5">
       {shape.lines.map((width, index) => (
-        <Skeleton key={`${width}-${String(index)}`} className={`h-3.5 ${width}`} />
+        <Skeleton key={`${width}-${String(index)}`} className={`h-3.5 ${width} calm:rounded-md`} />
       ))}
     </div>
   )
@@ -46,7 +46,7 @@ function Block({ shape }: { shape: Shape }) {
 /** Message-shaped placeholders in the transcript's own spacing, so rows replace them in place. */
 function TranscriptSkeleton({ slow = false }: { slow?: boolean }) {
   return (
-    <div role="status" aria-label="Loading transcript" aria-busy="true" className="space-y-3">
+    <div role="status" aria-label="Loading transcript" aria-busy="true" className="space-y-3 calm:space-y-4">
       {SHAPES.map((shape, index) => (
         <Block key={`${shape.kind}-${String(index)}`} shape={shape} />
       ))}

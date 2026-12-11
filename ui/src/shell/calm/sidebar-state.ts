@@ -58,3 +58,10 @@ export function useListsInSidebar(): boolean {
   const open = useCalmSidebarOpen()
   return calm && !narrow && open
 }
+
+/** Whether the Calm sidebar holds the agents, as a list or, collapsed, as a rail of glyphs. */
+export function useAgentsInSidebar(): boolean {
+  const [calm] = useCalmLayout()
+  const narrow = useNarrow()
+  return calm && !narrow
+}

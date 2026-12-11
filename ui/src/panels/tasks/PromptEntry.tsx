@@ -5,6 +5,7 @@ import { PromptText } from '@/panels/tasks/AttachmentChips'
 import { QueueNote, type PromptRow } from '@/panels/tasks/QueueNote'
 import { Line } from '@/panels/tasks/TranscriptLines'
 import { Spoken } from '@/panels/tasks/TranscriptMarks'
+import { CALM_BUBBLE } from '@/panels/tasks/calm-classes'
 
 const updates = (count: number) => `${String(count)} ${count === 1 ? 'update' : 'updates'}`
 
@@ -51,6 +52,7 @@ export function PromptEntry({ taskId, row, voice }: { taskId: string; row: Promp
           data-find-text=""
           className={cn(
             'border border-primary/30 bg-primary/10 px-3 py-2 text-sm whitespace-pre-wrap',
+            CALM_BUBBLE,
             payload.queued === 'removed' && 'opacity-60',
           )}
         >

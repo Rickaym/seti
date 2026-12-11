@@ -3,12 +3,15 @@ import { ArrowUpRight, Bot, ChevronRight, FileText, GitPullRequest } from 'lucid
 import { useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { StatusGlyph } from '@/components/StatusGlyph'
+import type { GlyphState } from '@/components/glyph-name'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useNow } from '@/hooks/useNow'
 import { prShortLabel } from '@/lib/pr-number'
 import { navigate } from '@/lib/route'
-import { progressLine, subtaskElapsed, subtaskRouteId } from '@/lib/subtasks'
+import { progressLine, SUBTASK_LABEL, subtaskElapsed, subtaskRouteId } from '@/lib/subtasks'
 import { toast } from '@/lib/toast'
 import { fullInputText, inputString, type ToolResultRef, type ToolUseBlock } from '@/lib/transcript'
 import { cn } from '@/lib/utils'
@@ -137,6 +140,28 @@ function CardPrs({ urls }: { urls: readonly string[] }) {
   )
 }
 
+const GLYPH: Record<SubtaskStatus, GlyphState> = {
+  running: 'running',
+  completed: 'complete',
+  failed: 'error',
+  stopped: 'stopped',
+  unknown: 'idle',
+}
+
+/** The subagent's state: the pill, or in the Calm layout its glyph and word without a tint. */
+function SubtaskMark({ status }: { status: SubtaskStatus }) {
+  const [calm] = useCalmLayout()
+  if (!calm) {
+    return <SubtaskPill status={status} />
+  }
+  return (
+    <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground" data-subtask-status={status}>
+      <StatusGlyph state={GLYPH[status]} label={null} />
+      {SUBTASK_LABEL[status]}
+    </span>
+  )
+}
+
 interface SubtaskCardProps {
   taskId: string
   rowId: number
@@ -160,20 +185,25 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
       data-testid="subtask-card"
       data-result-row={result?.rowId}
       className={cn(
-        'min-w-0 border-l-2 bg-muted/40 text-xs',
-        brief.status === 'failed' ? 'border-destructive' : 'border-primary/60',
+        'min-w-0 border-l-2 bg-muted/40 text-xs calm:rounded-[12px] calm:border calm:bg-transparent calm:text-[13px]',
+        brief.status === 'failed'
+          ? 'border-destructive calm:border-destructive/40'
+          : 'border-primary/60 calm:border-border',
       )}
     >
       <div className="flex items-center gap-2 px-2 py-1.5">
-        <Bot className="size-3.5 shrink-0 text-primary" />
-        <SubtaskPill status={brief.status} />
-        <span className="min-w-0 flex-1 truncate font-semibold">{brief.description}</span>
+        <Bot className="size-3.5 shrink-0 text-primary calm:text-muted-foreground/70" />
+        <SubtaskMark status={brief.status} />
+        <span className="min-w-0 flex-1 truncate font-semibold calm:font-medium">{brief.description}</span>
         <CardPrs urls={brief.pr_urls} />
-        {kind.length > 0 && <span className="min-w-0 truncate text-muted-foreground">{kind.join(' | ')}</span>}
+        {kind.length > 0 && (
+          <span className="min-w-0 truncate text-muted-foreground calm:max-md:hidden">{kind.join(' | ')}</span>
+        )}
         {elapsed !== null && <span className="shrink-0 text-muted-foreground tabular-nums">{elapsed}</span>}
         <Button
           variant="outline"
           size="xs"
+          className="calm:rounded-lg"
           aria-label={`Open subagent ${brief.description}`}
           onClick={() => {
             navigate('agents', subtaskRouteId(taskId, block.callId))

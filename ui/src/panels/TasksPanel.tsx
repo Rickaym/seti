@@ -12,7 +12,7 @@ import { useActiveLayout, useLayoutPlace } from '@/panels/tasks/agents-layouts'
 import { reportSubtasks } from '@/panels/tasks/live-subtasks'
 import { useShownWorkspace } from '@/panels/tasks/workspaces/useShownWorkspace'
 import { TerminalOr } from '@/panels/terminal/TerminalAlone'
-import { useListsInSidebar } from '@/shell/calm/sidebar-state'
+import { useAgentsInSidebar } from '@/shell/calm/sidebar-state'
 
 /** The start page's id in `#agents/new`; agent ids are UUIDs, so it never names one. */
 const NEW = 'new'
@@ -27,7 +27,7 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
   const narrow = useNarrow()
   const layout = useActiveLayout(narrow)
   const { archived } = useArchivedTasks()
-  const listInSidebar = useListsInSidebar()
+  const listInSidebar = useAgentsInSidebar()
 
   const selected = tasks.find((t) => t.id === selectedId)
   const selectedArchived = selected === undefined ? archived.find((t) => t.id === selectedId) : undefined

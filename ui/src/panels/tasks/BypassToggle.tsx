@@ -1,13 +1,6 @@
-import {
-  BYPASS_HOURS,
-  bypassOn,
-  DEFAULT_BYPASS_HOURS,
-  type AgentCapabilities,
-  type BypassHours,
-  type Task,
-} from '@seti/shared'
+import { BYPASS_HOURS, DEFAULT_BYPASS_HOURS, type AgentCapabilities, type BypassHours, type Task } from '@seti/shared'
 import { FastForward } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { InfoTip } from '@/components/InfoTip'
 import { OptionSelect } from '@/components/OptionSelect'
@@ -15,31 +8,9 @@ import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { NotOnRuntime } from '@/panels/tasks/NotOnRuntime'
 import { BYPASS_DETAIL, saveBypass } from '@/panels/tasks/setting-actions'
-
-const MAX_TIMER_MS = 2 ** 31 - 1
+import { useBypassOn } from '@/panels/tasks/use-bypass-on'
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-
-/** Whether Bypass is on, rendering again the moment it runs out. */
-function useBypassOn(until: string | null): boolean {
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    const left = until === null ? 0 : Date.parse(until) - Date.now()
-    if (left <= 0) {
-      return undefined
-    }
-    const timer = setTimeout(
-      () => {
-        setTick((n) => n + 1)
-      },
-      Math.min(left + 250, MAX_TIMER_MS),
-    )
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [until])
-  return bypassOn(until)
-}
 
 /** The agent's Bypass switch with how long it lasts, and until when while it is on. */
 function BypassToggle({ task, onChanged }: { task: Task; onChanged: () => void }) {
