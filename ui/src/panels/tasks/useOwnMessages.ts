@@ -19,6 +19,8 @@ const OWN = '[data-own-message]'
 const FLASH = 'data-own-flash'
 /** Earlier pages one step loads at most while looking for an own message. */
 const MAX_PAGES = 10
+/** How long a landed message stays held in place while the rows around it reflow. */
+const SETTLE_MS = 1000
 
 const HIDDEN: OwnNav = { show: false, back: null, forward: null, position: null }
 
@@ -142,11 +144,27 @@ export function useOwnMessages(options: OwnMessagesOptions) {
         return
       }
       latest.current.unstick()
-      const edge = () => el.getBoundingClientRect().top
-      el.scrollTop += node.getBoundingClientRect().top - edge() - READ_LINE
-      cursor.current = { id: node.dataset.ownMessage ?? '', top: node.getBoundingClientRect().top - edge() }
+      const id = node.dataset.ownMessage ?? ''
+      const align = () => {
+        const edge = el.getBoundingClientRect().top
+        el.scrollTop += node.getBoundingClientRect().top - edge - READ_LINE
+        cursor.current = { id, top: node.getBoundingClientRect().top - el.getBoundingClientRect().top }
+      }
+      align()
       flash(node)
       measure()
+      const content = latest.current.content.current
+      if (content !== null) {
+        const settle = new ResizeObserver(() => {
+          if (cursor.current?.id === id && node.isConnected) {
+            align()
+          }
+        })
+        settle.observe(content)
+        window.setTimeout(() => {
+          settle.disconnect()
+        }, SETTLE_MS)
+      }
     },
     [flash, measure],
   )

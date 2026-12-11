@@ -70,6 +70,11 @@ export async function screenRows(scope: Locator): Promise<{ drawn: number; fit: 
   })
 }
 
+/** Adds a terminal tile to the grid in view: the sidebar's Terminal tool, Terminals in Calm. */
+export async function addTerminalTile(page: Page): Promise<void> {
+  await sidebarButton(page, calmFrame(page) ? 'Terminals' : 'Terminal').click()
+}
+
 /**
  * Opens a terminal alone from the sidebar, or from the phone menu once it is open. Calm goes
  * through its Terminals page: the first shell it lists, or a new one when it lists none.

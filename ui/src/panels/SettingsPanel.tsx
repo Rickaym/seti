@@ -23,6 +23,7 @@ import { ResourcesPage } from '@/panels/settings/ResourcesPage'
 import { RuntimesPage } from '@/panels/settings/RuntimesPage'
 import { SandboxPage } from '@/panels/settings/SandboxPage'
 import { SettingsGroupsNav } from '@/panels/settings/SettingsGroupsNav'
+import { SettingsViewRows } from '@/panels/settings/SettingsViewRows'
 import { SharedToolsPage } from '@/panels/settings/SharedToolsPage'
 import { SharingPage } from '@/panels/settings/SharingPage'
 import { SignInPage } from '@/panels/settings/SignInPage'
@@ -142,6 +143,7 @@ function CalmSettingsNav({ selected, opened, nested }: { selected: string; opene
         selected={opened || !narrow ? selected : null}
         nested={nested || !opened}
       />
+      {!narrow && <SettingsViewRows />}
     </div>
   )
 }

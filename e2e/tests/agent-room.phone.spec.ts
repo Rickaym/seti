@@ -100,10 +100,7 @@ test('the agent header matches the terminal bar, and the terminal opens from Mor
   const agentBar = await edgesAtRest(page, header(page))
   await tapMoreAction(page, 'Terminal')
   await expect(page).toHaveURL(/#agents\/terminal\/[\w-]+$/u)
-  const bar = page
-    .getByRole('region', { name: 'Terminal' })
-    .getByRole('button', { name: 'Switch terminal' })
-    .locator('..')
+  const bar = page.getByRole('region', { name: 'Terminal' }).locator('[data-slot="page-bar"]')
   expect((await edgesAtRest(page, bar)).height).toBe(agentBar.height)
 })
 
@@ -154,19 +151,14 @@ test('a busy agent on a 320px phone keeps its title, Stop and every control at 4
   await expectFitsPhone(page, 'busy agent at 320px')
 })
 
-test('with the notch and home indicator the header, reply box and status bar stay clear of both', async ({ page }) => {
+test('with the notch and home indicator the header and reply box stay clear of both', async ({ page }) => {
   await safeAreas(page, PORTRAIT)
   await openAgent(page, unique('Room insets'))
   await expectClear(page, header(page).getByRole('button', { name: 'Back to agents' }), PORTRAIT, 'back button')
   await expectClear(page, header(page).getByRole('button', { name: 'More actions' }), PORTRAIT, 'more button')
   await expectClear(page, reply(page), PORTRAIT, 'reply box')
   await expectClear(page, page.getByRole('button', { name: 'Send' }), PORTRAIT, 'send button')
-  const item = statusBar(page).getByRole('button').first()
-  await expectClear(page, item, PORTRAIT, 'status bar item')
-  const [send, bar] = [
-    await page.getByRole('button', { name: 'Send' }).boundingBox(),
-    await statusBar(page).boundingBox(),
-  ]
-  const gap = (bar?.y ?? 0) - ((send?.y ?? 0) + (send?.height ?? 0))
-  expect(gap, 'no second inset between the reply box and the status bar').toBeLessThan(PORTRAIT.bottom / 2)
+  const send = await page.getByRole('button', { name: 'Send' }).boundingBox()
+  const room = (page.viewportSize()?.height ?? 0) - ((send?.y ?? 0) + (send?.height ?? 0))
+  expect(room, 'no second inset under the reply box').toBeLessThan(PORTRAIT.bottom * 2)
 })

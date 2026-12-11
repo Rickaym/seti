@@ -6,7 +6,7 @@ import { focusedPanel, panelOf, rectOf, startAgent, openInGrid } from './support
 import { modToggle, setModEnabled } from './support/mods.js'
 import { ask, seedOwnMessages } from './support/own-messages.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, tileIn, typedInput, openTerminalAlone } from './support/terminal.js'
+import { run, screenOf, tileIn, typedInput, openTerminalAlone, addTerminalTile } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -187,7 +187,7 @@ test('Vim mode stops on a terminal panel, i enters its shell and Ctrl+\\ n leave
   await openInGrid(page)
   await expect.poll(async () => rectOf(panelOf(page, title))).toEqual([0, 0, 12, 24])
   const sent = typedInput(page)
-  await openTerminalAlone(page)
+  await addTerminalTile(page)
   const tile = tileIn(page)
   await run(tile, 'echo vim-shell-ready')
   await expect(screenOf(tile)).toContainText('vim-shell-ready')
