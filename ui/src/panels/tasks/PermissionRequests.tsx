@@ -171,7 +171,7 @@ function DenyNote({ note, onChange }: { note: string; onChange: (note: string) =
         value={note}
         maxLength={2000}
         placeholder="Note if you deny (optional)"
-        className="h-7 text-xs"
+        className="h-7 text-xs calm:h-9 calm:rounded-[10px] calm:text-[13px]"
         onChange={(e) => {
           onChange(e.target.value)
         }}

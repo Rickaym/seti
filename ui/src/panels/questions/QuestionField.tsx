@@ -201,6 +201,7 @@ export function QuestionField({ question, draft, onDraft, onDismiss }: FieldProp
         <Input
           aria-label={`Other answer to ${question.header}`}
           placeholder={server === null ? 'Other: in your own words' : 'Your answer'}
+          className="calm:h-10 calm:rounded-[11px]"
           value={draft.other}
           maxLength={QUESTION_OTHER_MAX}
           onChange={(event) => {
