@@ -9,6 +9,7 @@ import { useTheme } from '@/components/theme/theme-context'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { navigate, type Route } from '@/lib/route'
+import { SettingsGroupsNav } from '@/panels/settings/SettingsGroupsNav'
 import { ToolGrid } from './ToolGrid'
 
 const ROW = 'focus-ring-inset flex min-h-12 w-full items-center gap-3 px-3 text-left text-sm hover:bg-accent'
@@ -66,7 +67,7 @@ function DarkModeRow() {
   )
 }
 
-/** The phone's More tab: the same tools as the sidebar's foot, the EA, then the mods' views. */
+/** The phone's More tab: the sidebar's tools, the EA, the settings groups, then the mods' views. */
 export function MorePage({ route, onPick }: { route: Route; onPick: () => void }) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto" aria-label="More" role="region">
@@ -85,7 +86,7 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
         </Button>
       </div>
       <ToolGrid shape="tiles" route={route} onPick={onPick} />
-      <div className="mx-2 my-2 flex shrink-0 flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      <div className="mx-2 my-2 flex shrink-0 flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-popover">
         <Row
           icon={Headset}
           label="EA"
@@ -98,6 +99,7 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
         <Row icon={CircleQuestionMark} label="Shortcuts" onSelect={openGuide} />
         <DarkModeRow />
       </div>
+      <SettingsGroupsNav shape="cards" onPick={onPick} />
       <NavBottomViews layout="drawer" />
     </div>
   )

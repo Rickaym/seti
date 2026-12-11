@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { CALM_FRAME } from '@/panels/settings/card-style'
 
 export function Section({
   title,
@@ -23,8 +24,13 @@ export function Section({
   const shown = open || forceOpen
   const Chevron = shown ? ChevronDown : ChevronRight
   return (
-    <section className={cn('border border-border bg-card', className)}>
-      <div className={cn('flex items-center gap-3 px-3 py-2', shown && 'border-b border-border')}>
+    <section className={cn('border border-border bg-card', CALM_FRAME, className)}>
+      <div
+        className={cn(
+          'flex items-center gap-3 px-3 py-2 calm:py-2.5',
+          shown && 'border-b border-border calm:border-b-0',
+        )}
+      >
         <button
           type="button"
           aria-expanded={shown}

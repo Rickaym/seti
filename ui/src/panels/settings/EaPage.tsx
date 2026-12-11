@@ -29,6 +29,8 @@ import type { Latency } from '@/components/ea/call-state'
 import { CALL_SHORTCUT } from '@/components/ea/call-status'
 import { setupNeed, useEaHealth } from '@/components/ea/useEaHealth'
 import { useEaSettings } from '@/components/ea/useEaSettings'
+import { cn } from '@/lib/utils'
+import { CALM_FRAME } from '@/panels/settings/card-style'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from './layout'
 
 function relayText(health: EaHealth | null): string {
@@ -77,7 +79,7 @@ export function EaPage() {
     >
       <div className="space-y-4">
         {need !== null && (
-          <div className="border border-border bg-card text-xs [&>section]:border-b-0">
+          <div className={cn('border border-border bg-card text-xs [&>section]:border-b-0', CALM_FRAME)}>
             <SetupCard need={need} onCheck={refresh} />
           </div>
         )}

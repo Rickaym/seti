@@ -1,82 +1,97 @@
-import { agentWithManyHosts, MANY_HOSTS, openAccessEdit, scrollersAbove } from './support/access-scroll.js'
-import { expectGroupedSettings, openAgentSettings, settingsDialog } from './support/agent-settings.js'
-import { startCalm } from './support/calm-layout.js'
-import { expectSidebarFooter, sectionTabs, shootSettings } from './support/calm-settings.js'
-import { idleAgent } from './support/dreams.js'
+import type { Page } from '@playwright/test'
+import { fontOf } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
-import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { resetThemes } from './support/themes.js'
+import { settingsNav, settingsPageButton } from './support/frame.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV, viewport: { width: 1440, height: 900 } })
+const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
+const main = (page: Page) => page.getByRole('main')
+const card = (page: Page, name: string) => main(page).getByRole('region', { name, exact: true })
+const hashOf = (page: Page) => new URL(page.url()).hash
 
-test.afterEach(async ({ request }) => {
-  await resetThemes(request)
+const APP_PAGES = ['General', 'Notifications', 'EA', 'JSON']
+const AGENT_PAGES = ['Lifecycle', 'Repos', 'Resources', 'Usage', 'Runtimes', 'Storage', 'Channels']
+const CAPABILITY_PAGES = ['MCP servers', 'Skills', 'Shared tools', 'Plugins']
+
+const pageButton = (page: Page, name: string) => settingsNav(page).getByRole('button', { name, exact: true })
+
+async function openPage(page: Page, name: string): Promise<void> {
+  await pageButton(page, name).click()
+  await expect(pageButton(page, name)).toHaveAttribute('aria-current', 'page')
+  await expect(main(page).getByRole('heading', { name, level: 2, exact: true })).toBeVisible()
+}
+
+test.describe('in the Calm layout', () => {
+  test.use({ layout: 'calm' })
+
+  test('Settings takes over the sidebar under a Back row, and each page fills the main area', async ({ page }) => {
+    test.slow()
+    await page.goto('/#home')
+    await sidebar(page).getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Settings' }).click()
+    await expect.poll(() => hashOf(page)).toBe('#settings')
+    await expect(sidebar(page).getByRole('heading', { name: 'Settings', level: 2 })).toBeVisible()
+    await expect(sidebar(page).getByRole('button', { name: 'Back', exact: true })).toBeVisible()
+    await expect(settingsNav(page)).toBeVisible()
+    await expect(sidebar(page).getByRole('navigation', { name: 'Settings pages' })).toBeVisible()
+    await expect(main(page).getByRole('navigation', { name: 'Settings pages' })).toHaveCount(0)
+    await expect(settingsNav(page).getByRole('group')).toHaveText([
+      /^App/,
+      /^Agents/,
+      /^Capabilities/,
+      /^Security/,
+      /^Mods/,
+    ])
+
+    for (const name of [...APP_PAGES, ...AGENT_PAGES, ...CAPABILITY_PAGES]) {
+      await openPage(page, name)
+    }
+    const title = main(page).getByRole('heading', { name: 'Plugins', level: 2 })
+    expect(await fontOf(title)).toContain('Source Serif 4')
+
+    await sidebar(page).getByRole('button', { name: 'Back', exact: true }).click()
+    await expect.poll(() => hashOf(page)).toBe('#home')
+    await expect(sidebar(page).getByRole('navigation', { name: 'Settings pages' })).toHaveCount(0)
+  })
+
+  test('a page reads as a title, its purpose and rounded cards of rows', async ({ page }) => {
+    await page.goto('/#settings/general')
+    const strip = main(page).locator('.sticky').first()
+    await expect(strip).toContainText('Settings')
+    await expect(strip).toContainText('General')
+    await expect(main(page).getByText('What Seti calls you and how it looks in this browser.')).toBeVisible()
+    const transcripts = card(page, 'Transcripts')
+    await expect(transcripts).toHaveCSS('border-top-left-radius', '16px')
+    const group = transcripts.getByRole('switch', { name: 'Group calls' })
+    const before = await group.isChecked()
+    await group.click()
+    await expect(group).toBeChecked({ checked: !before })
+    await group.click()
+    await expect(group).toBeChecked({ checked: before })
+  })
+
+  test('one change on an Agents page and one on a Capabilities page', async ({ page }) => {
+    await page.goto('/#settings/agents')
+    const resume = card(page, 'Restarts').getByRole('switch', { name: 'Resume' })
+    await expect(resume).toBeChecked()
+    await resume.click()
+    await expect(resume).not.toBeChecked()
+    await resume.click()
+    await expect(resume).toBeChecked()
+
+    await settingsPageButton(page, 'MCP servers').click()
+    await main(page).getByRole('button', { name: 'Add MCP server' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+  })
 })
 
-test('with the Calm layout off the agent settings keep their labelled cog, underlined tabs and width', async ({
-  page,
-  request,
-}) => {
-  await page.goto(`/#agents/${await idleAgent(request)}`)
-  const cog = page.getByRole('main').getByRole('button', { name: 'Agent settings' })
-  await expect(cog.getByText('Settings', { exact: true })).toBeVisible()
-  const dialog = await openAgentSettings(page)
-  await expect(sectionTabs(dialog)).toHaveAttribute('data-variant', 'line')
-  expect((await dialog.boundingBox())?.width).toBe(416)
-  const radius = await dialog.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)
-  expect(radius).toBe('0px')
-})
-
-test('the Calm cog opens a rounded popover with a segmented control and the lifecycle footer on every tab', async ({
-  page,
-  request,
-}) => {
-  await startCalm(page)
-  await page.goto(`/#agents/${await idleAgent(request)}`)
-  const cog = page.getByRole('main').getByRole('button', { name: 'Agent settings' })
-  await expect(cog).toBeVisible()
-  await expect(cog.getByText('Settings', { exact: true })).toBeHidden()
-  const dialog = await openAgentSettings(page)
-  await expect(sectionTabs(dialog)).toHaveAttribute('data-variant', 'default')
-  expect((await dialog.boundingBox())?.width).toBe(460)
-  expect(await dialog.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('14px')
-  await expectGroupedSettings(dialog)
-  await expectSidebarFooter(page, dialog)
-
-  const general = dialog.getByRole('tabpanel', { name: 'General' })
-  await dialog.getByRole('tab', { name: 'General', exact: true }).click()
-  const role = general.locator('dt').filter({ hasText: /^Role$/ })
-  const control = role.locator('xpath=following-sibling::dd[1]').locator(':scope > *').first()
-  const [panel, box] = [await general.boundingBox(), await control.boundingBox()]
-  expect(
-    (panel?.x ?? 0) + (panel?.width ?? 0) - ((box?.x ?? 0) + (box?.width ?? 0)),
-    'Role ends at the right',
-  ).toBeLessThan(20)
-
-  await page.keyboard.press('Escape')
-  await expect(settingsDialog(page)).toHaveCount(0)
-})
-
-test('the Calm access edit view keeps one scroll, Show all hosts and the Workers line', async ({ page }) => {
-  await startCalm(page)
-  const id = await agentWithManyHosts('Calm many hosts')
-  const access = await openAccessEdit(page, id)
-  expect(await access.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('16px')
-  await expect(access.getByRole('region', { name: 'Workers' })).toBeVisible()
-  const hosts = access.getByRole('region', { name: 'Own hosts' })
-  const more = hosts.getByRole('button', { name: `Show all ${String(MANY_HOSTS)}` })
-  await more.scrollIntoViewIfNeeded()
-  await more.click()
-  await expect(hosts.getByRole('listitem')).toHaveCount(MANY_HOSTS)
-  const lastHost = hosts.getByRole('listitem').last()
-  await lastHost.scrollIntoViewIfNeeded()
-  await expect(lastHost).toBeInViewport()
-  expect(await scrollersAbove(lastHost), 'the open host list scrolls with the view').toBe(1)
-})
-
-test('the Calm agent settings in each bundled theme, dark and light', async ({ page, request }, info) => {
-  test.setTimeout(180_000)
-  await startCalm(page)
-  const id = await idleAgent(request)
-  expect(await shootSettings(page, request, info, { id, device: 'desktop' })).toBe(30)
+test('with the Calm layout off, settings keep their own list and square cards', async ({ page }) => {
+  await page.goto('/#settings/general')
+  await expect(page.locator('html')).not.toHaveAttribute('data-layout')
+  await expect(main(page).getByRole('navigation', { name: 'Settings pages' })).toBeVisible()
+  await expect(sidebar(page).getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
+  await expect(card(page, 'Transcripts')).toHaveCSS('border-top-left-radius', '0px')
+  await expect(main(page).getByRole('heading', { name: 'General', level: 2 })).toHaveCSS('font-size', '18px')
+  await expect(main(page).locator('[data-slot="settings-page"]')).toHaveCount(0)
 })
