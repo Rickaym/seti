@@ -65,7 +65,7 @@ function PanelBar({
       data-panel-bar=""
       {...seti().agents.colorAttr(color)}
       className={cn(
-        'agent-tint agent-rule flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-1',
+        'agent-tint agent-rule relative flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-1',
         'calm:h-10 calm:gap-2 calm:pl-3',
         !locked && 'cursor-grab',
       )}
@@ -77,7 +77,10 @@ function PanelBar({
         {!locked && <GripVertical className="size-3.5" />}
       </span>
       {color !== null && (
-        <span aria-hidden className="hidden h-3 w-[3px] shrink-0 rounded-full bg-(--agent-stripe) calm:block" />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-1 hidden h-4 w-[3px] -translate-y-1/2 rounded-full bg-(--agent-stripe) calm:block"
+        />
       )}
       {children}
     </div>
@@ -97,7 +100,12 @@ function PausedCell({ task, locked, onResume }: { task: TaskListEntry; locked: b
         <p className="max-w-64 text-xs text-muted-foreground">
           Paused: this connection streams a few agents at a time, the ones you focused last.
         </p>
-        <Button variant="outline" size="xs" className="calm:h-8 calm:rounded-[10px] calm:px-3" onClick={onResume}>
+        <Button
+          variant="outline"
+          size="xs"
+          className="calm:h-8 calm:gap-1.5 calm:rounded-[10px] calm:px-3 calm:text-sm calm:[&_svg]:size-3.5"
+          onClick={onResume}
+        >
           <Play />
           Resume
         </Button>
