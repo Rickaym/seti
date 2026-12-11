@@ -3448,11 +3448,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
   1100 px wide it starts as a rail. The button sits at the sky bar's left end over the rail's
   column, before the SETI wordmark, so it stays in one place whether the sidebar is open or a
-  rail. In the sidebar the agent list has no header of its own: its groups follow the section rows, and each
-  group heading holds the list's actions (Archive on every row, the archived agents, Import) on
-  right-click, long-press and a More button shown on hover or focus; the palette has each too. The
-  agent layouts, such as the grid, toggle on Home's header and from the palette. Opening Settings or Context puts that area's list in the
-  sidebar in place of its content, under a Back row that returns to the page open before. On a
+  rail. In the sidebar the agent list has no header of its own: its groups follow the section
+  rows, and each group heading holds the list's actions (Archive on every row, the archived agents,
+  Import) on right-click, long-press and a More button shown on hover or focus; the palette has
+  each too. The agent layouts, such as the grid, toggle on Home's header and from the palette. The
+  phone's Agents tab keeps its title row with Filter, New agent and the list menu. Opening
+  Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
   and the mods' navigation views; an open agent or settings page takes the screen without the tab

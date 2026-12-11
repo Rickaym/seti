@@ -19,6 +19,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useNarrow } from '@/hooks/useMedia'
 import { cn } from '@/lib/utils'
 import { setListView, useListView } from './list-view'
 
@@ -95,8 +96,12 @@ function HeadingMore() {
   )
 }
 
-/** A group heading that holds the list's actions: right-click, long-press or its More button. */
+/** A sidebar group heading that holds the list's actions: right-click or its More button. */
 export function HeadingActions({ className, children }: { className?: string; children: ReactNode }) {
+  const narrow = useNarrow()
+  if (narrow) {
+    return <div className={cn('flex items-center gap-1', className)}>{children}</div>
+  }
   return (
     <ContextMenu modal={false}>
       <ContextMenuTrigger asChild>
