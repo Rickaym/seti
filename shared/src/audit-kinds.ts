@@ -293,6 +293,8 @@ export const AUDIT_KINDS = [
   'system.notifications_changed',
   'system.permission_rule_added',
   'system.permission_rule_removed',
+  'system.starter_rules_applied',
+  'system.starter_rules_declined',
   'system.permission_timeout_changed',
   'system.away_changed',
   'system.secret_set',

@@ -134,6 +134,11 @@ such as a send with no recipient argument or with two arguments that could hold 
 the generic card with a line that says why. The reading only changes how a held call looks; the
 call is held by the same rules either way.
 
+For any server with a tool that sends, recognised or not, Settings, Permissions offers a starter
+set of rules derived from its tools and annotations: reads allowed, sends reviewed and deletes
+asked. Seti applies it only when you tap Apply, and offers none for a server you already have rules
+for.
+
 ### Command-line senders
 
 Agents can also send through a command-line tool, such as a WhatsApp or mail CLI. Add an Ask rule
