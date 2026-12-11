@@ -1,4 +1,12 @@
-import { compactedWithin, eventsOf, modelLabel, rowEvents, type EventOf, type WireRow } from '@seti/shared'
+import {
+  compactedWithin,
+  eventsOf,
+  modelLabel,
+  rowEvents,
+  type EventOf,
+  type TurnEdits,
+  type WireRow,
+} from '@seti/shared'
 import { FoldVertical, Play, Terminal } from 'lucide-react'
 import { useContext, type ComponentType, type ReactNode } from 'react'
 import { CopyButton } from '@/components/CopyButton'
@@ -11,6 +19,7 @@ import { elapsedLabel } from '@/lib/time'
 import { localCommandOutput } from '@/lib/transcript'
 import { cn } from '@/lib/utils'
 import { ModelFallbackNotice } from '@/panels/tasks/ModelFallbackNotice'
+import { TurnEditsLine } from '@/panels/tasks/TurnEditsLine'
 import { SessionServersContext } from '@/panels/tasks/session-servers'
 
 export function Line({
@@ -193,12 +202,15 @@ export function RuntimeLine({
   taskId,
   interrupted,
   reply,
+  edits,
   children,
 }: {
   row: WireRow
   taskId: string
   interrupted: boolean
   reply: string | undefined
+  /** What the turn this row ends edited, shown before its end. */
+  edits: TurnEdits | undefined
   children: ReactNode
 }) {
   const events = rowEvents(row)
@@ -208,7 +220,12 @@ export function RuntimeLine({
   }
   const [end] = eventsOf(events, 'turn.ended')
   if (end !== undefined) {
-    return <ResultLine end={end} interrupted={interrupted} reply={reply} />
+    return (
+      <>
+        {edits !== undefined && <TurnEditsLine edits={edits} />}
+        <ResultLine end={end} interrupted={interrupted} reply={reply} />
+      </>
+    )
   }
   const done = eventsOf(events, 'compaction').find((event) => event.phase === 'done')
   if (done !== undefined) {
