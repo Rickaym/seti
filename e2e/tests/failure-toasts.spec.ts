@@ -5,7 +5,7 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { FAIL_PROMPT } from './support/fake-claude.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
-import { needsYouList } from './support/frame.js'
+import { needsYouList, agentList } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
@@ -103,7 +103,7 @@ test('no toast for the agent on screen when it fails', async ({ page, request })
   expect(sent.ok()).toBe(true)
   await expect(page.getByRole('main').getByRole('region', { name: 'Turn failed' })).toBeVisible()
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).unseen).toBe(false)
-  await expect(page.getByRole('main').locator(`[data-task-id="${id}"]`)).toBeVisible()
+  await expect(agentList(page).locator(`[data-task-id="${id}"]`)).toBeVisible()
   await expect(needsYouList(page).locator(`[data-task-id="${id}"]`)).toHaveCount(0)
   await page.goto('/#agents')
   await anotherFailure(page, request)

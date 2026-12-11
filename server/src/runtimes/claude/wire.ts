@@ -1,5 +1,5 @@
 import type { SDKAssistantMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
-import type { ClaudeMessage } from '@seti/shared'
+import { isRecord, type ClaudeMessage } from '@seti/shared'
 import { formatSize, marker, trimStrings, trimText, WIRE_TEXT_LIMIT, type Wire } from '../../wire-text.js'
 
 type AssistantBlock = SDKAssistantMessage['message']['content'][number]
@@ -60,10 +60,31 @@ function mapBlocks<T>(blocks: readonly T[], wire: (block: T) => Wire<T>): Wire<T
   return { value: mapped.map((m) => m.value), cut: mapped.flatMap((m) => m.cut) }
 }
 
+/** Of an edit's structured report: its kind, its file and each changed line's mark, for counts. */
+function editReport(report: unknown): Record<string, unknown> | undefined {
+  const patch = isRecord(report) ? report.structuredPatch : undefined
+  if (!isRecord(report) || !Array.isArray(patch)) {
+    return undefined
+  }
+  const marks = (hunk: unknown) =>
+    (isRecord(hunk) && Array.isArray(hunk.lines) ? hunk.lines : []).flatMap((line: unknown) =>
+      typeof line === 'string' && (line.startsWith('+') || line.startsWith('-')) ? [line.slice(0, 1)] : [],
+    )
+  return {
+    ...(typeof report.type === 'string' ? { type: report.type } : {}),
+    ...(typeof report.filePath === 'string' ? { filePath: report.filePath } : {}),
+    structuredPatch: patch.map((hunk: unknown) => ({ lines: marks(hunk) })),
+  }
+}
+
 /** The user message without its structured tool output, which repeats the tool result text. */
 function wireUser(message: SDKUserMessage): Wire<SDKUserMessage> {
   const rest = { ...message }
   delete rest.tool_use_result
+  const report = editReport(message.tool_use_result)
+  if (report !== undefined) {
+    rest.tool_use_result = report
+  }
   const { content } = message.message
   if (typeof content === 'string') {
     return { value: rest, cut: [] }

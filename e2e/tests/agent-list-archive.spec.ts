@@ -3,6 +3,7 @@ import type { ArchivedTaskEntry, TaskListEntry } from '@seti/shared'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { HOLD_PROMPT } from './support/fake-claude.js'
 import { apiData, armed, expect, test, toasts, unique } from './support/fixtures.js'
+import { agentList } from './support/frame.js'
 import { setModEnabled } from './support/mods.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { startSessionAgent } from './support/restart.js'
@@ -16,7 +17,7 @@ import {
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-const main = (page: Page) => page.getByRole('main')
+const main = (page: Page) => agentList(page)
 const row = (page: Page, id: string) => main(page).locator(`[data-task-id="${id}"]`)
 const archiveOf = (page: Page, title: string) =>
   main(page).getByRole('button', { name: `Archive ${title}`, exact: true })

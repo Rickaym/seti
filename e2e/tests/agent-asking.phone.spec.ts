@@ -22,7 +22,7 @@ test('an agent asking a question sits in Needs you on the phone and says so in i
   await page.goto('/#agents')
   const row = needsYouList(page).locator(`[data-task-id="${id}"]`)
   await expect(row.getByRole('img', { name: 'asks you' })).toBeVisible()
-  await row.getByRole('button').tap()
+  await row.getByRole('button').first().tap()
   const header = page.getByTestId('agent-header')
   await expect(header.getByRole('img', { name: 'asks you' })).toBeVisible()
   await expectFitsPhone(page, 'agent asking a question')
@@ -40,7 +40,7 @@ test('quick replies fit the phone and send the whole answer on a tap', async ({ 
   await page.goto('/#agents')
   const row = needsYouList(page).locator(`[data-task-id="${id}"]`)
   await expect(row).toContainText('Asked in its reply')
-  await row.getByRole('button').tap()
+  await row.getByRole('button').first().tap()
 
   const replies = page.getByRole('main').getByRole('group', { name: 'Quick replies' })
   await expect(replies.getByRole('button')).toHaveCount(4)

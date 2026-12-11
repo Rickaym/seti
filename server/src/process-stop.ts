@@ -2,7 +2,7 @@ import type { AgentProcess, AgentProcesses } from '@seti/shared'
 import { forgetProcesses, readProcesses, shellOutput, stoppable, subtreeOf, terminate } from './agent-processes.js'
 import { auditTask } from './audit.js'
 import { shellIndex } from './background-shells.js'
-import { refuseOtherAgent } from './ea-guard.js'
+import { fromDelegate, refuseOtherAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
 import {
   appendMessage,
@@ -16,6 +16,7 @@ import {
 import { stoppedNotes } from './store/processes.js'
 import { inLane } from './task-lane.js'
 import { requireTask } from './tasks.js'
+import { noteUserPart } from './turn-origin.js'
 
 /** How long Claude Code gets to stop a shell before Seti signals its processes itself. */
 const SDK_STOP_MS = 5000
@@ -39,6 +40,9 @@ async function requireShell(taskId: string, shellId: string) {
 /** Tells the agent what the user stopped: now when a turn runs, else with its next message. */
 async function noteStopped(taskId: string, note: string): Promise<void> {
   await inLane(taskId, async () => appendMessage(taskId, { kind: 'seti', payload: { error: note, stopped: true } }))
+  if (!fromDelegate()) {
+    noteUserPart(taskId)
+  }
   if (isRunning(taskId) && autoQueueBlocker(taskId) === null) {
     await runAutoTurn(taskId, { priority: 'next' }).catch((e: unknown) => {
       process.stderr.write(`could not tell task ${taskId} about a stopped process: ${String(e)}\n`)

@@ -1,8 +1,8 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { menuButton, menuItem } from './support/frame.js'
+import { menuButton } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, terminalIn, terminalInput, typedInput } from './support/terminal.js'
+import { run, screenOf, terminalIn, terminalInput, typedInput, openTerminalAlone } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -13,7 +13,7 @@ async function openTerminal(page: Page, context: BrowserContext): Promise<Locato
   await context.route('https://example.com/**', async (route) => route.fulfill({ body: 'docs' }))
   await page.goto('/#agents')
   await menuButton(page).tap()
-  await menuItem(page, 'Terminal').tap()
+  await openTerminalAlone(page)
   return terminalIn(page)
 }
 

@@ -55,8 +55,10 @@ test('a key request adds a connection to the agent credential, and its key is pa
   await page.goto(`/#agents/${taskId}`)
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })
   await expect(card).toContainText('Add the secret FIXTURE_KEY for ')
-  await expect(card).toContainText("This agent's credential")
+  await expect(card).not.toContainText("This agent's credential")
+  await expect(card).not.toContainText('paste it later')
   await expect(card.getByLabel('Key for FIXTURE_KEY')).toHaveValue('')
+  await expect(card.getByLabel('Key for FIXTURE_KEY, optional', { exact: true })).toBeVisible()
   await card.getByRole('button', { name: 'Allow', exact: true }).click()
   await expect(card).toHaveCount(0)
   await expect(page.getByRole('main').locator('[data-input="seti-allowed"]')).toContainText(

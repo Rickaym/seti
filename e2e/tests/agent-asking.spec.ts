@@ -2,7 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import type { Envelope, MessagePage, Task, TaskListEntry } from '@seti/shared'
 import { ASK_PROMPT, ASK_REPLY, CHOICE_OPTIONS, CHOICE_PROMPT, CHOICE_QUESTION } from './support/fake-replies.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
-import { needsYouItem, needsYouList } from './support/frame.js'
+import { needsYouItem, needsYouList, agentsHeading } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
@@ -30,7 +30,7 @@ async function startAsking(request: APIRequestContext, title: string, prompt = A
 
 test('an agent whose turn ends on a question joins Needs you until the user opens it', async ({ page, request }) => {
   await page.goto('/#agents')
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
+  await expect(agentsHeading(page)).toBeVisible()
   const before = await barCount(page)
   const title = unique('Asking agent')
   const id = await startAsking(request, title)
@@ -43,7 +43,7 @@ test('an agent whose turn ends on a question joins Needs you until the user open
   await expect(barItem(page)).toHaveAccessibleName(new RegExp(`^${String(before + 1)} agents? needs? you$`))
   await expect(toasts(page)).toHaveCount(0)
 
-  await row.getByRole('button').click()
+  await row.getByRole('button').first().click()
   await expect(page.getByRole('main').getByText(ASK_REPLY.split('\n\n')[1] ?? '')).toBeVisible()
   await expect(page.getByRole('main').getByText('asks you', { exact: true })).toBeVisible()
   await expect(row).toHaveCount(0)
@@ -69,7 +69,7 @@ test('quick replies answer a question asked in a reply, then go away', async ({ 
   await page.goto('/#agents')
   const row = needsYou(page).locator(`[data-task-id="${id}"]`)
   await expect(row).toContainText('Asked in its reply')
-  await row.getByRole('button').click()
+  await row.getByRole('button').first().click()
 
   const replies = page.getByRole('main').getByRole('group', { name: 'Quick replies' })
   await expect(replies.getByRole('button')).toHaveText(['Yes', 'No', short, `${long.slice(0, 25)}...`])

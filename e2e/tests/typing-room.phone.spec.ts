@@ -5,11 +5,19 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { PERMISSION_COMMAND, PERMISSION_PROMPT } from './support/fake-permission.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { appHeader, menuButton, menuItem, statusBar } from './support/frame.js'
+import { appHeader, menuButton, statusBar } from './support/frame.js'
 import { mainGrid } from './support/grid.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, screenRows, shellRows, terminalIn, terminalInput } from './support/terminal.js'
+import {
+  run,
+  screenOf,
+  screenRows,
+  shellRows,
+  terminalIn,
+  terminalInput,
+  openTerminalAlone,
+} from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -143,7 +151,7 @@ test('a permission request that arrives while typing shows above the keyboard', 
 async function openTerminal(page: Page): Promise<Locator> {
   await page.goto('/#agents')
   await menuButton(page).tap()
-  await menuItem(page, 'Terminal').tap()
+  await openTerminalAlone(page)
   return terminalIn(page)
 }
 

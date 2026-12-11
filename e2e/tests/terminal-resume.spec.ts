@@ -1,7 +1,7 @@
 import type { Page, WebSocket as PageSocket } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, terminalButton, terminalIn } from './support/terminal.js'
+import { run, screenOf, terminalIn, openTerminalAlone } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -41,7 +41,7 @@ test('a terminal that loses its socket picks up where it was, without a replay o
   await trackSockets(page)
   const bytes = outputBytes(page)
   await page.goto('/#settings')
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await run(terminal, 'seq 1 400; echo marker-$((3*3))')
   await expect(screenOf(terminal)).toContainText('marker-9')

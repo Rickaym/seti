@@ -34,6 +34,7 @@ import { allowedFor, changeRequests } from './store/change-requests.js'
 import { refusedHostLines } from './store/refused-hosts.js'
 import { refreshBlocked } from './task-blocked.js'
 import { allowTaskHost } from './task-hosts.js'
+import { noteUserPart } from './turn-origin.js'
 
 /** How long a request waits for the user before it expires. */
 export const REQUEST_TTL_MS = 24 * 60 * 60_000
@@ -265,6 +266,7 @@ export async function answerChangeRequest(task: Task, id: string, answer: Answer
   if (settled === undefined) {
     throw new HttpError(409, 'This request was already answered or expired')
   }
+  noteUserPart(task.id)
   const answered = { ...settled, existing: request.existing }
   await closeRequest(answered, answer.decision === 'allow' ? 'allowed' : 'denied', value !== undefined, entry)
   return settled

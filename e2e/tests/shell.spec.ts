@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { healthGroup, sectionButton, sectionNav, statusBar } from './support/frame.js'
+import { healthGroup, sectionButton, sectionNav, statusBar, agentsHeading } from './support/frame.js'
 
 const panelHeading = (label: string) => (main: Locator) => main.getByRole('heading', { name: label, level: 1 })
 
@@ -83,7 +83,7 @@ test('Seti opens on Home with the EA first in the sidebar, and a #home link open
 test('old #tasks hashes land on #agents without a history entry', async ({ page }) => {
   await page.goto('/#tasks')
   await expect(page).toHaveURL(/#agents$/)
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
+  await expect(agentsHeading(page)).toBeVisible()
 
   await page.goto('/#settings')
   await page.evaluate(() => {
@@ -99,7 +99,7 @@ test('old #prs links land on Agents without errors, and the rail has no PRs item
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/#prs')
   await expect(page).toHaveURL(/#agents$/)
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
+  await expect(agentsHeading(page)).toBeVisible()
   await page.goto('/#prs/seti-42')
   await expect(page).toHaveURL(/#agents$/)
 
