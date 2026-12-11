@@ -5,6 +5,8 @@ export const UNCONVERTED_M_Z: Pins = {
   'many-prs.spec.ts': {
     'an agent with 150 linked PRs keeps a one-line header and a working composer':
       'Calm header groups PRs as one chip plus "N more" in group "Pull requests", not per-PR groups',
+    'a grid panel keeps the PR row to one line and opens the same list':
+      'Calm grid tile header groups PRs as one chip plus "N more", not per-PR groups',
   },
   'memory-cap.spec.ts': {
     'the processes panel shows what the agent uses against its memory cap':
@@ -87,6 +89,8 @@ export const UNCONVERTED_M_Z: Pins = {
   'questions-drawer.spec.ts': {
     "an agent's header opens a drawer with only its questions, which takes turns with Files":
       'Calm opens requests as an agent panel tab; no Resize requests splitter beside the reply box',
+    "the grid's compact header opens the drawer in the dock beside the grid":
+      'Calm grid tile shows its requests as cards in the tile; its header has no requests button',
   },
   'questions.spec.ts': {
     "Skip dismisses an agent's questions, it goes on, and the page opened directly closes to the list":

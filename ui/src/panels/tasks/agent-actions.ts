@@ -24,6 +24,8 @@ export interface ActionHandlers {
   requests: () => void
   pin: (pinned: boolean) => void
   rename: () => void
+  /** Opens the agent's settings, for a header with no cog of its own. */
+  settings: () => void
   /** Stops the turn or shell command. */
   stop: () => void
   endBackground: () => void

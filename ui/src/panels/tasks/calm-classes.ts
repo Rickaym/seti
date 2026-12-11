@@ -10,10 +10,10 @@ export const CALM_DETAIL = 'calm:font-mono calm:text-meta calm:text-muted-foregr
 
 /** What needs the user: the one raised, rounded card in the Calm column. */
 export const CALM_CARD =
-  'calm:rounded-[16px] calm:border-input calm:bg-card calm:px-4.5 calm:pt-4 calm:pb-3.5 calm:text-ui calm:shadow-md'
+  'calm:rounded-[16px] calm:border-input calm:bg-card calm:px-4.5 calm:pt-4 calm:pb-3.5 calm:text-ui calm:shadow-md dense:rounded-xl dense:px-3.5 dense:pt-3 dense:pb-3 dense:shadow-none'
 
 /** A button on that card: rounded and roomy, the classic size kept elsewhere. */
-export const CALM_BUTTON = 'calm:h-9 calm:rounded-[10px] calm:px-3.5 calm:text-ui'
+export const CALM_BUTTON = 'calm:h-9 calm:rounded-[10px] calm:px-3.5 calm:text-ui dense:h-8 dense:px-3'
 
 /** The card's answer, the one place besides the mark that takes the attention colour. */
 export const CALM_ANSWER =
@@ -28,4 +28,4 @@ export const CALM_CODE =
 
 /** The user's own message as a bubble at the right of the Calm column, on the agent's faint wash. */
 export const CALM_BUBBLE =
-  'calm:ml-auto calm:w-fit calm:max-w-[78%] calm:rounded-[18px_18px_6px_18px] calm:border-0 calm:bg-(--agent-faint) calm:px-4 calm:py-2.5 calm:text-ui'
+  'calm:ml-auto calm:w-fit calm:max-w-[78%] calm:rounded-[18px_18px_6px_18px] calm:border-0 calm:bg-(--agent-faint) calm:px-4 calm:py-2.5 calm:text-ui dense:max-w-[85%] dense:px-3.5 dense:py-2'

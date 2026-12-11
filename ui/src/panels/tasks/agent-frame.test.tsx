@@ -29,6 +29,7 @@ const on: ActionHandlers = {
   requests: noop,
   pin: noop,
   rename: noop,
+  settings: noop,
   stop: noop,
   endBackground: noop,
 }
@@ -64,7 +65,7 @@ describe('the agent frame', () => {
         <Probe />
       </AgentFrame>,
     )
-    expect(focused).toBe('<div data-agent-frame="" class="contents"><p>p1 true</p></div>')
+    expect(focused).toBe('<div data-agent-frame="" data-density="compact" class="contents"><p>p1 true</p></div>')
     const behind = renderToStaticMarkup(
       <AgentFrame frame={frame({ focused: false })}>
         <Probe />

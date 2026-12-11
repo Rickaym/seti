@@ -33,6 +33,8 @@ export const UNCONVERTED_A_L: Pins = {
       'Calm header has no .agent-rule ancestor or PR row; current PR sits in the header tools',
     'an agent with no PRs has a one-row header with Link PR among its actions':
       'Calm header has no .agent-rule ancestor; Link PR is in the header More menu',
+    'a framed agent with no PRs has a one-row header, and Link PR opens the picker':
+      'Calm grid tile header shows one PR chip plus "N more"; Link PR is in the tile More menu',
   },
   'agent-header.spec.ts': {
     'header buttons show their words in a wide pane, and an empty transcript says how to start':

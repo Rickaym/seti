@@ -149,6 +149,33 @@
   border-radius: 14px;
 }
 
+/* The focused panel: a firmer hairline and a soft lift, no second frame inside it. */
+[data-layout='calm'] .agent-grid [data-grid-cell][data-grid-ring] {
+  border-color: color-mix(in oklch, var(--foreground) 32%, transparent);
+  box-shadow: 0 10px 28px -16px color-mix(in oklch, var(--foreground) 30%, transparent);
+}
+
+[data-layout='calm'] .agent-grid [data-grid-cell][data-grid-ring]:not([data-grid-dashed])::after {
+  border-width: 0;
+}
+
+/* A paused or empty panel's bar reads as the agent header's compact row: no tint, a hairline. */
+[data-layout='calm'] .agent-grid [data-panel-bar] {
+  border-bottom-color: var(--border);
+  background-color: transparent;
+}
+
+/* The picker marks an agent's colour with the Calm list's tick instead of a stripe. */
+[data-layout='calm'] [data-grid-picker] .agent-stripe {
+  background-image: none;
+}
+
+[data-layout='calm'] .agent-grid > .react-grid-item > .react-resizable-handle-se::after {
+  right: 5px;
+  bottom: 5px;
+  border-bottom-right-radius: 4px;
+}
+
 [data-layout='calm'] .agent-grid [data-grid-cell][data-grid-empty] {
   border-style: dashed;
   background-color: transparent;

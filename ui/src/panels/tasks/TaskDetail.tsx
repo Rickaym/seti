@@ -72,6 +72,10 @@ function usePanelRows(stream: TaskStream, frame: AgentFrame | null) {
   return { rows, pending: !stream.ready || (frame !== null && !turn) }
 }
 
+/** The view's root; alone or in Calm it is the container its header and chat fold by. */
+const rootClass = (calm: boolean, frame: AgentFrame | null) =>
+  cn('flex h-full min-h-0 min-w-0 flex-1 flex-col', (calm || frame === null) && '@container/agent')
+
 interface TaskDetailProps {
   task: TaskListEntry
   onChanged: () => void
@@ -278,6 +282,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
         busy={busy || background > 0}
         running={status === 'running'}
         compact={compact}
+        fromMenu={calm && frame !== null}
         request={settingsRequest}
       />
     </ErrorBoundary>
@@ -292,6 +297,9 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
     rename: () => {
       setTitleDraft(task.title)
     },
+    settings: () => {
+      setSettingsRequest({ target: 'general', at: Date.now() })
+    },
     stop: () => void stop(),
     endBackground: () => void endSession(),
   }
@@ -301,7 +309,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
         ref={root}
         {...viewMarks(task, shownStatus)}
         {...(frame === null ? PANEL : {})}
-        className={cn('flex h-full min-h-0 min-w-0 flex-1 flex-col', frame === null && '@container/agent')}
+        className={rootClass(calm, frame)}
       >
         <AgentHeader
           task={task}
@@ -321,6 +329,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
           processes={processes}
           filesPane={filesPane}
           panel={panel}
+          calm={calm}
           todos={todos}
         />
         {plan.strip}

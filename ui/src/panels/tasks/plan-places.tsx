@@ -5,7 +5,7 @@ import { stepNow } from '@/panels/tasks/plan-progress'
 
 interface PlanPlaces {
   calm: boolean
-  /** The agent shows in a grid tile, whose compact header keeps its own look. */
+  /** The agent shows in a grid tile, whose compact header words the count short. */
   tile: boolean
   running: boolean
   taskId: string
@@ -19,7 +19,7 @@ export function planPlaces({ calm, tile, running, taskId, todos, agent }: PlanPl
     return { header: null, strip: <TodoStrip taskId={taskId} todos={todos} agent={agent} />, step: null }
   }
   return {
-    header: tile ? null : <HeaderPlan todos={todos} agent={agent} />,
+    header: <HeaderPlan todos={todos} agent={agent} compact={tile} />,
     strip: null,
     step: running ? stepNow(todos) : null,
   }

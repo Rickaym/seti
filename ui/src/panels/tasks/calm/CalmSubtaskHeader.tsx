@@ -23,7 +23,7 @@ function SubtaskStateMark({ status }: { status: SubtaskStatus }) {
       className="inline-flex shrink-0 items-center gap-1.5 text-meta whitespace-nowrap text-muted-foreground"
     >
       <StatusGlyph state={SUBTASK_GLYPH[status]} size="header" label={null} />
-      {word(status)}
+      <span className="dense:sr-only">{word(status)}</span>
     </span>
   )
 }
@@ -83,7 +83,7 @@ export function CalmSubtaskHeader({ task, subtask, parent, narrow, stop }: CalmS
   const back = parentOf(task, parent)
   const title = (
     <>
-      <h2 className="min-w-0 truncate font-heading text-subheading">{subtask.description}</h2>
+      <h2 className="min-w-0 truncate font-heading text-subheading dense:text-ui">{subtask.description}</h2>
       {!narrow && <SubtaskStateMark status={subtask.status} />}
     </>
   )

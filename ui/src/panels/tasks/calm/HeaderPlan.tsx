@@ -15,6 +15,11 @@ interface HeaderPlanProps {
   agent: TaskDisplayStatus
 }
 
+interface HeaderPlanItemProps extends HeaderPlanProps {
+  /** A grid tile's header, which words the count "2/5" with no bar. */
+  compact: boolean
+}
+
 /** A quiet dot between the header's facts. */
 export function FactDot() {
   return (
@@ -88,14 +93,32 @@ function useForm(count: string | null) {
 
 const COUNT = 'col-start-1 row-start-1 w-max'
 
+/** The count that fits the room, "2 of 5" down to "2/5", then the thin bar. */
+function FittedCount({ plan, fit }: { plan: PlanProgress; fit: ReturnType<typeof useForm> }) {
+  const { cell, form } = fit
+  return (
+    <>
+      <span ref={cell} className="grid min-w-0 overflow-hidden">
+        <span data-form="full" data-testid="plan-count" className={cn(COUNT, form !== 'full' && 'invisible')}>
+          {plan.text}
+        </span>
+        <span data-form="short" className={cn(COUNT, form !== 'short' && 'invisible')}>
+          {plan.short}
+        </span>
+      </span>
+      <PlanBar plan={plan} />
+    </>
+  )
+}
+
 /**
  * The plan's progress after the state in the agent's header: "2 of 5" and a thin bar. It gives
  * way before the name does, to "2/5" and then the bar alone, and opens the whole plan below it.
  */
-export function HeaderPlan({ todos, agent }: HeaderPlanProps) {
+export function HeaderPlan({ todos, agent, compact }: HeaderPlanItemProps) {
   const [open, setOpen] = useState(false)
   const plan = planProgress(todos)
-  const { cell, form } = useForm(plan?.text ?? null)
+  const fit = useForm(plan?.text ?? null)
   if (plan === null) {
     return null
   }
@@ -108,19 +131,14 @@ export function HeaderPlan({ todos, agent }: HeaderPlanProps) {
             <button
               type="button"
               data-testid="header-plan"
-              data-form={form}
+              data-form={compact ? 'short' : fit.form}
               aria-label={plan.label}
-              className="focus-ring flex min-w-20 shrink-100 items-center gap-2 overflow-hidden rounded-md px-1 py-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums hover:text-foreground"
+              className={cn(
+                'focus-ring flex items-center gap-2 overflow-hidden rounded-md px-1 py-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums hover:text-foreground',
+                compact ? 'shrink-0' : 'min-w-20 shrink-100',
+              )}
             >
-              <span ref={cell} className="grid min-w-0 overflow-hidden">
-                <span data-form="full" data-testid="plan-count" className={cn(COUNT, form !== 'full' && 'invisible')}>
-                  {plan.text}
-                </span>
-                <span data-form="short" className={cn(COUNT, form !== 'short' && 'invisible')}>
-                  {plan.short}
-                </span>
-              </span>
-              <PlanBar plan={plan} />
+              {compact ? <span data-testid="plan-count">{plan.short}</span> : <FittedCount plan={plan} fit={fit} />}
             </button>
           </PopoverTrigger>
         </Hint>
