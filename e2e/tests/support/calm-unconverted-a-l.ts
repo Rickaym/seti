@@ -52,7 +52,7 @@ export const UNCONVERTED_A_L: Pins = {
   },
   'agent-list-header.spec.ts': {
     'the Agents header keeps to view, filter, new and one menu, and fits the narrowest list':
-      'Calm sidebar Agents header has its own buttons; New agent sits above the sections',
+      'Calm sidebar has no Agents header; its list actions sit on the group headings',
     'the list menu works from the keyboard and switches to the archived list and back':
       'archived list opens in the Calm sidebar, not in main',
   },
@@ -214,9 +214,9 @@ export const UNCONVERTED_A_L: Pins = {
   },
   'import-sessions.spec.ts': {
     'imports a few ticked sessions together after reviewing each one':
-      "More list actions sits in the Calm sidebar's Agents header, not in main",
+      'Calm desktop has no list menu in main; its actions sit on the sidebar group headings',
     'imports one terminal session with its history, PR and an imported marker':
-      "More list actions sits in the Calm sidebar's Agents header, not in main",
+      'Calm desktop has no list menu in main; its actions sit on the sidebar group headings',
   },
   'interrupt.spec.ts': {
     'the composer queues messages while the agent works and interrupts only when asked':
@@ -228,6 +228,6 @@ export const UNCONVERTED_A_L: Pins = {
   },
   'long-lists.spec.ts': {
     'a long archived list mounts only the rows in view and scrolls to its last agent':
-      "More list actions sits in the Calm sidebar's Agents header, not in main",
+      'Calm desktop has no list menu in main; its actions sit on the sidebar group headings',
   },
 }

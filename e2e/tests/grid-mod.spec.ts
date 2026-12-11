@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { WorkspaceEntry, WorkspaceGrid } from '@seti/shared'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
-import { grid, panelOf, startAgent } from './support/grid.js'
+import { grid, panelOf, startAgent, toggleGrid } from './support/grid.js'
 import { setModEnabled } from './support/mods.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -21,7 +21,7 @@ test('with the grid mod off, every way into the grid is gone and its layout wait
   const layout = { panels: [{ i: 'p1', agent: id, x: 0, y: 0, w: 12, h: 24 }], locked: false }
   expect((await request.put(`/api/mods/grid/layouts/${main?.id ?? ''}`, { data: { layout } })).ok()).toBe(true)
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  await toggleGrid(page)
   await expect(panelOf(page, title)).toHaveCount(1)
 
   await setModEnabled(request, 'grid', false)

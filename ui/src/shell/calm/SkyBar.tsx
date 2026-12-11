@@ -1,5 +1,6 @@
 import { PanelLeft } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { Wordmark } from '@/components/Wordmark'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { SkyArea } from '@/components/sky/SkyArea'
 import { SkyStatus } from '@/components/status-bar/SkyStatus'
@@ -12,11 +13,11 @@ function SidebarToggle() {
     <Hint text={`${open ? 'Collapse' : 'Expand'} sidebar (${chordLabel(CHORDS.sidebar)})`}>
       <Button
         variant="ghost"
-        size="icon-sm"
+        size="icon-lg"
         aria-label="Sidebar"
         aria-expanded={open}
         aria-keyshortcuts={chordAria(CHORDS.sidebar)}
-        className="rounded-md text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground"
+        className="rounded-lg text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground"
         onClick={toggleCalmSidebar}
       >
         <PanelLeft />
@@ -25,18 +26,18 @@ function SidebarToggle() {
   )
 }
 
-/** The Calm frame's top edge on wide screens, the classic header's height. */
+/** The Calm frame's top edge on wide screens; the toggle stays over the rail in every shape. */
 export function SkyBar() {
   return (
     <header
       data-slot="app-header"
       className="flex h-12 shrink-0 items-stretch border-b border-border bg-sidebar text-meta select-none"
     >
-      <div className="flex w-48 shrink-0 items-center justify-between pr-2 pl-3">
-        <span data-slot="app-logo" className="text-sm font-semibold">
-          Seti
-        </span>
-        <SidebarToggle />
+      <div className="flex w-48 shrink-0 items-center">
+        <div className="flex w-16 shrink-0 justify-center">
+          <SidebarToggle />
+        </div>
+        <Wordmark />
       </div>
       <SkyArea phone={false} />
       <SkyStatus phone={false} />
