@@ -11,7 +11,7 @@ type GroupsShape = 'rows' | 'cards'
 
 const GROUP: Record<GroupsShape, string> = {
   rows: '',
-  cards: 'mx-3 flex flex-col divide-y divide-border overflow-hidden rounded-[1rem] border border-border bg-card',
+  cards: 'mx-3 flex flex-col divide-y divide-border overflow-hidden rounded-[1rem] border border-border bg-popover',
 }
 
 const LABEL: Record<GroupsShape, string> = {

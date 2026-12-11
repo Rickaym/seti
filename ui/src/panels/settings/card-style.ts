@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils'
 
 /** Calm's rounded card, whose rows and notes keep the header's inset instead of the classic 12px. */
 export const CALM_FRAME =
-  'calm:rounded-[1rem] calm:text-[0.8125rem] calm:[&_.p-3]:px-4.5 calm:[&_.px-3:not([class*=pl-])]:px-4.5'
+  'calm:rounded-[1rem] calm:bg-popover calm:text-[0.8125rem] calm:[&_.p-3]:px-4.5 calm:[&_.px-3:not([class*=pl-])]:px-4.5'
 
 /** A card's frame and its header strip; Calm rounds the card and drops the rule under the title. */
 export const CARD_FRAME = cn('scroll-mt-4 border border-border bg-card text-xs', CALM_FRAME)

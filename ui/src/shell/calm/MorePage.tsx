@@ -86,7 +86,7 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
         </Button>
       </div>
       <ToolGrid shape="tiles" route={route} onPick={onPick} />
-      <div className="mx-2 my-2 flex shrink-0 flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      <div className="mx-2 my-2 flex shrink-0 flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-popover">
         <Row
           icon={Headset}
           label="EA"
