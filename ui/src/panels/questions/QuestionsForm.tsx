@@ -78,7 +78,16 @@ export function AgentQuestions({ title, questions, answers }: AgentQuestionsProp
 }
 
 /** How many questions are answered, then what a send did, beside one Submit for all of them. */
-export function SubmitBar({ answers, label }: { answers: Answers; label: string }) {
+export function SubmitBar({
+  answers,
+  label,
+  buttonClassName,
+}: {
+  answers: Answers
+  label: string
+  /** Classes for Submit, such as the Calm card's answer colour. */
+  buttonClassName?: string
+}) {
   return (
     <div className="flex shrink-0 items-center gap-3 border-t border-border px-5 py-2 max-md:px-3">
       <p role="status" className="min-w-0 flex-1 text-xs text-muted-foreground">
@@ -87,6 +96,7 @@ export function SubmitBar({ answers, label }: { answers: Answers; label: string 
       <Hint text="Send every answered question; agents with all their answers go on">
         <Button
           disabled={answers.ready === 0 || answers.sending}
+          className={buttonClassName}
 
           onClick={answers.submit}
         >

@@ -42,9 +42,11 @@ import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { HostEditor } from './HostEdit'
 import { KeyReach } from './KeyReach'
+import { RequestMark } from './RequestMark'
 import { SharedToolProposal } from './SharedToolProposal'
+import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_QUIET } from './calm-classes'
 
-const ACTION = 'pointer-coarse:h-11'
+const ACTION = cn('pointer-coarse:h-11', CALM_BUTTON)
 const PRESSED = 'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary'
 
 const KIND_ICONS: Record<ChangeRequest['change']['kind'], LucideIcon> = {
@@ -255,14 +257,16 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
       ref={seen}
       data-request-card
       aria-label={`Change request: ${title(edit.shown, scope)}`}
-      className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', className)}
+      className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', CALM_CARD, className)}
     >
-      <div className="flex items-start gap-2">
-        <Icon role="img" aria-label={label} className="mt-px size-3.5 shrink-0 text-warning-text">
-          <title>{label}</title>
-        </Icon>
+      <div className="flex items-start gap-2 calm:gap-2.5">
+        <RequestMark label={label}>
+          <Icon role="img" aria-label={label} className="mt-px size-3.5 shrink-0 text-warning-text">
+            <title>{label}</title>
+          </Icon>
+        </RequestMark>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="font-medium text-foreground">{title(edit.shown, scope)}</p>
+          <p className="font-medium text-foreground calm:text-sm calm:font-semibold">{title(edit.shown, scope)}</p>
           <p className="text-muted-foreground">{request.reason}</p>
           <ChangeDetail request={edit.shown} scope={scope} />
           <HostEditor
@@ -271,7 +275,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
             onAllow={(pattern) => void answer({ decision: 'allow', scope, host: pattern })}
           />
           {edit.flags.map((flag) => (
-            <p key={flag} className="flex items-center gap-1 text-warning-text">
+            <p key={flag} className="flex items-center gap-1 text-warning-text calm:text-muted-foreground">
               <TriangleAlert className="size-3 shrink-0" aria-hidden />
               {flag}
             </p>
@@ -287,14 +291,19 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
             />
           )}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <Button size="sm" className={ACTION} disabled={busy || edit.invalid} onClick={() => void answer(allow())}>
+            <Button
+              size="sm"
+              className={cn(ACTION, CALM_ANSWER)}
+              disabled={busy || edit.invalid}
+              onClick={() => void answer(allow())}
+            >
               <Check />
               Allow
             </Button>
             <Button
               size="sm"
               variant="outline"
-              className={ACTION}
+              className={cn(ACTION, CALM_QUIET)}
               disabled={busy}
               onClick={() => void answer({ decision: 'deny' })}
             >

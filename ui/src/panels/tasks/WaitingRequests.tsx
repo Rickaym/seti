@@ -3,17 +3,25 @@ import { BookOpen, SquareArrowOutUpRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAgentRequests } from '@/hooks/useRequests'
 import { questionCalls } from '@/lib/agent-requests'
+import { cn } from '@/lib/utils'
 import { AgentQuestions, SubmitBar } from '@/panels/questions/QuestionsForm'
 import { useAnswers } from '@/panels/questions/useAnswers'
 import { openRequestsIn } from '@/panels/requests/open-requests'
+import { CALM_ANSWER, CALM_BUTTON, CALM_CARD } from '@/panels/tasks/calm-classes'
 
 /** The agent's open questions as the Requests page shows them, answered here with one Submit. */
 function PendingQuestions({ title, questions }: { title: string; questions: readonly Question[] }) {
   const answers = useAnswers(questions)
   return (
-    <div className="mt-3 border border-warning/60 bg-warning/5">
+    <div
+      className={cn(
+        'mt-3 border border-warning/60 bg-warning/5',
+        CALM_CARD,
+        'calm:overflow-hidden calm:p-0 calm:[&>section]:border-0',
+      )}
+    >
       <AgentQuestions title={title} questions={questions} answers={answers} />
-      <SubmitBar answers={answers} label="Submit" />
+      <SubmitBar answers={answers} label="Submit" buttonClassName={cn(CALM_BUTTON, CALM_ANSWER)} />
     </div>
   )
 }
@@ -22,7 +30,7 @@ function PendingNotes({ taskId, notes }: { taskId: string; notes: readonly Knowl
   return (
     <section
       aria-label="Notes waiting"
-      className="mt-3 flex items-start gap-2 border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs"
+      className={cn('mt-3 flex items-start gap-2 border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', CALM_CARD)}
     >
       <BookOpen aria-hidden className="mt-px size-3.5 shrink-0 text-muted-foreground" />
       <ul className="min-w-0 flex-1 space-y-1">

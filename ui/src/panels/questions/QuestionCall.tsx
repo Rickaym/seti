@@ -72,7 +72,10 @@ export function QuestionCall({ taskId, block, done }: { taskId: string; block: T
   const prompts = asked.map((question) => question.prompt).join('\n')
   const records = useCallQuestions(taskId, block.callId, prompts, `${String(done)}/${String(open)}`)
   return (
-    <div className="space-y-1.5 border border-border px-3 py-2 text-xs" data-testid="question-call">
+    <div
+      className="space-y-1.5 border border-border px-3 py-2 text-xs calm:rounded-[12px] calm:px-3.5 calm:py-2.5 calm:text-[13px]"
+      data-testid="question-call"
+    >
       <div className="flex items-center gap-1.5 font-semibold">
         <MessageCircleQuestion aria-hidden className="size-3.5 text-muted-foreground" />
         <span className="flex-1">

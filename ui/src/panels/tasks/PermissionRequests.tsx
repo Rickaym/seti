@@ -32,8 +32,10 @@ import { cn } from '@/lib/utils'
 import { answerPermission } from '@/panels/requests/answer'
 import { CallFields, EditButton, EditedNote } from '@/panels/tasks/CallFields'
 import { PermissionCountdown } from '@/panels/tasks/PermissionCountdown'
+import { RequestMark } from '@/panels/tasks/RequestMark'
 import { RequestPrs } from '@/panels/tasks/RequestPrs'
 import { SlackLookUp } from '@/panels/tasks/SlackLookUp'
+import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_CODE, CALM_QUIET } from '@/panels/tasks/calm-classes'
 import { useCardEdits } from '@/panels/tasks/use-card-edits'
 
 const isPlan = (request: PermissionRequest) => request.tool_name === 'ExitPlanMode'
@@ -47,7 +49,7 @@ function planText(request: PermissionRequest): string | null {
   }
 }
 
-const ACTION = 'pointer-coarse:h-11'
+const ACTION = cn('pointer-coarse:h-11', CALM_BUTTON)
 
 const REPEAT_ALWAYS = "Always stops asking about this exact call while the agent's process runs"
 
@@ -84,7 +86,7 @@ function Details({ request }: { request: PermissionRequest }) {
   )
 }
 
-const COMMAND = 'bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap'
+const COMMAND = cn('bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap', CALM_CODE)
 
 /** The command as written, under Command when Seti words it above; a worded tool call has Details. */
 function Command({ request }: { request: PermissionRequest }) {
@@ -190,7 +192,7 @@ interface DenyProps {
 
 function DenyButton({ plain, label, busy, onDeny }: DenyProps) {
   const button = (
-    <Button size="sm" variant="outline" className={ACTION} disabled={busy} onClick={onDeny}>
+    <Button size="sm" variant="outline" className={cn(ACTION, CALM_QUIET)} disabled={busy} onClick={onDeny}>
       <X />
       {label}
     </Button>
@@ -265,13 +267,15 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
       ref={seen}
       data-request-card
       aria-label={plan ? 'Plan approval' : `Permission request for ${toolLabel(request.tool_name)}`}
-      className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', className)}
+      className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', CALM_CARD, className)}
     >
-      <div className="flex items-start gap-2">
-        <Hand className="mt-px size-3.5 shrink-0 text-warning-text" aria-hidden />
+      <div className="flex items-start gap-2 calm:gap-2.5">
+        <RequestMark>
+          <Hand className="mt-px size-3.5 shrink-0 text-warning-text" aria-hidden />
+        </RequestMark>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <p className="font-medium text-foreground">
+            <p className="font-medium text-foreground calm:text-sm calm:font-semibold">
               <RequestTitle request={request} />
             </p>
             <PermissionCountdown request={request} />
@@ -290,7 +294,12 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
           <Details request={request} />
           {plain === null && <DenyNote note={note} onChange={setNote} />}
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <Button size="sm" className={ACTION} disabled={busy || stopped} onClick={() => void answer('allow')}>
+            <Button
+              size="sm"
+              className={cn(ACTION, CALM_ANSWER)}
+              disabled={busy || stopped}
+              onClick={() => void answer('allow')}
+            >
               <Check />
               {plan ? 'Approve' : words.allow}
             </Button>
@@ -331,8 +340,11 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
             )}
           </div>
           {rules && (
-            <p className="text-2xs text-muted-foreground">
-              Always adds <span className="font-mono break-all">{request.suggestions.join(', ')}</span>
+            <p className="text-2xs text-muted-foreground calm:text-xs">
+              Always adds{' '}
+              <span className="font-mono break-all calm:rounded-[5px] calm:border calm:border-border calm:bg-code calm:px-1.5 calm:py-0.5">
+                {request.suggestions.join(', ')}
+              </span>
             </p>
           )}
           {repeat && <p className="text-2xs text-muted-foreground">{REPEAT_ALWAYS}.</p>}
