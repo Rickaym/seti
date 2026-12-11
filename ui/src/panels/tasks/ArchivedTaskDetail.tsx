@@ -10,6 +10,7 @@ import { useConfirm } from '@/components/ui/confirm-context'
 import { useArchivedTranscript } from '@/hooks/useArchivedTranscript'
 import { refreshTaskLists } from '@/hooks/useTasks'
 import { useTranscriptBlocks } from '@/hooks/useTranscriptBlocks'
+import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { prShortLabel } from '@/lib/pr-number'
 import { navigate } from '@/lib/route'
 import { relativeTime } from '@/lib/time'
@@ -136,7 +137,7 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
   )
   return (
     <FilesSplit taskId={task.id} pane={files} readOnly>
-      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      <div {...(calm ? agentColorAttr(task.color) : {})} className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
         {calm ? (
           <>
             <CalmArchivedHeader task={task} actions={actions} />

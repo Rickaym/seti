@@ -11,7 +11,7 @@ import { bytesLabel } from '@/panels/resources/format'
 import { ArchivedLight } from '@/panels/tasks/StatusPill'
 import { ROW, rowHint } from '@/panels/tasks/agent-list'
 import { AgentTick } from '@/panels/tasks/calm/AgentTick'
-import { CALM_ROW } from '@/panels/tasks/calm/row-style'
+import { CALM_ROW, CALM_SELECTED } from '@/panels/tasks/calm/row-style'
 
 /** An archived row's height before it is measured: one line of text, padding and a border. */
 const ROW_PX = 37
@@ -22,6 +22,14 @@ interface ItemProps {
   selected: boolean
   /** The Calm layout's rounded row, with the archived glyph at its start. */
   calm: boolean
+}
+
+/** The selected row: Calm's wash of the agent's colour, else the classic tint or accent. */
+const selectedClass = (calm: boolean, task: ArchivedTaskEntry) => {
+  if (calm) {
+    return CALM_SELECTED
+  }
+  return task.color === null ? 'bg-accent' : 'agent-tint'
 }
 
 const ArchivedListItem = memo(function ArchivedListItemView({ task, selected, calm }: ItemProps) {
@@ -40,14 +48,11 @@ const ArchivedListItem = memo(function ArchivedListItemView({ task, selected, ca
         onClick={() => {
           navigate('agents', task.id)
         }}
-        className={cn(
-          calm ? CALM_ROW : cn(ROW, 'agent-stripe'),
-          selected && (calm || task.color === null ? 'bg-accent' : 'agent-tint'),
-        )}
+        className={cn(calm ? CALM_ROW : cn(ROW, 'agent-stripe'), selected && selectedClass(calm, task))}
       >
         {calm ? (
           <>
-            <AgentTick color={task.color} className="top-2.5" />
+            <AgentTick color={task.color} selected={selected} className="top-2.5" />
             <span className="flex h-5 items-center">
               <StatusGlyph state="archived" />
             </span>

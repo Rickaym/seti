@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import type { WorkspaceEntry } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import { sidebarButton } from './support/frame.js'
-import { screenOf, terminalButton, terminalIn, tileIn, typedInput } from './support/terminal.js'
+import { screenOf, terminalIn, tileIn, typedInput, openTerminalAlone } from './support/terminal.js'
 import { addRunbook, clearRunbook, runbookIn } from './support/text-pad.js'
 
 const CHORD = 'Control+Shift+Y'
@@ -56,7 +56,7 @@ test('Ctrl+Shift+Y opens the runbook with nothing focused, in a text field, in t
   await expect(reply, 'the chat box keeps its text').toHaveValue('draft')
 
   const sent = typedInput(page)
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const input = await shellReady(terminalIn(page))
   await input.focus()
   await opensRunbook(page, 'a terminal')
@@ -74,7 +74,7 @@ test.describe('on a Mac', () => {
   }) => {
     await page.goto('/#settings')
     await padReady(page)
-    await terminalButton(page).click()
+    await openTerminalAlone(page)
     await (await shellReady(terminalIn(page))).focus()
     await page.keyboard.press('Meta+Shift+Y')
     await expect(runbookIn(page).getByRole('combobox')).toBeFocused()
@@ -88,7 +88,7 @@ test('a grid terminal panel has the Runbook icon and Find, and the chord pastes 
   await addRunbook(request, [{ command: 'echo grid-$((5+5))', title: 'Grid sum' }])
   await page.goto('/#agents')
   await page.getByRole('button', { name: 'Grid', exact: true }).click()
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const tile = tileIn(page)
   const input = await shellReady(tile)
 

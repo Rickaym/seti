@@ -321,7 +321,7 @@ between two steps; an interrupt; a hook at subagent start.
   show their thinking as the default runtime's do. Reasoning the model seals for its own next call
   MUST NOT be stored, served or shown by the control room.
 - RT-15: The user, the EA after the user's yes, or an agent at `full` MAY move another agent to a
-  runtime the user has on (Continue on, `POST /api/tasks/:id/session/restart` with `runtime` and
+  runtime the user has on (the model menu, `POST /api/tasks/:id/session/restart` with `runtime` and
   an optional `model`). The move MUST keep the agent, its title, folders, links, transcript and
   cost; MUST start the new runtime's session afresh, or resume the session the agent last had on
   that runtime; and MUST give the agent a brief of its work (DLG-4) once, with its next message.
@@ -3472,7 +3472,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   shows when it continues as its reason line; no row shows a PR or its checks, which the open
   agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
-  as a stripe or a tinted row. Collapsed to a rail, the sidebar shows each agent as its shape in the list's
+  as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
@@ -3506,6 +3506,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
   transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
   with the same summary and the files' paths.
+- API-29: In the Calm layout an agent's colour is its identity, never a state, and shows in the
+  same few places in every view of it: a tick before its name in the header as on its row, the
+  running dot and its ring, the caret, a faint ring round the focused message box, the Send
+  control, its plan's progress, the mark of its "Edited N files" line, the chevron of a tool line
+  under the pointer, and a faint wash behind the user's own messages and its selected row. Marks take the colour fitted to the theme
+  at 3:1 on every surface they sit on and apart from the attention and failure colours; text on a
+  wash keeps AA. While the agent needs the user the ring and Send turn neutral, so only the
+  attention colour marks what to answer. An agent without a colour, the EA and the start page use
+  the neutral accent. Where several agents show together, on Home and in the group chat, each
+  name carries the same small rounded tick.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

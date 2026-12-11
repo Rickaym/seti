@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { apiData, expect, test } from './support/fixtures.js'
-import { screenOf, terminalButton, terminalIn, typedInput } from './support/terminal.js'
+import { screenOf, terminalIn, typedInput, openTerminalAlone } from './support/terminal.js'
 import { addRunbook, clearPad, clearRunbook, padText, runbookIn, savePad } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {
@@ -11,7 +11,7 @@ test.afterEach(async ({ request }) => {
 /** A terminal shown alone with its shell prompting, focused for typing. */
 async function openTerminal(page: Page): Promise<Locator> {
   await page.goto('/#settings')
-  await terminalButton(page).click()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await expect(terminal.getByText('Connecting...')).toHaveCount(0)
   await expect(screenOf(terminal)).toContainText('$ ')

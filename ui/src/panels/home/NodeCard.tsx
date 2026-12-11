@@ -145,7 +145,7 @@ export function NodeCard({
           <span
             {...agentColorAttr(node.color)}
             aria-hidden
-            className="mt-1 size-2.5 shrink-0 bg-(--agent-stripe) calm:hidden"
+            className="mt-1 size-2.5 shrink-0 bg-(--agent-stripe) calm:mt-[0.1875rem] calm:h-3.5 calm:w-[3px] calm:rounded-full"
           />
         )}
         <h3 className={cn('line-clamp-2 min-w-0 flex-1 font-semibold', node.kind !== 'agent' && 'break-all')}>
