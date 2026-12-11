@@ -1,3 +1,4 @@
+import { agentPanel } from './support/calm-panel.js'
 import {
   chatCard,
   dropLongPlans,
@@ -38,4 +39,16 @@ test('on a phone a 150-step plan is one strip, and its list opens only from it',
   expect(await list.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
   await strip.click()
   await expect(list).toHaveCount(0)
+})
+
+test('on a phone the Requests panel has one header and one way back', async ({ page }) => {
+  const { taskId } = await seedLongPlan()
+  await page.goto(`/#agents/${taskId}`)
+  await page.getByRole('button', { name: /^Answer \d+ requests?$/ }).tap()
+  const panel = agentPanel(page)
+  await expect(panel.locator('[data-request-card]').first()).toBeVisible()
+  await expect(panel.getByText('Requests', { exact: true })).toHaveCount(1)
+  await expect(panel.getByRole('button', { name: /^(Close|Back)/ })).toHaveCount(1)
+  await panel.getByRole('button', { name: 'Back to the chat' }).tap()
+  await expect(panel.locator('[data-request-card]')).toHaveCount(0)
 })

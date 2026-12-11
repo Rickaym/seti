@@ -53,7 +53,7 @@ test.describe('in the Calm layout', () => {
     expect((await header.boundingBox())?.height).toBe(54)
     await expect(header.locator('.agent-tint')).toHaveCount(0)
     await expect(page.getByRole('main').locator('.agent-tint')).toHaveCount(0)
-    await expect(header.locator('[data-status-mark="blocked"]')).toHaveText('Waits on you')
+    await expect(header.locator('[data-status-mark="blocked"]')).toHaveText('Needs you')
     await expect(header.locator('[data-status-mark] [data-glyph="blocked"]')).toHaveCSS(
       'color',
       await tokenColour(page, '--attention'),

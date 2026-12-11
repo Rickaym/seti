@@ -72,7 +72,7 @@ test('the diamond marks needs you in the sky bar, the Requests row and the open 
   await expect(requests).toHaveAccessibleDescription(/waits? on you$/)
 
   const mark = page.getByRole('main').locator('[data-status-mark="blocked"]').first()
-  await expect(mark).toHaveText('Waits on you')
+  await expect(mark).toHaveText('Needs you')
   await expect(mark.locator('[data-glyph="blocked"]')).toBeVisible()
   await expect(page.getByRole('main').locator('[data-slot="badge"]').filter({ hasText: 'waits on you' })).toHaveCount(0)
 })
