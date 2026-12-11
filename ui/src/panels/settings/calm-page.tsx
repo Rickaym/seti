@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 const ROUNDED_CONTROLS = cn(
   '[&_[data-slot=button]]:rounded-lg [&_[data-slot=input]]:rounded-lg [&_[data-slot=textarea]]:rounded-lg',
   '[&_[data-slot$=-trigger]]:rounded-lg [&_[data-slot=badge]]:rounded-md [&_[data-slot=table]]:text-[0.8125rem]',
+  '[&_[data-slot=card]]:rounded-[1rem] [&_[data-slot=card]]:bg-popover',
 )
 
 /** Whether the page caps its column at a form's width; the header's title lines up with it. */
