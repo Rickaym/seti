@@ -102,14 +102,15 @@ the job's pattern in `scripts/ci-changes.sh`.
 Within the browser suite, `scripts/ci-select-e2e.mjs` picks the spec files a pull request can
 affect, and the number of shards follows from their measured times. It reads the impact map, which
 records the `ui/src` files whose functions each spec ran. Every run on `main` and a nightly run
-execute every spec with V8 coverage and save the map to the Actions cache; `e2e/impact-map.json` is
-the fallback when no cached map is found. The rules:
+execute every spec with V8 coverage and save the map to the Actions cache, where pull requests and
+merge queue runs find it; without a map, every UI change runs every spec. The rules:
 
-- A changed spec runs itself, and a changed helper in `e2e/tests/support` runs the specs that
-  import it.
+- A changed spec runs itself. A changed helper in `e2e/tests/support` runs the specs that name a
+  declaration the change reaches, directly or through other helpers; a change to a bare statement,
+  or a new helper, runs every spec that imports it.
 - A changed UI file runs the specs that ran its functions, and also the specs of its importers when
-  the change is in top-level code, such as a table of labels. A new file runs the specs of its
-  nearest importer that any spec ran.
+  the change reaches an exported value or a bare statement, such as a table of labels. A new file
+  runs the specs of its nearest importer that any spec ran.
 - Everything runs for a change to `server/`, `shared/`, `mods/`, `packages/`, styles, theme tokens,
   `ui/src/components/ui/`, the app entry, a UI file at least half of the specs run, a helper no
   spec imports, the suite's config, build files or workflows, and when the map is more than four

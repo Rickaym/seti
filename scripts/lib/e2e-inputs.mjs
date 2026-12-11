@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { changedLines, importersOf, touchesTopLevel } from './e2e-graph.mjs'
+import { changedLines, importersOf } from './e2e-graph.mjs'
+import { reachOfLines, touchesTopLevel } from './e2e-statements.mjs'
 import { decodeMap } from './impact-map.mjs'
 import { readJson } from './read-json.mjs'
 
@@ -65,26 +66,51 @@ function statusOf(code) {
 }
 
 /**
- * The files a diff changes, each marked when it changes top-level code of a UI module.
- * @param {string} base
+ * What a modified file's changed lines reach, judged on both sides of the diff.
+ * @param {string} from
+ * @param {string} head
+ * @param {string} file
+ * @returns {{ topLevel: boolean, reach: Change['reach'] }}
+ */
+function analyse(from, head, file) {
+  const { before, after } = changedLines(git('diff', '-U0', `${from}..${head}`, '--', file))
+  const old = linesAt(from, file)
+  const now = linesAt(head, file)
+  if (file.startsWith('ui/src/')) {
+    return { topLevel: touchesTopLevel(old, before) || touchesTopLevel(now, after), reach: null }
+  }
+  const was = reachOfLines(old, before)
+  const is = reachOfLines(now, after)
+  return { topLevel: false, reach: { names: new Set([...was.names, ...is.names]), bare: was.bare || is.bare } }
+}
+
+/**
+ * The files changed from one commit to another, each modified UI or e2e module with what its
+ * changed lines reach.
+ * @param {string} from
  * @param {string} head
  * @returns {Change[]}
  */
-export function changesBetween(base, head) {
-  const from = git('merge-base', base, head).trim()
+function changesFrom(from, head) {
   return git('diff', '--name-status', '--no-renames', `${from}..${head}`)
     .split('\n')
     .filter((line) => line !== '')
     .map((line) => {
       const [code = 'M', file = ''] = line.split('\t')
       const status = statusOf(code)
-      let topLevel = false
-      if (status === 'modified' && file.startsWith('ui/src/') && CODE.test(file)) {
-        const { before, after } = changedLines(git('diff', '-U0', `${from}..${head}`, '--', file))
-        topLevel = touchesTopLevel(linesAt(from, file), before) || touchesTopLevel(linesAt(head, file), after)
-      }
-      return { path: file, status, topLevel }
+      const known = status === 'modified' && CODE.test(file) && /^(ui\/src|e2e\/tests\/support)\//.test(file)
+      return { path: file, status, ...(known ? analyse(from, head, file) : { topLevel: false, reach: null }) }
     })
+}
+
+/**
+ * The files a change makes, from the merge base of the two commits.
+ * @param {string} base
+ * @param {string} head
+ * @returns {Change[]}
+ */
+export function changesBetween(base, head) {
+  return changesFrom(git('merge-base', base, head).trim(), head)
 }
 
 /**
@@ -104,12 +130,12 @@ function filesUnder(dir) {
 
 /**
  * @param {string[]} files
- * @returns {Map<string, Set<string>>}
+ * @returns {{ importers: Map<string, Set<string>>, sources: Map<string, string> }}
  */
 function graphOf(files) {
   const code = files.filter((file) => CODE.test(file))
   const sources = new Map(code.map((file) => [file, fs.readFileSync(path.join(ROOT, file), 'utf8')]))
-  return importersOf(sources, new Set(files.filter((file) => !CODE.test(file))))
+  return { importers: importersOf(sources, new Set(files.filter((file) => !CODE.test(file)))), sources }
 }
 
 /**
@@ -137,16 +163,6 @@ function staleness(map, base, now) {
 }
 
 /**
- * @param {ImpactMap} map
- * @param {string} base
- * @returns {Set<string>} the files that changed between the map's commit and the base
- */
-function driftSince(map, base) {
-  const names = git('diff', '--name-only', '--no-renames', map.commit, base)
-  return new Set(names.split('\n').filter((line) => line !== ''))
-}
-
-/**
  * @param {string} file
  * @returns {ImpactMap | null}
  */
@@ -170,13 +186,15 @@ export function context(map, base) {
   /** @type {Record<string, string[]>} */
   const overrides = fs.existsSync(OVERRIDES) ? readJson(OVERRIDES) : {}
   const stale = map === null ? 'no impact map could be read' : staleness(map, base, new Date())
+  const e2e = graphOf(filesUnder(TESTS))
   return {
     map,
     stale,
-    drift: map === null || stale !== null ? new Set() : driftSince(map, base),
+    drift: map === null || stale !== null ? [] : changesFrom(map.commit, base),
     specs,
-    uiImporters: graphOf(filesUnder(path.join(ROOT, 'ui', 'src'))),
-    e2eImporters: graphOf(filesUnder(TESTS)),
+    uiImporters: graphOf(filesUnder(path.join(ROOT, 'ui', 'src'))).importers,
+    e2eImporters: e2e.importers,
+    e2eSources: new Map([...e2e.sources].map(([file, code]) => [file, code.split('\n')])),
     overrides,
     smoke: SMOKE,
     globalShare: GLOBAL_SHARE,

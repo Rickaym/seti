@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { changedLines, importersOf, touchesTopLevel } from './lib/e2e-graph.mjs'
+import { changedLines, importersOf } from './lib/e2e-graph.mjs'
 import { planShards, selectSpecs } from './lib/e2e-select.mjs'
 import { decodeMap, encodeMap } from './lib/impact-map.mjs'
 
@@ -33,7 +33,7 @@ function inputs(overrides = {}) {
       ]),
     },
     stale: null,
-    drift: new Set(),
+    drift: [],
     specs: SPECS,
     uiImporters: new Map([
       ['ui/src/labels.ts', new Set(['ui/src/Chat.tsx'])],
@@ -43,6 +43,11 @@ function inputs(overrides = {}) {
     e2eImporters: new Map([
       ['e2e/tests/support/card.ts', new Set(['e2e/tests/card.spec.ts', 'e2e/tests/support/both.ts'])],
       ['e2e/tests/support/both.ts', new Set(['e2e/tests/chat.spec.ts'])],
+    ]),
+    e2eSources: new Map([
+      ['e2e/tests/card.spec.ts', ["import { openCard } from './support/card.js'", 'openCard()']],
+      ['e2e/tests/support/both.ts', ["import { closeCard } from './card.js'", 'export const both = () => closeCard()']],
+      ['e2e/tests/chat.spec.ts', ["import { both } from './support/both.js'", 'both()']],
     ]),
     overrides: {},
     smoke: ['smoke.spec.ts'],
@@ -56,7 +61,7 @@ function inputs(overrides = {}) {
  * @param {Partial<Change>} [rest]
  * @returns {Change}
  */
-const change = (path, rest = {}) => ({ path, status: 'modified', topLevel: false, ...rest })
+const change = (path, rest = {}) => ({ path, status: 'modified', topLevel: false, reach: null, ...rest })
 
 describe('selectSpecs', () => {
   it('runs the specs that ran a changed component, the smoke set and unmapped specs', () => {
@@ -109,6 +114,15 @@ describe('selectSpecs', () => {
     assert.ok(!picked.specs.includes('settings.spec.ts'))
   })
 
+  it('a changed helper runs only the specs that use what it changed', () => {
+    const open = change('e2e/tests/support/card.ts', { reach: { names: new Set(['openCard']), bare: false } })
+    assert.deepEqual(selectSpecs(inputs({ changes: [open] })).reasons[0]?.specs, ['card.spec.ts'])
+    const close = change('e2e/tests/support/card.ts', { reach: { names: new Set(['closeCard']), bare: false } })
+    assert.deepEqual(selectSpecs(inputs({ changes: [close] })).reasons[0]?.specs, ['chat.spec.ts'])
+    const bare = change('e2e/tests/support/card.ts', { reach: { names: new Set(), bare: true } })
+    assert.equal(selectSpecs(inputs({ changes: [bare] })).reasons[0]?.specs.length, 2)
+  })
+
   it('a support file no spec imports runs everything', () => {
     assert.equal(selectSpecs(inputs({ changes: [change('e2e/tests/support/fake-claude.ts')] })).all, true)
   })
@@ -159,7 +173,7 @@ describe('selectSpecs', () => {
   })
 
   it('a UI change also runs the specs whose own file or helpers changed since the map', () => {
-    const drift = new Set(['e2e/tests/settings.spec.ts', 'e2e/tests/support/both.ts'])
+    const drift = [change('e2e/tests/settings.spec.ts'), change('e2e/tests/support/both.ts')]
     const picked = selectSpecs(inputs({ drift, changes: [change('ui/src/Card.tsx')] }))
     assert.ok(picked.specs.includes('settings.spec.ts'))
     assert.ok(picked.specs.includes('chat.spec.ts'))
@@ -168,10 +182,10 @@ describe('selectSpecs', () => {
   })
 
   it('a UI change runs the specs of a direct importer that changed since the map', () => {
-    const drift = new Set(['ui/src/Chat.tsx'])
+    const drift = [change('ui/src/Chat.tsx')]
     const picked = selectSpecs(inputs({ drift, changes: [change('ui/src/labels.ts')] }))
     assert.ok(picked.specs.includes('chat.spec.ts'))
-    const global = selectSpecs(inputs({ drift: new Set(['ui/src/Shell.tsx']), changes: [change('ui/src/Card.tsx')] }))
+    const global = selectSpecs(inputs({ drift: [change('ui/src/Shell.tsx')], changes: [change('ui/src/Card.tsx')] }))
     assert.equal(global.all, true)
   })
 
@@ -202,36 +216,7 @@ describe('planShards', () => {
   })
 })
 
-describe('touchesTopLevel', () => {
-  const file = [
-    "import { x } from './x'",
-    '',
-    'export const LABELS = {',
-    "  agents: 'Agents',",
-    '}',
-    '',
-    '/** Says hello. */',
-    'export function hello(name: string) {',
-    '  return `${LABELS.agents} ${name}`',
-    '}',
-    '',
-    'export const Card = ({ name }: Props) => {',
-    '  return name',
-    '}',
-    'type Props = {',
-    '  name: string',
-    '}',
-  ]
-
-  it('tells data and calls on import from function bodies, types and imports', () => {
-    assert.equal(touchesTopLevel(file, [4]), true)
-    assert.equal(touchesTopLevel(file, [3]), true)
-    assert.equal(touchesTopLevel(file, [9]), false)
-    assert.equal(touchesTopLevel(file, [13]), false)
-    assert.equal(touchesTopLevel(file, [16]), false)
-    assert.equal(touchesTopLevel(file, [1, 7]), false)
-  })
-
+describe('changedLines', () => {
   it('reads the changed lines of a zero-context diff', () => {
     const diff = '@@ -3,2 +3 @@ x\n-a\n-b\n+c\n@@ -9,0 +9,2 @@\n+d\n+e\n'
     assert.deepEqual(changedLines(diff), { before: [3, 4], after: [3, 9, 10] })

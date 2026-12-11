@@ -75,9 +75,6 @@ jobs:
           FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main') || inputs.coverage == true }}
           SETI_E2E_MAP: ${{ runner.temp }}/impact-map/impact-map.json
         run: |
-          if [[ ! -f $SETI_E2E_MAP ]]; then
-            export SETI_E2E_MAP=e2e/impact-map.json
-          fi
           echo "coverage=$FULL" >> "$GITHUB_OUTPUT"
           if [[ $E2E != true ]]; then
             printf '%s\n' e2e_run=false e2e_webkit=false 'e2e_matrix={"include":[{"shard":0,"shards":0,"node":"none"}]}' | tee -a "$GITHUB_OUTPUT"
@@ -452,11 +449,7 @@ jobs:
           merge-multiple: true
       - env:
           SETI_E2E_MAP: ${{ runner.temp }}/impact-map/impact-map.json
-        run: |
-          if [[ ! -f $SETI_E2E_MAP ]]; then
-            export SETI_E2E_MAP=e2e/impact-map.json
-          fi
-          node scripts/ci-select-e2e.mjs --missed "$RUNNER_TEMP/failed" "$GITHUB_SHA" 20
+        run: node scripts/ci-select-e2e.mjs --missed "$RUNNER_TEMP/failed" "$GITHUB_SHA" 20
 
   ea:
     name: ea
