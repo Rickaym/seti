@@ -1,9 +1,8 @@
 import type { ModSkyReport } from '@seti/mod-api'
-import { Cloud, CloudOff, MapPinOff } from 'lucide-react'
+import { Cloud, CloudOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { clock } from './model'
 import { useSkyReading } from './reading-context'
-import { upcomingSunEvent } from './today-model'
 
 /** The weather part of the readout: its words, or that it is on its way or missing; null when off. */
 export function WeatherWords({ report, className }: { report: ModSkyReport | null; className?: string }) {
@@ -27,42 +26,22 @@ export function WeatherWords({ report, className }: { report: ModSkyReport | nul
   )
 }
 
-/** "Sunset 04:02 PM", or tomorrow's sunrise once the sun has set. */
-function SunWords({ className }: { className?: string }) {
-  const { sky, now } = useSkyReading()
-  const event = upcomingSunEvent(sky, now)
-  if (event === null) {
-    return null
-  }
-  return (
-    <span className={cn('whitespace-nowrap', className)}>
-      {event.kind === 'sunrise' ? 'Sunrise' : 'Sunset'} <span className="tabular-nums">{clock(event.at)}</span>
-    </span>
-  )
-}
-
-/** The sky bar's words beside the band: the time, the weather, the next sun event. */
+/** The sky bar's words beside the band: the time, then the weather once a forecast is ready. */
 export function Readout() {
-  const { now, sky, report } = useSkyReading()
-  const zoneOnly = report !== null && report.state !== 'off' && sky.location.basis !== 'Location'
+  const { now, report } = useSkyReading()
   return (
     <>
       <span className="font-medium text-foreground tabular-nums">{clock(now)}</span>
-      <WeatherWords report={report} className="max-w-44" />
-      <SunWords />
-      {zoneOnly && (
-        <span className="flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5">
-          <MapPinOff className="size-3" />
-          Time zone
-        </span>
-      )}
+      {report?.state === 'ready' && <WeatherWords report={report} className="max-w-44" />}
     </>
   )
 }
 
-/** The phone strip's words: the weather while it is on, else the next sun event. */
+/** The phone strip's words: the weather while there is one, else the time. */
 export function StripReadout() {
-  const { report } = useSkyReading()
-  const weather = report !== null && report.state !== 'off'
-  return weather ? <WeatherWords report={report} /> : <SunWords className="min-w-0 truncate" />
+  const { now, report } = useSkyReading()
+  if (report?.state === 'ready') {
+    return <WeatherWords report={report} />
+  }
+  return <span className="font-medium text-foreground tabular-nums">{clock(now)}</span>
 }
