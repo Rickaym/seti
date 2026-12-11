@@ -59,6 +59,20 @@ export function hintKey(
   return rewind ? 'idle' : 'noRewindIdle'
 }
 
+/** The Calm box's placeholder by state, short because the keys show under the box. */
+export function calmPlaceholder({ agentRunning, compacting, shellRunning }: ComposerState, touch: boolean): string {
+  if (compacting) {
+    return 'Message the agent; it reads it after compacting'
+  }
+  if (agentRunning) {
+    return 'Message the agent; it reads it after this step'
+  }
+  if (shellRunning) {
+    return touch ? 'Stop ends the shell command' : 'Esc stops the shell command'
+  }
+  return 'Message the agent'
+}
+
 /** True while the element is at least `px` wide; re-renders only when that flips. */
 export function useWiderThan(element: RefObject<HTMLElement | null>, px: number): boolean {
   const [wider, setWider] = useState(false)

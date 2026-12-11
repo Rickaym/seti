@@ -1,0 +1,123 @@
+import { ArrowUp, Square } from 'lucide-react'
+import type { ReactNode, RefObject } from 'react'
+import { Hint } from '@/components/Hint'
+import { FindButton } from '@/components/find/FindButton'
+import type { FindState } from '@/components/find/useFind'
+import { Button } from '@/components/ui/button'
+import { keepFocus } from '@/lib/keep-focus'
+import { ModelPill, ModePill } from '@/panels/tasks/ComposerPills'
+import type { CommandHost } from '@/panels/tasks/commands/types'
+
+/** The field inside the rounded box: no frame of its own, the box's type size. */
+export const CALM_FIELD =
+  'min-h-10 resize-none border-0 bg-transparent p-0 text-[15px] leading-normal focus-visible:border-0 focus-visible:ring-0 md:text-[15px] max-md:min-h-7 dark:bg-transparent dark:disabled:bg-transparent disabled:bg-transparent'
+
+const ROUND =
+  'size-8.5 rounded-[11px] disabled:bg-primary disabled:text-primary-foreground disabled:opacity-35 pointer-coarse:size-11 pointer-coarse:rounded-[14px]'
+
+/** Send in the Calm box, for keyboards as well as touch. */
+function CalmSend({ label, disabled, onSend }: SendProps) {
+  return (
+    <Hint text={`${label} (Enter)`} side="top">
+      <Button
+        aria-label={label}
+        className={ROUND}
+        onMouseDown={keepFocus}
+        disabled={disabled}
+        onClick={(e) => {
+          onSend(e.nativeEvent.isTrusted)
+        }}
+      >
+        <ArrowUp className="size-4" />
+      </Button>
+    </Hint>
+  )
+}
+
+function StopButton({ shell, onStop }: { shell: boolean; onStop: () => void }) {
+  const what = shell ? 'shell command' : 'agent'
+  return (
+    <Hint text={`Stop the ${what} (Esc)`} side="top">
+      <Button aria-label={`Stop the ${what}`} className={ROUND} onMouseDown={keepFocus} onClick={onStop}>
+        <Square className="size-3.5" />
+      </Button>
+    </Hint>
+  )
+}
+
+interface SendProps {
+  label: string
+  disabled: boolean
+  onSend: (trusted: boolean) => void
+}
+
+interface CalmBarProps {
+  host: CommandHost
+  attach: ReactNode
+  /** Find in the draft, which a phone needs as a button. */
+  find: FindState
+  touch: boolean
+  /** Interrupt and send, shown while the agent works and something is typed. */
+  interrupt: ReactNode
+  running: { agent: boolean; shell: boolean }
+  typed: { draft: string; files: number }
+  onStop: () => void
+  send: SendProps
+}
+
+/** Attach, model and mode, then Send; Stop instead while work runs and nothing is typed. */
+export function CalmBar({ host, attach, find, touch, interrupt, running, typed, onStop, send }: CalmBarProps) {
+  const empty = typed.draft.trim() === '' && typed.files === 0
+  return (
+    <>
+      {attach}
+      <ModelPill host={host} />
+      <ModePill host={host} />
+      <span className="flex-1" />
+      {touch && <FindButton find={find} />}
+      {running.agent && !empty && interrupt}
+      {(running.agent || running.shell) && empty ? (
+        <StopButton shell={running.shell} onStop={onStop} />
+      ) : (
+        <CalmSend {...send} />
+      )}
+    </>
+  )
+}
+
+interface CalmMessageBoxProps {
+  box: RefObject<HTMLDivElement | null>
+  /** The command card, the status line and find, over the box. */
+  above: ReactNode
+  attachments: ReactNode
+  field: ReactNode
+  /** Attach, model and mode, then send or stop at the right. */
+  bar: ReactNode
+  /** The keys, under the box on a keyboard. */
+  hint: string
+  touch: boolean
+}
+
+/** The Calm message box: one rounded box in the reading column with its controls inside. */
+export function CalmMessageBox({ box, above, attachments, field, bar, hint, touch }: CalmMessageBoxProps) {
+  return (
+    <div
+      ref={box}
+      data-composer
+      className="agent-focus @container/composer shrink-0 px-8 pt-1.5 pb-4.5 max-md:px-2.5 max-md:pb-2 in-data-agent-frame:px-2 in-data-agent-frame:pb-2"
+    >
+      <div className="mx-auto max-w-180 space-y-1">
+        {above}
+        <div
+          data-testid="message-box"
+          className="space-y-1 rounded-[22px] border border-input bg-card pt-3.5 pr-3 pb-2.5 pl-4.5 shadow-md focus-within:ring-[3px] focus-within:ring-accent max-md:pt-2.5 max-md:pr-2 max-md:pb-1.5 max-md:pl-3.5"
+        >
+          {attachments}
+          {field}
+          <div className="flex min-w-0 items-center gap-1">{bar}</div>
+        </div>
+        {!touch && <p className="pt-1 text-center text-xs text-muted-foreground">{hint}</p>}
+      </div>
+    </div>
+  )
+}

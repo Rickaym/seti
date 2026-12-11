@@ -13,6 +13,7 @@ import { ChatFindBar } from '@/components/ChatFindBar'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { RuntimeBadge } from '@/components/RuntimeBadge'
 import { useCommands } from '@/components/palette/useCommands'
+import { useCalmLayout } from '@/components/theme/layout'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useChatFindIn } from '@/hooks/useChatFind'
@@ -48,10 +49,17 @@ import { HeaderUnseenDot } from '@/panels/tasks/UnseenDot'
 import type { ActionHandlers } from '@/panels/tasks/agent-actions'
 import { useAgentFrame, type AgentFrame } from '@/panels/tasks/agent-frame'
 import type { CommandHost, SettingsRequest } from '@/panels/tasks/commands/types'
+import { statusLabel } from '@/panels/tasks/status-label'
 import { useCompactingResync } from '@/panels/tasks/useCompactingResync'
 import { useMarkSeen } from '@/panels/tasks/useMarkSeen'
 import { usePin } from '@/panels/tasks/usePin'
 import { useAgentHasTerminal } from '@/panels/terminal/terminal-sources'
+
+const sentence = (word: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`
+
+/** Find floats at the top right of the Calm reading area instead of taking a row. */
+const CALM_FIND =
+  'absolute top-2.5 right-6 w-90 max-w-[calc(100%-1.5rem)] rounded-xl border border-input bg-card py-1 shadow-md max-md:right-3'
 
 /** Rows a framed agent view renders at first; scrolling up reveals the rest of what is loaded. */
 const PANEL_ROWS = 60
@@ -113,6 +121,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   const hasTerminal = useAgentHasTerminal(task.id)
   const narrow = useNarrow()
   const frame = useAgentFrame()
+  const [calm] = useCalmLayout()
   const { rows, pending } = usePanelRows(stream, frame)
   const processes = useAgentProcesses(task.id, stream.session.open || hasTerminal, frame?.focused !== false)
   const pin = usePin(task, onChanged)
@@ -174,6 +183,8 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
     await apiPost(path).catch((e: unknown) => toast.error(errorText(e)))
   }, [task.id, shellRunning])
 
+  const stopNow = useCallback(() => void stop(), [stop])
+
   useEscapeKeys({
     root,
     busy,
@@ -229,13 +240,29 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   }
 
   const shownStatus = listedStatus({ ...task, status }, runningSubagents)
+  const light = <StatusLight status={shownStatus} place="header" subagents={runningSubagents} agent={task} />
+  const badges = (
+    <>
+      <BypassBadge until={task.bypass_until} />
+      <RuntimeBadge task={task} />
+      <FallbackMark fallback={task.model_fallback} />
+    </>
+  )
   const pill = (
     <>
       <HeaderUnseenDot unseen={task.unseen} status={status} />
       <StatusPill status={shownStatus} subagents={runningSubagents} />
-      <BypassBadge until={task.bypass_until} />
-      <RuntimeBadge task={task} />
-      <FallbackMark fallback={task.model_fallback} />
+      {badges}
+    </>
+  )
+  const state = (
+    <>
+      <HeaderUnseenDot unseen={task.unseen} status={status} />
+      <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" data-testid="agent-state">
+        {light}
+        {sentence(statusLabel(shownStatus))}
+      </span>
+      {badges}
     </>
   )
   const settings = (compact = false) => (
@@ -282,7 +309,8 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
             frame={frame}
             narrow={narrow}
             pill={pill}
-            light={<StatusLight status={shownStatus} place="header" subagents={runningSubagents} agent={task} />}
+            light={light}
+            state={state}
             subtasks={subtasks}
             titleDraft={titleDraft}
             onTitleDraft={setTitleDraft}
@@ -296,7 +324,13 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
         </div>
         <TodoStrip taskId={task.id} todos={stream.todos ?? task.todos} agent={shownStatus} />
         <ProcessesSheet taskId={task.id} processes={processes} />
-        <ChatFindBar find={find} onClose={closeFind} />
+        {calm ? (
+          <div className="relative z-20 h-0">
+            <ChatFindBar find={find} onClose={closeFind} className={CALM_FIND} />
+          </div>
+        ) : (
+          <ChatFindBar find={find} onClose={closeFind} />
+        )}
         <AgentDockArea task={task} sheet={narrow && frame === null}>
           <AgentChat
             task={task}
@@ -316,6 +350,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
             draft={draft}
             onDraftChange={setDraft}
             host={host}
+            onStop={stopNow}
           />
         </AgentDockArea>
         {rewinding && (
