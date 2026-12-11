@@ -86,7 +86,7 @@ test("the Calm plan counts the steps done in the header as the agent's row does,
   const count = headerPlan(page).getByTestId('plan-count')
   const now = transcript(page).getByTestId('plan-now')
   const row = page.locator(`[data-task-id="${id}"]`).getByTestId('agent-todo-count')
-  await expect(count).toHaveText('0 of 3')
+  await expect(count).toHaveText('0/3')
   await expect(now).toHaveText('Reading the code')
   await expect(row).toHaveText('0/3')
   await expect(page.getByRole('main').getByTestId('todo-strip')).toHaveCount(0)
@@ -94,7 +94,7 @@ test("the Calm plan counts the steps done in the header as the agent's row does,
   expect((line?.y ?? 0) + (line?.height ?? 0)).toBeLessThanOrEqual(box?.y ?? 0)
 
   releaseStep(gate, 0)
-  await expect(count).toHaveText('1 of 3')
+  await expect(count).toHaveText('1/3')
   await expect(row).toHaveText('1/3')
   await expect(now).toHaveText('Fixing the bug')
   await headerPlan(page).click()

@@ -102,7 +102,7 @@ test('Shift+Enter on the input line sends a new line, and an OSC 52 copy reaches
   const sent = typedInput(page)
   await page.goto('/#agents')
   await menuButton(page).tap()
-  await openTerminalAlone(page)
+  await openTerminalAlone(page, { fresh: true })
   const terminal = terminalIn(page)
   await run(terminal, 'echo ready-$((1+1))')
   await expect(screenOf(terminal)).toContainText('ready-2')
