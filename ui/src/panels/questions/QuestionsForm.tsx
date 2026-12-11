@@ -6,6 +6,7 @@ import { QuestionField } from '@/panels/questions/QuestionField'
 import { SecretField } from '@/panels/questions/SecretField'
 import { draftOf } from '@/panels/questions/drafts'
 import type { Answers } from '@/panels/questions/useAnswers'
+import { RequestMark } from '@/panels/tasks/RequestMark'
 
 /** A question with the field its kind takes: a masked one for a secret, else options. */
 function OneQuestion({ question, answers }: { question: Question; answers: Answers }) {
@@ -50,6 +51,9 @@ export function AgentQuestions({ title, questions, answers }: AgentQuestionsProp
   return (
     <section aria-label={`Questions from ${title}`} className="border border-border">
       <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-1">
+        <RequestMark>
+          <></>
+        </RequestMark>
         <span className="min-w-0 flex-1 text-xs font-medium text-muted-foreground">
           {questions.length === 1 ? '1 question' : `${String(questions.length)} questions`}
         </span>
@@ -78,7 +82,16 @@ export function AgentQuestions({ title, questions, answers }: AgentQuestionsProp
 }
 
 /** How many questions are answered, then what a send did, beside one Submit for all of them. */
-export function SubmitBar({ answers, label }: { answers: Answers; label: string }) {
+export function SubmitBar({
+  answers,
+  label,
+  buttonClassName,
+}: {
+  answers: Answers
+  label: string
+  /** Classes for Submit, such as the Calm card's answer colour. */
+  buttonClassName?: string
+}) {
   return (
     <div className="flex shrink-0 items-center gap-3 border-t border-border px-5 py-2 max-md:px-3">
       <p role="status" className="min-w-0 flex-1 text-xs text-muted-foreground">
@@ -87,6 +100,7 @@ export function SubmitBar({ answers, label }: { answers: Answers; label: string 
       <Hint text="Send every answered question; agents with all their answers go on">
         <Button
           disabled={answers.ready === 0 || answers.sending}
+          className={buttonClassName}
 
           onClick={answers.submit}
         >

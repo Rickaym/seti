@@ -1,4 +1,4 @@
-import type { TeamMessage } from '@seti/shared'
+import type { TeamMessage, TeamPosted } from '@seti/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shownMessages, TeamChatStore, unreadCount } from './team-store'
 
@@ -126,5 +126,43 @@ describe('group chat window around a search hit', () => {
     await store.loadNewer()
     expect(store.getSnapshot().window).toBeNull()
     expect(ids(store.getSnapshot().messages)).toEqual(ids(range(375, 500)))
+  })
+})
+
+describe('group chat sends', () => {
+  const add = (store: TeamChatStore, text: string) =>
+    store.sends.add({ text, prompt: text, attachments: [], files: [], interrupt: false })
+  const states = (store: TeamChatStore) => store.sends.snapshot().sends.map((send) => send.state)
+
+  it('shows a send until its message arrives, whether from the stream or the answer', async () => {
+    const answers: ((posted: TeamPosted) => void)[] = []
+    const store = new TeamChatStore({
+      post: async () =>
+        new Promise<TeamPosted>((resolve) => {
+          answers.push(resolve)
+        }),
+    })
+    const clientId = add(store, 'On my way')
+    expect(states(store)).toEqual(['sending'])
+    await vi.waitFor(() => {
+      expect(answers).toHaveLength(1)
+    })
+    const echo = { ...message(7, 'user'), text: 'On my way', client_id: clientId }
+    store.receive([echo])
+    expect(states(store)).toEqual([])
+    answers[0]?.({ message: echo, deliveries: [], unknown: [], archived: [] })
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().posted?.message.id).toBe(7)
+    })
+    expect(store.getSnapshot().messages.map((m) => m.id)).toEqual([7])
+  })
+
+  it('marks a refused send failed with the reason', async () => {
+    const store = new TeamChatStore({ post: async () => Promise.reject(new Error('Chat is closed')) })
+    add(store, 'Anyone there?')
+    await vi.waitFor(() => {
+      expect(states(store)).toEqual(['failed'])
+    })
+    expect(store.sends.snapshot().sends[0]?.error).toBe('Chat is closed')
   })
 })

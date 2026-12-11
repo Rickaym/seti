@@ -2358,6 +2358,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - CHAT-12: `@active` is a mention of every unarchived agent but the author that runs, or was
   created, ran or ended a turn since local midnight in the user's stored timezone, else the
   host's. The agents it reached are stored with the message and never re-resolved; none is valid.
+- CHAT-13: The group chat's reply box clears on Send and shows the message at once, faded until
+  the stored message arrives; the stored message keeps the post's `client_id`, which tells the two
+  apart. A refused post goes back into the box, before what was typed since, with a failure toast.
 
 ## 13. Agent-to-platform tools
 
