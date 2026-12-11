@@ -1,21 +1,12 @@
 import { PanelLeft } from 'lucide-react'
-import { HeaderViews } from '@/components/HeaderViews'
 import { Hint } from '@/components/Hint'
 import { ScrollFade } from '@/components/ScrollFade'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
+import { SkyArea } from '@/components/sky/SkyArea'
 import { StatusItems } from '@/components/status-bar/StatusBar'
 import { TeamChatToggle } from '@/components/team/TeamChatToggle'
 import { Button } from '@/components/ui/button'
 import { toggleCalmSidebar, useCalmSidebarOpen } from './sidebar-state'
-
-/** The band of the day across the bar, from the mods that draw one, or the room it would take. */
-function SkyBand() {
-  return (
-    <div data-slot="sky-band" className="flex min-w-0 flex-1 items-stretch">
-      <HeaderViews />
-    </div>
-  )
-}
 
 function SidebarToggle() {
   const open = useCalmSidebarOpen()
@@ -49,7 +40,7 @@ export function SkyBar() {
         </span>
         <SidebarToggle />
       </div>
-      <SkyBand />
+      <SkyArea phone={false} />
       <div data-slot="sky-status" className="flex min-w-0 shrink-0 items-stretch pr-1">
         <StatusItems />
         <div className="flex items-center border-l border-border pl-1">
@@ -67,7 +58,7 @@ export function SkyStrip() {
       data-slot="app-header"
       className="box-content flex h-8 shrink-0 items-stretch border-b border-border bg-sidebar pt-[env(safe-area-inset-top)] text-xs select-none typing:hidden"
     >
-      <SkyBand />
+      <SkyArea phone />
       <ScrollFade
         data-slot="sky-status"
         className="flex max-w-[50%] min-w-0 shrink-0 items-stretch [scrollbar-width:none]"

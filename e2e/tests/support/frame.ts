@@ -30,8 +30,8 @@ interface NameOptions {
   exact?: boolean
 }
 
-/** The bar across the top: the app header in classic, the sky bar in Calm. */
-export const appHeader = (page: Page) => inFrame(page, 'the app header', () => page.getByRole('banner'))
+/** The bar across the top: the app header in classic, the sky bar or the phone's strip in Calm. */
+export const appHeader = (page: Page) => page.getByRole('banner')
 
 /** Where the status items sit: the bottom bar in classic, the sky bar and phone strip in Calm. */
 export const statusBar = (page: Page) => inFrame(page, 'the status items', () => page.getByRole('contentinfo'))

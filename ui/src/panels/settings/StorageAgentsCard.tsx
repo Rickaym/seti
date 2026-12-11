@@ -36,6 +36,9 @@ function rootWords(root: RootStorage): string {
 }
 
 function rebuildableWords(agent: AgentStorage): string {
+  if (agent.clean_kept_until !== null) {
+    return `/tmp and caches kept until ${agent.clean_kept_until}, after its move`
+  }
   if (agent.root !== null) {
     return rootWords(agent.root)
   }

@@ -12,6 +12,7 @@ function scene(condition: Parameters<typeof previewReport>[0], altitude: (offset
     horizon: 32,
     field: weatherField(previewReport(condition, START + 12 * 3_600_000), START, END),
     altitude,
+    darkness: (offset) => Math.max(0, Math.min(1, (-6 - altitude(offset)) / 6)),
     noon: 0.5,
     stars: [],
     reducedMotion: false,

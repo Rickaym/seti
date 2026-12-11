@@ -9,9 +9,6 @@ interface PlacedView {
   view: ComponentType<ModViewProps>
 }
 
-/** The bands across the app header that enabled mods add; without one the header keeps its gap. */
-export const headerViews = new Registry<PlacedView>('header view', (view) => view.key)
-
 /** The parts of Settings, About that enabled mods add; About is listed only while one does. */
 export const aboutParts = new Registry<PlacedView>('about part', (view) => view.key)
 
