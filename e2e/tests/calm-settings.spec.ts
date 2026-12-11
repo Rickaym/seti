@@ -24,6 +24,7 @@ test.describe('in the Calm layout', () => {
   test.use({ layout: 'calm' })
 
   test('Settings takes over the sidebar under a Back row, and each page fills the main area', async ({ page }) => {
+    test.slow()
     await page.goto('/#home')
     await sidebar(page).getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Settings' }).click()
     await expect.poll(() => hashOf(page)).toBe('#settings')

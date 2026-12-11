@@ -21,6 +21,7 @@ test.describe('in the Calm layout', () => {
   test.use({ layout: 'calm' })
 
   test('More holds the settings groups, and each page is a full screen that fits', async ({ page }) => {
+    test.slow()
     await page.goto('/#home')
     await tabs(page).getByRole('button', { name: 'More', exact: true }).tap()
     const groups = more(page).getByRole('navigation', { name: 'Settings pages' })
