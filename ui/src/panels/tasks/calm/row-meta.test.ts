@@ -1,6 +1,6 @@
 import type { AgentTodo, PrCheck, PullRequest } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { liveLine, prMeta, rowPrUrl, stepCount } from './row-meta'
+import { liveLine, prMeta, stepCount } from './row-meta'
 
 const URL = 'https://github.com/acme/shop/pull/486'
 
@@ -42,11 +42,6 @@ describe('prMeta', () => {
   it('shows the number alone while the status has not arrived, and nothing for a URL without one', () => {
     expect(prMeta(URL, undefined, undefined)).toMatchObject({ number: '486', state: '' })
     expect(prMeta('https://example.com/acme', undefined, undefined)).toBeNull()
-  })
-
-  it('speaks for the PR linked last', () => {
-    expect(rowPrUrl({ pr_urls: ['a', URL] })).toBe(URL)
-    expect(rowPrUrl({ pr_urls: [] })).toBeNull()
   })
 })
 

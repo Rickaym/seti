@@ -32,7 +32,9 @@ test('the Calm frame has the sky bar, the primary rows and the agent list in the
   const bar = page.getByRole('banner')
   await expect(bar.getByText('Seti', { exact: true })).toBeVisible()
   await expect(bar.getByRole('button', { name: 'Sidebar' })).toHaveAttribute('aria-expanded', 'true')
-  await expect(bar.locator('[data-slot="sky-status"]').getByRole('group', { name: 'Work' })).toBeAttached()
+  await expect(
+    sidebar(page).locator('[data-slot="status-section"]').getByRole('group', { name: 'Work' }),
+  ).toBeAttached()
   await expect(page.getByRole('contentinfo')).toHaveCount(0)
 
   await expect(sections(page).getByRole('button')).toHaveText(['Home', 'Requests', 'EA'])
@@ -75,7 +77,7 @@ test('the icon grid opens Terminals, Pad, Context, mod sections and Settings, an
 
   await tool(page, 'Pad').click()
   await expect(page.getByRole('region', { name: 'Pad' })).toBeVisible()
-  await tool(page, 'Pad').click()
+  await page.getByRole('region', { name: 'Pad' }).getByRole('button', { name: 'Close pad' }).click()
   await expect(page.getByRole('region', { name: 'Pad' })).toHaveCount(0)
 
   await tool(page, 'Terminals').click()

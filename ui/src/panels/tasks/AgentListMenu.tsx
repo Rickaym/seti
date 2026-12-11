@@ -1,6 +1,7 @@
 import { Archive, EllipsisVertical, Import, ListX } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -22,11 +23,17 @@ interface AgentListMenuProps {
 
 /** The Agents list's rarer actions behind one button, so its header holds only view, new and this. */
 export function AgentListMenu({ archived, onArchived, archiving, onArchiving, onImport }: AgentListMenuProps) {
+  const [calm] = useCalmLayout()
   return (
     <DropdownMenu modal={false}>
       <Hint text="Archive agents, archived agents and import">
         <DropdownMenuTrigger asChild>
-          <Button size="icon-sm" variant="outline" aria-label="More list actions">
+          <Button
+            size="icon-sm"
+            variant={calm ? 'ghost' : 'outline'}
+            aria-label="More list actions"
+            className="calm:rounded-md calm:text-muted-foreground"
+          >
             <EllipsisVertical />
           </Button>
         </DropdownMenuTrigger>

@@ -1,6 +1,6 @@
 import { chooseTheme } from './support/calm-themes.js'
 import { expect, test } from './support/fixtures.js'
-import { appHeader, healthButton, healthSheet, needsYouItem } from './support/frame.js'
+import { appHeader, failureMark, healthSheet, needsYouItem } from './support/frame.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { crowdSky, expectApart, quietSky, visibleBoxes } from './support/sky-crowd.js'
 
@@ -12,7 +12,7 @@ test.afterEach(async ({ request }) => {
 })
 
 for (const theme of ['default', 'catppuccin.catppuccin', 'claude-theme.claude']) {
-  test(`on a phone the crowded strip is a touch target tall and nothing in it overlaps (${theme}, light)`, async ({
+  test(`on a phone the crowded strip keeps its short set, a touch target tall, nothing overlapping (${theme}, light)`, async ({
     page,
     request,
   }) => {
@@ -24,15 +24,14 @@ for (const theme of ['default', 'catppuccin.catppuccin', 'claude-theme.claude'])
     await page.goto('/')
     const strip = appHeader(page)
     await expect(needsYouItem(page)).toBeVisible()
+    await expect(strip.getByRole('button', { name: /^Claude account|missed$|^Away|^Disk/ })).toHaveCount(0)
     await expectTouchTarget(strip.getByRole('button').first(), 'the sky')
     await expectTouchTarget(needsYouItem(page), 'needs you')
-    await expectTouchTarget(healthButton(page), 'the health dot', 'both')
+    await expectTouchTarget(failureMark(page), 'the failure mark', 'both')
     await expect
       .poll(async () => {
         const parts = await visibleBoxes(
-          strip.locator(
-            '[data-slot="sky-band"], [data-slot="sky-readout"] > *, [data-slot="sky-status"] :is(button, [role="status"])',
-          ),
+          strip.locator('[data-slot="sky-band"], [data-slot="sky-readout"] > *, [data-slot="sky-status"] button'),
         )
         expectApart(parts)
         return parts.length
@@ -41,17 +40,17 @@ for (const theme of ['default', 'catppuccin.catppuccin', 'claude-theme.claude'])
   })
 }
 
-test('on a phone the items the strip has no room for wait in the Status sheet', async ({ page, request }) => {
+test('on a phone the Status sheet lists every item the strip leaves out', async ({ page, request }) => {
   await crowdSky(page, request)
   await page.goto('/')
   await expect(needsYouItem(page)).toBeVisible()
-  await expect(healthButton(page)).toHaveAccessibleName(/^Status: 4 to check, \d+ more$/)
-  await expect(appHeader(page).getByRole('button', { name: '12 missed' })).toBeHidden()
-  await healthButton(page).click()
+  await failureMark(page).tap()
   const sheet = healthSheet(page)
   await expect(sheet.getByRole('button', { name: '12 missed' })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: 'EA' })).toBeVisible()
-  await sheet.getByRole('button', { name: 'EA' }).click()
-  await expect(page).toHaveURL(/#ea$/)
+  await expect(sheet.getByRole('button', { name: 'Away off' })).toBeVisible()
+  await expect(sheet.getByText('Sample on')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Disk filling up' })).toBeVisible()
+  await sheet.getByRole('button', { name: '12 missed' }).tap()
+  await expect(page).toHaveURL(/#requests/)
   await expect(sheet).toHaveCount(0)
 })

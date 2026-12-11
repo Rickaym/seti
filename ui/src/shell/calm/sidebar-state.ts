@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { useCalmLayout } from '@/components/theme/layout'
 import { mediaSignal, useNarrow } from '@/hooks/useMedia'
+import { createLentSlot } from '@/lib/lent-slot'
 
 const SIDEBAR_KEY = 'seti.calm.sidebar'
 
@@ -65,3 +66,6 @@ export function useAgentsInSidebar(): boolean {
   const narrow = useNarrow()
   return calm && !narrow
 }
+
+/** The row atop the full sidebar where the agent list puts its workspace switcher. */
+export const { lend: lendWorkspaceRow, useSlot: useWorkspaceRow } = createLentSlot()

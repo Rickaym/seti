@@ -8,6 +8,7 @@ import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { SUBTASK_LABEL, type SubagentMark } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
 import { ModStatusMarker } from './ModStatusMarker'
+import { stateWord } from './calm/header-crumb'
 import { GLYPH_COLOUR, statusLabel, statusLightTitle, subagentsHint } from './status-label'
 
 const STATUS_STYLE: Record<TaskDisplayStatus, { variant: BadgeVariant; strong?: boolean }> = {
@@ -31,7 +32,6 @@ const TITLES: Partial<Record<TaskDisplayStatus, string>> = {
 
 /** The Calm layout's state mark: the glyph and the state in plain words, no pill. */
 function CalmStatusMark({ status, hint }: { status: TaskDisplayStatus; hint: string | undefined }) {
-  const label = statusLabel(status)
   return (
     <Hint text={hint}>
       <span
@@ -39,7 +39,7 @@ function CalmStatusMark({ status, hint }: { status: TaskDisplayStatus; hint: str
         className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground"
       >
         <StatusGlyph state={status} size="header" label={null} />
-        {label.charAt(0).toUpperCase() + label.slice(1)}
+        {stateWord(status)}
       </span>
     </Hint>
   )

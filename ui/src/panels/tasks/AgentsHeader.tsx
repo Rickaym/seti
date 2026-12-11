@@ -43,6 +43,7 @@ export function AgentsHeader(props: Props) {
           <Hint text={`New agent (${chordLabel(CHORDS.newAgent)})`}>
             <Button
               size="icon-sm"
+              className="calm:rounded-lg"
               aria-label="New agent"
               aria-keyshortcuts={chordAria(CHORDS.newAgent)}
               onClick={() => {

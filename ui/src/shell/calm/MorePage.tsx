@@ -3,6 +3,7 @@ import { useId, type ComponentType, type ReactNode } from 'react'
 import { NavBottomViews } from '@/components/NavBottomViews'
 import { openPalette } from '@/components/palette/palette-store'
 import { openGuide } from '@/components/shortcuts/guide-store'
+import { StatusSection } from '@/components/status-bar/StatusSection'
 import { useTheme } from '@/components/theme/theme-context'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -50,7 +51,7 @@ function DarkModeRow() {
   )
 }
 
-/** The phone's More tab: the sidebar's tools, the EA, the settings groups, then the mods' views. */
+/** The phone's More tab: the tools and the status, the EA, the settings groups, the mods' views. */
 export function MorePage({ route, onPick }: { route: Route; onPick: () => void }) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto" aria-label="More" role="region">
@@ -69,6 +70,9 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
         </Button>
       </div>
       <ToolGrid shape="tiles" route={route} onPick={onPick} />
+      <div className="mx-2 mt-1 shrink-0 rounded-xl border border-border bg-popover">
+        <StatusSection shape="block" />
+      </div>
       <div className="mx-2 my-2 flex shrink-0 flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-popover">
         <Row
           icon={Headset}

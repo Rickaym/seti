@@ -1,11 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
+import { openReadyEa } from './support/calm-ea.js'
 import { chooseTheme } from './support/calm-themes.js'
 import { expect, test } from './support/fixtures.js'
-import { appHeader, healthButton, healthSheet, needsYouItem, statusItem } from './support/frame.js'
+import { appHeader, eaItem, healthButton, healthSheet, needsYouItem, statusItem } from './support/frame.js'
 import { crowdSky, expectApart, expectClearOf, quietSky, visibleBoxes } from './support/sky-crowd.js'
 import { stubOverlay, windowsStrip } from './support/titlebar.js'
 
-test.use({ layout: 'calm' })
+test.use({ layout: 'calm', permissions: ['microphone'] })
 
 test.afterEach(async ({ request }) => {
   await quietSky(request)
@@ -14,38 +15,61 @@ test.afterEach(async ({ request }) => {
 
 /** Everything the sky bar draws that a pointer can land on or read. */
 const barParts = (page: Page) =>
-  appHeader(page).locator('[data-slot="app-logo"], [data-slot="sky-band"], button, [role="status"]')
+  appHeader(page).locator(
+    '[data-slot="app-logo"], [data-slot="sky-band"], [data-slot="sky-readout"], [data-slot="sky-status"] :is(button, [role="status"])',
+  )
 
 const appRegion = async (locator: Locator) =>
   locator.evaluate((node) => getComputedStyle(node).getPropertyValue('app-region'))
 
-async function crowdedAt(page: Page, width: number): Promise<void> {
+/** The status items crowd the app, and an EA call runs, so the sky holds its whole short set. */
+async function crowdedCall(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 900 })
-  await page.goto('/')
+  await openReadyEa(page)
+  await page.getByRole('main').getByRole('button', { name: 'Call', exact: true }).click()
+  await expect(page.getByRole('main').getByRole('region', { name: 'Live call' })).toBeVisible()
+  await page.goto('/#home')
   await expect(needsYouItem(page)).toBeVisible()
-  await expect(statusItem(page, 'Disk filling up')).toBeAttached()
-  await expect(healthButton(page)).toBeVisible()
+  await expect(eaItem(page).getByTestId('ea-bar-status')).toHaveText('Listening')
+}
+
+const SHORT_SET = /^(Sidebar|sky-readout|.*need you|EA call controls|.*microphone|Hang up the EA call)$/
+
+/** Only the wordmark, the sidebar button, the sky, needs you and the call's controls show. */
+async function expectShortSet(page: Page): Promise<void> {
+  const header = appHeader(page)
+  await expect(header.locator('[data-slot="sky-status"] [data-fold-key]')).toHaveCount(0)
+  await expect(header.getByRole('button', { name: /^Status:|^Claude account|missed$|^Away|^Disk/ })).toHaveCount(0)
+  const names = await header
+    .getByRole('button')
+    .evaluateAll((nodes) =>
+      nodes
+        .filter((node) => node.getClientRects().length > 0)
+        .map((node) => node.getAttribute('aria-label') ?? (node as HTMLElement).dataset.slot ?? ''),
+    )
+  expect(names.filter((name) => !SHORT_SET.test(name))).toEqual([])
 }
 
 for (const width of [1280, 1440, 1920]) {
-  test(`at ${String(width)} px in the installed app the sky bar fills the title bar beside the window controls`, async ({
+  test(`at ${String(width)} px in the installed app the sky holds its short set and nothing overlaps`, async ({
     page,
     request,
   }) => {
     const strip = windowsStrip(width)
     await crowdSky(page, request)
     await page.addInitScript(stubOverlay, strip)
-    await crowdedAt(page, width)
+    await crowdedCall(page, width)
     await expect(page.locator('html')).toHaveAttribute('data-titlebar', 'overlay')
 
     const header = appHeader(page)
-    expect((await header.boundingBox())?.height).toBe(strip.height)
+    expect((await header.boundingBox())?.height).toBe(48)
     expect(await appRegion(header)).toBe('drag')
     for (const button of await header.getByRole('button').all()) {
       if (await button.isVisible()) {
         expect(await appRegion(button)).toBe('no-drag')
       }
     }
+    await expectShortSet(page)
     await expect
       .poll(async () => {
         const parts = await visibleBoxes(barParts(page))
@@ -53,56 +77,50 @@ for (const width of [1280, 1440, 1920]) {
         expectClearOf(parts, { x: strip.x + strip.width, y: 0, width: width - strip.width, height: strip.height })
         return parts.length
       })
-      .toBeGreaterThan(6)
+      .toBeGreaterThanOrEqual(7)
   })
 }
 
-test('a crowded bar folds the least urgent items into Status and keeps needs you', async ({ page, request }) => {
-  await crowdSky(page, request)
-  await page.addInitScript(stubOverlay, windowsStrip(1280))
-  await crowdedAt(page, 1280)
-  const band = await appHeader(page).locator('[data-slot="sky-band"]').boundingBox()
-  expect(band?.width ?? 0).toBeGreaterThanOrEqual(200)
-  await expect(statusItem(page, '12 missed')).toBeHidden()
-  await expect(statusItem(page, 'Away off')).toBeHidden()
-  await expect(statusItem(page, 'Disk filling up')).toBeVisible()
-  await expect(healthButton(page)).toHaveAccessibleName(/^Status: 4 to check, \d+ more$/)
-
-  await healthButton(page).click()
-  const sheet = healthSheet(page)
-  await expect(sheet.getByRole('button', { name: '12 missed' })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: 'Away off' })).toBeVisible()
-  await expect(sheet.getByRole('button', { name: 'Disk filling up' })).toBeVisible()
-  await page.keyboard.press('Escape')
-
-  await page.setViewportSize({ width: 1920, height: 900 })
-  await page.evaluate(() => {
-    const set = Reflect.get(window, 'setTitlebarStrip') as (value: object) => void
-    set({ visible: false, x: 0, y: 0, width: 0, height: 0 })
-  })
-  await expect(statusItem(page, '12 missed')).toBeVisible()
-  await expect(healthButton(page)).toHaveAccessibleName('Status: 4 to check')
-})
-
-test('in a browser tab the crowded bar keeps its height and never overlaps, in every bundled theme', async ({
+test('in a browser tab the crowded app keeps the bar short and classic height, in every bundled theme', async ({
   page,
   request,
 }) => {
   await crowdSky(page, request)
   for (const theme of ['default', 'catppuccin.catppuccin', 'claude-theme.claude']) {
     await chooseTheme(request, theme)
-    await crowdedAt(page, 1100)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/')
+    await expect(needsYouItem(page)).toBeVisible()
     await expect(page.locator('html')).not.toHaveAttribute('data-titlebar')
-    expect((await appHeader(page).boundingBox())?.height).toBe(40)
+    expect((await appHeader(page).boundingBox())?.height).toBe(48)
     expect(await appRegion(appHeader(page))).toBe('none')
+    await expectShortSet(page)
     await expect
       .poll(async () => {
         const parts = await visibleBoxes(barParts(page))
         expectApart(parts)
         return parts.length
       })
-      .toBeGreaterThan(6)
+      .toBeGreaterThanOrEqual(4)
   }
+})
+
+test('the section folds what has no room into Status, the least urgent first', async ({ page, request }) => {
+  await crowdSky(page, request)
+  await page.addInitScript(stubOverlay, windowsStrip(1280))
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  await expect(statusItem(page, 'Disk filling up')).toBeVisible()
+  await expect(eaItem(page)).toBeVisible()
+  await expect(statusItem(page, /^Claude account/)).toBeHidden()
+  await expect(healthButton(page)).toHaveAccessibleName(/^Status: 4 to check, \d+ more$/)
+  await expect(healthButton(page)).toHaveAttribute('data-more', /^[1-9]/)
+
+  await healthButton(page).click()
+  const sheet = healthSheet(page)
+  await expect(sheet.getByLabel(/^Claude account/)).toBeVisible()
+  await expect(sheet.getByText('Sample on')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Disk filling up' })).toBeVisible()
 })
 
 test('the time and weather show a ring only for keyboard focus', async ({ page }) => {
