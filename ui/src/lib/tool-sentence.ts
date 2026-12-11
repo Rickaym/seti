@@ -1,5 +1,4 @@
-import type { ToolCall } from '@seti/shared'
-import { lineDiff } from '@/lib/diff'
+import { lineDiff, type ToolCall } from '@seti/shared'
 import { commandLine, toolKind, toolName, toolSummary, type ToolKind } from '@/lib/tool-summary'
 import { inputString } from '@/lib/transcript'
 

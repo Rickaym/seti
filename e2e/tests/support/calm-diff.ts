@@ -65,7 +65,7 @@ export interface DiffSeed {
  * An idle agent whose working folder holds two clones: a clean `web`, and `api`, on a branch
  * that changed the orders route, and since then a new test, a deleted file and a huge log.
  */
-export async function seedDiffAgent(seed: DiffSeed = {}): Promise<{ id: string; title: string }> {
+export async function seedDiffAgent(seed: DiffSeed = {}): Promise<{ id: string; title: string; dir: string }> {
   const id = randomUUID()
   const title = 'Paginate the orders endpoint'
   const dir = path.join(paths.root, `diff-${id.slice(0, 8)}`)
@@ -84,7 +84,7 @@ export async function seedDiffAgent(seed: DiffSeed = {}): Promise<{ id: string; 
   const db = openSeedDb()
   await db.idleTask(id, title, dir, new Date(Date.now() - 60_000).toISOString())
   await db.close()
-  return { id, title }
+  return { id, title, dir }
 }
 
 /** The Diff tab's list of changed files, and one row of it by path. */

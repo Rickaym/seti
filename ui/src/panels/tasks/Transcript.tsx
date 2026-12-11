@@ -8,6 +8,8 @@ import {
   type RuntimeRow,
   type SubtaskBrief,
   type TaskRewind,
+  type TurnEdits,
+  turnEdits,
 } from '@seti/shared'
 import { Fragment, lazy, memo, Suspense, useMemo } from 'react'
 import { CopyReply } from '@/components/CopyReply'
@@ -31,7 +33,6 @@ import {
   shellDeliveries,
   subagentOf,
   turnReplies,
-  type BackgroundStatus,
   type ShellDelivery,
   type ToolResultRef,
   type ToolUseBlock,
@@ -63,20 +64,18 @@ import { RuntimeLine } from '@/panels/tasks/TranscriptLines'
 import { NoteLine, Spoken, type TranscriptMarks } from '@/panels/tasks/TranscriptMarks'
 import { SentCallsContext, useSentCalls } from '@/panels/tasks/sent-calls'
 import { SessionServersContext } from '@/panels/tasks/session-servers'
+import { sameRow, type LinkedBackground, type LinkedSubtasks, type RowProps } from '@/panels/tasks/transcript-row'
 
 const Markdown = lazy(async () => import('@/components/Markdown').then((m) => ({ default: m.Markdown })))
 
 /** The reading typeface for the agent's own words in the Calm layout. */
 const CALM_PROSE = 'calm:font-prose calm:text-[16.5px] calm:leading-[1.62] calm:max-md:text-base'
 
-type LinkedResults = readonly (ToolResultRef | undefined)[]
-type LinkedSubtasks = readonly (SubtaskBrief | undefined)[]
-type LinkedBackground = readonly (BackgroundStatus | undefined)[]
-
 const NONE: readonly ToolResultRef[] = []
 const NO_SUBTASKS: LinkedSubtasks = []
 const NO_BACKGROUND: LinkedBackground = []
 const NO_DELIVERIES = new Map<number, ShellDelivery>()
+const NO_EDITS = new Map<number, TurnEdits>()
 const NO_MARKS: TranscriptMarks = { voice: new Set(), notes: new Map() }
 const ALL_LOADED: LoadedEdges = { hasOlder: false, hasNewer: false }
 
@@ -94,34 +93,6 @@ export function AgentText({ text, taskId = null }: { text: string; taskId?: stri
       </div>
     </CopyReply>
   )
-}
-
-interface RowProps {
-  taskId: string
-  row: WireRow
-  /** Left out: a repeated session start, or the failure the notice under the transcript shows. */
-  hidden: boolean
-  /** Results of this row's tool calls, in call order. */
-  results: LinkedResults
-  /** Subtasks this row's Agent calls started, in call order. */
-  subtasks: LinkedSubtasks
-  /** Background processes this row's calls started, in call order. */
-  background: LinkedBackground
-  /** Show subagent messages, which the task's own transcript leaves to subtask cards. */
-  subagentRows: boolean
-  /** Results in this row whose calls are not loaded. */
-  orphans: readonly ToolResultRef[]
-  running: boolean
-  /** An update the agent has not read yet. */
-  queued: boolean
-  /** Whether this shell run goes to the agent with the next message. */
-  shell: ShellDelivery | undefined
-  /** A result of a turn that a later message interrupted. */
-  interrupted: boolean
-  /** Spoken on a call rather than typed. */
-  voice: boolean
-  /** The reply of the turn this result row ends. */
-  reply: string | undefined
 }
 
 function AssistantMessage({ props, events }: { props: RowProps; events: readonly RuntimeEvent[] }) {
@@ -235,7 +206,7 @@ function RowBody(props: RowProps) {
     return <AssistantMessage props={props} events={events} />
   }
   return (
-    <RuntimeLine row={row} taskId={taskId} interrupted={props.interrupted} reply={props.reply}>
+    <RuntimeLine row={row} taskId={taskId} interrupted={props.interrupted} reply={props.reply} edits={props.edits}>
       <div className="space-y-2">
         {orphans.map((result) => (
           <OrphanResult key={result.callId} taskId={taskId} result={result} />
@@ -247,25 +218,6 @@ function RowBody(props: RowProps) {
 
 /** The session start a row reports, if it reports one. */
 const startOf = (row: WireRow) => eventsOf(rowEvents(row), 'session.started')[0]
-
-const sameItems = <T,>(a: readonly T[], b: readonly T[]) =>
-  a.length === b.length && a.every((item, index) => item === b[index])
-
-const sameRow = (a: RowProps, b: RowProps) =>
-  a.row === b.row &&
-  a.taskId === b.taskId &&
-  a.hidden === b.hidden &&
-  a.running === b.running &&
-  a.queued === b.queued &&
-  a.shell === b.shell &&
-  a.interrupted === b.interrupted &&
-  a.voice === b.voice &&
-  a.reply === b.reply &&
-  a.subagentRows === b.subagentRows &&
-  sameItems(a.results, b.results) &&
-  sameItems(a.subtasks, b.subtasks) &&
-  sameItems(a.background, b.background) &&
-  sameItems(a.orphans, b.orphans)
 
 /** A row too malformed to read has no ends, so it keeps the room around it. */
 function edgesOf(row: WireRow): FlowEdges | null {
@@ -326,6 +278,10 @@ export const Transcript = memo(function TranscriptList({
   const shell = useMemo(() => (subagentRows ? NO_DELIVERIES : shellDeliveries(messages)), [messages, subagentRows])
   const interrupted = useMemo(() => interruptedResultIds(messages, running), [messages, running])
   const replies = useMemo(() => turnReplies(messages), [messages])
+  const edits = useMemo(
+    () => (subagentRows ? NO_EDITS : turnEdits(messages, !edges.hasOlder)),
+    [messages, subagentRows, edges.hasOlder],
+  )
   const failure = useMemo(() => (subagentRows ? null : openFailure(messages)), [messages, subagentRows])
   const sent = useSentCalls(taskId, messages)
   const views = useMemo(() => {
@@ -365,6 +321,7 @@ export const Transcript = memo(function TranscriptList({
         interrupted={interrupted.has(row.id)}
         voice={marks.voice.has(row.id)}
         reply={replies.get(row.id)}
+        edits={edits.get(row.id)}
       />
     )
     return note === undefined ? (

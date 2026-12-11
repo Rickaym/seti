@@ -186,6 +186,13 @@ with another top-level folder.
   so git runs in the jail as the agent's git sees the folder (HST-15). New files are read through
   `locate` and `openChecked` like Files. The Diff tab (`ui/src/panels/diff/`) polls the list every
   10 seconds while it shows and reads one file's diff when it is picked.
+- **Turn edits.** `turnEdits` (`shared/src/turn-edits.ts`) sums each turn's finished edit calls
+  per file from the rows already loaded: Claude Code's `structuredPatch` and create flag where its
+  result carries them, else a runtime's patch or the call's before and after text. The browser
+  copy of a Claude Code result drops the structured output except an edit's kind, file and the
+  `+` or `-` mark of each changed line (`server/src/runtimes/claude/wire.ts`). The chat shows the
+  summary as `TurnEditsLine` before the turn's result line, and `server/src/digest.ts` adds it
+  after the turn's end, so nothing is stored and no git runs per turn (API-28).
 - **Clean.** `server/src/rebuildable.ts` finds candidates up to six levels down without entering a
   `.git` folder, a symlink or a candidate, then asks each candidate's repository with one
   `git ls-files` and one `git check-ignore` per batch. `server/src/storage-clean.ts` refuses with

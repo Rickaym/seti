@@ -3474,6 +3474,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   height with its own scroll that Esc, a click outside or the line closes, and it starts closed on
   every visit whatever the classic layout remembered. A pending request has one frame, its card,
   in the chat column, the agent's right panel and the Requests page alike.
+- API-28: A turn that edited files ends, before its result line, with one quiet line: "Edited N
+  files" and the lines added and removed. The figures come from the turn's own edit and write
+  calls that finished, its subagents' included, summed per file over the calls since the previous
+  turn ended; a command that changes files, such as a formatter, is not an edit call and is not
+  counted, and a call whose counts are not on record leaves the totals out rather than guess. A
+  turn whose start is not among the rows read, and a turn that edited nothing, get no line.
+  Opening the line lists the files with their status and counts. In the Calm layout its Diff
+  button opens the agent's Diff tab (HST-15), and a listed file opens that tab on the file in the
+  repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
+  transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
+  with the same summary and the files' paths.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

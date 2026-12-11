@@ -187,7 +187,7 @@ function SlotBody({
   if (panel.shown === 'diff') {
     return (
       <ErrorBoundary name="Diff" resetKey={task.id}>
-        <DiffBody taskId={task.id} state={changes} />
+        <DiffBody taskId={task.id} state={changes} focus={panel.diffFocus} />
       </ErrorBoundary>
     )
   }
