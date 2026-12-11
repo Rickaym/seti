@@ -36,12 +36,3 @@ export function Readout() {
     </>
   )
 }
-
-/** The phone strip's words: the weather while there is one, else the time. */
-export function StripReadout() {
-  const { now, report } = useSkyReading()
-  if (report?.state === 'ready') {
-    return <WeatherWords report={report} />
-  }
-  return <span className="font-medium text-foreground tabular-nums">{clock(now)}</span>
-}
