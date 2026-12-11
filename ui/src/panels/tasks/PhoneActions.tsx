@@ -1,5 +1,5 @@
 import type { SubtaskBrief, TaskListEntry } from '@seti/shared'
-import { EllipsisVertical, MessagesSquare, Network, Package, Terminal, TextSearch } from 'lucide-react'
+import { EllipsisVertical, MessagesSquare, Network, Terminal, TextSearch } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { openPalette } from '@/components/palette/palette-store'
 import { useTeamChat, useTeamChatStore } from '@/components/team/team-context'
@@ -9,22 +9,11 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useSubagentRows } from '@/hooks/useSubagentRows'
 import { subagentMarks } from '@/lib/subagent-rows'
 import { subagentsLabel } from '@/lib/subtasks'
-import { showFrame, useAgentTabs } from '@/mods/frame-places'
 import { useModAgentActions } from '@/mods/useModCommands'
 import { SubagentsSheet } from '@/panels/tasks/SubagentStrip'
 import { agentActions, type ActionHandlers, type AgentAction, type Running } from '@/panels/tasks/agent-actions'
+import { useModTabActions } from '@/panels/tasks/mod-tab-actions'
 import { useOpenTerminal } from '@/panels/terminal/useOpenTerminal'
-
-/** Mod views placed beside agents, which the desktop header shows as icons, as rows. */
-function useModTabActions(taskId: string): AgentAction[] {
-  return useAgentTabs(taskId).map((tab) => ({
-    label: tab.title,
-    icon: Package,
-    onSelect: () => {
-      showFrame({ key: tab.key, agentId: taskId })
-    },
-  }))
-}
 
 /** What the app header and its menu offer, which step aside in the phone agent view. */
 function useAppActions(): AgentAction[] {
@@ -85,10 +74,12 @@ interface PhoneActionsProps {
   subtasks: readonly SubtaskBrief[]
   running: Running
   on: ActionHandlers
+  /** Rows of the Calm header after the agent's own, such as its pull requests. */
+  extra?: readonly AgentAction[]
 }
 
 /** The overflow button and its bottom sheet of labeled rows; the badge counts running processes. */
-export function PhoneActions({ task, subtasks, running, on }: PhoneActionsProps) {
+export function PhoneActions({ task, subtasks, running, on, extra = [] }: PhoneActionsProps) {
   const [open, setOpen] = useState(false)
   const [subagentsOpen, setSubagentsOpen] = useState(false)
   const closeSubagents = useCallback(() => {
@@ -111,7 +102,7 @@ export function PhoneActions({ task, subtasks, running, on }: PhoneActionsProps)
             },
           },
         ]
-  const agent = [...useModTabActions(task.id), ...subagents, ...agentActions(task, running, on, mods)]
+  const agent = [...useModTabActions(task.id), ...subagents, ...agentActions(task, running, on, mods), ...extra]
   const app = useAppActions()
   const badge = running.processes
   const row = (action: AgentAction) => (

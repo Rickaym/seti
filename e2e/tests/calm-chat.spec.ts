@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { settingsDialog } from './support/agent-settings.js'
 import { CALM_CHAT, messageBox, seedCalmChat } from './support/calm-chat.js'
+import { pickMore } from './support/calm-header.js'
 import { fontOf, startCalm } from './support/calm-layout.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -105,7 +106,7 @@ test('find floats over the Calm column without moving it, and the Calm skeleton 
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(CALM_CHAT.outro)).toBeVisible()
   const before = await transcript(page).boundingBox()
-  await page.getByRole('main').getByRole('button', { name: 'Find in this chat' }).click()
+  await pickMore(page, 'Find in this chat')
   const bar = page.getByTestId('chat-find')
   await expect(bar).toBeVisible()
   await expect(bar).toHaveCSS('position', 'absolute')

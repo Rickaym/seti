@@ -31,3 +31,12 @@ export const keepForToasts = (e: Event) => {
     e.preventDefault()
   }
 }
+
+/** Opens the list with the filter focused, whatever sits above it. */
+export function focusFilter(event: Event): void {
+  const filter = event.currentTarget instanceof HTMLElement ? event.currentTarget.querySelector('input') : null
+  if (filter !== null) {
+    event.preventDefault()
+    filter.focus()
+  }
+}

@@ -7,17 +7,8 @@ import { Button } from '@/components/ui/button'
 import { useMods } from '@/hooks/useMods'
 import { useAgentLacks } from './agent-needs'
 import { commandContext, runModCommand, uiCommands } from './commands'
+import { headerCommands } from './header-commands'
 import { parseModChord } from './mod-chords'
-
-/** The commands running mods put in an agent's header, by mod and command. */
-const headerCommands = (mods: readonly ModInfo[]) =>
-  mods.flatMap((mod) =>
-    mod.running
-      ? (mod.manifest?.contributes.commands ?? [])
-          .filter((command) => command.for.includes('agentHeader'))
-          .map((command) => ({ mod, command }))
-      : [],
-  )
 
 function HeaderAction({ mod, command, agent }: { mod: ModInfo; command: ModCommand; agent: string }) {
   const ui = useSyncExternalStore(uiCommands.subscribe, () => uiCommands.get(modScoped(mod.id, command.id)))

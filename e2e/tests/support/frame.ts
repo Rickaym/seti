@@ -120,13 +120,16 @@ export const sidebar = (page: Page) =>
     () => page.getByRole('complementary', { name: 'Sidebar' }),
   )
 
-/** A button on the sidebar, such as Pad, Terminal or Shortcuts: the footer icon grid in Calm. */
+/** A button on the sidebar, such as Pad, Terminal or Group chat: the footer icon grid in Calm. */
 export const sidebarButton = (page: Page, name: string, options: NameOptions = {}) =>
   inFrame(
     page,
     'sidebar buttons',
     () => sidebar(page).getByRole('button', { name, ...options }),
-    () => sidebar(page).getByRole('button', { name, ...options }),
+    () =>
+      sidebar(page)
+        .getByRole('navigation', { name: 'Tools' })
+        .getByRole('button', { name, ...options }),
   )
 
 /** The phone's Menu button: the More tab in Calm. */
@@ -135,7 +138,7 @@ export const menuButton = (page: Page) =>
     page,
     'the menu button',
     () => appHeader(page).getByRole('button', { name: 'Menu' }),
-    () => page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: 'More' }),
+    () => page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: 'More', exact: true }),
   )
 
 /** The phone menu the Menu button opens: the More page in Calm. */
@@ -147,7 +150,7 @@ export const menu = (page: Page) =>
     () => page.getByRole('region', { name: 'More' }),
   )
 
-/** A place in the phone menu, such as Terminal or Shortcuts: a tab or a More item in Calm. */
+/** A place in the phone menu, such as Terminal or Group chat: a More tile or row in Calm. */
 export const menuItem = (page: Page, name: string, options: NameOptions = {}) =>
   inFrame(
     page,
