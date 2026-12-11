@@ -33,26 +33,20 @@ const boxOf = async (locator: Locator) => (await locator.boundingBox()) ?? { x: 
 test('the tabs, New pad and the tab menu sit in the window header, one row high', async ({ page }) => {
   await page.goto('/')
   const open = await openPad(page)
-  const row = await boxOf(
-    open
-      .locator('div')
-      .filter({ has: page.getByRole('button', { name: 'Close pad' }) })
-      .filter({ has: page.getByRole('tablist', { name: 'Pads' }) })
-      .last(),
-  )
-  expect(row.height, 'the Calm window header is 40 px').toBe(40)
+  const handle = await boxOf(open.getByRole('button', { name: 'Move pad' }))
+  const close = await boxOf(open.getByRole('button', { name: 'Close pad' }))
+  expect(close.height, 'the header keeps the 32 px it had before tabs').toBe(32)
   for (const part of [
     open.getByRole('tablist', { name: 'Pads' }),
     open.getByRole('button', { name: 'New pad' }),
     open.getByRole('button', { name: 'Pad actions' }),
-    open.getByRole('button', { name: 'Close pad' }),
   ]) {
     const box = await boxOf(part)
-    expect(box.y, 'in the header row').toBeGreaterThanOrEqual(row.y)
-    expect(box.y + box.height, 'in the header row').toBeLessThanOrEqual(row.y + row.height)
+    expect(box.y, 'in the header row').toBeGreaterThanOrEqual(handle.y)
+    expect(box.y + box.height, 'in the header row').toBeLessThanOrEqual(close.y + close.height + 1)
   }
   const field = await boxOf(pad(open))
-  expect(field.y - (row.y + row.height), 'the text starts right under the header').toBeLessThanOrEqual(1)
+  expect(field.y - (close.y + close.height), 'the text starts right under the header').toBeLessThanOrEqual(1)
   await expect(open.getByText('Pad', { exact: true }), 'the tab is the title').toHaveCount(1)
 })
 

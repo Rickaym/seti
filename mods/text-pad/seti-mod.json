@@ -1,7 +1,7 @@
 {
   "id": "text-pad",
   "name": "Pad",
-  "version": "1.4.3",
+  "version": "1.4.2",
   "seti": "^1.39",
   "description": "Text pads at the bottom of the navigation, as tabs that save themselves, and a runbook of commands to paste into a terminal. Anyone signed in can read them, so keep secrets out.",
   "author": "Seti",
