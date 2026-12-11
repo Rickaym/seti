@@ -1,11 +1,10 @@
 import { FolderOpen, Terminal } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
-import { ProcessesButton } from '@/panels/processes/ProcessesPanel'
-import type { AgentProcessesState } from '@/panels/processes/useAgentProcesses'
 import type { AgentPanel, PanelTab } from '@/panels/tasks/agent-panel'
 
-const PRESSED = 'gap-1.5 aria-pressed:bg-card aria-pressed:ring-1 aria-pressed:ring-border'
+const TOOL =
+  'h-8 gap-1.5 rounded-[9px] px-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground'
 
 interface PanelButtonProps {
   panel: AgentPanel
@@ -21,32 +20,24 @@ function PanelButton({ panel, tab, label, hint, icon: Icon }: PanelButtonProps) 
       <Button
         variant="ghost"
         size="sm"
+        aria-label={label}
         aria-pressed={panel.shown === tab}
-        className={PRESSED}
+        className={TOOL}
         onClick={() => {
           panel.toggle(tab)
         }}
       >
         <Icon />
-        {label}
+        <span className="@max-[44rem]/agent:hidden">{label}</span>
       </Button>
     </Hint>
   )
 }
 
-/** The Calm header's way into the right panel: Processes with its count, Files and Terminal. */
-export function PanelButtons({ panel, processes }: { panel: AgentPanel; processes: AgentProcessesState }) {
+/** The Calm header's way into the right panel: Files and Terminal; Processes is a tab there. */
+export function PanelButtons({ panel }: { panel: AgentPanel }) {
   return (
     <>
-      <ProcessesButton
-        processes={{
-          ...processes,
-          open: panel.shown === 'processes',
-          setOpen: () => {
-            panel.toggle('processes')
-          },
-        }}
-      />
       <PanelButton
         panel={panel}
         tab="files"

@@ -146,12 +146,29 @@ export function SubagentsButton({ taskId, subtasks, compact = false }: Subagents
         data-testid="subagents-popover"
         className="w-96 gap-0 p-0 max-md:w-[calc(100vw-1.5rem)]"
       >
-        <div className="flex h-7 items-center gap-1.5 border-b border-border/60 px-3 text-2xs text-muted-foreground">
-          <SubagentCounts rows={rows} />
-        </div>
-        <SubagentList taskId={taskId} rows={rows} selected={null} className="max-h-72 [&_button]:px-3" onPick={close} />
+        <SubagentsBody taskId={taskId} rows={rows} onPick={close} />
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** The subagents popover's counts and rows; picking a row opens that subagent. */
+export function SubagentsBody({
+  taskId,
+  rows,
+  onPick,
+}: {
+  taskId: string
+  rows: readonly SubagentRow[]
+  onPick: () => void
+}) {
+  return (
+    <>
+      <div className="flex h-7 items-center gap-1.5 border-b border-border/60 px-3 text-2xs text-muted-foreground">
+        <SubagentCounts rows={rows} />
+      </div>
+      <SubagentList taskId={taskId} rows={rows} selected={null} className="max-h-72 [&_button]:px-3" onPick={onPick} />
+    </>
   )
 }
 

@@ -5,13 +5,15 @@ import {
   type KnowledgeNote,
   type KnowledgeSource,
 } from '@seti/shared'
-import { Archive, Check, FileText, Link, ListChecks, Pencil, Save, SquareTerminal, X } from 'lucide-react'
+import { Archive, Check, FileText, Lightbulb, Link, ListChecks, Pencil, Save, SquareTerminal, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { RelativeTime } from '@/components/RelativeTime'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
+import { cn } from '@/lib/utils'
 import { KnowledgeForm } from '@/panels/knowledge/KnowledgeForm'
 
 const SOURCE_ICONS = { path: FileText, url: Link, command: SquareTerminal } as const
@@ -39,7 +41,11 @@ function proposerText(note: KnowledgeNote): string {
 
 function Meta({ note }: { note: KnowledgeNote }) {
   return (
-    <p className="text-2xs text-muted-foreground">
+    <p className="text-2xs text-muted-foreground calm:text-xs">
+      <span className="hidden calm:inline">
+        {KNOWLEDGE_KIND_LABELS[note.kind]}, {note.repo_slug ?? 'All repos'}
+        {note.corrects_id !== null && ', corrects an earlier note'}.{' '}
+      </span>
       Proposed by {proposerText(note)} <RelativeTime iso={note.created_at} />
       {note.last_verified_at !== null && (
         <>
@@ -51,24 +57,49 @@ function Meta({ note }: { note: KnowledgeNote }) {
   )
 }
 
+/** Calm's quiet way out of a note, Reject or Retire: no frame of its own. */
+const CALM_QUIET = 'calm:border-transparent calm:bg-transparent calm:text-muted-foreground calm:shadow-none'
+
 function Action({
   label,
   hint,
+  quiet = false,
   onClick,
   children,
 }: {
   label: string
   hint: string
+  quiet?: boolean
   onClick: () => void
   children: ReactNode
 }) {
   return (
     <Hint text={hint}>
-      <Button size="sm" variant={label === 'Approve' ? 'default' : 'outline'} onClick={onClick}>
+      <Button
+        size="sm"
+        variant={label === 'Approve' ? 'default' : 'outline'}
+        className={cn('calm:h-8 calm:rounded-[9px] calm:px-3 calm:pointer-coarse:h-11', quiet && CALM_QUIET)}
+        onClick={onClick}
+      >
         {children}
         {label}
       </Button>
     </Hint>
+  )
+}
+
+/** A note's title over its body; in Calm the title sits beside a bulb and the body is prose. */
+function NoteText({ note }: { note: KnowledgeNote }) {
+  return (
+    <>
+      <h3 className="text-sm font-semibold wrap-anywhere calm:flex calm:items-start calm:gap-2 calm:text-[0.875rem]">
+        <Lightbulb aria-hidden className="mt-0.5 hidden size-4 shrink-0 text-muted-foreground calm:block" />
+        {note.title}
+      </h3>
+      <p className="text-sm whitespace-pre-wrap wrap-anywhere calm:font-prose calm:text-[0.9375rem] calm:leading-relaxed">
+        {note.body}
+      </p>
+    </>
   )
 }
 
@@ -103,9 +134,13 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
     void act(async () => apiPut(`/knowledge/${note.id}`, fields), 'Saved')
   }
   const proposal = note.status === 'proposed'
+  const [calm] = useCalmLayout()
   return (
-    <article aria-label={`Note: ${note.title}`} className="space-y-2 border border-border bg-card p-3">
-      <div className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
+    <article
+      aria-label={`Note: ${note.title}`}
+      className="space-y-2 border border-border bg-card p-3 calm:rounded-[16px] calm:px-4 calm:py-3.5"
+    >
+      <div className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground calm:hidden">
         <span className="border border-border px-1.5 py-0.5 font-semibold uppercase">
           {KNOWLEDGE_KIND_LABELS[note.kind]}
         </span>
@@ -142,9 +177,8 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
         />
       ) : (
         <>
-          <h3 className="text-sm font-semibold wrap-anywhere">{note.title}</h3>
-          <p className="text-sm whitespace-pre-wrap wrap-anywhere">{note.body}</p>
-          <p className="flex items-start gap-1.5 text-xs">
+          <NoteText note={note} />
+          <p className="flex items-start gap-1.5 text-xs calm:text-muted-foreground">
             <ListChecks className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="wrap-anywhere">
               <span className="font-medium">Verify:</span> {note.verify}
@@ -159,7 +193,7 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
           )}
           {note.status_reason !== null && <p className="text-xs text-muted-foreground">{note.status_reason}</p>}
           <Meta note={note} />
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap gap-2 pt-1 max-md:calm:[&>*]:flex-1">
             {note.status !== 'approved' && (
               <Action
                 label="Approve"
@@ -172,7 +206,7 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
               </Action>
             )}
             <Action
-              label="Edit"
+              label={calm && proposal ? 'Edit, then approve' : 'Edit'}
               hint={proposal ? 'Edit, then approve' : 'Edit what agents read'}
               onClick={() => {
                 setEditing(true)
@@ -183,6 +217,7 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
             <Action
               label={proposal ? 'Reject' : 'Retire'}
               hint={proposal ? 'No agent sees it' : 'Agents stop seeing it'}
+              quiet
               onClick={reject}
             >
               {proposal ? <X /> : <Archive />}

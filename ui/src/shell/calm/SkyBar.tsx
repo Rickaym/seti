@@ -3,7 +3,6 @@ import { Hint } from '@/components/Hint'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { SkyArea } from '@/components/sky/SkyArea'
 import { SkyStatus } from '@/components/status-bar/SkyStatus'
-import { TeamChatToggle } from '@/components/team/TeamChatToggle'
 import { Button } from '@/components/ui/button'
 import { toggleCalmSidebar, useCalmSidebarOpen } from './sidebar-state'
 
@@ -40,14 +39,7 @@ export function SkyBar() {
         <SidebarToggle />
       </div>
       <SkyArea phone={false} />
-      <SkyStatus
-        phone={false}
-        end={
-          <div className="flex shrink-0 items-center border-l border-border pl-1">
-            <TeamChatToggle className="size-7 rounded-md" />
-          </div>
-        }
-      />
+      <SkyStatus phone={false} />
     </header>
   )
 }

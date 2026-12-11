@@ -31,6 +31,7 @@ import { Line } from '@/panels/tasks/TranscriptLines'
 import { Tag } from '@/panels/tasks/pr-badges'
 import { KitCopyButton } from './KitCopyButton'
 import { KitDialog } from './KitDialog'
+import { KitPage } from './KitPage'
 
 /** The controls bundled mods draw their views with, so they match the rest of Seti. */
 export const MOD_KIT: ModKit = {
@@ -76,4 +77,5 @@ export const MOD_KIT: ModKit = {
   toast: (message, options) => {
     toast(message, options)
   },
+  Page: KitPage,
 }

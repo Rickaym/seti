@@ -21,7 +21,7 @@ import { PrReview } from '@/panels/tasks/PrReview'
 import type { PrAgent } from '@/panels/tasks/fix-ci'
 import { failingPrs, filterLinkedPrs, LINKED_PR_GROUPS, PR_GROUPS, type LinkedPr } from '@/panels/tasks/linked-prs'
 import { CiBadge, Tag, ThreadsBadge } from '@/panels/tasks/pr-badges'
-import { keepForToasts, unlinkWithUndo } from '@/panels/tasks/pr-links'
+import { focusFilter, keepForToasts, unlinkWithUndo } from '@/panels/tasks/pr-links'
 
 /** Rows mounted at first; scrolling to the end mounts the next batch, so 500 links open fast. */
 const BATCH = 60
@@ -145,7 +145,8 @@ function GroupedRows({ matches, ...shared }: RowsProps) {
 
 type ListProps = Omit<RowProps, 'item'> & { prs: readonly LinkedPr[] }
 
-function LinkedPrList({ prs, ...rest }: ListProps) {
+/** Every linked PR, Fix CI for the failing ones first, under a filter. */
+export function LinkedPrList({ prs, ...rest }: ListProps) {
   const [query, setQuery] = useState('')
   const matches = useMemo(() => filterLinkedPrs(prs, query), [prs, query])
   const failing = failingPrs(prs)
@@ -175,15 +176,6 @@ function LinkedPrList({ prs, ...rest }: ListProps) {
       </div>
     </>
   )
-}
-
-/** Opens the list with the filter focused, whatever sits above it. */
-function focusFilter(event: Event): void {
-  const filter = event.currentTarget instanceof HTMLElement ? event.currentTarget.querySelector('input') : null
-  if (filter !== null) {
-    event.preventDefault()
-    filter.focus()
-  }
 }
 
 interface SheetProps {

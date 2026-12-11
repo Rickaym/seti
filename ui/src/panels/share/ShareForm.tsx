@@ -150,15 +150,21 @@ export function ShareForm({ share }: { share: Share }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2 max-md:px-2">
-        <h1 className="text-base font-semibold">Share</h1>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2 max-md:px-2 calm:min-h-12 calm:pr-3 calm:pl-5 max-md:calm:min-h-14 max-md:calm:pl-4">
+        <h1 className="text-base font-semibold calm:text-sm">Share</h1>
         <Button variant="ghost" size="sm" onClick={cancel}>
           <X />
           Cancel
         </Button>
       </div>
-      <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-3 overflow-y-auto p-4 max-md:p-2">
-        <div className="relative shrink-0 border border-border bg-card focus-within:border-ring">
+      <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-3 overflow-y-auto p-4 max-md:p-2 calm:max-w-[40rem] calm:gap-3.5 calm:pt-10 max-md:calm:px-3 max-md:calm:pt-4">
+        <div className="hidden shrink-0 calm:block">
+          <h2 className="font-heading text-[1.75rem]/tight max-md:text-[1.5rem]/tight">Share with an agent</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            From another app: files, text or a link. Pick an agent, or start a new one.
+          </p>
+        </div>
+        <div className="relative shrink-0 border border-border bg-card focus-within:border-ring calm:overflow-hidden calm:rounded-[16px] calm:bg-popover">
           {files > 0 && (
             <div className="px-2 pt-2">
               <DraftAttachments attachments={chips} />
@@ -197,15 +203,19 @@ export function ShareForm({ share }: { share: Share }) {
           newAgentBlocked={attachments.pending}
         />
       </div>
-      <div className="shrink-0 border-t border-border bg-card px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] max-md:px-2">
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
+      <div className="shrink-0 border-t border-border bg-card px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] max-md:px-2 calm:bg-background calm:py-3 max-md:calm:px-3">
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-3 calm:max-w-[40rem]">
           <ComposerStatus
             check={check}
             commands={commands}
             shellCwd={null}
             idle={sendNote(picked, tasks.find((task) => task.id === picked)?.title, attachments.pending)}
           />
-          <Button className="ml-auto shrink-0" disabled={!ready} onClick={() => void send()}>
+          <Button
+            className="ml-auto shrink-0 calm:h-10 calm:rounded-[12px] calm:px-4 calm:pointer-coarse:h-11"
+            disabled={!ready}
+            onClick={() => void send()}
+          >
             <Send />
             Send
           </Button>
