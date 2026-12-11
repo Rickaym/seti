@@ -3338,7 +3338,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Settings, General or from the palette; the choice is a display preference of that browser, so
   no tool sets it. Calm draws a sky bar across the top of every screen with the wordmark, the
   day's band and the status items, which stand in for the status bar wherever this document names
-  it. Under it a sidebar holds New agent, search, Home, Requests and the EA, the agent list, and at
+  it: the work items (one "N need you" item among them) and the plan meter at its right end, then
+  every health item that warns or fails as itself, then one dot in the worst health tone that opens
+  Status, a row per health item linking to its page. The band keeps at least 200 px. Under it a sidebar holds New agent, search, Home, Requests and the EA, the agent list, and at
   its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
   Context, the sections mods add and Settings, each with its count and a mark on the open page.
   Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below

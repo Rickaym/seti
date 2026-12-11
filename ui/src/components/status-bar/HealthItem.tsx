@@ -1,47 +1,16 @@
 import { HeartPulse } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { useConnection, WAITING, type Connection } from '@/components/status-bar/connection'
-import {
-  apiTone,
-  channelsTone,
-  diskTone,
-  mcpTone,
-  pushTone,
-  resourcesTone,
-  RowContext,
-  sandboxTone,
-  TONE,
-  worstTone,
-  type StatusTone,
-} from '@/components/status-bar/tone'
+import { useConnection, WAITING } from '@/components/status-bar/connection'
+import { useHealthToneMap } from '@/components/status-bar/health-tones'
+import { RowContext, TONE, worstTone } from '@/components/status-bar/tone'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { useResourceSummary } from '@/hooks/useResources'
-import { useCapabilitySummary, useChannelsSummary } from '@/hooks/useSummaries'
-import { useSystem } from '@/hooks/useSystem'
 import { cn } from '@/lib/utils'
-
-function useHealthTones(connection: Connection): StatusTone[] {
-  const resources = useResourceSummary().data
-  const mcp = useCapabilitySummary().data
-  const channels = useChannelsSummary().data
-  const system = useSystem().data
-  const sandbox = system?.sandbox
-  return [
-    resources ? resourcesTone(resources) : 'default',
-    mcp ? mcpTone(mcp) : 'default',
-    channels ? channelsTone(channels) : 'default',
-    apiTone(connection),
-    sandbox ? sandboxTone(sandbox.enabled) : 'default',
-    system ? diskTone(system.disk.level) : 'default',
-    system ? pushTone(system.push) : 'default',
-  ]
-}
 
 /** On a phone the health items fold into one item that opens them as rows with their details. */
 export function HealthItem({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const connection = useConnection().state
-  const tones = useHealthTones(connection)
+  const tones = Object.values(useHealthToneMap())
   const flagged = tones.filter((t) => t !== 'default' && t !== 'muted').length
   const waiting = WAITING[connection]
   const tone = waiting !== undefined && flagged === 0 ? 'muted' : worstTone(tones)
