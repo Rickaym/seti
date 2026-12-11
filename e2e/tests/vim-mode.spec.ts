@@ -45,6 +45,18 @@ async function openLongChat(page: Page, needle: string): Promise<void> {
   const id = await seedLongTranscript(unique('Vim chat'), needle)
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText('Reply 3000 done')).toBeVisible()
+  let last = -1
+  await expect
+    .poll(
+      async () => {
+        const height = await transcript(page).evaluate((el) => el.scrollHeight)
+        const still = height === last
+        last = height
+        return still
+      },
+      { intervals: [500] },
+    )
+    .toBe(true)
 }
 
 test('with Vim mode off, single keys type or do nothing', async ({ page }) => {
