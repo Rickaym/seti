@@ -26,7 +26,7 @@ const ABOUT = 'Lessons agents propose. Only notes you approve reach other agents
 /** The views as a segmented control beside the title in Calm, without their icons. */
 const CALM_LIST = 'h-auto gap-0.5 rounded-[11px] bg-accent p-0.5 group-data-horizontal/tabs:h-auto'
 const CALM_TRIGGER = cn(
-  'h-7 flex-none rounded-[8px] px-2.5 text-[0.8125rem] text-muted-foreground pointer-coarse:min-h-10 [&>svg]:hidden',
+  'h-7 flex-none rounded-[8px] px-2.5 text-ui text-muted-foreground pointer-coarse:min-h-10 [&>svg]:hidden',
   'data-active:bg-popover data-active:shadow-sm dark:data-active:border-transparent dark:data-active:bg-popover',
 )
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { phaseOf, plotOf, skyOf, sunAlong, visibleStars } from './model'
+import { phaseOf, plotOf, skyGradient, skyOf, sunAlong, visibleStars } from './model'
 
 const HOUR = 3_600_000
 const START = Date.parse('2026-06-20T22:00:00Z')
@@ -38,6 +38,19 @@ describe('the sky of a day', () => {
     expect(plot.y(altitude(0))).toBeGreaterThan(plot.horizon)
     expect(darkness(sky.noon)).toBe(0)
     expect(darkness(0.05)).toBeGreaterThan(0)
+  })
+
+  it('keeps the day between the insets while the stars and the sky colours fill the width', () => {
+    const plot = plotOf(sky, 1000, 47, { left: 200, right: 300 })
+    expect(plot.x(0)).toBe(200)
+    expect(plot.x(1)).toBe(700)
+    expect(plot.offset(450)).toBeCloseTo(0.5)
+    expect(plot.offset(50)).toBe(0)
+    expect(plot.offset(950)).toBe(1)
+    const xs = visibleStars(sky, plot, null).map((star) => star.x)
+    expect(Math.min(...xs)).toBeLessThan(200)
+    expect(Math.max(...xs)).toBeGreaterThan(700)
+    expect(skyGradient([{ offset: 0, sky: 'night' }], plot)).toContain('var(--daylight-night) 20.00%')
   })
 
   it('dims the stars as much as the sky mod says the sky is clouded', () => {

@@ -13,7 +13,7 @@ export function ModelFallbackNotice({ taskId, change }: { taskId: string; change
   const explanation = change.refusal.explanation ?? ''
   return (
     <div
-      className="border-l-2 border-warning bg-warning/10 text-xs calm:border-l-0 calm:bg-transparent calm:text-[13px]"
+      className="border-l-2 border-warning bg-warning/10 text-xs calm:border-l-0 calm:bg-transparent calm:text-ui"
       data-testid="model-fallback-notice"
     >
       <div className="flex items-start gap-2 px-2 py-1.5 calm:gap-2.5 calm:px-0 calm:py-0.5">

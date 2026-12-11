@@ -1,4 +1,4 @@
-import type { BypassHours, BypassState, Task } from '@seti/shared'
+import { OUTSIDE_SANDBOX, type BypassHours, type BypassState, type Task } from '@seti/shared'
 import { apiPatch, apiPut, errorText } from '@/api'
 import { toast } from '@/lib/toast'
 
@@ -6,8 +6,8 @@ export const BYPASS_DETAIL =
   "Runs every tool without asking for the hours you pick, then turns off by itself. Merges and pushes to a default branch in your organisations, from it or the scripts it starts, also go through unasked; destructive changes such as deleting a repository still ask. Ask rules still ask; deny rules, Seti's guards and the sandbox still apply."
 
 export const SANDBOX_HINT = {
-  on: 'Sandbox on: this agent sees its code, not your dotfiles, keys or Seti. Turn it off for docker or local databases.',
-  off: "Sandbox off: this agent uses this machine's own access. Turn it on to run it in the sandbox.",
+  on: 'Sandbox on: this agent sees its code, not your dotfiles, keys or Seti. Docker and hosts are in its access; more folders are under Folders.',
+  off: `Sandbox off: this agent uses this machine's own access. ${OUTSIDE_SANDBOX} Turn it on to run it in the sandbox.`,
 }
 
 export const SANDBOX_RESTARTS = 'Changing it restarts the session at the next turn.'

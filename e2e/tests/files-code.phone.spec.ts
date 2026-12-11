@@ -22,7 +22,7 @@ test('code files colour in and edit on a phone without zooming', async ({ page }
   await panel.getByRole('button', { name: 'Edit', exact: true }).tap()
   const field = panel.getByRole('textbox', { name: 'Edit docs/app.ts' })
   await expect(panel.locator('[data-code-editor] .tok-keyword').first()).toHaveText('export')
-  expect(await field.evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px')
+  expect(await field.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16)
   await field.tap()
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type('// phone\n')

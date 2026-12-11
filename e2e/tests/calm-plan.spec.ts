@@ -1,17 +1,22 @@
 import { messageBox } from './support/calm-chat.js'
 import { agentPanel } from './support/calm-panel.js'
 import {
+  agentHeader,
   chatCard,
   dropLongPlans,
-  expectStripApart,
+  expectHeaderApart,
   expectUncovered,
   framesBetween,
+  headerPlan,
+  LONG_COUNT,
+  LONG_LEAD,
   LONG_PLAN,
+  oldPlanStrip,
   planList,
-  planStrip,
   seedLongPlan,
 } from './support/calm-plan.js'
 import { expect, test } from './support/fixtures.js'
+import { linkPrs, mockStatuses, prUrl, RED } from './support/pr-ci.js'
 
 test.use({ layout: 'calm' })
 
@@ -21,57 +26,81 @@ test.afterEach(async () => {
 
 const OLD_OPEN_KEY = (taskId: string) => `seti.agent.todos-open.${taskId}`
 
-test('a 150-step plan is one strip over the message box whose bar, count and step never overlap', async ({ page }) => {
+test("a plan's progress sits after the state in the header, and nothing stands over the message box", async ({
+  page,
+}) => {
   const { taskId } = await seedLongPlan()
   await page.addInitScript((key) => {
     localStorage.setItem(key, '1')
   }, OLD_OPEN_KEY(taskId))
   await page.goto(`/#agents/${taskId}`)
-  await expect(planStrip(page).getByTestId('plan-step')).toHaveText(
-    `${String(LONG_PLAN.done + 1)} of ${String(LONG_PLAN.steps)}`,
-  )
+  await expect(headerPlan(page).getByTestId('plan-count')).toHaveText(LONG_COUNT)
+  await expect(headerPlan(page)).toHaveAccessibleName(`${LONG_COUNT} steps done`)
+  await expect(headerPlan(page)).toHaveAttribute('data-form', 'full')
+  await expect(headerPlan(page).getByTestId('plan-progress')).toBeVisible()
+  const [mark, item] = await Promise.all([
+    agentHeader(page).locator('[data-status-mark]').boundingBox(),
+    headerPlan(page).boundingBox(),
+  ])
+  expect(item?.x ?? 0).toBeGreaterThan((mark?.x ?? 0) + (mark?.width ?? 0))
+  await expect(oldPlanStrip(page)).toHaveCount(0)
+  await expect(page.getByRole('main').getByTestId('todo-strip')).toHaveCount(0)
   await expect(planList(page)).toHaveCount(0)
   await expect(page.getByTestId('todo-row')).toHaveCount(0)
-  await expectStripApart(page)
-  const [strip, box] = await Promise.all([planStrip(page).boundingBox(), messageBox(page).boundingBox()])
-  expect((strip?.y ?? 0) + (strip?.height ?? 0)).toBeLessThanOrEqual((box?.y ?? 0) + 0.5)
-  expect(strip?.height ?? 0).toBeLessThanOrEqual(44)
   await expectUncovered(chatCard(page))
-
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await expectStripApart(page)
+  await expect(messageBox(page)).toBeVisible()
+  await expectHeaderApart(page)
 })
 
-test('the plan opens only from its strip, scrolls in its own box, and closes with Esc and outside clicks', async ({
-  page,
-}) => {
+test('the step under way shows in the tooltip and opens the plan under the header item', async ({ page }) => {
   const { taskId } = await seedLongPlan()
   await page.goto(`/#agents/${taskId}`)
-  const strip = planStrip(page).getByRole('button')
-  await strip.click()
+  const item = headerPlan(page)
+  await item.hover()
+  await expect(page.getByRole('tooltip')).toHaveText(`Now: ${LONG_LEAD}`)
+  await item.click()
   const list = planList(page)
   await expect(list).toBeVisible()
+  await expect(list.getByTestId('plan-lead')).toHaveText(`Now: ${LONG_LEAD}`)
   await expect(list.getByTestId('todo-row')).toHaveCount(LONG_PLAN.steps)
-  const box = await list.boundingBox()
+  const [box, anchor] = await Promise.all([list.boundingBox(), item.boundingBox()])
+  expect(box?.y ?? 0).toBeGreaterThanOrEqual((anchor?.y ?? 0) + (anchor?.height ?? 0) - 0.5)
   expect(box?.height ?? 0).toBeLessThanOrEqual(321)
-  expect(await list.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
+  expect(await list.getByTestId('plan-list').evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
   await page.keyboard.press('Escape')
   await expect(list).toHaveCount(0)
 
-  await strip.click()
+  await item.click()
   await expect(list).toBeVisible()
   await page.mouse.click(5, 450)
   await expect(list).toHaveCount(0)
 
-  await strip.click()
+  await item.click()
   await expect(list).toBeVisible()
-  await strip.click()
+  await item.click()
   await expect(list).toHaveCount(0)
 
-  await strip.click()
+  await item.click()
   await page.reload()
-  await expect(planStrip(page)).toBeVisible()
+  await expect(headerPlan(page)).toBeVisible()
   await expect(list).toHaveCount(0)
+})
+
+test('a narrow header shrinks the plan to its bar before the name, and nothing overlaps', async ({ page }) => {
+  const long = `Move every module onto the shared retry helper ${'and rerun its tests '.repeat(6)}`.trim()
+  const { taskId } = await seedLongPlan(long)
+  await linkPrs(taskId, [prUrl(RED, 5)])
+  await mockStatuses(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(`/#agents/${taskId}`)
+  await agentHeader(page).getByRole('button', { name: 'Files', exact: true }).click()
+  await expect(agentPanel(page)).toBeVisible()
+  await expect(agentHeader(page).locator('[data-pr-chip]')).toBeVisible()
+  await expect(headerPlan(page)).toHaveAttribute('data-form', 'bar')
+  await expect(headerPlan(page).getByTestId('plan-progress')).toBeVisible()
+  await expectHeaderApart(page)
+  const title = await agentHeader(page).getByRole('heading').boundingBox()
+  expect(title?.width ?? 0).toBeGreaterThan(80)
 })
 
 test('the agent header carries no fill of the agent colour', async ({ page }) => {
@@ -106,5 +135,6 @@ test.describe('with the Calm layout off', () => {
       `${String(LONG_PLAN.done)}/${String(LONG_PLAN.steps)} done`,
     )
     await expect(page.getByTestId('todo-row')).toHaveCount(LONG_PLAN.steps)
+    await expect(page.getByTestId('header-plan')).toHaveCount(0)
   })
 })

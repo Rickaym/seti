@@ -126,12 +126,12 @@ export function CallCard({ call, touch }: { call: CallState; touch: boolean }) {
     <section
       aria-label="Live call"
       data-call-controls
-      className="border border-primary/30 bg-card text-xs text-card-foreground shadow-sm select-text calm:overflow-hidden calm:rounded-[16px] calm:border-input calm:text-[13px] calm:shadow-none"
+      className="border border-primary/30 bg-card text-xs text-card-foreground shadow-sm select-text calm:overflow-hidden calm:rounded-[16px] calm:border-input calm:text-ui calm:shadow-none"
     >
       <div className="flex min-h-11 items-center gap-2.5 px-3 py-1.5 calm:min-h-11.5 calm:pr-2 calm:pl-3.5">
         <span className={cn('size-2 shrink-0', LIGHT[status.light])} aria-hidden="true" />
         <span
-          className="font-semibold tracking-wider uppercase calm:text-xs calm:tracking-[0.09em]"
+          className="font-semibold tracking-wider uppercase calm:text-meta calm:tracking-[0.09em]"
           data-testid="ea-call-status"
         >
           {status.label}

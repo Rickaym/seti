@@ -5,6 +5,8 @@ export const UNCONVERTED_M_Z: Pins = {
   'many-prs.spec.ts': {
     'an agent with 150 linked PRs keeps a one-line header and a working composer':
       'Calm header groups PRs as one chip plus "N more" in group "Pull requests", not per-PR groups',
+    'a grid panel keeps the PR row to one line and opens the same list':
+      'Calm grid tile header groups PRs as one chip plus "N more", not per-PR groups',
   },
   'memory-cap.spec.ts': {
     'the processes panel shows what the agent uses against its memory cap':
@@ -87,6 +89,8 @@ export const UNCONVERTED_M_Z: Pins = {
   'questions-drawer.spec.ts': {
     "an agent's header opens a drawer with only its questions, which takes turns with Files":
       'Calm opens requests as an agent panel tab; no Resize requests splitter beside the reply box',
+    "the grid's compact header opens the drawer in the dock beside the grid":
+      'Calm grid tile shows its requests as cards in the tile; its header has no requests button',
   },
   'questions.spec.ts': {
     "Skip dismisses an agent's questions, it goes on, and the page opened directly closes to the list":
@@ -112,7 +116,7 @@ export const UNCONVERTED_M_Z: Pins = {
     'the old #questions and #agents/questions addresses open Requests and leave no entry':
       'Calm Requests is a primary section: no Back, stays on #requests when emptied',
     'the row counts pending requests, the Agents list offers no Requests, and the agent opens its drawer':
-      'counts the classic Agents header buttons; the Calm sidebar header differs',
+      'counts the classic Agents header buttons; the Calm sidebar has no Agents header',
   },
   'requests.spec.ts': {
     'one panel answers a question, an access request, a plan, a tool call and a note, counting down':
@@ -320,9 +324,7 @@ export const UNCONVERTED_M_Z: Pins = {
   },
   'titlebar.spec.ts': {
     'the header follows the strip as it changes and returns when the OS title bar does':
-      'Calm sky bar labels the app Seti in plain text, not the SETI logo the test measures',
-    'the header keeps its height from the top edge, under the title bar, clear of the window buttons':
-      'Calm sky bar labels the app Seti in plain text, not the SETI logo the test measures',
+      'Calm sky bar starts with the Sidebar button over the rail, so the SETI logo sits past 16 px',
     'the menu and its drawer take clicks over the title bar in a narrow window':
       'a 700px Calm window uses the phone frame with bottom tabs, not a header Menu over the title bar',
   },

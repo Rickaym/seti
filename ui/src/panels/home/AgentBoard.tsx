@@ -58,7 +58,7 @@ export function AgentBoard({
                 onBlur={() => {
                   onHighlight(null)
                 }}
-                className="focus-ring flex w-full items-center gap-2 py-1.5 text-left text-xs hover:bg-accent max-md:min-h-11 calm:gap-2.5 calm:rounded-lg calm:px-1.5 calm:text-[13px]"
+                className="focus-ring flex w-full items-center gap-2 py-1.5 text-left text-xs hover:bg-accent max-md:min-h-11 calm:gap-2.5 calm:rounded-lg calm:px-1.5 calm:text-ui"
               >
                 <span className="w-4 shrink-0 text-right text-muted-foreground tabular-nums calm:hidden">
                   {index + 1}
@@ -66,8 +66,8 @@ export function AgentBoard({
                 <span
                   aria-hidden
                   className={cn(
-                    'size-2.5 shrink-0 calm:hidden',
-                    task.color === null ? 'bg-muted-foreground' : 'bg-(--agent-stripe)',
+                    'size-2.5 shrink-0 calm:h-3 calm:w-[3px] calm:rounded-full',
+                    task.color === null ? 'bg-muted-foreground calm:bg-transparent' : 'bg-(--agent-stripe)',
                   )}
                 />
                 <span className="min-w-0 flex-1 truncate">{task.title}</span>

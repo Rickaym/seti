@@ -1,5 +1,8 @@
 import type { Pins } from './layout-pins.js'
 
+const IDLE_DETAILS =
+  'Calm has no EA details between calls: the EA row shows setup or a failed call, its page calls and opens settings'
+
 /** Desktop tests, a to l, still written for the classic frame, with what Calm has instead. */
 export const UNCONVERTED_A_L: Pins = {
   'adaptive-polling.spec.ts': {
@@ -33,6 +36,8 @@ export const UNCONVERTED_A_L: Pins = {
       'Calm header has no .agent-rule ancestor or PR row; current PR sits in the header tools',
     'an agent with no PRs has a one-row header with Link PR among its actions':
       'Calm header has no .agent-rule ancestor; Link PR is in the header More menu',
+    'a framed agent with no PRs has a one-row header, and Link PR opens the picker':
+      'Calm grid tile header shows one PR chip plus "N more"; Link PR is in the tile More menu',
   },
   'agent-header.spec.ts': {
     'header buttons show their words in a wide pane, and an empty transcript says how to start':
@@ -52,7 +57,7 @@ export const UNCONVERTED_A_L: Pins = {
   },
   'agent-list-header.spec.ts': {
     'the Agents header keeps to view, filter, new and one menu, and fits the narrowest list':
-      'Calm sidebar Agents header has its own buttons; New agent sits above the sections',
+      'Calm sidebar has no Agents header; its list actions sit on the group headings',
     'the list menu works from the keyboard and switches to the archived list and back':
       'archived list opens in the Calm sidebar, not in main',
   },
@@ -64,7 +69,7 @@ export const UNCONVERTED_A_L: Pins = {
     'an agent without todos shows no strip, and its subagents open from a header button':
       'Calm header has no Find button; Find in this chat is in the header More menu',
     "the todo strip follows the agent's own list live, with its status lights":
-      'Calm draws the plan in the reply box (calm-plan), not a todo-strip in the header',
+      'Calm puts the plan in the agent header row (calm-plan), not a todo-strip under it',
   },
   'agent-triage.spec.ts': {
     'agents that need you come first, newest failure first, above pinned agents':
@@ -177,6 +182,13 @@ export const UNCONVERTED_A_L: Pins = {
       "Calm EA call card is not found inside the bar's EA group; it opens from the sky/section item",
     'the EA leads the sidebar as its chat and the status bar as its call':
       'Calm Sections nav is Home, Requests, EA (3 rows, EA last); test expects classic Work group of 4 with EA first',
+    'the gear in the popover opens Settings, EA and closes the popover': IDLE_DETAILS,
+    'the popover never takes focus or keys from the task composer': IDLE_DETAILS,
+    'the details stay open while the pointer is inside them': IDLE_DETAILS,
+    'keyboard focus opens the details, and Esc closes them': IDLE_DETAILS,
+    'missing keys turn the item into a setup warning that leads to the settings': IDLE_DETAILS,
+    'a bot that is not running says so, and the settings show how to start the service': IDLE_DETAILS,
+    'with the bot gone after the health check > a failed start toasts the reason and the details keep it': IDLE_DETAILS,
   },
   'egress-write-request.spec.ts': {
     'a merge a process sent reads as the merge with its PR, who sent it, and Yes or No':
@@ -214,9 +226,9 @@ export const UNCONVERTED_A_L: Pins = {
   },
   'import-sessions.spec.ts': {
     'imports a few ticked sessions together after reviewing each one':
-      "More list actions sits in the Calm sidebar's Agents header, not in main",
+      'Calm desktop has no list menu in main; its actions sit on the sidebar group headings',
     'imports one terminal session with its history, PR and an imported marker':
-      "More list actions sits in the Calm sidebar's Agents header, not in main",
+      'Calm desktop has no list menu in main; its actions sit on the sidebar group headings',
   },
   'interrupt.spec.ts': {
     'the composer queues messages while the agent works and interrupts only when asked':
@@ -228,6 +240,6 @@ export const UNCONVERTED_A_L: Pins = {
   },
   'long-lists.spec.ts': {
     'a long archived list mounts only the rows in view and scrolls to its last agent':
-      "More list actions sits in the Calm sidebar's Agents header, not in main",
+      'Calm desktop has no list menu in main; its actions sit on the sidebar group headings',
   },
 }

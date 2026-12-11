@@ -101,7 +101,7 @@ export function ToolDetails({
   return (
     <details
       className={cn(
-        'group/tool border-l-2 border-border bg-muted/40 text-xs calm:border-l-0 calm:bg-transparent calm:text-[13.5px]',
+        'group/tool border-l-2 border-border bg-muted/40 text-xs calm:border-l-0 calm:bg-transparent calm:text-ui',
         className,
       )}
       data-result-row={resultRow}
@@ -114,7 +114,10 @@ export function ToolDetails({
           CALM_ROW,
         )}
       >
-        <ChevronRight className="size-3 shrink-0 transition-transform group-open/tool:rotate-90 motion-reduce:transition-none calm:text-muted-foreground/70" />
+        <ChevronRight
+          data-tool-chevron=""
+          className="size-3 shrink-0 transition-transform group-open/tool:rotate-90 motion-reduce:transition-none calm:text-muted-foreground/70"
+        />
         {summary}
       </summary>
       <div className="space-y-2 border-t border-border px-2 py-2 calm:border-t-0 calm:pt-1 calm:pb-2 calm:pr-0 calm:pl-6 calm:max-md:pl-0">

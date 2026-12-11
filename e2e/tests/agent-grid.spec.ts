@@ -1,5 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { armed, expect, loadAssetsThroughNode, test, unique } from './support/fixtures.js'
+import { openTileSettings } from './support/frame.js'
 import {
   boxOf,
   focusedPanel,
@@ -399,10 +400,7 @@ test('Files and group chat float over the grid, Processes opens, and archiving e
   await page.keyboard.press('Escape')
 
   const slot = await rectOf(panelOf(page, right))
-  const cog = panelOf(page, right).getByRole('button', { name: 'Agent settings' })
-  await expect(cog.getByText('Settings', { exact: true })).toBeHidden()
-  await cog.click()
-  await expect(page.getByRole('dialog').getByRole('group', { name: 'Lifecycle' })).toBeVisible()
+  await openTileSettings(page, panelOf(page, right))
   await page.getByRole('dialog').getByRole('button', { name: 'Archive', exact: true }).click()
   await page.getByRole('dialog', { name: 'Archive agent' }).getByRole('button', { name: 'Archive' }).click()
   const emptied = items(page).filter({ has: page.locator('[data-grid-empty]') })

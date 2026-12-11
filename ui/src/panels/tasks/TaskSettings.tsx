@@ -4,7 +4,7 @@ import { memo, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCapabilities } from '@/hooks/useCapabilities'
@@ -51,6 +51,8 @@ interface TaskSettingsProps {
   running: boolean
   /** The smaller size compact agent headers use. */
   compact?: boolean
+  /** Opened from a header's More menu, so it draws no cog and anchors at the header's end. */
+  fromMenu?: boolean
   /** A setting command's request to open a tab or the access dialog. */
   request?: SettingsRequest | null
 }
@@ -63,6 +65,27 @@ function cogStyle(compact: boolean | undefined, calm: boolean) {
   return calm
     ? { size: 'icon-sm' as const, button: undefined, label: 'hidden' }
     : { size: 'icon-sm' as const, button: WIDE_BUTTON, label: WIDE_LABEL }
+}
+
+/** The cog that opens the popover, or a bare anchor where a More menu row opens it instead. */
+function CogTrigger({ fromMenu, cog }: { fromMenu: boolean; cog: ReturnType<typeof cogStyle> }) {
+  if (fromMenu) {
+    return (
+      <PopoverAnchor asChild>
+        <span aria-hidden className="w-0 self-end" />
+      </PopoverAnchor>
+    )
+  }
+  return (
+    <Hint text="Agent settings: general, access, team and session">
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size={cog.size} aria-label="Agent settings" className={cog.button}>
+          <Settings />
+          <span className={cog.label}>Settings</span>
+        </Button>
+      </PopoverTrigger>
+    </Hint>
+  )
 }
 
 const roleOwner = (task: Task): RoleOwner => ({
@@ -94,6 +117,7 @@ export const TaskSettings = memo(function TaskSettingsView({
   busy,
   running,
   compact,
+  fromMenu = false,
   request = null,
 }: TaskSettingsProps) {
   const sandboxed = useSandboxed(task)
@@ -199,14 +223,16 @@ export const TaskSettings = memo(function TaskSettingsView({
   )
   const actions = (
     <div className="grid gap-2">
-      <ContinueOn
-        task={task}
-        running={running}
-        onChanged={() => {
-          setOpen(false)
-          onChanged()
-        }}
-      />
+      {!calm && (
+        <ContinueOn
+          task={task}
+          running={running}
+          onChanged={() => {
+            setOpen(false)
+            onChanged()
+          }}
+        />
+      )}
       <LifecycleActions
         busy={busy}
         onRestart={() => {
@@ -224,18 +250,20 @@ export const TaskSettings = memo(function TaskSettingsView({
     <>
       {narrow ? (
         <>
-          <Button
-            variant="ghost"
-            size={cog.size}
-            aria-label="Agent settings"
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            onClick={() => {
-              setOpen(true)
-            }}
-          >
-            <Settings />
-          </Button>
+          {!fromMenu && (
+            <Button
+              variant="ghost"
+              size={cog.size}
+              aria-label="Agent settings"
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              onClick={() => {
+                setOpen(true)
+              }}
+            >
+              <Settings />
+            </Button>
+          )}
           <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent
               side="bottom"
@@ -268,14 +296,7 @@ export const TaskSettings = memo(function TaskSettingsView({
         </>
       ) : (
         <Popover open={open} onOpenChange={onOpenChange}>
-          <Hint text="Agent settings: general, access, team and session">
-            <PopoverTrigger asChild>
-              <Button variant="ghost" size={cog.size} aria-label="Agent settings" className={cog.button}>
-                <Settings />
-                <span className={cog.label}>Settings</span>
-              </Button>
-            </PopoverTrigger>
-          </Hint>
+          <CogTrigger fromMenu={fromMenu} cog={cog} />
           <PopoverContent
             align="end"
             className={look.popover}

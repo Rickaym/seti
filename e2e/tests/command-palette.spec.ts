@@ -116,7 +116,7 @@ test('only the shortcut opens it on desktop, and app chords wait while it is ope
   await page.keyboard.press('Control+k')
   await expect(palette(page)).toBeHidden()
 
-  await page.getByRole('heading', { name: 'Agents', exact: true }).click()
+  await page.getByRole('main').click({ position: { x: 1, y: 1 } })
   await page.keyboard.press('Alt+n')
   await expect(page).toHaveURL(/#agents\/new$/)
 })

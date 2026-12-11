@@ -25,6 +25,35 @@ export async function openInGrid(page: Page): Promise<void> {
 }
 
 export const grid = (page: Page) => page.getByTestId('agent-grid')
+
+/** Turns the grid on or off from the Agents page: its header toggle, or Alt+G in Calm. */
+export async function toggleGrid(page: Page): Promise<void> {
+  if (calmFrame(page)) {
+    const want = (await grid(page).count()) === 0 ? 1 : 0
+    await expect(async () => {
+      if ((await grid(page).count()) !== want) {
+        await page.evaluate(() => {
+          if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur()
+          }
+        })
+        await page.keyboard.press('Alt+g')
+      }
+      await expect(grid(page)).toHaveCount(want, { timeout: 2000 })
+    }).toPass()
+    return
+  }
+  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+}
+
+/** Whether the grid is on: the header toggle's state, or the grid on screen in Calm. */
+export async function expectGridOn(page: Page, on: boolean): Promise<void> {
+  if (calmFrame(page)) {
+    await expect(grid(page)).toHaveCount(on ? 1 : 0)
+    return
+  }
+  await expect(page.getByRole('button', { name: 'Grid', exact: true })).toHaveAttribute('aria-pressed', String(on))
+}
 export const items = (page: Page) => page.locator('[data-grid-item]')
 export const panelOf = (page: Page, title: string) =>
   items(page).filter({ has: page.getByRole('heading', { name: title, exact: true }) })

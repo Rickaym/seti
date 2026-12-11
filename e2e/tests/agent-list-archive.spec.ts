@@ -3,7 +3,7 @@ import type { ArchivedTaskEntry, TaskListEntry } from '@seti/shared'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { HOLD_PROMPT } from './support/fake-claude.js'
 import { apiData, armed, expect, test, toasts, unique } from './support/fixtures.js'
-import { agentList } from './support/frame.js'
+import { agentList, listMenuButton } from './support/frame.js'
 import { setModEnabled } from './support/mods.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { startSessionAgent } from './support/restart.js'
@@ -120,7 +120,7 @@ test('Archive agents in the list menu keeps Archive on every row until Done', as
   for (const title of titles) {
     await expect(archiveOf(page, title)).toHaveCSS('opacity', '0')
   }
-  await main(page).getByRole('button', { name: 'More list actions' }).click()
+  await listMenuButton(main(page)).click()
   await page.getByRole('menuitemcheckbox', { name: 'Archive agents' }).click()
   await page.mouse.move(0, 0)
   for (const title of titles) {
@@ -178,7 +178,7 @@ for (const blobs of [false, true]) {
       await expect(archiveIn(page, plain)).toHaveCSS('opacity', '1')
       await (blobs ? expectArchiveClear(page, plain, 'a row with no mark') : expectArchiveSwapped(page, plain, 'plain'))
 
-      await main(page).getByRole('button', { name: 'More list actions' }).click()
+      await listMenuButton(main(page)).click()
       await page.getByRole('menuitemcheckbox', { name: 'Archive agents' }).click()
       await page.mouse.move(0, 0)
       await expectArchiveClear(page, id, 'on every row')

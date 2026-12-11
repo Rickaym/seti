@@ -138,14 +138,14 @@ export function NodeCard({
     <div
       role="dialog"
       aria-label={title}
-      className="flex flex-col gap-2 border border-border bg-popover p-3 text-xs text-popover-foreground shadow-md calm:rounded-[14px] calm:border-input calm:p-3.5 calm:text-[13px]"
+      className="flex flex-col gap-2 border border-border bg-popover p-3 text-xs text-popover-foreground shadow-md calm:rounded-[14px] calm:border-input calm:p-3.5 calm:text-ui"
     >
       <div className="flex items-start gap-2">
         {node.color !== null && (
           <span
             {...agentColorAttr(node.color)}
             aria-hidden
-            className="mt-1 size-2.5 shrink-0 bg-(--agent-stripe) calm:hidden"
+            className="mt-1 size-2.5 shrink-0 bg-(--agent-stripe) calm:mt-[0.1875rem] calm:h-3.5 calm:w-[3px] calm:rounded-full"
           />
         )}
         <h3 className={cn('line-clamp-2 min-w-0 flex-1 font-semibold', node.kind !== 'agent' && 'break-all')}>

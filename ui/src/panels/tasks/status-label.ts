@@ -1,6 +1,13 @@
-import { ASKED_IN_REPLY, LIMIT_WAIT_LABEL, limitWaitLine, type Task, type TaskDisplayStatus } from '@seti/shared'
+import {
+  ASKED_IN_REPLY,
+  classifyFailure,
+  INTERRUPTED,
+  LIMIT_WAIT_LABEL,
+  limitWaitLine,
+  type Task,
+  type TaskDisplayStatus,
+} from '@seti/shared'
 import { resetClock } from '@/components/account/format'
-import { classifyFailure, INTERRUPTED } from '@/lib/failure'
 
 const LABELS: Partial<Record<TaskDisplayStatus, string>> = {
   asking: 'asks you',
@@ -49,7 +56,7 @@ export function limitLine(task: Pick<Task, 'limit_wait'>, now = Date.now()): str
  * when a usage limit lets it go on or that it asked in its reply, else the status line it set.
  */
 export function reasonLine(
-  task: Pick<Task, 'blocked' | 'last_error' | 'status_line'> & Partial<Pick<Task, 'limit_wait'>>,
+  task: Pick<Task, 'blocked' | 'last_error' | 'status_line'> & Partial<Pick<Task, 'limit_wait' | 'sandbox'>>,
   status: TaskDisplayStatus,
 ): string | null {
   if (task.blocked !== null) {
@@ -59,7 +66,7 @@ export function reasonLine(
     return limitLine({ limit_wait: task.limit_wait ?? null })
   }
   if (status === 'error') {
-    return classifyFailure(task.last_error ?? '').title
+    return classifyFailure(task.last_error ?? '', { sandboxed: task.sandbox }).title
   }
   if (status === 'interrupted') {
     return INTERRUPTED.title

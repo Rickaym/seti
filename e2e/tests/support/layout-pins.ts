@@ -10,6 +10,9 @@ export type Pins = Readonly<Record<string, Readonly<Record<string, string>>>>
 
 /** Tests that prove the classic layout is unchanged; they go when the classic layout goes. */
 const CLASSIC_ONLY: Readonly<Record<string, readonly string[]>> = {
+  'calm-agent-colour.spec.ts': [
+    'with the Calm layout off an agent view sets no colour variable and keeps its classic box',
+  ],
   'calm-agent-settings.phone.spec.ts': [
     'with the Calm layout off the phone settings sheet keeps its square corners and underlined tabs',
   ],
@@ -69,6 +72,13 @@ const CLASSIC_ONLY: Readonly<Record<string, readonly string[]>> = {
   'calm-terminals.phone.spec.ts': ['with the Calm layout off the phone menu still opens a terminal alone'],
   'calm-terminals.spec.ts': ['with the Calm layout off the terminal shows alone under its classic bar'],
   'calm-tool-spacing.spec.ts': ['with the Calm layout off tool lines keep the classic room around them'],
+  'continue-on.phone.spec.ts': [
+    'in the classic layout continuing on another runtime fits a phone, from the cog to the transcript note',
+  ],
+  'continue-on.spec.ts': [
+    'in the classic layout a Codex agent continues on Claude Code from its settings, keeping its conversation',
+    'in the classic layout a Claude Code agent shows no picker while no other runtime is on',
+  ],
   'turn-edits.spec.ts': ['with the Calm layout off the line lists the edited files without a Diff button'],
 }
 

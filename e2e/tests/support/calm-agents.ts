@@ -84,9 +84,16 @@ export async function mockCalmPrs(page: Page): Promise<void> {
 /** Narrows the list to one seeding, so counts and order do not depend on other specs' agents. */
 export async function filterList(list: Locator, query: string): Promise<void> {
   const field = list.getByRole('searchbox', { name: 'Filter agents' })
-  if (!(await field.isVisible())) {
-    await list.getByRole('button', { name: 'Filter agents' }).click()
+  const button = list.getByRole('button', { name: 'Filter agents' })
+  if (!(await field.isVisible()) && (await button.isVisible())) {
+    await button.click()
   }
+  await expect(async () => {
+    if (!(await field.isVisible())) {
+      await list.page().keyboard.press('Alt+/')
+    }
+    await expect(field).toBeVisible({ timeout: 1000 })
+  }).toPass()
   await field.fill(query)
 }
 
@@ -106,4 +113,19 @@ export async function expectNoPrText(list: Locator): Promise<void> {
   for (const text of await rows.allTextContents()) {
     expect(text, 'an agent row').not.toMatch(/#\d+|\b(passing|failing|pending|conflicts|merged|closed)\b/)
   }
+}
+
+/** Needs you is a plain group: no fold, no box, and a heading styled as Running's, diamond first. */
+export async function expectPlainNeedsYou(needsYou: Locator, running: Locator): Promise<void> {
+  const heading = needsYou.getByRole('heading')
+  await expect(heading).toHaveText(/Needs you\s*2/)
+  await expect(heading.locator('[data-glyph="blocked"]')).toBeVisible()
+  await expect(needsYou.getByRole('button', { name: /^Needs you/ })).toHaveCount(0)
+  await expect(needsYou).toHaveCSS('border-top-width', '0px')
+  await expect(needsYou).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const style = (node: Element) => {
+    const { color, fontSize, fontWeight } = getComputedStyle(node)
+    return { color, fontSize, fontWeight }
+  }
+  expect(await heading.evaluate(style)).toEqual(await running.getByRole('heading').evaluate(style))
 }

@@ -147,9 +147,7 @@ export function SettingRow({
     >
       <div className="min-w-0">
         <div className="text-sm font-medium">{label}</div>
-        {description !== undefined && (
-          <div className="mt-0.5 text-muted-foreground calm:text-[0.78125rem] calm:leading-snug">{description}</div>
-        )}
+        {description !== undefined && <div className="mt-0.5 text-muted-foreground calm:text-meta">{description}</div>}
       </div>
       <div className={cn('flex min-w-0 shrink-0 flex-wrap items-center gap-2', stack && 'max-md:shrink')}>
         {children}

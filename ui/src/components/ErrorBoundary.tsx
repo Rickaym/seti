@@ -125,13 +125,13 @@ function PanelFallback({ name, kind, error, componentStack, className, stale, on
       )}
     >
       <div className={cn('flex w-full min-w-0 flex-col gap-2', kind === 'panel' && 'mx-auto max-w-lg', CALM_FALLBACK)}>
-        <p className="flex items-center gap-2 text-sm font-medium calm:flex-col calm:gap-3.5 calm:text-[0.9375rem] calm:font-semibold">
+        <p className="flex items-center gap-2 text-sm font-medium calm:flex-col calm:gap-3.5 calm:font-heading calm:text-subheading">
           <span className="contents calm:grid calm:size-11 calm:place-items-center calm:rounded-xl calm:bg-destructive/15">
             <TriangleAlert className="size-4 shrink-0 text-destructive calm:size-5" aria-hidden />
           </span>
           {name} could not be shown.
         </p>
-        <p className="text-muted-foreground calm:text-sm">
+        <p className="text-muted-foreground calm:text-ui">
           {stale ? STALE_HINT : 'The rest of Seti still works. Reload this panel to try again.'}
         </p>
         <details>

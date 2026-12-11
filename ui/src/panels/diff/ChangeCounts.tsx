@@ -14,7 +14,7 @@ export function ChangeCounts({
     return null
   }
   return (
-    <span className={cn('shrink-0 font-sans text-[13px] tabular-nums', className)}>
+    <span className={cn('shrink-0 font-sans text-ui tabular-nums', className)}>
       {added !== null && added > 0 && <span className="text-diff-add">+{added}</span>}
       {added !== null && added > 0 && removed !== null && removed > 0 && ' '}
       {removed !== null && removed > 0 && <span className="text-diff-del">-{removed}</span>}

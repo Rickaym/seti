@@ -39,7 +39,7 @@ const BAR: readonly [LucideIcon | 'dot', string, string][] = [
 ]
 
 const HEADING =
-  'mb-1 text-2xs tracking-wider text-muted-foreground uppercase calm:text-xs calm:font-medium calm:tracking-normal calm:normal-case'
+  'mb-1 text-2xs tracking-wider text-muted-foreground uppercase calm:text-meta calm:font-medium calm:tracking-normal calm:normal-case'
 const LIST = 'grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1'
 const TERM = 'flex items-start gap-2'
 

@@ -3,7 +3,17 @@ import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'reac
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { usePrefersReducedMotion } from '@/hooks/useMedia'
 import { Bodies, Scenery } from './Scenery'
-import { clock, plotOf, skyGradient, sunAlong, sunText, visibleStars } from './model'
+import {
+  clock,
+  type Plot,
+  type PlotInset,
+  plotOf,
+  type Sky,
+  skyGradient,
+  sunAlong,
+  sunText,
+  visibleStars,
+} from './model'
 import { moonState } from './moon'
 import { useSkyReading } from './reading-context'
 import { sunAltitude } from './solar'
@@ -35,16 +45,31 @@ function useSize(ref: RefObject<HTMLElement | null>): Size {
   return size
 }
 
+/** The band's plot at its measured size, with the day kept between the insets. */
+function useBandPlot(sky: Sky, ref: RefObject<HTMLElement | null>, inset: PlotInset | undefined): Plot {
+  const { width, height } = useSize(ref)
+  const left = inset?.left ?? 0
+  const right = inset?.right ?? 0
+  return useMemo(() => plotOf(sky, width, height, { left, right }), [sky, width, height, left, right])
+}
+
+interface DaylightBandProps {
+  /** Room kept clear of the day's path at each end, for controls laid over the band. */
+  inset?: PlotInset | undefined
+  /** Runs the sky to both edges without fading it out, as the bar's whole background. */
+  bleed?: boolean
+}
+
 /** Today's sky from midnight to midnight: the sun's arc, the moon, the sky mod's layer and now. */
-export function DaylightBand() {
+export function DaylightBand({ inset, bleed = false }: DaylightBandProps) {
   const { now, sky, report, Layer } = useSkyReading()
   const ref = useRef<HTMLDivElement>(null)
-  const { width, height } = useSize(ref)
+  const plot = useBandPlot(sky, ref, inset)
+  const { width } = plot
   const { location } = sky
   const offset = (now - sky.start) / (sky.end - sky.start)
   const sun = sunAltitude(now, location)
   const moon = moonState(now, location)
-  const plot = useMemo(() => plotOf(sky, width, height), [sky, width, height])
   const reducedMotion = usePrefersReducedMotion()
   const ready = report?.state === 'ready' ? report : null
   const stars = useMemo(() => visibleStars(sky, plot, ready?.clearness ?? null), [sky, plot, ready])
@@ -67,8 +92,8 @@ export function DaylightBand() {
       data-weather={report?.state ?? 'absent'}
       className="relative min-w-0 flex-1 self-stretch select-none"
     >
-      <div className="absolute inset-0 overflow-hidden" style={{ maskImage: FADE }}>
-        <div className="absolute inset-0" style={{ backgroundImage: skyGradient(sky.day.stops) }} />
+      <div className="absolute inset-0 overflow-hidden" style={bleed ? undefined : { maskImage: FADE }}>
+        <div className="absolute inset-0" style={{ backgroundImage: skyGradient(sky.day.stops, plot) }} />
         <div
           className="absolute inset-x-0 top-0 bg-linear-to-b from-(--daylight-zenith) to-(--daylight-haze)"
           style={{ height: plot.horizon }}

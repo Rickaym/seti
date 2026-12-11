@@ -36,7 +36,7 @@
     "release": "pnpm --silent --filter @seti/server release",
     "release:archive": "pnpm build && pnpm --silent release archive",
     "pilot:call": "node scripts/pilot-call.mjs",
-    "test": "pnpm -r run test",
+    "test": "node --test scripts/*.test.mjs && pnpm -r run test",
     "e2e": "pnpm --filter @seti/e2e e2e",
     "screenshots": "pnpm build && pnpm --filter @seti/e2e screenshots",
     "build:demo": "node scripts/build-demo.mjs",

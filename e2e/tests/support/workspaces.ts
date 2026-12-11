@@ -39,7 +39,7 @@ export async function seedAgent(title: string, seed: AgentSeed = {}): Promise<st
   return id
 }
 
-/** The switcher under the Agents header; its name says the workspace shown. */
+/** The workspace switcher: under the Agents header, or its title on a Calm phone. */
 export const workspaceSwitcher = (page: Page): Locator => page.getByRole('button', { name: /^Workspace: / })
 
 /** A workspace in the open switcher menu, by the name it shows. */

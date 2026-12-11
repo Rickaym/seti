@@ -5,8 +5,9 @@ import type { Envelope, Task } from '@seti/shared'
 import { CALM_CHAT, messageBox, seedCalmChat } from './support/calm-chat.js'
 import { startCalm, tokenColour } from './support/calm-layout.js'
 import { CALM_NOTICES, seedCalmNotices } from './support/calm-notices.js'
+import { headerPlan } from './support/calm-plan.js'
 import { paths } from './support/env.js'
-import { planPrompt } from './support/fake-steps.js'
+import { planPrompt, releaseStep } from './support/fake-steps.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -70,7 +71,7 @@ test('Calm notices are plain lines; only the failed call and the stopped turn ta
   await expect(stopped).toHaveCSS('border-top-left-radius', '16px')
 })
 
-test('the Calm plan sits over the message box as segments, the step count and the step under way', async ({
+test("the Calm plan counts the steps done in the header as the agent's row does, and the transcript ends on the step", async ({
   page,
   request,
 }) => {
@@ -82,21 +83,23 @@ test('the Calm plan sits over the message box as segments, the step count and th
   expect(response.ok()).toBe(true)
   const { id } = ((await response.json()) as Envelope<Task>).data
   await page.goto(`/#agents/${id}`)
-  const strip = page.getByRole('main').getByTestId('todo-strip')
-  await expect(strip.getByTestId('plan-step')).toHaveText('1 of 3')
-  await expect(strip).toContainText('Reading the code')
-  const stripBox = await strip.boundingBox()
-  const box = await messageBox(page).boundingBox()
-  const pane = await transcript(page).boundingBox()
-  expect((stripBox?.y ?? 0) + (stripBox?.height ?? 0)).toBeLessThanOrEqual((box?.y ?? 0) + 1)
-  expect(stripBox?.y ?? 0).toBeGreaterThan((pane?.y ?? 0) + (pane?.height ?? 0) - 1)
+  const count = headerPlan(page).getByTestId('plan-count')
+  const now = transcript(page).getByTestId('plan-now')
+  const row = page.locator(`[data-task-id="${id}"]`).getByTestId('agent-todo-count')
+  await expect(count).toHaveText('0 of 3')
+  await expect(now).toHaveText('Reading the code')
+  await expect(row).toHaveText('0/3')
+  await expect(page.getByRole('main').getByTestId('todo-strip')).toHaveCount(0)
+  const [line, box] = await Promise.all([now.boundingBox(), messageBox(page).boundingBox()])
+  expect((line?.y ?? 0) + (line?.height ?? 0)).toBeLessThanOrEqual(box?.y ?? 0)
 
-  const toggle = strip.getByRole('button', { name: /^Todos: / })
-  await toggle.click()
-  await expect(page.getByRole('dialog', { name: 'Plan' }).getByTestId('todo-row')).toHaveText([
-    'Reading the code',
-    'Fix the bug',
-    'Run the tests',
-  ])
+  releaseStep(gate, 0)
+  await expect(count).toHaveText('1 of 3')
+  await expect(row).toHaveText('1/3')
+  await expect(now).toHaveText('Fixing the bug')
+  await headerPlan(page).click()
+  const list = page.getByRole('dialog', { name: 'Plan' })
+  await expect(list.getByTestId('plan-lead')).toHaveText('Now: Fixing the bug')
+  await expect(list.getByTestId('todo-row')).toHaveText(['Fixing the bug', 'Run the tests', 'Read the code'])
   expect((await request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
 })

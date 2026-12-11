@@ -1,5 +1,5 @@
 import type { WireRow, ShellProgress, Task } from '@seti/shared'
-import { useEffect, useMemo, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useMemo, type ComponentProps } from 'react'
 import { usePendingSends } from '@/hooks/usePendingSends'
 import { useTranscriptBlocks } from '@/hooks/useTranscriptBlocks'
 import { confirmedIds } from '@/lib/pending-sends'
@@ -16,6 +16,8 @@ import { TranscriptPane } from '@/panels/tasks/TranscriptPane'
 import { WaitingRequests } from '@/panels/tasks/WaitingRequests'
 import { CALM_COLUMN } from '@/panels/tasks/calm-classes'
 import type { CommandHost } from '@/panels/tasks/commands/types'
+import { StartingLine } from '@/panels/tasks/start/StartingLine'
+import { firstTurnStarting, STARTING } from '@/panels/tasks/start/launch'
 
 type TranscriptProps = ComponentProps<typeof TranscriptPane>
 
@@ -52,8 +54,8 @@ interface AgentChatProps {
   host: CommandHost
   /** Stops the turn or the shell command. */
   onStop: () => void
-  /** The agent's plan, which the Calm layout shows just above the message box. */
-  plan: ReactNode
+  /** The plan's step under way, a quiet caption after the last line while the turn runs. */
+  step: string | null
 }
 
 /** The agent's transcript, the updates it has not read and the composer below. */
@@ -70,7 +72,7 @@ export function AgentChat({
   onDraftChange,
   host,
   onStop,
-  plan,
+  step,
 }: AgentChatProps) {
   const running = status === 'running'
   const { store, unsent } = usePendingRows(task.id, transcript.stream.messages)
@@ -86,13 +88,24 @@ export function AgentChat({
         contentClassName={CALM_COLUMN}
         empty="No messages yet. A reply below starts this agent's first turn."
       >
+        {step !== null && (
+          <p data-testid="plan-now" className="mt-2 truncate text-xs text-muted-foreground">
+            {step}
+          </p>
+        )}
         <RequestCards taskId={task.id} blocked={task.blocked} version={permissions} />
         {!requestsOpen && <WaitingRequests taskId={task.id} title={task.title} />}
         {task.asking && status === 'idle' && (
           <QuickReplies key={task.updated_at} taskId={task.id} messages={messages} />
         )}
         {(status === 'error' || status === 'interrupted') && (
-          <TaskFailure task={task} status={status} onChanged={host.onChanged} />
+          <TaskFailure
+            task={task}
+            status={status}
+            messages={messages}
+            onChanged={host.onChanged}
+            openSettings={host.openSettings}
+          />
         )}
         {status === 'waiting' && <LimitWaitNotice task={task} onChanged={host.onChanged} />}
         {compacting !== null && <CompactingNote since={compacting} />}
@@ -101,9 +114,9 @@ export function AgentChat({
             <ShellLive progress={shell} />
           </div>
         )}
+        {firstTurnStarting(running, messages) && <StartingLine text={STARTING} />}
       </TranscriptPane>
       <QueuedInputs task={task} messages={messages} running={running} />
-      {plan !== null && <div className="shrink-0 px-8 max-md:px-3.5">{plan}</div>}
       <Composer
         host={host}
         agentRunning={running}

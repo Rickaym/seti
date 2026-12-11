@@ -1,5 +1,5 @@
 import { BellOff } from 'lucide-react'
-import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
+import { CalmWord, ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { pushTone } from '@/components/status-bar/tone'
 import { useSystem } from '@/hooks/useSystem'
 import { navigate } from '@/lib/route'
@@ -29,6 +29,7 @@ export function PushItem() {
       }}
     >
       <BellOff className="size-3" />
+      <CalmWord>Push</CalmWord>
     </StatusBarItem>
   )
 }

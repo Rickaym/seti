@@ -40,7 +40,7 @@ export const UNCONVERTED_PHONE: Pins = {
   },
   'agent-todos.phone.spec.ts': {
     "a phone shows the agent's todos full width under its header":
-      'Calm draws the plan inside the reply box, not full width under the header',
+      'Calm puts the plan on the header second line, not full width under the header',
   },
   'away-modes.phone.spec.ts': {
     'on a phone, Flow is picked as Away turns on, and Missed shows what it allowed and held':

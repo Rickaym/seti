@@ -39,7 +39,7 @@ function CalmStatusMark({ status, hint }: { status: TaskDisplayStatus; hint: str
         className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground"
       >
         <StatusGlyph state={status} size="header" label={null} />
-        {stateWord(status)}
+        <span className="dense:sr-only">{stateWord(status)}</span>
       </span>
     </Hint>
   )
