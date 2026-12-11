@@ -84,10 +84,11 @@ one process per project keeps the peak at the largest project instead of the sum
 Up to four projects lint at once, fewer when the machine has fewer cores or less than 4 GB of memory
 per process, and each project's output prints in one piece when it ends.
 
-CI adds `pnpm audit`, a gitleaks scan of the PR's commits, the whole e2e suite in twelve shards and
-again in six split-mode shards, the EA's checks, the Android build, and the release archive and
-installer tests. A PR merges only when all of it passes. On CI a failed e2e spec runs once more;
-one that passes on that retry is reported as flaky, so fix it rather than leave it.
+CI adds `pnpm audit`, a gitleaks scan of the PR's commits, the browser specs the change can affect
+in up to twelve shards and again in up to six split-mode shards, the EA's checks, the Android build,
+and the release archive and installer tests. A PR merges only when all of it passes. On CI a failed
+e2e spec runs once more; one that passes on that retry is reported as flaky, so fix it rather than
+leave it.
 
 CI runs each job only when the change touches files that job reads. `scripts/ci-changes.sh` maps
 the changed paths to the jobs: a docs-only change runs the static checks and the archive, an EA
@@ -97,6 +98,29 @@ changelog, skips lint and e2e. A change to `shared/`, a lockfile, the workflows,
 job passes only when every job that should run passed and every other one was skipped, so it is
 the one check to require. When a test starts reading a file from another area, add that path to
 the job's pattern in `scripts/ci-changes.sh`.
+
+Within the browser suite, `scripts/ci-select-e2e.mjs` picks the spec files a pull request can
+affect, and the number of shards follows from their measured times. It reads the impact map, which
+records the `ui/src` files whose functions each spec ran. Every run on `main` and a nightly run
+execute every spec with V8 coverage and save the map to the Actions cache; `e2e/impact-map.json` is
+the fallback when no cached map is found. The rules:
+
+- A changed spec runs itself, and a changed helper in `e2e/tests/support` runs the specs that
+  import it.
+- A changed UI file runs the specs that ran its functions, and also the specs of its importers when
+  the change is in top-level code, such as a table of labels. A new file runs the specs of its
+  nearest importer that any spec ran.
+- Everything runs for a change to `server/`, `shared/`, `mods/`, `packages/`, styles, theme tokens,
+  `ui/src/components/ui/`, the app entry, a UI file at least half of the specs run, a helper no
+  spec imports, the suite's config, build files or workflows, and when the map is more than four
+  days or 300 commits old.
+- When a UI file decides the selection, the specs whose own file or helpers changed since the map
+  was built run too, and so do the specs of the file's direct importers that changed since then.
+- A small smoke set and every spec the map has not seen yet always run.
+
+The `changes` job summary lists each changed file and the rule that picked its specs. When a spec
+fails on `main` that the selections of recent commits left out, the `e2e missed specs` job names
+it; add the file and the spec to `e2e/impact-overrides.json` so the two always run together.
 
 `--shard` splits whole spec files by the seconds each took on CI, kept in `e2e/shard-times.json`,
 so every shard ends at about the same time; a file it has no time for counts by its test count, and
