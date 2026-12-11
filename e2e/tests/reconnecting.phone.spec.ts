@@ -40,3 +40,26 @@ test('a lost link on a phone turns Health into one Reconnecting item, with no to
   await expect(toasts(page)).toHaveCount(0)
   await expect(agent).toBeVisible()
 })
+
+test.describe('in the Calm layout', () => {
+  test.use({ layout: 'calm' })
+
+  test('a lost link on a phone marks the sky strip while it reconnects, until the link is back', async ({ page }) => {
+    const title = await seedListedAgent()
+    await page.clock.install()
+    await page.goto('/#agents')
+    const agent = page.getByText(title).first()
+    await expect(agent).toBeVisible()
+    const mark = page.locator('[data-slot="sky-status"] [data-slot="health-dot"]')
+    await expect(mark).toHaveCount(0)
+
+    const restore = await loseLink(page)
+    await runClockUntil(page, async () => expect(mark).toBeVisible({ timeout: 1000 }))
+    await expect(toasts(page)).toHaveCount(0)
+    await expect(agent).toBeVisible()
+    await expectFitsPhone(page, 'Calm reconnecting')
+
+    await restore()
+    await runClockUntil(page, async () => expect(mark).toHaveCount(0, { timeout: 1000 }))
+  })
+})

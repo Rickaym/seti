@@ -120,10 +120,10 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
               >
                 {task.title}
               </span>
-              <UnsandboxedBadge task={task} />
-              <RuntimeBadge task={task} />
-              {task.unseen && <UnseenDot />}
-              <span className={cn('flex shrink-0 items-center', !archiving && FADES_FOR_ARCHIVE)}>
+              <span className={cn('flex shrink-0 items-center gap-1.5', !archiving && FADES_FOR_ARCHIVE)}>
+                <UnsandboxedBadge task={task} />
+                <RuntimeBadge task={task} />
+                {task.unseen && <UnseenDot />}
                 <RowFact row={row} place={place} />
               </span>
             </span>
