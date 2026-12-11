@@ -41,6 +41,8 @@ test('in the Calm layout a waiting agent carries the quiet glyph, and Stop waiti
   const notice = limitNotice(page)
   await expect(notice).toContainText(limitLine(task))
   await expect(notice.locator('[data-glyph="waiting"]')).toBeVisible()
+  const row = page.getByRole('complementary', { name: 'Sidebar' }).locator(`[data-task-id="${task.id}"]`)
+  await expect(row.getByTestId('status-line')).toHaveText(limitLine(task))
   await expect(page.getByTestId('agent-header').locator('[data-status-mark="waiting"]')).toContainText(
     'Waiting for limit',
   )

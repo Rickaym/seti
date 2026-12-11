@@ -3441,11 +3441,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for
-  a failed turn, and part-filled or inner squares for interrupted, stopped and archived. Only the
+  a failed turn, part-filled or inner squares for interrupted, stopped and archived, and two bars
+  in an outline for waiting. Only the
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
   agent list opens with the Needs you agents in one raised tray, each with its reason line, then
   Running and Idle, each group with its count. A running row shows its live line and its steps
-  done; no row shows a PR or its checks, which the open agent's header carries (API-26). An
+  done; a row waiting for a usage limit (TURN-22) shows when it continues as its reason line; no row shows a PR or its checks, which the open agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
   as a stripe or a tinted row. Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
