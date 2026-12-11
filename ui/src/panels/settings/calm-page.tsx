@@ -74,16 +74,16 @@ export function CalmSettingsHeader({
   const narrow = useContext(NarrowColumn)
   const phone = useNarrow()
   const name = heading ?? (
-    <h2 className={phone ? 'min-w-0 flex-1 truncate text-base font-semibold' : 'font-heading text-[1.625rem]/tight'}>
+    <h2 className={phone ? 'min-w-0 flex-auto truncate text-base font-semibold' : 'font-heading text-[1.625rem]/tight'}>
       {title}
     </h2>
   )
   return (
     <>
-      <div className="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-border bg-background px-5 max-md:h-14 max-md:pr-2 max-md:pl-3">
+      <div className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-background px-5 max-md:min-h-14 max-md:py-2 max-md:pr-2 max-md:pl-3">
         {back}
         {phone ? name : <Crumbs title={title} trail={trail} />}
-        {actions !== undefined && <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div>}
+        {actions !== undefined && <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div>}
       </div>
       <div className={cn(column(narrow), 'pt-7 pb-4 max-md:pt-3')}>
         {!phone && name}
