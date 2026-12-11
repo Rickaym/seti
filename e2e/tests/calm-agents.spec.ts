@@ -26,6 +26,10 @@ test('the Calm sidebar lists agents in a Needs you tray, then Running and Idle w
   await filterList(sidebar(page), seeded.prefix)
 
   await expect(tray(page).getByRole('button', { name: /^Needs you/ })).toHaveText(/Needs you\s*2/)
+  await expect(tray(page)).toHaveAttribute('data-tray', 'card')
+  expect(
+    Number.parseFloat(await tray(page).evaluate((node) => getComputedStyle(node).borderTopLeftRadius)),
+  ).toBeGreaterThan(8)
   expect(await groupTitles(tray(page))).toEqual([name('upgrade Postgres'), name('flaky cart test')])
   await expect(rowOf(tray(page), seeded.blocked)).toContainText('Asks to run terraform apply')
   await expect(rowOf(tray(page), seeded.asking)).toContainText('Asked in its reply')

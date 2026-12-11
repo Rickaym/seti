@@ -85,16 +85,15 @@ export async function mockCalmPrs(page: Page): Promise<void> {
 export async function filterList(list: Locator, query: string): Promise<void> {
   const field = list.getByRole('searchbox', { name: 'Filter agents' })
   const button = list.getByRole('button', { name: 'Filter agents' })
-  if (await button.isVisible()) {
+  if (!(await field.isVisible()) && (await button.isVisible())) {
     await button.click()
-  } else {
-    await expect(async () => {
-      if (!(await field.isVisible())) {
-        await list.page().keyboard.press('Alt+/')
-      }
-      await expect(field).toBeVisible({ timeout: 1000 })
-    }).toPass()
   }
+  await expect(async () => {
+    if (!(await field.isVisible())) {
+      await list.page().keyboard.press('Alt+/')
+    }
+    await expect(field).toBeVisible({ timeout: 1000 })
+  }).toPass()
   await field.fill(query)
 }
 

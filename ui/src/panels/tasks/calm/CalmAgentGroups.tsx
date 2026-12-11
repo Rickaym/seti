@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { StatusGlyph } from '@/components/StatusGlyph'
+import { useNarrow } from '@/hooks/useMedia'
 import { onRevealNeedsYou, storeCollapsed, storedCollapsed } from '@/lib/needs-you'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
@@ -29,8 +30,14 @@ function GroupLabel({ label, count }: { label: string; count: number }) {
 /** A group's rows, a little apart so each name and reason reads on its own. */
 const ROWS = 'space-y-0.5'
 
-/** One soft raised card at the top of the list, holding only the agents that need the user. */
+/** A raised card in the sidebar; on a phone a band across the screen, set apart by hairlines. */
+const TRAY = {
+  card: 'mt-2 rounded-xl border border-border bg-popover px-1 pb-1.5 text-popover-foreground',
+  band: '-mx-2 mt-2 border-y border-border bg-popover px-2 pb-1.5 text-popover-foreground',
+}
+
 function NeedsYouTray({ count, children }: { count: number; children: ReactNode }) {
+  const band = useNarrow()
   const [collapsed, setCollapsed] = useState(storedCollapsed)
   const id = useId()
   const header = useRef<HTMLButtonElement>(null)
@@ -45,11 +52,7 @@ function NeedsYouTray({ count, children }: { count: number; children: ReactNode 
     [],
   )
   return (
-    <section
-      aria-label="Needs you"
-      data-tray=""
-      className="mt-2 rounded-xl border border-border bg-popover px-1 pb-1.5 text-popover-foreground"
-    >
+    <section aria-label="Needs you" data-tray={band ? 'band' : 'card'} className={band ? TRAY.band : TRAY.card}>
       <HeadingActions className="pr-1">
         <button
           ref={header}

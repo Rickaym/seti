@@ -14,6 +14,10 @@ import {
   type TaskInput,
   type ToolCall,
   toolEnds,
+  type TurnEdits,
+  turnEdits,
+  editedFiles,
+  lineCounts,
 } from '@seti/shared'
 import { redactCredentials, redactSecrets } from './scrub.js'
 
@@ -242,15 +246,31 @@ function rowLines(row: MessageRow, lookup: Lookup): [DigestKind, string][] {
   }
 }
 
+/** What a turn's edit calls changed, after its end: the files with their counts. */
+function editLines(edits: TurnEdits | undefined): [DigestKind, string][] {
+  if (edits === undefined) {
+    return []
+  }
+  const files = edits.files.map((file) => [file.path, file.status === 'edited' ? '' : file.status, lineCounts(file)])
+  const list = files.map((parts) => parts.filter((part) => part !== '').join(' ')).join(', ')
+  const head = [editedFiles(edits.files.length), lineCounts(edits)].filter((part) => part !== '').join(', ')
+  return [['status', clip(`${head}: ${list}`, AGENT_CHARS)]]
+}
+
 /** The digest lines of each row, oldest row first, so a reader can page by row id. */
 export function digestByRow(
   rows: readonly MessageRow[],
   subtasks: readonly SubtaskBrief[] = [],
 ): { id: number; lines: DigestLine[] }[] {
   const lookup = { results: toolEnds(rows), subtasks: new Map(subtasks.map((s) => [s.tool_use_id, s])) }
+  const edits = turnEdits(rows, false)
   return rows.map((row) => ({
     id: row.id,
-    lines: rowLines(row, lookup).map(([kind, text]) => ({ at: row.created_at, kind, text })),
+    lines: [...rowLines(row, lookup), ...editLines(edits.get(row.id))].map(([kind, text]) => ({
+      at: row.created_at,
+      kind,
+      text,
+    })),
   }))
 }
 
