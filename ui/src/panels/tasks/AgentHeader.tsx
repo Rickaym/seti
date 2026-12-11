@@ -1,4 +1,4 @@
-import type { SubtaskBrief, Task, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
+import type { AgentTodo, SubtaskBrief, Task, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
 import { OctagonX, Pin, Square } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { FindButton } from '@/components/ChatFindBar'
@@ -102,6 +102,8 @@ interface AgentHeaderProps {
   filesPane: FilesPane
   /** The Calm right panel, which has the Calm header; null keeps the classic one. */
   panel: AgentPanel | null
+  /** The agent's plan, whose progress the Calm phone header shows beside the state. */
+  todos: readonly AgentTodo[]
 }
 
 /** The agent's header: compact in a frame, a phone's own, Calm's one row, else the classic rows. */
@@ -140,6 +142,7 @@ function HeaderRows(props: AgentHeaderProps) {
         title={compactTitle}
         status={props.status}
         light={props.light}
+        todos={props.todos}
         subtasks={subtasks}
         settings={settings()}
         running={running}

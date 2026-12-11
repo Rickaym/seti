@@ -3491,12 +3491,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
   and report in the reading column. On a phone its Back opens the parent and its line names it.
   An archived agent's view uses the same row with Restore and Delete.
-- API-27: In the Calm layout an agent's plan is one line over the message box: its progress (a
-  segment per step up to twelve steps, one bar past that), "N of M" and the step under way, cut
-  short rather than overlapping. The whole plan opens only from that line, as a popover of bounded
-  height with its own scroll that Esc, a click outside or the line closes, and it starts closed on
-  every visit whatever the classic layout remembered. A pending request has one frame, its card,
-  in the chat column, the agent's right panel and the Requests page alike.
+- API-27: In the Calm layout an agent's plan shows in its header, right after the state: "N of M",
+  where N counts the steps completed and not the one under way, and a thin bar of that share in
+  the agent's colour. The header, the plan and the agent's row in the list word the count the same
+  way. A narrow header shortens it to "N/M" and then to the bar alone before it cuts the name
+  shorter, and nothing in the row overlaps; an agent without a plan shows none. On a phone "N/M"
+  sits beside the state on the line under the name. The step under way shows in the item's
+  tooltip and, while the turn runs, as a quiet last line of the transcript; nothing stands between
+  the transcript and the message box. The whole plan opens only from the item, starting with the
+  step it names, as a popover under it of bounded height with its own scroll (a bottom sheet on a
+  phone) that Esc, a click outside or the item closes, and it starts closed on every visit
+  whatever the classic layout remembered. A pending request has one frame, its card, in the chat
+  column, the agent's right panel and the Requests page alike.
 - API-28: A turn that edited files ends, before its result line, with one quiet line: "Edited N
   files" and the lines added and removed. The figures come from the turn's own edit and write
   calls that finished, its subagents' included, summed per file over the calls since the previous

@@ -64,7 +64,7 @@ export const UNCONVERTED_A_L: Pins = {
     'an agent without todos shows no strip, and its subagents open from a header button':
       'Calm header has no Find button; Find in this chat is in the header More menu',
     "the todo strip follows the agent's own list live, with its status lights":
-      'Calm draws the plan in the reply box (calm-plan), not a todo-strip in the header',
+      'Calm puts the plan in the agent header row (calm-plan), not a todo-strip under it',
   },
   'agent-triage.spec.ts': {
     'agents that need you come first, newest failure first, above pinned agents':
