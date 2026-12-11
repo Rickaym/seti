@@ -39,11 +39,19 @@ export function openTerminalAlone(id: string): void {
   navigate('agents', `${TERMINAL_ROUTE}/${id}`)
 }
 
-/** A new terminal of this device's own in `place`, shown alone; false once the list is full. */
-export function openNewTerminal(place: TerminalPlace): boolean {
+/** A new terminal of this device's own in `place`; null, said in a toast, once the list is full. */
+export function newTerminal(place: TerminalPlace): TerminalRef | null {
   const terminal = terminalStore.create(place, takenTerminalNames())
   if (terminal === null) {
     toast.error(FULL)
+  }
+  return terminal
+}
+
+/** A new terminal of this device's own in `place`, shown alone; false once the list is full. */
+export function openNewTerminal(place: TerminalPlace): boolean {
+  const terminal = newTerminal(place)
+  if (terminal === null) {
     return false
   }
   openTerminalAlone(terminal.id)

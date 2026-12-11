@@ -73,9 +73,9 @@ function ringColour(status: TaskDisplayStatus, ink: GraphInk): string | null {
     return ink.destructive
   }
   if (needsYou(status)) {
-    return ink.warning
+    return ink.needsYou
   }
-  return status === 'complete' ? ink.success : null
+  return status === 'complete' ? ink.done : null
 }
 
 /** The status glyphs of the agent list, so a status never rests on colour alone. */

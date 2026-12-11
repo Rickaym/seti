@@ -11,6 +11,7 @@ const TOKENS = [
   '--card',
   '--primary',
   '--running',
+  '--attention',
   '--warning',
   '--destructive',
   '--success',
@@ -24,9 +25,11 @@ export interface GraphInk {
   border: string
   card: string
   running: string
-  warning: string
+  /** The ring of an agent that needs the user: attention in Calm, the warning colour in classic. */
+  needsYou: string
   destructive: string
-  success: string
+  /** The ring of a finished agent: muted in Calm, where colour marks only what needs the user. */
+  done: string
   /** An agent's stripe, or the muted colour for an agent without one. */
   agent: (color: AgentColor | null) => string
 }
@@ -38,6 +41,7 @@ export function readGraphInk(): GraphInk | null {
     return null
   }
   const muted = hexOf(tokens['--muted-foreground'])
+  const calm = isCalmLayout()
   const stripes = new Map<AgentColor, string>()
   return {
     background: hexOf(tokens['--background']),
@@ -45,10 +49,10 @@ export function readGraphInk(): GraphInk | null {
     muted,
     border: hexOf(tokens['--border']),
     card: hexOf(tokens['--card']),
-    running: hexOf(tokens[isCalmLayout() ? '--running' : '--primary']),
-    warning: hexOf(tokens['--warning']),
+    running: hexOf(tokens[calm ? '--running' : '--primary']),
+    needsYou: hexOf(tokens[calm ? '--attention' : '--warning']),
     destructive: hexOf(tokens['--destructive']),
-    success: hexOf(tokens['--success']),
+    done: calm ? muted : hexOf(tokens['--success']),
     agent: (color) => {
       if (color === null) {
         return muted

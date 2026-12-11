@@ -3,7 +3,6 @@ import { Download, Eraser, FolderOpen, GitBranch, SearchCheck, X } from 'lucide-
 import { useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { ToggleButton } from '@/components/ToggleButton'
-import { PageHeader } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -11,7 +10,9 @@ import { refreshMods } from '@/hooks/useMods'
 import { withStepUp } from '@/lib/passkeys'
 import { navigate } from '@/lib/route'
 import { toast } from '@/lib/toast'
-import { SettingsBody, SettingsPageBack } from '../layout'
+import { cn } from '@/lib/utils'
+import { CALM_FRAME } from '@/panels/settings/card-style'
+import { SettingsBody, SettingsDetailHeader } from '../layout'
 import { ConsentView, PreviewAdds } from './ConsentView'
 import { ModIdentity } from './ModIdentity'
 import { ModMarkdown } from './ModMarkdown'
@@ -41,7 +42,7 @@ function SourceForm({
 }) {
   const ready = source.git ? source.url.trim() !== '' && source.ref.trim() !== '' : source.path.trim() !== ''
   return (
-    <section aria-label="Source" className="space-y-3 border border-border bg-card p-3">
+    <section aria-label="Source" className={cn('space-y-3 border border-border bg-card p-3', CALM_FRAME)}>
       <div className="flex flex-wrap items-center gap-2">
         <ToggleButton
           pressed={source.git}
@@ -196,11 +197,11 @@ export function AddModPage() {
     <SettingsBody
       narrow
       header={
-        <PageHeader
-          level={2}
+        <SettingsDetailHeader
           title="Add a mod"
           description="Seti reads the package and shows what it may do. Nothing runs until you install it."
-          back={<SettingsPageBack page="mods" label="mods" />}
+          parent="mods"
+          label="mods"
         />
       }
     >

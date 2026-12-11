@@ -1,5 +1,7 @@
 import type { ModManifest } from '@seti/shared'
 import { SECTION_LABEL } from '@/lib/section-label'
+import { cn } from '@/lib/utils'
+import { CALM_FRAME } from '@/panels/settings/card-style'
 import { contributionGroups } from './mod-contributes'
 
 /** What the mod adds to Seti, group by group, as its manifest declares it. */
@@ -13,7 +15,7 @@ export function ContributesTab({ manifest }: { manifest: ModManifest | null }) {
       {groups.map((group) => (
         <section key={group.title} aria-label={group.title} className="space-y-1.5">
           <h3 className={SECTION_LABEL}>{group.title}</h3>
-          <ul className="border border-border bg-card">
+          <ul className={cn('border border-border bg-card', CALM_FRAME)}>
             {group.items.map((item) => (
               <li key={item.name} className="border-b border-border px-3 py-2 last:border-b-0">
                 <div className="text-sm font-medium wrap-anywhere">{item.name}</div>

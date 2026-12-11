@@ -132,3 +132,30 @@
     transition: opacity 120ms;
   }
 }
+
+/* The Calm layout: panels are small rounded columns on the page, an empty one a dashed outline. */
+[data-layout='calm'] [data-grid-area] {
+  background-color: var(--background);
+}
+
+[data-layout='calm'] .agent-grid [data-grid-cell] {
+  border-color: var(--input);
+  border-radius: 14px;
+  background-color: var(--card);
+}
+
+[data-layout='calm'] .agent-grid [data-grid-cell]::after {
+  border-color: color-mix(in oklch, var(--foreground) 40%, transparent);
+  border-radius: 14px;
+}
+
+[data-layout='calm'] .agent-grid [data-grid-cell][data-grid-empty] {
+  border-style: dashed;
+  background-color: transparent;
+}
+
+[data-layout='calm'] .agent-grid > .react-grid-placeholder {
+  border-radius: 14px;
+  background: color-mix(in oklch, var(--foreground) 6%, transparent);
+  outline-color: var(--muted-foreground);
+}

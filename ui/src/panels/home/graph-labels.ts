@@ -1,9 +1,11 @@
 import { needsYou } from '@seti/shared'
+import { isCalmLayout } from '@/components/theme/layout'
 import { DIM, type Scene } from './graph-scene'
 import type { SimNode } from './graph-sim'
 
 const LABEL_FONT = '500 11px "JetBrains Mono Variable", monospace'
 const HUB_FONT = '400 10px "JetBrains Mono Variable", monospace'
+const CALM_LABEL_FONT = '500 11.5px "Instrument Sans Variable", sans-serif'
 const LINE_HEIGHT = 13
 const PAD = 3
 /** Labels show from this zoom; closer in for subagents, which crowd their agent. */
@@ -56,13 +58,14 @@ export function drawLabels(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.lineJoin = 'round'
   ctx.lineWidth = 3
   ctx.strokeStyle = ink.background
+  const label = isCalmLayout() ? CALM_LABEL_FONT : LABEL_FONT
   for (const { node } of order) {
     const x = (node.x ?? 0) * view.k + view.x
     const y = ((node.y ?? 0) + node.radius) * view.k + view.y + 5
     if (x < -200 || x > scene.width + 200 || y < -40 || y > scene.height + 40) {
       continue
     }
-    ctx.font = isHub(node) ? HUB_FONT : LABEL_FONT
+    ctx.font = isHub(node) ? HUB_FONT : label
     const half = ctx.measureText(node.label).width / 2
     const box = { left: x - half - PAD, top: y - PAD, right: x + half + PAD, bottom: y + LINE_HEIGHT + PAD }
     if (placed.some((other) => overlaps(box, other))) {

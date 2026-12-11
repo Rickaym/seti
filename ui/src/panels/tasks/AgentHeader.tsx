@@ -1,5 +1,5 @@
 import type { SubtaskBrief, Task, TaskListEntry } from '@seti/shared'
-import { OctagonX, Pin, Square, Terminal } from 'lucide-react'
+import { OctagonX, Pin, Square } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { FindButton } from '@/components/ChatFindBar'
 import { Hint } from '@/components/Hint'
@@ -15,6 +15,7 @@ import { ProcessesButton } from '@/panels/processes/ProcessesPanel'
 import type { AgentProcessesState } from '@/panels/processes/useAgentProcesses'
 import { AgentRequestsButton } from '@/panels/requests/AgentRequestsButton'
 import { CompactAgentHeader } from '@/panels/tasks/CompactAgentHeader'
+import { PanelButtons } from '@/panels/tasks/PanelButtons'
 import { PhoneHeader } from '@/panels/tasks/PhoneHeader'
 import { StatusLine } from '@/panels/tasks/StatusLine'
 import { SubagentsButton } from '@/panels/tasks/SubagentStrip'
@@ -22,9 +23,8 @@ import { LinkPrButton, TaskPrs } from '@/panels/tasks/TaskPrs'
 import { TaskTitle } from '@/panels/tasks/TaskTitle'
 import type { ActionHandlers, Running } from '@/panels/tasks/agent-actions'
 import type { AgentFrame } from '@/panels/tasks/agent-frame'
+import type { AgentPanel } from '@/panels/tasks/agent-panel'
 import { usePin } from '@/panels/tasks/usePin'
-import { TERMINAL_SHORTCUT } from '@/panels/terminal/terminal-shortcut'
-import { useOpenTerminal } from '@/panels/terminal/useOpenTerminal'
 
 /** Most PRs the header row shows, fewer when they do not fit one line; the rest open from a list. */
 const SHOWN_PRS = 4
@@ -77,26 +77,6 @@ function PinToggle({ task, onChanged }: { task: Task; onChanged: () => void }) {
   )
 }
 
-/** Opens a terminal as Ctrl+` does, labelled beside Files in the Calm header. */
-function TerminalButton() {
-  const open = useOpenTerminal()
-  return (
-    <Hint text={`Terminal (${TERMINAL_SHORTCUT})`}>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="gap-1.5"
-        onClick={() => {
-          void open()
-        }}
-      >
-        <Terminal />
-        Terminal
-      </Button>
-    </Hint>
-  )
-}
-
 interface AgentHeaderProps {
   task: TaskListEntry
   onChanged: () => void
@@ -118,6 +98,8 @@ interface AgentHeaderProps {
   on: ActionHandlers
   processes: AgentProcessesState
   filesPane: FilesPane
+  /** The Calm right panel, which the header's Files, Terminal and Processes open. */
+  panel: AgentPanel | null
 }
 
 /** The agent's header: compact in a frame, a phone's own, else the full desktop row. */
@@ -183,10 +165,13 @@ export function AgentHeader(props: AgentHeaderProps) {
           <AgentRequestsButton taskId={task.id} onToggle={on.requests} />
           <SubagentsButton taskId={task.id} subtasks={subtasks} />
           <FindButton onClick={on.find} />
-          <ProcessesButton processes={props.processes} />
+          {props.panel === null && <ProcessesButton processes={props.processes} />}
           <AgentModTabs taskId={task.id} />
-          <FilesToggle pane={props.filesPane} variant="ghost" />
-          {calm && <TerminalButton />}
+          {props.panel === null ? (
+            <FilesToggle pane={props.filesPane} variant="ghost" />
+          ) : (
+            <PanelButtons panel={props.panel} processes={props.processes} />
+          )}
           <HeaderLinkPr task={task} />
           <PinToggle task={task} onChanged={onChanged} />
           <ModHeaderActions agent={task.id} />

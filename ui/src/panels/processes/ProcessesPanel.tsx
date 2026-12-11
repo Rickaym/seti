@@ -227,7 +227,8 @@ interface PanelBodyProps {
   refresh: () => void
 }
 
-function PanelBody({ taskId, view, error, refresh }: PanelBodyProps) {
+/** The agent's memory, CPU, terminals, background shells and process tree, each with Stop. */
+export function ProcessesBody({ taskId, view, error, refresh }: PanelBodyProps) {
   const now = useNow(true)
   const stop = async (path: string, body: unknown, done: string) => {
     try {
@@ -357,13 +358,21 @@ export function ProcessesButton({ processes }: { processes: AgentProcessesState 
   )
 }
 
-/** The agent's background shells and live processes, with output and a stop button for each. */
-export function ProcessesSheet({ taskId, processes }: { taskId: string; processes: AgentProcessesState }) {
+/** The agent's background shells and live processes; `held` while the Calm panel shows them. */
+export function ProcessesSheet({
+  taskId,
+  processes,
+  held,
+}: {
+  taskId: string
+  processes: AgentProcessesState
+  held: boolean
+}) {
   const { polled } = processes
   const sheet = useRef<HTMLDivElement>(null)
   const pane = usePaneResize(sheet, PANES.processes, 'end')
   return (
-    <Sheet open={processes.open} onOpenChange={processes.setOpen}>
+    <Sheet open={processes.open && !held} onOpenChange={processes.setOpen}>
       <SheetContent
         ref={sheet}
         side="right"
@@ -391,7 +400,7 @@ export function ProcessesSheet({ taskId, processes }: { taskId: string; processe
           </Button>
         </div>
         <ErrorBoundary name="Processes" resetKey={taskId}>
-          <PanelBody taskId={taskId} view={polled.data} error={polled.error} refresh={polled.refresh} />
+          <ProcessesBody taskId={taskId} view={polled.data} error={polled.error} refresh={polled.refresh} />
         </ErrorBoundary>
       </SheetContent>
     </Sheet>

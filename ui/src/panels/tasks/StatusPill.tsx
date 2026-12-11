@@ -117,7 +117,10 @@ interface StatusLightProps {
 
 /** The status as a small glyph for one-line list rows, named by its label and tooltip. */
 export function StatusLight({ status, place, subagents = 0, agent, className }: StatusLightProps) {
-  const glyph = (
+  const [calm] = useCalmLayout()
+  const glyph = calm ? (
+    <StatusGlyph state={status} label={null} />
+  ) : (
     <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden>
       <Glyph status={status} />
     </svg>
@@ -128,7 +131,7 @@ export function StatusLight({ status, place, subagents = 0, agent, className }: 
         role="img"
         aria-label={statusLabel(status)}
         data-status-light=""
-        className={cn(LIGHT_SLOT, GLYPH_COLOUR[status], className)}
+        className={cn(LIGHT_SLOT, calm ? 'size-4' : GLYPH_COLOUR[status], className)}
       >
         <ModStatusMarker
           status={status}
@@ -142,6 +145,16 @@ export function StatusLight({ status, place, subagents = 0, agent, className }: 
 }
 
 export function ArchivedLight() {
+  const [calm] = useCalmLayout()
+  if (calm) {
+    return (
+      <Hint text="archived">
+        <span className={LIGHT_SLOT}>
+          <StatusGlyph state="archived" />
+        </span>
+      </Hint>
+    )
+  }
   return (
     <Hint text="archived">
       <span role="img" aria-label="archived" className={cn(LIGHT_SLOT, 'text-muted-foreground')}>

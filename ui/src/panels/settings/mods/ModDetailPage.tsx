@@ -2,12 +2,11 @@ import type { ModDetail, ModInfo } from '@seti/shared'
 import { Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
-import { PageHeader } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { useMods } from '@/hooks/useMods'
 import { navigate } from '@/lib/route'
-import { SettingsBody, SettingsPageBack } from '../layout'
+import { SettingsBody, SettingsDetailHeader } from '../layout'
 import { ModIdentity } from './ModIdentity'
 import { ModBadges, ModToggle } from './ModRow'
 import { ModStart } from './ModStart'
@@ -118,10 +117,7 @@ function ThirdPartyActions({ mod }: { mod: ModInfo }) {
 
 function Missing({ id, error }: { id: string; error: string | null }) {
   return (
-    <SettingsBody
-      narrow
-      header={<PageHeader level={2} title="Mods" back={<SettingsPageBack page="mods" label="mods" />} />}
-    >
+    <SettingsBody narrow header={<SettingsDetailHeader title="Mods" parent="mods" label="mods" />}>
       <p className={error === null ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
         {error ?? `Seti has no mod ${id}. It may have been uninstalled.`}
       </p>
@@ -138,10 +134,7 @@ export function ModDetailPage({ id, tab }: { id: string; tab: string | null }) {
   const [shown, setShown] = useState(tab)
   if (mod === undefined) {
     return data === undefined && error === null ? (
-      <SettingsBody
-        narrow
-        header={<PageHeader level={2} title="Mods" back={<SettingsPageBack page="mods" label="mods" />} />}
-      >
+      <SettingsBody narrow header={<SettingsDetailHeader title="Mods" parent="mods" label="mods" />}>
         <p className="text-sm text-muted-foreground">Loading...</p>
       </SettingsBody>
     ) : (
@@ -157,10 +150,10 @@ export function ModDetailPage({ id, tab }: { id: string; tab: string | null }) {
   return (
     <SettingsBody
       header={
-        <PageHeader
-          level={2}
+        <SettingsDetailHeader
           title={mod.display_name}
-          back={<SettingsPageBack page="mods" label="mods" />}
+          parent="mods"
+          label="mods"
           heading={
             <ModIdentity
               icon={mod.icon}
