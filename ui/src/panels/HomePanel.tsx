@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Orbit, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PageHeader } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -32,11 +32,17 @@ function graphLabel(model: GraphModel): string {
 function EmptyGraph() {
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+      <span
+        aria-hidden
+        className="hidden size-11 items-center justify-center rounded-xl bg-secondary text-muted-foreground calm:flex"
+      >
+        <Orbit className="size-5" />
+      </span>
       <p className="text-sm text-muted-foreground">
         No agents yet. Each agent you start shows here with its repos and tools.
       </p>
       <Button
-        className="pointer-events-auto"
+        className="pointer-events-auto calm:h-9 calm:rounded-[10px] calm:px-3.5 calm:text-sm"
         onClick={() => {
           openStartPage()
         }}
@@ -114,7 +120,7 @@ export function HomePanel() {
         </div>
         <aside
           aria-label="Metrics"
-          className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l border-border p-4 max-md:w-full max-md:overflow-visible max-md:border-t max-md:border-l-0 max-md:p-3"
+          className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l border-border p-4 max-md:w-full max-md:overflow-visible max-md:border-t max-md:border-l-0 max-md:p-3 calm:gap-5 calm:px-4 calm:py-5"
         >
           {summary === null ? (
             <p className="text-xs text-muted-foreground">Counting what shipped...</p>

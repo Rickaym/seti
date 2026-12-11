@@ -5,6 +5,10 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { WIDE_BUTTON, WIDE_LABEL } from '@/lib/wide-label'
 
+/** In the Calm layout a toggle is a quiet button; pressed, it takes the selected surface. */
+const CALM_TOGGLE =
+  'calm:rounded-lg calm:border-transparent calm:bg-transparent calm:text-muted-foreground calm:shadow-none calm:hover:bg-accent calm:hover:text-foreground calm:aria-pressed:border-transparent calm:aria-pressed:bg-accent calm:aria-pressed:text-foreground calm:dark:border-transparent calm:dark:bg-transparent calm:dark:hover:bg-accent calm:dark:aria-pressed:border-transparent calm:dark:aria-pressed:bg-accent'
+
 /** An on/off mode shown as one pressed or unpressed button, like ClickUp's Me Mode. */
 export function ToggleButton({
   pressed,
@@ -46,6 +50,7 @@ export function ToggleButton({
         }}
         className={cn(
           'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary dark:aria-pressed:border-primary dark:aria-pressed:bg-primary/20',
+          CALM_TOGGLE,
           iconOnly && wideLabel && WIDE_BUTTON,
         )}
       >

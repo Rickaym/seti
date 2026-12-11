@@ -52,6 +52,10 @@ const templateHint = (perScreen: number | null) =>
     ? 'every panel in one screen'
     : `up to ${String(perScreen)} a screen, up to ${String(templateAcross(perScreen))} a row`
 
+/** In the Calm layout the toolbar's buttons are quiet, like its toggles. */
+const QUIET =
+  'calm:rounded-lg calm:border-transparent calm:bg-transparent calm:text-muted-foreground calm:shadow-none calm:hover:bg-accent calm:hover:text-foreground calm:dark:border-transparent calm:dark:bg-transparent calm:dark:hover:bg-accent'
+
 /** Picks the most panels one screen holds; Tidy and new panels follow it, extra panels go below. */
 function TemplatePicker() {
   const { perScreen } = useGrid()
@@ -59,7 +63,12 @@ function TemplatePicker() {
     <DropdownMenu modal={false}>
       <Hint text={`Panels per screen: ${templateHint(perScreen)}`}>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" aria-label={`Panels per screen: ${templateLabel(perScreen)}`}>
+          <Button
+            variant="outline"
+            size="sm"
+            className={QUIET}
+            aria-label={`Panels per screen: ${templateLabel(perScreen)}`}
+          >
             <TemplateThumb perScreen={perScreen} className="h-3 w-4" />
             {perScreen === null ? 'Fit' : String(perScreen)}
           </Button>
@@ -97,7 +106,7 @@ export function GridToolbar() {
     <div
       role="group"
       aria-label="Grid layout"
-      className="flex shrink-0 items-center gap-1.5 border-b border-border bg-background px-3 py-2"
+      className="flex shrink-0 items-center gap-1.5 border-b border-border bg-background px-3 py-2 calm:gap-1 calm:px-4"
     >
       <ToggleButton
         pressed={!listHidden}
@@ -111,7 +120,7 @@ export function GridToolbar() {
       />
       <p className="mr-auto min-w-0 truncate text-xs text-muted-foreground tabular-nums">{panelCount(count)}</p>
       <Hint text="Add a terminal to the grid, in the home folder">
-        <Button variant="outline" size="sm" onClick={addTerminalTile}>
+        <Button variant="outline" size="sm" className={QUIET} onClick={addTerminalTile}>
           <Terminal />
           Terminal
         </Button>
@@ -131,13 +140,13 @@ export function GridToolbar() {
             : `Lay the panels out ${templateHint(perScreen)}, in even rows, the rest on screens below`
         }
       >
-        <Button variant="outline" size="sm" disabled={count === 0} onClick={tidyGrid}>
+        <Button variant="outline" size="sm" className={QUIET} disabled={count === 0} onClick={tidyGrid}>
           <Rows3 />
           Tidy
         </Button>
       </Hint>
       <Hint text="Take every panel out; agents keep running">
-        <Button variant="outline" size="sm" disabled={count === 0} onClick={clearGrid}>
+        <Button variant="outline" size="sm" className={QUIET} disabled={count === 0} onClick={clearGrid}>
           <Eraser />
           Clear
         </Button>
