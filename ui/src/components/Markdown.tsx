@@ -94,6 +94,9 @@ const PRE = cn(
   NO_LIGATURES,
 )
 
+/** A one-line block wraps, clear of its copy button, rather than scroll sideways. */
+const ONE_LINE = 'overflow-x-hidden pr-9 whitespace-pre-wrap wrap-anywhere'
+
 /** A fenced block coloured by its tag, or by a cheap guess when it has none, with a copy button. */
 function FenceCode({ code, classes }: Fence) {
   const language = useMemo(
@@ -102,7 +105,7 @@ function FenceCode({ code, classes }: Fence) {
   )
   return (
     <div className="group/code relative">
-      <pre className={cn(PRE, CODE_COPY_ROOM)}>
+      <pre className={cn(PRE, CODE_COPY_ROOM, !code.replace(/\n$/, '').includes('\n') && ONE_LINE)}>
         <HighlightedCode
           code={code}
           language={language}
