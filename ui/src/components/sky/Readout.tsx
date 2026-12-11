@@ -28,7 +28,7 @@ export function WeatherWords({ report, className }: { report: ModSkyReport | nul
 }
 
 /** "Sunset 04:02 PM", or tomorrow's sunrise once the sun has set. */
-export function SunWords() {
+function SunWords() {
   const { sky, now } = useSkyReading()
   const event = upcomingSunEvent(sky, now)
   if (event === null) {
