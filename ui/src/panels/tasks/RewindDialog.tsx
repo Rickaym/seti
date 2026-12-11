@@ -70,7 +70,7 @@ function TargetList({ targets, onPick }: { targets: RewindTarget[] | null; onPic
           tabIndex={-1}
           aria-selected={index === active}
           className={cn(
-            'flex cursor-pointer items-baseline gap-3 px-2 py-1.5',
+            'flex cursor-pointer items-baseline gap-3 px-2 py-1.5 calm:rounded-lg calm:px-2.5 calm:py-2',
             index === active && 'bg-accent text-accent-foreground',
           )}
           onMouseEnter={() => {
@@ -151,7 +151,7 @@ function RestoreChoice({
     <>
       <div className="space-y-2">
         <p className="text-muted-foreground">Rewind to just before this prompt:</p>
-        <blockquote className="max-h-32 overflow-y-auto border-l-2 border-primary/50 bg-primary/5 px-3 py-2 whitespace-pre-wrap">
+        <blockquote className="max-h-32 overflow-y-auto border-l-2 border-primary/50 bg-primary/5 px-3 py-2 whitespace-pre-wrap calm:rounded-[10px] calm:border calm:border-border calm:bg-accent calm:px-3.5 calm:py-2.5">
           {target.text}
         </blockquote>
         <p className="text-muted-foreground">

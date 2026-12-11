@@ -36,12 +36,12 @@ const whereOf = (connector: McpConnector) => {
 
 function ConnectorRow({ connector, onOpen }: { connector: McpConnector; onOpen: () => void }) {
   return (
-    <li className="border-b border-border last:border-b-0">
+    <li className="border-b border-border last:border-b-0 calm:border-b-0">
       <button
         type="button"
         aria-label={connector.title}
         onClick={onOpen}
-        className="flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-accent pointer-coarse:min-h-11"
+        className="flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-accent pointer-coarse:min-h-11 calm:rounded-[10px] calm:py-2.5"
       >
         <ServiceIcon icon={connector.icon} fallback={Plug} className="mt-0.5" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -75,7 +75,15 @@ function Group({
   }
   return (
     <section aria-label={label}>
-      <h3 className={cn('bg-muted/40 px-3 py-1', SECTION_LABEL)}>{label}</h3>
+      <h3
+        className={cn(
+          'bg-muted/40 px-3 py-1',
+          SECTION_LABEL,
+          'calm:bg-transparent calm:pt-3 calm:text-xs calm:font-medium calm:tracking-normal calm:normal-case',
+        )}
+      >
+        {label}
+      </h3>
       <ul>
         {connectors.map((connector) => (
           <ConnectorRow
@@ -141,7 +149,7 @@ export function ConnectorCatalogDialog({
             }}
           />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto text-xs" aria-busy={loading || busy}>
+        <div className="min-h-0 flex-1 overflow-y-auto text-xs calm:px-1.5 calm:pb-1.5" aria-busy={loading || busy}>
           <Group label="Common" connectors={common} onOpen={open} />
           {searching && <Group label="MCP Registry" connectors={registry} onOpen={open} />}
           {error !== '' && (

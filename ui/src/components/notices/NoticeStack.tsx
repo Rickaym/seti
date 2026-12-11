@@ -58,7 +58,7 @@ export function NoticeStackView({ route, anchor }: ViewProps) {
         <Button
           size="sm"
           variant="outline"
-          className={`pointer-events-auto w-fit self-end bg-popover ${NOTICE_BUTTON}`}
+          className={`pointer-events-auto w-fit self-end bg-popover calm:rounded-lg ${NOTICE_BUTTON}`}
           onClick={more}
         >
           +{hidden.length} more

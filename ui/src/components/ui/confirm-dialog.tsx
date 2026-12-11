@@ -1,9 +1,15 @@
 import { Check, Loader2, Trash2, X } from 'lucide-react'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { CALM_ICON_TILE } from '@/components/ui/calm-overlay'
 import { ConfirmContext, type ConfirmFn, type ConfirmOptions } from '@/components/ui/confirm-context'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useSingleFlight } from '@/hooks/useSingleFlight'
+import { cn } from '@/lib/utils'
+
+/** Calm draws a removal's answer as a failure outline and its icon on a faint failure tile. */
+const CALM_REMOVE = 'calm:border-destructive/40 calm:bg-card calm:hover:bg-destructive/10 dark:calm:bg-card'
+const CALM_REMOVE_TILE = 'calm:bg-destructive/15 calm:text-destructive'
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -19,7 +25,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const VariantIcon = options.variant === 'destructive' ? Trash2 : Check
+  const removes = options.variant === 'destructive'
+  const VariantIcon = removes ? Trash2 : Check
   const ConfirmIcon = options.icon ?? VariantIcon
 
   const close = (result: boolean) => {
@@ -46,11 +53,20 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           }
         }}
       >
-        <DialogContent className="!max-w-sm gap-4">
-          <DialogHeader>
+        <DialogContent className="!max-w-sm gap-4 calm:!max-w-md">
+          <DialogHeader
+            className="calm:gap-2.5"
+            lead={
+              (removes || options.icon !== undefined) && (
+                <span aria-hidden className={cn('hidden', CALM_ICON_TILE, removes && CALM_REMOVE_TILE)}>
+                  <ConfirmIcon className="size-4" />
+                </span>
+              )
+            }
+          >
             <DialogTitle>{options.title ?? 'Confirm'}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-2 text-sm">
+          <div className="space-y-2 text-sm calm:-mt-1">
             <p className={options.detail === undefined ? 'text-muted-foreground' : 'text-foreground'}>
               {options.message}
             </p>
@@ -60,6 +76,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <Button
               variant="outline"
               size="sm"
+              className="calm:h-9 calm:border-transparent calm:bg-transparent calm:px-3.5 calm:text-sm calm:dark:bg-transparent calm:[&>svg]:hidden"
               disabled={pending}
               onClick={() => {
                 close(false)
@@ -69,8 +86,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               {options.cancelLabel ?? 'Cancel'}
             </Button>
             <Button
-              variant={options.variant === 'destructive' ? 'destructive' : 'default'}
+              variant={removes ? 'destructive' : 'default'}
               size="sm"
+              className={cn('calm:h-9 calm:px-3.5 calm:text-sm', removes && CALM_REMOVE)}
               disabled={pending}
               aria-busy={pending}
               onClick={() => void accept()}

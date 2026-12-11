@@ -42,7 +42,9 @@ export function ToastNoticeCard({ notice, layout, onAct, onDismiss }: CardProps)
       onDismiss={onDismiss}
     >
       <div className="flex min-w-0 flex-col gap-0.5 text-sm">
-        <div className={cn('min-w-0 break-words', typeof title === 'string' && 'line-clamp-2')}>{title}</div>
+        <div className={cn('min-w-0 break-words calm:font-medium', typeof title === 'string' && 'line-clamp-2')}>
+          {title}
+        </div>
         {description !== null && (
           <div
             className={cn(

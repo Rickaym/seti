@@ -12,6 +12,7 @@ import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { Z_NOTICES } from '@/lib/stacking'
 import { cn } from '@/lib/utils'
 import { answerPermission } from '@/panels/requests/answer'
+import { CALM_ANSWER } from '@/panels/tasks/calm-classes'
 import { STACK_GAP, STACK_OBSTACLES } from './stack-place'
 import type { NoticeEntries } from './use-notice-entries'
 import { useStack } from './use-stack'
@@ -70,7 +71,7 @@ function BarAnswer({ answer, layout, onSettled }: AnswerProps) {
   return (
     <Button
       size="sm"
-      className={cn('mr-1 shrink-0', NOTICE_BUTTON, ARMING)}
+      className={cn('mr-1 shrink-0', NOTICE_BUTTON, ARMING, CALM_ANSWER)}
       disabled={busy}
       aria-disabled={!gate.armed}
       aria-label={`${answer.label}: ${answer.agent}`}
@@ -164,6 +165,8 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
       {...entryData(newest, hidden)}
       className={cn(
         'fixed left-[calc(1rem+env(safe-area-inset-left))] flex h-11 items-center border border-border bg-popover text-popover-foreground shadow-md typing:hidden',
+        'calm:rounded-[14px] calm:border-input calm:shadow-xl calm:data-[notice-tone=failure]:border-destructive/45',
+        'calm:[&_[data-slot=button]]:rounded-lg',
         (newest === undefined || hidden) && 'hidden',
       )}
       style={{ bottom: spot.bottom, right: spot.right, zIndex: Z_NOTICES }}
@@ -177,7 +180,9 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
         <BarIcon entry={newest} />
         <span className="min-w-0 flex-1 truncate">{line}</span>
         {more > 0 && (
-          <span className="shrink-0 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums">+{more}</span>
+          <span className="shrink-0 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums calm:rounded-md">
+            +{more}
+          </span>
         )}
       </button>
       {newest !== undefined && <BarDismiss entry={newest} onDismiss={entries.dismiss} />}
@@ -214,7 +219,7 @@ export function NoticeChip({ count, onOpen }: { count: number; onOpen: () => voi
       style={{ zIndex: Z_NOTICES }}
       onClick={onOpen}
     >
-      <span className="flex items-center gap-1 border border-border bg-popover px-1.5 py-0.5 text-xs text-popover-foreground tabular-nums shadow-sm">
+      <span className="flex items-center gap-1 border border-border bg-popover px-1.5 py-0.5 text-xs text-popover-foreground tabular-nums shadow-sm calm:rounded-full calm:px-2">
         <Bell className="size-3.5" aria-hidden />
         {count}
       </span>

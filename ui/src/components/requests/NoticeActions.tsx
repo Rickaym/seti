@@ -15,8 +15,10 @@ import { Input } from '@/components/ui/input'
 import type { MessageDraft } from '@/hooks/useMessageEdit'
 import type { QuickAnswers } from '@/lib/request-weight'
 import { Z_NOTICE_MENU } from '@/lib/stacking'
+import { cn } from '@/lib/utils'
 import { shownLabel } from '@/panels/questions/drafts'
 import { answerPermission, answerQuestions } from '@/panels/requests/answer'
+import { CALM_ANSWER } from '@/panels/tasks/calm-classes'
 import { useAnswer, type AnswerGate, type Settled } from './use-answer'
 
 const OUTCOMES: Record<PermissionDecision, string> = { allow: 'Allowed', always: 'Always allowed', deny: 'Denied' }
@@ -76,7 +78,7 @@ function PermissionButtons({ request, agent, always, unread, draft, sendRef, gat
         <Hint text={hold ?? 'Allow this call once'}>
           <Button
             size="sm"
-            className={`${NOTICE_BUTTON} ${ARMING}`}
+            className={cn(NOTICE_BUTTON, ARMING, CALM_ANSWER, always && 'calm:rounded-r-none!')}
             disabled={busy}
             ref={sendRef}
             {...gated({ ...gate, armed: gate.armed && hold === null })}
@@ -96,7 +98,12 @@ function PermissionButtons({ request, agent, always, unread, draft, sendRef, gat
             <DropdownMenuTrigger asChild>
               <Button
                 size="icon-sm"
-                className={`border-l border-primary-foreground/20 ${NOTICE_BUTTON} ${ARMING}`}
+                className={cn(
+                  'border-l border-primary-foreground/20 calm:rounded-l-none! calm:border-attention-foreground/20',
+                  NOTICE_BUTTON,
+                  ARMING,
+                  CALM_ANSWER,
+                )}
                 {...gated({ ...gate, armed: gate.armed && hold === null })}
                 disabled={busy}
                 aria-label={`More answers: ${agent}`}
@@ -145,7 +152,7 @@ function OptionButtons({ question, agent, options, gate, onSettled }: QuestionPr
       <Button
         size="sm"
         variant={index === 0 ? 'default' : 'outline'}
-        className={`max-w-40 ${NOTICE_BUTTON} ${ARMING}`}
+        className={cn('max-w-40', NOTICE_BUTTON, ARMING, index === 0 && CALM_ANSWER)}
         disabled={busy}
         {...gated(gate)}
         aria-label={`${shownLabel(label)}: ${agent}`}
@@ -167,7 +174,7 @@ function OptionMenu({ question, agent, options, gate, onSettled }: QuestionProps
       <DropdownMenuTrigger asChild>
         <Button
           size="sm"
-          className={`${NOTICE_BUTTON} ${ARMING}`}
+          className={cn(NOTICE_BUTTON, ARMING, CALM_ANSWER)}
           disabled={busy}
           {...gated(gate)}
           aria-label={`Choose an answer: ${agent}`}
@@ -225,7 +232,7 @@ function TextAnswer({ question, agent, gate, onSettled }: TextProps) {
       <Button
         type="submit"
         size="sm"
-        className={`${NOTICE_BUTTON} ${ARMING}`}
+        className={cn(NOTICE_BUTTON, ARMING, CALM_ANSWER)}
         disabled={busy || other === ''}
         {...gated(gate)}
         aria-label={`Send: ${agent}`}

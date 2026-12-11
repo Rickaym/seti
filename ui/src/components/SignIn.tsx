@@ -4,10 +4,30 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { apiGet, apiPost, errorText, SIGN_IN_REQUIRED } from '@/api'
 import { DemoNotice } from '@/components/DemoNotice'
 import { Button } from '@/components/ui/button'
+import { CALM_CONTROLS } from '@/components/ui/calm-overlay'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { demoResetsAt, enterDemo } from '@/lib/demo'
 import { passkeysWork, setUpPasskey, signInWithPasskey } from '@/lib/passkeys'
+import { cn } from '@/lib/utils'
+
+/** Calm signs in on the page itself: a column under the wordmark, no card and no sky bar. */
+const CALM_PAGE = 'calm:items-start calm:pt-[max(4rem,16vh)]'
+const CALM_CARD = cn(
+  'calm:max-w-95 calm:bg-transparent calm:ring-0 calm:[&_[data-slot=button]]:h-10 calm:[&_[data-slot=input]]:h-10',
+  CALM_CONTROLS,
+)
+const CALM_TITLE = 'calm:text-center calm:font-heading calm:text-[1.875rem]/tight calm:font-medium'
+const CALM_BIG = 'calm:h-11! calm:rounded-xl! calm:text-[0.9375rem]'
+
+/** The wordmark above the title; the classic card shows none. */
+function CalmWordmark() {
+  return (
+    <p aria-hidden className="hidden text-center text-xl font-semibold tracking-tight calm:block">
+      Seti
+    </p>
+  )
+}
 
 /** Runs one sign-in attempt at a time and keeps its error for the alert. */
 function useAttempt(onSignedIn: () => void) {
@@ -98,15 +118,16 @@ function DemoSignInPage({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <div className="flex h-dvh flex-col bg-background">
       <DemoNotice />
-      <main className="flex flex-1 items-center justify-center p-4">
-        <Card className="w-full max-w-md">
+      <main className={cn('flex flex-1 items-center justify-center p-4', CALM_PAGE)}>
+        <Card className={cn('w-full max-w-md', CALM_CARD)}>
           <CardContent className="space-y-5 text-sm">
-            <h1 className="text-base font-semibold">Seti demo</h1>
+            <CalmWordmark />
+            <h1 className={cn('text-base font-semibold', CALM_TITLE)}>Seti demo</h1>
             <p className="text-muted-foreground">
               Look around a made-up team's Seti: agents at work, a permission prompt, pull requests and the EA. The
               agents follow a script and nothing runs anywhere.
             </p>
-            <Button className="w-full" disabled={busy} onClick={() => void run(enterDemo)}>
+            <Button className={cn('w-full', CALM_BIG)} disabled={busy} onClick={() => void run(enterDemo)}>
               <LogIn />
               {busy ? 'Entering...' : 'Enter demo'}
             </Button>
@@ -127,12 +148,13 @@ function SignInPage({ state, onSignedIn }: { state: AuthState; onSignedIn: () =>
   const webauthn = passkeysWork()
   const [setup, setSetup] = useState(!state.passkeys && !state.local)
   return (
-    <main className="flex h-dvh items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
+    <main className={cn('flex h-dvh items-center justify-center bg-background p-4', CALM_PAGE)}>
+      <Card className={cn('w-full max-w-md', CALM_CARD)}>
         <CardContent className="space-y-5 text-sm">
-          <h1 className="text-base font-semibold">Sign in to Seti</h1>
+          <CalmWordmark />
+          <h1 className={cn('text-base font-semibold', CALM_TITLE)}>Sign in to Seti</h1>
           {state.passkeys && webauthn && (
-            <Button className="w-full" disabled={busy} onClick={() => void run(signInWithPasskey)}>
+            <Button className={cn('w-full', CALM_BIG)} disabled={busy} onClick={() => void run(signInWithPasskey)}>
               <KeyRound />
               Passkey
             </Button>
