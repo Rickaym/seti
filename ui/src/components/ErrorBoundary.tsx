@@ -101,7 +101,7 @@ function RowFallback({ name, error, componentStack, className }: Omit<FallbackPr
 
 /** A crashed panel in the Calm layout: centred under a failure tile, with rounded controls. */
 const CALM_FALLBACK =
-  'calm:items-center calm:text-center calm:[&_[data-slot=button]]:rounded-lg calm:[&_[data-slot=button]]:h-9 calm:[&_[data-slot=button]]:px-3.5 calm:[&_[data-slot=button]]:text-sm'
+  'calm:items-center calm:text-center calm:[&_[data-slot=button]]:h-9 calm:[&_[data-slot=button]]:px-3.5 calm:[&_[data-slot=button]]:text-sm'
 
 /** A status bar slot and a transcript line stay quiet for the moment before the page reloads. */
 const UPDATING_CLASS: Record<FallbackKind, string> = { panel: 'p-6', inline: 'p-3', row: 'sr-only', item: 'sr-only' }

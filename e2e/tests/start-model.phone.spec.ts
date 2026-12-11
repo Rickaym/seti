@@ -12,7 +12,7 @@ test('a phone picks a Claude model for a new agent and the agent starts on it', 
   const main = page.getByRole('main')
   await main.getByRole('button', { name: 'New agent' }).tap()
   const model = main.getByRole('combobox', { name: 'Model' })
-  await expect(model).toHaveText('Default')
+  await expect(model).toHaveText('Default model')
   await expectTouchTarget(model, 'model select')
   await tapOption(model, 'Sonnet')
   await expect(model).toHaveText('Sonnet')

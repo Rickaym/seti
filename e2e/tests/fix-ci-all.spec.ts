@@ -33,6 +33,6 @@ test('the header has no Fix CI while no linked PR fails', async ({ page, request
   await linkPrs(agent.id, [prUrl(QUIET, 1)])
   await page.goto(`/#agents/${agent.id}`)
   const main = page.getByRole('main')
-  await expect(main.getByRole('group', { name: 'Pull request quiet#1' })).toContainText('ci pass')
+  await expect(main.getByRole('group', { name: 'Pull request quiet#1' })).toContainText('CI pass')
   await expect(main.getByRole('button', { name: 'Fix CI', exact: true })).toHaveCount(0)
 })

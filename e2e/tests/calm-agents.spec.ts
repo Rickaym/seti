@@ -99,6 +99,7 @@ test("Archive shows on a row on hover and on every row from a group heading's me
   await expect(archive).toHaveCSS('opacity', '0')
   await rowOf(sidebar(page), seeded.plain).hover()
   await expect(archive).toHaveCSS('opacity', '1')
+  await expect(rowOf(sidebar(page), seeded.plain).locator('[data-row-title] + span')).toHaveCSS('opacity', '0')
   await archive.hover()
   await expect(page.getByRole('tooltip')).toContainText('Archive: leaves the list until you restore it')
   await archive.click()

@@ -10,14 +10,14 @@ test('the model list takes the dark theme and picks from the keyboard with type-
   await page.goto('/#agents/new')
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
   const model = page.getByRole('main').getByRole('combobox', { name: 'Model' })
-  await expect(model).toHaveText('Default')
+  await expect(model).toHaveText('Default model')
 
   await model.focus()
   await page.keyboard.press('Enter')
   const list = listOf(page)
   await expect(list).toBeVisible()
   await expect(list.getByRole('group', { name: 'Claude Code' })).toBeVisible()
-  await expect(list.getByRole('option', { name: 'Default' })).toHaveAttribute('aria-selected', 'true')
+  await expect(list.getByRole('option', { name: 'Default model' })).toHaveAttribute('aria-selected', 'true')
   expect(await surfaceOf(list)).toEqual({
     background: await tokenColour(page, '--popover'),
     text: await tokenColour(page, '--popover-foreground'),

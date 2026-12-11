@@ -20,7 +20,7 @@ test('the start box lists only the models that passed the checks, and the API re
     const list = await openList(model)
     await expect(list.locator('[data-slot=select-label]')).toHaveText(['Claude Code', 'Codex'])
     await expect(list.getByRole('group', { name: 'Claude Code' }).getByRole('option')).toHaveText([
-      'Default',
+      'Default model',
       'Opus',
       'Haiku',
     ])
