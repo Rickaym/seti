@@ -1,11 +1,14 @@
+import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
+import { codexProgram } from './codex-status.js'
 import { CLAUDE_HOME } from './config.js'
 import { launchPlan } from './launch-plan.js'
 import { sandboxFrom } from './launcher.js'
 import type { Manifest } from './root-move-manifest.js'
 import { rewritten } from './root-move-plan.js'
+import { sdkClaude } from './runtimes/claude/bin.js'
 import { projectSlug } from './sandbox-mounts.js'
 import type { MovedFrom } from './sandbox-moved.js'
 import { stopTaskSandbox } from './task-sandbox.js'
@@ -16,16 +19,57 @@ export interface VerifyCheck {
   problem: string | null
 }
 
+/** What a run in the sandbox gave: the script's exit and output, and the turn program's start. */
+interface SandboxRan {
+  code: number | null
+  out: string
+  /** The program a turn starts, with why it failed to start in the sandbox, or null when it ran. */
+  start: { program: string; problem: string | null } | null
+}
+
 /** Runs a script in the agent's sandbox as its next turn would get it; null without a sandbox. */
-export type SandboxRun = (task: Task, script: string) => Promise<{ code: number | null; out: string } | null>
+export type SandboxRun = (task: Task, script: string) => Promise<SandboxRan | null>
 
 const RUN_TIMEOUT_MS = 120_000
+const OUTPUT_MAX = 400
 
 export const check = (name: string, problem: string | null): VerifyCheck => ({ check: name, problem })
 
+/** The program a turn of the agent starts, which its sandbox mounts read-only at its own path. */
+async function turnProgram(task: Task): Promise<string | null> {
+  switch (task.runtime) {
+    case 'claude':
+      return sdkClaude()
+    case 'codex':
+      return codexProgram()
+    case 'gemini':
+      return process.execPath
+  }
+}
+
+async function finished(child: ChildProcess): Promise<{ code: number | null; out: string; err: string }> {
+  let out = ''
+  let err = ''
+  child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()))
+  child.stderr?.on('data', (chunk: Buffer) => (err += chunk.toString()))
+  const code = await new Promise<number | null>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      reject(new Error('the checks in the sandbox did not end within two minutes'))
+    }, RUN_TIMEOUT_MS)
+    child.once('error', reject)
+    child.once('exit', (exit) => {
+      clearTimeout(timer)
+      resolve(exit)
+    })
+  })
+  return { code, out, err }
+}
+
 /**
  * Builds the agent's sandbox from the plan its next turn would get, but never its Docker engine,
- * runs the script, and stops the proxy and ssh agent the build started.
+ * starts the program a turn starts with `--version` through the same mounts, runs the script,
+ * and stops the proxy and ssh agent the build started.
  */
 export const runInSandbox: SandboxRun = async (task, script) => {
   const plan = await launchPlan(task)
@@ -37,21 +81,15 @@ export const runInSandbox: SandboxRun = async (task, script) => {
     if (sandbox === null) {
       return null
     }
-    const child = sandbox.spawn('sh', ['-c', script], { stdin: 'ignore' })
-    let out = ''
-    child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()))
-    const code = await new Promise<number | null>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        child.kill('SIGKILL')
-        reject(new Error('the checks in the sandbox did not end within two minutes'))
-      }, RUN_TIMEOUT_MS)
-      child.once('error', reject)
-      child.once('exit', (exit) => {
-        clearTimeout(timer)
-        resolve(exit)
-      })
-    })
-    return { code, out }
+    const program = await turnProgram(task)
+    let start: SandboxRan['start'] = null
+    if (program !== null) {
+      const ran = await finished(sandbox.spawn(program, ['--version'], { stdin: 'ignore' }))
+      const problem = `exited ${String(ran.code)}: ${ran.err.trim().slice(-OUTPUT_MAX)}`
+      start = { program, problem: ran.code === 0 ? null : problem }
+    }
+    const { code, out } = await finished(sandbox.spawn('sh', ['-c', script], { stdin: 'ignore' }))
+    return { code, out, start }
   } finally {
     await stopTaskSandbox(task.id)
   }
@@ -108,7 +146,8 @@ export async function inSandboxChecks(
     return [check('the sandbox', null)]
   }
   const lines = new Set(ran.out.split('\n'))
-  return tests.map(([name]) => check(name, lines.has(`${name} ok`) ? null : 'failed in the sandbox'))
+  const start = ran.start === null ? [] : [check(`a turn's program ${ran.start.program} starts`, ran.start.problem)]
+  return [...start, ...tests.map(([name]) => check(name, lines.has(`${name} ok`) ? null : 'failed in the sandbox'))]
 }
 
 /**
