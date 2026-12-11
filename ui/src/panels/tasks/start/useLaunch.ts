@@ -2,7 +2,7 @@ import type { Task } from '@seti/shared'
 import { useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { sendAsUser } from '@/hooks/usePendingSends'
-import { useTasks } from '@/hooks/useTasks'
+import { refreshTasks, useTasks } from '@/hooks/useTasks'
 import { drafts, taskDraftKey } from '@/lib/drafts'
 import { DOCK_MS, fadeAway, fadeIn, slideFrom, type Box } from '@/lib/motion'
 import { navigate } from '@/lib/route'
@@ -172,6 +172,7 @@ export function useLaunch(start: StartAgent, parts: LaunchParts, routeId: string
     let live = true
     void warmTranscript(taskId, Date.now() + PAINT_WAIT_MS, () => live).then((done) => {
       if (live) {
+        refreshTasks()
         setWarm(done)
       }
     })

@@ -1,5 +1,6 @@
 import type { WirePage } from '@seti/shared'
 import { apiGet } from '@/api'
+import { refreshTasks } from '@/hooks/useTasks'
 import { fadeIn } from '@/lib/motion'
 import { cacheTranscript } from '@/lib/transcript-cache'
 import { asEvents } from '@/lib/wire'
@@ -67,8 +68,12 @@ const ARRIVING = [
   '[data-testid="message-box"] > :last-child > :not(:first-child)',
 ].join(', ')
 
-/** Once the agent's view has replaced the start page: fades in what is new and lands the focus. */
+/**
+ * Once the agent's view has replaced the start page: fades in what is new and lands the focus.
+ * The list is asked again, as its status may predate a first turn that ended meanwhile.
+ */
 export function arrive(focus: { land: (target: HTMLElement | null) => void }): void {
+  refreshTasks()
   const main = document.querySelector('main')
   for (const part of main?.querySelectorAll(ARRIVING) ?? []) {
     fadeIn(part)
