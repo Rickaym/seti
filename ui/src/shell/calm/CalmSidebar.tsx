@@ -1,5 +1,5 @@
 import { ChevronLeft, Plus, Search } from 'lucide-react'
-import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import { Hint } from '@/components/Hint'
 import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-store'
 import { PaneSplitter } from '@/components/resize/ResizablePane'
@@ -7,6 +7,7 @@ import { usePaneResize } from '@/components/resize/usePaneResize'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { StatusSection } from '@/components/status-bar/StatusSection'
 import { Button } from '@/components/ui/button'
+import { useScrollEdges } from '@/hooks/useScrollEdges'
 import { mayLeave } from '@/lib/leave-guard'
 import { PANES } from '@/lib/pane-size'
 import { navigate, type Route } from '@/lib/route'
@@ -144,10 +145,24 @@ function FullSidebar({ route }: { route: Route }) {
   const title = useTakeoverTitle()
   const back = useBackTarget(route)
   const agentsId = useId()
+  const { ref: edgesRef, edges } = useScrollEdges('y')
+  const slotRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      lendTakeoverSlot(node)
+      edgesRef(node)
+    },
+    [edgesRef],
+  )
   return (
     <>
       <TakeoverHead title={title} onBack={back} />
-      <div ref={lendTakeoverSlot} hidden={title === null} className="min-h-0 flex-1 overflow-y-auto" />
+      <div
+        ref={slotRef}
+        hidden={title === null}
+        data-fade-top={edges.start ? '' : undefined}
+        data-fade-bottom={edges.end ? '' : undefined}
+        className="min-h-0 flex-1 overflow-y-auto"
+      />
       {title !== null && <TakeoverEaRow route={route} />}
       {title === null && (
         <>

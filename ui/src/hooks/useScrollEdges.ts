@@ -14,7 +14,8 @@ function edgesOf(el: HTMLElement, axis: 'x' | 'y'): ScrollEdges {
 
 /**
  * Tracks which ends of a scroller hide content, for a fade that tells touch users it scrolls.
- * Returns a callback ref, so it follows an element that mounts later, such as a tab's panel.
+ * Returns a callback ref, so it follows an element that mounts later, such as a tab's panel, and
+ * content portaled into it later, such as a sidebar takeover's list.
  */
 export function useScrollEdges(axis: 'x' | 'y') {
   const [el, setEl] = useState<HTMLElement | null>(null)
@@ -31,13 +32,20 @@ export function useScrollEdges(axis: 'x' | 'y') {
     update()
     el.addEventListener('scroll', update, { passive: true })
     const resized = new ResizeObserver(update)
-    resized.observe(el)
-    for (const child of Array.from(el.children)) {
-      resized.observe(child)
+    const watchChildren = () => {
+      for (const child of Array.from(el.children)) {
+        resized.observe(child)
+      }
+      update()
     }
+    const added = new MutationObserver(watchChildren)
+    resized.observe(el)
+    watchChildren()
+    added.observe(el, { childList: true })
     return () => {
       el.removeEventListener('scroll', update)
       resized.disconnect()
+      added.disconnect()
     }
   }, [el, axis])
 
