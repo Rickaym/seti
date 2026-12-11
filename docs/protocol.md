@@ -3520,15 +3520,22 @@ Optional and off by default: a maintenance session per agent that consolidates i
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
-- API-26: In the Calm layout an open agent's header is one row: where it works, its name and its
-  state shape with the state in a word; then the diamond with its pending requests, which open in
-  the right panel; its most pressing linked PR with its check state, in the failure colour only
-  when CI failed, and how many more, both opening every linked PR with Fix CI for the failing
-  ones; Files, Diff and Terminal, each opening its tab of the right panel; More, which holds
-  every other action of the agent and its mods; and the settings cog. The header never repeats
-  what the agent asks, which its request card and the
-  Needs you group carry. On a phone the name sits over one line: the state while the agent waits
-  on the user, else that PR, else what it does or its state. A subagent's view uses the same row:
+- API-26: In the Calm layout an open agent's header is one row, the classic header's order in
+  two quiet clusters. On the left: the agent's colour tick; where it works, only when that adds
+  to the screen (its repo, or its workspace while another one is open); its name; and one quiet
+  phrase: the state shape with the state in a word, or its pending requests in words ("1
+  request"), which open in the right panel; then the plan's progress (API-27); then, unless the
+  agent asks the user, why it stands where it does, such as its status line or when a usage limit
+  lets it go on, which gives way first in a narrow header. On the right, at even gaps: its most
+  pressing linked PR as a small mark, its state by shape (open, merged, closed) and its number,
+  in the failure colour only when CI failed, with "+N" for the rest, both opening every linked PR
+  with Fix CI for the failing ones; Files, Diff and Terminal as icons with tooltips, each opening
+  its tab of the right panel and standing aside while the panel shows those tabs; More, which
+  holds every other action of the agent and its mods; and the settings cog. The header never
+  repeats what the agent asks, which its request card and the Needs you group carry. On a phone
+  the name sits over one line: the state while the agent waits on the user, else that PR, else
+  what it does or its state; Back carries the row's one needs-you count, and the agent's requests
+  open from the diamond alone. A subagent's view uses the same row:
   the agent and any parent subagent as the crumb, each opening its view, then the subagent's name
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
   and report in the reading column. On a phone its Back opens the parent and its line names it.
@@ -3539,12 +3546,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the Calm ones at compact density. A tile is a rounded card on the page with a hairline border,
   firmer while focused; a tile that needs the user takes the attention colour only on its shape
   and its card.
-- API-27: In the Calm layout an agent's plan shows in its header, right after the state: "N of M",
-  where N counts the steps completed and not the one under way, and a thin bar of that share in
-  the agent's colour. The header, the plan and the agent's row in the list word the count the same
-  way. A narrow header shortens it to "N/M" and then to the bar alone before it cuts the name
-  shorter, and nothing in the row overlaps; an agent without a plan shows none. On a phone "N/M"
-  sits beside the state on the line under the name. The step under way shows in the item's
+- API-27: In the Calm layout an agent's plan shows in its header, right after the state: "N/M",
+  where N counts the steps completed and not the one under way. The header, the plan and the
+  agent's row in the list word the count the same way, and the count keeps its width while the
+  name gives way in a narrow header; nothing in the row overlaps, and an agent without a plan
+  shows none. On a phone "N/M" sits beside the state on the line under the name. The step under way shows in the item's
   tooltip and, while the turn runs, as a quiet last line of the transcript; nothing stands between
   the transcript and the message box. The whole plan opens only from the item, starting with the
   step it names, as a popover under it of bounded height with its own scroll (a bottom sheet on a

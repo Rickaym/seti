@@ -23,10 +23,15 @@ test.describe('in the Calm layout', () => {
     const { id } = await seedDiffAgent()
     await page.goto(`/#agents/${id}`)
     const tools = header(page).getByRole('button', { name: /^(Files|Diff|Terminal)$/u })
-    await expect(tools).toHaveText(['Files', 'Diff', 'Terminal'])
+    await expect(tools).toHaveCount(3)
+    expect(await tools.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual([
+      'Files',
+      'Diff',
+      'Terminal',
+    ])
     const diff = header(page).getByRole('button', { name: 'Diff', exact: true })
     await diff.click()
-    await expect(diff).toHaveAttribute('aria-pressed', 'true')
+    await expect(diff).toHaveCount(0)
     await expectTab(page, 'Diff')
     await expect(panelTab(page, 'Diff')).toHaveAccessibleName('Diff, 4 changed files')
 
@@ -62,7 +67,8 @@ test.describe('in the Calm layout', () => {
     await panelTab(page, 'Diff').focus()
     await page.keyboard.press('Escape')
     await expect(agentPanel(page)).toHaveCount(0)
-    await expect(diff).toHaveAttribute('aria-pressed', 'false')
+    await expect(diff).toBeVisible()
+    await expect(diff).not.toHaveAttribute('aria-pressed', 'true')
   })
 
   test('a long change list stays one scrolling list, and its last file opens', async ({ page }) => {

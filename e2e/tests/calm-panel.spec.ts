@@ -37,7 +37,7 @@ test.describe('in the Calm layout', () => {
     await page.goto(`/#agents/${id}`)
     const files = header(page).getByRole('button', { name: 'Files', exact: true })
     await files.click()
-    await expect(files).toHaveAttribute('aria-pressed', 'true')
+    await expect(files).toHaveCount(0)
     await expectTab(page, 'Files')
     await expectBeside(page, transcript(page))
     await expect(page.getByRole('separator', { name: 'Resize panel' })).toBeVisible()
@@ -61,7 +61,7 @@ test.describe('in the Calm layout', () => {
     await panelTab(page, 'Files').focus()
     await page.keyboard.press('Escape')
     await expect(agentPanel(page)).toHaveCount(0)
-    await expect(files).toHaveAttribute('aria-pressed', 'false')
+    await expect(files).toBeVisible()
   })
 
   test("Terminal holds the agent's terminals as sub-tabs, each a working shell", async ({ page, request }) => {
