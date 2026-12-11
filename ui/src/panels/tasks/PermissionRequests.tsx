@@ -171,7 +171,7 @@ function DenyNote({ note, onChange }: { note: string; onChange: (note: string) =
         value={note}
         maxLength={2000}
         placeholder="Note if you deny (optional)"
-        className="h-7 text-xs calm:h-9 calm:rounded-[10px] calm:text-[13px]"
+        className="h-7 text-xs calm:h-9 calm:rounded-[10px] calm:text-ui"
         onChange={(e) => {
           onChange(e.target.value)
         }}
@@ -275,7 +275,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
         </RequestMark>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <p className="font-medium text-foreground calm:text-sm calm:font-semibold">
+            <p className="font-medium text-foreground calm:text-ui calm:font-semibold">
               <RequestTitle request={request} />
             </p>
             <PermissionCountdown request={request} />
@@ -340,7 +340,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
             )}
           </div>
           {rules && (
-            <p className="text-2xs text-muted-foreground calm:text-xs">
+            <p className="text-2xs text-muted-foreground calm:text-meta">
               Always adds{' '}
               <span className="font-mono break-all calm:rounded-[5px] calm:border calm:border-border calm:bg-code calm:px-1.5 calm:py-0.5">
                 {request.suggestions.join(', ')}

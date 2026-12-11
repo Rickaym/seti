@@ -122,7 +122,7 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
       data-starts="tool"
       data-ends="tool"
       className={cn(
-        'border-l-2 border-border bg-muted/40 text-xs calm:border-l-0 calm:bg-transparent calm:text-[13.5px]',
+        'border-l-2 border-border bg-muted/40 text-xs calm:border-l-0 calm:bg-transparent calm:text-ui',
         (failed > 0 || refused.length > 0) && 'border-destructive',
       )}
     >

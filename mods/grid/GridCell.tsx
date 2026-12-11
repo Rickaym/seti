@@ -92,7 +92,7 @@ function PausedCell({ task, locked, onResume }: { task: TaskListEntry; locked: b
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelBar locked={locked} color={task.color}>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold calm:flex-none">{task.title}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold calm:flex-none calm:font-heading">{task.title}</h2>
         {task.unseen && <UnseenDot />}
         <StatusLight status={status} place="grid" subagents={task.subtask_counts.running} agent={task} />
       </PanelBar>

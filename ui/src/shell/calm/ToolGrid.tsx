@@ -3,7 +3,7 @@ import { useId, type ComponentType } from 'react'
 import { Hint } from '@/components/Hint'
 import { NavBottomViews } from '@/components/NavBottomViews'
 import { NewsDot } from '@/components/NewsDot'
-import { SectionCount } from '@/components/SectionCount'
+import { ICON_CORNER, SectionCount } from '@/components/SectionCount'
 import { chordAria, chordLabel, sectionChord } from '@/components/shortcuts/chords'
 import { TEAM_SHORTCUT, useTeamChat, useTeamChatStore } from '@/components/team/team-context'
 import { unreadCount } from '@/components/team/team-store'
@@ -37,7 +37,7 @@ interface ToolProps {
 const CELL: Record<GridShape, string> = {
   row: 'h-11 w-11 min-w-0 shrink justify-center rounded-lg',
   column: 'size-11 justify-center rounded-lg',
-  tiles: 'min-h-16 flex-col justify-center gap-1 rounded-xl px-1 text-xs',
+  tiles: 'min-h-16 flex-col justify-center gap-1 rounded-xl px-1 text-meta',
 }
 
 /** A panel's tool says it is pressed while open; a page's says it is the current page. */
@@ -71,11 +71,7 @@ function Tool(props: ToolProps) {
         <span className="relative">
           <Icon className="size-[18px]" />
           {count !== null && (
-            <SectionCount
-              {...count}
-              id={countId}
-              className="-top-1.5 -right-2.5 translate-x-0 bg-muted text-foreground"
-            />
+            <SectionCount {...count} id={countId} className={cn(ICON_CORNER, 'bg-muted text-foreground')} />
           )}
           {dot && <NewsDot id={newsId} className="absolute -top-0.5 -right-1" />}
         </span>

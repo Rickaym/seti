@@ -51,7 +51,7 @@ function NewAgentButton({ rail }: { rail: boolean }) {
         size={rail ? 'icon-lg' : 'default'}
         aria-label={rail ? 'New agent' : undefined}
         aria-keyshortcuts={chordAria(CHORDS.newAgent)}
-        className={cn('rounded-lg bg-background', !rail && 'h-9 flex-1 justify-start gap-2 px-3 text-sm')}
+        className={cn('rounded-lg bg-background', !rail && 'h-9 flex-1 justify-start gap-2 px-3 text-ui')}
         onClick={() => {
           openStartPage()
         }}
@@ -116,7 +116,7 @@ function TakeoverHead({ title, onBack }: { title: string | null; onBack: () => v
             <ChevronLeft />
           </Button>
         </Hint>
-        <h2 className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold">{title}</h2>
+        <h2 className="min-w-0 flex-1 truncate font-heading text-subheading">{title}</h2>
         <div ref={lendTakeoverActions} className="flex shrink-0 items-center" />
       </div>
     </div>

@@ -73,7 +73,7 @@ export function TaskTitle(props: TaskTitleProps) {
   if (calm) {
     return (
       <>
-        <h2 className="min-w-0 truncate text-[0.9375rem] font-semibold dense:text-sm">{task.title}</h2>
+        <h2 className="min-w-0 truncate font-heading text-subheading dense:text-ui">{task.title}</h2>
         {trailing}
         <RenameButton className={CALM_PENCIL} onClick={rename} />
       </>

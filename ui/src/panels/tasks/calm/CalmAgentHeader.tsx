@@ -17,7 +17,7 @@ export function Crumb({ children }: { children: ReactNode }) {
   const fold = useAgentFrame() === null && '@max-[36rem]/agent:hidden'
   return (
     <>
-      <span className={cn('max-w-40 shrink-0 truncate text-sm text-muted-foreground dense:max-w-28', fold)}>
+      <span className={cn('max-w-40 shrink-0 truncate text-ui text-muted-foreground dense:max-w-28', fold)}>
         {children}
       </span>
       <ChevronRight aria-hidden className={cn('size-3.5 shrink-0 text-muted-foreground/60', fold)} />

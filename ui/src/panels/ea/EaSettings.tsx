@@ -182,7 +182,7 @@ export function EaSettings({ touch, labelled = false }: { touch: boolean; labell
                 size="xs"
                 variant="ghost"
                 aria-label="EA settings"
-                className="text-muted-foreground calm:h-8 calm:rounded-lg calm:px-2.5 calm:text-sm calm:pointer-coarse:h-11"
+                className="text-muted-foreground calm:h-8 calm:rounded-lg calm:px-2.5 calm:text-ui calm:pointer-coarse:h-11"
               >
                 <Settings className="size-4" />
                 Settings

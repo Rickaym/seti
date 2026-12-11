@@ -79,7 +79,7 @@ function Group({
         className={cn(
           'bg-muted/40 px-3 py-1',
           SECTION_LABEL,
-          'calm:bg-transparent calm:pt-3 calm:text-xs calm:font-medium calm:tracking-normal calm:normal-case',
+          'calm:bg-transparent calm:pt-3 calm:text-meta calm:font-medium calm:tracking-normal calm:normal-case',
         )}
       >
         {label}

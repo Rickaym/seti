@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils'
 
 /** A quiet action beside the line, a finger tall on touch screens. */
-const ACTION = 'h-8 rounded-lg text-[13px] text-muted-foreground pointer-coarse:min-h-11'
+const ACTION = 'h-8 rounded-lg text-ui text-muted-foreground pointer-coarse:min-h-11'
 
 /** One waiting update by its transcript row. */
 interface QueuedUpdate {
@@ -48,7 +48,7 @@ export function CalmQueued({
   return (
     <div className="shrink-0 px-8 max-md:px-3.5 in-data-agent-frame:px-2">
       <div
-        className="mx-auto flex w-full max-w-180 min-w-0 items-center gap-1 text-[13px] text-muted-foreground"
+        className="mx-auto flex w-full max-w-180 min-w-0 items-center gap-1 text-ui text-muted-foreground"
         data-testid="queued-inputs"
       >
         <Popover open={open} onOpenChange={setOpen}>
@@ -73,7 +73,7 @@ export function CalmQueued({
             side="top"
             align="start"
             aria-label="Queued updates"
-            className="max-h-[min(20rem,50dvh)] w-(--radix-popover-trigger-width) min-w-64 gap-0 overflow-y-auto rounded-[12px] p-1 text-[13px]"
+            className="max-h-[min(20rem,50dvh)] w-(--radix-popover-trigger-width) min-w-64 gap-0 overflow-y-auto rounded-[12px] p-1 text-ui"
           >
             <p className="px-2.5 py-1.5 text-muted-foreground">{reason}</p>
             <ol>

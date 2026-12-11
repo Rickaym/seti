@@ -20,7 +20,7 @@ const ROW = cn(
 
 const GROUP_HEADER = cn(
   'sticky top-0 z-10 border-b border-border bg-background px-3 py-1 text-2xs font-semibold text-muted-foreground',
-  'calm:bg-popover calm:px-4 calm:pt-2.5 calm:pb-1.5 calm:text-xs',
+  'calm:bg-popover calm:px-4 calm:pt-2.5 calm:pb-1.5 calm:text-meta',
 )
 
 const newestFirst = (a: AgentRow, b: AgentRow) => b.task.updated_at.localeCompare(a.task.updated_at)

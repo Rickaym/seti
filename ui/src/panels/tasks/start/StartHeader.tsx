@@ -8,7 +8,7 @@ import { CalmPhoneBack } from '@/panels/tasks/PhoneBack'
 import { CalmHeaderRow, Crumb } from '@/panels/tasks/calm/CalmAgentHeader'
 import { CalmPhoneRow } from '@/panels/tasks/calm/CalmPhoneHeader'
 
-const NAME = 'min-w-0 truncate text-[0.9375rem] font-semibold'
+const NAME = 'min-w-0 truncate font-heading text-subheading'
 
 /** Fades a part in as it mounts, such as the crumb once the page reads as the agent. */
 const fadeOnMount = (element: HTMLElement | null) => {

@@ -50,7 +50,7 @@ function RowGlyph({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
 /** The short fact at the end of the first line: the age in Needs you, the steps while running. */
 function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
   const { task, status } = row
-  const fact = 'shrink-0 text-xs text-muted-foreground tabular-nums'
+  const fact = 'shrink-0 text-meta text-muted-foreground tabular-nums'
   if (place === 'needsYou') {
     return <span className={fact}>{ageLabel(task.updated_at)}</span>
   }
@@ -62,10 +62,10 @@ function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
   )
 }
 
-/** A row's second line: why a Needs you agent cannot go on, or when a waiting one continues. */
+/** A row's second line: a Needs you reason, a running agent's live line, or when it continues. */
 function ReasonLine({ text }: { text: string | null }) {
   return text === null ? null : (
-    <span data-testid="status-line" className="mt-0.5 block truncate text-xs text-muted-foreground">
+    <span data-testid="status-line" className="mt-0.5 block truncate text-meta text-muted-foreground">
       {text}
     </span>
   )
@@ -114,21 +114,12 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
               <span
                 data-row-title=""
                 className={cn(
-                  'min-w-0 truncate text-sm font-medium',
-                  live === null ? 'flex-1' : 'shrink-[100]',
+                  'min-w-0 flex-1 truncate text-ui font-medium',
                   QUIET.has(status) && 'text-muted-foreground',
                 )}
               >
                 {task.title}
               </span>
-              {live !== null && (
-                <span
-                  data-testid="status-line"
-                  className="min-w-0 flex-[1_1_10ch] truncate text-xs text-muted-foreground"
-                >
-                  {live}
-                </span>
-              )}
               <UnsandboxedBadge task={task} />
               <RuntimeBadge task={task} />
               {task.unseen && <UnseenDot />}
@@ -136,7 +127,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
                 <RowFact row={row} place={place} />
               </span>
             </span>
-            <ReasonLine text={reason} />
+            <ReasonLine text={reason ?? live} />
           </span>
         </button>
       </Hint>
@@ -155,5 +146,5 @@ const same = (a: CalmAgentRowProps, b: CalmAgentRowProps) =>
   a.archiving === b.archiving &&
   a.onOpen === b.onOpen
 
-/** One agent on one line, or two in Needs you with its reason; Archive on hover or focus. */
+/** One agent: its name, then its reason or live line beneath; Archive on hover or focus. */
 export const CalmAgentRow = memo(CalmAgentRowView, same)

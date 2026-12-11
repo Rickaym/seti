@@ -20,7 +20,7 @@ function SubtaskStateMark({ status }: { status: SubtaskStatus }) {
   return (
     <span
       data-status-mark={status}
-      className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground"
+      className="inline-flex shrink-0 items-center gap-1.5 text-meta whitespace-nowrap text-muted-foreground"
     >
       <StatusGlyph state={SUBTASK_GLYPH[status]} size="header" label={null} />
       <span className="dense:sr-only">{word(status)}</span>
@@ -83,7 +83,7 @@ export function CalmSubtaskHeader({ task, subtask, parent, narrow, stop }: CalmS
   const back = parentOf(task, parent)
   const title = (
     <>
-      <h2 className="min-w-0 truncate text-[0.9375rem] font-semibold dense:text-sm">{subtask.description}</h2>
+      <h2 className="min-w-0 truncate font-heading text-subheading dense:text-ui">{subtask.description}</h2>
       {!narrow && <SubtaskStateMark status={subtask.status} />}
     </>
   )
@@ -104,7 +104,7 @@ export function CalmSubtaskHeader({ task, subtask, parent, narrow, stop }: CalmS
         }
         title={title}
         line={
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
             <StatusGlyph state={SUBTASK_GLYPH[subtask.status]} label={null} />
             <span className="truncate">{line.filter((part) => part !== null).join(' \u00b7 ')}</span>
           </span>

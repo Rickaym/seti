@@ -153,7 +153,7 @@ export function Banner({ tone, children }: { tone: 'info' | 'danger'; children: 
     <div
       className={cn(
         'flex shrink-0 items-center gap-3 border-b px-5 py-2 text-xs',
-        'calm:flex-wrap calm:rounded-xl calm:border calm:px-3.5 calm:py-2.5 calm:text-[0.8125rem]',
+        'calm:flex-wrap calm:rounded-xl calm:border calm:px-3.5 calm:py-2.5 calm:text-ui',
         style,
       )}
       role="status"
@@ -181,7 +181,7 @@ export function CodeArea({
       boxClassName="min-h-0 flex-1 calm:min-h-60"
       className={cn(
         'min-h-0 flex-1 resize-none font-mono text-xs leading-relaxed [field-sizing:fixed]',
-        'calm:rounded-[14px]! calm:bg-code calm:px-4 calm:py-3.5 calm:text-[0.8125rem] calm:leading-[1.75] calm:dark:bg-code',
+        'calm:rounded-[14px]! calm:bg-code calm:px-4 calm:py-3.5 calm:text-ui calm:leading-relaxed calm:dark:bg-code',
       )}
       value={value}
       placeholder={placeholder}

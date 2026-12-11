@@ -10,7 +10,7 @@ import { toast } from '@/lib/toast'
 import { retryTurn } from '@/panels/tasks/retry-turn'
 import { limitLine } from '@/panels/tasks/status-label'
 
-const CALM_BUTTON = 'calm:h-9 calm:rounded-[10px] calm:px-3.5 calm:text-sm dense:h-8 dense:px-3'
+const CALM_BUTTON = 'calm:h-9 calm:rounded-[10px] calm:px-3.5 calm:text-ui dense:h-8 dense:px-3'
 
 /** Runs one of the notice's actions once at a time; a failure stays until dismissed. */
 function useAction(onChanged: () => void) {
@@ -47,12 +47,12 @@ export function LimitWaitNotice({ task, onChanged }: { task: Task; onChanged: ()
     <section
       aria-label={LIMIT_WAIT_LABEL}
       data-limit-wait=""
-      className="mt-3 border border-border px-3 py-2.5 text-xs calm:mt-4 calm:rounded-[16px] dense:mt-3 dense:rounded-xl dense:px-3.5 dense:py-3 calm:px-4 calm:py-3.5 calm:text-[13px]"
+      className="mt-3 border border-border px-3 py-2.5 text-xs calm:mt-4 calm:rounded-[16px] dense:mt-3 dense:rounded-xl dense:px-3.5 dense:py-3 calm:px-4 calm:py-3.5 calm:text-ui"
     >
       <div className="flex items-start gap-2">
         <StatusGlyph state="waiting" size="header" label={null} className="mt-px" />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="font-medium text-foreground calm:text-[15px] calm:font-semibold dense:text-sm">
+          <p className="font-medium text-foreground calm:font-heading calm:text-subheading dense:text-ui">
             {limitLine(task, now)}
           </p>
           {reason !== null && <p className="break-words text-muted-foreground">{reason}</p>}

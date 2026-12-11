@@ -17,8 +17,8 @@ const CALM_CARD = cn(
   'calm:max-w-95 calm:bg-transparent calm:ring-0 calm:[&_[data-slot=button]]:h-10 calm:[&_[data-slot=input]]:h-10',
   CALM_CONTROLS,
 )
-const CALM_TITLE = 'calm:text-center calm:font-heading calm:text-[1.875rem]/tight calm:font-medium'
-const CALM_BIG = 'calm:h-11! calm:rounded-xl! calm:text-[0.9375rem]'
+const CALM_TITLE = 'calm:text-center calm:font-heading calm:text-display'
+const CALM_BIG = 'calm:h-11! calm:rounded-xl! calm:text-ui'
 
 /** The wordmark above the title; the classic card shows none. */
 function CalmWordmark() {
