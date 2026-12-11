@@ -46,3 +46,6 @@ export function searchForReader(found: FileSearch): FileSearch {
     ? { ...found, hits: allowed(found.hits) }
     : { ...found, hits: allowed(found.hits).map(eaTextHit) }
 }
+
+/** Whether a delegate reader, the EA or a mod, is kept from a file by its secret-like name. */
+export const keptFromReader = (rel: string): boolean => delegateReader() !== null && secretNameProblem(rel) !== null

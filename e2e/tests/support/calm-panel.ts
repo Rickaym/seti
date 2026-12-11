@@ -4,18 +4,20 @@ import { expect } from './fixtures.js'
 /** The Calm right panel beside an agent's chat. */
 export const agentPanel = (page: Page) => page.getByRole('region', { name: 'Agent panel', exact: true })
 
-/** One of the panel's tabs: Files, Terminal or Processes, which may say how many run. */
-export const panelTab = (page: Page, name: 'Files' | 'Terminal' | 'Processes') =>
+type TabName = 'Files' | 'Diff' | 'Terminal' | 'Processes'
+
+/** One of the panel's tabs, which may say how many processes run or how many files changed. */
+export const panelTab = (page: Page, name: TabName) =>
   agentPanel(page)
     .getByRole('tablist', { name: 'Panel tabs' })
-    .getByRole('tab', { name: new RegExp(`^${name}(, \\d+ running)?$`, 'u') })
+    .getByRole('tab', { name: new RegExp(`^${name}(, \\d+ (running|changed files?))?$`, 'u') })
 
 /** The terminals of the agent's folder, as sub-tabs of the Terminal tab. */
 export const terminalTabs = (page: Page) =>
   agentPanel(page).getByRole('tablist', { name: 'Terminals' }).getByRole('tab')
 
 /** Expects the tab to be the one the panel shows. */
-export async function expectTab(page: Page, name: 'Files' | 'Terminal' | 'Processes'): Promise<void> {
+export async function expectTab(page: Page, name: TabName): Promise<void> {
   await expect(panelTab(page, name)).toHaveAttribute('aria-selected', 'true')
 }
 

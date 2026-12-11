@@ -22,7 +22,7 @@ interface CalmAgentHeaderProps {
 
 /**
  * The open agent's header in the Calm layout, one row: the crumb, the name and the state mark;
- * then its requests, its current PR, Files and Terminal, More and the cog.
+ * then its requests, its current PR, Files, Diff and Terminal, More and the cog.
  */
 export function CalmAgentHeader({ task, title, subtasks, settings, running, on, panel }: CalmAgentHeaderProps) {
   const crumb = useCrumb(task)

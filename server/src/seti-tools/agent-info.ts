@@ -15,6 +15,7 @@ import {
 import { z } from 'zod'
 import { accessCatalog, effectiveAccess } from '../agent-access.js'
 import { agentProcesses } from '../agent-processes.js'
+import { changesSummary } from '../changes/agent-changes.js'
 import { cpuCapSettings, taskCpuCap } from '../cpu-cap.js'
 import { tasks } from '../db.js'
 import { memoryCapSettings, taskMemoryCap } from '../memory-cap.js'
@@ -43,6 +44,9 @@ const THREADS_SHOWN = 10
 const REWINDS_SHOWN = 5
 /** get_task's transcript stays under this, so the whole answer fits one tool result. */
 const DIGEST_CHARS = 12_000
+const CHANGES_ARG =
+  "Instead, what it changed in each repository it works in against that repository's base branch: " +
+  'the branch, the base and each changed file with its status and lines added and removed.'
 /** Process kinds an agent may stop: commands and tools, never Claude Code or Seti's helpers. */
 const STOPPABLE = new Set(['command', 'tool'])
 
@@ -252,9 +256,13 @@ const getTask = setiTool({
   input: {
     task: taskRef,
     files: z.boolean().default(false).describe('Instead, the files it changed since it started, newest first.'),
+    changes: z.boolean().default(false).describe(CHANGES_ARG),
   },
-  run: async ({ task: ref, files }) => {
+  run: async ({ task: ref, files, changes }) => {
     const task = await anyTask(ref)
+    if (changes) {
+      return changesSummary(task.id)
+    }
     if (files) {
       return recentFiles(await taskFileContext(task.id), {
         since: new Date(task.created_at),

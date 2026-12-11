@@ -175,6 +175,12 @@ with another top-level folder.
   a git badge from `git status --porcelain=v2 --branch` (`server/src/git-state.ts`, cached for 30
   seconds, 3-second limit) through `agentGit`. A sandboxed agent's private home and `/tmp` are
   read-only roots; the home's logins and Claude data (`sandboxHomeHidden`) are hidden (HST-9).
+- **Diff.** `GET /api/tasks/:id/changes` and `GET /api/tasks/:id/changes/file`
+  (`server/src/changes/`) find the agent's repositories among its code roots and the folders right
+  inside them, and run `for-each-ref`, `merge-base`, `diff` and `ls-files` through `agentGitSeen`,
+  so git runs in the jail as the agent's git sees the folder (HST-15). New files are read through
+  `locate` and `openChecked` like Files. The Diff tab (`ui/src/panels/diff/`) polls the list every
+  10 seconds while it shows and reads one file's diff when it is picked.
 - **Clean.** `server/src/rebuildable.ts` finds candidates up to six levels down without entering a
   `.git` folder, a symlink or a candidate, then asks each candidate's repository with one
   `git ls-files` and one `git check-ignore` per batch. `server/src/storage-clean.ts` refuses with
