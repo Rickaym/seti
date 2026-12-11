@@ -61,7 +61,7 @@ function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
   )
 }
 
-/** A row's second line: why a Needs you agent cannot go on, or when a waiting one continues. */
+/** A row's second line: a Needs you reason, a running agent's live line, or when it continues. */
 function ReasonLine({ text }: { text: string | null }) {
   return text === null ? null : (
     <span data-testid="status-line" className="mt-0.5 block truncate text-meta text-muted-foreground">
@@ -111,21 +111,12 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
               {task.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
               <span
                 className={cn(
-                  'min-w-0 truncate text-ui font-medium',
-                  live === null ? 'flex-1' : 'shrink-[100]',
+                  'min-w-0 flex-1 truncate text-ui font-medium',
                   QUIET.has(status) && 'text-muted-foreground',
                 )}
               >
                 {task.title}
               </span>
-              {live !== null && (
-                <span
-                  data-testid="status-line"
-                  className="min-w-0 flex-[1_1_10ch] truncate text-meta text-muted-foreground"
-                >
-                  {live}
-                </span>
-              )}
               <UnsandboxedBadge task={task} />
               <RuntimeBadge task={task} />
               {task.unseen && <UnseenDot />}
@@ -133,7 +124,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
                 <RowFact row={row} place={place} />
               </span>
             </span>
-            <ReasonLine text={reason} />
+            <ReasonLine text={reason ?? live} />
           </span>
         </button>
       </Hint>
@@ -152,5 +143,5 @@ const same = (a: CalmAgentRowProps, b: CalmAgentRowProps) =>
   a.archiving === b.archiving &&
   a.onOpen === b.onOpen
 
-/** One agent on one line, or two in Needs you with its reason; Archive on hover or focus. */
+/** One agent: its name, then its reason or live line beneath; Archive on hover or focus. */
 export const CalmAgentRow = memo(CalmAgentRowView, same)

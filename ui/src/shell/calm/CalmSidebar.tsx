@@ -2,7 +2,7 @@ import { ChevronLeft, Plus, Search } from 'lucide-react'
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import { Hint } from '@/components/Hint'
 import { NeedsYouCount } from '@/components/NeedsYouCount'
-import { SectionCount } from '@/components/SectionCount'
+import { ICON_CORNER, SectionCount } from '@/components/SectionCount'
 import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-store'
 import { chordAria, chordLabel, CHORDS, sectionChord } from '@/components/shortcuts/chords'
 import { StatusSection } from '@/components/status-bar/StatusSection'
@@ -49,9 +49,7 @@ function SectionRow({ item, current, rail }: { item: SidebarItem; current: boole
     >
       <span className="relative">
         <Icon className="size-[18px] text-muted-foreground" />
-        {rail && badge !== null && (
-          <SectionCount {...badge} id={countId} className="-top-1.5 -right-2.5 translate-x-0" />
-        )}
+        {rail && badge !== null && <SectionCount {...badge} id={countId} className={ICON_CORNER} />}
       </span>
       {!rail && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
       {!rail && badge !== null && <NeedsYouCount {...badge} id={countId} />}

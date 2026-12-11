@@ -54,11 +54,10 @@ function PrChip({ task, item, open, onOpen, fold = false, className, ...rest }: 
     >
       <GitPullRequest className="size-3.5 shrink-0" aria-hidden />
       <span className="truncate tabular-nums">
-        {item.label}
+        {item.label.replace(/(?<=\S)#/u, ' #')}
         {state !== '' && (
           <span data-pr-state="" className={cn(fold && '@max-[40rem]/agent:hidden')}>
-            {' '}
-            &middot; {state}
+            {` \u00b7 ${state}`}
           </span>
         )}
       </span>

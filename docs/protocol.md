@@ -3468,11 +3468,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   in an outline for waiting. Only the
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
   agent list opens with the Needs you agents in one raised tray, each with its reason line, then
-  Running and Idle, each group with its count. A row is at least 36 px tall, 44 px on a touch
-  screen, with its reason on a second line. On a phone the tray is a band across the screen
+  Running and Idle, each group with its count; the three headings share one quiet style, and the
+  diamond alone marks Needs you. A row is at least 36 px tall, 44 px on a touch screen, with its
+  name alone on the first line and its reason on a second. The sidebar uses two text sizes: one
+  for the workspace, section rows and agent names, a smaller one for headings, reasons, counts,
+  ages and the status. On a phone the tray is a band across the screen
   between hairlines, its rows on the same edge as the rows below, and it is absent when empty. A
-  running row shows its live line and its steps done; a row waiting for a usage limit (TURN-22)
-  shows when it continues as its reason line; no row shows a PR or its checks, which the open
+  running row shows its steps done beside its name and its live line beneath; a row waiting for a
+  usage limit (TURN-22) shows when it continues as its reason line; no row shows a PR or its checks, which the open
   agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
   as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's

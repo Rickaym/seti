@@ -79,7 +79,7 @@ test.describe('in the Calm layout', () => {
     const prs = agentHeader(page).getByRole('group', { name: 'Pull requests' })
     const chip = prs.locator('[data-pr-chip]')
     await expect(chip).toHaveCount(1)
-    await expect(chip).toHaveText(`many#${String(MANY_PRS)} \u00b7 1 failing`)
+    await expect(chip).toHaveText(`many #${String(MANY_PRS)} \u00b7 1 failing`)
     await expect(chip).toHaveCSS('color', await tokenColour(page, '--destructive'))
     const more = prs.getByRole('button', { name: `${String(MANY_PRS - 1)} more pull requests` })
     await expect(more).toHaveText(`${String(MANY_PRS - 1)} more`)
