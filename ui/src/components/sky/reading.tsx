@@ -1,5 +1,6 @@
 import type { ModSkyDay } from '@seti/mod-api'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { useMinute } from '@/hooks/useMinute'
 import { dayBounds, type Sky, skyOf } from './model'
 import { ReadingContext, type SkyReading } from './reading-context'
@@ -65,7 +66,11 @@ export function SkyReadingProvider({ children }: { children: ReactNode }) {
   )
   return (
     <>
-      {entry !== null && <SkyModReader key={entry.key} entry={entry} now={now} onReading={setFromMod} />}
+      {entry !== null && (
+        <ErrorBoundary key={entry.key} name={entry.name} kind="item">
+          <SkyModReader entry={entry} now={now} onReading={setFromMod} />
+        </ErrorBoundary>
+      )}
       <ReadingContext value={reading}>{children}</ReadingContext>
     </>
   )
