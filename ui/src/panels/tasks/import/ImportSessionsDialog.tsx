@@ -55,6 +55,7 @@ function PickStep({
       >
         <div className="space-y-1.5 border-b border-border p-3">
           <Input
+            className="calm:rounded-lg"
             aria-label="Search sessions"
             placeholder="Search by title, folder or branch"
             value={query}
