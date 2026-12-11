@@ -25,7 +25,7 @@ export async function seedSandboxDenial(title: string): Promise<string> {
   return id
 }
 
-export const turnFailed = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Turn failed' })
+const turnFailed = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Turn failed' })
 
 /** The failure names the path, offers its folder read only, and says nothing of the sandbox off. */
 export async function expectFolderRemedy(page: Page, open: (button: ReturnType<Page['getByRole']>) => Promise<void>) {
