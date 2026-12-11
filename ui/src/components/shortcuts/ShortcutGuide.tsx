@@ -3,10 +3,12 @@ import { Fragment, type ComponentProps } from 'react'
 import { Hint } from '@/components/Hint'
 import { openPalette } from '@/components/palette/palette-store'
 import { useRegisteredCommands } from '@/components/palette/useCommands'
+import { CalmGuideDialog, CalmGuideList } from '@/components/shortcuts/CalmGuide'
 import { Legend } from '@/components/shortcuts/Legend'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { guideGroups } from '@/components/shortcuts/guide'
 import { openGuide, setGuideOpen, useGuideOpen } from '@/components/shortcuts/guide-store'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -24,6 +26,10 @@ function GuideList({ keys = true }: { keys?: boolean }) {
   const rows = mods.flatMap((mod) => (mod.running ? (mod.manifest?.contributes.shortcuts ?? []) : []))
   const groups = keys ? guideGroups(commands, rows) : []
   const touch = useCoarsePointer()
+  const [calm] = useCalmLayout()
+  if (calm) {
+    return <CalmGuideList groups={groups} touch={touch} />
+  }
   return (
     <div className="flex flex-col gap-3 font-mono text-xs">
       {touch && (
@@ -102,6 +108,14 @@ export function ShortcutGuideOpener({ className, onOpen }: { className?: string;
 export function ShortcutGuideSheet({ narrow }: { narrow: boolean }) {
   const open = useGuideOpen()
   const touch = useCoarsePointer()
+  const [calm] = useCalmLayout()
+  if (calm && !narrow) {
+    return (
+      <CalmGuideDialog open={open} title={TITLE} onOpenChange={setGuideOpen}>
+        <GuideList />
+      </CalmGuideDialog>
+    )
+  }
   return (
     <Sheet open={open} onOpenChange={setGuideOpen}>
       <SheetContent side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto p-4 md:mx-auto md:max-w-md">

@@ -2,6 +2,7 @@ import { X, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { CALM_CONTROLS } from '@/components/ui/calm-overlay'
 import { ageLabel } from '@/lib/time'
 import type { NoticeTone } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -11,6 +12,13 @@ export const NOTICE_BUTTON = 'pointer-coarse:h-11 pointer-coarse:px-3'
 
 /** Buttons that act look quiet until armed, and ignore clicks and keys until then. */
 export const ARMING = 'transition-opacity duration-300 aria-disabled:opacity-50'
+
+/** A Calm notification: a rounded card with a soft shadow; a failure keeps a faint failure edge. */
+const CALM_NOTICE = cn(
+  'calm:gap-2 calm:rounded-[14px] calm:border-input calm:px-3.5 calm:py-3 calm:shadow-xl',
+  'calm:data-[notice-tone=failure]:border-destructive/45',
+  CALM_CONTROLS,
+)
 
 const TONE_TEXT: Record<NoticeTone, string> = {
   info: 'text-muted-foreground',
@@ -54,7 +62,10 @@ export function NoticeCard({ kind, head, noticeKey, describedBy, dismissHint, on
       data-notice={kind}
       data-notice-key={noticeKey}
       data-notice-tone={tone}
-      className="pointer-events-auto flex flex-col gap-1.5 border border-border bg-popover px-3 py-2 text-popover-foreground shadow-md"
+      className={cn(
+        'pointer-events-auto flex flex-col gap-1.5 border border-border bg-popover px-3 py-2 text-popover-foreground shadow-md',
+        CALM_NOTICE,
+      )}
     >
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Icon className={cn('size-3.5 shrink-0', TONE_TEXT[tone])} aria-hidden />

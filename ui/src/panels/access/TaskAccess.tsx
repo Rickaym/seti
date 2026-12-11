@@ -283,6 +283,7 @@ export function TaskAccessDialog({
           'flex max-h-[85dvh] flex-col gap-3 overflow-hidden sm:max-w-lg md:max-w-3xl max-md:max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-md:overflow-hidden',
           CALM_DIALOG,
         )}
+        sheet={false}
         aria-describedby={undefined}
       >
         <DialogHeader className="shrink-0">
