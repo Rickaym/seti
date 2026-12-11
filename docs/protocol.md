@@ -3330,6 +3330,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   phone a strip with the band and the status items sits under the system bar, and a tab bar holds
   Agents, Home, Requests and More, which holds the tools, the EA, group chat and the mods'
   navigation views; an open agent or settings page takes the screen without the tab bar.
+- API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
+  while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
+  ring while it runs, an outline square when idle, a filled square when done, a marked square for
+  a failed turn, and part-filled or inner squares for interrupted, stopped and archived. Only the
+  needs-you shapes take the attention colour, and only a failure takes the failure colour. The
+  agent list opens with the Needs you agents in one raised tray, each with its reason line, then
+  Running and Idle, each group with its count. A running row shows its live line and its steps
+  done; a resting row shows the PR linked last with its check state, in the failure colour only
+  when CI failed. Collapsed to a rail, the sidebar shows each agent as its shape in the list's
+  order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
+  diamond also marks the needs-you count in the status items, the Requests count, the phone's
+  Requests tab and the open agent's state.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files

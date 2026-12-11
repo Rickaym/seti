@@ -114,7 +114,7 @@ test('Settings and Context take over the sidebar under a Back row', async ({ pag
 
 test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', async ({ page }) => {
   await startCalm(page)
-  await seedIdleAgent('Agent beside the rail')
+  const id = await seedIdleAgent('Agent beside the rail')
   await page.goto('/#home')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'open')
   await page.keyboard.press('Control+b')
@@ -123,9 +123,11 @@ test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', asy
   await expect(sidebar(page).getByRole('heading', { name: 'Agents' })).toHaveCount(0)
   await expect(tool(page, 'Settings')).toBeVisible()
 
-  await sections(page).getByRole('button', { name: 'Agents' }).click()
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents' })).toBeVisible()
-  await expect(page.getByRole('main').getByText('Agent beside the rail')).toBeVisible()
+  const rail = sidebar(page).getByRole('navigation', { name: 'Agents' })
+  await rail.getByRole('button', { name: 'Agent beside the rail, idle' }).click()
+  await expect.poll(() => hashOf(page)).toBe(`#agents/${id}`)
+  await expect(page.getByRole('main').getByText('Agent beside the rail').first()).toBeVisible()
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Agents' })).toHaveCount(0)
 
   await page.reload()
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')

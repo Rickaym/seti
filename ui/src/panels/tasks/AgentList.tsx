@@ -1,8 +1,9 @@
-import { listedStatus, type ArchivedTaskEntry, type TaskListEntry } from '@seti/shared'
+import type { ArchivedTaskEntry, TaskListEntry } from '@seti/shared'
 import { ArrowLeft, Check, ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { CHORDS, useChords } from '@/components/shortcuts/chords'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { useNarrow } from '@/hooks/useMedia'
 import { useArchivedTasks, useTasks } from '@/hooks/useTasks'
@@ -16,10 +17,12 @@ import { AgentListRow } from '@/panels/tasks/AgentListRow'
 import { AgentsHeader } from '@/panels/tasks/AgentsHeader'
 import { ArchivedRows } from '@/panels/tasks/ArchivedRows'
 import { ListFailure } from '@/panels/tasks/ListFailure'
-import { filterAgents, groupAgents, withoutWorkers, type AgentRow } from '@/panels/tasks/agent-list'
+import { listedGroups, type AgentRow } from '@/panels/tasks/agent-list'
 import { useActiveLayout } from '@/panels/tasks/agents-layouts'
+import { CalmAgentGroups } from '@/panels/tasks/calm/CalmAgentGroups'
 import { ImportSessionsDialog } from '@/panels/tasks/import/ImportSessionsDialog'
 import { useLiveSubtasks, type LiveSubtasks } from '@/panels/tasks/live-subtasks'
+import { useAgentRows } from '@/panels/tasks/useAgentRows'
 import { WorkspaceSwitcher } from '@/panels/tasks/workspaces/WorkspaceSwitcher'
 import { useShownWorkspace } from '@/panels/tasks/workspaces/useShownWorkspace'
 
@@ -35,6 +38,10 @@ function ListNote({ text, children }: { text: string; children: ReactNode }) {
       {children}
     </div>
   )
+}
+
+function NoMatch({ query }: { query: string }) {
+  return <p className="p-4 text-sm text-muted-foreground">No agents match &quot;{query.trim()}&quot;.</p>
 }
 
 function StartLink({ label }: { label: string }) {
@@ -121,22 +128,9 @@ function ActiveList({
   if (!filter.open && query !== '') {
     setQuery('')
   }
-  const rows = useMemo(
-    () =>
-      tasks.map((task): AgentRow => {
-        const fresh = live?.taskId === task.id && task.id === selectedId ? live.running : null
-        const running = fresh ?? task.subtask_counts.running
-        return { task, running, status: listedStatus(task, running) }
-      }),
-    [tasks, live, selectedId],
-  )
-  const { needsYou, others } = useMemo(() => {
-    const groups = groupAgents(filterAgents(rows, query))
-    return {
-      needsYou: groups.needsYou,
-      others: query.trim() === '' ? withoutWorkers(groups.others, rows) : groups.others,
-    }
-  }, [rows, query])
+  const [calm] = useCalmLayout()
+  const rows = useAgentRows(tasks, live, selectedId)
+  const { needsYou, others } = useMemo(() => listedGroups(rows, query), [rows, query])
   const fromNeedsYou = useOpenFromNeedsYou()
   const item = (place: 'list' | 'needsYou') => (row: AgentRow) => (
     <AgentListRow
@@ -171,18 +165,30 @@ function ActiveList({
           </Hint>
         </ListNote>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {needsYou.length + others.length === 0 && (
-          <p className="p-4 text-sm text-muted-foreground">No agents match &quot;{query.trim()}&quot;.</p>
-        )}
-        {needsYou.length > 0 && <NeedsYouGroup count={needsYou.length}>{needsYou.map(item('needsYou'))}</NeedsYouGroup>}
-        {others.length > 0 && (
-          <section aria-label={needsYou.length > 0 ? 'Other agents' : 'Agents'}>
-            {needsYou.length > 0 && <h2 className={GROUP_HEADER}>Other agents</h2>}
-            {others.map(item('list'))}
-          </section>
-        )}
-      </div>
+      {calm ? (
+        <CalmAgentGroups
+          needsYou={needsYou}
+          others={others}
+          selectedId={selectedId}
+          draggable={draggable}
+          archiving={archiving.on}
+        >
+          {needsYou.length + others.length === 0 && <NoMatch query={query} />}
+        </CalmAgentGroups>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {needsYou.length + others.length === 0 && <NoMatch query={query} />}
+          {needsYou.length > 0 && (
+            <NeedsYouGroup count={needsYou.length}>{needsYou.map(item('needsYou'))}</NeedsYouGroup>
+          )}
+          {others.length > 0 && (
+            <section aria-label={needsYou.length > 0 ? 'Other agents' : 'Agents'}>
+              {needsYou.length > 0 && <h2 className={GROUP_HEADER}>Other agents</h2>}
+              {others.map(item('list'))}
+            </section>
+          )}
+        </div>
+      )}
     </>
   )
 }
@@ -226,6 +232,7 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
   const [searching, setSearching] = useState(false)
   const [focusTick, setFocusTick] = useState(0)
   const live = useLiveSubtasks()
+  const [calm] = useCalmLayout()
   const closeSearch = useCallback(() => {
     setSearching(false)
   }, [])
@@ -252,6 +259,7 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
     <>
       <AgentsHeader
         narrow={narrow}
+        inSidebar={calm && !narrow}
         searching={showArchived ? null : searching}
         onSearching={setSearching}
         archived={showArchived}

@@ -1,6 +1,14 @@
 import { normalizeAgentColor, type TaskDisplayStatus, type TaskListEntry } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { filterAgents, groupAgents, nextUnseen, withoutWorkers, type AgentRow } from './agent-list'
+import {
+  byState,
+  filterAgents,
+  groupAgents,
+  listedGroups,
+  nextUnseen,
+  withoutWorkers,
+  type AgentRow,
+} from './agent-list'
 
 function row(id: string, status: TaskDisplayStatus, extra: Partial<TaskListEntry> = {}): AgentRow {
   const task = {
@@ -118,5 +126,43 @@ describe('nextUnseen', () => {
     expect(nextUnseen(tasks, 'newer')).toBe('older')
     expect(nextUnseen([agent('only', true, '2026-10-02T10:00:00Z')], 'only')).toBeNull()
     expect(nextUnseen([], null)).toBeNull()
+  })
+})
+
+describe('listedGroups', () => {
+  const rows = [
+    row('lead', 'running', { unseen: false }),
+    row('worker', 'idle', { delegated_by: 'lead', unseen: false, title: 'Worker of the lead' }),
+    row('asks', 'asking'),
+    row('blocked', 'blocked', { unseen: false }),
+  ]
+
+  it('holds workers under their caller until a query looks for them', () => {
+    expect(ids(listedGroups(rows, '').others)).toEqual(['lead'])
+    expect(ids(listedGroups(rows, 'worker').others)).toEqual(['worker'])
+  })
+
+  it('keeps a blocked agent in Needs you even once seen', () => {
+    expect(ids(listedGroups(rows, '').needsYou).toSorted((a, b) => a.localeCompare(b))).toEqual(['asks', 'blocked'])
+  })
+})
+
+describe('byState', () => {
+  it('splits running agents from those at rest and keeps the server order in each', () => {
+    const others = [
+      row('pinned', 'idle', { pinned: true }),
+      row('run-a', 'running'),
+      row('done', 'complete'),
+      row('seen-error', 'error', { unseen: false }),
+      row('run-b', 'running'),
+      row('stopped', 'stopped'),
+    ]
+    const { running, idle } = byState(others)
+    expect(ids(running)).toEqual(['run-a', 'run-b'])
+    expect(ids(idle)).toEqual(['pinned', 'done', 'seen-error', 'stopped'])
+  })
+
+  it('has empty groups for an empty list', () => {
+    expect(byState([])).toEqual({ running: [], idle: [] })
   })
 })

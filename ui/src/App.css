@@ -477,6 +477,23 @@ html[data-titlebar='overlay']
   }
 }
 
+/* The faint ring round the running dot; it breathes slowly unless the user wants less motion. */
+.glyph-ring {
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, currentColor 22%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glyph-ring {
+    animation: glyph-breathe 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes glyph-breathe {
+  50% {
+    box-shadow: inset 0 0 0 1.5px color-mix(in oklab, currentColor 50%, transparent);
+  }
+}
+
 @media (pointer: coarse) {
   body {
     overscroll-behavior-y: none;
