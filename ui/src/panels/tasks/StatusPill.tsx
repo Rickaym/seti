@@ -20,12 +20,14 @@ const STATUS_STYLE: Record<TaskDisplayStatus, { variant: BadgeVariant; strong?: 
   interrupted: { variant: 'warning' },
   asking: { variant: 'warning' },
   blocked: { variant: 'warning', strong: true },
+  waiting: { variant: 'muted' },
 }
 
 /** A task's status; running subagents, which keep it running, show in the tooltip. */
 const TITLES: Partial<Record<TaskDisplayStatus, string>> = {
   asking: 'Its turn ended with a question for you',
   blocked: 'It cannot go on until you answer it',
+  waiting: 'A usage limit stopped its turn; Seti continues it when the limit resets',
 }
 
 /** The Calm layout's state mark: the glyph and the state in plain words, no pill. */
@@ -100,6 +102,14 @@ function Glyph({ status }: { status: TaskDisplayStatus }) {
       return <path d="M0 0H10V7.5H5L2 10V7.5H0Z" fill="currentColor" />
     case 'blocked':
       return <path d="M5 0L10 5L5 10L0 5Z" fill="currentColor" />
+    case 'waiting':
+      return (
+        <>
+          <rect {...OUTLINE} />
+          <rect x={3} y={3} width={1.4} height={4} fill="currentColor" />
+          <rect x={5.6} y={3} width={1.4} height={4} fill="currentColor" />
+        </>
+      )
   }
 }
 
@@ -177,6 +187,7 @@ const STALLED: Record<TaskDisplayStatus, string> = {
   interrupted: 'the agent was cut off',
   asking: 'the agent asks you',
   blocked: 'the agent waits on you',
+  waiting: 'the agent waits for its usage limit',
 }
 
 function todoLightLabel(status: TodoStatus, agent: TaskDisplayStatus): string {

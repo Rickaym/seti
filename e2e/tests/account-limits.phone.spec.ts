@@ -1,6 +1,6 @@
 import { serveLimits } from './support/account-limits.js'
 import { expect, test } from './support/fixtures.js'
-import { healthButton, healthSheet } from './support/frame.js'
+import { reachStatusItem } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 for (const layout of ['calm', 'classic'] as const) {
@@ -34,8 +34,7 @@ test.describe('the plan meter on a phone', () => {
   test('Status shows the fullest window of another account beside the login in use', async ({ page }) => {
     await serveLimits(page)
     await page.goto('/')
-    await healthButton(page).click()
-    const meter = healthSheet(page).getByLabel(/^Claude account/)
+    const meter = await reachStatusItem(page, /^Claude account/)
     await expect(meter).toHaveAccessibleName(/; Home weekly 92%$/)
     await expect(meter.getByTestId('usage-bar').last()).toHaveAttribute('data-account', 'claude:home')
     await expectFitsPhone(page, 'Status with the plan meter')

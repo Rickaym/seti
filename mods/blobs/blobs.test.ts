@@ -9,7 +9,7 @@ const STATUSES = Object.keys(EXPRESSION) as (keyof typeof EXPRESSION)[]
 const ids = Array.from({ length: 200 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`)
 
 describe('blob expressions', () => {
-  it('reads happy while running, asleep while idle and neutral once stopped or cut off', () => {
+  it('reads happy while running, asleep while idle or waiting and neutral once stopped or cut off', () => {
     const want: Record<keyof typeof EXPRESSION, Expression> = {
       running: 'happy',
       asking: 'asking',
@@ -19,6 +19,7 @@ describe('blob expressions', () => {
       stopped: 'neutral',
       error: 'error',
       interrupted: 'neutral',
+      waiting: 'asleep',
     }
     for (const status of STATUSES) {
       expect(blobLook(status, 'agent').expression).toBe(want[status])

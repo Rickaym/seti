@@ -1,7 +1,12 @@
-import { ASKED_IN_REPLY, type Task, type TaskDisplayStatus } from '@seti/shared'
+import { ASKED_IN_REPLY, LIMIT_WAIT_LABEL, limitWaitLine, type Task, type TaskDisplayStatus } from '@seti/shared'
+import { resetClock } from '@/components/account/format'
 import { classifyFailure, INTERRUPTED } from '@/lib/failure'
 
-const LABELS: Partial<Record<TaskDisplayStatus, string>> = { asking: 'asks you', blocked: 'waits on you' }
+const LABELS: Partial<Record<TaskDisplayStatus, string>> = {
+  asking: 'asks you',
+  blocked: 'waits on you',
+  waiting: 'waiting for limit',
+}
 
 /** How a status reads on pills, glyph names and the legend. */
 export const statusLabel = (status: TaskDisplayStatus): string => LABELS[status] ?? status
@@ -16,6 +21,7 @@ export const GLYPH_COLOUR: Readonly<Record<TaskDisplayStatus, string>> = {
   interrupted: 'text-[color-mix(in_srgb,var(--warning)_60%,var(--foreground))]',
   asking: 'text-[color-mix(in_srgb,var(--warning)_60%,var(--foreground))]',
   blocked: 'text-[color-mix(in_srgb,var(--warning)_60%,var(--foreground))]',
+  waiting: 'text-muted-foreground',
 }
 
 export function subagentsHint(subagents: number): string | undefined {
@@ -32,16 +38,25 @@ export function statusLightTitle(status: TaskDisplayStatus, subagents: number): 
   return hint === undefined ? label : `${label}: ${hint}`
 }
 
+/** A waiting agent's line: when Seti continues it, in the reader's clock. */
+export function limitLine(task: Pick<Task, 'limit_wait'>, now = Date.now()): string {
+  const wait = task.limit_wait
+  return wait === null ? LIMIT_WAIT_LABEL : limitWaitLine(wait, (at) => resetClock(at, at.getTime() - now))
+}
+
 /**
- * The line an agent's row shows after its title: why it waits on the user, why its turn failed or
- * that it asked in its reply, else the status line it set itself.
+ * The line an agent's row shows after its title: why it waits on the user, why its turn failed,
+ * when a usage limit lets it go on or that it asked in its reply, else the status line it set.
  */
 export function reasonLine(
-  task: Pick<Task, 'blocked' | 'last_error' | 'status_line'>,
+  task: Pick<Task, 'blocked' | 'last_error' | 'status_line'> & Partial<Pick<Task, 'limit_wait'>>,
   status: TaskDisplayStatus,
 ): string | null {
   if (task.blocked !== null) {
     return task.blocked
+  }
+  if (status === 'waiting') {
+    return limitLine({ limit_wait: task.limit_wait ?? null })
   }
   if (status === 'error') {
     return classifyFailure(task.last_error ?? '').title
