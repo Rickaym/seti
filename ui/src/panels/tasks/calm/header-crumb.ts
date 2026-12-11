@@ -11,8 +11,11 @@ export function useCrumb(task: Pick<TaskListEntry, 'repo_slug' | 'workspace_id'>
   return workspaces.find((workspace) => workspace.id === task.workspace_id)?.name ?? null
 }
 
+/** Calm names the blocked state as its Needs you group does. */
+const CALM_WORDS: Partial<Record<TaskDisplayStatus, string>> = { blocked: 'needs you' }
+
 /** The state in a word, as the header's mark reads it: "Needs you", "Running". */
 export function stateWord(status: TaskDisplayStatus): string {
-  const label = statusLabel(status)
+  const label = CALM_WORDS[status] ?? statusLabel(status)
   return label.charAt(0).toUpperCase() + label.slice(1)
 }

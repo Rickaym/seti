@@ -56,7 +56,7 @@ test.describe('in the Calm layout', () => {
     expect((await header.boundingBox())?.height).toBe(56)
     const back = header.getByRole('button', { name: 'Back to agents' })
     await expect(back.locator('[data-glyph="blocked"]')).toHaveCSS('color', await tokenColour(page, '--attention'))
-    await expect(header).toContainText('Waits on you')
+    await expect(header).toContainText('Needs you')
     await expect(header).not.toContainText('Asks for access')
     await expect(header.getByRole('button', { name: 'Agent settings' })).toBeVisible()
     await expectFitsPhone(page, 'the Calm phone header')

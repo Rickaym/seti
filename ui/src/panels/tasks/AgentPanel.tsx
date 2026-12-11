@@ -107,7 +107,6 @@ function PhoneBar({ title, what, onClose }: { title: string; what: string; onClo
         <p className="truncate text-base font-semibold">{title}</p>
         <p className="text-sm text-muted-foreground">{what}</p>
       </div>
-      <CloseButton label="Close panel" onClose={onClose} />
     </div>
   )
 }
@@ -148,7 +147,7 @@ function SlotBody({ task, panel, processes, requests, narrow }: Omit<AgentPanelP
     return <DockSlot task={task} panel={panel} />
   }
   if (panel.shown === 'requests') {
-    return <RequestsDrawer taskId={task.id} onClose={requests.close} />
+    return <RequestsDrawer taskId={task.id} onClose={requests.close} titled={!narrow} />
   }
   if (panel.shown === 'terminal') {
     return <AgentTerminals task={task} ask={panel.terminalAsk} narrow={narrow} />
