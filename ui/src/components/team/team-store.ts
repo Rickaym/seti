@@ -1,6 +1,9 @@
-import type { TeamMember, TeamMessage, TeamWindow } from '@seti/shared'
-import { apiGet } from '@/api'
+import type { TeamMember, TeamMessage, TeamPosted, TeamPostInput, TeamWindow } from '@seti/shared'
+import { apiGet, apiSend, errorText } from '@/api'
 import { armLanding } from '@/components/shortcuts/landing'
+import { appLink } from '@/lib/app-link'
+import { createPendingStore, type PendingStore } from '@/lib/pending-sends'
+import { linkConnectivity } from '@/lib/send-retry'
 
 const OPEN_KEY = 'seti.team.open'
 const SEEN_KEY = 'seti.team.seen'
@@ -8,6 +11,18 @@ const SEEN_KEY = 'seti.team.seen'
 const KEEP = 300
 /** Messages the stream opens with and each earlier page holds, matching the server's backlog. */
 const TEAM_PAGE = 50
+/** Where the reply box keeps the messages it has not seen arrive yet. */
+const SENDS_KEY = 'team'
+
+const connectivity = linkConnectivity(appLink)
+
+/** Posts one message from the reply box with its client id, retrying while the link is down. */
+export type TeamPost = (text: string, clientId: string, onRetrying: () => void) => Promise<TeamPosted>
+
+const postToTeam: TeamPost = async (text, clientId, onRetrying) => {
+  const body = { text, client_id: clientId } satisfies TeamPostInput
+  return apiSend<TeamPosted>('/team/messages', body, { connectivity, onRetrying })
+}
 
 export interface TeamState {
   open: boolean
@@ -24,6 +39,8 @@ export interface TeamState {
   loadingNewer: boolean
   /** Changes each time the list is asked to return to the newest messages. */
   latestRequest: number
+  /** What the user's last message did, as the server answered it. */
+  posted: TeamPosted | null
 }
 
 /** What the message list shows: the window around a hit, or the newest messages. */
@@ -71,11 +88,29 @@ function merged(
   return [...current, ...fresh].sort((a, b) => a.id - b.id).slice(-keep)
 }
 
+const clientIds = (messages: readonly TeamMessage[]): ReadonlySet<string> =>
+  new Set(messages.flatMap((message) => (typeof message.client_id === 'string' ? [message.client_id] : [])))
+
 /** The group chat for the whole app: panel open or closed, messages, handles and what was seen. */
 export class TeamChatStore {
+  /** The reply box's messages, sent one at a time and shown until they arrive. */
+  readonly sends: PendingStore
+
   /** Phones pass false: there the panel is a sheet over every page, so it starts closed. */
-  constructor({ restoreOpen = true }: { restoreOpen?: boolean } = {}) {
+  constructor({ restoreOpen = true, post = postToTeam }: { restoreOpen?: boolean; post?: TeamPost } = {}) {
     this.state.open = restoreOpen && read(OPEN_KEY) === '1'
+    this.sends = createPendingStore(SENDS_KEY, {
+      post: async (send, onRetrying) => {
+        try {
+          const posted = await post(send.prompt, send.clientId, onRetrying)
+          this.receive([posted.message])
+          this.update({ posted })
+          return null
+        } catch (e) {
+          return errorText(e)
+        }
+      },
+    })
   }
 
   private state: TeamState = {
@@ -89,6 +124,7 @@ export class TeamChatStore {
     window: null,
     loadingNewer: false,
     latestRequest: 0,
+    posted: null,
   }
   /** Earlier messages the user loaded, kept on top of the live cap. */
   private earlier = 0
@@ -147,6 +183,7 @@ export class TeamChatStore {
   resetMessages(messages: readonly TeamMessage[]): void {
     this.earlier = 0
     this.update({ messages, hasOlder: messages.length >= TEAM_PAGE })
+    this.sends.confirm(clientIds(messages))
     if (this.state.open) {
       this.markSeen()
     }
@@ -231,6 +268,7 @@ export class TeamChatStore {
     if (next !== this.state.messages) {
       this.update({ messages: next })
     }
+    this.sends.confirm(clientIds(messages))
     if (this.state.seen === null || this.state.open) {
       this.markSeen()
     }

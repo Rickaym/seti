@@ -70,3 +70,6 @@ UPDATE team_member SET handle = CASE
     ELSE 'active-task' END
   WHERE handle = 'active';
 `
+
+/** The id the user's browser sent a post with, so its reply box knows its own message. */
+export const TEAM_MESSAGE_CLIENT_ID = `ALTER TABLE team_message ADD COLUMN client_id TEXT;`

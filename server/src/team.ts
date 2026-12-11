@@ -52,7 +52,7 @@ export type { TeamAuthor } from './team-recipient.js'
 export { authorLabel } from './team-author.js'
 
 /** A message's author fields and text, before it names who it goes to. */
-type AuthoredText = Awaited<ReturnType<typeof authorFields>> & { text: string }
+type AuthoredText = Awaited<ReturnType<typeof authorFields>> & { text: string; client_id?: string | null }
 
 /** The handles a title suggests, best first, then numbered ones for when those are taken. */
 export function handleChoices(title: string): string[] {
@@ -403,9 +403,9 @@ export async function handOverAll(message: TeamMessage, targets: readonly Plan[]
 export async function postTeamMessage(
   author: TeamAuthor,
   posted: string,
-  options: { to?: string | undefined } = {},
+  options: { to?: string | undefined; clientId?: string | undefined } = {},
 ): Promise<TeamPosted> {
-  const fields = await authorFields(author)
+  const fields = { ...(await authorFields(author)), client_id: options.clientId ?? null }
   const text = stripSelfHeader(posted, fields.author_handle ?? fields.author_kind)
   if (options.to !== undefined) {
     return postDirect(author, { ...fields, text }, await recipientOf(author, options.to))

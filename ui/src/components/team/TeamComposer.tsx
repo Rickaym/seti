@@ -1,23 +1,24 @@
-import type { TeamMember, TeamPosted, TeamPostInput } from '@seti/shared'
+import type { TeamMember, TeamPosted } from '@seti/shared'
 import { Send } from 'lucide-react'
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { apiSend, errorText } from '@/api'
 import { MessageFindBar } from '@/components/find/FindBar'
 import { FindButton } from '@/components/find/FindButton'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
 import { useFind } from '@/components/find/useFind'
 import { Button } from '@/components/ui/button'
-import { RETRYING_LABEL, useClientSend } from '@/hooks/useClientSend'
 import { useDraft } from '@/hooks/useDraft'
 import { useCoarsePointer } from '@/hooks/useMedia'
+import { useTakeBack } from '@/hooks/usePendingSends'
 import { TEAM_CHAT_DRAFT } from '@/lib/drafts'
 import { keepFocus } from '@/lib/keep-focus'
 import { insertMention, mentionAt, rankMentions, type MentionOption } from '@/lib/mentions'
+import type { PendingSend, PendingStore } from '@/lib/pending-sends'
 import { handleWordDelete } from '@/lib/text-edit'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { mentionOptions } from './mention-options'
+import { useTeamChat, useTeamChatStore, useTeamSends } from './team-context'
 
 const SUGGESTION_LIMIT = 8
 
@@ -40,6 +41,18 @@ function outcomeText(posted: TeamPosted): string {
   return parts.length === 0 ? 'Posted' : `Posted: ${parts.join('; ')}`
 }
 
+/** A message the server refused comes back to the box with a failure toast that stays. */
+function useRefusedBack(store: PendingStore, sends: readonly PendingSend[]): void {
+  useEffect(() => {
+    for (const send of sends) {
+      if (send.state === 'failed') {
+        toast.error(send.error ?? 'The message could not be sent')
+        store.edit(send.clientId)
+      }
+    }
+  }, [store, sends])
+}
+
 /** The chat box: Enter sends, Shift+Enter starts a new line, @ suggests handles. */
 export function TeamComposer({ members }: { members: readonly TeamMember[] }) {
   const touch = useCoarsePointer()
@@ -47,9 +60,10 @@ export function TeamComposer({ members }: { members: readonly TeamMember[] }) {
   const [caret, setCaret] = useState(0)
   const [active, setActive] = useState(0)
   const [dismissed, setDismissed] = useState<string | null>(null)
-  const [sending, setSending] = useState(false)
-  const [status, setStatus] = useState<string | null>(null)
-  const clientSend = useClientSend()
+  const store = useTeamChatStore()
+  const { posted } = useTeamChat()
+  useTakeBack(store.sends, draft, setDraft)
+  useRefusedBack(store.sends, useTeamSends().sends)
   const box = useRef<HTMLTextAreaElement>(null)
   const find = useFind()
   const listId = useId()
@@ -72,25 +86,14 @@ export function TeamComposer({ members }: { members: readonly TeamMember[] }) {
     box.current?.setSelectionRange(next.caret, next.caret)
   }
 
-  const send = async () => {
+  const send = () => {
     const text = draft.trim()
-    if (text === '' || sending) {
+    if (text === '') {
       return
     }
-    setSending(true)
-    try {
-      const posted = await clientSend.run(text, async (clientId, retry) => {
-        const body = { text, client_id: clientId } satisfies TeamPostInput
-        return apiSend<TeamPosted>('/team/messages', body, retry)
-      })
-      setDraft('')
-      setCaret(0)
-      setStatus(outcomeText(posted))
-    } catch (e) {
-      toast.error(errorText(e))
-    } finally {
-      setSending(false)
-    }
+    store.sends.add({ text: draft, prompt: text, attachments: [], files: [], interrupt: false })
+    setDraft('')
+    setCaret(0)
   }
 
   const onListKey = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
@@ -115,7 +118,7 @@ export function TeamComposer({ members }: { members: readonly TeamMember[] }) {
     const enterSends = !touch && !e.shiftKey && !e.altKey && !e.nativeEvent.isComposing
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || enterSends)) {
       e.preventDefault()
-      void send()
+      send()
     }
   }
 
@@ -182,18 +185,13 @@ export function TeamComposer({ members }: { members: readonly TeamMember[] }) {
         </div>
         {touch && <FindButton find={find} />}
         {touch && (
-          <Button
-            aria-label="Send to the group"
-            disabled={sending || draft.trim() === ''}
-            onMouseDown={keepFocus}
-            onClick={() => void send()}
-          >
+          <Button aria-label="Send to the group" disabled={draft.trim() === ''} onMouseDown={keepFocus} onClick={send}>
             <Send className="size-4" />
           </Button>
         )}
       </div>
       <p role="status" aria-label="Group chat status" className="min-h-4 truncate px-1 text-2xs text-muted-foreground">
-        {(clientSend.retrying ? RETRYING_LABEL : status) ??
+        {(posted === null ? null : outcomeText(posted)) ??
           (touch
             ? '@ mentions an agent and reaches it mid-turn'
             : '@agent reaches it mid-turn; @all reaches every active agent')}
