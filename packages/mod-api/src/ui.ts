@@ -264,6 +264,17 @@ export interface ModKit {
   }>
   /** A toast that goes by itself, with an optional action such as Undo. */
   toast: (message: string, options?: { description?: string; action?: { label: string; onClick: () => void } }) => void
+  /**
+   * A section's page as Seti draws its own: the title with its icon and `actions`, a one-line
+   * `description`, then the content in one scrolling column.
+   */
+  Page: ComponentType<{
+    title: string
+    icon: ModIcon
+    description?: string
+    actions?: ReactNode
+    children: ReactNode
+  }>
 }
 
 /** Whether a floating window is open on this device; Seti keeps where it sits too. */

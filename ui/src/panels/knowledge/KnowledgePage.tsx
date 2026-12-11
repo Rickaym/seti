@@ -3,10 +3,13 @@ import { CheckCheck, Hourglass, Inbox } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { BackButton, DetailHeader, DetailTitle } from '@/components/SplitPane'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { refreshKnowledgeWaiting } from '@/hooks/useKnowledgeWaiting'
 import { navigate } from '@/lib/route'
 import { toast } from '@/lib/toast'
+import { cn } from '@/lib/utils'
+import { CalmContextPage } from '@/panels/context/EditorFrame'
 import { KNOWLEDGE_VIEWS, knowledgeSelection, type KnowledgeView } from '@/panels/context/selection'
 import { KnowledgeCard } from '@/panels/knowledge/KnowledgeCard'
 
@@ -18,7 +21,17 @@ const VIEWS = {
 
 const isView = (value: string): value is KnowledgeView => (KNOWLEDGE_VIEWS as readonly string[]).includes(value)
 
+const ABOUT = 'Lessons agents propose. Only notes you approve reach other agents, as titles in their instructions.'
+
+/** The views as a segmented control beside the title in Calm, without their icons. */
+const CALM_LIST = 'h-auto gap-0.5 rounded-[11px] bg-accent p-0.5 group-data-horizontal/tabs:h-auto'
+const CALM_TRIGGER = cn(
+  'h-7 flex-none rounded-[8px] px-2.5 text-[0.8125rem] text-muted-foreground pointer-coarse:min-h-10 [&>svg]:hidden',
+  'data-active:bg-popover data-active:shadow-sm dark:data-active:border-transparent dark:data-active:bg-popover',
+)
+
 function ViewTabs({ view, summary }: { view: KnowledgeView; summary: KnowledgeSummary | null }) {
+  const [calm] = useCalmLayout()
   const count = (name: KnowledgeView) => (name === 'approved' ? null : (summary?.[name] ?? null))
   return (
     <Tabs
@@ -29,12 +42,12 @@ function ViewTabs({ view, summary }: { view: KnowledgeView; summary: KnowledgeSu
         }
       }}
     >
-      <TabsList variant="line" aria-label="Notes" className="h-9">
+      <TabsList variant={calm ? 'default' : 'line'} aria-label="Notes" className={calm ? CALM_LIST : 'h-9'}>
         {KNOWLEDGE_VIEWS.map((name) => {
           const Icon = VIEWS[name].icon
           const shown = count(name)
           return (
-            <TabsTrigger key={name} value={name} className="flex-none px-2">
+            <TabsTrigger key={name} value={name} className={calm ? CALM_TRIGGER : 'flex-none px-2'}>
               <Icon />
               {VIEWS[name].label}
               {shown !== null && shown > 0 && (
@@ -65,6 +78,19 @@ export function KnowledgePage({ view }: { view: KnowledgeView }) {
     refreshKnowledgeWaiting()
   }, [view])
   useEffect(load, [load])
+  const [calm] = useCalmLayout()
+  const empty = notes?.length === 0 && <p className="text-sm text-muted-foreground">{VIEWS[view].empty}</p>
+  const cards = notes?.map((note) => <KnowledgeCard key={note.id} note={note} onChanged={load} />)
+  if (calm) {
+    return (
+      <CalmContextPage title="Knowledge" description={ABOUT} tools={<ViewTabs view={view} summary={summary} />}>
+        <div className="flex flex-col gap-2.5">
+          {empty}
+          {cards}
+        </div>
+      </CalmContextPage>
+    )
+  }
   return (
     <div className="flex h-full min-h-0 flex-col">
       <DetailHeader below={<ViewTabs view={view} summary={summary} />}>
@@ -72,15 +98,11 @@ export function KnowledgePage({ view }: { view: KnowledgeView }) {
           <BackButton section="context" label="context" />
           <DetailTitle>Knowledge</DetailTitle>
         </div>
-        <div className="text-xs text-muted-foreground">
-          Lessons agents propose. Only notes you approve reach other agents, as titles in their instructions.
-        </div>
+        <div className="text-xs text-muted-foreground">{ABOUT}</div>
       </DetailHeader>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 max-md:px-3 max-md:py-3">
-        {notes?.length === 0 && <p className="text-sm text-muted-foreground">{VIEWS[view].empty}</p>}
-        {notes?.map((note) => (
-          <KnowledgeCard key={note.id} note={note} onChanged={load} />
-        ))}
+        {empty}
+        {cards}
       </div>
     </div>
   )
