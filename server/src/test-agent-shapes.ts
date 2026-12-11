@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
 import { AGENTS_ROOT, CLAUDE_HOME, SCRATCH_ROOT, WORKTREE_ROOT } from './config.js'
-import { sql, tasks } from './db.js'
+import { repos, sql, tasks } from './db.js'
 import { projectSlug } from './sandbox-mounts.js'
 import { taskLocation } from './store/task-location.js'
 import { ageAll, fillSandbox, fillWorkspace, git, quiet, reload, upstream, write } from './test-old-agent.js'
@@ -25,14 +25,15 @@ interface Setup {
   homeAccess?: boolean
 }
 
-async function insert(id: string, title: string, cwd: string, setup: Setup): Promise<string> {
+async function insert(id: string, title: string, cwd: string, setup: Setup & { repo?: string }) {
   const sessionId = randomUUID()
+  const repo = setup.repo ?? null
   await tasks.insert({
     id,
     title,
-    repo_id: null,
+    repo_id: repo,
     cwd,
-    worktree: false,
+    worktree: repo !== null,
     pr_urls: [],
     sandbox: setup.sandbox ?? true,
     home_access: setup.homeAccess ?? false,
@@ -53,9 +54,16 @@ export interface WorktreeAgent {
   sessionId: string
 }
 
+/** The user's checkout registered as a repo, as Seti registers one it makes worktrees of. */
+async function registered(main: string): Promise<string> {
+  const id = `repo-${randomUUID().slice(0, 8)}`
+  await repos.insert({ id, slug: `acme/${id}`, path: main, base_branch: 'main', created_at: '2026-01-01' })
+  return id
+}
+
 /**
  * An idle agent whose working directory is a linked worktree in Seti's worktree folder, as Seti
- * made one for a ticket in a checkout of the user's, with a session filed under it.
+ * made one for a ticket in a checkout of the user's it registered, with a session filed under it.
  */
 export async function worktreeAgent(title: string, setup: Setup = {}): Promise<WorktreeAgent> {
   const id = randomUUID()
@@ -68,7 +76,7 @@ export async function worktreeAgent(title: string, setup: Setup = {}): Promise<W
   if (setup.sandbox !== false) {
     fillSandbox(id)
   }
-  const sessionId = await insert(id, title, worktree, setup)
+  const sessionId = await insert(id, title, worktree, { ...setup, repo: await registered(main) })
   session(worktree, sessionId)
   await ageAll()
   await quiet(id)

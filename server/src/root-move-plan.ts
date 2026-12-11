@@ -10,6 +10,7 @@ import { sandboxDirOf } from './owned-dirs.js'
 import { within } from './path-within.js'
 import { ineligibleReason } from './root-move-eligible.js'
 import { Lasting, lstat, requireFolder } from './root-move-folders.js'
+import { moveKind, SWEPT_KIND } from './root-move-kind.js'
 import { localMcpProblem, projectMoves } from './root-move-projects.js'
 import { workPlace, workSourceOf, type WorkSource } from './root-move-work.js'
 import { sandboxPolicy } from './store/sandbox.js'
@@ -40,6 +41,8 @@ export interface RootMovePlan {
   worktree: { common: string; record: string } | null
   /** The agent runs in Seti's sandbox; otherwise it keeps the user's home after the move too. */
   sandboxed: boolean
+  /** The kind of move, such as `nested cwd`; only `sandboxed scratch` moves at night. */
+  kind: string
   /** The working directory after the move: the same unless it lies in the moved working folder. */
   cwd: string
   /** The session the agent resumes, which its first turn after the move must carry on. */
@@ -194,10 +197,11 @@ export async function planRootMove(
   }
 }
 
-/** Whether the nightly sweep may move the agent: sandboxed, its working folder the one Seti made. */
-export const nightlyMove = (plan: RootMovePlan): boolean => plan.shape === 'folder' && plan.sandboxed
-
-const BY_HAND = 'a worktree, or an agent outside the sandbox, moves only when you run seti roots move'
+/**
+ * Whether the nightly sweep may move the agent: only the kind it moved before other kinds could
+ * move, a sandboxed agent whose working directory or extra folder is the folder Seti made.
+ */
+export const nightlyMove = (plan: RootMovePlan): boolean => plan.kind === SWEPT_KIND
 
 /** What a move would do for an agent of the older layout, for Storage; null for one with a root. */
 export async function previewRootMove(task: Task, at = Date.now()): Promise<RootMovePreview | null> {
@@ -209,7 +213,8 @@ export async function previewRootMove(task: Task, at = Date.now()): Promise<Root
     return { state: 'skipped', reason: refusal.reason, steps: [], cwd: null }
   }
   if (!nightlyMove(plan)) {
-    return { state: 'skipped', reason: `${BY_HAND} ${task.id}`, steps: [], cwd: null }
+    const reason = `its kind (${plan.kind}) moves only when you run seti roots move ${task.id}`
+    return { state: 'skipped', reason, steps: [], cwd: null }
   }
   const state = refusal === null ? 'ready' : 'waiting'
   return { state, reason: refusal?.reason ?? null, steps: plan.steps, cwd: plan.cwd }
@@ -234,15 +239,18 @@ async function planned(task: Task, at: number, mounts: readonly MountPoint[] | n
     return lasting(skip)
   }
   const projects = await projectMoves(task, work, (dir) => rewritten(dir, rewrites))
+  const shape = sources.work?.shape ?? null
+  const sandboxed = task.sandbox && (await sandboxPolicy.get()).enabled
   const plan: RootMovePlan = {
     taskId: task.id,
     root,
     steps: [...steps, ...links(moves, sources.secrets), ...projects],
     rewrites,
     work,
-    shape: sources.work?.shape ?? null,
+    shape,
     worktree: sources.work?.shape === 'worktree' ? { common: sources.work.common, record: sources.work.record } : null,
-    sandboxed: task.sandbox && (await sandboxPolicy.get()).enabled,
+    sandboxed,
+    kind: await moveKind(task, { shape, work, sandboxed }),
     cwd: rewritten(task.cwd, rewrites),
     sessionId: task.session_id,
   }

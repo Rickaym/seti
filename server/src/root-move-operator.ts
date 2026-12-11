@@ -3,6 +3,7 @@ import { busyReasons } from './busy-dirs.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
 import { midMoveReason, movingNow } from './root-move-guard.js'
+import { verifiedKinds } from './root-move-kind.js'
 import { planRootMove, type RootMovePlan } from './root-move-plan.js'
 import { recoverRootMove } from './root-move-recover.js'
 import { homeFoldersOf, keptFolders, outsidePaths } from './root-move-report.js'
@@ -29,6 +30,15 @@ async function sizes(steps: Awaited<ReturnType<typeof planRootMove>>['plan']): P
   return folders
 }
 
+/** What a dry run asks for every agent: detail, and the kinds a verified move vouches for. */
+interface Ask {
+  detail: boolean
+  vouched: ReadonlySet<string>
+}
+
+/** The agent's kind of move and whether a verified move of that kind vouches for it. */
+const kindOf = (kind: string | null, ask: Ask) => ({ kind, kind_verified: kind !== null && ask.vouched.has(kind) })
+
 /** What the dry run says of the agent's folders beyond its move: kept, lost and still used. */
 async function foldersOf(task: Task, plan: RootMovePlan | null, detail: boolean) {
   return {
@@ -40,10 +50,12 @@ async function foldersOf(task: Task, plan: RootMovePlan | null, detail: boolean)
 }
 
 /** What every line of the dry run says of the agent, whatever its state. */
-async function headOf(task: Task, plan: RootMovePlan | null, detail: boolean) {
+async function headOf(task: Task, plan: RootMovePlan | null, ask: Ask) {
   const row = await rootMoves.get(task.id)
+  const recorded = row?.record?.kind
   return {
-    ...(await foldersOf(task, plan, detail)),
+    ...(await foldersOf(task, plan, ask.detail)),
+    ...kindOf(plan?.kind ?? (typeof recorded === 'string' ? recorded : null), ask),
     task_id: task.id,
     title: task.title,
     cwd: task.cwd,
@@ -58,12 +70,12 @@ async function headOf(task: Task, plan: RootMovePlan | null, detail: boolean) {
 }
 
 /** Where an agent with a move recorded, or a root, stands; null for one still to move. */
-async function recordedCheck(task: Task, detail: boolean): Promise<RootMoveCheck | null> {
+async function recordedCheck(task: Task, ask: Ask): Promise<RootMoveCheck | null> {
   const row = await rootMoves.get(task.id)
   if (row === undefined && task.root === null) {
     return null
   }
-  const head = { ...(await headOf(task, null, detail)), cwd_after: null, folders: [] }
+  const head = { ...(await headOf(task, null, ask)), cwd_after: null, folders: [] }
   if (row?.record !== undefined && row.record !== null) {
     head.shape = row.record.shape ?? 'folder'
   }
@@ -84,13 +96,13 @@ async function recordedCheck(task: Task, detail: boolean): Promise<RootMoveCheck
  * quiet the sweep waits for does not hold the operator; a turn, an open session or a process in
  * its folders does.
  */
-async function checkOf(task: Task, detail: boolean): Promise<RootMoveCheck> {
-  const recorded = await recordedCheck(task, detail)
+async function checkOf(task: Task, ask: Ask): Promise<RootMoveCheck> {
+  const recorded = await recordedCheck(task, ask)
   if (recorded !== null) {
     return recorded
   }
   const { plan, refusal } = await planRootMove(task)
-  const head = await headOf(task, plan, detail)
+  const head = await headOf(task, plan, ask)
   const shared = plan === null ? null : await sharedFolderProblem(task, plan)
   if (plan === null || shared !== null) {
     const reason = shared ?? refusal?.reason ?? 'it has no plan'
@@ -119,9 +131,10 @@ async function checkOf(task: Task, detail: boolean): Promise<RootMoveCheck> {
 export async function operatorChecks(taskId: string | null, detail = false): Promise<RootMoveCheck[]> {
   refuseDelegates(WHAT)
   const agents = taskId === null ? await tasks.list() : [await requireTask(taskId)]
+  const ask = { detail, vouched: verifiedKinds(await rootMoves.all()) }
   const checks: RootMoveCheck[] = []
   for (const task of agents) {
-    checks.push(await checkOf(task, detail))
+    checks.push(await checkOf(task, ask))
   }
   return checks
 }

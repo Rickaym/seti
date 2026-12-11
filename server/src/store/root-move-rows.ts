@@ -18,11 +18,15 @@ export interface MoveRecord {
   worktree?: { common: string; record: string } | null
   /** The agent ran in Seti's sandbox when it moved; absent in a record from before that was asked. */
   sandboxed?: boolean
+  /** The kind of move, such as `nested cwd`; absent in a record from before kinds were recorded. */
+  kind?: string
   /** Git pointer files in the moved working folder, by path in the root, and what they held. */
   pointers: { file: string; before: string }[]
   cwd: Changed
   dirs: Changed[]
   repos: (Changed & { repo_id: string })[]
+  /** Worktrees Seti made for the agent, by folder; absent in a record from before they moved. */
+  worktrees?: Changed[]
   shares: { id: string; root: Changed; real_path: Changed }[]
   sweep: Changed[]
   /** Folder settings files an agent's session could have written, watched by their path. */
@@ -44,7 +48,7 @@ const changed = (from: string, to: string): Changed => ({ from, to })
 
 const moved = <T extends Changed>(rows: T[]) => rows.filter((each) => each.from !== each.to)
 
-async function rewriteDirs(tx: Db, move: Rewrite): Promise<Pick<MoveRecord, 'dirs' | 'repos'>> {
+async function rewriteDirs(tx: Db, move: Rewrite): Promise<Pick<MoveRecord, 'dirs' | 'repos' | 'worktrees'>> {
   const dirs = moved(
     (await tx<{ dir: string }[]>`SELECT dir FROM task_dir WHERE task_id = ${move.taskId}`).map(({ dir }) =>
       changed(dir, move.path(dir)),
@@ -59,7 +63,12 @@ async function rewriteDirs(tx: Db, move: Rewrite): Promise<Pick<MoveRecord, 'dir
   for (const repo of repos) {
     await tx`UPDATE task_repo SET dir = ${repo.to} WHERE task_id = ${move.taskId} AND repo_id = ${repo.repo_id}`
   }
-  return { dirs, repos }
+  const made = await tx<{ dir: string }[]>`SELECT dir FROM task_worktree WHERE task_id = ${move.taskId}`
+  const worktrees = moved(made.map(({ dir }) => changed(dir, move.path(dir))))
+  for (const worktree of worktrees) {
+    await tx`UPDATE task_worktree SET dir = ${worktree.to} WHERE task_id = ${move.taskId} AND dir = ${worktree.from}`
+  }
+  return { dirs, repos, worktrees }
 }
 
 /** Shares keep serving and following their files: real paths and moved roots' ids rewritten. */
@@ -109,6 +118,6 @@ async function rewritePaths(tx: Db, move: Rewrite): Promise<Pick<MoveRecord, 'sw
 export async function rewriteRows(
   tx: Db,
   move: Rewrite,
-): Promise<Pick<MoveRecord, 'dirs' | 'repos' | 'shares' | 'sweep' | 'watch' | 'trash'>> {
+): Promise<Pick<MoveRecord, 'dirs' | 'repos' | 'worktrees' | 'shares' | 'sweep' | 'watch' | 'trash'>> {
   return { ...(await rewriteDirs(tx, move)), shares: await rewriteShares(tx, move), ...(await rewritePaths(tx, move)) }
 }

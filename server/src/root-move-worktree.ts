@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { agentGitAcross } from './git.js'
-import { within } from './path-within.js'
 import type { Pointer } from './root-move-git.js'
+import { readPinned } from './root-move-pinned.js'
 import type { Move } from './root-move-plan.js'
 
 const GIT_TIMEOUT_MS = 60_000
@@ -31,27 +31,17 @@ export function realOr(target: string): string {
   }
 }
 
-/** Whether a file is plain, with no link on its way, and lies in the folder. */
-function plainWithin(file: string, folder: string): boolean {
-  try {
-    return fs.lstatSync(file).isFile() && within(fs.realpathSync(file), fs.realpathSync(folder))
-  } catch {
-    return false
-  }
-}
-
 /**
- * The pointer files of a worktree Seti made that moved, read before the move rewrites them: the
- * repository's record of the worktree, which must still be a plain file in its `worktrees`
- * folder, and the worktree's own `.git` file at its new place.
+ * The pointer files of a worktree Seti made that moved, read before the jailed repair rewrites
+ * them, for an undo: the repository's record of the worktree and the worktree's own `.git` file
+ * at its new place, each read only as a plain file at its own path, with no link on its way.
  */
-export function worktreePointers(worktree: { common: string; record: string }, work: Move): Pointer[] {
-  if (!plainWithin(worktree.record, path.join(worktree.common, 'worktrees'))) {
-    throw new Error(`${worktree.record} is no longer a plain file in its repository`)
-  }
+export function worktreePointers(worktree: { common: string; record: string }, work: Move, root: string): Pointer[] {
   const dotGit = path.join(work.to, '.git')
-  const files = plainWithin(dotGit, work.to) ? [worktree.record, dotGit] : [worktree.record]
-  return files.map((file) => ({ file, before: fs.readFileSync(file, 'utf8') }))
+  return [
+    { file: worktree.record, before: readPinned(worktree.record, worktree.common) },
+    { file: dotGit, before: readPinned(dotGit, root) },
+  ]
 }
 
 /**

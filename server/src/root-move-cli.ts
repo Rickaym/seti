@@ -4,8 +4,6 @@ import os from 'node:os'
 import path from 'node:path'
 import type { RootMoveCheck, RootMoveResult, RootUndoResult, RootVerifyCheck } from '@seti/shared'
 
-const STAGING_FLAG = '--before-any-agent-is-verified'
-
 const USAGE = `Usage: seti roots <command>
 
 Moves agents made before roots into one root each, through the running Seti, as the user.
@@ -14,12 +12,58 @@ Commands:
   plan [<agent id>]    dry run: what each agent's move would rename, with sizes, or why not
   plan --all           the dry run for every agent with detail: extra folders kept, home folders
                        it loses, and folders its recent sessions worked in outside its own
-  move <agent id>      move one idle agent now, after writing a manifest of its old layout
+  move <agent id>      move one idle agent now, after writing a manifest of its old layout;
+                       seti roots move --help prints the checklist to follow first
   verify <agent id>    check a moved agent without running a turn; prints a table
-  move-all             move every ready agent one after another, stopping at the first failure;
-                       an agent moves only once one of its kind (worktree or folder, in or out of
-                       the sandbox) passed verify, unless given ${STAGING_FLAG}
+  move-all             move every ready agent of a kind a verified move vouches for, verifying
+                       each right after its move; the first failure is undone and stops the run
   undo <agent id>      take one agent's move back to its old layout
+`
+
+const MOVE_HELP = `Usage: seti roots move <agent id>
+
+Checklist before moving agents by hand:
+
+Before you start
+  1. Pause anything that restarts Seti, such as deploys, until the moves are done.
+  2. Run df -h on the disk that holds ~/.seti and the work folders, and leave room for the
+     backups below.
+
+Right before each move, back up
+  1. The Seti database with pg_dump, once per session.
+  2. With tar --numeric-owner -cpf: the agent's working folder or worktree, for a worktree
+     the repository's .git/worktrees/<name>, its sandbox and workspace folders, and its
+     folders under ~/.claude/projects.
+  3. For a worktree, save git worktree list --porcelain and
+     git log --branches --not --remotes --oneline from the repository, and
+     git status --porcelain=v2 and git stash list from the worktree.
+
+Before each move
+  1. Run seti roots plan <agent id> and read the folders it keeps, the home folders it loses
+     and the folders its recent sessions worked in.
+  2. For a home-access agent, turn Home folders off right before its move, not earlier.
+
+Order
+  1. Move one agent of each kind first with seti roots move, then seti roots verify, then
+     one real turn. Confirm that the turn resumed its session, and check pwd, git status, a
+     build or test command, and its shared memory line.
+  2. Only then let seti roots move-all take more agents of that kind.
+
+After each move, check
+  1. verify passes every check.
+  2. readlink <old path> names the new path.
+  3. In the repository of a worktree, git worktree list --porcelain shows the new path, no
+     prunable entry and not the old path.
+  4. Needs you is empty, and the audit log shows no root move failure or refusal you did not
+     expect.
+
+Undo
+  1. Undo carries what the agent wrote into rw/home, rw/tmp, run or ssh back to its old
+     sandbox folder, and refuses while rw/work holds anything beside what the move put there.
+
+Afterwards
+  1. Run git worktree prune --dry-run in each repository and confirm it lists nothing of a
+     moved agent.
 `
 
 const home = process.env.SETI_HOME ?? path.join(os.homedir(), '.seti')
@@ -66,9 +110,13 @@ const mb = (bytes: number, capped: boolean) => `${(bytes / 1024 ** 2).toFixed(1)
 
 const yes = (on: boolean) => (on ? 'yes' : 'no')
 
-/** The kind of move an agent makes, which one verified move of the same kind vouches for. */
-const kindOf = (check: RootMoveCheck) =>
-  `${check.shape ?? 'none'}, ${check.sandboxed ? 'sandboxed' : 'outside the sandbox'}`
+/** The agent's kind of move, and whether a move of that kind passed verify. */
+function kindLine(check: RootMoveCheck): string {
+  if (check.kind === null) {
+    return check.state === 'moved' ? '  kind not recorded: moved before kinds were' : '  kind none: it has no plan'
+  }
+  return `  kind ${check.kind}, a verified move of this kind ${yes(check.kind_verified)}`
+}
 
 function printDetail(check: RootMoveCheck): void {
   for (const dir of check.kept_folders) {
@@ -90,6 +138,7 @@ function printCheck(check: RootMoveCheck): void {
       `${yes(check.keeps_cwd)}, moves ${check.shape ?? 'nothing'} into rw/work, verified ${yes(check.verified)}, ` +
       `${mb(check.bytes, check.capped)} in all`,
   )
+  say(kindLine(check))
   if (check.root !== '') {
     say(`  root ${check.root}`)
   }
@@ -119,47 +168,16 @@ async function plan(id: string | undefined): Promise<number> {
   return 0
 }
 
-/** Moves one agent; false when the move was tried and failed. */
-async function move(id: string): Promise<boolean> {
+/** Moves one agent: moved, left where it is for now, or tried and failed. */
+async function move(id: string): Promise<'moved' | 'left' | 'failed'> {
   const result = await call<RootMoveResult>('POST', `/${encodeURIComponent(id)}/move`)
   if (result.moved) {
     say(`MOVED ${id}`)
     result.changes.forEach((change) => say(`  ${change}`))
-  } else {
-    say(`${result.failed ? 'FAILED' : 'LEFT'} ${id}: ${result.reason ?? ''}`)
+    return 'moved'
   }
-  return !result.failed
-}
-
-/**
- * Moves every ready agent in turn, after naming each skipped one with its reason; one refused now
- * is left, and the first failure stops the run. An agent waits until a moved agent of its kind
- * passed verify, and the run is refused until any did, unless the operator types the flag that
- * overrides both.
- */
-async function moveAll(flags: readonly string[]): Promise<number> {
-  const checks = await call<RootMoveCheck[]>('GET', '')
-  const vouched = new Set(checks.filter((check) => check.state === 'moved' && check.verified).map(kindOf))
-  const override = flags.includes(STAGING_FLAG)
-  if (vouched.size === 0 && !override) {
-    say(`No moved agent has passed verify yet. Move one, verify it, or pass ${STAGING_FLAG}.`)
-    return 1
-  }
-  for (const check of checks.filter((each) => each.state === 'skipped')) {
-    say(`SKIPPED ${check.task_id}: ${check.reason ?? ''}`)
-  }
-  const ready = checks.filter((check) => check.state === 'ready' && (override || vouched.has(kindOf(check))))
-  for (const check of checks.filter((each) => each.state === 'ready' && !ready.includes(each))) {
-    say(`HELD ${check.task_id}: no moved agent of its kind (${kindOf(check)}) passed verify; move and verify one first`)
-  }
-  for (const check of ready) {
-    if (!(await move(check.task_id))) {
-      say('Stopped at the first failure; no later agent was touched.')
-      return 1
-    }
-  }
-  say(`Done: ${String(ready.length)} ready agent(s) gone through.`)
-  return 0
+  say(`${result.failed ? 'FAILED' : 'LEFT'} ${id}: ${result.reason ?? ''}`)
+  return result.failed ? 'failed' : 'left'
 }
 
 async function verify(id: string): Promise<number> {
@@ -179,11 +197,59 @@ async function undo(id: string): Promise<number> {
   return result.undone ? 0 : 1
 }
 
+/** Moves one agent and verifies it; a failed verify undoes it. False when the run must stop. */
+async function moveVerified(id: string): Promise<boolean> {
+  const outcome = await move(id)
+  if (outcome !== 'moved') {
+    return outcome === 'left'
+  }
+  if ((await verify(id)) === 0) {
+    say(`VERIFIED ${id}`)
+    return true
+  }
+  say(`FAILED VERIFY ${id}; taking its move back`)
+  if ((await undo(id)) !== 0) {
+    say(`Could not take the move of ${id} back; run seti roots undo ${id} once you have looked`)
+  }
+  return false
+}
+
+/**
+ * Moves every ready agent in turn, after naming each skipped one with its reason, and verifies
+ * each right after its move. An agent waits, HELD, until a move of its kind made since kinds
+ * were recorded passed verify. The first failed move, or failed verify, which is undone, stops
+ * the run.
+ */
+async function moveAll(flags: readonly string[]): Promise<number> {
+  if (flags.length > 0) {
+    process.stdout.write(USAGE)
+    return 2
+  }
+  const checks = await call<RootMoveCheck[]>('GET', '')
+  for (const check of checks.filter((each) => each.state === 'skipped')) {
+    say(`SKIPPED ${check.task_id}: ${check.reason ?? ''}`)
+  }
+  const ready = checks.filter((check) => check.state === 'ready')
+  for (const check of ready.filter((each) => !each.kind_verified)) {
+    const kind = check.kind ?? 'none'
+    say(`HELD ${check.task_id}: no move of its kind (${kind}) passed verify yet; move and verify one by hand first`)
+  }
+  const vouched = ready.filter((check) => check.kind_verified)
+  for (const check of vouched) {
+    if (!(await moveVerified(check.task_id))) {
+      say('Stopped at the first failure; no later agent was touched.')
+      return 1
+    }
+  }
+  say(`Done: ${String(vouched.length)} ready agent(s) moved and verified.`)
+  return 0
+}
+
 /** The command for one agent, or null for one this command line does not name. */
 function forAgent(command: string): ((id: string) => Promise<number>) | null {
   switch (command) {
     case 'move':
-      return async (id) => ((await move(id)) ? 0 : 1)
+      return async (id) => ((await move(id)) === 'failed' ? 1 : 0)
     case 'verify':
       return verify
     case 'undo':
@@ -197,6 +263,10 @@ async function main(args: readonly string[]): Promise<number> {
   const [command, id] = args
   if (command === 'plan') {
     return plan(id)
+  }
+  if (command === 'move' && (id === undefined || id === '--help')) {
+    process.stdout.write(MOVE_HELP)
+    return id === undefined ? 2 : 0
   }
   if (command === 'move-all') {
     return moveAll(args.slice(1))

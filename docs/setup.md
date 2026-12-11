@@ -405,13 +405,16 @@ To move agents yourself instead of waiting for the sweep, use `seti roots` while
 seti roots plan [<agent id>]   # dry run: what each move renames, with sizes, or why it waits
 seti roots move <agent id>     # move one idle agent now
 seti roots verify <agent id>   # check a moved agent without running a turn
-seti roots move-all            # move every ready agent without Docker, stopping at the first failure
+seti roots move-all            # move and verify every ready agent of a verified kind, stopping at the first failure
 seti roots undo <agent id>     # take one agent's move back to its old folders
 ```
 
-`move-all` is refused until one moved agent passed `verify`; type
-`--before-any-agent-is-verified` to move without that. Verify never starts an agent's Docker
-engine. A moved agent's sandbox keeps its old paths working through links, so venvs and tools
+Each move has a kind, such as `nested cwd` or `linked worktree + unsandboxed`, shown by
+`seti roots plan`. The nightly sweep moves only `sandboxed scratch` agents. `move-all` takes only
+agents of a kind that a move made by this version passed `verify` for, so move and verify one agent
+of each kind by hand first; it verifies each agent right after its move, and takes back and stops
+at the first that fails. `seti roots move --help` prints the checklist to follow before moving
+agents by hand. Verify never starts an agent's Docker engine. A moved agent's sandbox keeps its old paths working through links, so venvs and tools
 that name an old path run.
 
 Before each move Seti writes a manifest of the agent's old layout to

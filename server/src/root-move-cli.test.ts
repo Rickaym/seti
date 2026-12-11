@@ -7,12 +7,13 @@ import { serve } from '@hono/node-server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { findBinary } from './binaries.js'
-import { SETI_HOME } from './config.js'
+import { CLAUDE_HOME, SETI_HOME } from './config.js'
 import { credential } from './credentials.js'
 import { sql } from './db.js'
+import { projectSlug } from './sandbox-mounts.js'
 import { setSharing } from './shares.js'
 import { rootMoves } from './store/root-moves.js'
-import { worktreeAgent } from './test-agent-shapes.js'
+import { nestedAgent, worktreeAgent } from './test-agent-shapes.js'
 import { listing, oldAgent, reload, type OldAgent } from './test-old-agent.js'
 
 const run = promisify(execFile)
@@ -116,39 +117,76 @@ describe('seti roots, run as the operator runs it', () => {
     expect((await reload(agent.task.id)).cwd).toBe(agent.clone)
   }, 300_000)
 
-  it('move-all waits for a verified agent, skips Docker, and stops at the first failure', async () => {
+  it('move-all holds a kind no move made since kinds were recorded vouches for', async () => {
+    await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE archived_at IS NULL`
+    const first = await oldAgent('Cli held first')
+    const next = await oldAgent('Cli held next')
+    const nested = await nestedAgent('Cli held nested')
+    const none = await roots('move-all')
+    expect(none.out).toContain(
+      `HELD ${first.task.id}: no move of its kind (sandboxed scratch) passed verify yet; move and verify one by hand first`,
+    )
+    expect(await rootMoves.get(first.task.id)).toBeUndefined()
+
+    expect((await roots('move', first.task.id)).code).toBe(0)
+    await sql`UPDATE agent_root_move SET record = record - 'kind', verified_at = ${new Date().toISOString()}
+      WHERE task_id = ${first.task.id}`
+    const before = await roots('move-all')
+    expect(before.out).toContain(`HELD ${next.task.id}: no move of its kind (sandboxed scratch)`)
+    expect((await reload(next.task.id)).root).toBeNull()
+
+    await sql`UPDATE agent_root_move SET record = jsonb_set(record, '{kind}', '"sandboxed scratch"')
+      WHERE task_id = ${first.task.id}`
+    const plan = await roots('plan', '--all')
+    expect(plan.out).toContain('  kind sandboxed scratch, a verified move of this kind yes')
+    expect(plan.out).toContain('  kind nested cwd, a verified move of this kind no')
+    const tried = await roots('move-all')
+    expect(tried.out).toContain(`HELD ${nested.task.id}: no move of its kind (nested cwd)`)
+    expect(tried.out).toContain(`MOVED ${next.task.id}`)
+    expect((await reload(nested.task.id)).root).toBeNull()
+    expect((await roots('move-all', '--before-any-agent-is-verified')).code).toBe(2)
+  }, 300_000)
+
+  it('move-all verifies each agent right after its move, undoes the first that fails and stops', async () => {
+    await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE archived_at IS NULL`
     const hours = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString()
     const first = await oldAgent('Cli first')
     const broken = await oldAgent('Cli broken')
     const docker = await oldAgent('Cli docker')
     const last = await oldAgent('Cli last')
-    await sql`UPDATE task SET updated_at = ${hours(1)} WHERE id = ${first.task.id}`
-    await sql`UPDATE task SET updated_at = ${hours(2)} WHERE id = ${docker.task.id}`
     await sql`UPDATE task SET updated_at = ${hours(3)}, docker = TRUE WHERE id = ${docker.task.id}`
     await sql`UPDATE task SET updated_at = ${hours(4)} WHERE id = ${broken.task.id}`
     await sql`UPDATE task SET updated_at = ${hours(5)} WHERE id = ${last.task.id}`
-    // eslint-disable-next-line sonarjs/file-permissions -- read-only makes the move's git step fail, as the test needs
-    fs.chmodSync(path.join(broken.worktree, '.git'), 0o444)
+    expect((await roots('move', first.task.id)).code).toBe(0)
+    await rootMoves.verified(first.task.id, new Date().toISOString())
+    fs.rmSync(path.join(CLAUDE_HOME, 'projects', projectSlug(broken.clone), `${broken.sessionId}.jsonl`))
+    const before = await listing()
 
-    const refused = await roots('move-all')
-    expect(refused.code).toBe(1)
-    expect(refused.out).toContain('No moved agent has passed verify yet')
-    expect(await rootMoves.get(first.task.id)).toBeUndefined()
-
-    const lastBefore = await listing()
-    const all = await roots('move-all', '--before-any-agent-is-verified')
+    const all = await roots('move-all')
     expect(all.code).toBe(1)
     const lines = all.out.split('\n')
-    expect(lines).toContain(`MOVED ${first.task.id}`)
     expect(lines).toContain(`SKIPPED ${docker.task.id}: Docker is on, and its containers name the old paths`)
-    expect(lines.some((line) => line.startsWith(`FAILED ${broken.task.id}: `))).toBe(true)
+    expect(lines).toContain(`MOVED ${broken.task.id}`)
+    expect(lines.some((line) => line.startsWith('session ') && line.includes('FAIL'))).toBe(true)
+    expect(lines).toContain(`FAILED VERIFY ${broken.task.id}; taking its move back`)
+    expect(lines).toContain(`UNDONE ${broken.task.id}`)
     expect(lines).toContain('Stopped at the first failure; no later agent was touched.')
+    expect((await reload(broken.task.id)).root).toBeNull()
+    expect((await rootMoves.get(broken.task.id))?.state).toBe('undone')
+    const mine = (files: Map<string, string>, id: string) =>
+      [...files].filter(([file]) => file.includes(id.slice(0, 8)))
+    expect(fs.lstatSync(broken.work).isDirectory()).toBe(true)
+    expect((await reload(broken.task.id)).cwd).toBe(broken.clone)
     expect(await rootMoves.get(last.task.id)).toBeUndefined()
-    expect((await reload(last.task.id)).root).toBeNull()
-    expect((await reload(docker.task.id)).root).toBeNull()
-    const untouched = [...(await listing())].filter(([file]) => file.includes(last.task.id.slice(0, 8)))
-    expect(untouched).toEqual([...lastBefore].filter(([file]) => file.includes(last.task.id.slice(0, 8))))
+    expect(mine(await listing(), last.task.id)).toEqual(mine(before, last.task.id))
   }, 300_000)
+
+  it('prints the checklist to follow before a move', async () => {
+    const help = await roots('move', '--help')
+    expect(help.code).toBe(0)
+    expect(help.out).toContain('Checklist before moving agents by hand')
+    expect(help.out).toContain('git worktree prune --dry-run')
+  })
 
   it('plan --all shows every agent with detail, and move-all holds a kind no verified move vouches for', async () => {
     await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE archived_at IS NULL`
@@ -159,6 +197,7 @@ describe('seti roots, run as the operator runs it', () => {
     expect(all.out).toContain(`READY ${folder.task.id} "Cli folder"`)
     expect(all.out).toContain(`READY ${tree.task.id} "Cli worktree"`)
     expect(all.out).toContain('moves worktree into rw/work')
+    expect(all.out).toContain('  kind linked worktree, a verified move of this kind no')
     expect(all.out).toContain(`${tree.worktree} -> `)
     if (!bwrap) {
       return
@@ -167,7 +206,7 @@ describe('seti roots, run as the operator runs it', () => {
     expect((await roots('verify', folder.task.id)).code).toBe(0)
     const held = await roots('move-all')
     expect(held.out).toContain(
-      `HELD ${tree.task.id}: no moved agent of its kind (worktree, sandboxed) passed verify; move and verify one first`,
+      `HELD ${tree.task.id}: no move of its kind (linked worktree) passed verify yet; move and verify one by hand first`,
     )
     expect((await reload(tree.task.id)).root).toBeNull()
   }, 300_000)

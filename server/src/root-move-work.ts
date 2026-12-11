@@ -43,6 +43,23 @@ function scratchHolding(task: Pick<Task, 'id'>, dir: string): string | null {
 const real = (target: string) => fs.realpathSync(target)
 
 /**
+ * Refuses a worktree the rename would break: one with submodules, whose git folders and working
+ * trees name each other by relative paths that a change of depth breaks and `git worktree repair`
+ * does not mend, or one whose `.git` file names its git folder by a relative path.
+ */
+function linkedSafely(top: string, own: string): void {
+  if (fs.lstatSync(path.join(own, 'modules'), { throwIfNoEntry: false }) !== undefined) {
+    throw new Lasting(`${top} has submodules, which a move would break; it stays where it is`)
+  }
+  const dotGit = path.join(top, '.git')
+  const text = fs.lstatSync(dotGit).isFile() ? fs.readFileSync(dotGit, 'utf8').trim() : ''
+  const named = text.startsWith('gitdir: ') ? text.slice('gitdir: '.length) : ''
+  if (!path.isAbsolute(named)) {
+    throw new Lasting(`${dotGit} names its git folder by a relative path, which a move would break`)
+  }
+}
+
+/**
  * The worktree Seti made that holds the working directory, with its repository's folders. The
  * repository's record must be a plain file at its own path and name the worktree, since a
  * sandboxed agent can write that repository's git folder and could plant a link there.
@@ -63,6 +80,10 @@ function worktreeHolding(cwd: string): WorkSource | null {
   if (stat?.isFile() !== true || real(record) !== expected) {
     throw new Lasting(`${record} is not a plain file in ${path.join(git.common, 'worktrees')}`)
   }
+  if (!path.isAbsolute(fs.readFileSync(record, 'utf8').trim())) {
+    throw new Lasting(`${record} names the worktree by a relative path, which a move would break`)
+  }
+  linkedSafely(top, git.own)
   return { shape: 'worktree', dir: top, common: git.common, record }
 }
 

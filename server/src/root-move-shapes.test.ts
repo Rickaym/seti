@@ -58,7 +58,7 @@ describe('an agent outside the sandbox', () => {
     expect(plan?.sandboxed).toBe(false)
     expect(await previewRootMove(agent.task)).toMatchObject({
       state: 'skipped',
-      reason: `a worktree, or an agent outside the sandbox, moves only when you run seti roots move ${agent.task.id}`,
+      reason: `its kind (nested cwd + unsandboxed) moves only when you run seti roots move ${agent.task.id}`,
     })
     expect(await moveIntoRoot(agent.task.id, { operator: true })).toMatchObject({ moved: true })
     const task = await reload(agent.task.id)
