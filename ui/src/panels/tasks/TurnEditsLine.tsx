@@ -66,12 +66,13 @@ export function TurnEditsLine({ edits }: { edits: TurnEdits }) {
         >
           <ChevronRight
             aria-hidden
+            data-tool-chevron=""
             className={cn(
               'size-3 shrink-0 transition-transform motion-reduce:transition-none calm:text-muted-foreground/70',
               expanded && 'rotate-90',
             )}
           />
-          <FilePen aria-hidden className="size-3.5 shrink-0 calm:text-muted-foreground/70" />
+          <FilePen aria-hidden data-edits-mark="" className="size-3.5 shrink-0 calm:text-muted-foreground/70" />
           <span className="min-w-0 truncate">{label}</span>
           <ChangeCounts added={edits.added} removed={edits.removed} className="text-xs calm:text-[13px]" />
         </button>

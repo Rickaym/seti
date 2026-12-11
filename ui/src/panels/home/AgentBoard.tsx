@@ -66,8 +66,8 @@ export function AgentBoard({
                 <span
                   aria-hidden
                   className={cn(
-                    'size-2.5 shrink-0 calm:hidden',
-                    task.color === null ? 'bg-muted-foreground' : 'bg-(--agent-stripe)',
+                    'size-2.5 shrink-0 calm:h-3 calm:w-[3px] calm:rounded-full',
+                    task.color === null ? 'bg-muted-foreground calm:bg-transparent' : 'bg-(--agent-stripe)',
                   )}
                 />
                 <span className="min-w-0 flex-1 truncate">{task.title}</span>

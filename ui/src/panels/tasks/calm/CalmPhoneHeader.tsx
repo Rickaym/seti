@@ -1,4 +1,4 @@
-import type { SubtaskBrief, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
+import type { AgentColor, SubtaskBrief, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
 import { GitPullRequest, PanelRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
@@ -9,6 +9,7 @@ import { CalmPhoneBack } from '@/panels/tasks/PhoneBack'
 import { LinkedPrs } from '@/panels/tasks/PhonePrs'
 import type { ActionHandlers, AgentAction, Running } from '@/panels/tasks/agent-actions'
 import type { AgentPanel } from '@/panels/tasks/agent-panel'
+import { AgentTick } from './AgentTick'
 import { PhonePrLine } from './HeaderPrs'
 import { stateWord, useCrumb } from './header-crumb'
 import { HeaderRequests } from './header-parts'
@@ -39,6 +40,8 @@ function SecondLine({ task, status, light }: LineProps) {
 }
 
 interface PhoneRowProps {
+  /** The agent's colour, a tick just before the name. */
+  color: AgentColor | null
   back: ReactNode
   /** The name with its marks, over `line`. */
   title: ReactNode
@@ -47,7 +50,7 @@ interface PhoneRowProps {
 }
 
 /** The Calm phone header row every view of an open agent shares: Back, a name over a line, tools. */
-export function CalmPhoneRow({ back, title, line, tools }: PhoneRowProps) {
+export function CalmPhoneRow({ color, back, title, line, tools }: PhoneRowProps) {
   return (
     <div
       data-testid="agent-header"
@@ -55,7 +58,10 @@ export function CalmPhoneRow({ back, title, line, tools }: PhoneRowProps) {
     >
       {back}
       <div data-slot="crumb" className="flex min-w-0 flex-1 flex-col justify-center px-1">
-        <div className="flex min-w-0 items-center gap-1.5 [&>h2]:text-[0.9375rem]">{title}</div>
+        <div className="relative flex min-w-0 items-center gap-1.5 [&>h2]:text-[0.9375rem]">
+          <AgentTick color={color} selected className="top-1/2 -left-1.5 -translate-y-1/2" />
+          {title}
+        </div>
         {line}
       </div>
       <div data-slot="tools" className="flex shrink-0 items-center gap-0.5">
@@ -100,6 +106,7 @@ export function CalmPhoneHeader({
   return (
     <>
       <CalmPhoneRow
+        color={task.color}
         back={<CalmPhoneBack />}
         title={
           <>

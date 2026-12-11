@@ -1,4 +1,4 @@
-import type { SubtaskBrief, TaskListEntry } from '@seti/shared'
+import type { AgentColor, SubtaskBrief, TaskListEntry } from '@seti/shared'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
@@ -26,6 +26,8 @@ export function Crumb({ children }: { children: ReactNode }) {
 }
 
 interface HeaderRowProps {
+  /** The agent's colour, a tick at the row's start as on its row in the list. */
+  color: AgentColor | null
   /** The crumbs before the name, each a `Crumb`. */
   crumbs: ReactNode
   /** The name with its state mark after it. */
@@ -37,18 +39,23 @@ interface HeaderRowProps {
  * The Calm header row every view of an open agent shares: crumbs and name, then its tools. In a
  * frame it is compact and drags the frame.
  */
-export function CalmHeaderRow({ crumbs, title, tools }: HeaderRowProps) {
+export function CalmHeaderRow({ color, crumbs, title, tools }: HeaderRowProps) {
   const draggable = useAgentFrame()?.draggable === true
   return (
     <div
       data-testid="agent-header"
       data-panel-handle={draggable ? '' : undefined}
       className={cn(
-        'flex h-[3.375rem] shrink-0 items-center justify-between gap-3 border-b border-border pr-3.5 pl-[1.375rem] @max-[36rem]/agent:pl-3',
+        'relative flex h-[3.375rem] shrink-0 items-center justify-between gap-3 border-b border-border pr-3.5 pl-[1.375rem] @max-[36rem]/agent:pl-3',
         'dense:h-10 dense:gap-2 dense:pr-1.5 dense:pl-3',
         draggable && 'cursor-grab',
       )}
     >
+      <AgentTick
+        color={color}
+        selected
+        className="top-1/2 left-2 -translate-y-1/2 @max-[36rem]/agent:left-1 dense:left-1"
+      />
       <div data-slot="crumb" className="group/title flex min-w-0 flex-1 items-center gap-2">
         {crumbs}
         {title}
@@ -83,7 +90,8 @@ export function CalmFrameHeader({ task, title, subtasks, settings, running, on }
   const frame = useAgentFrame()
   return (
     <CalmHeaderRow
-      crumbs={<AgentTick color={task.color} className="static shrink-0" />}
+      color={task.color}
+      crumbs={null}
       title={title}
       tools={
         <>
@@ -104,6 +112,7 @@ export function CalmAgentHeader({ task, title, subtasks, settings, running, on, 
   const crumb = useCrumb(task)
   return (
     <CalmHeaderRow
+      color={task.color}
       crumbs={crumb === null ? null : <Crumb>{crumb}</Crumb>}
       title={title}
       tools={
