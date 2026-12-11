@@ -130,7 +130,8 @@ const usageWindowSchema = z.object({
   resets_at: orDefault('usage resets_at', z.string().nullable(), null),
 })
 
-const usageWindows = lenientArray('usage window', usageWindowSchema)
+/** Plan windows as a response carries them; a window that does not read is dropped. */
+export const usageWindows = lenientArray('usage window', usageWindowSchema)
 
 const UNKNOWN_HEALTH: AccountHealth = { state: 'error', message: 'Seti could not read the login state.' }
 

@@ -3,11 +3,13 @@ import { ea, gap, same, ui, user, type CoverageTable } from './kinds.js'
 /** Security settings, credentials, connections, sign-in, devices, shares and installs. */
 export const SECURITY_ROUTES: CoverageTable = {
   'GET /api/account': ea('account_status'),
+  'GET /api/account/limits': ea('account_status'),
+  'POST /api/account/limits/refresh': ea('account_status'),
   'POST /api/account/logins': user('security', 'Add a saved Claude login. Credential'),
   'DELETE /api/account/logins/:id': user('security', 'Remove a saved Claude login. Credential'),
   'PATCH /api/account/logins/:id': user('security', 'Rename a saved Claude login. Credential'),
   'POST /api/account/logins/:id/switch': user('security', 'Switch the Claude login agents use. Credential'),
-  'POST /api/account/refresh': ea('account_status'),
+  'POST /api/account/refresh': same('POST /api/account/limits/refresh'),
   'POST /api/account/sign-in': user('security', 'Start a Claude sign-in. Credential'),
   'DELETE /api/account/sign-in/:id': user('security', 'Cancel a Claude sign-in. Credential'),
   'POST /api/account/sign-in/:id': user('security', 'Finish a Claude sign-in with the code. Credential'),

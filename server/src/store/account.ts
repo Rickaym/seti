@@ -17,10 +17,16 @@ export interface StoredTaskMessage {
   payload: string
 }
 
+/** A rate limit event with whether its agent asks to run sandboxed, which decides its login. */
+export interface StoredRateLimitEvent extends StoredTaskMessage {
+  sandbox: boolean
+}
+
 /** The JSON expressions match the partial indexes on task_message word for word. */
 export const accountSignals = {
   recentRateLimitEvents: async (limit: number) =>
-    sql<StoredTaskMessage[]>`SELECT m.task_id, t.title AS task_title, m.created_at, m.payload
+    sql<StoredRateLimitEvent[]>`SELECT m.task_id, t.title AS task_title, m.created_at, m.payload,
+        t.sandbox = 1 AS sandbox
       FROM task_message m JOIN task t ON t.id = m.task_id
       WHERE m.kind = 'sdk' AND (m.payload::json ->> 'type') = 'rate_limit_event' ORDER BY m.id DESC LIMIT ${limit}`,
   latestLoginFailure: async () =>

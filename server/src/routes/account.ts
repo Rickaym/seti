@@ -1,5 +1,12 @@
-import { accountRefreshInput, loginNameInput, loginParams, signInCodeInput } from '@seti/shared'
+import {
+  accountLimitsRefreshInput,
+  accountRefreshInput,
+  loginNameInput,
+  loginParams,
+  signInCodeInput,
+} from '@seti/shared'
 import { Hono } from 'hono'
+import { accountLimits } from '../account-limits-read.js'
 import { accountStatus, loginsChanged } from '../account.js'
 import { removeLogin, renameLogin, saveCurrentLogin, switchLogin, userOnly } from '../claude-logins.js'
 import { signIns } from '../claude-sign-in.js'
@@ -56,5 +63,9 @@ const signInRoutes = new Hono()
 export const accountRoutes = new Hono()
   .get('/', async (c) => ok(c, await accountStatus({ refresh: false })))
   .post('/refresh', validJson(accountRefreshInput), async (c) => ok(c, await accountStatus({ refresh: true })))
+  .get('/limits', async (c) => ok(c, await accountLimits({ refresh: false })))
+  .post('/limits/refresh', validJson(accountLimitsRefreshInput), async (c) =>
+    ok(c, await accountLimits({ refresh: true })),
+  )
   .route('/logins', loginRoutes)
   .route('/sign-in', signInRoutes)

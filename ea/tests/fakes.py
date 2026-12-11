@@ -643,6 +643,10 @@ def default_account() -> dict[str, Any]:
     }
 
 
+def default_account_limits() -> dict[str, Any]:
+    return {"accounts": [], "checked_at": None, "retry_at": None}
+
+
 def audit_page(events: list[dict[str, Any]], params: httpx.QueryParams) -> httpx.Response:
     """Filters and pages like server/src/store/audit.ts, including its query validation."""
     limit = int(params.get("limit", "50"))
@@ -713,6 +717,7 @@ class FakeSeti:
     plugins: dict[str, Any] = field(default_factory=default_plugins)
     shared_tools: list[dict[str, Any]] = field(default_factory=list)
     account: dict[str, Any] = field(default_factory=default_account)
+    account_limits: dict[str, Any] = field(default_factory=default_account_limits)
     runtimes: dict[str, Any] = field(default_factory=default_runtimes)
     runtime_capabilities: dict[str, Any] = field(default_factory=default_runtime_capabilities)
     changelog: dict[str, Any] = field(default_factory=default_changelog)
@@ -1410,6 +1415,8 @@ class FakeSeti:
                 return ok(self.shared_tools)
             case ["account"]:
                 return ok(self.account)
+            case ["account", "limits"]:
+                return ok(self.account_limits)
             case ["runtimes"]:
                 return ok(self.runtimes)
             case ["runtimes", "capabilities"]:
