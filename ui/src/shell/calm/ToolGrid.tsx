@@ -13,6 +13,7 @@ import { navigate, TERMINAL_ROUTE, type Route } from '@/lib/route'
 import { useSectionBadge, useSectionGroups, type SidebarItem } from '@/lib/sections'
 import { cn } from '@/lib/utils'
 import { useTerminalList } from '@/panels/terminal/terminal-store'
+import { useTerminalToLayout } from '@/panels/terminal/useOpenTerminal'
 
 /** A row at the sidebar's foot, a column in its rail, labelled tiles on the phone's More. */
 type GridShape = 'row' | 'column' | 'tiles'
@@ -122,6 +123,7 @@ const counted = (count: number) =>
 
 function TerminalsTool({ shape, route, onPick }: GridProps) {
   const count = useTerminalList().terminals.length
+  const toLayout = useTerminalToLayout()
   return (
     <Tool
       label="Terminals"
@@ -132,7 +134,9 @@ function TerminalsTool({ shape, route, onPick }: GridProps) {
       onPick={onPick}
       count={counted(count)}
       onSelect={() => {
-        navigate('agents', TERMINAL_ROUTE)
+        if (!toLayout()) {
+          navigate('agents', TERMINAL_ROUTE)
+        }
       }}
     />
   )

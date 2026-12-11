@@ -23,6 +23,7 @@ async function box(locator: Locator) {
 }
 
 const header = (page: Page) => appHeader(page)
+const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Tabs' })
 
 /** Runs in the page: each control whose visible part reaches under a system bar or cutout. */
 function underSystemBars(insets: Insets): string[] {
@@ -145,7 +146,7 @@ function androidColour(name: string): string {
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`without edge to edge, the ${scheme} system bars match the header and status bar`, async ({ page }) => {
+  test(`without edge to edge, the ${scheme} system bars match the strip and the tab bar`, async ({ page }) => {
     const suffix = scheme === 'dark' ? '_dark' : ''
     await page.emulateMedia({ colorScheme: scheme })
     await page.goto('/')
@@ -155,6 +156,6 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(meta).toHaveAttribute('content', top)
     }
     expect(androidColour(`seti_status_bar${suffix}`)).toBe(top)
-    expect(androidColour(`seti_navigation_bar${suffix}`)).toBe(await background(statusBar(page)))
+    expect(androidColour(`seti_navigation_bar${suffix}`)).toBe(await background(tabBar(page)))
   })
 }

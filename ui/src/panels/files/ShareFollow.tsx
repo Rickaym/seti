@@ -26,7 +26,7 @@ export function FollowSwitch({ checked, disabled = false, onChange }: FollowProp
   return (
     <div className="flex items-start gap-2">
       <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} className="mt-0.5" />
-      <label htmlFor={id} className="grid gap-0.5">
+      <label htmlFor={id} className="grid gap-0.5 pointer-coarse:min-h-11">
         <Hint text={FOLLOW_HINT}>
           <span className="inline-flex w-fit items-center gap-1">
             <Footprints className="size-3.5" aria-hidden />

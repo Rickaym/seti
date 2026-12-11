@@ -41,7 +41,7 @@ export function CalmTerminalBar({ terminal, narrow, where, name, actions }: Calm
     <div className="min-w-0">
       <h1 className="sr-only">{terminal.name}</h1>
       {name}
-      <p className="truncate px-1.5 text-xs text-muted-foreground">{owner}</p>
+      <p className="-mt-2 truncate px-1.5 text-micro text-muted-foreground">{owner}</p>
     </div>
   ) : (
     <>

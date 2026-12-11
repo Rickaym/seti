@@ -148,15 +148,15 @@ interface AgentPanelProps {
   narrow: boolean
 }
 
-/** Esc closes the panel unless a field or the shell inside it took the key first. */
+/** Esc closes the panel unless the shell or a field inside it, such as Files search, has it. */
 function useEscapeCloses(close: () => void) {
   const ref = useRef<HTMLElement>(null)
   const onEscape = useEffectEvent(close)
   useEffect(() => {
     const el = ref.current
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      const inShell = e.target instanceof Element && e.target.closest('.xterm') !== null
-      if (e.key === 'Escape' && !e.defaultPrevented && !inShell) {
+      const owner = e.target instanceof Element ? e.target.closest('.xterm, input, textarea, [contenteditable]') : null
+      if (e.key === 'Escape' && !e.defaultPrevented && owner === null) {
         e.preventDefault()
         onEscape()
       }
