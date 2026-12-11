@@ -27,6 +27,7 @@ import { useAgentRows } from '@/panels/tasks/useAgentRows'
 import { WorkspaceSwitcher } from '@/panels/tasks/workspaces/WorkspaceSwitcher'
 import { useShownWorkspace } from '@/panels/tasks/workspaces/useShownWorkspace'
 import { useWorkspaceRow } from '@/shell/calm/sidebar-state'
+import { setListView, useListView } from './list-view'
 
 const showAgent = (taskId: string) => {
   navigate('agents', taskId)
@@ -237,13 +238,12 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
   const narrow = useNarrow()
   const layout = useActiveLayout(narrow)
   const { archived, loaded: archivedLoaded } = useArchivedTasks()
-  const [showArchived, setShowArchived] = useState(false)
-  const [archiving, setArchiving] = useState(false)
-  const [importing, setImporting] = useState(false)
+  const { archived: showArchived, archiving, importing } = useListView()
   const [searching, setSearching] = useState(false)
   const [focusTick, setFocusTick] = useState(0)
   const live = useLiveSubtasks()
   const [calm] = useCalmLayout()
+  const inSidebar = calm && !narrow
   const closeSearch = useCallback(() => {
     setSearching(false)
   }, [])
@@ -251,7 +251,7 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
     {
       chord: CHORDS.filterAgents,
       run: () => {
-        setShowArchived(false)
+        setListView({ archived: false })
         setSearching(true)
         setFocusTick((tick) => tick + 1)
       },
@@ -259,7 +259,7 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
     {
       chord: CHORDS.importSessions,
       run: () => {
-        setImporting(true)
+        setListView({ importing: true })
       },
     },
   ])
@@ -268,23 +268,15 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
   const listed = view.shownId !== null
   return (
     <>
-      <AgentsHeader
-        narrow={narrow}
-        inSidebar={calm && !narrow}
-        searching={showArchived ? null : searching}
-        onSearching={setSearching}
-        archived={showArchived}
-        onArchived={setShowArchived}
-        archiving={!showArchived && archiving}
-        onArchiving={(on) => {
-          setShowArchived(false)
-          setArchiving(on)
-        }}
-        onImport={() => {
-          setImporting(true)
-        }}
-      />
-      <SwitcherPlace inSidebar={calm && !narrow}>
+      {!inSidebar && (
+        <AgentsHeader
+          narrow={narrow}
+          searching={showArchived ? null : searching}
+          onSearching={setSearching}
+          menu={!calm}
+        />
+      )}
+      <SwitcherPlace inSidebar={inSidebar}>
         <WorkspaceSwitcher workspaces={view.workspaces} current={view.shown} />
       </SwitcherPlace>
       <ListFailure error={error} loaded={loaded} />
@@ -294,7 +286,7 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
           loaded={archivedLoaded && listed}
           selectedId={selectedId}
           onBack={() => {
-            setShowArchived(false)
+            setListView({ archived: false })
           }}
         />
       ) : (
@@ -308,7 +300,7 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
             archiving={{
               on: archiving,
               onDone: () => {
-                setArchiving(false)
+                setListView({ archiving: false })
               },
             }}
           />
@@ -317,10 +309,10 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
       {importing && (
         <ImportSessionsDialog
           onClose={() => {
-            setImporting(false)
+            setListView({ importing: false })
           }}
           onDone={(taskId) => {
-            setImporting(false)
+            setListView({ importing: false })
             refresh()
             navigate('agents', taskId)
           }}

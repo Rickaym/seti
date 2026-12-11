@@ -64,7 +64,7 @@ function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
 /** A row's second line: why a Needs you agent cannot go on, or when a waiting one continues. */
 function ReasonLine({ text }: { text: string | null }) {
   return text === null ? null : (
-    <span data-testid="status-line" className="block truncate text-xs text-muted-foreground">
+    <span data-testid="status-line" className="mt-0.5 block truncate text-xs text-muted-foreground">
       {text}
     </span>
   )
@@ -98,9 +98,9 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
             subagents={running}
             agent={task}
             place={place}
-            className="-my-1.5 -ml-1.5 self-stretch"
+            className="-my-2 -ml-1.5 self-stretch"
           />
-          <AgentTick color={task.color} className="top-2.5" />
+          <AgentTick color={task.color} className="top-3" />
           <RowGlyph row={row} place={place} />
           <span className="min-w-0 flex-1">
             <span className="flex h-5 min-w-0 items-center gap-1.5">

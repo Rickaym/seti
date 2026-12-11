@@ -4,6 +4,7 @@ import { expectNoPrText, filterList, groupTitles, mockCalmPrs, rowOf, seedCalmAg
 import { startCalm } from './support/calm-layout.js'
 import { openSeedDb } from './support/db.js'
 import { apiData, armed, expect, test, toasts } from './support/fixtures.js'
+import { listMenuButton } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { deployingAgent } from './support/requests.js'
 
@@ -77,7 +78,7 @@ test('the diamond marks needs you in the sky bar, the Requests row and the open 
   await expect(page.getByRole('main').locator('[data-slot="badge"]').filter({ hasText: 'waits on you' })).toHaveCount(0)
 })
 
-test('Archive shows on a row on hover and on every row from the list menu', async ({ page, request }) => {
+test("Archive shows on a row on hover and on every row from a group heading's menu", async ({ page, request }) => {
   const seeded = await seedCalmAgents()
   await startCalm(page)
   await mockCalmPrs(page)
@@ -95,7 +96,7 @@ test('Archive shows on a row on hover and on every row from the list menu', asyn
   await expect(sidebar(page).locator(`[data-task-id="${seeded.plain}"]`)).toHaveCount(0)
   expect(await archivedIds(request)).toContain(seeded.plain)
 
-  await sidebar(page).getByRole('button', { name: 'More list actions' }).click()
+  await listMenuButton(sidebar(page)).click()
   await page.getByRole('menuitemcheckbox', { name: 'Archive agents' }).click()
   await page.keyboard.press('Escape')
   const mergedTitle = `${seeded.prefix} rotate certificates`
@@ -105,7 +106,7 @@ test('Archive shows on a row on hover and on every row from the list menu', asyn
   await (await armed(sidebar(page).getByRole('button', { name: `Archive ${mergedTitle}`, exact: true }))).click()
   await expect(sidebar(page).locator(`[data-task-id="${seeded.merged}"]`)).toHaveCount(0)
 
-  await sidebar(page).getByRole('button', { name: 'More list actions' }).click()
+  await group(page, 'Idle').locator('[data-list-heading]').click({ button: 'right' })
   await page.getByRole('menuitemcheckbox', { name: 'Archived' }).click()
   const archived = sidebar(page).getByRole('list', { name: 'Archived agents' })
   await expect(archived.locator(`[data-task-id="${seeded.plain}"] [data-glyph="archived"]`)).toBeVisible()

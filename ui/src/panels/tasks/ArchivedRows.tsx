@@ -47,7 +47,7 @@ const ArchivedListItem = memo(function ArchivedListItemView({ task, selected, ca
       >
         {calm ? (
           <>
-            <AgentTick color={task.color} className="top-2.5" />
+            <AgentTick color={task.color} className="top-3" />
             <span className="flex h-5 items-center">
               <StatusGlyph state="archived" />
             </span>
