@@ -1,11 +1,12 @@
 import fs from 'node:fs'
+import path from 'node:path'
 import { createTaskInput, needsYou, type Task } from '@seti/shared'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
+import { recreateWorktrees } from './archive-worktrees.js'
 import { SETI_HOME } from './config.js'
 import { messages, sql, tasks } from './db.js'
 import { checkFloor, diskFloor, resetFloor } from './disk-floor.js'
-import { createWorktree } from './git.js'
 import { continueDue, type LimitPace } from './limit-waker.js'
 import { endSession, runAutoTurn, runTurn } from './runner.js'
 import { auditEvents } from './store/audit.js'
@@ -153,7 +154,17 @@ describe('a turn under the disk floor', () => {
     await expect(asAgent(caller, async () => runTurn(id, 'go'))).rejects.toThrow(refusal)
     expect((await task(id)).status).toBe('idle')
     await expect(startTask({ ...createTaskInput.parse({ prompt: 'go' }), title: 'new' })).rejects.toThrow(refusal)
-    await expect(createWorktree('/tmp', 'main', 'floor-test')).rejects.toThrow(refusal)
+    const removed = {
+      repo_id: 'none',
+      repo: 'none',
+      dir: path.join(SETI_HOME, 'floor-test-missing'),
+      removed: true,
+      kept_because: null,
+      head: 'abc',
+      branch: 'main',
+      bytes: null,
+    }
+    await expect(recreateWorktrees([removed])).rejects.toThrow(refusal)
   })
 
   it('stops waiting on Stop, and drops what was held', async () => {

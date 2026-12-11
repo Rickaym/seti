@@ -4,7 +4,6 @@ import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { WORKTREE_ROOT } from './config.js'
-import { refuseUnderFloor } from './disk-hold.js'
 import { canonicalRoot, type Place } from './git-dirs.js'
 import { jailCommand, jailTools } from './git-jail.js'
 
@@ -163,11 +162,9 @@ export async function agentGitWrite(cwd: string, ...args: string[]): Promise<str
 /**
  * Checks a new folder out as a worktree of a repository Seti does not own, in the jail like an
  * agent's git: the repository's config and attributes name what runs, and an agent may have
- * written them. Only the new folder and the repository's git folder are writable there. Under
- * the disk floor Seti makes none.
+ * written them. Only the new folder and the repository's git folder are writable there.
  */
 async function addWorktree(repoPath: string, dir: string, ...args: string[]): Promise<void> {
-  await refuseUnderFloor()
   fs.mkdirSync(dir, { recursive: true })
   await runAgentGit({ cwd: repoPath, args: ['worktree', 'add', ...args], write: true, folders: [dir] })
 }
