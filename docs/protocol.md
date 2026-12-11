@@ -3210,6 +3210,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   is on, agents' instructions say that drawings are Excalidraw JSON in `.excalidraw` files. Drawings
   an earlier version kept in the mod's documents stay there until the user saves each one as a file
   in the agent's folder the user picks; the EA and agents cannot read them.
+- MOD-33: The day's band is the control room's own: the sky's colour by the sun, the sun's path,
+  the sun, the moon with its phase, the stars and sunrise and sunset from midnight to midnight, at
+  the place the user set or the time zone's city, drawn with no mod and no lookup. A bundled mod
+  MAY draw the weather into it through the `sky` point, at most one entry per mod and one sky mod
+  drawing at a time; third-party mods MUST NOT. The band shows the mod's reading only once it is
+  ready, so a reading that is off, loading or missing leaves the day drawn and says nothing. The
+  `header` view place is retired. Beside the band the Calm sky bar names the time, the weather in
+  words and the next sunrise or sunset; the band or the words open Today (a sheet on a phone) with
+  sunrise, sunset, the day's length, the moon, where the day is placed, the sky mod's hours and
+  facts, its settings as its own page saves them, and links to that page.
 
 ## 18. Public surfaces
 

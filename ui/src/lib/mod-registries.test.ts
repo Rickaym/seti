@@ -1,6 +1,6 @@
 import { FlaskConical } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
-import { aboutParts, headerViews, newsEntries } from '@/lib/mod-views'
+import { aboutParts, newsEntries } from '@/lib/mod-views'
 import { digitSections, isSectionKey, sectionGroups, sectionRegistry } from '@/lib/sections'
 import { isSettingsPage, settingsGroups, settingsPages } from '@/panels/settings/pages'
 
@@ -63,7 +63,6 @@ describe('the registries mods add to', () => {
     let unseen = false
     const disposers = [
       aboutParts.register({ key: 'sample.changes', name: 'Changes', view: View }),
-      headerViews.register({ key: 'sample.band', name: 'Band', view: View }),
       newsEntries.register({
         key: 'sample.changes',
         page: 'about',
@@ -71,7 +70,6 @@ describe('the registries mods add to', () => {
       }),
     ]
     expect(appPages()).toEqual(['general', 'notifications', 'ea', 'json', 'about'])
-    expect(headerViews.list().map((view) => view.key)).toEqual(['sample.band'])
     expect(newsEntries.list().filter((entry) => entry.news.get())).toEqual([])
     unseen = true
     expect(newsEntries.list().map((entry) => entry.page)).toEqual(['about'])
@@ -79,6 +77,5 @@ describe('the registries mods add to', () => {
       dispose()
     }
     expect(isSettingsPage('about')).toBe(false)
-    expect(headerViews.list()).toEqual([])
   })
 })

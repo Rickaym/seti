@@ -24,7 +24,6 @@ const COMMAND_PLACES: Readonly<Record<string, string>> = {
 
 const VIEW_PLACES: Readonly<Record<string, string>> = {
   section: 'A section of its own',
-  header: 'The band across the header',
   about: 'Settings, About',
   agentTab: "A tab in an agent's page",
   sidePanel: 'The side panel',
@@ -76,6 +75,10 @@ export function contributionGroups(contributes: ModContributions): ContributionG
         name: viewer.title,
         detail: `Opens ${viewerDetail(viewer)}.`,
       })),
+    },
+    {
+      title: 'Sky',
+      items: contributes.sky.map((entry) => ({ name: entry.title, detail: "Drawn into the day's band." })),
     },
     { title: 'Markdown fences', items: named(contributes.fenceRenderers.map((fence) => fence.language)) },
     { title: 'Status bar items', items: titled(contributes.statusBar) },

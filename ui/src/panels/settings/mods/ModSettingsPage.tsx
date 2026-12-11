@@ -12,7 +12,7 @@ import { useModSettingsSave, type Save } from './use-mod-settings-save'
 const settingRowId = (key: string) => `mod-setting-${key}`
 
 /** The control of one setting, drawn from the field the manifest declares. */
-function FieldControl({
+export function ModSettingControl({
   name,
   field,
   value,
@@ -90,7 +90,7 @@ export function ModSettingsCards({
               description={field.description}
               stack
             >
-              <FieldControl name={key} field={field} value={value} save={save} />
+              <ModSettingControl name={key} field={field} value={value} save={save} />
             </SettingRow>
           ))}
         </SettingsCard>

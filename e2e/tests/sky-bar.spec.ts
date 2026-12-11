@@ -1,0 +1,121 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './support/fixtures.js'
+import { appHeader } from './support/frame.js'
+import { setModEnabled } from './support/mods.js'
+import { band, mockWeather, NOW, resetWeatherMod, weatherOn } from './support/weather.js'
+
+const CONDITIONS = [
+  ['clear', 'Clear, 17 C'],
+  ['partly_cloudy', 'Partly cloudy, 16 C'],
+  ['cloudy', 'Overcast, 12 C'],
+  ['fog', 'Fog, 7 C'],
+  ['drizzle', 'Drizzle, 11 C'],
+  ['rain', 'Rain, 12 C'],
+  ['heavy_rain', 'Heavy rain, 13 C'],
+  ['thunderstorm', 'Thunderstorm, 21 C'],
+  ['snow', 'Snow, -2 C'],
+  ['sleet', 'Sleet, 1 C'],
+] as const
+
+const skyBand = (page: Page) =>
+  appHeader(page)
+    .locator('[data-slot="sky-band"]')
+    .getByRole('img', { name: /^Daylight/ })
+const stars = (page: Page) => skyBand(page).locator('g[fill="var(--daylight-star)"] circle')
+const sunBelow = (page: Page) => skyBand(page).locator('circle[fill="none"][stroke="var(--daylight-path-past)"]')
+
+test.use({ layout: 'calm' })
+
+test.afterEach(async ({ request }) => {
+  await resetWeatherMod(request)
+})
+
+test('the sky bar draws the day with the Weather mod off, at the time zone city', async ({ page, request }) => {
+  await setModEnabled(request, 'weather', false)
+  const asked = await mockWeather(page)
+  await page.clock.setFixedTime(NOW)
+  await page.goto('/')
+  await expect(skyBand(page)).toHaveAccessibleName(/^Daylight, 02:30 PM\. Sunrise 04:4\d AM, sunset 09:3\d PM$/)
+  await expect(skyBand(page)).toHaveAttribute('data-weather', 'absent')
+  await expect(skyBand(page).locator('canvas')).toHaveCount(0)
+  const box = await skyBand(page).boundingBox()
+  expect(box?.width ?? 0).toBeGreaterThan(400)
+  expect(box?.height).toBe(39)
+  expect(asked).toEqual([])
+})
+
+test('a new install draws the sun and moon and looks nothing up until Weather is on', async ({ page }) => {
+  const asked = await mockWeather(page)
+  await page.clock.setFixedTime(NOW)
+  await page.goto('/')
+  await expect(skyBand(page)).toHaveAttribute('data-weather', 'off')
+  await expect(skyBand(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  expect(asked).toEqual([])
+})
+
+test('with Weather on the band draws each condition and names it', async ({ page, request }) => {
+  await weatherOn(request)
+  const asked = await mockWeather(page)
+  await page.clock.setFixedTime(NOW)
+  await page.goto('/')
+  await expect(skyBand(page)).toHaveAccessibleName(/\. Light rain, 14 C$/)
+  await expect(skyBand(page).locator('canvas')).toHaveCount(3)
+  expect(asked).toEqual(['?lat=52.5&lon=13.4'])
+  for (const [condition, words] of CONDITIONS) {
+    await page.goto(`/?weather=${condition}`)
+    await expect(skyBand(page), condition).toHaveAccessibleName(new RegExp(`\\. ${words}$`))
+    await expect(skyBand(page).locator('canvas')).toHaveCount(3)
+  }
+})
+
+test('the sun stands below the horizon at night, dawn and dusk, and lit at midday', async ({ page }) => {
+  const times = [
+    ['2026-12-21T23:30:00+01:00', '11:30 PM', 1],
+    ['2026-12-21T07:50:00+01:00', '07:50 AM', 1],
+    ['2026-12-21T16:30:00+01:00', '04:30 PM', 1],
+    ['2026-12-21T12:00:00+01:00', '12:00 PM', 0],
+  ] as const
+  for (const [at, time, below] of times) {
+    await page.clock.setFixedTime(new Date(at))
+    await page.goto('/')
+    await expect(skyBand(page)).toHaveAccessibleName(new RegExp(`^Daylight, ${time}\\.`))
+    await expect(sunBelow(page), time).toHaveCount(below)
+  }
+  await expect(stars(page).first()).toBeAttached()
+})
+
+test('while the forecast loads or is missing the band keeps the day and says nothing more', async ({
+  page,
+  request,
+}) => {
+  await weatherOn(request)
+  await page.route(/\/api\/mods\/weather\/forecast\?/, () => undefined)
+  await page.clock.setFixedTime(NOW)
+  await page.goto('/')
+  await expect(skyBand(page)).toHaveAttribute('data-weather', 'loading')
+  await expect(skyBand(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await page.route(/\/api\/mods\/weather\/forecast\?/, async (route) => {
+    await route.fulfill({ json: { data: null, meta: {} } })
+  })
+  await page.reload()
+  await expect(skyBand(page)).toHaveAttribute('data-weather', 'none')
+  await expect(skyBand(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(skyBand(page).locator('canvas')).toHaveCount(0)
+})
+
+test.describe('with the Calm layout off', () => {
+  test.use({ layout: 'classic' })
+
+  test('the header draws the band only while the Weather mod is on', async ({ page, request }) => {
+    await page.clock.setFixedTime(NOW)
+    await page.goto('/')
+    await expect(band(page)).toHaveAccessibleName(/^Daylight, 02:30 PM\./)
+    await expect(page.locator('[data-slot="sky-band"]')).toHaveCount(0)
+    await setModEnabled(request, 'weather', false)
+    await page.reload()
+    await expect(appHeader(page).locator('[data-slot="header-gap"]')).toHaveCount(1)
+    await expect(band(page)).toHaveCount(0)
+  })
+})

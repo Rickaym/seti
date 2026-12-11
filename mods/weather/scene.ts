@@ -1,4 +1,3 @@
-import { starlight } from './sky'
 import {
   clearness,
   haze,
@@ -25,6 +24,8 @@ export interface WeatherScene {
   field: WeatherField
   /** Sun altitude in degrees at a day offset. */
   altitude: (offset: number) => number
+  /** How dark the sky is for stars at a day offset, from 0 by day to 1 at night. */
+  darkness: (offset: number) => number
   /** Day offset of solar noon, which tells dawn from dusk. */
   noon: number
   stars: readonly SceneStar[]
@@ -101,7 +102,7 @@ export function columnsOf(scene: WeatherScene): Columns {
     columns.kind.push(kind)
     columns.density[index] = kind === null ? 0 : DENSITY[kind] * intensity(kind, point.precipitation)
     columns.thunder[index] = point.condition === 'thunderstorm' ? 1 : 0
-    columns.meteor[index] = starlight(altitude) * clearness(point)
+    columns.meteor[index] = scene.darkness(offset) * clearness(point)
   }
   return columns
 }
