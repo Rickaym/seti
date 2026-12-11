@@ -101,7 +101,7 @@ function FenceCode({ code, classes }: Fence) {
     [code, classes],
   )
   return (
-    <div className="group/code relative">
+    <div className="group/code relative" data-code-block="">
       <pre className={cn(PRE, CODE_COPY_ROOM)}>
         <HighlightedCode
           code={code}
