@@ -48,6 +48,7 @@ import { TodoStrip } from '@/panels/tasks/TodoStrip'
 import { HeaderUnseenDot } from '@/panels/tasks/UnseenDot'
 import type { ActionHandlers } from '@/panels/tasks/agent-actions'
 import { useAgentFrame, type AgentFrame } from '@/panels/tasks/agent-frame'
+import { panelOpeners, rightPanel, useAgentPanel } from '@/panels/tasks/agent-panel'
 import type { CommandHost, SettingsRequest } from '@/panels/tasks/commands/types'
 import { useCompactingResync } from '@/panels/tasks/useCompactingResync'
 import { useMarkSeen } from '@/panels/tasks/useMarkSeen'
@@ -121,6 +122,8 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   const [calm] = useCalmLayout()
   const { rows, pending } = usePanelRows(stream, frame)
   const processes = useAgentProcesses(task.id, stream.session.open || hasTerminal, frame?.focused !== false)
+  const panel = useAgentPanel({ calm, frame, taskId: task.id, files: filesPane, processes, requests: requestsPane })
+  const openers = panelOpeners(panel, filesPane, processes)
   const pin = usePin(task, onChanged)
   const [titleDraft, setTitleDraft] = useState<string | null>(null)
   const { rewinds, reload: reloadRewinds } = useTaskRewinds(task.id, status)
@@ -192,11 +195,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   })
 
   useStopCommand(task, { busy, shell: shellRunning }, stop)
-  usePanelActions(root, {
-    toggleFiles: () => {
-      filesPane.setOpen(filesPane.request === null)
-    },
-  })
+  usePanelActions(root, { toggleFiles: openers.toggleFiles })
 
   const background = stream.session.background
   const [settingsRequest, setSettingsRequest] = useState<SettingsRequest | null>(null)
@@ -269,12 +268,8 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   const running = { busy, background, processes: processes.running }
   const handlers: ActionHandlers = {
     find: find.openFind,
-    files: () => {
-      filesPane.setOpen(true)
-    },
-    processes: () => {
-      processes.setOpen(true)
-    },
+    files: openers.files,
+    processes: openers.processes,
     requests: requestsPane.toggle,
     pin: (pinned) => void pin(pinned),
     rename: () => {
@@ -284,7 +279,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
     endBackground: () => void endSession(),
   }
   return (
-    <FilesSplit taskId={task.id} pane={filesPane} requests={requestsPane} readOnly={false}>
+    <FilesSplit taskId={task.id} pane={filesPane} requests={requestsPane} readOnly={false} panelled={panel !== null}>
       <div
         ref={root}
         {...agentColorAttr(task.color)}
@@ -308,10 +303,11 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
             on={handlers}
             processes={processes}
             filesPane={filesPane}
+            panel={panel}
           />
         </div>
         {headPlan}
-        <ProcessesSheet taskId={task.id} processes={processes} />
+        <ProcessesSheet taskId={task.id} processes={processes} held={panel !== null} />
         {calm ? (
           <div className="relative z-20 h-0">
             <ChatFindBar find={find} onClose={closeFind} className={CALM_FIND} />
@@ -319,7 +315,11 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
         ) : (
           <ChatFindBar find={find} onClose={closeFind} />
         )}
-        <AgentDockArea task={task} sheet={narrow && frame === null}>
+        <AgentDockArea
+          task={task}
+          sheet={narrow && frame === null}
+          panel={rightPanel({ task, panel, files: filesPane, processes, requests: requestsPane, narrow })}
+        >
           <AgentChat
             task={task}
             status={status}

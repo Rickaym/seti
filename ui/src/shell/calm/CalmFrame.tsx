@@ -3,6 +3,7 @@ import { DemoNotice } from '@/components/DemoNotice'
 import { BisectBar } from '@/components/mods/BisectBar'
 import { CHORDS, useChords } from '@/components/shortcuts/chords'
 import { TeamChatPanel } from '@/components/team/TeamChatPanel'
+import { useTeamSlotHeld } from '@/components/team/team-slot'
 import { PANEL } from '@/lib/panels'
 import type { Route } from '@/lib/route'
 import type { SectionKey } from '@/lib/sections'
@@ -42,6 +43,7 @@ export function CalmFrame({ route, narrow, main, page, chatOver, children }: Cal
   useChords(SIDEBAR_BINDINGS)
   const [moreAt, setMoreAt] = useState<Route | null>(null)
   const more = narrow && moreAt === route
+  const teamHeld = useTeamSlotHeld()
   return (
     <div data-frame="calm" className={ROOT}>
       {narrow ? <SkyStrip /> : <SkyBar />}
@@ -62,7 +64,7 @@ export function CalmFrame({ route, narrow, main, page, chatOver, children }: Cal
             {page}
           </div>
         </main>
-        <TeamChatPanel overlay={chatOver} />
+        {(narrow || !teamHeld) && <TeamChatPanel overlay={chatOver} />}
       </div>
       {narrow && !(detailOpen(route) && !more) && (
         <TabBar
