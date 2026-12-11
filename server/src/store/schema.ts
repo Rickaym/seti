@@ -137,6 +137,7 @@ import {
   TASK_DOCKER,
   TASK_ROOT,
   TASK_UNSANDBOXED_PROXY,
+  LIMIT_WAITS,
 } from './schema-tasks.js'
 import {
   EA_DOC_NO_DIRECT,
@@ -372,4 +373,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 193, name: 'starter_rule_declines', sql: STARTER_RULE_DECLINES },
   { version: 194, name: 'team_message_client_id', sql: TEAM_MESSAGE_CLIENT_ID },
   { version: 195, name: 'account_readings', sql: ACCOUNT_READINGS },
+  { version: 196, name: 'limit_waits', sql: LIMIT_WAITS },
 ]

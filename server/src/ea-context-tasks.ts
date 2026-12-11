@@ -3,6 +3,7 @@ import {
   displayStatus,
   fallbackReason,
   isAgentOutput,
+  type LimitWait,
   type LinkedPrState,
   type MessageRow,
   modelLabel,
@@ -160,6 +161,7 @@ const PRIORITY: Record<TaskDisplayStatus, (age: number) => number> = {
   complete: byAge([[DAY, 45]], 5),
   stopped: byAge([[6 * HOUR, 55]], 8),
   interrupted: byAge([[6 * HOUR, 55]], 8),
+  waiting: () => 60,
 }
 
 const BACKGROUND_PRIORITY = 95
@@ -262,6 +264,12 @@ function idleTag(view: TaskView, age: string): string {
     : `IDLE ${age}`
 }
 
+/** A wait on a usage limit, with when Seti continues the agent by itself. */
+function limitTag(wait: LimitWait | null): string {
+  const when = (wait?.resets_at ?? null) === null ? 'when the limit allows' : `at ${wait?.continues_at ?? ''}`
+  return `WAITING FOR ITS USAGE LIMIT, continues by itself ${when}`
+}
+
 function statusTag(view: TaskView, now: number): string {
   const age = span(since(now, view.task.updated_at))
   const subs = view.running_subagents.length
@@ -281,6 +289,8 @@ function statusTag(view: TaskView, now: number): string {
     case 'stopped':
     case 'interrupted':
       return `${view.status.toUpperCase()} ${age} ago`
+    case 'waiting':
+      return limitTag(view.task.limit_wait)
   }
 }
 

@@ -50,6 +50,7 @@ import { importAgentTokenFile } from './github-token.js'
 import { startHeapWatch } from './heap-watch.js'
 import { wakeWaiting } from './inputs.js'
 import { startKnowledgeSweep } from './knowledge.js'
+import { startLimitWaker } from './limit-waker.js'
 import { readLocalTokens } from './local-auth.js'
 import { startLoopWatch } from './loop-watch.js'
 import { startMcpLoginKeeper } from './mcp-login-keeper.js'
@@ -242,6 +243,7 @@ if (!NODE_SPLIT) {
 await resumeBypass()
 startRequestExpiry()
 startKnowledgeSweep()
+startLimitWaker()
 // A separate node keeps its turns across this restart and reports any it lost as it connects.
 const interrupted = NODE_SPLIT ? { notify: [], resume: [] } : await markRestartCut()
 await cutDreamsAtStart()
