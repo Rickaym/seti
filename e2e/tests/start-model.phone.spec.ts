@@ -1,6 +1,7 @@
 import type { Task } from '@seti/shared'
 import { SESSION_PROMPT } from './support/fake-claude.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { newAgentButton } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { tapOption } from './support/select.js'
@@ -10,7 +11,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 test('a phone picks a Claude model for a new agent and the agent starts on it', async ({ page, request }) => {
   await page.goto('/#agents')
   const main = page.getByRole('main')
-  await main.getByRole('button', { name: 'New agent' }).tap()
+  await newAgentButton(page).tap()
   const model = main.getByRole('combobox', { name: 'Model' })
   await expect(model).toHaveText('Default model')
   await expectTouchTarget(model, 'model select')

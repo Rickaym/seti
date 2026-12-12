@@ -1,5 +1,6 @@
 import type { Task } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
+import { newAgentButton } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 
 const TARGET_PX = 40
@@ -7,7 +8,7 @@ const TARGET_PX = 40
 test('a phone turns the sandbox off for one start with a touch-sized switch', async ({ page, request }) => {
   await page.goto('/#agents')
   const main = page.getByRole('main')
-  await main.getByRole('button', { name: 'New agent' }).tap()
+  await newAgentButton(page).tap()
   const sandbox = main.getByRole('button', { name: 'Sandbox', exact: true })
   await expect(sandbox).toHaveAttribute('aria-pressed', 'true')
   const box = await sandbox.boundingBox()

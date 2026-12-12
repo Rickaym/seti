@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { ToggleButton } from '@/components/ToggleButton'
+import { DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu'
 import { useNarrow } from '@/hooks/useMedia'
 import { navigate } from '@/lib/route'
 import { setLayoutActive, useLayouts, type AgentsLayout } from '@/panels/tasks/agents-layouts'
@@ -24,9 +25,25 @@ function LayoutToggle({ layout, onShown }: { layout: AgentsLayout; onShown?: () 
   )
 }
 
-/** The Agents list's switch between one agent and each layout this screen can show. */
-export function LayoutToggles({ narrow }: { narrow: boolean }) {
-  return useLayouts(narrow).map((layout) => <LayoutToggle key={layout.key} layout={layout} />)
+function LayoutMenuItem({ layout }: { layout: AgentsLayout }) {
+  const on = useSyncExternalStore(layout.active.subscribe, layout.active.get)
+  const Icon = layout.icon
+  return (
+    <DropdownMenuCheckboxItem
+      checked={on}
+      onCheckedChange={(next) => {
+        setLayoutActive(layout, next)
+      }}
+    >
+      <Icon />
+      {layout.title}
+    </DropdownMenuCheckboxItem>
+  )
+}
+
+/** The layouts a phone can show, as items of the agent list's menu. */
+export function LayoutMenuItems() {
+  return useLayouts(true).map((layout) => <LayoutMenuItem key={layout.key} layout={layout} />)
 }
 
 const showAgents = () => {
