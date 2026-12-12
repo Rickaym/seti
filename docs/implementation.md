@@ -233,6 +233,12 @@ with another top-level folder.
   `/api/storage/backup` serve (RES-39, RES-40). `server/src/backup-folder.ts` checks and stores the
   folder in `backup_settings` (RES-41); the EA reads the line through `resource_usage` and changes
   the folder through `set_auto_archive`'s `backup_folder`.
+- **Doctor.** `server/src/doctor-run.ts` lists the host checks in `seti doctor`'s order, which
+  `doctor-cli.ts` prints and `doctor-report.ts` runs inside the server at most every ten minutes.
+  `setup-checks.ts` adds the checks only the server can make, and `doctor-map.ts` gives each check
+  its id and picks what the Home card lists, with the page that fixes it (RES-44). The UI reads it
+  through `ui/src/hooks/useDoctor.ts`; the card's dismissal lives in this browser
+  (`ui/src/lib/first-day.ts`).
 
 ## Sandbox mechanism
 
@@ -268,7 +274,10 @@ kept, the home folders a home-access agent loses and the folders its recent sess
 `root-move-kind.ts` names each move's kind, which the sweep and `move-all` gate on;
 `root-move-pinned.ts` reads and writes git pointer files only as plain files at their own paths
 and checks renames back for links; `root-move-carry.ts` carries what an agent wrote into the state
-folders a move made back to its old sandbox folder at an undo.
+folders a move made back to its old sandbox folder at an undo. For an agent with Docker on,
+`root-move-docker-records.ts` reads its engine's container and volume records from its storage on
+disk, `root-move-docker.ts` works out what the move does to each path they bind and stops an idle
+engine, and `root-move-docker-verify.ts` checks the moved storage and starts the engine on it.
 Reading the host for that list (home folders, every repository's worktrees, the covers it makes)
 runs once per sandbox in a worker thread (`sandbox-view.ts`); the server then assembles the mounts
 from that view without touching the disk.

@@ -9,13 +9,14 @@ import {
   type Response,
   type Route,
 } from '@playwright/test'
-import type { Envelope, Repo } from '@seti/shared'
+import type { DoctorReport, Envelope, Repo } from '@seti/shared'
 import { markFile } from '../../../server/src/test-leaks.js'
 import { startCodexRegistry, stopCodexRegistry } from './codex-registry.js'
 import { openSeedDb } from './db.js'
 import { paths, USER_HEADERS } from './env.js'
 import { startGeminiRegistry, stopGeminiRegistry } from './gemini-registry.js'
 import { collectsCoverage, recordCoverage } from './impact-coverage.js'
+import { expectReach } from './reach-check.js'
 import { startDemoServer, startWorkerServer, type WorkerServer } from './server.js'
 import { FOLDED_KEYS, openFoldedCards } from './settings-fold.js'
 
@@ -79,6 +80,9 @@ interface Fixtures {
   failureToasts: boolean
   /** Settings cards that fold start folded; otherwise a spec finds every card open. */
   foldedCards: boolean
+  /** The doctor's report the browser reads: nothing missing, a spec's own, or the server's. */
+  doctorReport: DoctorReport | 'live'
+  serveDoctor: undefined
   openFolds: undefined
   failOnBrowserErrors: undefined
   leaveFocus: undefined
@@ -87,6 +91,7 @@ interface Fixtures {
   leakGuardFile: undefined
   quietEa: undefined
   impactCoverage: undefined
+  reachCheck: undefined
 }
 
 interface WorkerFixtures {
@@ -142,6 +147,17 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   allowedCspViolations: [[], { option: true }],
   failureToasts: [false, { option: true }],
   foldedCards: [false, { option: true }],
+  doctorReport: [{ checked_at: new Date(0).toISOString(), checks: [], missing: [] }, { option: true }],
+  /** The host checks differ per machine, so Home's first-day card stays away unless a spec asks. */
+  serveDoctor: [
+    async ({ context, doctorReport }, use) => {
+      if (doctorReport !== 'live') {
+        await context.route('**/api/system/doctor', async (route) => route.fulfill({ json: { data: doctorReport } }))
+      }
+      await use(undefined)
+    },
+    { auto: true },
+  ],
   assetsOutsideChromium: [
     async ({ context, serviceWorkers, setiServer }, use) => {
       if (serviceWorkers === 'block') {
@@ -252,6 +268,17 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       await page.addInitScript(reportCspViolations, CSP_BINDING)
       await use(undefined)
       expect(errors, 'browser errors').toEqual([])
+    },
+    { auto: true },
+  ],
+  /** A passing spec's last page names its controls, fits fingers on phones and scrolls to its end. */
+  reachCheck: [
+    async ({ page, isMobile, baseURL }, use, testInfo) => {
+      await use(undefined)
+      const passed = testInfo.status === testInfo.expectedStatus && testInfo.status === 'passed'
+      if (passed && !page.isClosed() && baseURL !== undefined && page.url().startsWith(baseURL)) {
+        await expectReach(page, isMobile)
+      }
     },
     { auto: true },
   ],

@@ -30,8 +30,10 @@ export const ROOT_MOVE_TRAITS = [
   'linked worktree',
   'nested cwd',
   'extra folder',
+  'relocated session',
   'unsandboxed',
   'former home access',
+  'own Docker',
 ] as const
 export type RootMoveTrait = (typeof ROOT_MOVE_TRAITS)[number]
 
@@ -83,6 +85,10 @@ export interface RootMoveCheck {
    * transcript entry records; null unless the dry run was asked for detail.
    */
   outside_paths: string[] | null
+  /** One line per container and volume of its own Docker engine, with what the move does to it. */
+  containers: string[]
+  /** Why `move-all` leaves it to a move by hand whatever its kind; null when it does not. */
+  held: string | null
 }
 
 /** How the operator's move of one agent went; `failed` means it was tried and taken back. */

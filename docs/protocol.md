@@ -86,8 +86,7 @@ between two steps; an interrupt; a hook at subagent start.
   the agents root is an agent's id. The root holds `rw/` with the agent's `home/`, `tmp/` and
   `work/`, and beside it `files/` (its workspace), `run/`, `ssh/` and `secrets/`. The agent
   starts in `rw/work`. An agent without a root keeps the folders it had until it moves (ENT-27).
-- ENT-27: An idle Claude Code agent without a root, with Docker off, moves into one once, only by
-  rename on one mount, when its working directory lies in the folder the control room made for it
+- ENT-27: An idle Claude Code agent without a root moves into one once, only by rename on one mount, when its working directory lies in the folder the control room made for it
   (at any depth, that folder listed as an extra folder or not) or in a worktree the control room
   made, or an extra folder lies in that folder: the folder the control room made to `rw/work`, its
   working directory staying the same subfolder, or the worktree to `rw/work/<its name>`; the
@@ -98,12 +97,23 @@ between two steps; an interrupt; a hook at subagent start.
   joined from its traits in this order: `linked worktree`, `nested cwd` (the working directory lies
   below the folder the control room made, which is neither it nor a writable extra folder),
   `extra folder` (only an extra folder lies in that folder, at any depth or read-only),
-  `unsandboxed` and `former home access` (the audit log records the user turning its home access
-  off); a move with none of them is `sandboxed scratch`. The nightly sweep (DRM-21) moves only a
+  `relocated session` (a project folder that moves holds a session that began in another folder,
+  which the control room filed under the working directory's folder when the working directory
+  changed), `unsandboxed`, `former home access` (the audit log records the user turning its home
+  access off) and `own Docker` (Docker on); a move with none of them is `sandboxed scratch`. The nightly sweep (DRM-21) moves only a
   `sandboxed scratch` agent; every other kind moves only by the user's hand (ENT-28). An agent
-  working in a folder the user gave it, a Codex or Gemini agent, one with Docker on and a worktree
-  with submodules or a relative git pointer (the rename would break them) stay where they are,
-  listed with the reason. Extra folders outside what moves stay where they are and are mounted by their paths as
+  working in a folder the user gave it, a Codex or Gemini agent and a worktree with submodules or
+  a relative git pointer (the rename would break them) stay where they are, listed with the
+  reason. With Docker on, the engine's storage in the agent's home moves with `rw/home`. Each
+  container's record and each local volume that binds a host path are read from that storage on
+  disk, without starting the engine, each a plain file of at most 1 MB reached with no link;
+  every path one binds, as the engine sees it (the old sandbox's view, where the agent's home was
+  the user's home path), either stays where it is, resolves after the move through the links at
+  the old paths (ENT-29) to the same file or folder, or needs the container made again: it is the
+  old home or a folder above it, a folder above the old working folder or workspace, or a missing
+  path right in the old home. A move with a container or volume that needs making again is
+  refused unless the user moves the agent with `--recreate-containers`; the control room never
+  starts, stops, removes or recreates a container, volume or image. Extra folders outside what moves stay where they are and are mounted by their paths as
   before. The working directory, extra folders and repos inside the moved folder take their new
   paths. A symlink is left at each old path, so paths written into files resolve on the host, and
   goes when the agent is archived or deleted. Each main checkout in the working folder and its
@@ -118,8 +128,10 @@ between two steps; an interrupt; a hook at subagent start.
   repository's git folder or the older layout's folder, with no link on the way; otherwise
   nothing is written and the move or undo fails. Only then does every Claude Code project folder of the working folder
   and the folders below it, with transcripts and auto memory, move to the slug of its folder's new
-  path; a folder is told by the `cwd` its transcripts record, or with none by one of the agent's own
-  folders, and one that cannot be told refuses the move. The database then records, in one
+  path, where the runtime looks for that folder's sessions. A folder belongs to the folder whose
+  slug is its name: exactly one of the folders its transcripts record as their `cwd` and the
+  agent's own folders must have that slug, and every transcript in it must have run in the moved
+  folder; one that cannot be told refuses the move. The database then records, in one
   transaction, the root and every stored path in the moved folders: the working directory, extra
   folders, repos, the worktrees the control room made, shares (real paths and root ids), the clone
   sweep's records, the folder settings
@@ -131,7 +143,8 @@ between two steps; an interrupt; a hook at subagent start.
   `stuck` one shows in Needs you with its reason. At start-up the control room takes back every
   `moving` move from its record and what the disk shows, step by step, last first; what it cannot
   take back is recorded as `stuck`. The move is refused unchanged while the agent runs, its session
-  is open, its engine runs, a process works in or names one of its folders, or something in them
+  is open, one of its containers runs (named; an idle engine is stopped first and keeps its
+  storage), a process works in or names one of its folders, or something in them
   changed within `move_quiet`; it is skipped, listed with the reason, when a folder is missing, a
   symlink, another user's or on another mount than the agents root, a destination exists, another
   agent that is not archived uses a folder it renames, has a worktree of a repository in one or
@@ -152,14 +165,18 @@ between two steps; an interrupt; a hook at subagent start.
   worktree) and passed the check; its kind (ENT-27) and whether a move of that kind made since kinds
   were recorded passed the check; each folder's source, destination and size; its extra folders
   that stay mounted by their paths; and, while it has home access, the top-level home folders its
-  sandbox shows and would lose. With detail (`seti roots plan --all`, or `plan <id>`) it also lists
+  sandbox shows and would lose; with Docker on, one line per container and bind volume: whether it
+  runs or starts with its engine, each path it binds that resolves to a new place and where, why
+  it needs recreating, and, for a compose project named after a folder that moves, the `-p` that
+  keeps it. With detail (`seti roots plan --all`, or `plan <id>`) it also lists
   the folders outside the agent's own that its recent sessions worked in, read only from the
   working directory each transcript entry records, never from a message. A move of one agent waits
   for no quiet day but is refused while the agent runs, its session is open or a process uses its
   folders; it runs to its end on the server whatever the client does. `seti roots move --help`
   prints the checklist to follow before moving agents by hand. `move-all` takes only ready agents
-  without Docker whose kind a move made since kinds were recorded passed the check, holding every
-  other ready agent with the reason; there is no override. It moves them one after another and
+  whose kind a move made since kinds were recorded passed the check and none of whose containers
+  needs recreating or starts with its engine, holding every other ready agent with the reason;
+  there is no override. It moves them one after another and
   runs the check on each right after its move; the first failed move, or failed check, whose move
   it then takes back, stops the run. An undo, while the agent is not archived, is recorded as
   `undoing` before its first change; it writes the git pointers back, renames the sandbox state a
@@ -169,19 +186,27 @@ between two steps; an interrupt; a hook at subagent start.
   empty is removed when still empty, else renamed with what the agent wrote there into the old
   sandbox folder, made when missing. Before a rename back, its source and its destination's folder
   must be reached with no link but the move's own. It is refused while a move or an undo of the
-  agent runs, when the working directory changed, when a rename back would follow a link, or when
+  agent runs, while one of its containers runs (an idle engine is stopped first), when the working directory changed, when a rename back would follow a link, or when
   the root holds anything else. A stuck, cut-off move or
-  undo is taken back from its record and the disk. The check runs no turn and never starts the
-  agent's Docker engine: the root's folders, every link, every manifest path at its new place
+  undo is taken back from its record and the disk. The check runs no turn and starts no container:
+  the root's folders, every link, every manifest path at its new place
   (transcripts no smaller), every project folder at its new slug with its entries, the transcript
   the next turn resumes (the stored session under the working directory's slug) with its size, git
   in each clone at its old HEAD with no lost worktree, each share's file, and in the agent's own
   sandbox that the program a turn starts runs (`--version`) through the mounts a turn gets, a no-op
-  runs, the old working folder and workspace resolve, git works in a moved worktree, each venv runs
-  by its old path and a hard link from the home cache into the working folder works. For an agent
+  runs, a turn starts in the working directory, the old working folder and workspace resolve, git
+  works in a moved worktree, each venv runs by its old path, a hard link from the home cache into
+  the working folder works and each path a container or bind volume binds that the move touched
+  has the device and inode it had before the move (at its nearest existing folder when missing).
+  With Docker on, the engine's records are where its next engine reads them, and the engine
+  starts on the moved storage through the sandbox a turn gets, lists every container recorded
+  before the move with none running, and stops again, keeping its storage; when a container would
+  start with the engine (`always`, `unless-stopped` not stopped by hand, or `on-failure` after a
+  failed or cut-off run), the engine is not started and the check fails. For an agent
   outside the sandbox those checks run on the host as its turns start, without bwrap, in its
   working directory with its launcher's environment and none of its connections: the program a
-  turn starts runs (`--version`), a no-op runs, the old paths resolve and `TMPDIR` is `rw/tmp`; the
+  turn starts runs (`--version`), a no-op runs, a turn starts in the working directory, the old
+  paths resolve and `TMPDIR` is `rw/tmp`; the
   model is never asked and none of the agent's code runs on the host. A pass is recorded. The
   session check fails for a runtime whose session the control room cannot check. Every move, by the
   sweep, by `move-all` or by id, takes only an agent ENT-27 allows; there is no override. An undone
@@ -3192,6 +3217,24 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   memory, the floor and clear levels and the waiting agents. Health shows one memory line while
   Seti is under the floor or agents wait, with their count, linking to Resources; the EA's
   resource read states the floor, the available memory and the waiting agents.
+- RES-44: The control room runs the checks of `seti doctor` itself and serves them at
+  `/api/system/doctor`, with the checks only the running server can make: a passkey when Seti has
+  a public hostname, a device that takes push, the first agent, the backup line, the disk floor
+  and the latest launch canary. The host checks start programs, so a read reuses a run up to ten
+  minutes old and refreshes it behind; a POST runs them again first. Each check has a section, a
+  state (`ok`, `info`, `warn` or `fail`), a line and its fix. `missing` lists only what warns or
+  fails among the first-day checks (a signed-in Claude, `gh` for watching PRs, the passkey, push,
+  the first agent, the canary, the backup and the floor), each with the page that fixes it, and
+  one line per host section with a failing check, which opens the Doctor list. An `info` check is
+  never in it, so an off or least-privilege state is never a fault. Home shows `missing` first as
+  a card with one line per item: an icon, one or two words, the reason and one action. The card is
+  absent when nothing is missing; dismissed in a browser, it returns only when an item it did not
+  hold is missing, and an item that passes and fails again counts as new. The canary, backup,
+  disk and push lines use the words of their status items and open the same pages. Health lists
+  Doctor, which opens every check, passing ones included, with a button that runs them again and
+  one that opens a terminal for a fix the host needs. The EA's overview ends with a setup line, and
+  its `doctor` argument, like agents' `seti_overview` at Full, reads the whole report; neither
+  changes a security setting. The public demo runs no programs and serves no doctor.
 
 ### 15.1 A separate node
 

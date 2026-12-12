@@ -213,7 +213,7 @@ function ThreadEntry({ input, queued }: { input: ThreadInput; queued: boolean })
             target="_blank"
             rel="noreferrer"
             aria-label={`Open the thread of ${input.title}`}
-            className="relative shrink-0 text-muted-foreground hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
+            className="relative shrink-0 text-muted-foreground hover:text-foreground touch-hit"
           >
             <ExternalLink className="size-3.5" />
           </a>
@@ -264,7 +264,7 @@ function SubtaskChip({ taskId, subtask }: { taskId: string; subtask: InputSubtas
     <Hint text={`For subagent ${subtask.description}, handed to the parent agent with SendMessage${agent}`}>
       <button
         type="button"
-        className="relative flex max-w-40 min-w-0 shrink items-center gap-1 bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
+        className="relative flex max-w-40 min-w-0 shrink items-center gap-1 bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground hover:text-foreground touch-hit"
         data-testid="input-subtask"
         onClick={() => {
           navigate('agents', subtaskRouteId(taskId, subtask.tool_use_id))
@@ -315,7 +315,7 @@ function PrEntry({ taskId, input, queued }: PrEntryProps) {
               target="_blank"
               rel="noreferrer"
               aria-label={`Open ${input.subject} on GitHub`}
-              className="relative shrink-0 text-muted-foreground hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
+              className="relative shrink-0 text-muted-foreground hover:text-foreground touch-hit"
             >
               <ExternalLink className="size-3.5" />
             </a>

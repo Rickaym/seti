@@ -415,8 +415,25 @@ Each move has a kind, such as `nested cwd` or `linked worktree + unsandboxed`, s
 agents of a kind that a move made by this version passed `verify` for, so move and verify one agent
 of each kind by hand first; it verifies each agent right after its move, and takes back and stops
 at the first that fails. `seti roots move --help` prints the checklist to follow before moving
-agents by hand. Verify never starts an agent's Docker engine. A moved agent's sandbox keeps its old paths working through links, so venvs and tools
-that name an old path run.
+agents by hand. A moved agent's sandbox keeps its old paths working through links, so venvs and
+tools that name an old path run.
+
+An agent with Docker on moves as the `own Docker` kind. Its engine's storage moves with its home,
+and `seti roots plan <id>` reads every container and bind volume from that storage and lists each
+with the paths it binds: kept through the links at the old paths, or "needs recreating" when it
+binds the old home itself or a folder above a moved one. Stop its running containers first; the
+move stops an idle engine and keeps its storage. A move whose containers need recreating needs
+`seti roots move <id> --recreate-containers`, and the agent makes those containers again
+afterwards; Seti never removes a container, volume or image. Verify proves that each bound path
+is the file or folder it was, then starts the engine on the moved storage, lists its containers
+and stops it, starting none. When a container would start with the engine by its restart policy,
+verify does not start the engine and that check fails; `move-all` holds such an agent and one
+whose containers need recreating, so move and check them by hand.
+
+An agent whose session Seti moved into the folder of its new working directory, when its
+working directory changed to a subfolder, moves as the `relocated session` kind: the session's
+project folder moves to the slug of the new working directory, and verify checks that the next
+turn finds the session there and starts in that directory.
 
 Before each move Seti writes a manifest of the agent's old layout to
 `SETI_HOME/root-moves/<id>.json`. A move a stop cut off is taken back when Seti starts again; an
@@ -1467,6 +1484,13 @@ cannot start.
 ```sh
 seti doctor
 ```
+
+The running Seti makes the same checks, so a phone needs no shell: Home shows a card with only
+what the install still needs, such as a Claude login, push on a device or the first agent, each
+with a button to the page that fixes it, and Health lists Doctor with every check and its fix
+(RES-44 in [the protocol](protocol.md#15-resilience)). The card goes away once nothing is
+missing, or when you dismiss it, until something new is missing. Fixes that need the host open a
+terminal from Doctor.
 
 | Symptom                                                                 | Fix                                                                                                                                  |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |

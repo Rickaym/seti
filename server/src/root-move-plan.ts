@@ -8,11 +8,13 @@ import { errorText } from './error-text.js'
 import { readMounts, sameMount, type MountPoint } from './mount-of.js'
 import { sandboxDirOf } from './owned-dirs.js'
 import { within } from './path-within.js'
+import { dockerPlanOf, type DockerPlan } from './root-move-docker.js'
 import { ineligibleReason } from './root-move-eligible.js'
 import { Lasting, lstat, requireFolder } from './root-move-folders.js'
 import { moveKind, SWEPT_KIND } from './root-move-kind.js'
 import { localMcpProblem, projectMoves } from './root-move-projects.js'
 import { workPlace, workSourceOf, type WorkSource } from './root-move-work.js'
+import { sandboxContext } from './session-options.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { SECRETS, workspaceDir } from './workspace/dir.js'
 
@@ -47,6 +49,8 @@ export interface RootMovePlan {
   cwd: string
   /** The session the agent resumes, which its first turn after the move must carry on. */
   sessionId: string | null
+  /** What the move does to the agent's own Docker engine; null with Docker off. */
+  docker: DockerPlan | null
 }
 
 /** Why an agent does not move now; a lasting one holds until the user changes something. */
@@ -166,6 +170,19 @@ export function rewritten(target: string, rewrites: readonly Move[]): string {
   return move === undefined ? target : path.join(move.to, path.relative(move.from, target))
 }
 
+/** How the agent's old sandbox showed its folders to its engine, and where the move puts them. */
+function dockerView(task: Task, sources: Sources, rewrites: readonly Move[]) {
+  const linked = [sources.work?.dir ?? null, sources.workspace].filter((dir) => dir !== null)
+  const extra = [...task.dirs, ...task.read_dirs, ...task.repos.map((repo) => repo.dir)]
+  return {
+    home: sandboxContext().home,
+    sandbox: sandboxDirOf(task.id),
+    bound: [...linked, task.cwd, ...extra],
+    linked,
+    rewrite: (target: string) => rewritten(target, rewrites),
+  }
+}
+
 /** Why the agent cannot have a root at all, or null when it may. */
 function agentProblem(task: Task): string | null {
   if (task.archived_at !== null) {
@@ -241,18 +258,20 @@ async function planned(task: Task, at: number, mounts: readonly MountPoint[] | n
   const projects = await projectMoves(task, work, (dir) => rewritten(dir, rewrites))
   const shape = sources.work?.shape ?? null
   const sandboxed = task.sandbox && (await sandboxPolicy.get()).enabled
+  const docker = await dockerPlanOf(task, dockerView(task, sources, rewrites))
   const plan: RootMovePlan = {
     taskId: task.id,
     root,
-    steps: [...steps, ...links(moves, sources.secrets), ...projects],
+    steps: [...steps, ...links(moves, sources.secrets), ...projects.steps],
     rewrites,
     work,
     shape,
     worktree: sources.work?.shape === 'worktree' ? { common: sources.work.common, record: sources.work.record } : null,
     sandboxed,
-    kind: await moveKind(task, { shape, work, sandboxed }),
+    kind: await moveKind(task, { shape, work, sandboxed, relocated: projects.relocated, docker: task.docker }),
     cwd: rewritten(task.cwd, rewrites),
     sessionId: task.session_id,
+    docker,
   }
   const quiet = at - Date.parse(task.updated_at) >= MOVE_QUIET_MS
   return { plan, refusal: quiet ? null : { reason: 'it was active in the last day', lasting: false } }

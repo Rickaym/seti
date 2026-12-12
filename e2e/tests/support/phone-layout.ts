@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect } from './fixtures.js'
+import { settled, TARGET_PX } from './reach-check.js'
 
 /** Phones get label sizes a step up; nothing with text may render smaller than this. */
 const MIN_FONT_PX = 11
@@ -67,17 +68,6 @@ function layoutProblems({ minFont, ignore }: Probe): string[] {
   }
   return problems
 }
-
-/** Waits for fonts and every finite animation, so boxes read where they rest. */
-export const settled = async (page: Page) =>
-  page.evaluate(async () => {
-    await document.fonts.ready
-    const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-    await Promise.all(finite.map(async (animation) => animation.finished.catch(() => undefined)))
-  })
-
-/** The smallest side a control needs for a finger. */
-export const TARGET_PX = 44
 
 /** The control reaches the touch target at rest; a box read mid-slide can lose a float step. */
 export async function expectTouchTarget(

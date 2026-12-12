@@ -11,10 +11,11 @@ import { CLAUDE_HOME, SETI_HOME } from './config.js'
 import { credential } from './credentials.js'
 import { sql } from './db.js'
 import { projectSlug } from './sandbox-mounts.js'
+import { sandboxContext } from './session-options.js'
 import { setSharing } from './shares.js'
 import { rootMoves } from './store/root-moves.js'
 import { nestedAgent, worktreeAgent } from './test-agent-shapes.js'
-import { listing, oldAgent, reload, type OldAgent } from './test-old-agent.js'
+import { listing, oldAgent, reload, write, type OldAgent } from './test-old-agent.js'
 
 const run = promisify(execFile)
 const bwrap = (() => {
@@ -174,7 +175,9 @@ describe('seti roots, run as the operator runs it', () => {
     const all = await roots('move-all')
     expect(all.code).toBe(1)
     const lines = all.out.split('\n')
-    expect(lines).toContain(`SKIPPED ${docker.task.id}: Docker is on, and its containers name the old paths`)
+    expect(lines).toContain(
+      `HELD ${docker.task.id}: no move of its kind (own Docker) passed verify yet; move and verify one by hand first`,
+    )
     expect(lines).toContain(`MOVED ${broken.task.id}`)
     expect(lines.some((line) => line.startsWith('session ') && line.includes('FAIL'))).toBe(true)
     expect(lines).toContain(`FAILED VERIFY ${broken.task.id}; taking its move back`)
@@ -207,7 +210,27 @@ describe('seti roots, run as the operator runs it', () => {
     expect(help.code).toBe(0)
     expect(help.out).toContain('Checklist before moving agents by hand')
     expect(help.out).toContain('git worktree prune --dry-run')
+    expect(help.out).toContain('--recreate-containers')
   })
+
+  it('names each container in the plan and moves one that needs recreating only with the flag', async () => {
+    await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE archived_at IS NULL`
+    const agent = await oldAgent('Cli containers')
+    await sql`UPDATE task SET docker = TRUE WHERE id = ${agent.task.id}`
+    const { home } = sandboxContext()
+    const storage = path.join(agent.sandbox, 'home', '.local', 'share', 'seti-containers')
+    const config = { Name: '/legacy', State: {}, MountPoints: { '/h': { Type: 'bind', Source: home } } }
+    write(path.join(storage, 'containers', 'a'.repeat(64), 'config.v2.json'), JSON.stringify(config))
+    const plan = await roots('plan', agent.task.id)
+    expect(plan.out).toContain(`  container legacy (aaaaaaaaaaaa): needs recreating: it binds ${home}, which`)
+    expect((await roots('move', agent.task.id, '--recreate')).code).toBe(2)
+    const left = await roots('move', agent.task.id)
+    expect(left.out).toContain(`LEFT ${agent.task.id}: containers need recreating after the move: legacy;`)
+    expect((await reload(agent.task.id)).root).toBeNull()
+    const moved = await roots('move', agent.task.id, '--recreate-containers')
+    expect(moved.out).toContain(`MOVED ${agent.task.id}`)
+    expect((await reload(agent.task.id)).root).not.toBeNull()
+  }, 300_000)
 
   it('plan --all shows every agent with detail, and move-all holds a kind no verified move vouches for', async () => {
     await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE archived_at IS NULL`

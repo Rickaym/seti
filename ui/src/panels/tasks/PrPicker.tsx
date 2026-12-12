@@ -115,7 +115,7 @@ export function PrPicker({ task, path, linked, onLinked }: PrPickerProps) {
           <li key={pr.url}>
             <button
               type="button"
-              className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs hover:bg-accent"
+              className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs hover:bg-accent pointer-coarse:min-h-11"
               onClick={() => void link(pr.url)}
             >
               <span className="shrink-0 text-muted-foreground">{prShortLabel(pr.url, task.repo_slug)}</span>

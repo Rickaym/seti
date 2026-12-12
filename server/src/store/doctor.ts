@@ -60,6 +60,11 @@ export const doctorProbes = {
         AND EXISTS (SELECT 1 FROM connection_secret s WHERE s.connection_id = c.id)`
     return { program: row.program, keyHosts: keys.map((key) => key.hosts) }
   },
+  /** Whether any agent was ever started, archived ones included. */
+  anyAgent: async (db: Db): Promise<boolean> => {
+    const [row] = await db<{ any: boolean }[]>`SELECT EXISTS (SELECT 1 FROM task) AS any`
+    return row?.any === true
+  },
   /** Whether pgvector is installed in this database, available to install, or neither. */
   vector: async (db: Db): Promise<'installed' | 'available' | 'missing'> => {
     const [row] = await db<{ installed: string | null }[]>`SELECT installed_version AS installed
