@@ -5,7 +5,7 @@ import { agentHeader } from './support/calm-header.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, nextApiResponse, test, toasts, unique } from './support/fixtures.js'
-import { listMenuButton, sidebar } from './support/frame.js'
+import { sidebar } from './support/frame.js'
 
 const ROWS = 240
 const DAY = 24 * 60 * 60 * 1000
@@ -90,8 +90,9 @@ test('archives an agent from its settings, shows it read-only and restores it', 
 
   const list = sidebar(page)
   await expect(list.getByRole('button', { name: new RegExp(title) })).toHaveCount(0)
-  await listMenuButton(list).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Archived' }).click()
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('>archived agents')
+  await page.keyboard.press('Enter')
   await expect(list.getByText('Archived, read-only')).toBeVisible()
   await expect(list.getByRole('button', { name: new RegExp(title) })).toBeVisible()
 
