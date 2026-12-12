@@ -3,10 +3,12 @@ import { Hono, type Context } from 'hono'
 import { currentRequestSource } from '../access.js'
 import { audit } from '../audit.js'
 import { callHold, recordBeat, releaseHold } from '../call-hold.js'
+import { EA_SOCKET } from '../config.js'
 import { credential } from '../credentials.js'
+import type { EaSocket } from '../ea-socket.js'
 import { fail, ok, valid } from '../http.js'
 import { rateLimiter } from '../rate-limit.js'
-import { eaCall, type EaTarget } from './ea.js'
+import { eaCall } from './ea.js'
 
 const perDevice = rateLimiter(30, 60_000)
 
@@ -46,8 +48,8 @@ async function record(action: HoldAction, device: Device): Promise<void> {
 }
 
 /** API-22: the Android app's hold of an EA call, and the page's view of it. */
-export function deviceCallRoutes(eaUrl: string, token: string | null = credential('local-token-ea')): Hono {
-  const target: EaTarget = { url: eaUrl, token }
+export function deviceCallRoutes(path: string = EA_SOCKET, token: string | null = credential('local-token-ea')): Hono {
+  const socket: EaSocket = { path, token }
   const app = new Hono()
   app
     .get('/', valid('query', deviceCallQuery), async (c) => {
@@ -55,7 +57,7 @@ export function deviceCallRoutes(eaUrl: string, token: string | null = credentia
       if (device instanceof Response) {
         return device
       }
-      const answer = eaCallAnswer.safeParse(await eaCall(target, 'GET'))
+      const answer = eaCallAnswer.safeParse(await eaCall(socket, 'GET'))
       if (!answer.success) {
         return fail(c, 503, 'EA is not running', 'The EA did not say whether a call is live')
       }
@@ -75,7 +77,7 @@ export function deviceCallRoutes(eaUrl: string, token: string | null = credentia
       if (device instanceof Response) {
         return device
       }
-      await eaCall(target, 'DELETE')
+      await eaCall(socket, 'DELETE')
       releaseHold(device.id)
       await record('hangup', device)
       return ok(c, { live: false } satisfies DeviceCall)
