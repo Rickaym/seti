@@ -457,12 +457,8 @@ html[data-titlebar='overlay']
     0 0 8px var(--background);
 }
 
-:is([data-slot='sky-start'], [data-slot='sky-end']) svg:not(.bg-popover svg) {
+:is([data-slot='sky-start'], [data-slot='sky-end']) svg {
   filter: drop-shadow(0 0 3px var(--background));
-}
-
-:is([data-slot='sky-start'], [data-slot='sky-end']) .bg-popover {
-  text-shadow: none;
 }
 
 .wordmark-text {
