@@ -54,5 +54,5 @@ test('a phone with unsaved changes keeps the page and offers Update', async ({ p
   await expect(statusItem(page, 'Update', { exact: true })).toBeVisible()
   await expect(name).toHaveValue('Unsaved name')
   expect(loads).toBe(1)
-  await expectFitsPhone(page, 'Update in the status bar')
+  await expectFitsPhone(page, 'Update in the strip')
 })

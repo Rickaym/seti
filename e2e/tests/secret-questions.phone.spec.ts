@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { sectionHeading } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions, openRequestsFromMenu, sentLine, expectNoSentToast } from './support/questions.js'
@@ -13,7 +14,7 @@ test('on a phone the user enters a secret on the Requests page and the agent get
   const asker = await secretAgent(request, 'Phone speech')
   await page.goto('/#agents')
   await openRequestsFromMenu(page)
-  await expect(page.getByRole('heading', { name: 'Requests' })).toBeVisible()
+  await expect(sectionHeading(page, 'Requests')).toBeVisible()
   await expectFitsPhone(page, 'Requests with a secret')
 
   const secret = agentQuestions(page, asker)
@@ -24,8 +25,8 @@ test('on a phone the user enters a secret on the Requests page and the agent get
   await expect(sentLine(page)).toHaveText('1 of 1 answered')
   await page.getByRole('button', { name: 'Submit all' }).tap()
 
-  await expect(page).toHaveURL(/#agents$/)
+  await expect(page).toHaveURL(/#requests$/)
   await expectNoSentToast(page)
-  await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
+  await expect(page.getByRole('main')).toContainText('Nothing waits on you.')
   await expectKeptOut(page, request, asker, value)
 })

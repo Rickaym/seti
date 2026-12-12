@@ -17,7 +17,7 @@ test('a phone share picks an agent by touch and sends the files with the message
   await underServiceWorker(page)
   await shareToSeti(page, { text: 'From the whiteboard', url: 'https://example.com/board', files: [PHOTO] })
 
-  await expect(page.getByRole('heading', { name: 'Share' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Share', exact: true })).toBeVisible()
   const chip = page.getByRole('list', { name: 'Attachments' }).getByRole('listitem')
   await expect(chip).toContainText('whiteboard-photo.png')
   await expect(chip.getByRole('img', { name: 'whiteboard-photo.png' })).toHaveJSProperty('naturalWidth', 32)

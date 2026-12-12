@@ -1,20 +1,23 @@
 import { expect, test, toasts } from './support/fixtures.js'
-import { healthButton, healthSheet, statusBar } from './support/frame.js'
+import { healthButton, healthSheet, menuButton, statusBar } from './support/frame.js'
 import { DROPPED_REQUEST, loseLink, runClockUntil, seedListedAgent } from './support/lost-link.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 
 test.use({ allowedConsoleErrors: [DROPPED_REQUEST] })
 
-test('a lost link on a phone turns Health into one Reconnecting item, with no toast and the list kept', async ({
+test('a lost link on a phone turns Status into one Reconnecting item, with no toast and the list kept', async ({
   page,
 }) => {
   const title = await seedListedAgent()
   await page.clock.install()
   await page.goto('/#agents')
   const agent = page.getByText(title).first()
+  const agentsTab = page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: /^Agents/ })
   await expect(agent).toBeVisible()
-  const health = healthButton(page, /^Health: /)
-  await expect(health).toContainText('Health')
+  await menuButton(page).tap()
+  const health = healthButton(page)
+  await expect(health).toBeVisible()
+  await expect(health).not.toContainText('Reconnecting')
 
   const restore = await loseLink(page)
   for (let round = 0; round < 6; round += 1) {
@@ -24,20 +27,22 @@ test('a lost link on a phone turns Health into one Reconnecting item, with no to
   await expect(health).not.toHaveAttribute('data-tone', 'danger')
   await expect(statusBar(page).getByText('Reconnecting')).toHaveCount(1)
   await expect(toasts(page)).toHaveCount(0)
-  await expect(agent).toBeVisible()
   await expectFitsPhone(page, 'reconnecting')
 
   await health.tap()
   const row = healthSheet(page).getByRole('status', { name: 'API reconnecting' })
   await expect(row).toContainText('The Seti server is not answering.')
   await expect(row).toHaveAttribute('data-tone', 'muted')
-  await expectFitsPhone(page, 'health sheet while reconnecting')
+  await expectFitsPhone(page, 'Status sheet while reconnecting')
   await page.keyboard.press('Escape')
+  await agentsTab.tap()
+  await expect(agent).toBeVisible()
 
   await restore()
+  await menuButton(page).tap()
   await runClockUntil(page, async () => expect(health).not.toContainText('Reconnecting', { timeout: 1000 }))
-  await expect(health).toContainText('Health')
   await expect(toasts(page)).toHaveCount(0)
+  await agentsTab.tap()
   await expect(agent).toBeVisible()
 })
 
