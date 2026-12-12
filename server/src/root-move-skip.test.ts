@@ -72,7 +72,7 @@ describe('agents a move is not proven for, left to stay by the sweep, move-all a
     )
   })
 
-  it('skips a Codex agent and one with Docker on; the nightly sweep leaves an unsandboxed one to the user', async () => {
+  it('skips a Codex agent; the nightly sweep leaves an unsandboxed one and one with Docker on to the user', async () => {
     await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE archived_at IS NULL`
     const codex = await oldAgent('On codex')
     await sql`UPDATE task SET runtime = 'codex' WHERE id = ${codex.task.id}`
@@ -86,7 +86,7 @@ describe('agents a move is not proven for, left to stay by the sweep, move-all a
     expect(reasons).toEqual([
       { reason: 'it runs on codex, whose session Seti does not check after a move', lasting: true },
       null,
-      { reason: 'Docker is on, and its containers name the old paths', lasting: true },
+      null,
     ])
     expect(await moveIdleAgents({ deadline: Date.now() + 60_000 })).toEqual([])
     for (const agent of [codex, loose, docker]) {

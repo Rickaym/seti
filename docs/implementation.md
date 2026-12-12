@@ -268,7 +268,10 @@ kept, the home folders a home-access agent loses and the folders its recent sess
 `root-move-kind.ts` names each move's kind, which the sweep and `move-all` gate on;
 `root-move-pinned.ts` reads and writes git pointer files only as plain files at their own paths
 and checks renames back for links; `root-move-carry.ts` carries what an agent wrote into the state
-folders a move made back to its old sandbox folder at an undo.
+folders a move made back to its old sandbox folder at an undo. For an agent with Docker on,
+`root-move-docker-records.ts` reads its engine's container and volume records from its storage on
+disk, `root-move-docker.ts` works out what the move does to each path they bind and stops an idle
+engine, and `root-move-docker-verify.ts` checks the moved storage and starts the engine on it.
 Reading the host for that list (home folders, every repository's worktrees, the covers it makes)
 runs once per sandbox in a worker thread (`sandbox-view.ts`); the server then assembles the mounts
 from that view without touching the disk.
