@@ -3641,6 +3641,22 @@ Optional and off by default: a maintenance session per agent that consolidates i
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
   transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
   with the same summary and the files' paths.
+- API-31: Any line of a file in the Diff tab (HST-15), added, removed or unchanged, MAY take a
+  note: on desktop from an add control that shows on hover or focus of the line, on a phone from
+  a tap on the line, with the field under the line so it never covers it. A note covers one line
+  or a run of lines in one hunk, holds plain text up to 1000 characters, and shows under its last
+  line with Edit and Remove. The notes are a draft review kept per agent in the browser, never on
+  the server: they survive switching files, closing the panel and a reload, and storage that
+  fails loses only the draft. The Diff tab carries their count, and its foot shows it with an
+  optional overall comment, Discard and Send. A note whose first line no longer reads as it did,
+  or whose file left the list, keeps its file and quoted line and is marked as changed. Send
+  composes one plain message, with no hidden metadata: a lead line naming the repository, the
+  comment, then each file's path and under it each note's line or range, the line quoted, trimmed
+  and cut to 120 characters, and the note. It goes as the user's own message through the message
+  box's queue, so it waits while the agent works and starts a turn as any message does. Once the
+  server takes it the sent notes leave the draft; when it fails the draft stays whole and a
+  failure notice stays until dismissed. An empty draft cannot be sent. The EA and agents get no
+  tool for notes, since sending a message already has one.
 - API-29: In the Calm layout an agent's colour is its identity, never a state, and shows in the
   same few places in every view of it: a tick before its name in the header as on its row, the
   running dot and its ring, the caret, a faint ring round the focused message box, the Send
