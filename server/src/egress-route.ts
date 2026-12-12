@@ -4,6 +4,7 @@ import { ANTHROPIC_HOSTS, isGitHub, openHost, type HostChecks } from './egress-h
 import { placeholderAllowed, type EgressPlaceholder } from './egress-placeholders.js'
 import { ruleCovers, type EgressRule } from './egress-rules.js'
 import { classifyGitHub } from './egress-writes.js'
+import { writesWith } from './read-kinds.js'
 
 /** A target with the route that let it through. */
 export interface Routed extends Target {
@@ -17,8 +18,6 @@ export interface RouteInputs {
   modelHosts: readonly string[]
   checks: HostChecks
 }
-
-const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 /** The rule or connection that covers the target, by its route; null when none does. */
 function ruleRoute(target: Target, { rules, placeholders }: RouteInputs): ReachVia | null {
@@ -51,5 +50,5 @@ export const byRule = (via: ReachVia): boolean => via === 'mcp' || via.startsWit
 /** Whether a request counts as a write: as EGR-19 reads it on GitHub, by its method elsewhere. */
 export function writes(host: string, method: string | undefined, requestPath: string): boolean {
   const verb = (method ?? 'GET').toUpperCase()
-  return isGitHub(host) ? !classifyGitHub(host, verb, requestPath).read : !READ_METHODS.has(verb)
+  return isGitHub(host) ? !classifyGitHub(host, verb, requestPath).read : writesWith(verb)
 }
