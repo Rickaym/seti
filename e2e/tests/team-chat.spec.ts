@@ -5,7 +5,7 @@ import { openAgentSettings } from './support/agent-settings.js'
 import { openSeedDb } from './support/db.js'
 import { EA_HEADERS, paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { sidebar } from './support/frame.js'
+import { sidebarButton } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 
 /** A handle no other task of the suite holds, since each run keeps earlier tasks. */
@@ -37,7 +37,8 @@ async function box(locator: Locator) {
   return found ?? { x: 0, y: 0, width: 0, height: 0 }
 }
 
-const toggle = (page: Page) => sidebar(page).getByTestId('team-chat-toggle')
+const toggle = (page: Page) => sidebarButton(page, 'Group chat', { exact: true })
+const unread = (page: Page) => toggle(page).locator('[data-section-count] > [aria-hidden="true"]')
 const panel = (page: Page) => page.getByRole('complementary', { name: 'Group chat' })
 
 test('opens with the newest page and loads earlier messages on request', async ({ page }) => {
@@ -168,14 +169,14 @@ test('opens the group chat beside any page, suggests handles, mutes an agent and
   })
   expect(posted.ok()).toBe(true)
   expect(((await posted.json()) as { data: TeamPosted }).data.message.author_kind).toBe('ea')
-  await expect(toggle(page).getByTestId('team-chat-unread')).toHaveText('1')
-  await expect(toggle(page)).toHaveAccessibleName('Group chat, 1 unread')
+  await expect(unread(page)).toHaveText('1')
+  await expect(toggle(page)).toHaveAccessibleDescription('1 unread')
 
   await toggle(page).click()
   const live = panel(page).getByTestId('team-message').filter({ hasText: 'can go out tonight' })
   await expect(live).toHaveAttribute('data-author', 'ea')
   await expect(live.getByText('EA', { exact: true })).toBeVisible()
-  await expect(toggle(page).getByTestId('team-chat-unread')).toHaveCount(0)
+  await expect(unread(page)).toHaveCount(0)
 
   await page.reload()
   await expect(panel(page)).toBeVisible()

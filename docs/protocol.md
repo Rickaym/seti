@@ -3521,14 +3521,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   state, every health item that warns or fails as itself, Away and the plan meter on the next.
   Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
   a tooltip and to screen readers. Only a failure takes the failure colour there; warnings
-  and the rest are muted, and the mark's shape says the state. The mark opens Status, a row per
+  and the rest are muted, and the mark's shape says the state. While Seti's server does not
+  answer, the mark says Reconnecting, muted, even when other items warn, since each of them then
+  shows only what it last knew. The mark opens Status, a row per
   item the section has no room for and per health item, each linking to its page; the palette's
   Status command opens it too. Items never overlap or shrink: those a line has no room for fold
   into Status, mods' items first, then Away, Missed, Update, the plan meter and last the warning
   health items, and the mark counts them. The EA is not among them: its sidebar row shows what it
   is doing as a shape and a word or its inbox count, with the call controls beside it (call
   between calls, mute and hang up during one), its rail icon carries the shape at its corner, and
-  More's EA row the same; More then leaves the EA out of its settings groups, since the EA's page
+  More's EA row the same; while the EA needs setup, the call shortcut and the palette's Start EA
+  call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
   opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least the classic height, clear of the window's own
@@ -3547,7 +3550,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   rail. In the sidebar the agent list has no header of its own: its groups follow the section
   rows, and each group heading holds the list's actions (Archive on every row, the archived agents,
   Import) on right-click, long-press and a More button shown on hover or focus; the palette has
-  each too. The agent layouts, such as the grid, toggle on Home's header and from the palette. The
+  each too. A row's Archive shows on hover or focus over the marks after its name, so the row's
+  own hint also says when the agent is unseen. The agent layouts, such as the grid, toggle on
+  Home's header and from the palette. The
   phone's Agents tab keeps its title row, whose title is the workspace switcher (with a chevron
   when there is another workspace), then Filter, New agent and the list menu. Opening
   Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before,
@@ -3560,8 +3565,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
   carries the weather in words or the time for screen readers. The Agents tab counts the agents
   that need the user; a live EA call is one small mark at the strip's end that opens the call's
-  controls; the strip marks health only while something has failed, which opens Status as a
-  sheet; and the other status items sit in one block under More, below the tools.
+  controls; while a new build waits (API-20) an Update mark there reloads into it, so a page that
+  hides the tab bar still offers it; the strip marks health only while something has failed, which
+  opens Status as a sheet; and the other status items sit in one block under More, below the tools.
   Calm text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
   subheading, heading and display; prose and headings are serif, the interface sans.
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond

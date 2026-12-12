@@ -3,9 +3,11 @@ import { useSyncExternalStore } from 'react'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { updateNow, updateOffer } from '@/lib/app-update'
 
+const useOffered = () => useSyncExternalStore(updateOffer.subscribe, updateOffer.getSnapshot)
+
 /** Shows while a new Seti build waits for a safe moment; clicking reloads into it now. */
 export function UpdateItem() {
-  const offered = useSyncExternalStore(updateOffer.subscribe, updateOffer.getSnapshot)
+  const offered = useOffered()
   if (!offered) {
     return null
   }
@@ -26,5 +28,23 @@ export function UpdateItem() {
       <RotateCw className="size-3" />
       <span>Update</span>
     </StatusBarItem>
+  )
+}
+
+/** The phone strip's Update mark, so a page that hides the tab bar still offers the new build. */
+export function StripUpdate() {
+  const offered = useOffered()
+  if (!offered) {
+    return null
+  }
+  return (
+    <button
+      type="button"
+      aria-label="Update"
+      onClick={updateNow}
+      className="focus-ring flex h-full min-w-11 shrink-0 items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground"
+    >
+      <RotateCw className="size-4" />
+    </button>
   )
 }

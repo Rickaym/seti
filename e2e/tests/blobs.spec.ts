@@ -93,19 +93,20 @@ test('Needs you off brings back its bars and markers with titles still lined up'
   const agents = await seedBlobAgents()
   await setModEnabled(request, 'blobs', true)
   await page.goto('/#agents')
+  await expect(page.getByTestId('blob-bookmark').first()).toBeVisible()
+  await expect.poll(async () => new Set(await titleStarts(page, agents)).size).toBe(1)
   const starts = await titleStarts(page, agents)
-  expect(new Set(starts).size).toBe(1)
 
   await flipBlobSetting(page, 'Needs you', false)
   const waiting = agents.filter((agent) => agent.label === 'waits on you')
   const rest = agents.filter((agent) => !waiting.includes(agent))
   await expectMarkers(page, waiting, false)
   await expectMarkers(page, rest, true)
-  expect(await titleStarts(page, agents)).toEqual(starts)
+  await expect.poll(async () => titleStarts(page, agents)).toEqual(starts)
 
   await flipBlobSetting(page, 'Agent list', false)
   await expectMarkers(page, agents, false)
-  expect(await titleStarts(page, agents)).toEqual(starts)
+  await expect.poll(async () => titleStarts(page, agents)).toEqual(starts)
 })
 
 test('the legend draws its statuses as blobs while the list shows them', async ({ page, request }) => {

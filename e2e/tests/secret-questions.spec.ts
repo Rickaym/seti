@@ -5,6 +5,7 @@ import {
   agentQuestions,
   askingAgent,
   lastReply,
+  nothingWaits,
   requestsSection,
   sectionCount,
   sentLine,
@@ -42,7 +43,8 @@ test('an agent asks for a secret and gets only the path of the file the user fil
   await expect(sentLine(page)).toHaveText('2 of 2 answered')
   await page.getByRole('button', { name: 'Submit all' }).click()
 
-  await expect(page).toHaveURL(/#agents$/)
+  await expect(nothingWaits(page)).toBeVisible()
+  await expect(page).toHaveURL(/#requests$/)
   await expectNoSentToast(page)
   await expect
     .poll(async () => lastReply(request, merger.id))

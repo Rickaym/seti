@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import type { Task } from '@seti/shared'
 import { expectGroupedSettings } from './support/agent-settings.js'
+import { agentPanel, expectTab } from './support/calm-panel.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
@@ -11,8 +12,8 @@ import { edgesAtRest, expectFitsPhone, expectTouchTarget } from './support/phone
 const TITLE = 'Migrate the dashboard websocket reconnection logic to the exponential backoff helper'
 const PR = 'https://github.com/e2e/dashboard/pull/412'
 const LINKED = 'https://github.com/e2e/dashboard/pull/413'
-/** The terminal bar's 44px row and its rule, which the phone agent header shares. */
-const HEADER_PX = 45
+/** The Calm phone header's one row: the name over its second line. */
+const HEADER_PX = 56
 
 async function seedAgent(): Promise<string> {
   const db = openSeedDb()
@@ -39,21 +40,20 @@ async function box(locator: Locator) {
 
 const viewport = (page: Page) => page.viewportSize() ?? { width: 0, height: 0 }
 
-test('the agent header is the terminal bar: back, status, title and two actions in one row', async ({ page }) => {
+test('the agent header is one row: back, the name over its PR, and three actions', async ({ page }) => {
   await openAgent(page)
   const header = page.getByTestId('agent-header')
   const title = header.getByRole('heading', { name: TITLE, level: 2 })
   expect((await edgesAtRest(page, header)).height).toBe(HEADER_PX)
-  await expect(header.getByRole('img', { name: 'idle' })).toBeVisible()
+  await expect(header.getByRole('group', { name: 'Pull requests' }).locator('[data-pr-chip]')).toHaveText('#412')
   expect(await title.evaluate((h) => h.scrollWidth > h.clientWidth)).toBe(true)
-  const titleBox = await box(title)
-  for (const name of ['Back to agents', 'Agent settings', 'More actions']) {
+  const crumb = await box(header.locator('[data-slot="crumb"]'))
+  for (const name of ['Back to agents', 'Panel', 'Agent settings', 'More actions']) {
     await expectTouchTarget(header.getByRole('button', { name }), name, 'both')
     const button = await box(header.getByRole('button', { name }))
-    expect(Math.abs(button.y + button.height / 2 - (titleBox.y + titleBox.height / 2)), name).toBeLessThan(2)
+    expect(Math.abs(button.y + button.height / 2 - (crumb.y + crumb.height / 2)), name).toBeLessThan(2)
   }
   await expect(header.getByText('checkout', { exact: true })).toHaveCount(0)
-  await expect(header.getByRole('group', { name: /^Pull request/ })).toHaveCount(0)
   await expectFitsPhone(page, 'agent header')
 })
 
@@ -146,12 +146,12 @@ test('the overflow sheet renames, pins and opens files and processes', async ({ 
   await main.getByRole('button', { name: 'More actions' }).tap()
   await expect(actions.getByRole('button', { name: 'Unpin' })).toBeVisible()
   await actions.getByRole('button', { name: 'Processes' }).tap()
-  await expect(page.getByRole('dialog', { name: 'Processes' })).toBeVisible()
-  await page.getByRole('button', { name: 'Close processes' }).tap()
-  await expect(page.getByRole('dialog', { name: 'Processes' })).toBeHidden()
+  await expectTab(page, 'Processes')
+  await agentPanel(page).getByRole('button', { name: 'Back to the chat' }).tap()
+  await expect(agentPanel(page)).toHaveCount(0)
 
   await main.getByRole('button', { name: 'More actions' }).tap()
   await actions.getByRole('button', { name: 'Files' }).tap()
-  await expect(page.getByRole('region', { name: 'Files', exact: true })).toBeVisible()
+  await expectTab(page, 'Files')
   await expect(page).toHaveURL(new RegExp(`#agents/${id}`))
 })

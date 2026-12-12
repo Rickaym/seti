@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import type { Task, WorkspaceEntry } from '@seti/shared'
 import { openAgentSettings, settingsDialog } from './support/agent-settings.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
-import { needsYouItem, needsYouList } from './support/frame.js'
+import { agentList, needsYouItem, needsYouList } from './support/frame.js'
 import { openInGrid } from './support/grid.js'
 import { pickOption } from './support/select.js'
 import {
@@ -45,19 +45,19 @@ test('a new workspace starts empty, lists only its agents and keeps its own pinn
   await page.keyboard.press('Enter')
   await expect(workspaceSwitcher(page)).toHaveAccessibleName(`Workspace: Side ${tag}`)
   await expect(agentRow(page, mainPinned)).toHaveCount(0)
-  await expect(page.getByRole('main').getByText('No agents yet.')).toBeVisible()
+  await expect(agentList(page).getByText('No agents yet.')).toBeVisible()
 
   const side = (await apiData<WorkspaceEntry[]>(request, '/workspaces')).find((w) => w.name === `Side ${tag}`)
   const sideId = side?.id ?? ''
   const sideOther = await seedAgent(`Side other ${tag}`, { workspaceId: sideId })
   const sidePinned = await seedAgent(`Side pinned ${tag}`, { workspaceId: sideId, pinned: true })
-  await expect(agentRow(page, sidePinned).getByLabel('Pinned')).toBeVisible({ timeout: 15_000 })
+  await expect(agentRow(page, sidePinned).getByLabel('Pinned', { exact: true })).toBeVisible({ timeout: 15_000 })
   const ids = async () =>
     page.locator('[data-task-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-task-id')))
   await expect.poll(ids).toEqual([sidePinned, sideOther])
 
   await switchWorkspace(page, MAIN)
-  await expect(agentRow(page, mainPinned).getByLabel('Pinned')).toBeVisible()
+  await expect(agentRow(page, mainPinned).getByLabel('Pinned', { exact: true })).toBeVisible()
   await expect(agentRow(page, sidePinned)).toHaveCount(0)
   await page.reload()
   await expect(workspaceSwitcher(page)).toHaveAccessibleName(`Workspace: ${MAIN}`)
@@ -171,7 +171,8 @@ test.describe('deleting a workspace', () => {
   test('is refused while it holds agents, archived ones too, and goes once it is empty', async ({ page, request }) => {
     const tag = unique('delete')
     const doomed = await createWorkspace(request, `Doomed ${tag}`)
-    const id = await seedAgent(`Doomed agent ${tag}`, { workspaceId: doomed.id })
+    const title = `Doomed agent ${tag}`
+    const id = await seedAgent(title, { workspaceId: doomed.id })
     const archived = await request.post(`/api/tasks/${id}/archive`, { data: { remove_worktree: false } })
     expect(archived.ok(), 'archive').toBe(true)
     await page.goto('/#agents')
@@ -187,14 +188,13 @@ test.describe('deleting a workspace', () => {
       toasts(page).filter({ hasText: `Move or delete the 1 agent in "${doomed.name}" first, archived ones included` }),
     ).toBeVisible()
 
-    await page.getByRole('button', { name: 'More list actions' }).click()
-    await page.getByRole('menuitemcheckbox', { name: 'Archived' }).click()
-    await page.getByRole('main').locator(`[data-task-id="${id}"]`).click()
+    await runCommand(page, '>Archived agents', 'Archived agents')
+    await agentList(page).getByRole('list', { name: 'Archived agents' }).getByRole('button', { name: title }).click()
     await pickOption(page.getByRole('main').getByRole('combobox', { name: 'Workspace' }), MAIN)
     await expect(workspaceSwitcher(page)).toHaveAccessibleName(`Workspace: ${MAIN}`)
     expect((await apiData<Task>(request, `/tasks/${id}`)).workspace_id).not.toBe(doomed.id)
 
-    await page.getByRole('main').getByRole('button', { name: 'Active', exact: true }).click()
+    await agentList(page).getByRole('button', { name: 'Active', exact: true }).click()
     await switchWorkspace(page, doomed.name)
     await remove()
     await expect(toasts(page).filter({ hasText: `Deleted workspace "${doomed.name}"` })).toBeVisible()
@@ -202,13 +202,10 @@ test.describe('deleting a workspace', () => {
   })
 })
 
-test('the switcher fits the narrowest list and cuts a long name short', async ({ page, request }) => {
+test('the switcher fits the sidebar and cuts a long name short', async ({ page, request }) => {
   const long = await createWorkspace(request, unique('A workspace with a name far too long for the list'))
   await page.goto('/#agents')
   await switchWorkspace(page, long.name)
-  const handle = page.getByRole('separator', { name: 'Resize agent list' })
-  await handle.focus()
-  await page.keyboard.press('Home')
   const trigger = workspaceSwitcher(page)
   const fit = await trigger.evaluate((element) => {
     const row = element.parentElement?.getBoundingClientRect()

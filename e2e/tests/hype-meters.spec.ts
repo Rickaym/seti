@@ -1,10 +1,19 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { statusItem } from './support/frame.js'
+import { healthButton, healthSheet, statusItem } from './support/frame.js'
 import { mockHost } from './support/resources.js'
 
 const item = (page: Page) => statusItem(page, 'Resources')
 const bar = (page: Page) => item(page).getByRole('meter', { name: 'Host CPU and memory' })
+
+/** The Resources row of the Status list, where a host that does not warn shows its bar. */
+async function listed(page: Page): Promise<Locator> {
+  await healthButton(page).click()
+  const row = healthSheet(page).getByRole('button', { name: 'Resources' })
+  await expect(row.getByRole('meter')).toBeVisible()
+  return row
+}
+
 const host = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Host' })
 
 /** The moving part of a meter's fill: its animation, and whether it still paints a gradient. */
@@ -22,15 +31,16 @@ const sweep = async (meter: Locator) =>
 test('one bar stands for CPU and memory, and a full CPU alone makes it rage without a warning', async ({ page }) => {
   await mockHost(page, { cpu: 100, memory: 42, rules: [] })
   await page.goto('/#agents')
-  await expect(item(page).getByRole('meter')).toHaveCount(1)
-  await expect(bar(page)).toHaveAttribute('data-hype', 'rage')
-  await expect(bar(page)).toHaveAttribute('aria-valuenow', '100')
-  await expect(item(page)).toHaveAttribute('data-tone', 'default')
-  await expect(item(page).getByTestId('resource-anomalies')).toHaveCount(0)
-  expect((await bar(page).boundingBox())?.width).toBe(56)
-  expect(await sweep(bar(page))).toMatchObject({ animation: 'hype-sweep', gradient: true, stepped: true, seconds: 1.2 })
+  const row = await listed(page)
+  const meter = row.getByRole('meter', { name: 'Host CPU and memory' })
+  await expect(row.getByRole('meter')).toHaveCount(1)
+  await expect(meter).toHaveAttribute('data-hype', 'rage')
+  await expect(meter).toHaveAttribute('aria-valuenow', '100')
+  await expect(row).toHaveAttribute('data-tone', 'default')
+  await expect(row.getByTestId('resource-anomalies')).toHaveCount(0)
+  expect(await sweep(meter)).toMatchObject({ animation: 'hype-sweep', gradient: true, stepped: true, seconds: 1.2 })
 
-  const moving = await item(page).evaluate((element) =>
+  const moving = await row.evaluate((element) =>
     element.getAnimations({ subtree: true }).map((animation) => {
       const effect = animation.effect as KeyframeEffect
       return effect.getKeyframes().flatMap((frame) => Object.keys(frame))
@@ -39,38 +49,40 @@ test('one bar stands for CPU and memory, and a full CPU alone makes it rage with
   expect(moving).toHaveLength(1)
   const meta = ['offset', 'easing', 'composite', 'computedOffset']
   expect([...new Set(moving.flat().filter((name) => !meta.includes(name)))]).toEqual(['transform'])
-
-  await item(page).hover()
-  await expect(page.getByRole('tooltip')).toContainText('CPU 100%, memory 42% of 30.0 GB.')
-  await expect(page.getByRole('tooltip')).toContainText('CPU drives the bar.')
+  await expect(row).toContainText('CPU 100%, memory 42% of 30.0 GB.')
+  await expect(row).toContainText('CPU drives the bar.')
 })
 
 test('memory well used alone makes the bar rage too, and half use of either makes it flow', async ({ page }) => {
   await mockHost(page, { cpu: 14, memory: 86, rules: [] })
   await page.goto('/#agents')
-  await expect(bar(page)).toHaveAttribute('data-hype', 'rage')
-  await expect(bar(page)).toHaveAttribute('aria-valuenow', '86')
-  await item(page).hover()
-  await expect(page.getByRole('tooltip')).toContainText('CPU 14%, memory 86% of 30.0 GB.')
-  await expect(page.getByRole('tooltip')).toContainText('Memory drives the bar.')
+  const row = await listed(page)
+  const meter = row.getByRole('meter', { name: 'Host CPU and memory' })
+  await expect(meter).toHaveAttribute('data-hype', 'rage')
+  await expect(meter).toHaveAttribute('aria-valuenow', '86')
+  await expect(row).toContainText('CPU 14%, memory 86% of 30.0 GB.')
+  await expect(row).toContainText('Memory drives the bar.')
 
   await mockHost(page, { cpu: 63, memory: 20, rules: [] })
   await page.reload()
-  await expect(bar(page)).toHaveAttribute('data-hype', 'flow')
-  await expect(bar(page)).toHaveAttribute('aria-valuenow', '63')
-  expect(await sweep(bar(page))).toMatchObject({ animation: 'hype-sweep', gradient: true, stepped: true, seconds: 6 })
-  const track = await bar(page).boundingBox()
-  const fill = await bar(page).locator('.hype-fill').boundingBox()
+  const flowing = (await listed(page)).getByRole('meter', { name: 'Host CPU and memory' })
+  await expect(flowing).toHaveAttribute('data-hype', 'flow')
+  await expect(flowing).toHaveAttribute('aria-valuenow', '63')
+  expect(await sweep(flowing)).toMatchObject({ animation: 'hype-sweep', gradient: true, stepped: true, seconds: 6 })
+  const track = await flowing.boundingBox()
+  const fill = await flowing.locator('.hype-fill').boundingBox()
   expect((fill?.width ?? 0) / (track?.width ?? 1)).toBeCloseTo(0.63, 1)
 })
 
 test('a quiet host shows a calm bar that does not move', async ({ page }) => {
   await mockHost(page, { cpu: 12, memory: 30, rules: [] })
   await page.goto('/#agents')
-  await expect(bar(page)).toHaveAttribute('data-hype', 'calm')
-  await expect(bar(page)).toHaveAttribute('aria-valuenow', '30')
-  await expect(item(page).locator('.hype-sweep')).toHaveCount(0)
-  expect(await item(page).evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0)
+  const row = await listed(page)
+  const meter = row.getByRole('meter', { name: 'Host CPU and memory' })
+  await expect(meter).toHaveAttribute('data-hype', 'calm')
+  await expect(meter).toHaveAttribute('aria-valuenow', '30')
+  await expect(row.locator('.hype-sweep')).toHaveCount(0)
+  expect(await row.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0)
 })
 
 test('memory under pressure holds the bar still as a warning, even beside a full CPU', async ({ page }) => {
@@ -134,7 +146,8 @@ test('the resources page meters flow and rage, and hold still for reduced motion
         .length,
   )
   expect(running).toBe(0)
-  for (const meter of [bar(page), cpu]) {
+  const listedBar = (await listed(page)).getByRole('meter', { name: 'Host CPU and memory' })
+  for (const meter of [listedBar, cpu]) {
     await expect(meter).toHaveAttribute('data-hype', 'rage')
   }
 })

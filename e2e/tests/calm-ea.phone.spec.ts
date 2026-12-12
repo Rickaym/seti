@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { feedTheCall, openReadyEa } from './support/calm-ea.js'
 import { tokenColour } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
-import { eaItem, startLayout } from './support/frame.js'
+import { eaItem, fromMore, startLayout } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 test.use({ permissions: ['microphone'] })
@@ -56,4 +56,19 @@ test('away from the EA page a Calm call shows in the phone strip without a frame
   await page.goto('/#ea')
   await card(page).getByRole('button', { name: 'Hang up' }).tap()
   await expect(item.getByTestId('ea-bar')).toHaveCount(0)
+})
+
+test('with keys missing, Start EA call from the palette opens the EA page, which says what is missing', async ({
+  page,
+}) => {
+  const missing = { ok: true, configured: false, missing: ['OPENAI_API_KEY'], model: 'gpt-4.1-mini', turn: true }
+  await page.route('**/api/ea/health', async (route) => route.fulfill({ json: missing }))
+  await page.goto('/#home')
+  await (await fromMore(page, 'Search')).tap()
+  const palette = page.getByRole('dialog', { name: 'Search Seti' })
+  await palette.getByRole('combobox').fill('>Start EA call')
+  await palette.getByRole('option', { name: /^Start EA call/ }).tap()
+  await expect(page).toHaveURL(/#ea$/)
+  await expect(main(page).getByRole('region', { name: 'EA setup' })).toContainText('The EA needs a few keys')
+  await expectFitsPhone(page, 'the EA page that asks for its keys')
 })

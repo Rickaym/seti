@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test, unique } from './support/fixtures.js'
-import { statusBar } from './support/frame.js'
 import { startAgent } from './support/grid.js'
 import { failureShows } from './support/notice-placement.js'
 import { askers, bar, settle } from './support/notices-phone.js'
@@ -42,11 +41,12 @@ test('on a phone the bar floats a gap above the reply box, a failure included', 
   await expectAbove(page, page.locator('[data-composer]').first())
 })
 
-test('on a phone the bar floats a gap above the status bar with no reply box', async ({ page, request }) => {
+test('on a phone the bar floats a gap above the tab bar with no reply box', async ({ page, request }) => {
+  const tabs = page.getByRole('navigation', { name: 'Tabs' })
   await page.goto('/#agents')
   agents = await askers(request, 1)
   await expect(bar(page)).toBeVisible()
-  await expectAbove(page, statusBar(page))
+  await expectAbove(page, tabs)
   await page.goto('/#settings')
-  await expectAbove(page, statusBar(page))
+  await expectAbove(page, tabs)
 })

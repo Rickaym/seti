@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect } from './fixtures.js'
-import { agentsHeading } from './frame.js'
+import { agentsHeading, sectionHeading } from './frame.js'
 
 /** The boundary logs the crash it caught before Seti reloads the page. */
 export const CAUGHT_CRASH = /^Seti could not render /
@@ -53,7 +53,7 @@ export async function openContextFromAgents(page: Page): Promise<void> {
   })
 }
 
-export const contextHeading = (page: Page) => page.getByRole('main').getByRole('heading', { name: 'Context', level: 1 })
+export const contextHeading = (page: Page) => sectionHeading(page, 'Context')
 
 /** Reports a lazy file that failed to load, the way Vite's preloader does. */
 export async function reportPreloadError(page: Page): Promise<void> {

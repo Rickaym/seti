@@ -1,9 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
 import type { Task } from '@seti/shared'
 import { seedIdleAgent } from './support/agent-chrome.js'
+import { colourIn, roundBox } from './support/agent-colour.js'
 import { expandColors, openAgentSettings } from './support/agent-settings.js'
+import { agentHeader } from './support/calm-header.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { openInGrid } from './support/grid.js'
+import { tileHeader } from './support/frame.js'
+import { openInGrid, toggleGrid } from './support/grid.js'
 
 /** The stripe and tint the page fitted for an element's agent colour, as computed rgb(). */
 async function inkOf(element: Locator): Promise<{ stripe: string; tint: string }> {
@@ -20,8 +23,7 @@ async function inkOf(element: Locator): Promise<{ stripe: string; tint: string }
   })
 }
 
-const stripeOf = async (element: Locator) => element.evaluate((el) => getComputedStyle(el).backgroundImage)
-const frameOf = async (element: Locator) => element.evaluate((el) => getComputedStyle(el, '::after').borderTopColor)
+const shadowOf = async (element: Locator) => element.evaluate((el) => getComputedStyle(el).boxShadow)
 
 async function openColours(page: Page): Promise<Locator> {
   const dialog = await openAgentSettings(page)
@@ -45,8 +47,9 @@ test('a preset or a typed hex marks the row, header, grid frame and reply box, p
   const id = await seedIdleAgent(title)
   await page.goto(`/#agents/${id}`)
   const main = page.getByRole('main')
-  const row = page.locator(`[data-task-id="${id}"] button`)
-  const header = main.locator('.agent-tint').filter({ has: page.getByRole('heading', { name: title }) })
+  const row = page.locator(`[data-task-id="${id}"] [data-row-nav]`)
+  const rowTick = row.locator('[data-agent-tick]')
+  const headerTick = agentHeader(page).locator('[data-agent-tick]')
 
   let dialog = await openColours(page)
   const swatches = dialog.getByRole('group', { name: 'Color' })
@@ -60,9 +63,9 @@ test('a preset or a typed hex marks the row, header, grid frame and reply box, p
   await closeColours(page)
   await expect(row).toHaveAttribute('data-agent-color', '#3baca6')
   const teal = await inkOf(row)
-  expect(await stripeOf(row)).toContain(teal.stripe)
-  await expect(row).toHaveCSS('background-color', teal.tint)
-  await expect(header).toHaveCSS('background-color', teal.tint)
+  await expect(rowTick).toHaveCSS('background-color', teal.stripe)
+  await expect(row).toHaveCSS('background-color', await colourIn(row, '--agent-faint'))
+  await expect(headerTick).toHaveCSS('background-color', teal.stripe)
 
   dialog = await openColours(page)
   const hex = dialog.getByRole('textbox', { name: 'Hex colour' })
@@ -82,13 +85,13 @@ test('a preset or a typed hex marks the row, header, grid frame and reply box, p
     const ink = await inkOf(row)
     expect(ink).toEqual(previewInk)
     expect(ink.stripe).not.toBe(teal.stripe)
-    expect(await stripeOf(row)).toContain(ink.stripe)
-    await expect(header).toHaveCSS('background-color', ink.tint)
-    await expect(header.locator('.agent-rule').first()).toHaveCSS('border-bottom-color', ink.stripe)
+    await expect(rowTick).toHaveCSS('background-color', ink.stripe)
+    await expect(headerTick).toHaveCSS('background-color', ink.stripe)
     const reply = main.getByRole('combobox', { name: 'Reply' })
-    await reply.focus()
+    await reply.click()
     await expect(reply).toHaveCSS('caret-color', ink.stripe)
-    await expect(reply).toHaveCSS('border-top-color', ink.stripe)
+    const ring = await colourIn(roundBox(page), '--agent-ring')
+    await expect.poll(async () => shadowOf(roundBox(page))).toContain(ring)
     return ink
   }
   const light = await check()
@@ -102,21 +105,21 @@ test('a preset or a typed hex marks the row, header, grid frame and reply box, p
 
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox').fill('#3388ff')
-  await expect(page.getByRole('option', { name: new RegExp(title) })).toHaveAttribute('data-agent-color', '#3388ff')
+  const option = page.getByRole('option', { name: new RegExp(title) })
+  await expect(option.locator('[data-agent-tick]')).toHaveAttribute('data-agent-color', '#3388ff')
   await page.keyboard.press('Escape')
 
   await openInGrid(page)
   const panel = page.locator('[data-grid-panel]').filter({ has: page.getByRole('heading', { name: title }) })
   await expect(panel).toHaveAttribute('data-agent-color', '#3388ff')
-  expect(await frameOf(panel)).toBe(light.stripe)
-  await expect(panel.locator('.agent-tint').first()).toHaveCSS('background-color', light.tint)
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  await expect(tileHeader(panel).locator('[data-agent-tick]')).toHaveCSS('background-color', light.stripe)
+  await toggleGrid(page)
 
   dialog = await openColours(page)
   await dialog.getByRole('group', { name: 'Color' }).getByRole('button', { name: 'None' }).click()
   await expect.poll(async () => colourOf(request, id)).toBeNull()
   await closeColours(page)
   await expect(row).not.toHaveAttribute('data-agent-color')
-  expect(await stripeOf(row)).toBe('none')
-  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(rowTick).toHaveCount(0)
+  await expect(headerTick).toHaveCount(0)
 })

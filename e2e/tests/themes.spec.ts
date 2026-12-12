@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { flavors, type ColorName } from '@catppuccin/palette'
 import type { Page } from '@playwright/test'
 import type { UserSettings } from '@seti/shared'
+import { agentHeader } from './support/calm-header.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
@@ -22,17 +23,18 @@ interface Sample {
   header: string
   button: string
   buttonText: string
-  pill: string
-  pillText: string
+  mark: string
 }
 
+/** The colours an agent view paints: the page, the sky bar, the primary Send and the state mark. */
 async function sample(page: Page): Promise<Sample> {
   await page.goto(`/#agents/${taskId}`)
-  const main = page.getByRole('main')
-  const button = main.getByRole('button', { name: 'New agent', exact: true })
-  const pill = main.getByRole('heading', { name: TITLE }).locator('..').getByText('stopped', { exact: true })
+  const header = agentHeader(page)
+  const button = page.getByRole('main').getByRole('button', { name: 'Send', exact: true })
+  const mark = header.locator('[data-status-mark="stopped"]')
+  await expect(header.getByRole('heading', { name: TITLE })).toBeVisible()
   await expect(button).toBeVisible()
-  await expect(pill).toBeVisible()
+  await expect(mark).toHaveText('Stopped')
   const style = async (locator: typeof button, property: string) =>
     locator.evaluate((node, name) => getComputedStyle(node).getPropertyValue(name), property)
   return {
@@ -40,8 +42,7 @@ async function sample(page: Page): Promise<Sample> {
     header: await style(page.locator('header').first(), 'background-color'),
     button: await style(button, 'background-color'),
     buttonText: await style(button, 'color'),
-    pill: await style(pill, 'background-color'),
-    pillText: await style(pill, 'color'),
+    mark: await style(mark, 'color'),
   }
 }
 
@@ -60,8 +61,7 @@ const expected = (flavour: FlavourName, accent: ColorName = 'mauve'): Sample => 
   header: rgb(flavour, 'mantle'),
   button: flavour === 'latte' ? (LATTE_DEEP[accent] ?? '') : rgb(flavour, accent),
   buttonText: rgb(flavour, 'base'),
-  pill: rgb(flavour, 'crust'),
-  pillText: rgb(flavour, flavour === 'latte' || flavour === 'frappe' ? 'subtext1' : 'subtext0'),
+  mark: rgb(flavour, flavour === 'latte' || flavour === 'frappe' ? 'subtext1' : 'subtext0'),
 })
 
 const general = (page: Page) => page.getByRole('main')
@@ -155,8 +155,7 @@ test('claude paints cream and a deep orange when light, charcoal and the Claude 
     header: 'rgb(240, 238, 230)',
     button: 'rgb(177, 69, 30)',
     buttonText: 'rgb(255, 255, 255)',
-    pill: 'rgb(233, 231, 222)',
-    pillText: 'rgb(94, 93, 89)',
+    mark: 'rgb(94, 93, 89)',
   })
   for (const meta of await page.locator('meta[name="theme-color"]').all()) {
     await expect(meta).toHaveAttribute('content', '#f0eee6')
@@ -170,8 +169,7 @@ test('claude paints cream and a deep orange when light, charcoal and the Claude 
     header: 'rgb(31, 30, 29)',
     button: 'rgb(217, 119, 87)',
     buttonText: 'rgb(20, 20, 19)',
-    pill: 'rgb(20, 20, 19)',
-    pillText: 'rgb(166, 163, 154)',
+    mark: 'rgb(166, 163, 154)',
   })
   for (const meta of await page.locator('meta[name="theme-color"]').all()) {
     await expect(meta).toHaveAttribute('content', '#1f1e1d')

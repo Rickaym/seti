@@ -1,3 +1,4 @@
+import { pickMore } from './support/calm-header.js'
 import { expect, test } from './support/fixtures.js'
 import { prUrl } from './support/pr-ci.js'
 import { lazyList, lazyRow, mockLazyDetails, mockLists, seedIdleAgent } from './support/pr-lazy.js'
@@ -12,8 +13,8 @@ test('the picker mounts rows in batches and loads detail only for the rows it mo
   const asked = await mockLazyDetails(page)
   const id = await seedIdleAgent('E2E lazy picker')
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('main').getByRole('button', { name: 'Link PR' }).click()
-  const picker = page.getByRole('dialog')
+  await pickMore(page, 'Link PR')
+  const picker = page.getByRole('dialog', { name: 'Link PR' })
   const rows = picker.getByRole('listitem').getByRole('button')
 
   await expect(rows).toHaveCount(20)
@@ -40,8 +41,8 @@ test('the picker shows the last known list at once, says it is refreshing, then 
   await mockLazyDetails(page)
   const id = await seedIdleAgent('E2E refreshing picker')
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('main').getByRole('button', { name: 'Link PR' }).click()
-  const picker = page.getByRole('dialog')
+  await pickMore(page, 'Link PR')
+  const picker = page.getByRole('dialog', { name: 'Link PR' })
   await expect(picker.getByRole('listitem').getByRole('button')).toHaveCount(2)
   await expect(picker.getByText('Refreshing from GitHub')).toBeVisible()
   await expect(picker.getByRole('button', { name: /Opened a minute ago/ })).toBeVisible({ timeout: 10_000 })
