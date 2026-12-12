@@ -1,13 +1,13 @@
-import { pickUpPrompt, type QuietPr, type TaskListEntry } from '@seti/shared'
+import { listedStatus, pickUpPrompt, type QuietPr, type TaskListEntry } from '@seti/shared'
 import { BellOff, MessageSquareShare } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { Planet } from '@/components/Planet'
 import { Button } from '@/components/ui/button'
 import { refreshTasks } from '@/hooks/useTasks'
 import { quietText } from '@/lib/quiet-pr'
 import { toast } from '@/lib/toast'
-import { AgentTick } from '@/panels/tasks/calm/AgentTick'
 
 interface Forgotten {
   task: TaskListEntry
@@ -41,7 +41,6 @@ function ForgottenRow({ task, quiet, onOpen }: Forgotten & { onOpen: (taskId: st
   }
   return (
     <li className="relative flex flex-col gap-1 rounded-lg px-2.5 py-1.5" data-task-id={task.id}>
-      <AgentTick color={task.color} className="top-2.5" />
       <button
         type="button"
         onClick={() => {
@@ -49,7 +48,10 @@ function ForgottenRow({ task, quiet, onOpen }: Forgotten & { onOpen: (taskId: st
         }}
         className="focus-ring flex min-w-0 flex-col items-start text-left hover:underline max-md:min-h-11"
       >
-        <span className="block w-full truncate text-ui">{task.title}</span>
+        <span className="flex w-full min-w-0 items-center gap-2">
+          <Planet state={listedStatus(task)} color={task.color} label={null} />
+          <span className="min-w-0 truncate text-ui">{task.title}</span>
+        </span>
         <span className="block text-meta text-muted-foreground">
           {quietText(quiet)}
           {WAITS[quiet.cause]}

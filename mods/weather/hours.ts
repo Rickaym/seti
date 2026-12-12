@@ -19,6 +19,12 @@ export function nextHours(report: WeatherReport, now: number, count: number): Ho
   return [{ sample: report.current, now: true }, ...ahead.map((sample) => ({ sample, now: false }))]
 }
 
+/** The local hour in 12-hour form, such as "2 PM", whatever the browser's locale prefers. */
+export function hourOf(at: string): string {
+  const hour = new Date(at).getHours()
+  return `${String(hour % 12 === 0 ? 12 : hour % 12)} ${hour < 12 ? 'AM' : 'PM'}`
+}
+
 /** The rounded temperature in the user's unit, such as "7 C". */
 export function degrees(sample: WeatherSample, unit: TemperatureUnit): string {
   const value = unit === 'F' ? (sample.temperature * 9) / 5 + 32 : sample.temperature

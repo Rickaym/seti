@@ -30,8 +30,7 @@ function GroupHeader({ group, task }: { group: RequestGroup; task: TaskListEntry
       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{groupSize(group)}</span>
     </>
   )
-  const frame =
-    'agent-stripe flex w-full min-w-0 items-center gap-2 border-b border-border py-1.5 pr-3 pl-3.5 text-left'
+  const frame = 'flex w-full min-w-0 items-center gap-2 border-b border-border py-1.5 pr-3 pl-3.5 text-left'
   if (taskId === null) {
     return <div className={frame}>{body}</div>
   }

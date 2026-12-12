@@ -102,10 +102,12 @@ export async function expectMarkers(page: Page, agents: readonly BlobAgent[], bl
   }
 }
 
-/** A coloured agent's mark with Blobs off: the tick, and no gradient bar. */
+/** A coloured agent's mark with Blobs off: its planet in its colour, and no gradient bar. */
 async function expectColourMark(page: Page, agent: BlobAgent): Promise<void> {
   await expect(rowOf(page, agent)).toHaveCSS('background-image', 'none')
-  await expect(rowOf(page, agent).locator('[data-agent-tick]'), agent.label).toHaveCount(agent.colored ? 1 : 0)
+  await expect(rowOf(page, agent).locator('[data-planet][data-agent-color]'), agent.label).toHaveCount(
+    agent.colored ? 1 : 0,
+  )
 }
 
 /** Each seeded row's height and what screen readers get from it, ages aside, to compare. */

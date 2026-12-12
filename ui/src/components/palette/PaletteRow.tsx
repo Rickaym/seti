@@ -1,7 +1,7 @@
 import { Hint } from '@/components/Hint'
+import { Planet } from '@/components/Planet'
 import { CommandItem, CommandShortcut } from '@/components/ui/command'
 import { ArchivedPill, StatusPill } from '@/panels/tasks/StatusPill'
-import { AgentTick } from '@/panels/tasks/calm/AgentTick'
 import type { RankedEntry } from './rank'
 
 function Highlighted({ text, positions }: { text: string; positions: readonly number[] }) {
@@ -40,9 +40,12 @@ export function PaletteRow({ item, onPick }: { item: RankedEntry; onPick: () => 
   const Icon = entry.icon
   const color = entry.color ?? null
   return (
-    <CommandItem value={entry.id} onSelect={onPick} className="relative">
-      <AgentTick color={color} className="left-0.5" />
-      <Icon className="text-muted-foreground group-data-[selected=true]/command-item:text-foreground" />
+    <CommandItem value={entry.id} onSelect={onPick}>
+      {entry.status === undefined ? (
+        <Icon className="text-muted-foreground group-data-[selected=true]/command-item:text-foreground" />
+      ) : (
+        <Planet state={entry.status} color={color} label={null} />
+      )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">
           <Highlighted text={entry.title} positions={item.title} />

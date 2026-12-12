@@ -136,11 +136,8 @@ test('each status has its own named shape', async ({ page }) => {
     await shape('pinned idle', 'idle'),
   ])
   expect(shapes.size).toBe(5)
-  const colour = async (seed: string, status: string) =>
-    glyph(seed, status)
-      .locator('[data-glyph]')
-      .evaluate((node) => getComputedStyle(node).color)
-  expect(await colour('cut off', 'interrupted')).not.toBe(await colour('stopped', 'stopped'))
+  await expect(glyph('cut off', 'interrupted').locator('[data-planet]')).toHaveAttribute('data-planet', 'interrupted')
+  await expect(glyph('stopped', 'stopped').locator('[data-planet]')).toHaveAttribute('data-planet', 'stopped')
 })
 
 test('filters by title, repo and status words, with Alt+/ to focus and Esc to clear', async ({ page }) => {

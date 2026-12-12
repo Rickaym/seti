@@ -40,7 +40,7 @@ export function SkyBar() {
       <WideSkyArea
         start={
           <div className="flex items-center pr-3">
-            <div className="flex w-16 shrink-0 justify-center">
+            <div className="relative z-20 flex w-16 shrink-0 justify-center">
               <SidebarToggle />
             </div>
             <Wordmark />

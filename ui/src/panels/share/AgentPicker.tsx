@@ -32,7 +32,7 @@ interface RowProps {
   onPick: (taskId: string) => void
 }
 
-/** One agent as the sidebar shows it: colour, mod accent, title, reason line and status. */
+/** One agent as the sidebar shows it: its planet or mod accent, title and reason line. */
 function AgentOption({ row, picked, place, onPick }: RowProps) {
   const { task, running, status } = row
   const reason = reasonLine(task, status)
@@ -46,14 +46,14 @@ function AgentOption({ row, picked, place, onPick }: RowProps) {
         onClick={() => {
           onPick(task.id)
         }}
-        className={cn(ROW, 'agent-stripe', picked && (task.color === null ? 'bg-accent' : 'agent-tint'))}
+        className={cn(ROW, picked && (task.color === null ? 'bg-accent' : 'agent-tint'))}
       >
         <ModAgentAccent status={status} subagents={running} agent={task} place={place} className="-my-2 -ml-1.5" />
+        <StatusLight status={status} place={place} subagents={running} agent={task} />
         <span className={cn('min-w-0 truncate text-sm font-medium', reason === null && 'flex-1')}>{task.title}</span>
         <StatusLine text={reason} hint={false} className="min-w-[10ch] flex-1" />
         {task.unseen && <UnseenDot />}
         {picked && <Check className="size-4 shrink-0 text-primary calm:text-foreground" aria-hidden />}
-        <StatusLight status={status} place={place} subagents={running} agent={task} />
       </button>
     </Hint>
   )
