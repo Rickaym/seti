@@ -95,7 +95,7 @@ async def test_agent_access_says_what_a_server_was_used_for(tools: EaTools, fake
         "last_day": "2026-12-11",
     }
     state = await tools.call("agent_access", {"task": "logout"})
-    assert "langfuse (38 calls, last on 2026-12-11)" in state.text
+    assert "langfuse (38 uses, last on 2026-12-11)" in state.text
 
 
 async def test_ssh_hosts_lists_hosts_with_their_keys_and_sets_and_changes_nothing(

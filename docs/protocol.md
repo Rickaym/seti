@@ -62,14 +62,14 @@ between two steps; an interrupt; a hook at subagent start.
   `delegated_by`.
 - ENT-2: Stored status. A turn start clears each; the turn end clears `running`.
 
-| Stored status | Set when                                                                |
-| ------------- | ----------------------------------------------------------------------- |
-| `idle`        | creation; a turn ends without error                                     |
-| `running`     | a message is accepted (queued included); background work reports back   |
-| `error`       | the result is an error; the session fails or cannot start               |
-| `stopped`     | a stop ends the turn; the session is closed mid-turn                    |
-| `interrupted` | startup finds the agent still `running`; a resume fails                 |
-| `waiting`     | a usage limit ends the turn, or the disk floor holds a new one (RES-35) |
+| Stored status | Set when                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `idle`        | creation; a turn ends without error                                                                  |
+| `running`     | a message is accepted (queued included); background work reports back                                |
+| `error`       | the result is an error; the session fails or cannot start                                            |
+| `stopped`     | a stop ends the turn; the session is closed mid-turn                                                 |
+| `interrupted` | startup finds the agent still `running`; a resume fails                                              |
+| `waiting`     | a usage limit ends the turn, or the disk floor (RES-35) or the memory floor (RES-43) holds a new one |
 
 - ENT-3: Display status MUST be the first match of: `blocked` if `blocked` is set; `running` if a
   subagent runs; `complete` if idle, a linked PR merged and every linked PR is merged or closed;
@@ -86,8 +86,7 @@ between two steps; an interrupt; a hook at subagent start.
   the agents root is an agent's id. The root holds `rw/` with the agent's `home/`, `tmp/` and
   `work/`, and beside it `files/` (its workspace), `run/`, `ssh/` and `secrets/`. The agent
   starts in `rw/work`. An agent without a root keeps the folders it had until it moves (ENT-27).
-- ENT-27: An idle Claude Code agent without a root, with Docker off, moves into one once, only by
-  rename on one mount, when its working directory lies in the folder the control room made for it
+- ENT-27: An idle Claude Code agent without a root moves into one once, only by rename on one mount, when its working directory lies in the folder the control room made for it
   (at any depth, that folder listed as an extra folder or not) or in a worktree the control room
   made, or an extra folder lies in that folder: the folder the control room made to `rw/work`, its
   working directory staying the same subfolder, or the worktree to `rw/work/<its name>`; the
@@ -98,12 +97,23 @@ between two steps; an interrupt; a hook at subagent start.
   joined from its traits in this order: `linked worktree`, `nested cwd` (the working directory lies
   below the folder the control room made, which is neither it nor a writable extra folder),
   `extra folder` (only an extra folder lies in that folder, at any depth or read-only),
-  `unsandboxed` and `former home access` (the audit log records the user turning its home access
-  off); a move with none of them is `sandboxed scratch`. The nightly sweep (DRM-21) moves only a
+  `relocated session` (a project folder that moves holds a session that began in another folder,
+  which the control room filed under the working directory's folder when the working directory
+  changed), `unsandboxed`, `former home access` (the audit log records the user turning its home
+  access off) and `own Docker` (Docker on); a move with none of them is `sandboxed scratch`. The nightly sweep (DRM-21) moves only a
   `sandboxed scratch` agent; every other kind moves only by the user's hand (ENT-28). An agent
-  working in a folder the user gave it, a Codex or Gemini agent, one with Docker on and a worktree
-  with submodules or a relative git pointer (the rename would break them) stay where they are,
-  listed with the reason. Extra folders outside what moves stay where they are and are mounted by their paths as
+  working in a folder the user gave it, a Codex or Gemini agent and a worktree with submodules or
+  a relative git pointer (the rename would break them) stay where they are, listed with the
+  reason. With Docker on, the engine's storage in the agent's home moves with `rw/home`. Each
+  container's record and each local volume that binds a host path are read from that storage on
+  disk, without starting the engine, each a plain file of at most 1 MB reached with no link;
+  every path one binds, as the engine sees it (the old sandbox's view, where the agent's home was
+  the user's home path), either stays where it is, resolves after the move through the links at
+  the old paths (ENT-29) to the same file or folder, or needs the container made again: it is the
+  old home or a folder above it, a folder above the old working folder or workspace, or a missing
+  path right in the old home. A move with a container or volume that needs making again is
+  refused unless the user moves the agent with `--recreate-containers`; the control room never
+  starts, stops, removes or recreates a container, volume or image. Extra folders outside what moves stay where they are and are mounted by their paths as
   before. The working directory, extra folders and repos inside the moved folder take their new
   paths. A symlink is left at each old path, so paths written into files resolve on the host, and
   goes when the agent is archived or deleted. Each main checkout in the working folder and its
@@ -118,8 +128,10 @@ between two steps; an interrupt; a hook at subagent start.
   repository's git folder or the older layout's folder, with no link on the way; otherwise
   nothing is written and the move or undo fails. Only then does every Claude Code project folder of the working folder
   and the folders below it, with transcripts and auto memory, move to the slug of its folder's new
-  path; a folder is told by the `cwd` its transcripts record, or with none by one of the agent's own
-  folders, and one that cannot be told refuses the move. The database then records, in one
+  path, where the runtime looks for that folder's sessions. A folder belongs to the folder whose
+  slug is its name: exactly one of the folders its transcripts record as their `cwd` and the
+  agent's own folders must have that slug, and every transcript in it must have run in the moved
+  folder; one that cannot be told refuses the move. The database then records, in one
   transaction, the root and every stored path in the moved folders: the working directory, extra
   folders, repos, the worktrees the control room made, shares (real paths and root ids), the clone
   sweep's records, the folder settings
@@ -131,7 +143,8 @@ between two steps; an interrupt; a hook at subagent start.
   `stuck` one shows in Needs you with its reason. At start-up the control room takes back every
   `moving` move from its record and what the disk shows, step by step, last first; what it cannot
   take back is recorded as `stuck`. The move is refused unchanged while the agent runs, its session
-  is open, its engine runs, a process works in or names one of its folders, or something in them
+  is open, one of its containers runs (named; an idle engine is stopped first and keeps its
+  storage), a process works in or names one of its folders, or something in them
   changed within `move_quiet`; it is skipped, listed with the reason, when a folder is missing, a
   symlink, another user's or on another mount than the agents root, a destination exists, another
   agent that is not archived uses a folder it renames, has a worktree of a repository in one or
@@ -152,14 +165,18 @@ between two steps; an interrupt; a hook at subagent start.
   worktree) and passed the check; its kind (ENT-27) and whether a move of that kind made since kinds
   were recorded passed the check; each folder's source, destination and size; its extra folders
   that stay mounted by their paths; and, while it has home access, the top-level home folders its
-  sandbox shows and would lose. With detail (`seti roots plan --all`, or `plan <id>`) it also lists
+  sandbox shows and would lose; with Docker on, one line per container and bind volume: whether it
+  runs or starts with its engine, each path it binds that resolves to a new place and where, why
+  it needs recreating, and, for a compose project named after a folder that moves, the `-p` that
+  keeps it. With detail (`seti roots plan --all`, or `plan <id>`) it also lists
   the folders outside the agent's own that its recent sessions worked in, read only from the
   working directory each transcript entry records, never from a message. A move of one agent waits
   for no quiet day but is refused while the agent runs, its session is open or a process uses its
   folders; it runs to its end on the server whatever the client does. `seti roots move --help`
   prints the checklist to follow before moving agents by hand. `move-all` takes only ready agents
-  without Docker whose kind a move made since kinds were recorded passed the check, holding every
-  other ready agent with the reason; there is no override. It moves them one after another and
+  whose kind a move made since kinds were recorded passed the check and none of whose containers
+  needs recreating or starts with its engine, holding every other ready agent with the reason;
+  there is no override. It moves them one after another and
   runs the check on each right after its move; the first failed move, or failed check, whose move
   it then takes back, stops the run. An undo, while the agent is not archived, is recorded as
   `undoing` before its first change; it writes the git pointers back, renames the sandbox state a
@@ -169,19 +186,27 @@ between two steps; an interrupt; a hook at subagent start.
   empty is removed when still empty, else renamed with what the agent wrote there into the old
   sandbox folder, made when missing. Before a rename back, its source and its destination's folder
   must be reached with no link but the move's own. It is refused while a move or an undo of the
-  agent runs, when the working directory changed, when a rename back would follow a link, or when
+  agent runs, while one of its containers runs (an idle engine is stopped first), when the working directory changed, when a rename back would follow a link, or when
   the root holds anything else. A stuck, cut-off move or
-  undo is taken back from its record and the disk. The check runs no turn and never starts the
-  agent's Docker engine: the root's folders, every link, every manifest path at its new place
+  undo is taken back from its record and the disk. The check runs no turn and starts no container:
+  the root's folders, every link, every manifest path at its new place
   (transcripts no smaller), every project folder at its new slug with its entries, the transcript
   the next turn resumes (the stored session under the working directory's slug) with its size, git
   in each clone at its old HEAD with no lost worktree, each share's file, and in the agent's own
   sandbox that the program a turn starts runs (`--version`) through the mounts a turn gets, a no-op
-  runs, the old working folder and workspace resolve, git works in a moved worktree, each venv runs
-  by its old path and a hard link from the home cache into the working folder works. For an agent
+  runs, a turn starts in the working directory, the old working folder and workspace resolve, git
+  works in a moved worktree, each venv runs by its old path, a hard link from the home cache into
+  the working folder works and each path a container or bind volume binds that the move touched
+  has the device and inode it had before the move (at its nearest existing folder when missing).
+  With Docker on, the engine's records are where its next engine reads them, and the engine
+  starts on the moved storage through the sandbox a turn gets, lists every container recorded
+  before the move with none running, and stops again, keeping its storage; when a container would
+  start with the engine (`always`, `unless-stopped` not stopped by hand, or `on-failure` after a
+  failed or cut-off run), the engine is not started and the check fails. For an agent
   outside the sandbox those checks run on the host as its turns start, without bwrap, in its
   working directory with its launcher's environment and none of its connections: the program a
-  turn starts runs (`--version`), a no-op runs, the old paths resolve and `TMPDIR` is `rw/tmp`; the
+  turn starts runs (`--version`), a no-op runs, a turn starts in the working directory, the old
+  paths resolve and `TMPDIR` is `rw/tmp`; the
   model is never asked and none of the agent's code runs on the host. A pass is recorded. The
   session check fails for a runtime whose session the control room cannot check. Every move, by the
   sweep, by `move-all` or by id, takes only an agent ENT-27 allows; there is no override. An undone
@@ -1306,15 +1331,16 @@ interrupted only for that.
   It carries the agent's model hosts (EGR-17), and audits each request it refuses for a
   placeholder as the agent's own proxy does (EGR-5).
 - EGR-16: A host the proxy refuses as off the allowlist answers 403 with a body that tells the
-  agent retrying will not help and to ask with `request_change` (`allow_host`) or tell the user,
-  and a reason phrase that names the host, since some clients show the agent only the status
-  line. Each refusal is reported with its running count (the first at once, then at most every
-  few seconds) as a service log line that names the agent and the host and nothing else.
-  The first refusal of each host for an agent MUST add one quiet transcript line naming it,
-  audited once; later refusals raise the count that line shows and add nothing else, in a separate
-  node as in one process. Only a single host name or address the user could allow gets a line,
-  never a wildcard or any other text, at most 20 hosts per agent, and nothing of the request but
-  the host is recorded. The line's Allow host files the host request and answers it with the
+  agent retrying will not help and to ask with `request_change` (`allow_host`, with the port when
+  it is not 443) or tell the user, and a reason phrase that names the host, since some clients
+  show the agent only the status line; the body and the phrase name `host:port` when the port is
+  not 443. Each refusal is reported with its running count (the first at once, then at most every
+  few seconds) as a service log line that names the agent, the host and the port and nothing else.
+  The first refusal of each host and port for an agent MUST add one quiet transcript line naming
+  them, audited once; later refusals raise the count that line shows and add nothing else, in a
+  separate node as in one process. Only a single host name or address the user could allow gets a
+  line, never a wildcard or any other text, at most 20 hosts and ports per agent, and nothing of
+  the request but the host and port is recorded; a line recorded without a port is port 443. The line's Allow host files the host request and answers it with the
   user's own Allow (for the agent, or every agent), refused to the EA and agents (403) and to a
   host the agent was not refused (404). A refusal alone never puts the agent in Needs you.
 - EGR-17: An agent's model hosts are the hosts of the provider its runtime calls, as the provider
@@ -1401,6 +1427,16 @@ interrupted only for that.
   listed host fits a listed pattern) offers one row, "N hosts match PATTERN: replace with one
   pattern". Replace, by the user only, swaps those hosts for the pattern in their place, audited as
   any sandbox change, with Undo.
+- EGR-22: The proxy MUST count the requests it lets through per agent, UTC day, host, port and
+  route (`model`, `github`, `aws`, `ssh`, `mcp` for a host's MCP sign-in, `allowlist`, or
+  `connection:<id>`), with writes apart, and record no path, query, header or body. A tunnel the
+  proxy does not read counts once; each request it reads counts once, as a write when EGR-19
+  reads it as one on GitHub's hosts and when its method is not GET, HEAD or OPTIONS elsewhere. A
+  refused request counts nothing. The node keeps the counts in memory and reports them at most a
+  minute apart and when it stops cleanly, so a request never waits on a database write and a crash
+  loses at most that minute. Past 200 hosts per agent and day, and for a host that is not a plain
+  name or address, the requests count under `other`. Counts are kept 35 days, are not audited, and
+  change nothing an agent can reach.
 
 ### 7.4 Permission rules and requests
 
@@ -2180,7 +2216,12 @@ text/plain`), the message quoted as written and the note then; the card offers i
 - RCH-3: Reach is a read and is not audited. The user and the EA read any agent's reach; an
   agent reads its own at every Seti control level and other agents' at Full; mods and paired
   devices are refused. Pulling a lever stays the user's (ACT-3).
-- RCH-4: An agent's prompt MUST take what it says of the agent's access from its reach. A
+- RCH-4: The record lists the hosts the agent's proxy reached in its window (EGR-22), by host,
+  port and route with requests, writes and the last day, at most 50 by requests, and the first day
+  counting covers (the later of the agent's start and the day counting began on the install). The
+  model login, GitHub, AWS and each connection carry their route's use. A refused host's item
+  names its port in its key (`host:<host>:<port>`) and its Allow host lever.
+- RCH-5: An agent's prompt MUST take what it says of the agent's access from its reach. A
   sandboxed agent's prompt names the SSH hosts it reaches and its AWS role. Every agent's prompt
   lists its items that are off or not working, at most eight with the rest as a count: each
   with the reason's sentence, and how to get it: the change request kind it files where the agent
@@ -2190,11 +2231,11 @@ text/plain`), the message quoted as written and the note then; the card offers i
   the agent's own items, spells out only plain names and counts the rest, and is absent when
   nothing is off. On a small model window it shrinks first to the count. No line advises a
   sandboxed agent to leave the sandbox (SBX-24).
-- RCH-5: The EA's and the agents' `agent_access` MUST render the agent's reach: every group and
+- RCH-6: The EA's and the agents' `agent_access` MUST render the agent's reach: every group and
   item with its state, the reason's sentence and its lever for each item not plainly on, and its
   counted use. The EA's says which levers it may pull on the user's yes; the agents' says how
   the agent asks. Neither changes anything.
-- RCH-6: The agent's access dialog MUST show its reach in the six groups, each closed to a
+- RCH-7: The agent's access dialog MUST show its reach in the six groups, each closed to a
   one-line summary of its states until opened. Each item not plainly on shows its reason's
   sentence and its lever as one button: Allow host, Sign in, the settings page, the item's
   switch in the dialog, or the agent settings tab that holds the switch. The dialog offers no
@@ -2888,6 +2929,36 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   Why: the page fetched 200 entries twice and rendered every row twice on each open, which made a
   long chat slow to show on a phone.
 
+- EA-27: The user MAY set the EA's model provider in Settings, EA: OpenAI or an OpenAI-compatible
+  endpoint, the API (Chat Completions or Responses), the model or deployment name, the reasoning
+  effort and the key. It is a credential: the EA, agents and mods MUST NOT read or change it, and
+  the control room refuses them at the route and again in the function that acts. The key is
+  printable ASCII, sealed in the secret store, and no route returns it; the page shows only
+  whether it is set. Each save and removal is audited with the host, model and whether the key
+  changed, never the key. A saved key serves only the host it was given for: a different host
+  needs its own key. A base URL is https, or http to localhost only; one with a backslash, a space,
+  a control character, a ? or a # is refused, and the URL is stored as the parser read it, so the
+  host that was checked and audited is the host the EA calls. While a provider is saved it wins over the
+  EA's host file for every model setting: voice, chat and the think tool use its one model at its
+  one effort. The control room sends the provider, key included, only to the EA's unix socket in a
+  folder only its user may enter, after checking that its user alone owns and can reach both, and
+  with the EA's token; it sends nothing when a check fails or it has no token. It does so when the
+  user saves or removes it and when the EA asks after each start of its server, and those never
+  interleave. When a save fails after the EA may have taken it, the control room sends the EA what
+  it holds, so the EA never runs a provider the control room has no record of. The EA clears only
+  a socket nothing listens on, and when it cannot set its socket up it runs without it and says why.
+  The EA refuses a provider whose base URL does not reach the host the control room checked. It
+  checks a provider as it checks its host file (one request per model and effort), then restarts
+  its server in the same process, which ends a live call; one it refuses is not saved. Removal is
+  never refused, so the key always leaves the EA; a problem the host file has is reported. Changes
+  reach the EA one at a time, and one that arrives during a restart starts another. At start the
+  EA asks first and stops only when the host file it keeps cannot run. Its inbox makes no model
+  call until that ask is answered or given up after two minutes. Test sends one minimal request to
+  the provider with the given or saved key and shows its answer or its error with the key
+  scrubbed. The page says that saving restarts the EA and shows whether the running EA's provider
+  comes from Seti or its host file.
+  Why: the EA is set up from a phone, and its key stays a credential only the user handles.
+
 ## 15. Resilience
 
 - RES-1: On a stop signal the control room MUST, within `stop_grace`, record each running turn
@@ -3136,6 +3207,50 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   latest as `canary` with its one line; the status bar's sandbox item shows the line in its hint
   and, on a failure, reads "Agents cannot start" in the failure colour; the EA's overview ends with
   the line. Each run is audited as `system.launch_canary` by `system`.
+- RES-43: The control room has a memory floor: `memory_share` of the host's memory or
+  `memory_min`, whichever is more. It reads MemAvailable from `/proc/meminfo` every
+  `memory_check`, and again before starting a turn when the last reading is older than
+  `memory_fresh`. Available memory under the floor puts Seti under it; Seti leaves it once
+  available memory is back at `memory_clear` of the floor, so memory near the floor does not flap.
+  A host without MemAvailable, such as one that is not Linux, has no memory floor and every turn
+  starts. Crossing and clearing are audited (`system.memory_floor_crossed`,
+  `system.memory_floor_cleared`) with no notification. Under it a new turn from anyone, the user,
+  Seti itself, the EA, agents and mods included, waits the way a turn under the disk floor does
+  (RES-35): its messages are kept in order and the agent rests `waiting`, outside Needs you, with
+  `disk_wait` whose `resource` is `memory`, `free_bytes` the available memory and `floor_bytes`
+  what a turn needs, the clear level; its reason line reads "Waits for memory" with both. A new
+  agent is created and its first turn waits. A running turn goes on. Each hold is audited as
+  `task.memory_held`; Stop ends the wait as it ends a wait for disk space, audited with
+  `memory_wait`. The disk floor comes first: while a disk is under its floor every waiting agent
+  waits for disk space. Once memory is back over the floor Seti continues the waiting agents with
+  the usage-limit and disk waits (TURN-24), the ones the user wrote a message to first, then the
+  longest waiting, each audited as `task.memory_continued` with reason `memory_room`. Before each
+  it reads memory and counts each turn it continued within `turn_settle` as `turn_memory`, or the
+  agent's memory cap (CAP-1) where the host holds one and it is smaller; when what is left is under
+  the clear level the rest wait for the next tick, and what they need reads as the clear level plus
+  those turns. Going under the floor forgets those counts, since the reading then shows them. Dreams wait while memory is under the floor or
+  turns still wait for it. `/api/system` carries the floor as `memory`: the available and total
+  memory, the floor and clear levels and the waiting agents. Health shows one memory line while
+  Seti is under the floor or agents wait, with their count, linking to Resources; the EA's
+  resource read states the floor, the available memory and the waiting agents.
+- RES-44: The control room runs the checks of `seti doctor` itself and serves them at
+  `/api/system/doctor`, with the checks only the running server can make: a passkey when Seti has
+  a public hostname, a device that takes push, the first agent, the backup line, the disk floor
+  and the latest launch canary. The host checks start programs, so a read reuses a run up to ten
+  minutes old and refreshes it behind; a POST runs them again first. Each check has a section, a
+  state (`ok`, `info`, `warn` or `fail`), a line and its fix. `missing` lists only what warns or
+  fails among the first-day checks (a signed-in Claude, `gh` for watching PRs, the passkey, push,
+  the first agent, the canary, the backup and the floor), each with the page that fixes it, and
+  one line per host section with a failing check, which opens the Doctor list. An `info` check is
+  never in it, so an off or least-privilege state is never a fault. Home shows `missing` first as
+  a card with one line per item: an icon, one or two words, the reason and one action. The card is
+  absent when nothing is missing; dismissed in a browser, it returns only when an item it did not
+  hold is missing, and an item that passes and fails again counts as new. The canary, backup,
+  disk and push lines use the words of their status items and open the same pages. Health lists
+  Doctor, which opens every check, passing ones included, with a button that runs them again and
+  one that opens a terminal for a fix the host needs. The EA's overview ends with a setup line, and
+  its `doctor` argument, like agents' `seti_overview` at Full, reads the whole report; neither
+  changes a security setting. The public demo runs no programs and serves no doctor.
 
 ### 15.1 A separate node
 
@@ -3750,8 +3865,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   for the workspace, section rows and agent names, a smaller one for headings, reasons, counts,
   ages and the status. A
   running row shows its steps done beside its name and its live line beneath; a row waiting for a
-  usage limit (TURN-22) shows when it continues as its reason line, and one waiting for disk
-  space (RES-35) its free space and the floor; no row shows a PR or its
+  usage limit (TURN-22) shows when it continues as its reason line, one waiting for disk
+  space (RES-35) its free space and the floor, and one waiting for memory (RES-43) its available
+  memory and what a turn needs; no row shows a PR or its
   checks, which the open agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
   as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
@@ -4045,6 +4161,7 @@ others.
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.                                                                                                                                                                                                                                                                                                                                                                   |
 | Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Memory floor | `memory_share` 10%. `memory_min` 2 GB. `memory_clear` 120%. `memory_check` 15 s. `memory_fresh` 5 s. `turn_memory` 1 GB. `turn_settle` 60 s.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Disk floor   | `floor_min` 10 GB. `floor_clear` 120%. `floor_critical` 50%. `floor_check` 30 s. `floor_fresh` 5 s. `reserve_size` 2 GB, or 1% of a smaller disk.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Limits       | `limit_pace` 3 continues 2 s apart, 30 s between groups. `limit_margin` 60 s. `limit_backoff` plan 15 min, burst 2 min, doubling to 60 and 16 min. `limit_continues` 3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `floor_save` 1 min. `size_cache` 50,000. `orphan_checks` 4. `orphan_reuse` 5 min. `orphan_removals` 4. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s. `docker_check` 10 min. `root_quota` 25 GiB. `quota_check` 1 h.                                                                                                                                                                                                                                                                                                           |

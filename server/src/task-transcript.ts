@@ -4,8 +4,8 @@ import { auditTask } from './audit.js'
 import { messages } from './db.js'
 import { buildDigest } from './digest.js'
 import { hideDirect } from './direct-privacy.js'
-import { refreshWaiting } from './disk-floor.js'
 import { refuseOnSelf } from './ea-guard.js'
+import { refreshWaiters } from './memory-floor.js'
 import { openQuerySince, reportTurnEnd, stopTurn } from './runner.js'
 import { diskWaits } from './store/disk-waits.js'
 import { limitWaits } from './store/limit-waits.js'
@@ -33,7 +33,7 @@ export async function taskDigest(id: string, limit: number): Promise<TaskDigest>
 }
 
 /**
- * Ends an agent's wait on a usage limit or for disk space, leaving it stopped, and drops what
+ * Ends an agent's wait on a usage limit or for room, leaving it stopped, and drops what
  * Seti held for it; false when it was not waiting.
  */
 async function stopWaiting(id: string): Promise<boolean> {
@@ -45,7 +45,7 @@ async function stopWaiting(id: string): Promise<boolean> {
     return (await diskWaits.clear(id)) || limit
   })
   if (cleared) {
-    await refreshWaiting()
+    await refreshWaiters()
     await reportTurnEnd(id, 'stopped', null)
   }
   return cleared
@@ -53,14 +53,16 @@ async function stopWaiting(id: string): Promise<boolean> {
 
 /**
  * Stops the running turn; its queued messages are taken back unless they are to be delivered. An
- * agent waiting on a usage limit or for disk space stops waiting instead, and Seti no longer
- * continues it.
+ * agent waiting on a usage limit or for disk space or memory stops waiting instead, and Seti no
+ * longer continues it.
  */
 export async function stopTask(id: string, options: { deliverQueued?: boolean } = {}): Promise<Task> {
   refuseOnSelf(id, 'stop')
-  const forDisk = (await requireTask(id)).disk_wait !== null
+  const room = (await requireTask(id)).disk_wait?.resource
   if (await stopWaiting(id)) {
-    await auditTask('task.stopped', await requireTask(id), forDisk ? { disk_wait: true } : { limit_wait: true })
+    await auditTask('task.stopped', await requireTask(id), {
+      [room === undefined ? 'limit_wait' : `${room}_wait`]: true,
+    })
     return requireTask(id)
   }
   await stopTurn(id, options)

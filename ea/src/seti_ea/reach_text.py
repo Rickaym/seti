@@ -50,7 +50,7 @@ def _used(item: Mapping[str, Any]) -> str | None:
     used = item.get("used")
     if not isinstance(used, dict):
         return None
-    return f"{plural(int(used.get('requests') or 0), 'call')}, last on {used.get('last_day')}"
+    return f"{plural(int(used.get('requests') or 0), 'use')}, last on {used.get('last_day')}"
 
 
 def _item(item: Mapping[str, Any], isolation: str) -> str:
@@ -84,4 +84,20 @@ def reach_text(title: str, reach: Mapping[str, Any]) -> str:
         for group in GROUP_WORDS
         if (rows := [i for i in items if i.get("group") == group])
     ]
-    return f"{title}. {'. '.join(lines)}. {EA_LEVERS}"
+    return f"{title}. {'. '.join([*lines, *_reached(reach)])}. {EA_LEVERS}"
+
+
+REACHED_SHOWN = 5
+
+
+def _reached(reach: Mapping[str, Any]) -> list[str]:
+    """The hosts its proxy let through most in the window, with the day counting began."""
+    hosts = dicts(reach.get("reached"))
+    if not hosts:
+        return []
+    shown = [
+        f"{h.get('host')} ({plural(int(h.get('requests') or 0), 'request')})" for h in hosts[:REACHED_SHOWN]
+    ]
+    more = f" and {len(hosts) - REACHED_SHOWN} more" if len(hosts) > REACHED_SHOWN else ""
+    since = reach.get("counting_since")
+    return [f"Reached in its last {reach.get('days')} days, counted since {since}: {', '.join(shown)}{more}"]

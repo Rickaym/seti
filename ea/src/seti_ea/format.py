@@ -123,11 +123,19 @@ def limit_wait(task: Mapping[str, Any], now: datetime) -> str:
 
 
 def disk_wait(task: Mapping[str, Any]) -> str:
-    """`8.0 GB free, floor 10.0 GB` for a task waiting for disk space, else empty."""
+    """`8.0 GB free, floor 10.0 GB` for a task waiting for disk space, `1.2 GB free, needs 2.4 GB`
+    for one waiting for memory, else empty."""
     wait = task.get("disk_wait")
     if task.get("status") != "waiting" or not isinstance(wait, dict):
         return ""
-    return f"{size_words(wait.get('free_bytes'))} free, floor {size_words(wait.get('floor_bytes'))}"
+    level = "needs" if wait.get("resource") == "memory" else "floor"
+    return f"{size_words(wait.get('free_bytes'))} free, {level} {size_words(wait.get('floor_bytes'))}"
+
+
+def wait_room(task: Mapping[str, Any]) -> str:
+    """What a task waiting for room waits for: `memory` or `disk space`."""
+    wait = task.get("disk_wait")
+    return "memory" if isinstance(wait, dict) and wait.get("resource") == "memory" else "disk space"
 
 
 def asked(task: dict[str, Any]) -> str:

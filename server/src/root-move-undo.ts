@@ -6,11 +6,12 @@ import { errorText } from './error-text.js'
 import { makeOwnedDir, removeEmptyDir, removeLink, sandboxDirOf } from './owned-dirs.js'
 import { backOf } from './root-move-back.js'
 import { carried, carryBack, renameLinkProblem } from './root-move-carry.js'
+import { settleEngine } from './root-move-docker.js'
 import { readPointer, restorePointers } from './root-move-git.js'
 import { whileMoving } from './root-move-guard.js'
 import { requireNoLinkBelow } from './root-move-pinned.js'
 import { PartialFailure, runActions, type MoveAction } from './root-move-steps.js'
-import { auditMove, folderUser, working } from './root-move.js'
+import { auditMove, folderUser, sessionWork } from './root-move.js'
 import { forgetStorage } from './storage-overview.js'
 import { rootMoves, type MoveRecord, type RootMoveRow } from './store/root-moves.js'
 import { inLane } from './task-lane.js'
@@ -87,7 +88,7 @@ async function undoRefusal(task: Task, record: MoveRecord): Promise<string | nul
   if (task.cwd !== record.cwd.to) {
     return `its working directory changed since the move, to ${task.cwd}`
   }
-  const busy = working(task)
+  const busy = sessionWork(task) ?? (await settleEngine(task))
   if (busy !== null) {
     return busy
   }

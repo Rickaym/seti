@@ -52,6 +52,7 @@ beforeAll(async () => {
         port: 443,
         header: 'authorization',
         source: "the host's sign-in to an MCP server on this host",
+        via: 'mcp',
         value: async () => Promise.resolve(`Bearer ${TOKEN}`),
       },
     ],
@@ -59,6 +60,7 @@ beforeAll(async () => {
       {
         name: 'staging_key',
         placeholder: HOLDER,
+        via: 'connection:test',
         hosts: [KEYED],
         body: false,
         value: async () => Promise.resolve(VALUE),

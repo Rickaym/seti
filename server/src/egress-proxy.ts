@@ -8,6 +8,7 @@ import http, {
 import https from 'node:https'
 import type { Duplex } from 'node:stream'
 import type tls from 'node:tls'
+import type { ReachVia } from '@seti/shared'
 import {
   answer,
   answerLate,
@@ -24,25 +25,18 @@ import { isAwsCredentialsPath, serveAwsCredentials, type EgressAws } from './egr
 import { headersForBody } from './egress-body.js'
 import {
   ANTHROPIC_HOST,
-  ANTHROPIC_HOSTS,
   connectorOf,
   directAddress,
-  openHost,
   type EgressCredentials,
   INTERCEPTED_HOSTS,
   withoutHopByHop,
 } from './egress-hosts.js'
 import { LoopbackSlot, type ProxyHandlers } from './egress-loopback.js'
 import { outgoingRequest, type Outgoing } from './egress-outgoing.js'
-import {
-  keyRequest,
-  placeholderAllowed,
-  type EgressPlaceholder,
-  type Keyed,
-  type Refusal,
-} from './egress-placeholders.js'
+import { keyRequest, type EgressPlaceholder, type Keyed, type Refusal } from './egress-placeholders.js'
 import { relayUpgrade, terminateTls, tunnel } from './egress-relay.js'
 import { relayRenewing } from './egress-replay.js'
+import { byRule, routeOf, writes, type Routed } from './egress-route.js'
 import { ruleCovers, type EgressRule } from './egress-rules.js'
 import { bodyOf, relay } from './egress-send.js'
 import { gateWrite, type WriteCheck } from './egress-write-gate.js'
@@ -78,7 +72,9 @@ export interface EgressOptions {
   aws?: EgressAws
   /** Whether the task may reach host:port for ssh: the first hop of one of its ssh hosts. */
   ssh?: (authority: string) => Promise<boolean>
-  onRefused?: (host: string) => void
+  onRefused?: (host: string, port: number) => void
+  /** A request left for its host by this route; a tunnel counts once, since its requests are unread. */
+  onAllowed?: (target: Target, via: ReachVia, write: boolean) => void
   /** A request went unsent because the host's sign-in to this MCP server expired. */
   onSignInExpired?: (server: string) => void
   /** Decides each credentialed GitHub write before it leaves; every write passes when left out. */
@@ -103,7 +99,7 @@ class Egress {
   private readonly options: EgressOptions
   private readonly upstream: Upstream
   private readonly agent = new https.Agent({ keepAlive: true })
-  private readonly interceptedTarget = new WeakMap<object, Target>()
+  private readonly interceptedTarget = new WeakMap<object, Routed>()
   private readonly tunnels = new Set<Duplex>()
   private readonly server: http.Server
   private readonly intercepted: http.Server
@@ -193,24 +189,19 @@ class Egress {
     return keyRequest({ target, path, headers }, this.placeholders(), this.options.onBlocked)
   }
 
-  private hasRule(target: Target): boolean {
-    return (
-      this.rulesFor(target).length > 0 ||
-      this.placeholders().some((entry) => placeholderAllowed(entry, target.host, target.port))
-    )
+  /** The route that lets the target through; unreadable settings allow only Claude (fail closed). */
+  private async route(target: Target): Promise<ReachVia | null> {
+    const inputs = { rules: this.rulesFor(target), placeholders: this.placeholders(), checks: this.options }
+    return routeOf(target, { ...inputs, modelHosts: this.options.modelHosts?.() ?? [] })
   }
 
-  /** Unreadable settings allow nothing but Claude, so the proxy fails closed. */
-  private async allowed(target: Target): Promise<boolean> {
-    if ((target.port === 443 && ANTHROPIC_HOSTS.includes(target.host)) || this.hasRule(target)) {
-      return true
-    }
-    return openHost(target, this.options)
+  private refused({ host, port }: Target): string {
+    this.options.onRefused?.(host, port)
+    return refusalText(host, port)
   }
 
-  private refused(host: string): string {
-    this.options.onRefused?.(host)
-    return refusalText(host)
+  private counted(target: Routed, write: boolean): void {
+    this.options.onAllowed?.(target, target.via, write)
   }
 
   private expired(server: string): string {
@@ -226,7 +217,7 @@ class Egress {
       return
     }
     if (url.startsWith('/')) {
-      await this.forward({ host: ANTHROPIC_HOST, port: 443 }, req, res)
+      await this.forward({ host: ANTHROPIC_HOST, port: 443, via: 'model' }, req, res)
       return
     }
     if (!URL.canParse(url) || new URL(url).protocol !== 'http:') {
@@ -234,11 +225,13 @@ class Egress {
       return
     }
     const parsed = new URL(url)
-    const target = { host: parsed.hostname.toLowerCase(), port: Number(parsed.port === '' ? '80' : parsed.port) }
-    if (!(await this.allowed(target))) {
-      answer(res, 403, this.refused(target.host))
+    const named = { host: parsed.hostname.toLowerCase(), port: Number(parsed.port === '' ? '80' : parsed.port) }
+    const via = await this.route(named)
+    if (via === null) {
+      answer(res, 403, this.refused(named))
       return
     }
+    const target = { ...named, via }
     const keyed = await this.withKeys(target, `${parsed.pathname}${parsed.search}`, req.headers)
     if ('status' in keyed) {
       answer(res, keyed.status, keyed.body)
@@ -253,6 +246,7 @@ class Egress {
     if (plan === null || address === null || address instanceof Error) {
       return
     }
+    this.counted(target, writes(target.host, req.method, keyed.path))
     const out = http.request({
       host: address.host,
       port: address.port,
@@ -297,6 +291,7 @@ class Egress {
       refuseSocket(socket, 502, 'Bad Gateway', address instanceof Error ? address.message : 'Seti sandbox proxy')
       return
     }
+    this.counted(target, false)
     const upgrade = { connection: 'Upgrade', upgrade: req.headers.upgrade ?? 'websocket' }
     const out = https.request({
       ...this.upstream.tls,
@@ -325,7 +320,7 @@ class Egress {
     return outgoingRequest(target, keyed, { credentials, allowed, rules: this.rulesFor(target) })
   }
 
-  private async forward(target: Target, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  private async forward(target: Routed, req: IncomingMessage, res: ServerResponse): Promise<void> {
     const keyed = await this.withKeys(target, req.url ?? '/', req.headers)
     if ('status' in keyed) {
       answer(res, keyed.status, keyed.body)
@@ -366,6 +361,7 @@ class Egress {
       req.resume()
       return
     }
+    this.counted(target, writes(target.host, req.method, keyed.path))
     const send = (sent: OutgoingHttpHeaders) =>
       https.request({
         ...this.upstream.tls,
@@ -406,24 +402,30 @@ class Egress {
     socket.on('close', () => {
       this.tunnels.delete(socket)
     })
-    const target = parseAuthority(req.url ?? '')
-    if (target === null) {
+    const named = parseAuthority(req.url ?? '')
+    if (named === null) {
       refuseSocket(socket, 400, 'Bad Request', 'Seti sandbox proxy: CONNECT needs host:port')
       return
     }
-    if (!(await this.allowed(target))) {
-      refuseSocket(socket, 403, refusalReason(target.host), this.refused(target.host))
+    const via = await this.route(named)
+    if (via === null) {
+      refuseSocket(socket, 403, refusalReason(named.host, named.port), this.refused(named))
       return
     }
-    const intercepted = (target.port === 443 && INTERCEPTED_HOSTS.includes(target.host)) || this.hasRule(target)
+    const target = { ...named, via }
+    const intercepted = (target.port === 443 && INTERCEPTED_HOSTS.includes(target.host)) || byRule(via)
     if (intercepted && this.options.ca.covers(target.host)) {
       await this.intercept(target, socket, head)
       return
     }
-    tunnel(target.host, await this.reach(target), socket, head)
+    const address = await this.reach(target)
+    if (!(address instanceof Error)) {
+      this.counted(target, false)
+    }
+    tunnel(target.host, address, socket, head)
   }
 
-  private async intercept(target: Target, socket: Duplex, head: Buffer): Promise<void> {
+  private async intercept(target: Routed, socket: Duplex, head: Buffer): Promise<void> {
     const secure = await terminateTls(target, socket, head, this.options.ca)
     if (secure !== null) {
       this.interceptedTarget.set(secure, target)

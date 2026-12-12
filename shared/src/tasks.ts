@@ -447,8 +447,9 @@ export type MessageBody =
         away?: AwayOutcome
         memory?: MemoryEvent
         ended_turn?: boolean
-        /** A host the agent's sandbox refused, and how many times so far. */
+        /** A host the agent's sandbox refused, on which port (443 when absent), and how many times. */
         refused_host?: string
+        refused_port?: number
         refused_count?: number
         /** The fields the user edited in a held call, by name, whether they denied it, its tool and id. */
         edited?: { fields: string[]; denied: boolean; tool?: string; call?: string }

@@ -114,3 +114,20 @@ def test_nothing_but_names_and_seti_words_enter_the_text() -> None:
     text = reach_text("Billing", reach)
     assert "Keys: on: Stripe (api.stripe.com)" in text
     assert "sk_live" not in text
+
+
+def test_it_names_the_hosts_the_agent_reached_most() -> None:
+    reach = {
+        "isolation": "closed",
+        "days": 7,
+        "counting_since": "2026-12-12",
+        "items": [item(name="Network")],
+        "reached": [
+            {"host": f"h{n}.test", "port": 443, "via": "allowlist", "requests": 10 - n, "writes": 0}
+            for n in range(7)
+        ],
+    }
+    assert (
+        "Reached in its last 7 days, counted since 2026-12-12: h0.test (10 requests), h1.test "
+        "(9 requests), h2.test (8 requests), h3.test (7 requests), h4.test (6 requests) and 2 more."
+    ) in reach_text("Billing", reach)

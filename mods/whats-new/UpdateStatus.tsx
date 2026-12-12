@@ -68,7 +68,7 @@ export function UpdateStatus({ update, running }: { update: SetiUpdate | null; r
               href={compareUrl(running.commit, update.latest.commit)}
               target="_blank"
               rel="noreferrer"
-              className="ml-2 inline-flex items-center gap-1 underline underline-offset-2"
+              className="relative ml-2 inline-flex touch-hit items-center gap-1 underline underline-offset-2"
             >
               Compare
               <ExternalLink aria-hidden className="size-3" />

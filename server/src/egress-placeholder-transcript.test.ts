@@ -34,6 +34,7 @@ const blocked: { host: string; names: readonly string[] }[] = []
 const key = (host: string, body: boolean): EgressPlaceholder => ({
   name: 'model_key',
   placeholder: MODEL_HOLDER,
+  via: 'connection:test',
   hosts: [host],
   body,
   value: async () => Promise.resolve(MODEL_VALUE),
@@ -41,6 +42,7 @@ const key = (host: string, body: boolean): EgressPlaceholder => ({
 const github = (body: boolean): EgressPlaceholder => ({
   name: 'github',
   placeholder: GH_HOLDER,
+  via: 'connection:test',
   hosts: [GITHUB],
   body,
   value: async () => Promise.resolve(GH_VALUE),

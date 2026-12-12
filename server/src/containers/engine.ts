@@ -234,6 +234,18 @@ export async function ensureEngine(spec: EngineSpec): Promise<{ target: EngineTa
 }
 
 /**
+ * Stops the agent's engine and keeps its storage and id slice, so its next sandbox starts it
+ * again as after a restart of Seti; a move of its folders stops an idle one this way.
+ */
+export async function stopEngine(taskId: string): Promise<void> {
+  const engine = engines.get(taskId)
+  engines.delete(taskId)
+  if (engine !== undefined) {
+    await stop(engine)
+  }
+}
+
+/**
  * Stops the agent's engine, which takes its containers with it, gives the user back every entry
  * its containers handed to the agent's ids in the folders it could write, removes its storage and
  * frees its id slice, even when the clean-up fails. Resolves to why the clean-up failed, or null.

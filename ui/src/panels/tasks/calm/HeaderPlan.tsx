@@ -95,7 +95,7 @@ export function PhonePlan({ todos, agent }: HeaderPlanProps) {
         onClick={() => {
           setOpen(true)
         }}
-        className="focus-ring -mx-1 min-h-6 shrink-0 rounded-md px-1 tabular-nums pointer-coarse:-my-2.5 pointer-coarse:min-h-11"
+        className="focus-ring -mx-1 min-h-6 shrink-0 rounded-md px-1 tabular-nums pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
         <span data-testid="plan-count">{plan.short}</span>
       </button>

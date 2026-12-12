@@ -9,6 +9,7 @@ import { lastUses } from './dreams/idle.js'
 import { errorText } from './error-text.js'
 import { usedDirs } from './owned-dirs.js'
 import { within } from './path-within.js'
+import { recreateRefusal, settleEngine, toRecreate } from './root-move-docker.js'
 import { mainCheckouts, readPointers, repairCheckouts, restorePointers, rewritePointers } from './root-move-git.js'
 import { whileMoving } from './root-move-guard.js'
 import { writeManifest } from './root-move-manifest.js'
@@ -39,6 +40,8 @@ type BeforeChange = (index: number, what: string) => void | Promise<void>
 export interface MoveOptions {
   operator?: boolean
   before?: BeforeChange
+  /** The operator moves it although containers of its own Docker engine need recreating after. */
+  recreateContainers?: boolean
 }
 
 const PROJECTS = path.join(CLAUDE_HOME, 'projects')
@@ -47,16 +50,18 @@ const PROJECTS = path.join(CLAUDE_HOME, 'projects')
 export const renamedFolders = (plan: Pick<RootMovePlan, 'steps'>) =>
   plan.steps.flatMap((step) => (step.kind === 'rename' ? [step.from] : []))
 
-/** Why the agent is in use by Seti now: a turn, background work, an open session or its engine. */
-export function working(task: Task): string | null {
+/** Why the agent works now: a turn, background work or an open session. */
+export function sessionWork(task: Task): string | null {
   const session = sessionState(task.id)
   if (task.status === 'running' || isRunning(task.id)) {
     return 'it is running a turn'
   }
-  if (session.background > 0 || session.open) {
-    return 'its session is open'
-  }
-  return engineTarget(task.id) === null ? null : 'its Docker engine runs'
+  return session.background > 0 || session.open ? 'its session is open' : null
+}
+
+/** Why the agent is in use by Seti now: a turn, background work, an open session or its engine. */
+export function working(task: Task): string | null {
+  return sessionWork(task) ?? (engineTarget(task.id) === null ? null : 'its Docker engine runs')
 }
 
 /** The first process that works in one of the folders or names one on its command line. */
@@ -66,7 +71,7 @@ export async function folderUser(folders: readonly string[]): Promise<string | n
 
 /** Why the agent must not move now although its plan holds: it works, or its folders are in use. */
 async function liveRefusal(task: Task, plan: RootMovePlan, at: number, operator: boolean): Promise<string | null> {
-  const busyTask = working(task)
+  const busyTask = sessionWork(task) ?? (await settleEngine(task))
   if (busyTask !== null) {
     return busyTask
   }
@@ -188,7 +193,14 @@ async function moved(task: Task, plan: RootMovePlan, run: Extract<MoveRun, { ok:
   await auditMove(task, actor, {
     kind: 'task.root_moved',
     summary: `Moved the folders of task "${task.title}" into its root ${plan.root}`,
-    detail: { root: plan.root, cwd: plan.cwd, previous_cwd: task.cwd, session_id: plan.sessionId, changes: run.made },
+    detail: {
+      root: plan.root,
+      cwd: plan.cwd,
+      previous_cwd: task.cwd,
+      session_id: plan.sessionId,
+      changes: run.made,
+      containers_to_recreate: toRecreate(plan.docker).map((item) => item.id),
+    },
   })
   return { moved: true, plan, made: run.made } as const
 }
@@ -238,7 +250,9 @@ async function moveNow(taskId: string, options: MoveOptions): Promise<MoveOutcom
   if (plan === null || (refusal !== null && (refusal.lasting || !operator))) {
     return refused(task, actor, refusal ?? { reason: 'it has no plan', lasting: true })
   }
-  const shared = await sharedFolderProblem(task, plan)
+  const shared =
+    (await sharedFolderProblem(task, plan)) ??
+    recreateRefusal(task.id, plan.docker, options.recreateContainers === true)
   if (shared !== null) {
     return refused(task, actor, { reason: shared, lasting: true })
   }
@@ -282,6 +296,7 @@ function startRecord(task: Task, plan: RootMovePlan): MoveRecord {
     worktree: plan.worktree,
     sandboxed: plan.sandboxed,
     kind: plan.kind,
+    docker: plan.docker,
     pointers: [],
     cwd: { from: task.cwd, to: plan.cwd },
     dirs: [],

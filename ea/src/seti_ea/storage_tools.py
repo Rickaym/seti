@@ -143,6 +143,33 @@ def floor_lines(floor: Mapping[str, Any]) -> list[str]:
     return lines
 
 
+def memory_floor_lines(memory: Mapping[str, Any]) -> list[str]:
+    """Seti's memory floor, how far available memory is from it and the agents whose turn waits
+    for it, as health shows them."""
+    if not memory:
+        return []
+    available = memory.get("available_bytes")
+    if available is None:
+        return ["Seti cannot read this machine's available memory, so turns start without the memory floor."]
+    free = size_words(available)
+    needs = size_words(memory.get("clear_bytes"))
+    if memory.get("under"):
+        lines = [
+            f"Available memory is under Seti's floor: {free} free, needs {needs}. New turns wait and "
+            "start by themselves once it is back; running turns go on."
+        ]
+    else:
+        lines = [f"Seti's memory floor is {size_words(memory.get('floor_bytes'))}; {free} is available."]
+    waiting = [title_of(agent) for agent in dicts(memory.get("waiting"))]
+    if waiting:
+        lines.append(
+            f"{plural(len(waiting), 'agent waits', 'agents wait')} for memory and "
+            f"{'continues by itself' if len(waiting) == 1 else 'continue by themselves'}, the user's "
+            f"turns first: {and_list(waiting)}."
+        )
+    return lines
+
+
 _DOCKER_SHARE = 0.2
 
 

@@ -49,13 +49,16 @@ describe("Claude Code's project folders of a moved agent", () => {
       reason: `no transcript in ${unknown} says which folder it belongs to`,
       lasting: true,
     })
+    write(path.join(unknown, 'a.jsonl'), transcript(agent.work))
+    expect((await planRootMove(agent.task)).refusal?.reason).toBe(
+      `${unknown} holds sessions of ${agent.work}, which has another slug`,
+    )
+    write(path.join(unknown, 'b.jsonl'), transcript(agent.clone))
+    expect((await planRootMove(agent.task)).refusal?.reason).toBe(`${unknown} holds sessions of 2 folders`)
     fs.rmSync(unknown, { recursive: true })
     const mixed = path.join(projects, projectSlug(agent.clone))
     write(path.join(mixed, 'other.jsonl'), transcript(agent.work))
-    expect((await planRootMove(agent.task)).refusal?.reason).toBe(
-      `${mixed} holds sessions of ${agent.work}, which has another slug`,
-    )
-    write(path.join(mixed, 'third.jsonl'), transcript(agent.clone))
+    write(path.join(mixed, 'outside.jsonl'), transcript(path.dirname(agent.work)))
     expect((await planRootMove(agent.task)).refusal?.reason).toBe(`${mixed} holds sessions of 2 folders`)
   })
 })

@@ -19,7 +19,9 @@ const reach = (items: ReachItem[], isolation: AgentReach['isolation'] = 'closed'
   task_id: 'task-1',
   isolation,
   days: 7,
+  counting_since: '2026-12-12',
   items,
+  reached: [],
 })
 
 const REFUSED = item({

@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { armed, expect, test, toasts } from './support/fixtures.js'
 import { sidebarButton } from './support/frame.js'
-import { settled } from './support/phone-layout.js'
+import { settled } from './support/reach-check.js'
 import { clearPad, expectSaved, pad, padTabs } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {

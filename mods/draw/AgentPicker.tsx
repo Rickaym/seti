@@ -36,7 +36,7 @@ export function AgentPicker({ api, state }: PickerProps) {
               }}
             >
               <span className="min-w-0 flex-1 truncate">{task.title}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">{api.agents.placeLabel(task)}</span>
+              <span className="max-w-1/2 truncate text-xs text-muted-foreground">{api.agents.placeLabel(task)}</span>
             </Command.Item>
           ))}
         </Command.List>

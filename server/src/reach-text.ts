@@ -149,6 +149,8 @@ export function reachForAgent(reach: AgentReach, level: SetiControlLevel) {
     task_id: reach.task_id,
     isolation: reach.isolation,
     days: reach.days,
+    counting_since: reach.counting_since,
     groups: [...groups].map(([group, items]) => ({ group, items })),
+    reached: reach.reached,
   }
 }

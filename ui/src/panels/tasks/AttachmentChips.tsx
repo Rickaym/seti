@@ -204,7 +204,7 @@ function SentChip({ taskId, file }: { taskId: string; file: PromptAttachment }) 
       <button
         type="button"
         data-file-link={found.path}
-        className={cn(CHIP, 'inline-flex cursor-pointer align-middle hover:bg-accent')}
+        className={cn(CHIP, 'inline-flex cursor-pointer align-middle hover:bg-accent pointer-coarse:h-11')}
         onClick={() => {
           links.open(found)
         }}

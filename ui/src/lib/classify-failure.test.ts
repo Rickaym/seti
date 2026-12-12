@@ -118,6 +118,8 @@ describe('classifyFailure', () => {
     })
     const connect = 'CONNECT failed: 403 Forbidden: Seti sandbox does not allow api.vendor.test for this agent'
     expect(classifyFailure(connect, IN).fix).toEqual({ kind: 'host', host: 'api.vendor.test' })
+    const port = 'Seti sandbox: db.vendor.test:8443 is not on the allowed hosts list, so retrying will not help.'
+    expect(classifyFailure(port, IN).fix).toEqual({ kind: 'host', host: 'db.vendor.test' })
   })
 
   it("reads Seti's own proxy apart from the provider", () => {

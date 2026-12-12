@@ -8,6 +8,7 @@ import { createConnection } from '../connections.js'
 import { tasks } from '../db.js'
 import { agentReach } from '../reach.js'
 import { auditEvents } from '../store/audit.js'
+import { egressDays } from '../store/egress-days.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH } from '../test-auth.js'
 
@@ -48,6 +49,20 @@ describe('GET /api/tasks/:id/reach', () => {
     expect(ea.status).toBe(200)
     expect(ea.data.days).toBe(30)
     expect((await auditEvents.page({ limit: 1 })).events.at(0)?.id ?? 0).toBe(before)
+  })
+
+  it('lists the hosts its proxy reached in the window and when counting began', async () => {
+    const today = new Date().toISOString().slice(0, 10)
+    await egressDays.add(one.id, [
+      { day: today, host: 'api.vendor.test', port: 443, via: 'connection:c1', requests: 3, writes: 1 },
+      { day: '2020-01-01', host: 'old.vendor.test', port: 443, via: 'allowlist', requests: 9, writes: 0 },
+    ])
+    const reach = await send<AgentReach>('GET', `/tasks/${one.id}/reach`)
+    expect(reach.data.reached).toEqual([
+      { host: 'api.vendor.test', port: 443, via: 'connection:c1', requests: 3, writes: 1, last_day: today },
+    ])
+    expect(reach.data.counting_since).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(reach.data.counting_since >= one.created_at.slice(0, 10)).toBe(true)
   })
 
   it('refuses a window past 30 days', async () => {

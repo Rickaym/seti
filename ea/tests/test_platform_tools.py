@@ -87,6 +87,71 @@ async def test_overview_ends_with_the_launch_check(tools: EaTools, fake_seti: Fa
     assert gets(fake_seti, "/api/system") == [{}]
 
 
+DOCTOR = {
+    "checked_at": "2026-09-25T09:00:00.000Z",
+    "checks": [
+        {
+            "id": "push",
+            "section": "Notifications",
+            "state": "warn",
+            "label": "no device takes push",
+            "fix": None,
+        },
+        {"id": "runtime-1", "section": "Runtime", "state": "ok", "label": "node 24.1.0", "fix": None},
+        {
+            "id": "runtime-2",
+            "section": "Runtime",
+            "state": "fail",
+            "label": "UI not built",
+            "fix": "pnpm build",
+        },
+    ],
+    "missing": [
+        {
+            "id": "section-runtime",
+            "label": "Runtime",
+            "reason": "UI not built",
+            "state": "fail",
+            "place": "doctor",
+        },
+        {
+            "id": "push",
+            "label": "Push",
+            "reason": "no device takes push",
+            "state": "warn",
+            "place": "notifications",
+        },
+    ],
+}
+
+
+async def test_overview_says_what_the_install_still_needs(tools: EaTools, fake_seti: FakeSeti) -> None:
+    fake_seti.doctor = DOCTOR
+    result = await tools.call("seti_overview", {})
+    assert result.text.splitlines()[-1] == (
+        "Setup: 2 things missing. Runtime (fail): UI not built; fixed in the Doctor list under Status; "
+        "Push (warn): no device takes push; fixed in Settings, Notifications."
+    )
+    fake_seti.doctor = {**DOCTOR, "missing": []}
+    assert (await tools.call("seti_overview", {})).text.splitlines()[-1] == "Setup: nothing missing."
+
+
+async def test_overview_doctor_lists_every_check_by_section(tools: EaTools, fake_seti: FakeSeti) -> None:
+    fake_seti.doctor = DOCTOR
+    result = await tools.call("seti_overview", {"doctor": True})
+    assert result.ok
+    assert result.text.splitlines()[1:] == [
+        "Host checks ran at 2026-09-25T09:00:00.000Z.",
+        "Notifications:",
+        "  warn: no device takes push.",
+        "Runtime:",
+        "  ok: node 24.1.0.",
+        "  fail: UI not built. Fix: pnpm build",
+    ]
+    assert result.summary == "Read the install's doctor checks"
+    assert not fake_seti.posts()
+
+
 async def test_overview_survives_failing_sections(tools: EaTools, fake_seti: FakeSeti) -> None:
     boom = (500, {"error": {"title": "Server error", "detail": "boom"}})
     fake_seti.fail[("GET", "/api/prs")] = boom

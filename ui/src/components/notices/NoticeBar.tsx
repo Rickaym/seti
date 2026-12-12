@@ -164,7 +164,7 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
       data-notice-bar
       {...entryData(newest, hidden)}
       className={cn(
-        'fixed left-[calc(1rem+env(safe-area-inset-left))] flex h-11 items-center border border-border bg-popover text-popover-foreground shadow-md typing:hidden',
+        'fixed left-[calc(1rem+env(safe-area-inset-left))] box-content flex h-11 items-center border border-border bg-popover text-popover-foreground shadow-md typing:hidden',
         'calm:rounded-[14px] calm:border-input calm:shadow-xl calm:data-[notice-tone=failure]:border-destructive/45',
         (newest === undefined || hidden) && 'hidden',
       )}

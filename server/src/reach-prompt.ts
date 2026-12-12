@@ -14,7 +14,7 @@ export async function promptReach(taskId: string): Promise<{ task: Task; reach: 
   }
   const pending = (async () => {
     const task = await tasks.get(taskId)
-    return task === undefined ? null : { task, reach: await reachOf(task, 7, false) }
+    return task === undefined ? null : { task, reach: await reachOf(task) }
   })()
   building.set(taskId, pending)
   const forget = () => {

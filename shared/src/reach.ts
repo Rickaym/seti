@@ -55,13 +55,48 @@ export interface ReachItem {
   used: ReachUse | null
 }
 
+/** The routes that let a request through the egress proxy, with a connection named by its id. */
+export const REACH_ROUTES = ['model', 'github', 'aws', 'ssh', 'mcp', 'allowlist'] as const
+export type ReachVia = (typeof REACH_ROUTES)[number] | `connection:${string}`
+
+const CONNECTION_VIA = /^connection:[\w-]{1,64}$/
+
+export const isReachVia = (value: unknown): value is ReachVia =>
+  typeof value === 'string' && ((REACH_ROUTES as readonly string[]).includes(value) || CONNECTION_VIA.test(value))
+
+export const reachVia = z.custom<ReachVia>(isReachVia, 'not a route')
+
+/** The host the proxy counts a request under when its own name cannot be kept. */
+export const OTHER_HOST = 'other'
+
+const DNS_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/
+const IPV6 = /^[0-9a-f:.]{2,45}$/
+
+/** A host name or address as a request names it, so no other text is kept as a host. */
+export const countableHost = (host: string): boolean =>
+  host.length <= 253 && (DNS_NAME.test(host) || (host.includes(':') && IPV6.test(host)))
+
+/** A host, port and route the agent's proxy let requests through to in the window. */
+export interface ReachedHost {
+  host: string
+  port: number
+  via: ReachVia
+  requests: number
+  writes: number
+  last_day: string
+}
+
 /** What one agent can reach, in groups, and why each item that is not on is not. */
 export interface AgentReach {
   task_id: string
   isolation: ReachIsolation
   /** The window `used` counts, in days up to today. */
   days: number
+  /** The first UTC day Seti counted this agent's requests; the window starts no earlier. */
+  counting_since: string
   items: ReachItem[]
+  /** The hosts its proxy let through in the window, most requests first. */
+  reached: ReachedHost[]
 }
 
 const REACH_DAYS_MAX = 30

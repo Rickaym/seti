@@ -1,6 +1,7 @@
 import type { BackupHealth } from './backup.js'
 import type { LaunchCanary } from './canary.js'
 import type { DiskHealth } from './disk.js'
+import type { MemoryFloor } from './memory-floor.js'
 import type { PushHealth } from './notifications.js'
 import type { GitHubTokenMode } from './sandbox.js'
 
@@ -12,6 +13,8 @@ export interface SystemInfo {
   build: string | null
   /** Free space on the disks Seti depends on, for the status bar's health. */
   disk: DiskHealth
+  /** Available memory against the floor new turns wait under, for the status bar's health. */
+  memory: MemoryFloor
   /** Whether push notifications reach any device, for the status bar's health. */
   push: PushHealth
   /** The last good backup, its age and what to check, for the status bar's health. */

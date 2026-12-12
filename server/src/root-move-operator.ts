@@ -1,7 +1,9 @@
 import type { RootMoveCheck, RootMoveFolder, RootMoveResult, RootUndoResult, Task } from '@seti/shared'
 import { busyReasons } from './busy-dirs.js'
+import { engineTarget } from './containers/engine.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
+import { dockerLines, engineWait, heldReason } from './root-move-docker.js'
 import { midMoveReason, movingNow } from './root-move-guard.js'
 import { verifiedKinds } from './root-move-kind.js'
 import { planRootMove, type RootMovePlan } from './root-move-plan.js'
@@ -10,7 +12,7 @@ import { homeFoldersOf, keptFolders, outsidePaths } from './root-move-report.js'
 import { undoRootMove } from './root-move-undo.js'
 import type { VerifyCheck } from './root-move-verify-sandbox.js'
 import { verifyRootMove } from './root-move-verify.js'
-import { moveIntoRoot, renamedFolders, sharedFolderProblem, working } from './root-move.js'
+import { moveIntoRoot, renamedFolders, sharedFolderProblem, sessionWork } from './root-move.js'
 import { freshSize } from './size-cache.js'
 import { rootMoves } from './store/root-moves.js'
 import { sandboxPolicy } from './store/sandbox.js'
@@ -46,6 +48,8 @@ async function foldersOf(task: Task, plan: RootMovePlan | null, detail: boolean)
     kept_folders: keptFolders(task, plan),
     home_folders: await homeFoldersOf(task),
     outside_paths: detail ? await outsidePaths(task, plan) : null,
+    containers: dockerLines(plan?.docker ?? null),
+    held: heldReason(plan?.docker ?? null),
   }
 }
 
@@ -90,11 +94,20 @@ async function recordedCheck(task: Task, ask: Ask): Promise<RootMoveCheck | null
   return { ...head, state: 'moved', reason: null, root: task.root, bytes: size.bytes, capped: size.capped }
 }
 
+/** Why the agent waits: it works, a container runs, or with no engine up, its folders are in use. */
+async function inUse(task: Task, plan: RootMovePlan): Promise<string | null> {
+  const live = sessionWork(task) ?? (await engineWait(task))
+  if (live !== null || engineTarget(task.id) !== null) {
+    return live
+  }
+  return (await busyReasons(renamedFolders(plan))).find((reason) => reason !== null) ?? null
+}
+
 /**
  * Where one agent stands for the operator, read without changing anything: moved or undone with
  * its root, else what its move would rename with sizes, or why it waits or is skipped. The day of
- * quiet the sweep waits for does not hold the operator; a turn, an open session or a process in
- * its folders does.
+ * quiet the sweep waits for does not hold the operator; a turn, an open session, a container that
+ * runs or a process in its folders does. An idle Docker engine, which the move stops, does not.
  */
 async function checkOf(task: Task, ask: Ask): Promise<RootMoveCheck> {
   const recorded = await recordedCheck(task, ask)
@@ -108,8 +121,7 @@ async function checkOf(task: Task, ask: Ask): Promise<RootMoveCheck> {
     const reason = shared ?? refusal?.reason ?? 'it has no plan'
     return { ...head, state: 'skipped', reason, root: '', cwd_after: null, folders: [] }
   }
-  const busy = working(task) ?? (await busyReasons(renamedFolders(plan))).find((reason) => reason !== null) ?? null
-  const reason = busy ?? (refusal?.lasting === true ? refusal.reason : null)
+  const reason = (await inUse(task, plan)) ?? (refusal?.lasting === true ? refusal.reason : null)
   const folders = await sizes(plan)
   return {
     ...head,
@@ -141,12 +153,13 @@ export async function operatorChecks(taskId: string | null, detail = false): Pro
 
 /**
  * Moves one agent now, as the operator asks; refused to the EA and agents. The move runs to its
- * end on the server even when the client goes away, holding the agent's lane.
+ * end on the server even when the client goes away, holding the agent's lane. With
+ * `recreateContainers` the operator accepts that containers of its own engine need making again.
  */
-export async function operatorMove(taskId: string): Promise<RootMoveResult> {
+export async function operatorMove(taskId: string, recreateContainers = false): Promise<RootMoveResult> {
   refuseDelegates(WHAT)
   await requireTask(taskId)
-  const outcome = await moveIntoRoot(taskId, { operator: true })
+  const outcome = await moveIntoRoot(taskId, { operator: true, recreateContainers })
   if (outcome.moved) {
     return { moved: true, reason: null, failed: false, changes: outcome.made }
   }

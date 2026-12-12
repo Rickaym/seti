@@ -43,6 +43,7 @@ import { learnSlackNames } from './slack/learn.js'
 import { noteSlackUploads } from './slack/uploads.js'
 import { recordSources } from './sources/record.js'
 import { addTurnCost, recordTurnCost } from './store/cost.js'
+import { egressDays } from './store/egress-days.js'
 import { hadRunningSubtask } from './subtask-cache.js'
 import { publishFolded, publishSubtasks } from './subtask-prs.js'
 import { publish } from './task-events.js'
@@ -206,7 +207,8 @@ const ingest: Ingest = {
   },
   'guard.refused': async (taskId, { command, reason }) => auditRefusal(taskId, command, reason),
   'egress.blocked': async (taskId, { host, names }) => auditBlockedKey(taskId, host, names),
-  'egress.refused': async (taskId, { host, count }) => noteRefusedHost(taskId, host, count, appendMessage),
+  'egress.refused': async (taskId, refused) => noteRefusedHost(taskId, refused, appendMessage),
+  'egress.reached': async (taskId, { counts }) => egressDays.add(taskId, counts),
   'memory.event': (taskId, { report }) => {
     reportMemoryEvent(taskId, report)
   },

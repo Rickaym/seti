@@ -5,6 +5,7 @@ import { controlLink, nodeLink, reachControl } from '../node-link.js'
 import { loadSdkModule } from '../runtimes/registry.js'
 import { changedEntry, liveSessions } from '../session-host.js'
 import { killSshAgents } from '../ssh-agent.js'
+import { flushReached } from '../task-proxy.js'
 import { NodeService } from './service.js'
 import { listenNode } from './socket.js'
 
@@ -36,10 +37,12 @@ if (SDK_MODULE !== '') {
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
-    void service.stop(STOP_GRACE_MS).finally(() => {
-      killSshAgents()
-      process.kill(process.pid, signal)
-    })
+    void flushReached()
+      .then(async () => service.stop(STOP_GRACE_MS))
+      .finally(() => {
+        killSshAgents()
+        process.kill(process.pid, signal)
+      })
   })
 }
 

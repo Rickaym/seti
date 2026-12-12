@@ -1,5 +1,6 @@
 import type { RootMoveShape, RootMoveStep } from '@seti/shared'
 import type { Db } from '../db.js'
+import type { DockerPlan } from '../root-move-docker.js'
 
 /** A stored path or value the move changed: what it was and what it became. */
 interface Changed {
@@ -20,6 +21,8 @@ export interface MoveRecord {
   sandboxed?: boolean
   /** The kind of move, such as `nested cwd`; absent in a record from before kinds were recorded. */
   kind?: string
+  /** The agent's own Docker engine before the move; absent or null without Docker. */
+  docker?: DockerPlan | null
   /** Git pointer files in the moved working folder, by path in the root, and what they held. */
   pointers: { file: string; before: string }[]
   cwd: Changed
