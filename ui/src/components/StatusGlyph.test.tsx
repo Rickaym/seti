@@ -1,9 +1,10 @@
+import type { TaskDisplayStatus } from '@seti/shared'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { StatusGlyph } from '@/components/StatusGlyph'
-import { glyphName, type GlyphState } from '@/components/glyph-name'
+import { glyphName } from '@/components/glyph-name'
 
-const STATES: readonly GlyphState[] = [
+const STATES: readonly TaskDisplayStatus[] = [
   'blocked',
   'asking',
   'running',
@@ -12,10 +13,10 @@ const STATES: readonly GlyphState[] = [
   'error',
   'interrupted',
   'stopped',
-  'archived',
+  'waiting',
 ]
 
-const html = (state: GlyphState, extra: { label?: string | null; size?: 'row' | 'header' | 'count' } = {}) =>
+const html = (state: TaskDisplayStatus, extra: { label?: string | null; size?: 'row' | 'header' | 'count' } = {}) =>
   renderToStaticMarkup(<StatusGlyph state={state} {...extra} />)
 
 describe('StatusGlyph', () => {
@@ -30,7 +31,7 @@ describe('StatusGlyph', () => {
     }
     expect(glyphName('blocked')).toBe('waits on you')
     expect(glyphName('archived')).toBe('archived')
-    expect(shapes.size).toBe(STATES.length - 1)
+    expect(shapes.size).toBe(STATES.length)
   })
 
   it('spends attention only on needs-you shapes and the failure colour only on a failure', () => {

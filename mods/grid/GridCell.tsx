@@ -76,12 +76,6 @@ function PanelBar({
       >
         {!locked && <GripVertical className="size-3.5" />}
       </span>
-      {color !== null && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-1 hidden h-4 w-[3px] -translate-y-1/2 rounded-full bg-(--agent-stripe) calm:block"
-        />
-      )}
       {children}
     </div>
   )
@@ -92,9 +86,9 @@ function PausedCell({ task, locked, onResume }: { task: TaskListEntry; locked: b
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelBar locked={locked} color={task.color}>
+        <StatusLight status={status} place="grid" subagents={task.subtask_counts.running} agent={task} />
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold calm:flex-none calm:font-heading">{task.title}</h2>
         {task.unseen && <UnseenDot />}
-        <StatusLight status={status} place="grid" subagents={task.subtask_counts.running} agent={task} />
       </PanelBar>
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-4 text-center">
         <p className="max-w-64 text-xs text-muted-foreground calm:text-ui">

@@ -1,6 +1,6 @@
 import { memo, useMemo, useRef } from 'react'
 import { Hint } from '@/components/Hint'
-import { StatusGlyph } from '@/components/StatusGlyph'
+import { Planet } from '@/components/Planet'
 import { glyphName } from '@/components/glyph-name'
 import { useArchivedTasks, useTasks } from '@/hooks/useTasks'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
@@ -10,7 +10,6 @@ import { byState, listedGroups, type AgentRow } from '@/panels/tasks/agent-list'
 import { useLiveSubtasks } from '@/panels/tasks/live-subtasks'
 import { useAgentRows } from '@/panels/tasks/useAgentRows'
 import { useShownWorkspace } from '@/panels/tasks/workspaces/useShownWorkspace'
-import { AgentTick } from './AgentTick'
 import { CALM_SELECTED } from './row-style'
 import { useRowArrows } from './useRowArrows'
 
@@ -34,14 +33,13 @@ const RailAgent = memo(function RailAgentView({ row, selected }: { row: AgentRow
           selected && CALM_SELECTED,
         )}
       >
-        <AgentTick color={task.color} selected={selected} className="top-1/2 -translate-y-1/2" />
-        <StatusGlyph state={status} label={null} />
+        <Planet state={status} color={task.color} label={null} />
       </button>
     </Hint>
   )
 })
 
-/** The collapsed sidebar's agents: each as its glyph, in the list's order, named in a tooltip. */
+/** The collapsed sidebar's agents: each as its planet, in the list's order, named in a tooltip. */
 export function AgentRail({ selectedId }: { selectedId: string | null }) {
   const { tasks } = useTasks()
   const { archived } = useArchivedTasks()

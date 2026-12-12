@@ -157,6 +157,11 @@ function costParts(end: EventOf<'turn.ended'>): string[] {
   return [`${kiloTokens(tokens)} tokens`, `${usd(end.costUsd)} estimated`]
 }
 
+/** The turn-done mark, which takes the agent's colour in its view. */
+function TurnMark({ className }: { className?: string }) {
+  return <Play data-turn-mark="" className={className} />
+}
+
 function ResultLine({
   end,
   interrupted,
@@ -175,7 +180,7 @@ function ResultLine({
   ].join(DOT)
   return (
     <Line
-      icon={Play}
+      icon={TurnMark}
       error={end.status === 'error' && !interrupted}
       action={reply !== undefined && <CopyButton text={reply} label="Copy reply" className={TURN_COPY} />}
     >

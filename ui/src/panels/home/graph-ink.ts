@@ -8,7 +8,6 @@ const TOKENS = [
   '--muted-foreground',
   '--border',
   '--card',
-  '--running',
   '--attention',
   '--destructive',
 ] as const
@@ -20,12 +19,9 @@ export interface GraphInk {
   muted: string
   border: string
   card: string
-  running: string
   /** The ring of an agent that needs the user, in the attention colour. */
   needsYou: string
   destructive: string
-  /** The ring of a finished agent: muted, since colour marks only what needs the user. */
-  done: string
   /** An agent's stripe, or the muted colour for an agent without one. */
   agent: (color: AgentColor | null) => string
 }
@@ -44,10 +40,8 @@ export function readGraphInk(): GraphInk | null {
     muted,
     border: hexOf(tokens['--border']),
     card: hexOf(tokens['--card']),
-    running: hexOf(tokens['--running']),
     needsYou: hexOf(tokens['--attention']),
     destructive: hexOf(tokens['--destructive']),
-    done: muted,
     agent: (color) => {
       if (color === null) {
         return muted

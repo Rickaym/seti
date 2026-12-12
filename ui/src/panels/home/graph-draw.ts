@@ -1,4 +1,4 @@
-import { needsYou, type TaskDisplayStatus } from '@seti/shared'
+import { PLANET, PLANET_SHAPES, type PlanetShape } from '@/components/planet-shape'
 import type { GraphInk } from './graph-ink'
 import { drawLabels } from './graph-labels'
 import { DIM, type Scene } from './graph-scene'
@@ -65,78 +65,88 @@ function drawEdges(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.globalAlpha = 1
 }
 
-function ringColour(status: TaskDisplayStatus, ink: GraphInk): string | null {
-  if (status === 'running') {
-    return ink.running
-  }
-  if (status === 'error') {
-    return ink.destructive
-  }
-  if (needsYou(status)) {
-    return ink.needsYou
-  }
-  return status === 'complete' ? ink.done : null
+/** One orbit of a running agent's arc, as the list's planet turns. */
+const ORBIT_MS = 2400
+
+interface Disc {
+  x: number
+  y: number
+  r: number
+  /** One screen pixel in the world. */
+  px: number
+  colour: string
 }
 
-/** The status glyphs of the agent list, so a status never rests on colour alone. */
-function glyph(
-  ctx: CanvasRenderingContext2D,
-  status: TaskDisplayStatus,
-  at: { x: number; y: number; s: number },
-): void {
-  const { x, y, s } = at
+/** The ring round a planet: the turning orbit, the attention colour or the failure colour. */
+function drawRing(ctx: CanvasRenderingContext2D, ring: PlanetShape['ring'], disc: Disc, scene: Scene) {
+  if (ring === null) {
+    return
+  }
+  const { x, y, r, px, colour } = disc
+  const unit = r / PLANET.body
+  const radius = PLANET.ring * unit
+  ctx.save()
+  ctx.lineWidth = Math.max(PLANET.ringWidth * unit, 1.5 * px)
+  ctx.lineCap = 'round'
   ctx.beginPath()
-  if (status === 'blocked') {
-    ctx.moveTo(x, y - s)
-    ctx.lineTo(x + s, y)
-    ctx.lineTo(x, y + s)
-    ctx.lineTo(x - s, y)
-  } else if (status === 'asking') {
-    ctx.moveTo(x - s, y - s)
-    ctx.lineTo(x + s, y - s)
-    ctx.lineTo(x + s, y + s * 0.5)
-    ctx.lineTo(x, y + s * 0.5)
-    ctx.lineTo(x - s * 0.4, y + s)
-    ctx.lineTo(x - s * 0.4, y + s * 0.5)
-    ctx.lineTo(x - s, y + s * 0.5)
+  ctx.arc(x, y, radius, 0, 2 * Math.PI)
+  if (ring === 'orbit') {
+    ctx.strokeStyle = colour
+    ctx.globalAlpha *= 0.25
+    ctx.stroke()
+    ctx.globalAlpha /= 0.25
+    const start = scene.motion ? ((scene.time % ORBIT_MS) / ORBIT_MS) * 2 * Math.PI : -Math.PI / 2
+    ctx.beginPath()
+    ctx.arc(x, y, radius, start, start + PLANET.arc * 2 * Math.PI)
   } else {
-    ctx.rect(x - s, y - s, 2 * s, 2 * s)
+    ctx.strokeStyle = ring === 'attention' ? scene.ink.needsYou : scene.ink.destructive
   }
-  ctx.closePath()
-  ctx.fill()
   ctx.stroke()
+  ctx.restore()
 }
 
+/** The planet's body: filled, hollow with a faint tint, or half filled, with its core mark. */
+function drawBody(ctx: CanvasRenderingContext2D, shape: PlanetShape, disc: Disc): void {
+  const { x, y, r, px, colour } = disc
+  ctx.fillStyle = colour
+  if (shape.body === 'full') {
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, 2 * Math.PI)
+    ctx.fill()
+    return
+  }
+  const outline = Math.max((PLANET.outline * r) / PLANET.body, 1.5 * px)
+  const inner = r - outline / 2
+  ctx.save()
+  ctx.globalAlpha *= 0.18
+  ctx.beginPath()
+  ctx.arc(x, y, inner, 0, 2 * Math.PI)
+  ctx.fill()
+  ctx.restore()
+  ctx.strokeStyle = colour
+  ctx.lineWidth = outline
+  ctx.setLineDash(shape.dashed ? [(2 * Math.PI * inner) / 10, (2 * Math.PI * inner) / 15] : [])
+  ctx.stroke()
+  ctx.setLineDash([])
+  ctx.beginPath()
+  if (shape.body === 'half') {
+    ctx.arc(x, y, inner, Math.PI / 2, (3 * Math.PI) / 2)
+  } else if (shape.core === 'dot') {
+    ctx.arc(x, y, r * 0.3, 0, 2 * Math.PI)
+  } else if (shape.core === 'square') {
+    ctx.rect(x - r * 0.3, y - r * 0.3, r * 0.6, r * 0.6)
+  }
+  ctx.fill()
+}
+
+/** An agent as the same planet the list draws: its colour, and its state in the planet's shape. */
 function drawAgent(ctx: CanvasRenderingContext2D, node: SimNode, scene: Scene): void {
   const { ink } = scene
-  const { k } = scene.view
-  const [x, y, r] = [node.x ?? 0, node.y ?? 0, node.radius]
-  const status = node.status === 'archived' || node.status === null ? null : node.status
-  const ring = status === null ? null : ringColour(status, ink)
-  if (ring !== null && status !== null) {
-    const pulse = status === 'running' && scene.motion ? 0.55 + 0.4 * Math.sin(scene.time / 260) : 0.85
-    ctx.save()
-    ctx.globalAlpha *= pulse
-    ctx.strokeStyle = ring
-    ctx.lineWidth = 2 / k
-    ctx.beginPath()
-    ctx.arc(x, y, r + 3.5 / k, 0, 2 * Math.PI)
-    ctx.stroke()
-    ctx.restore()
-  }
-  ctx.fillStyle = node.status === 'archived' ? ink.muted : ink.agent(node.color)
-  ctx.strokeStyle = ink.background
-  ctx.lineWidth = 1.5 / k
-  ctx.beginPath()
-  ctx.arc(x, y, r, 0, 2 * Math.PI)
-  ctx.fill()
-  ctx.stroke()
-  if (status !== null && status !== 'running' && ring !== null) {
-    ctx.fillStyle = ring
-    ctx.strokeStyle = ink.background
-    ctx.lineWidth = 1.5 / k
-    glyph(ctx, status, { x: x + r * 0.75, y: y + r * 0.75, s: 4 / k })
-  }
+  const colour = node.status === 'archived' ? ink.muted : ink.agent(node.color)
+  const disc = { x: node.x ?? 0, y: node.y ?? 0, r: node.radius, px: 1 / scene.view.k, colour }
+  const shape = PLANET_SHAPES[node.status ?? 'idle']
+  drawRing(ctx, shape.ring, disc, scene)
+  drawBody(ctx, shape, disc)
 }
 
 function drawNode(ctx: CanvasRenderingContext2D, node: SimNode, scene: Scene): void {

@@ -1,7 +1,7 @@
 import type { ModAgentPlace } from '@seti/mod-api'
 import type { AgentColor, TaskDisplayStatus, TodoStatus } from '@seti/shared'
 import { Hint } from '@/components/Hint'
-import { StatusGlyph } from '@/components/StatusGlyph'
+import { Planet } from '@/components/Planet'
 import { SUBTASK_LABEL, type SubagentMark } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
 import { ModStatusMarker } from './ModStatusMarker'
@@ -22,7 +22,7 @@ const WAIT_TITLES: Readonly<Record<WaitKind, string>> = {
   memory: "Available memory is under Seti's floor; Seti continues it once memory is back",
 }
 
-/** The state mark: the glyph and the state in plain words, no pill. */
+/** The state mark: the state in plain words beside the planet, no pill. */
 function CalmStatusMark({
   status,
   hint,
@@ -38,7 +38,6 @@ function CalmStatusMark({
         data-status-mark={status}
         className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground"
       >
-        <StatusGlyph state={status} size="header" label={null} />
         <span className="dense:sr-only">{label.charAt(0).toUpperCase() + label.slice(1)}</span>
       </span>
     </Hint>
@@ -61,7 +60,6 @@ export function StatusPill({ status, subagents = 0, wait = 'limit' }: StatusPill
 export function ArchivedPill() {
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
-      <StatusGlyph state="archived" size="header" label={null} />
       archived
     </span>
   )
@@ -116,6 +114,7 @@ function Glyph({ status }: { status: TaskDisplayStatus }) {
 }
 
 const LIGHT_SLOT = 'flex size-3 shrink-0 items-center justify-center'
+const PLANET_SLOT: Readonly<Record<'row' | 'header', string>> = { row: 'size-4', header: 'size-5' }
 
 interface StatusLightProps {
   status: TaskDisplayStatus
@@ -124,35 +123,38 @@ interface StatusLightProps {
   subagents?: number
   /** The agent the light stands for, so a mod's marker can draw it as that agent. */
   agent?: { id: string; color: AgentColor | null }
+  /** A row's planet, or the larger one beside the name in the agent's header. */
+  size?: 'row' | 'header'
   className?: string | undefined
 }
 
-/** The status as a small glyph for one-line list rows, named by its label and tooltip. */
-export function StatusLight({ status, place, subagents = 0, agent, className }: StatusLightProps) {
+/** The agent's planet, in its colour and state, named by its label and tooltip. */
+export function StatusLight({ status, place, subagents = 0, agent, size = 'row', className }: StatusLightProps) {
   return (
     <Hint text={statusLightTitle(status, subagents)}>
       <span
         role="img"
         aria-label={statusLabel(status)}
         data-status-light=""
-        className={cn(LIGHT_SLOT, 'size-4', className)}
+        className={cn(LIGHT_SLOT, PLANET_SLOT[size], className)}
       >
         <ModStatusMarker
           status={status}
           agent={agent === undefined ? null : { id: agent.id, color: agent.color }}
           place={place}
-          fallback={<StatusGlyph state={status} label={null} />}
+          fallback={<Planet state={status} color={agent?.color ?? null} size={size} label={null} />}
         />
       </span>
     </Hint>
   )
 }
 
-export function ArchivedLight() {
+/** An archived agent's planet, faded, in its colour. */
+export function ArchivedLight({ color, size = 'row' }: { color: AgentColor | null; size?: 'row' | 'header' }) {
   return (
     <Hint text="archived">
-      <span className={LIGHT_SLOT}>
-        <StatusGlyph state="archived" />
+      <span className={cn(LIGHT_SLOT, PLANET_SLOT[size])}>
+        <Planet state="archived" color={color} size={size} />
       </span>
     </Hint>
   )

@@ -407,6 +407,7 @@ export function TranscriptPane({
       <section
         ref={scroller}
         aria-label="Transcript"
+        data-room=""
         onScroll={onScroll}
         className="h-full overflow-y-auto bg-background px-5 py-4 [overflow-anchor:none] max-md:px-3 max-md:py-3 max-md:pb-[calc(0.75rem+var(--notice-bar-room,0px))] in-data-agent-frame:px-3 in-data-agent-frame:py-2"
       >
