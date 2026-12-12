@@ -2,45 +2,11 @@ import type { Pins } from './layout-pins.js'
 
 /** Phone tests still written for the classic frame, with what Calm has instead. */
 export const UNCONVERTED_PHONE: Pins = {
-  'agent-colours.phone.spec.ts': {
-    'a phone colours an agent with a preset or a typed hex and the header takes it':
-      'Calm header draws on the plain page with no .agent-tint; check the colour on the row tick',
-  },
-  'agent-header-fit.phone.spec.ts': {
-    'the busiest agent header keeps one 44px row on a 360px phone with its title and controls in reach':
-      'Calm phone header shows the PR line instead of the light when PRs exist; PRs live in More',
-  },
-  'agent-header-pr-row.phone.spec.ts': {
-    'with 0 PRs the phone header is one row and Link PR opens the picker':
-      'Calm phone header row is 56px (two-line name and line), not the classic 45px',
-    'with 1 PRs the phone header is one row and Link PR opens the picker':
-      'Calm phone header row is 56px (two-line name and line), not the classic 45px',
-  },
-  'agent-header.phone.spec.ts': {
-    'the agent header is the terminal bar: back, status, title and two actions in one row':
-      'Calm phone header row is 56px, not the classic 45px terminal bar height',
-    'the overflow sheet renames, pins and opens files and processes':
-      'Calm opens Processes in the agent panel, not a Processes dialog',
-  },
   'agent-list-archive.phone.spec.ts': {
     'on a phone Archive on every row covers none of its marks, Blobs off':
       'Calm row shows the step count only while running and lays marks out differently',
     'on a phone Archive on every row covers none of its marks, Blobs on':
       'Calm row shows the step count only while running and lays marks out differently',
-  },
-  'agent-room.phone.spec.ts': {
-    'a busy agent on a 320px phone keeps its title, Stop and every control at 44px':
-      'Calm phone header has no needs-you-badge testid or Stop button; Stop is in More or the box',
-    'the agent view keeps the status bar and still gives the chat most of the screen':
-      'Calm phone agent view has no status section; status lives on the More page',
-  },
-  'agent-sheet-layout.phone.spec.ts': {
-    'on a phone the agent settings stack lists under their labels, fade where they scroll, and Nightly sits in the Session tab':
-      'Calm setting rows stretch the label box up to the switch; measure the label text',
-  },
-  'agent-todos.phone.spec.ts': {
-    "a phone shows the agent's todos full width under its header":
-      'Calm puts the plan on the header second line, not full width under the header',
   },
   'away-modes.phone.spec.ts': {
     'on a phone, Flow is picked as Away turns on, and Missed shows what it allowed and held':
@@ -56,10 +22,6 @@ export const UNCONVERTED_PHONE: Pins = {
     'on a phone, rows show bookmark blobs with the same names and height, and toggle live':
       'Calm row has no gradient colour bar; the blob is the row accent and the tick',
   },
-  'calm-layout.phone.spec.ts': {
-    'the phone turns the Calm layout on and off from Settings, General':
-      'tests the switch from off; belongs in CLASSIC_ONLY (needs the classic start)',
-  },
   'channel-delivery.phone.spec.ts': {
     'each delivery choice works on a phone and decides when the agent gets the update':
       'Calm queued line has no data-waiting; read its queued and until text',
@@ -68,21 +30,9 @@ export const UNCONVERTED_PHONE: Pins = {
     'switches the Claude login from the status bar on a phone, and the logins fit the screen':
       'Calm phone keeps status items on the More page; use reachStatusItem (active login)',
   },
-  'codex-agent.phone.spec.ts': {
-    "a phone shows a Codex agent's request with Allow and Deny only":
-      'Calm reply placeholder is shorter ("Message the agent..."); assert the Calm wording',
-  },
-  'codex-tool-rows.phone.spec.ts': {
-    "a Codex agent's command and edit rows fit a phone, closed and open":
-      'Calm tool lines are sentences, not details/summary rows; open them the Calm way',
-  },
   'command-palette.phone.spec.ts': {
     'opens the palette as a full screen sheet with one tap on the header search':
       'Calm phone has no header search; Search sits at the top of More',
-  },
-  'copy-buttons.phone.spec.ts': {
-    'copy buttons show without hover on a phone, with Copy reply on the turn-end line':
-      'Calm type scale makes the turn-end line 17.3px; still one line',
   },
   'demo.phone.spec.ts': {
     'a visitor on a phone enters the demo, reads that it is not real and answers an agent':
@@ -116,14 +66,6 @@ export const UNCONVERTED_PHONE: Pins = {
     'with three-button navigation the app fills the screen and keeps controls off the system bars':
       'measures statusBar at the bottom; a Calm phone has the tab bar there and no status bar outside More',
   },
-  'field-find.phone.spec.ts': {
-    'the group chat box has a Find button on a phone that finds and replaces, and it fits':
-      'group chat opens from the More tile on a Calm phone; sectionNav union is ambiguous for boundingBox',
-  },
-  'file-mentions.phone.spec.ts': {
-    'a tap on a file chip or card opens Files, and the chip is a full touch target':
-      'Calm file chip draws 22px tall; test bound wants under 22px (half the 44px target)',
-  },
   'hype-meters.phone.spec.ts': {
     'memory pressure warns in the Health sheet, beside its count, even with a full CPU':
       'Calm Status mark is named "Status: ..." and sits under More on a phone, not "Health: ..."',
@@ -139,10 +81,6 @@ export const UNCONVERTED_PHONE: Pins = {
       'Calm phone has a tab bar and More instead of the drawer and bottom status bar',
     'the terminal key bar sits on the status bar without a second inset':
       'Calm phone has no status bar under the terminal; check the key bar against the safe area instead',
-  },
-  'keep-keyboard.phone.spec.ts': {
-    'tapping Send in the group chat on a phone keeps its box focused':
-      'group chat opens from the Group chat tile under More on a Calm phone, not a header toggle',
   },
   'knowledge.phone.spec.ts': {
     'on a phone the user finds proposals from the menu badge and approves or rejects them':

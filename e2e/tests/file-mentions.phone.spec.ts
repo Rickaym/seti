@@ -19,7 +19,7 @@ test('a tap on a file chip or card opens Files, and the chip is a full touch tar
   })
   expect(reach.position).toBe('absolute')
   expect(reach.height).toBeGreaterThanOrEqual(TARGET_PX)
-  expect((await chip.boundingBox())?.height ?? 0).toBeLessThan(TARGET_PX / 2)
+  expect((await chip.boundingBox())?.height ?? 0, 'the chip draws inside its line').toBeLessThan(TARGET_PX * 0.6)
 
   await chip.tap()
   await expect(page.getByRole('region', { name: 'File notes/plan.md' })).toBeVisible()
