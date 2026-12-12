@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { appHeader, menuButton, menuItem } from './support/frame.js'
-import { expectTouchTarget } from './support/phone-layout.js'
+import { fromMore, menuButton, menuItem } from './support/frame.js'
+import { expectTouchTarget, settled } from './support/phone-layout.js'
 
-/** Phones have no Ctrl+K: the shortcut guide in the menu drawer offers the palette too. */
+/** Phones have no Ctrl+K: the shortcut guide under More offers the palette too. */
 async function openFromGuide(page: Page) {
   await menuButton(page).click()
   await menuItem(page, 'Shortcuts').click()
@@ -16,20 +16,22 @@ async function openFromGuide(page: Page) {
   await expect(guide).toBeHidden()
 }
 
-test('opens the palette as a full screen sheet with one tap on the header search', async ({ page }) => {
+test('opens the palette as a card that fills the phone from Search atop More', async ({ page }) => {
   await page.goto('/#agents')
   const viewport = page.viewportSize() ?? { width: 0, height: 0 }
-  const search = appHeader(page).getByRole('button', { name: 'Search' })
+  const search = await fromMore(page, 'Search')
   await expectTouchTarget(search, 'Search', 'both')
   await search.tap()
   const palette = page.getByRole('dialog', { name: 'Search Seti' })
   await expect(palette).toBeVisible()
-  await expect
-    .poll(async () => {
-      const box = await palette.boundingBox()
-      return box === null ? null : { width: Math.round(box.width), height: Math.round(box.height) }
-    })
-    .toEqual({ width: viewport.width, height: viewport.height })
+  await settled(page)
+  const box = (await palette.boundingBox()) ?? { x: -1, y: -1, width: 0, height: 0 }
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
+  expect(box.width, 'the card takes the width less its margins').toBeGreaterThanOrEqual(viewport.width - 32)
+  expect(box.height, 'the card takes most of the height').toBeGreaterThanOrEqual(viewport.height * 0.8)
   const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(scroll).toBe(0)
 

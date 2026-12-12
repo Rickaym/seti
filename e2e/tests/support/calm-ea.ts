@@ -55,3 +55,18 @@ export async function openSetup(page: Page): Promise<Locator> {
   await expect(page).toHaveURL(/#settings\/ea$/)
   return main.getByRole('region', { name: 'EA setup' })
 }
+
+/**
+ * Starts an EA call where a Calm phone starts one, on the EA page, then goes to `hash` and opens
+ * the call's sheet from the strip, which shows the EA only while a call is on.
+ */
+export async function openPhoneCallSheet(page: Page, hash = 'agents'): Promise<Locator> {
+  await page.goto('/#ea')
+  await page.getByRole('main').getByRole('button', { name: 'Call', exact: true }).tap()
+  await expect(page.getByTestId('ea-call-status')).toHaveText('Listening')
+  await page.goto(`/#${hash}`)
+  await eaItem(page).getByRole('button', { name: 'EA call controls' }).tap()
+  const sheet = page.getByRole('region', { name: 'EA call' })
+  await expect(sheet).toBeVisible()
+  return sheet
+}
