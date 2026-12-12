@@ -19,6 +19,7 @@ const TITLES: Partial<Record<TaskDisplayStatus, string>> = {
 const WAIT_TITLES: Readonly<Record<WaitKind, string>> = {
   limit: 'A usage limit stopped its turn; Seti continues it when the limit resets',
   disk: "Free disk space is under Seti's floor; Seti continues it once space is back",
+  memory: "Available memory is under Seti's floor; Seti continues it once memory is back",
 }
 
 /** The state mark: the glyph and the state in plain words, no pill. */

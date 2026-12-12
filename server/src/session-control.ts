@@ -2,7 +2,7 @@ import type { PromptAttachment } from '@seti/shared'
 import type { SendOutcome } from './agent-session.js'
 import { refuseArchived } from './archive-guard.js'
 import { tasks } from './db.js'
-import { holdForDisk } from './disk-hold.js'
+import { holdForRoom } from './disk-hold.js'
 import { HttpError } from './http.js'
 import type { NextMessage } from './next-message.js'
 import { controlLink } from './node-link.js'
@@ -23,13 +23,13 @@ interface TurnOptions {
   from?: string | undefined
 }
 
-/** What became of a message: sent as the node reports, or held until the disk has room. */
+/** What became of a message: sent as the node reports, or held until there is room to start it. */
 export type TurnOutcome = SendOutcome | 'held'
 
 /**
  * Checks a message against the task and its running turn, then hands it to the agent's node,
  * which starts a turn, queues it or cuts the running turn short. A new turn under the disk
- * floor waits, held, until the disk has room.
+ * floor or the memory floor waits, held, until there is room.
  */
 async function sendTurn(
   taskId: string,
@@ -44,7 +44,7 @@ async function sendTurn(
   await refuseMidMove(taskId)
   const running = isRunning(taskId)
   const count = await checkSend(taskId, message, running)
-  if (await holdForDisk(taskId, message, running)) {
+  if (await holdForRoom(taskId, message, running)) {
     return { count, outcome: 'held' }
   }
   const { outcome } = await controlLink.command('turn.send', { agent: taskId, message, interrupt })

@@ -130,6 +130,9 @@ export const PROVING = DEV_MODE && process.env.SETI_PROVING === '1'
 /** A JSON file `{ "free": bytes, "total": bytes }` test runs read as every disk's space instead. */
 export const TEST_DISK_FILE = DEV_MODE ? env('SETI_TEST_DISK_FILE', '') : ''
 
+/** A JSON file `{ "available": bytes, "total": bytes }` test runs read as the host's memory. */
+export const TEST_MEMORY_FILE = DEV_MODE ? env('SETI_TEST_MEMORY_FILE', '') : ''
+
 /** Development and test runs keep no database reserve; tests that check it place their own. */
 export const DB_RESERVE_ON = !DEV_MODE
 

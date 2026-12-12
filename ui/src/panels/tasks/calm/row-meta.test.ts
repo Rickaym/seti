@@ -86,6 +86,7 @@ describe('rowReason', () => {
 
   it('gives an agent waiting for disk space the free space and the floor', () => {
     const disk = {
+      resource: 'disk' as const,
       since: '2026-12-11T13:00:00.000Z',
       free_bytes: 8 * 1024 ** 3,
       floor_bytes: 25 * 1024 ** 3,
@@ -93,6 +94,19 @@ describe('rowReason', () => {
     }
     expect(rowReason({ ...quiet, disk_wait: disk }, 'waiting', 'list')).toBe(
       'Waits for disk space: 8.0 GB free, floor 25 GB',
+    )
+  })
+
+  it('gives an agent waiting for memory the available memory and what a turn needs', () => {
+    const memory = {
+      resource: 'memory' as const,
+      since: '2026-12-11T13:00:00.000Z',
+      free_bytes: 1.2 * 1024 ** 3,
+      floor_bytes: 2.4 * 1024 ** 3,
+      messages: 1,
+    }
+    expect(rowReason({ ...quiet, disk_wait: memory }, 'waiting', 'list')).toBe(
+      'Waits for memory: 1.2 GB free, needs 2.4 GB',
     )
   })
 })

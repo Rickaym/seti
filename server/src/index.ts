@@ -52,10 +52,11 @@ import { startHeapWatch } from './heap-watch.js'
 import { wakeWaiting } from './inputs.js'
 import { startKnowledgeSweep } from './knowledge.js'
 import { runLaunchCanary } from './launch-canary.js'
-import { startLimitWaker } from './limit-waker.js'
+import { continueNow, startLimitWaker } from './limit-waker.js'
 import { readLocalTokens } from './local-auth.js'
 import { startLoopWatch } from './loop-watch.js'
 import { startMcpLoginKeeper } from './mcp-login-keeper.js'
+import { startMemoryFloor } from './memory-floor.js'
 import { modHost } from './mods/bundled.js'
 import { watchDevMods } from './mods/dev.js'
 import { startModUpdates } from './mods/updates.js'
@@ -268,6 +269,9 @@ inBackground('left removals', finishLeftRemovals)
 inBackground('root moves', recoverAtStart)
 startDiskWatch()
 startDiskFloorWatch()
+startMemoryFloor(() => {
+  continueNow()
+})
 startHeapWatch()
 startLoopWatch()
 shareFollower.start()

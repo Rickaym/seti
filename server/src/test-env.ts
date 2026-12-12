@@ -36,6 +36,12 @@ process.env.SETI_PROOF_FILE ??= proof
 /** Every disk reads as one with room; the disk floor tests write their own readings here. */
 process.env.SETI_TEST_DISK_FILE ??= path.join(root, 'disk.json')
 fs.writeFileSync(process.env.SETI_TEST_DISK_FILE, JSON.stringify({ free: 500 * 1024 ** 3, total: 1024 ** 4 }))
+/** The host reads as one with memory to spare; the memory floor tests write their own readings. */
+process.env.SETI_TEST_MEMORY_FILE ??= path.join(root, 'memory.json')
+fs.writeFileSync(
+  process.env.SETI_TEST_MEMORY_FILE,
+  JSON.stringify({ available: 48 * 1024 ** 3, total: 64 * 1024 ** 3 }),
+)
 /** The sample mod joins the mod host, off until a test turns it on. */
 process.env.SETI_TEST_MODS ??= '1'
 
