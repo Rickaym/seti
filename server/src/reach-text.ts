@@ -81,6 +81,7 @@ const STEADY: ReadonlySet<ReachReason> = new Set([
   'worker_starts_none',
   'sandbox_off',
   'sandbox_off_here',
+  'host_network',
 ])
 
 /** Off and limited items an agent is told about: tools that are only off wait in CHG-11's list. */

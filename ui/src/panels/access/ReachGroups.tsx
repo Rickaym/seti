@@ -72,6 +72,9 @@ function outsideSwitch(key: string): { tab: SettingsTab; label: string } | null 
   if (key === 'sandbox') {
     return { tab: 'access', label: 'Sandbox' }
   }
+  if (key === 'host_network') {
+    return { tab: 'access', label: 'Host network' }
+  }
   if (key === 'home_access') {
     return { tab: 'access', label: 'Home folders' }
   }

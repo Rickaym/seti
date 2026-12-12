@@ -42,7 +42,19 @@ const DOCKER_LINES = [
     'cannot connect, /tmp/seti-containers/engine.log says why.',
 ]
 
-const baseLines = (task: Task) => (task.docker ? [...DOCKER_LINES, ...SANDBOX_LINES.slice(1)] : SANDBOX_LINES)
+/** What Host network adds, and what it does not change: files and keys stay as in the sandbox. */
+const HOST_NETWORK_LINES = [
+  "Host network: your sandbox shares this machine's network, so services on this machine, the local network " +
+    'and protocols other than HTTP, such as SIP and UDP, reach you directly. Your HTTP and HTTPS still go ' +
+    "through Seti's proxy (HTTPS_PROXY) and your allowlist: keep those variables and do not go around the " +
+    "proxy, which holds your credentials. Docker needs the sandbox's own network, so it is off here. Shell " +
+    'commands that are not read-only ask the user first.',
+]
+
+function baseLines(task: Task, hostNetwork: boolean): string[] {
+  const base = task.docker ? [...DOCKER_LINES, ...SANDBOX_LINES.slice(1)] : SANDBOX_LINES
+  return hostNetwork ? [...base, ...HOST_NETWORK_LINES] : base
+}
 
 /** What the agent's AWS role and SSH hosts give it, as its reach says; reach's lines say the rest. */
 function keyLines(reach: AgentReach): string[] {
@@ -100,5 +112,6 @@ export async function sandboxPrompt(taskId: string): Promise<string | null> {
   }
   const reach = (await promptReach(task.id))?.reach
   const extra = [...(await headersLine(task)), ...(reach === undefined ? [] : keyLines(reach))]
-  return [...homeLines(task), ...baseLines(task), ...extra, ...sharedMemoryLines(task)].join('\n')
+  const hostNetwork = reach?.isolation === 'open'
+  return [...homeLines(task), ...baseLines(task, hostNetwork), ...extra, ...sharedMemoryLines(task)].join('\n')
 }

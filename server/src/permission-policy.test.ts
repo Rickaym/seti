@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { alwaysRules, builtInRules, composeRules } from './permission-policy.js'
 
-const compose = (sandboxed: boolean) =>
+const compose = (sandboxed: boolean, hostNetwork = false) =>
   composeRules({
     builtIn: builtInRules(),
     sandboxed,
+    hostNetwork,
     stored: [
       { behavior: 'allow', rule: 'Bash(pnpm test:*)' },
       { behavior: 'deny', rule: 'WebFetch' },
@@ -31,8 +32,17 @@ describe('permission rules', () => {
     expect(rules.ask).toContain('Edit(//**/.claude/settings.json)')
   })
 
+  it('asks before the shell on Host network, but lets its file tools edit inside its folders', () => {
+    const rules = compose(true, true)
+    expect(rules.allow).not.toContain('Bash')
+    expect(rules.allow).not.toContain('mcp__shared')
+    expect(rules.allow).toEqual(expect.arrayContaining(['Read', 'Edit', 'Write', 'WebFetch', 'Bash(gh pr view:*)']))
+    expect(rules.allow).toContain('Bash(pnpm test:*)')
+    expect(rules.ask).toEqual([])
+  })
+
   it('denies killing by name, credentials and what the user denied, for every agent, each once', () => {
-    for (const rules of [compose(true), compose(false)]) {
+    for (const rules of [compose(true), compose(false), compose(true, true)]) {
       expect(rules.deny).toEqual(
         expect.arrayContaining(['Bash(pkill:*)', 'Bash(killall:*)', 'WebFetch', 'Read(//home/me/.ssh)']),
       )

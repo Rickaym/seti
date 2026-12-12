@@ -276,3 +276,10 @@ CREATE INDEX limit_wait_due ON limit_wait (continue_at) WHERE continued_at IS NU
 
 /** Who started an agent's last ended turn or took part in it; Finished announces the user's. */
 export const TASK_TURN_ORIGIN = 'ALTER TABLE task ADD COLUMN turn_origin TEXT;'
+
+/** Host network for an agent's sandbox, off for every agent, with the user's reason while on. */
+export const TASK_HOST_NETWORK = `
+ALTER TABLE task ADD COLUMN host_network BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE task ADD COLUMN open_reason TEXT CHECK (open_reason IN ('non_http', 'host_service', 'other'));
+ALTER TABLE task ADD COLUMN open_note TEXT;
+`

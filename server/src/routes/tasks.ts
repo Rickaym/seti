@@ -139,6 +139,9 @@ export const taskRoutes = new Hono()
     if (fromEa() && input.unsandboxed_proxy !== undefined) {
       return refuseEa(c, "change an agent's proxy")
     }
+    if (fromEa() && input.host_network !== undefined) {
+      return refuseEa(c, "change an agent's Host network")
+    }
     if (fromEa() && input.home_access !== undefined) {
       return refuseEa(c, "change an agent's home folders")
     }

@@ -23,6 +23,7 @@ import { providerKeyConnection } from './provider-key.js'
 import { proxyGrant } from './proxy-grant.js'
 import { movedFromOf } from './root-move-links.js'
 import type { RuntimeId } from './runtimes/adapter.js'
+import { runsUnsandboxed } from './runtimes/capabilities.js'
 import type { MovedFrom } from './sandbox-moved.js'
 import { sharedToolFolders, TOOL_SERVER } from './shared-tools.js'
 import { knownHostsText, publicKeys } from './ssh-files.js'
@@ -47,6 +48,8 @@ export interface ContainersPlan {
 
 export interface SandboxPlan {
   policy: SandboxPolicy
+  /** Its own network, loopback to its proxy only; or this machine's, for Host network. */
+  network: 'own' | 'host'
   /** Plugin or runtime program, tool server and shared tool folders the sandbox mounts read-only. */
   readOnly: string[]
   grant: ProxyGrant
@@ -184,6 +187,7 @@ export async function sandboxPlanFor(
   const tools = await sharedToolFolders(task)
   return {
     policy,
+    network: 'own',
     readOnly: tools.length === 0 ? own : [...own, TOOL_SERVER, ...tools],
     grant,
     denied: [...denied],
@@ -215,10 +219,23 @@ async function hostGrant(task: Task, runtime: RuntimeId) {
   return { grant: { ...grant, loopback: true as const }, hostProxy: { github } }
 }
 
+/**
+ * The open sandbox for an agent with Host network on: this machine's network, its proxy on
+ * loopback with a token, and no container engine. Only a runtime that may run outside the sandbox
+ * gets it.
+ */
+function shaped(task: Task, runtime: RuntimeId, plan: SandboxPlan): SandboxPlan {
+  if (!task.host_network || !runsUnsandboxed(runtime)) {
+    return plan
+  }
+  return { ...plan, network: 'host', grant: { ...plan.grant, loopback: true }, docker: null }
+}
+
 /** The agent's launch plan, read from the store and the host's settings. */
 export async function launchPlan(task: Task, runtime: RuntimeId = task.runtime): Promise<LaunchPlan> {
   const policy = await sandboxPolicy.get()
-  const sandbox = policy.enabled && task.sandbox ? await sandboxPlanFor(task, policy, runtime) : null
+  const sandbox =
+    policy.enabled && task.sandbox ? shaped(task, runtime, await sandboxPlanFor(task, policy, runtime)) : null
   const memory = await effectiveCap(task.id)
   const cpu = await effectiveCpuCap(task.id)
   if (sandbox !== null) {

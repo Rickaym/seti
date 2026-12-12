@@ -15,7 +15,7 @@ key off the host.
   short list below, which the EA carries out on the user's own word.
 - The sandbox, not the permission rules, is the boundary for an agent
   ([7.2 Sandbox](protocol.md#72-sandbox), [7.3 Egress](protocol.md#73-egress)). An unsandboxed
-  agent, or one in Bypass, is a per-agent choice of the user's. The shell guard
+  agent, one on Host network, or one in Bypass, is a per-agent choice of the user's. The shell guard
   (`server/src/permission-guard.ts`) that refuses `rm -r` outside an agent's folders, killing by
   name and writes to credential folders is a backstop against accidents and the obvious shapes of
   those commands, not a boundary: it cannot read a program run from a variable it cannot resolve
@@ -167,6 +167,7 @@ Report it privately through GitHub's private vulnerability reporting, never in a
 | `seti-ea.service`                | the Seti user                      | `127.0.0.1:3007`; its token only, but `/health`; `run/ea.sock` in the Seti home for its provider |
 | Agents, terminals, `!` commands  | the Seti user, in bubblewrap       | nothing; loopback to their own egress proxy                                                      |
 | Proxy of an unsandboxed agent    | the Seti user, with Proxy on       | `127.0.0.1:<random>`; the agent's token only                                                     |
+| Agents on Host network           | the Seti user, in bubblewrap       | whatever they open on the host's network; their proxy on `127.0.0.1:<random>`, token only        |
 | Converters, reminders, mod logic | the Seti user, in bubblewrap       | nothing                                                                                          |
 | Dreams                           | the Seti user, in bubblewrap       | nothing; loopback to a model-only proxy                                                          |
 | Agents' container engines        | the Seti user, in its subuid range | a unix socket in the agent's sandbox only                                                        |
@@ -307,10 +308,44 @@ offers the narrowest fix:
 | SSH to a server                            | The host under SSH in its access; keys stay in Seti's ssh-agent            |
 | A sign-in to an MCP server                 | Sign in on the server's card in Settings, MCP servers                      |
 
-Traffic that is not HTTP, such as SIP or UDP, and a service on the host's own localhost or Unix
-socket have no way into the sandbox yet. For those the notice names leaving the sandbox as the
-last resort, with its consequence, never as the first suggestion. For an agent you do run outside
-it, Proxy below keeps its HTTP on your connections, rules and audit.
+Traffic that is not HTTP, such as SIP or UDP, and a service on the host's own localhost have no
+way into the sandbox's own network. Host network (below) gives a Claude Code agent this machine's
+network and keeps its files, keys and Seti's data hidden. A service on a Unix socket of the host
+stays out either way. For an agent you do run outside the sandbox, Proxy below keeps its HTTP on
+your connections, rules and audit.
+
+## Host network
+
+Host network, under Isolation in an agent's settings, runs the agent in the same sandbox on this
+machine's network ([SBX-25](protocol.md#72-sandbox)). It is off for every agent, only you turn it
+on or off, and turning it on asks why: SIP or UDP, Service here, or Other with a short note, which
+Seti refuses when it looks like a credential ([SBX-26](protocol.md#72-sandbox)). The reason is
+stored on the agent and in the audit log; the agent's transcript gets one line naming the reason.
+The EA, agents and mods are refused by the server, no tool or Seti command changes it, and an agent
+cannot propose it with `request_change`.
+
+What stays as in the sandbox: its private home, its own folders and the folders you added, with
+their read-only flags; every masked path, so no dotfile, key file, `~/.seti`, database or Redis
+socket, Docker socket or user bus; other agents' folders and sockets; the environment, with
+placeholders instead of credentials; its caps. Its terminals and `!` commands run in the same
+sandbox. Its dreams, one-off calls and the agents it starts run in the sandbox on its own network.
+
+What changes:
+
+|                                                              | Sandbox                                   | Host network                                                                   |
+| ------------------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------ |
+| Network                                                      | its own: loopback to its proxy only       | this machine's                                                                 |
+| HTTP and HTTPS                                               | through its proxy and allowlist, enforced | through its proxy and allowlist, by `HTTPS_PROXY` with its token; not enforced |
+| Other protocols, services on this machine, the local network | none                                      | direct                                                                         |
+| SSH                                                          | through the proxy to its hosts            | direct; keys only in Seti's ssh-agent, host keys pinned                        |
+| Docker                                                       | its own engine, when on                   | unavailable: the engine needs the sandbox's own network                        |
+| Shell commands that are not read-only                        | run unasked inside its folders            | ask, and the GRD-2 guards apply                                                |
+
+The agent's model calls, code-host token, connections, MCP sign-ins and AWS role still come from
+its credential through the proxy, which holds the values; the agent never has them. AWS SDKs get
+`AWS_EC2_METADATA_DISABLED`, so they do not fall back to the machine's own role, but a raw request
+to the metadata address still reaches it. To keep an agent off this machine's network, leave Host
+network off; for a test database or service, turn Docker on for the sandboxed agent instead.
 
 ## Seti's proxy outside the sandbox
 
@@ -998,6 +1033,12 @@ inside its own sandbox and permissions, and never posts to everyone.
   clipped user agent.
 - Proxy for an unsandboxed agent routes the traffic its processes send through the proxy
   variables; anything that ignores or unsets them goes direct (Seti's proxy outside the sandbox).
+- An agent on Host network reaches what this machine's network reaches: services on loopback by
+  TCP (Seti's API and the EA need tokens it lacks, PostgreSQL by TCP a password; Redis by TCP, if
+  you set one up, may need none), the local network, any host for traffic that skips its proxy,
+  the cloud metadata address with the machine's role, abstract Unix sockets and other open agents'
+  services, and it can listen on the host's ports. Only a host firewall closes the metadata
+  address (Host network).
 - A shell opened outside an agent, or for an unsandboxed agent, is the Seti user's own login shell
   with its profile and rc files. A program in any terminal may write the clipboard with OSC 52;
   Seti never answers a clipboard read.

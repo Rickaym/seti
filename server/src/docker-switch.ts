@@ -1,4 +1,4 @@
-import { DOCKER_OFF_CONSEQUENCE, type Task } from '@seti/shared'
+import { DOCKER_NEEDS_OWN_NETWORK, DOCKER_OFF_CONSEQUENCE, type Task } from '@seti/shared'
 import { agentPaths } from './agent-paths.js'
 import { audit } from './audit.js'
 import { endEngine } from './containers/engine.js'
@@ -6,6 +6,7 @@ import { engineHost } from './containers/prereqs.js'
 import { claimedBy } from './containers/slices.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
+import { HttpError } from './http.js'
 import { containersThere } from './proxy-owner.js'
 import { noteSetting } from './setting-notes.js'
 
@@ -59,6 +60,9 @@ export async function setTaskDocker(task: Task, on: boolean): Promise<void> {
   refuseDelegates("turn an agent's Docker on or off")
   if (task.docker === on) {
     return
+  }
+  if (on && task.sandbox && task.host_network) {
+    throw new HttpError(409, `${DOCKER_NEEDS_OWN_NETWORK}: turn Host network off first`)
   }
   await tasks.setDocker(task.id, on)
   if (!on) {

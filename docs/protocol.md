@@ -1112,12 +1112,15 @@ interrupted only for that.
 ### 7.2 Sandbox
 
 - SBX-1: Every agent MUST run sandboxed unless the user chose otherwise for it, visibly and
-  audited. With the sandbox unavailable an agent MUST fail to start; there is no fallback.
+  audited. With the sandbox unavailable an agent MUST fail to start; there is no fallback. A
+  sandbox has two shapes: its own network, the default, and this machine's network for an agent
+  with Host network on (SBX-25); both hide the same files, keys and data.
 - SBX-2: A sandbox has its own process, network, IPC and host-name namespaces, loopback to its
-  egress proxy as its only network, and placeholders instead of credentials. It mounts its own
-  folder, platform workspace, a private home and `/tmp` read-write, and system, toolchains,
-  runtime configuration and approved shared tool folders read-only. No package cache of the user's
-  is mounted: each agent's tools keep their caches in its own home. Other agents'
+  egress proxy as its only network, and placeholders instead of credentials. With Host network
+  on it shares the host's network namespace instead, and nothing else changes (SBX-25). It
+  mounts its own folder, platform workspace, a private home and `/tmp` read-write, and system,
+  toolchains, runtime configuration and approved shared tool folders read-only. No package cache
+  of the user's is mounted: each agent's tools keep their caches in its own home. Other agents'
   folders, credential stores, SSH and cloud configuration, database and cache sockets and the
   control room's data MUST NOT be visible. A rooted agent's sandbox is laid out as SBX-22 says.
 - SBX-7: `home_access` adds the user's top-level non-dot home folders read-write, with their
@@ -1173,7 +1176,9 @@ interrupted only for that.
   audited. With it on and the host able to run it, a sandboxed agent gets a container engine of
   its own and `DOCKER_HOST` names its socket; the host's Docker daemon and socket are never used.
   It MUST NOT apply to a maintenance session. An unsandboxed agent reaches Docker as the user
-  does, so the switch is not a control there and the access dialog says so. Where the host lacks
+  does, so the switch is not a control there and the access dialog says so. With Host network on
+  the switch is unavailable, since the engine needs the sandbox's own network: Docker on refuses
+  Host network, and Host network on refuses Docker, until the other goes off. Where the host lacks
   `newuidmap` and `newgidmap`, a subordinate id range of 65536 for the user, the engine's
   programs or systemd user scopes, the switch is disabled and names what is missing. While other
   agents hold every id slice on the host, or Seti keeps the agent's engine stopped for its disk
@@ -1271,6 +1276,28 @@ interrupted only for that.
   and terminals keep the keys they had.
   Why: the owner turned the sandbox off for an agent that needed Docker and wanted its traffic to
   keep his credentials, rules and audit.
+- SBX-25: Host network is a per-agent switch, off for every agent, for a sandboxed Claude Code
+  agent only. Only the user turns it on or off; the server MUST refuse the EA, agents and mods,
+  no tool and no Seti command changes it, and an agent cannot propose it. With it on the agent
+  runs in the same sandbox, with the same mounts, masks, private home, folders, environment and
+  caps, except that it shares the host's network namespace: no bridge to its proxy starts; its
+  egress proxy also listens on the host's loopback as SBX-21 describes, and its processes get
+  that listener's URL with the token in the proxy variables and the AWS credentials address
+  without it, and no model base URL, so the runtime's model calls take the proxy as a proxy;
+  `AWS_EC2_METADATA_DISABLED` is set; the file `/etc/resolv.conf` names is bound read-only where
+  it lies under `/run`; ssh connects directly, with keys only in Seti's ssh-agent and host keys
+  still pinned (EGR-10). The proxy refuses hosts off its allowlist as in the sandbox; nothing
+  forces the agent's traffic through it, and its prompt and the sheet that turns it on say so.
+  Its shell commands that are not read-only ask (PERM-4) and GRD-2 applies, while its file tools
+  count as sandboxed. Its runtime, terminals and `!` commands run in that sandbox; its
+  maintenance sessions, one-off calls and the agents it starts run in the sandbox on its own
+  network. Host network goes off with the agent's sandbox.
+  Why: traffic that is not HTTP, such as SIP or UDP, and services on this machine need the
+  host's network, not the user's home, keys or Seti's data.
+- SBX-26: Turning Host network on MUST carry the user's reason: SIP or UDP, Service here, or
+  Other with a note of 10 to 200 characters, refused (422) when it looks like a credential. The
+  reason is stored on the agent until Host network goes off, and audited with the change; the
+  transcript line (ACT-7) names the reason, never the note.
 
 ### 7.3 Egress
 
@@ -1457,7 +1484,8 @@ interrupted only for that.
   `deny` only, and a `deny` with a message is refused there since that runtime cannot pass it on.
   Beside each answer the user gives, the implementation counts its own verdict (PERM-12).
 - PERM-4: Built-in: reads, search and platform tools are allowed; shell and edits inside the
-  agent's folders are allowed in the sandbox only; killing by name is denied. Rules and these
+  agent's folders are allowed in the sandbox only, and on Host network (SBX-25) edits only, so a
+  shell command that is not read-only asks there; killing by name is denied. Rules and these
   built-ins match a call by what it does, so a shell command, an edit or a read of any runtime is
   matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
@@ -1964,8 +1992,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   their top: not the home entries with its logins, memory or runtime state (`.claude`, `.codex`,
   `.gemini`, `.ssh`, `.config` and the like), a host folder mounted there or a path holding one,
   or a path through a symlink there.
-- GRD-2: Unsandboxed agents also: `find` with exec or delete; search with a preprocessor; opening
-  a browser.
+- GRD-2: Unsandboxed agents and agents on Host network also: `find` with exec or delete; search
+  with a preprocessor; opening a browser.
 - GRD-4: Repeat guard: per thread (agent and each subagent apart), a call identical to the last
   after 2 identical results MUST be held as a `repeat` request before the third run. Calls and
   results are compared by hash, without timings, temporary paths or the call's description; a
@@ -2200,13 +2228,15 @@ text/plain`), the message quoted as written and the note then; the card offers i
 ### 7.9 Reach
 
 - RCH-1: The control room MUST compute what an agent can reach in one place and serve it as one
-  record: the agent's isolation and its items in six groups, in this order: network (its mode, the
-  allowlists, what the sandbox keeps out and the hosts it refused), keys (the model login,
-  GitHub, its credential's connections, AWS and SSH hosts), tools (MCP servers, plugins and
-  context packs), files (its folders, read-only ones marked), Seti (its control level and
+  record: the agent's isolation (`closed` in the sandbox on its own network, `open` on Host
+  network, `none` outside the sandbox) and its items in six groups, in this order: network (its
+  mode, the allowlists, what the sandbox keeps out and the hosts it refused), keys (the model
+  login, GitHub, its credential's connections, AWS and SSH hosts), tools (MCP servers, plugins
+  and context packs), files (its folders, read-only ones marked), Seti (its control level and
   Workers) and Docker. Each item has a state (`on`, `off`, `limited` for on but not working, or
-  `host` for this machine's own access outside the sandbox) and its source (every agent's default,
-  its credential, its own choice, or fixed). An `off` item is least privilege, never an error.
+  `host` for this machine's own access outside the sandbox or its network on Host network) and
+  its source (every agent's default, its credential, its own choice, or fixed). An `off` item is
+  least privilege, never an error.
 - RCH-2: Every item not plainly on MUST carry a reason from a closed list, with the sentence the
   control room writes for it, and exactly one lever: a switch, Allow host, a sign-in, a settings
   page, or none. It also says whether the agent may ask for it, and with which change request
@@ -2239,8 +2269,10 @@ text/plain`), the message quoted as written and the note then; the card offers i
   one-line summary of its states until opened. Each item not plainly on shows its reason's
   sentence and its lever as one button: Allow host, Sign in, the settings page, the item's
   switch in the dialog, or the agent settings tab that holds the switch. The dialog offers no
-  lever that takes a sandboxed agent out of the sandbox. An off item reads muted and a limited
-  one in the warning tone, never as an error.
+  lever that takes a sandboxed agent out of the sandbox. Other protocols, off in the sandbox,
+  name Host network as their lever for a Claude Code agent; on Host network the network mode,
+  other protocols and this machine's services read `host` with Host network as their lever. An
+  off item reads muted and a limited one in the warning tone, never as an error.
 
 Why: each refusal used to explain itself where it happened, in its own words, so the reason an
 agent could not reach something existed in a place nobody looked.
@@ -4107,6 +4139,13 @@ treat every agent as holding the user's access.
 - An unsandboxed agent can read every secret on the host. Seti's proxy for it (SBX-21) is a
   route its processes follow, not a boundary: it can unset the variables, open sockets directly
   and use the host's own logins, ssh and Docker.
+- An agent on Host network (SBX-25) shares the host's network: it reaches services on the host's
+  loopback by TCP (Seti's API and the EA need tokens it does not have; PostgreSQL by TCP needs a
+  password; Redis by TCP, if configured, may need none), the local network and any host without
+  the allowlist for traffic that does not use its proxy, the cloud metadata address and the
+  machine's role by raw HTTP, the host's abstract Unix sockets, and other open agents' services;
+  it can listen on the host's ports. Its files, keys, the database's Unix socket and Seti's data
+  stay hidden as in the sandbox.
 - Where the sandbox cannot start on the host, no agent runs sandboxed and version control in an
   agent's folder runs on the host with only the settings of HST-2.
 - Version control in a registered repository's own checkout runs in the jail of HST-2 too, so a

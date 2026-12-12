@@ -22,7 +22,8 @@ async function sshSetup(taskId: string) {
 
 /**
  * What a task's sandbox is made of; a process in it needs a new sandbox when this changes. Seti's
- * proxy outside the sandbox shows only while on, so every other agent keeps the key it had.
+ * proxy outside the sandbox and Host network show only while on, so every other agent keeps the
+ * key it had.
  */
 export async function sandboxStamp(task: Task) {
   const policy = await sandboxPolicy.get()
@@ -37,5 +38,6 @@ export async function sandboxStamp(task: Task) {
     aws: (await taskAws(task.id)) ? ((await profiles.get(task.profile_id))?.aws.region ?? null) : null,
     ssh: await sshSetup(task.id),
     ...(hostProxy ? { proxy: true } : {}),
+    ...(task.host_network ? { network: 'host' } : {}),
   }
 }

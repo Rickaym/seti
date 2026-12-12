@@ -26,6 +26,7 @@ export const REACH_REASONS = [
   'worker_starts_none',
   'sandbox_off',
   'sandbox_off_here',
+  'host_network',
 ] as const
 export type ReachReason = (typeof REACH_REASONS)[number]
 
@@ -62,6 +63,7 @@ const REACH_TEXT: Readonly<Record<ReachReason, (detail: string) => string>> = {
   worker_starts_none: fixed(WORKER_STARTS_NONE),
   sandbox_off: fixed("Its sandbox is off, so it has this machine's own access"),
   sandbox_off_here: fixed('The sandbox setting is off on this Seti'),
+  host_network: fixed("Host network is on, so its sandbox shares this machine's network"),
 }
 
 /** The reason with its sentence. */

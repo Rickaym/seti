@@ -38,6 +38,7 @@ import { prepareSandboxSsh } from './sandbox-ssh-files.js'
 import { sandboxView } from './sandbox-view.js'
 import { homeExcluded, type SandboxContext, sandboxHiddenPaths } from './sandbox.js'
 import { SSH_AGENT_SOCKET, stopSshAgent } from './ssh-agent.js'
+import { loopbackUrl, readLoopback, type LoopbackAt } from './task-loopback.js'
 import { closeTaskProxy, openModelProxy, openTaskSsh, sandboxCaPublic, startProxy } from './task-proxy.js'
 import { toolShellEnv } from './tool-shell.js'
 
@@ -54,10 +55,11 @@ const portHex = PROXY_PORT.toString(16).toUpperCase().padStart(4, '0')
 /**
  * Bridges the in-sandbox proxy port to the task's socket, waits until it listens, then runs the
  * command. socat dies with the command, else bwrap's init would wait for it and keep the sandbox.
- * In the network of the agent's container engine, the engine's bridge already listens.
+ * In the network of the agent's container engine, the engine's bridge already listens; on Host
+ * network the proxy's own loopback listener stands in for the bridge.
  */
-const initScript = (setpriv: string, socat: string, joined: boolean) =>
-  joined
+const initScript = (setpriv: string, socat: string, bridged: boolean) =>
+  !bridged
     ? 'exec "$@"'
     : [
         `${setpriv} --pdeathsig KILL ${socat} TCP-LISTEN:${String(PROXY_PORT)},bind=127.0.0.1,fork,reuseaddr ` +
@@ -85,7 +87,19 @@ export interface SandboxEnvOptions {
   codex?: { modelKey: string | null }
   /** A Gemini agent: the connection variable that holds its Gemini API key. */
   gemini?: { modelKey: string | null }
+  /** On Host network: the proxy's loopback listener and its token, in place of the bridge. */
+  loopback?: LoopbackAt | null
 }
+
+/** Where its processes send HTTP: the bridge in its own network, or the listener on loopback. */
+const proxyUrl = (options: SandboxEnvOptions) =>
+  options.loopback === undefined || options.loopback === null ? PROXY_URL : loopbackUrl(options.loopback)
+
+/** Where AWS tools fetch credentials, which carry a token of their own, so the URL holds none. */
+const awsUrl = (options: SandboxEnvOptions) =>
+  options.loopback === undefined || options.loopback === null
+    ? PROXY_URL
+    : `http://127.0.0.1:${String(options.loopback.port)}`
 
 /** The placeholder of the connection variable that holds the agent's model key, if it has one. */
 const keyPlaceholder = (options: SandboxEnvOptions, modelKey: string | null) =>
@@ -98,8 +112,10 @@ function runtimeEnv(home: string, options: SandboxEnvOptions): Record<string, st
     return placeholder === undefined ? {} : { [GEMINI_KEY_ENV]: placeholder }
   }
   if (options.codex === undefined) {
+    // On Host network Claude's calls take the proxy as a proxy, which signs them on its hosts.
+    const base = options.loopback === undefined || options.loopback === null ? { ANTHROPIC_BASE_URL: PROXY_URL } : {}
     return {
-      ANTHROPIC_BASE_URL: PROXY_URL,
+      ...base,
       CLAUDE_CODE_OAUTH_TOKEN: CLAUDE_PLACEHOLDER,
       ...(options.connectors ? { CLAUDE_CODE_OAUTH_SCOPES: `user:inference ${CONNECTOR_SCOPE}` } : {}),
     }
@@ -111,13 +127,17 @@ function runtimeEnv(home: string, options: SandboxEnvOptions): Record<string, st
   }
 }
 
-/** AWS tools inside fetch the set's role's credentials from the proxy, never from EC2. */
-function awsEnv(aws: SandboxEnvOptions['aws']): Record<string, string> {
+/**
+ * AWS tools inside fetch the set's role's credentials from the proxy, never from EC2; on Host
+ * network, where the machine's role answers on its metadata address, none falls back to it.
+ */
+function awsEnv(options: SandboxEnvOptions): Record<string, string> {
+  const { aws } = options
   if (aws === undefined || aws === null) {
-    return {}
+    return options.loopback === undefined || options.loopback === null ? {} : { AWS_EC2_METADATA_DISABLED: 'true' }
   }
   return {
-    AWS_CONTAINER_CREDENTIALS_FULL_URI: `${PROXY_URL}${AWS_CREDENTIALS_PATH}`,
+    AWS_CONTAINER_CREDENTIALS_FULL_URI: `${awsUrl(options)}${AWS_CREDENTIALS_PATH}`,
     AWS_CONTAINER_AUTHORIZATION_TOKEN: aws.token,
     AWS_REGION: aws.region,
     AWS_DEFAULT_REGION: aws.region,
@@ -134,6 +154,7 @@ export function sandboxEnv(
   const env = sandboxPassedEnv(source)
   const user = os.userInfo().username
   const bundle = `${SANDBOX_CA}/bundle.pem`
+  const proxy = proxyUrl(options)
   return {
     ...env,
     ...options.connections,
@@ -146,10 +167,10 @@ export function sandboxEnv(
     SETI_SANDBOX: '1',
     BASH_ENV: SANDBOX_ENV_FILE,
     ...runtimeEnv(home, options),
-    HTTPS_PROXY: PROXY_URL,
-    HTTP_PROXY: PROXY_URL,
-    https_proxy: PROXY_URL,
-    http_proxy: PROXY_URL,
+    HTTPS_PROXY: proxy,
+    HTTP_PROXY: proxy,
+    https_proxy: proxy,
+    http_proxy: proxy,
     NO_PROXY: 'localhost,127.0.0.1,::1',
     no_proxy: 'localhost,127.0.0.1,::1',
     NODE_USE_ENV_PROXY: '1',
@@ -162,7 +183,7 @@ export function sandboxEnv(
     REQUESTS_CA_BUNDLE: bundle,
     GH_PROMPT_DISABLED: '1',
     ...(options.github ? { GH_TOKEN: GITHUB_PLACEHOLDER } : {}),
-    ...awsEnv(options.aws),
+    ...awsEnv(options),
     ...(options.ssh === true ? { SSH_AUTH_SOCK: `${SANDBOX_SSH_AGENT}/${SSH_AGENT_SOCKET}` } : {}),
     ...gitEnv(),
   }
@@ -235,13 +256,24 @@ export interface SandboxRequest {
   restartsEngine?: boolean
 }
 
-/** The task's ssh files and agent for its usable hosts; none, and no agent, without any. */
-async function sandboxSsh(taskId: string, plan: SshPlan | null, at: { dir: string; home: string; socat: string }) {
+/** Where a sandbox starts from on the host, and whether it has a network of its own. */
+interface ReachAt {
+  dir: string
+  home: string
+  socat: string
+  network: SandboxPlan['network']
+}
+
+/**
+ * The task's ssh files and agent for its usable hosts; none, and no agent, without any. On Host
+ * network ssh connects itself, with the same keys in Seti's agent and the same pinned host keys.
+ */
+async function sandboxSsh(taskId: string, plan: SshPlan | null, at: ReachAt) {
   if (plan === null) {
     await stopSshAgent(taskId)
     return null
   }
-  const proxy = { socat: at.socat, port: PROXY_PORT }
+  const proxy = at.network === 'host' ? null : { socat: at.socat, port: PROXY_PORT }
   const ssh = prepareSandboxSsh({ taskDir: at.dir, home: at.home, proxy, plan })
   await sshAgentHere(taskId, async () => openTaskSsh(taskId))
   return ssh
@@ -252,10 +284,23 @@ interface Reach {
   options: SandboxEnvOptions
 }
 
+/** On Host network, where the agent's proxy listens on loopback; null in its own network. */
+function hostListener(taskId: string, network: SandboxPlan['network']): LoopbackAt | null {
+  if (network === 'own') {
+    return null
+  }
+  const at = readLoopback(taskId)
+  if (at === null) {
+    throw new Error("Seti's proxy for this agent did not open on loopback, which Host network needs; try again")
+  }
+  return at
+}
+
 /** The agent's proxy, ssh and environment as its plan grants them. */
-async function grantedReach(task: Task, request: SandboxRequest, at: { dir: string; home: string; socat: string }) {
+async function grantedReach(task: Task, request: SandboxRequest, at: ReachAt) {
   const { plan } = request
   await proxyHere(task.id, plan.grant, async () => startProxy(task.id, plan.grant))
+  const loopback = hostListener(task.id, at.network)
   const ssh = await sandboxSsh(task.id, plan.ssh, at)
   const options: SandboxEnvOptions = {
     github: plan.github,
@@ -269,6 +314,7 @@ async function grantedReach(task: Task, request: SandboxRequest, at: { dir: stri
     connections: connectionEnv(plan.grant.connections),
     ...(plan.codex === undefined ? {} : { codex: plan.codex }),
     ...(plan.gemini === undefined ? {} : { gemini: plan.gemini }),
+    loopback,
   }
   return { ssh, options }
 }
@@ -304,6 +350,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const folders = sandboxFolders(task, maintenance)
   const { dir } = folders
   const { readDirs, ...work } = workOf(task, maintenance)
+  const network = maintenance === undefined ? plan.network : 'own'
 
   const layout: SandboxLayout = {
     home: ctx.home,
@@ -323,6 +370,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
     excluded: homeExcluded(ctx),
     pathEnv: process.env.PATH ?? '',
     sessionId: maintenance === undefined ? task.session_id : null,
+    network,
     ...(maintenance === undefined ? {} : { maintenance }),
     ...(plan.codex === undefined ? {} : { codex: true }),
     ...(plan.gemini === undefined ? {} : { gemini: true }),
@@ -333,7 +381,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   prepareRuntime(task, plan, layout, folders)
   const reach =
     maintenance === undefined
-      ? await grantedReach(task, request, { dir, home: ctx.home, socat })
+      ? await grantedReach(task, request, { dir, home: ctx.home, socat, network })
       : await modelReach(task, request)
   const authority = await sandboxCaPublic()
   const { publicDir: caDir, systemBundle } = authority
@@ -343,10 +391,11 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const view = await sandboxView(ready)
   const engine = await sandboxDocker(task, request, ready, { mounts: sandboxMounts(ready, view), readDirs })
   const env = { ...sandboxEnv(process.env, homeInside(layout), reach.options), ...(engine === null ? {} : DOCKER_ENV) }
+  const ownNetwork = engine === null && network === 'own'
   const command = (program: string, args: readonly string[], options: SandboxCommandOptions = {}) => {
     const mounts = sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : [])
-    const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat, engine !== null), 'seti', program]
-    const own = bwrapArgs(mounts, layout.cwd, options.interactive === true, engine === null)
+    const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat, ownNetwork), 'seti', program]
+    const own = bwrapArgs(mounts, layout.cwd, options.interactive === true, ownNetwork)
     const [first = bwrap, ...rest] = [...engineEntry(task.id, engine, bwrap), ...own, ...init, ...args]
     const scope = options.scope ?? null
     const base = options.env ?? env

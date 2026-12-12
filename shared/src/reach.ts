@@ -6,8 +6,11 @@ import type { ReachWhy } from './reach-words.js'
 export const REACH_GROUPS = ['network', 'keys', 'tools', 'files', 'seti', 'docker'] as const
 export type ReachGroup = (typeof REACH_GROUPS)[number]
 
-/** Whether the agent runs in Seti's sandbox, or outside it with this machine's own access. */
-export type ReachIsolation = 'closed' | 'none'
+/**
+ * Whether the agent runs in Seti's sandbox with its own network, in it on this machine's network
+ * (Host network), or outside it with this machine's own access.
+ */
+export type ReachIsolation = 'closed' | 'open' | 'none'
 
 /**
  * On; off; on but not working, such as a missing key or an expired sign-in; or this machine's own

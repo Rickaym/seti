@@ -35,7 +35,8 @@ export interface SandboxSsh {
 export interface SandboxSshRequest {
   taskDir: string
   home: string
-  proxy: { socat: string; port: number }
+  /** The bridge to its proxy for first hops; null on Host network, where ssh connects itself. */
+  proxy: { socat: string; port: number } | null
   plan: SshPlan
 }
 
