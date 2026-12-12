@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
-import { appHeader } from './support/frame.js'
+import { fromMore } from './support/frame.js'
 
 async function seedTask(): Promise<string> {
   const db = openSeedDb()
@@ -38,7 +38,7 @@ test('tapping Send on a phone keeps the reply box focused, so the keyboard stays
 
 test('tapping Send in the group chat on a phone keeps its box focused', async ({ page }) => {
   await page.goto('/#agents')
-  await appHeader(page).getByTestId('team-chat-toggle').tap()
+  await (await fromMore(page, 'Group chat')).tap()
   const sheet = page.getByRole('dialog', { name: 'Group chat' })
   const composer = sheet.getByRole('combobox', { name: 'Message the group' })
 

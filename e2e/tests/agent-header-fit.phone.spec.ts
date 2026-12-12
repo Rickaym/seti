@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { PullRequest } from '@seti/shared'
+import { messageBox } from './support/calm-chat.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test, unique } from './support/fixtures.js'
@@ -8,8 +9,8 @@ import { SEEDS, seedTask } from './support/subtasks.js'
 
 const TITLE = 'Upgrade the dashboard websocket reconnection logic to the exponential backoff helper'
 const NARROWEST = { width: 360, height: 780 }
-/** The terminal bar's 44px row and its rule, which the phone agent header shares. */
-const HEADER_PX = 45
+/** The Calm phone header's one row: the name over its second line. */
+const HEADER_PX = 56
 /** Characters of the title a phone must show before it truncates. */
 const TITLE_CHARS = 12
 const PR_URLS = [411, 412].map((n) => `https://github.com/e2e/dashboard/pull/${String(n)}`)
@@ -98,7 +99,7 @@ const shownTitleChars = async (page: Page) =>
     .getByRole('heading', { level: 2 })
     .evaluate((h) => Math.floor((h.clientWidth / h.scrollWidth) * h.textContent.length))
 
-test('the busiest agent header keeps one 44px row on a 360px phone with its title and controls in reach', async ({
+test('the busiest agent header keeps one row on a 360px phone with its title and controls in reach', async ({
   page,
 }) => {
   await page.route(/\/api\/prs\/lookup$/, async (route) => {
@@ -109,14 +110,18 @@ test('the busiest agent header keeps one 44px row on a 360px phone with its titl
   await page.goto(`/#agents/${id}`)
   const header = page.getByTestId('agent-header')
   await expect(header.getByRole('heading', { name: TITLE, level: 2 })).toBeVisible()
-  await expect(header.getByRole('img', { name: 'running' })).toBeVisible()
-  await expect(header.getByTestId('prs-button')).toBeVisible()
+  await expect(header.getByRole('group', { name: 'Pull requests' }).locator('[data-pr-chip]')).toBeVisible()
   expect(await page.evaluate(headerOverflow)).toEqual([])
   await expectFitsPhone(page, 'busiest agent header at 360px')
   expect((await edgesAtRest(page, header)).height).toBe(HEADER_PX)
   expect(await shownTitleChars(page)).toBeGreaterThanOrEqual(TITLE_CHARS)
-  for (const name of ['Back to agents', 'Stop', 'Agent settings', 'More actions']) {
-    const button = header.getByRole('button', { name, exact: true })
+  const stop = messageBox(page).getByRole('button', { name: 'Stop the agent' })
+  for (const [name, button] of [
+    ...['Back to agents', 'Panel', 'Agent settings', 'More actions'].map(
+      (label) => [label, header.getByRole('button', { name: label, exact: true })] as const,
+    ),
+    ['Stop', stop] as const,
+  ]) {
     await expect(button).toBeInViewport({ ratio: 1 })
     await expectTouchTarget(button, name, 'both')
   }

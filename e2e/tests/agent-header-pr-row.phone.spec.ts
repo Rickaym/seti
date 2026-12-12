@@ -6,8 +6,8 @@ import { openAgentPrs } from './support/phone-agent.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 
 const PR = 'https://github.com/e2e/dashboard/pull/432'
-/** The terminal bar's 44px row and its rule, which the phone agent header shares. */
-const HEADER_PX = 45
+/** The Calm phone header's one row: the name over its second line. */
+const HEADER_PX = 56
 
 async function seedAgent(title: string, prs: readonly string[]): Promise<string> {
   const db = openSeedDb()

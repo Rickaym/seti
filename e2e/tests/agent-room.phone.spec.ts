@@ -1,19 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
+import { messageBox } from './support/calm-chat.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test, unique } from './support/fixtures.js'
-import { appHeader, statusBar } from './support/frame.js'
+import { appHeader } from './support/frame.js'
 import { expectClear, PORTRAIT, safeAreas } from './support/ios.js'
 import { moreRow, tapMoreAction } from './support/phone-agent.js'
 import { edgesAtRest, expectFitsPhone, expectTouchTarget, settled } from './support/phone-layout.js'
 
-/** The terminal bar's 44px row and its rule, which the agent header shares. */
-const HEADER_MAX_PX = 45
-/** One line of reply box plus its padding and rule. */
-const COMPOSER_MAX_PX = 56
-/** Share of the viewport the transcript gets with the keyboard closed. */
-const TRANSCRIPT_SHARE = 0.7
+/** The Calm phone header's one row: the name over its second line. */
+const HEADER_MAX_PX = 56
+/** One line of reply box over its row of controls, with its padding. */
+const COMPOSER_MAX_PX = 112
+/** Share of the viewport the transcript gets over the two-row reply box, keyboard closed. */
+const TRANSCRIPT_SHARE = 0.65
 const NARROWEST = { width: 320, height: 568 }
 
 const assistant = (text: string) =>
@@ -61,7 +62,8 @@ async function seedNeedsYou(): Promise<void> {
 const header = (page: Page) => page.getByTestId('agent-header')
 const transcript = (page: Page) => page.getByRole('region', { name: 'Transcript' })
 const reply = (page: Page) => page.getByLabel('Reply', { exact: true })
-const composer = (page: Page) => page.locator('[class*="@container/composer"]')
+const composer = (page: Page) => messageBox(page)
+const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Tabs' })
 
 async function openAgent(page: Page, title: string, status?: string): Promise<void> {
   const id = await seedAgent(title, status)
@@ -73,16 +75,14 @@ async function heightOf(page: Page, locator: Locator): Promise<number> {
   return (await edgesAtRest(page, locator)).height
 }
 
-test('the agent view keeps the status bar and still gives the chat most of the screen', async ({ page }) => {
+test('the agent view takes the screen from the tabs and still gives the chat most of it', async ({ page }) => {
   await openAgent(page, unique('Room budget'))
   await expect(appHeader(page)).toBeVisible()
-  const bar = statusBar(page)
-  await expect(bar).toBeVisible()
-  const [replyBox, barBox] = [await edgesAtRest(page, composer(page)), await edgesAtRest(page, bar)]
-  expect(barBox.top, 'the status bar sits right under the reply box').toBe(replyBox.bottom)
+  await expect(tabBar(page)).toHaveCount(0)
+  const viewport = page.viewportSize()?.height ?? 0
+  expect((await edgesAtRest(page, composer(page))).bottom, 'the reply box sits on the bottom edge').toBe(viewport)
   expect(await heightOf(page, header(page))).toBeLessThanOrEqual(HEADER_MAX_PX)
   expect(await heightOf(page, composer(page))).toBeLessThanOrEqual(COMPOSER_MAX_PX)
-  const viewport = page.viewportSize()?.height ?? 0
   expect(await heightOf(page, transcript(page))).toBeGreaterThanOrEqual(viewport * TRANSCRIPT_SHARE)
   await expectFitsPhone(page, 'agent view')
 
@@ -92,7 +92,7 @@ test('the agent view keeps the status bar and still gives the chat most of the s
 
   await header(page).getByRole('button', { name: 'Back to agents' }).tap()
   await expect(appHeader(page)).toBeVisible()
-  await expect(statusBar(page)).toBeVisible()
+  await expect(tabBar(page)).toBeVisible()
 })
 
 test('the agent header matches the terminal bar, and the terminal opens from More', async ({ page }) => {
@@ -140,13 +140,18 @@ test('a busy agent on a 320px phone keeps its title, Stop and every control at 4
   const row = header(page)
   const back = row.getByRole('button', { name: 'Back to agents' })
   await expect(back).toHaveAccessibleDescription(/need(s)? you$/)
-  await expect(row.getByTestId('needs-you-badge')).toBeVisible()
-  for (const name of ['Back to agents', 'Stop', 'Agent settings', 'More actions']) {
-    const button = row.getByRole('button', { name, exact: true })
+  await expect(back.locator('[data-section-count]')).toBeVisible()
+  const stop = composer(page).getByRole('button', { name: 'Stop the agent' })
+  for (const [name, button] of [
+    ...['Back to agents', 'Panel', 'Agent settings', 'More actions'].map(
+      (label) => [label, row.getByRole('button', { name: label, exact: true })] as const,
+    ),
+    ['Stop', stop] as const,
+  ]) {
     await expect(button).toBeInViewport({ ratio: 1 })
     await expectTouchTarget(button, name, 'both')
   }
-  await expect(row.getByRole('img', { name: 'running' })).toBeVisible()
+  await expect(row.getByRole('heading', { level: 2 })).toBeVisible()
   expect(await heightOf(page, row)).toBeLessThanOrEqual(HEADER_MAX_PX)
   await expectFitsPhone(page, 'busy agent at 320px')
 })
