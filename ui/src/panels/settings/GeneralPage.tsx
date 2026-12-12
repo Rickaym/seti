@@ -19,7 +19,7 @@ function AppearanceCard() {
   const [calm, setCalm] = useCalmLayout()
   return (
     <SettingsCard title="Appearance">
-      <SettingRow label="Calm layout" description="Seti's new look, arriving a part at a time. Kept per browser.">
+      <SettingRow label="Calm layout" description="Seti's look. Turn it off for the classic layout in this browser.">
         <SettingSwitch
           checked={calm}
           onCheckedChange={setCalm}
