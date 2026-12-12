@@ -27,7 +27,7 @@ import {
 } from './schema-cost.js'
 import { CPU_CAPS } from './schema-cpu.js'
 import { ANDROID_OVERRIDE, DEVICE_SHOW_NAMES, DEVICES, dropOfficialAndroidRow } from './schema-devices.js'
-import { DISK_FLOOR, DISK_WATCH } from './schema-disk.js'
+import { DISK_FLOOR, DISK_WATCH, ROOM_WAIT_RESOURCE } from './schema-disk.js'
 import {
   DREAM_CLONE_SWEEP,
   DREAM_MEMORY_MEASURES,
@@ -382,4 +382,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 199, name: 'task_pr_quiet_until', sql: TASK_PR_QUIET_UNTIL },
   { version: 200, name: 'permission_rule_hits', sql: PERMISSION_RULE_HITS },
   { version: 201, name: 'backup_runs', sql: BACKUP_RUNS },
+  { version: 202, name: 'room_wait_resource', sql: ROOM_WAIT_RESOURCE },
 ]

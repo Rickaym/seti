@@ -13,6 +13,7 @@ const RANKS: Readonly<Record<string, number>> = {
   ea: 5,
   resources: 6,
   disk: 6,
+  memory: 6,
   push: 6,
   backup: 6,
   mcp: 6,

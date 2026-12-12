@@ -2,10 +2,11 @@ import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
 import { floorUnder } from './disk-floor.js'
-import { releaseDiskWait } from './disk-release.js'
+import { releaseDiskWait, type Release } from './disk-release.js'
 import { retryLastPrompt } from './dropped-prompt.js'
 import { errorText } from './error-text.js'
 import { asContinue } from './limit-wait.js'
+import { memoryUnder } from './memory-floor.js'
 import { reportTurnEnd } from './runner.js'
 import { diskWaits } from './store/disk-waits.js'
 import { limitWaits, type LimitWaitRow } from './store/limit-waits.js'
@@ -66,37 +67,51 @@ async function continueOne(row: LimitWaitRow, at: number): Promise<void> {
   })
 }
 
-/** An agent due to go on: since when it waits, and how Seti continues it. */
+/** An agent due to go on: since when, whether the user started it, and how Seti continues it. */
 interface Due {
   task_id: string
   since: string
-  go: (at: number) => Promise<unknown>
+  user: boolean
+  go: (at: number) => Promise<Release | undefined>
+}
+
+const order = (a: Due, b: Due) => {
+  if (a.user !== b.user) {
+    return a.user ? -1 : 1
+  }
+  return a.since === b.since ? a.task_id.localeCompare(b.task_id) : a.since.localeCompare(b.since)
 }
 
 /**
- * The agents due now, the longest waiting first: those whose usage limit reset, and those
- * waiting for disk space once the disk has room. Under the disk floor nothing is due.
+ * The agents due now, user-started turns first, then the longest waiting: those whose usage limit
+ * reset, and those waiting for room once there is room. Under either floor nothing is due.
  */
 async function dueNow(group: number, at: number): Promise<Due[]> {
-  if (floorUnder()) {
+  if (floorUnder() || memoryUnder()) {
     return []
   }
   const limits = (await limitWaits.due(new Date(at).toISOString(), group)).map((row) => ({
     task_id: row.task_id,
     since: row.since,
-    go: async (when: number) => continueOne(row, when),
+    user: false,
+    go: async (when: number) => {
+      await continueOne(row, when)
+      return undefined
+    },
   }))
   const disks = (await diskWaits.due(group)).map((row) => ({
     task_id: row.task_id,
     since: row.since,
+    user: row.user_turn,
     go: async (when: number) => releaseDiskWait(row.task_id, when),
   }))
-  return [...limits, ...disks]
-    .sort((a, b) => (a.since === b.since ? a.task_id.localeCompare(b.task_id) : a.since.localeCompare(b.since)))
-    .slice(0, group)
+  return [...limits, ...disks].sort(order).slice(0, group)
 }
 
-/** Continues the agents due now, the longest waiting first, one group of the pace at a time. */
+/**
+ * Continues the agents due now in order, one group of the pace at a time; the group ends early
+ * once memory has no room for the next turn. Returns how many it tried.
+ */
 export async function continueDue(pace: LimitPace = LIMIT_PACE, at = Date.now()): Promise<number> {
   const due = await dueNow(pace.group, at)
   for (const [index, row] of due.entries()) {
@@ -104,7 +119,9 @@ export async function continueDue(pace: LimitPace = LIMIT_PACE, at = Date.now())
       await (pace.wait ?? pause)(pace.staggerMs)
     }
     try {
-      await row.go(Date.now())
+      if ((await row.go(Date.now())) === 'full') {
+        return index
+      }
     } catch (e) {
       process.stderr.write(`waits: task ${row.task_id}: ${errorText(e)}\n`)
     }
@@ -128,7 +145,7 @@ export function continueNow(pace: LimitPace = LIMIT_PACE): void {
 }
 
 /**
- * Looks for agents due every tick, after a usage limit or for disk space; the first look comes a
+ * Looks for agents due every tick, after a usage limit or for room; the first look comes a
  * tick after start, never at once.
  */
 export function startLimitWaker(pace: LimitPace = LIMIT_PACE): void {

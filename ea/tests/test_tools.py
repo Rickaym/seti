@@ -282,6 +282,29 @@ async def test_an_agent_waiting_for_disk_space_says_how_far_the_disk_is_from_the
     assert "Seti holds 2 messages for it and continues it by itself once the disk has room." in detail
 
 
+async def test_an_agent_waiting_for_memory_says_how_far_memory_is_from_what_a_turn_needs(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    task = next(t for t in fake_seti.tasks if t["id"] == TASK_LOGOUT)
+    task["status"] = "waiting"
+    task["disk_wait"] = {
+        "resource": "memory",
+        "since": "2026-09-27T11:00:00.000Z",
+        "free_bytes": 2_000_000_000,
+        "floor_bytes": 3_840_000_000,
+        "messages": 1,
+    }
+    listed = (await tools.call("list_tasks", {})).text
+    assert (
+        "Fix the logout button: waiting for memory (2 GB free, needs 3.8 GB), continues by itself "
+        "once memory has room" in listed
+    )
+    detail = (await tools.call("get_task", {"task": "logout"})).text
+    assert "Task Fix the logout button is waiting for memory" in detail
+    assert "available memory is under Seti's floor (2 GB free, needs 3.8 GB)" in detail
+    assert "Seti holds 1 message for it and continues it by itself once memory has room." in detail
+
+
 async def test_hand_over_updates(tools: EaTools, fake_seti: FakeSeti) -> None:
     result = await tools.call("hand_over_updates", {"task": "logout"})
     assert result.ok
