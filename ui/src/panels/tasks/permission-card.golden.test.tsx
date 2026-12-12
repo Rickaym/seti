@@ -21,6 +21,7 @@ const REQUEST: PermissionRequest = {
   reason: 'Merge the lease fix',
   caution: null,
   suggestions: [`Bash(${COMMAND})`],
+  narrow: null,
   editable: false,
   prs: [],
   plain: null,

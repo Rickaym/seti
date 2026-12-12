@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { GLOBAL_SHARE, isGlobal } from './lib/e2e-select.mjs'
 import { decodeMap, encodeMap } from './lib/impact-map.mjs'
 import { readJson } from './lib/read-json.mjs'
 import { sourcesAt } from './lib/source-map.mjs'
@@ -12,9 +13,6 @@ const USAGE = `usage:
   node scripts/e2e-impact.mjs resolve <coverage folder> <ui dist folder> <out json>
   node scripts/e2e-impact.mjs merge <commit> <out map> <folder of resolved json>
   node scripts/e2e-impact.mjs globals <map>`
-
-/** A UI file at least this share of specs run selects every spec; e2e-select reads the same. */
-const GLOBAL_SHARE = 0.5
 
 /**
  * @param {string} dir
@@ -152,18 +150,19 @@ function merge(commit, out, dir) {
 }
 
 /**
- * Prints the map's global files as Markdown: those at least half the specs run.
+ * Prints the map's global files as Markdown: those that select every spec.
  * @param {string} file
  */
 function globals(file) {
   const map = decodeMap(fs.readFileSync(file, 'utf8'))
-  const limit = GLOBAL_SHARE * map.specs.length
   const rows = [...map.files]
-    .filter(([, specs]) => specs.size >= limit)
+    .filter(([, specs]) => isGlobal(specs.size, map.specs.length))
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([source, specs]) => `| \`${source}\` | ${String(specs.size)} |`)
   const share = `${String(rows.length)} of ${String(map.files.size)} UI source files`
-  console.log(`\n### Global files\n\n${share} run in at least half of the ${String(map.specs.length)} specs.\n`)
+  console.log(
+    `\n### Global files\n\n${share} run in at least ${String(GLOBAL_SHARE * 100)} percent of the ${String(map.specs.length)} specs.\n`,
+  )
   console.log(['| File | Specs |', '| --- | --- |', ...rows].join('\n'))
 }
 

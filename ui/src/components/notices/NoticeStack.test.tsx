@@ -45,6 +45,7 @@ const call = (n: number, over: Partial<PermissionRequest> = {}): DigestedRequest
   reason: null,
   caution: null,
   suggestions: [],
+  narrow: null,
   editable: false,
   prs: [],
   plain: null,

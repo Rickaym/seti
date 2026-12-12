@@ -1383,10 +1383,10 @@ interrupted only for that.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),
-  `input`, `reason`, `suggestions`, `editable`, `prs` (PERM-16), `plain` (PERM-19), `state`, `edited` (field names,
+  `input`, `reason`, `suggestions`, `narrow` (PERM-35), `editable`, `prs` (PERM-16), `plain` (PERM-19), `state`, `edited` (field names,
   GRD-8), `created_at`, `timeout_at`, `timed_out`. Decisions:
-  `allow` (this call), `always` (adds the suggested allow rules, scope `agent` or `global`),
-  `deny` (optional message to the agent). A call an `ask` rule holds has no suggestions and
+  `allow` (this call), `always` (adds the suggested allow rules, scope `agent` or `global`, or
+  with `narrow` true the request's `narrow` rule instead), `deny` (optional message to the agent). A call an `ask` rule holds has no suggestions and
   offers no `always`, since an allow rule never lifts an ask rule. A card shows the agent's
   description first, cut to two lines with the whole text in a tooltip, then the call, then the
   implementation's own reason line; the agent's reason line reads the description in place of
@@ -1844,6 +1844,35 @@ text/plain`), the message quoted as written and the note then; the card offers i
   The rules list also says, in one muted line, that an Ask rule naming a chat or mail command
   marks it as a sender (PERM-32); Seti does not look for installed programs.
   Why: a fresh install had no rules, so every send and read of a messaging server asked.
+- PERM-34: Each rule the user stores, every agent's and each agent's own, carries `hits`,
+  `last_hit_at` and `hits_since`. A hit is a call the rule decided: the deciding rule of Seti's
+  evaluator where the runtime did the same (PERM-12) or where Seti decides the call itself (Codex,
+  PERM-2, and review rules), the GitHub rule that decides a credentialed write, and the `PushTo`
+  rule that lets one through. A rule made before hits were counted has `hits_since`, the time
+  counting began; any later rule counts from `created_at`. A rule is stale when its last hit, or
+  with none its `hits_since` or `created_at`, is 30 days old or more. A hit MUST NOT be audited,
+  since it would put every tool call in the chain; adding, moving and removing a rule are audited
+  as before, and moving a rule to another behavior starts its count again. The rules list shows,
+  per rule, a muted line such as "12 hits, last 3 days ago" or "Never matched" ("No match since
+  <day>" for a rule older than the count) and a muted Stale mark, never an error colour, and one
+  Stale toggle shows only the stale rules; Remove is the only action on them, one rule at a time.
+  The EA reads the same counts and staleness through `get_security_settings` with `rules`; it and
+  agents still cannot change a rule.
+  Why: Always rules never expired, so a list grew with rules nobody used.
+- PERM-35: A request of kind `tool` whose call has a narrowest rule offers it as `narrow` once the
+  user allowed the same agent's calls with that rule three times, unedited, and the request offers
+  Always with other, broader rules. The narrowest rule is the call's exact command
+  (`Bash(<command>)`), its one absolute file (`Edit(//<path>)` or `Read(//<path>)`), its host
+  (`WebFetch(domain:<host>)`) or its one MCP tool, and only where that text reads back as exactly
+  that: a command with `*`, `?`, parentheses or a line break, a path with a glob character, a
+  relative path, or a parameter rule gets none. No narrow rule is offered for a call an Ask rule
+  holds, a review, a repeat, an egress write, a Codex or Gemini agent's call, a command line that
+  reads as a send (PERM-32), an MCP tool Seti knows sends or deletes (PERM-24), or a tool of Seti's
+  own `seti` and `shared` servers, which reach security settings, credentials and connections.
+  The card offers it as Just this beside the rule's text; only the user's own answer adds it
+  (`always` with `narrow`), at the scope the card's All agents switch sets, and the EA is refused
+  as for any `always` (PERM-17). A `narrow` answer on a request without one is refused (409).
+  Why: approving the same exact call again and again led to broad prefix rules or none.
 
 ### 7.5 Guards
 
@@ -3711,6 +3740,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `stalled`, with retry and removal. A failed upload shows its reason (too large, connection lost,
   or the server's refusal) with the file and in a failure toast. The server gives an upload up
   after `upload_idle` without a byte or `upload_time` in all, and keeps nothing of it.
+- API-32: An image in a draft opens from its chip for marking up with numbered pins, boxes and
+  freehand strokes in one theme colour, with undo and clear, by mouse or by touch; drawing never
+  scrolls the page. Done flattens the marks into a PNG at the image's own resolution in the
+  client, and that PNG takes the attachment's place through the API-18 upload, under the same
+  name with a `.png` extension, which the draft's token follows. Marking up types nothing into the
+  message, and Cancel leaves the attachment as it was.
 - API-19: A message in an agent's chat, a group chat or the assistant renders its sources as
   references. An http or https link inside a sentence keeps its text (a bare URL shows its service
   label, with the Slack channel's name when known) and gains a superscript `[n]` mark; `[^n]`
