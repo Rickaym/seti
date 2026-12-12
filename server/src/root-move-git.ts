@@ -157,22 +157,27 @@ function lostWorktrees(listing: string, work: string): string[] {
   })
 }
 
+const listWorktrees = async (main: string, work: string) =>
+  agentGitAcross(GIT_TIMEOUT_MS, main, { write: false, folders: [work] }, 'worktree', 'list', '--porcelain')
+
+/** The worktrees in `work` of a checkout that git already finds lost; read before a move. */
+export async function lostIn(main: string, work: string): Promise<string[]> {
+  return lostWorktrees(await listWorktrees(main, work), work)
+}
+
 /**
  * Runs `git worktree repair` in each main checkout in its jail, with the whole working folder
- * mounted, then checks that git finds every worktree in it; throws naming the first it lost.
+ * mounted, then checks that git finds every worktree in it but those it had lost before the move
+ * (`already`, at their new paths); throws naming the first it lost. It never prunes.
  */
-export async function repairCheckouts(mains: readonly string[], work: string): Promise<void> {
+export async function repairCheckouts(
+  mains: readonly string[],
+  work: string,
+  already: ReadonlySet<string>,
+): Promise<void> {
   for (const main of mains) {
     await agentGitAcross(GIT_TIMEOUT_MS, main, { write: true, folders: [work] }, 'worktree', 'repair')
-    const listing = await agentGitAcross(
-      GIT_TIMEOUT_MS,
-      main,
-      { write: false, folders: [work] },
-      'worktree',
-      'list',
-      '--porcelain',
-    )
-    const lost = lostWorktrees(listing, work)
+    const lost = lostWorktrees(await listWorktrees(main, work), work).filter((at) => !already.has(at))
     if (lost.length > 0) {
       throw new Error(`git lost the worktree ${lost.join(', ')} of ${main}`)
     }

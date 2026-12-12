@@ -170,7 +170,10 @@ between two steps; an interrupt; a hook at subagent start.
   it needs recreating, and, for a compose project named after a folder that moves, the `-p` that
   keeps it. With detail (`seti roots plan --all`, or `plan <id>`) it also lists
   the folders outside the agent's own that its recent sessions worked in, read only from the
-  working directory each transcript entry records, never from a message. A move of one agent waits
+  working directory each transcript entry records, never from a message, and, per checkout, the
+  worktrees git already lists as lost (their folder gone without `git worktree prune`). The move
+  records those in its manifest, leaves them as they are and never prunes; its git repair fails
+  only for a worktree git finds before the move and loses after it. A move of one agent waits
   for no quiet day but is refused while the agent runs, its session is open or a process uses its
   folders; it runs to its end on the server whatever the client does. `seti roots move --help`
   prints the checklist to follow before moving agents by hand. `move-all` takes only ready agents
@@ -193,7 +196,8 @@ between two steps; an interrupt; a hook at subagent start.
   (transcripts no smaller; a socket, pipe or device may be gone, since it is a process's runtime
   state), every project folder at its new slug with its entries, the transcript
   the next turn resumes (the stored session under the working directory's slug) with its size, git
-  in each clone at its old HEAD with no lost worktree, each share the public route would serve
+  in each clone at its old HEAD with no worktree lost that git found before the move (one lost
+  before is listed as skipped), each share the public route would serve
   (not revoked, not expired) reads its file and has its page, an expired share listed as skipped
   with whether its content was dropped, and in the agent's own
   sandbox that the program a turn starts runs (`--version`) through the mounts a turn gets, a no-op

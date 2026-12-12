@@ -7,7 +7,7 @@ import { agentGitAcross } from './git.js'
 import { within } from './path-within.js'
 import { bindTests, dockerChecks, probeEngine, type EngineProbe } from './root-move-docker-verify.js'
 import { movedFromOf } from './root-move-links.js'
-import { loadManifest, transient, type Manifest } from './root-move-manifest.js'
+import { loadManifest, lostBefore, transient, type Manifest } from './root-move-manifest.js'
 import { rewritten } from './root-move-plan.js'
 import {
   check,
@@ -77,7 +77,7 @@ function manifestChecks(manifest: Manifest): VerifyCheck[] {
   )
 }
 
-/** Git works in each clone at its new path, finds every worktree, and stands where it stood. */
+/** Git works in each clone at its new path, loses no live worktree and stands where it stood. */
 async function gitChecks(manifest: Manifest, row: RootMoveRow): Promise<VerifyCheck[]> {
   const work = row.record?.work
   if (work === null || work === undefined) {
@@ -87,17 +87,21 @@ async function gitChecks(manifest: Manifest, row: RootMoveRow): Promise<VerifyCh
   for (const checkout of manifest.checkouts) {
     const dir = rewritten(checkout.path, [work])
     const mount = { write: false, folders: [work.to] }
+    const already = lostBefore(checkout, work)
     const problem = await (async () => {
       await agentGitAcross(GIT_TIMEOUT_MS, dir, mount, 'status', '--porcelain')
       const listing = await agentGitAcross(GIT_TIMEOUT_MS, dir, mount, 'worktree', 'list', '--porcelain')
       const head = await agentGitAcross(GIT_TIMEOUT_MS, dir, mount, 'rev-parse', 'HEAD')
-      const lost = worktreeEntries(listing).find((entry) => entry.lost && within(realOr(entry.at), realOr(work.to)))
+      const lost = worktreeEntries(listing).find(
+        (entry) => entry.lost && !already.includes(entry.at) && within(realOr(entry.at), realOr(work.to)),
+      )
       if (lost !== undefined) {
         return `git lost the worktree ${lost.at}`
       }
       return head === checkout.git?.head ? null : `HEAD is ${head}, was ${checkout.git?.head ?? 'unknown'}`
     })().catch((e: unknown) => errorText(e))
     checks.push(check(`git in ${dir}`, problem))
+    checks.push(...already.map((at) => skipped(`worktree ${at} of ${dir}`, 'its folder was gone before the move')))
   }
   return checks
 }

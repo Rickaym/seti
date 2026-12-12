@@ -85,6 +85,8 @@ export interface RootMoveCheck {
    * transcript entry records; null unless the dry run was asked for detail.
    */
   outside_paths: string[] | null
+  /** Per checkout, the worktrees git already lost before the move; null unless asked for detail. */
+  lost_worktrees: { checkout: string; worktrees: string[] }[] | null
   /** One line per container and volume of its own Docker engine, with what the move does to it. */
   containers: string[]
   /** Why `move-all` leaves it to a move by hand whatever its kind; null when it does not. */

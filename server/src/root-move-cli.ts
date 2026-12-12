@@ -67,7 +67,7 @@ After each move, check
   3. For a Docker agent, run docker ps -a in one real turn and start one container whose
      paths the plan listed.
   4. In the repository of a worktree, git worktree list --porcelain shows the new path, no
-     prunable entry and not the old path.
+     prunable entry but those the plan listed as lost before the move, and not the old path.
   5. Needs you is empty, and the audit log shows no root move failure or refusal you did not
      expect.
 
@@ -78,7 +78,7 @@ Undo
 
 Afterwards
   1. Run git worktree prune --dry-run in each repository and confirm it lists nothing of a
-     moved agent.
+     moved agent but the worktrees the plan listed as lost before the move.
 `
 
 const say = (line: string) => process.stdout.write(`${line}\n`)
@@ -110,6 +110,9 @@ function printDetail(check: RootMoveCheck): void {
   }
   for (const line of check.containers) {
     say(`  ${line}`)
+  }
+  for (const { checkout, worktrees } of check.lost_worktrees ?? []) {
+    say(`  worktrees of ${checkout} git lost before the move, left as they are: ${worktrees.join(', ')}`)
   }
 }
 
