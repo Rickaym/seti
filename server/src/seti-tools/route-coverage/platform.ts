@@ -221,6 +221,8 @@ export const PLATFORM_ROUTES: CoverageTable = {
     "Check a moved agent. Server refuses delegates: part of the operator's own migration",
   ),
   'GET /api/storage': ea('resource_usage'),
+  'GET /api/storage/backup': ea('resource_usage'),
+  'PUT /api/storage/backup': ea('set_auto_archive'),
   'GET /api/storage/agents/:id/clean': ea('resource_usage'),
   'POST /api/storage/agents/:id/clean': ea('resource_usage'),
   'POST /api/storage/orphans/remove': user(
@@ -236,6 +238,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
     'Automatic clean schedule. Server refuses delegates: deletes on a timer',
   ),
   'GET /api/system': plumbing('Version and system info. Plumbing'),
+  'POST /api/system/canary': plumbing('The launch canary that seti upgrade, roots move and doctor run'),
   'POST /api/team/files': ea('send_file'),
   'GET /api/team/members': ea('read_team_chat'),
   'GET /api/team/members/:taskId': ea('post_team_chat'),

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
-import { calmFrame, menu, menuButton, needsYouList, statusBar } from './support/frame.js'
+import { agentsTabCount, appHeader, calmFrame, menu, menuButton, needsYouList } from './support/frame.js'
 import { expectClear, homeScreenApp, PORTRAIT, recordBadges, safeAreas } from './support/ios.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -80,20 +80,22 @@ test('the Home Screen app asks for push on the tap, and the pressed switch says 
   await expect(toasts(page).filter({ hasText: 'Push on for this device' })).toHaveCount(0)
 })
 
-test('the header, drawer and status bar clear the notch and the home indicator', async ({ page }) => {
+test('the strip, the tabs and More clear the notch and the home indicator', async ({ page }) => {
   await safeAreas(page, PORTRAIT)
   await page.goto('/#agents')
   const button = menuButton(page)
-  await expectClear(page, button, PORTRAIT, 'menu button')
-  await expectClear(page, statusBar(page).getByRole('button').first(), PORTRAIT, 'status bar item')
+  await expectClear(page, button, PORTRAIT, 'More tab')
+  await expectClear(page, appHeader(page).getByRole('button').first(), PORTRAIT, 'strip item')
 
   await button.tap()
-  const drawer = menu(page)
-  await expectClear(page, drawer.getByRole('button').first(), PORTRAIT, 'first drawer item')
-  await expectClear(page, drawer.getByRole('button').last(), PORTRAIT, 'last drawer item')
+  const more = menu(page)
+  await expectClear(page, more.getByRole('button').first(), PORTRAIT, 'first More item')
+  const last = more.getByRole('button').last()
+  await last.scrollIntoViewIfNeeded()
+  await expectClear(page, last, PORTRAIT, 'last More item')
 })
 
-test('the terminal key bar sits on the status bar without a second inset', async ({ page }) => {
+test('the terminal key bar sits on the home indicator inset without a second one', async ({ page }) => {
   await safeAreas(page, PORTRAIT)
   await page.goto('/#agents')
   await menuButton(page).tap()
@@ -103,8 +105,9 @@ test('the terminal key bar sits on the status bar without a second inset', async
   const keys = terminal.getByRole('toolbar', { name: 'Terminal keys' })
   await expect(keys).toBeVisible()
   const key = keys.getByRole('button').first()
-  const [keyBox, barBox] = await Promise.all([key.boundingBox(), statusBar(page).boundingBox()])
-  const gap = (barBox?.y ?? 0) - ((keyBox?.y ?? 0) + (keyBox?.height ?? 0))
+  const keyBox = await key.boundingBox()
+  const floor = (page.viewportSize()?.height ?? 0) - PORTRAIT.bottom
+  const gap = floor - ((keyBox?.y ?? 0) + (keyBox?.height ?? 0))
   expect(gap).toBeGreaterThanOrEqual(0)
   expect(gap).toBeLessThan(PORTRAIT.bottom / 2)
   await expectClear(page, key, PORTRAIT, 'first terminal key')
@@ -115,9 +118,9 @@ test('the app badge follows the Needs you count', async ({ page }) => {
   const id = await seedFailedAgent()
   try {
     await page.goto('/#agents')
-    const item = statusBar(page).getByRole('button', { name: /agents? needs? you/ })
+    const item = agentsTabCount(page)
     await expect(item).toBeVisible()
-    const count = Number((await item.textContent())?.match(/\d+/)?.[0])
+    const count = Number(await item.locator('span[aria-hidden="true"]:not([data-glyph])').textContent())
     await expect.poll(async () => (await badges()).at(-1)).toBe(count)
     await markSeen(id)
     await expect.poll(async () => (await badges()).at(-1), { timeout: 20_000 }).toBe(count - 1)

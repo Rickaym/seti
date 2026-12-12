@@ -16,6 +16,7 @@ import { readWrite, type Read, type Why } from './egress-write-read.js'
 import { deniedAnswer, unansweredAnswer, writeHeadline, writePlain } from './egress-write-words.js'
 import { allowedOwners } from './outward-push.js'
 import { askAboutEgressWrite } from './permission-requests.js'
+import { countRuleHits } from './rule-hits.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
 import { currentToolCall, openCommand } from './tool-calls.js'
 
@@ -42,7 +43,9 @@ async function letThrough(task: Task, { why, held }: Read): Promise<boolean> {
   }
   const owner = held.repo?.split('/')[0]?.toLowerCase()
   if (why === 'outside') {
-    return owner !== undefined && (await allowedOwners(task.id)).has(owner)
+    const rules = owner === undefined ? undefined : (await allowedOwners(task.id)).get(owner)
+    countRuleHits(rules ?? [])
+    return rules !== undefined
   }
   return (await permissionModeOf(task)) === 'bypassPermissions'
 }

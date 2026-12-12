@@ -5,6 +5,7 @@ import { errorText } from './error-text.js'
 import { canPollGithub } from './github-cache.js'
 import { fetchWatchedPrs, viewerLogin, type WatchedPr } from './github.js'
 import { deliverInputs } from './inputs.js'
+import { withActivity } from './pr-activity.js'
 import { unlinkEndedPrs } from './pr-ended.js'
 import { freshPosts, prEvents, type PrPost, type PrReader, type PrSnapshot } from './pr-events.js'
 import { agentEnders, agentPosts, awaitsCi } from './pr-self.js'
@@ -169,7 +170,8 @@ export function createPrInputPoller(deps: PrInputDeps) {
       const previous = await deps.snapshot(url)
       const own = await ownActions(previous, pr, viewer)
       const { inputs, next } = prEvents(previous, pr, { posts: new Set(own.posts.keys()) }, now())
-      await deps.save(url, next)
+      const asked = freshPosts(previous, pr).some((post) => !own.posts.has(post.id))
+      await deps.save(url, withActivity(previous, next, asked, now()))
       if (inputs.length > 0) {
         await deps.changed?.(url)
         for (const listener of await deps.listeners(url)) {

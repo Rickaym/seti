@@ -30,6 +30,7 @@ import type { Alongside } from './pg.js'
 import { openPrompt } from './prompt-open.js'
 import { markQueued } from './queued-prompts.js'
 import { noteRefusedHost } from './refused-hosts.js'
+import { countComparedHit } from './rule-hits.js'
 import { sessionTotal, withTurnCost } from './runtimes/claude/cost.js'
 import { secretAnswers } from './secret-asks.js'
 import { sessionLost } from './session-lost.js'
@@ -211,6 +212,7 @@ const ingest: Ingest = {
   },
   'policy.compared': (_taskId, { count }) => {
     countShadow(count)
+    countComparedHit(count)
   },
   'rewind.settled': async (_taskId, { id, state, reason }) => settleRewind(id, state, reason),
   'session.since': (taskId, { promptId }) => sessionSince.set(taskId, promptId),

@@ -7,6 +7,7 @@ import { navigate } from '@/lib/route'
 import { openStartPage } from '@/lib/start-context'
 import { subtaskRouteId } from '@/lib/subtasks'
 import { AgentBoard } from '@/panels/home/AgentBoard'
+import { ForgottenGroup } from '@/panels/home/ForgottenGroup'
 import { GraphToolbar } from '@/panels/home/GraphToolbar'
 import { GraphView } from '@/panels/home/GraphView'
 import { HomeMetrics } from '@/panels/home/HomeMetrics'
@@ -126,6 +127,12 @@ export function HomePanel() {
           aria-label="Metrics"
           className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l border-border p-4 max-md:w-full max-md:overflow-visible max-md:border-t max-md:border-l-0 max-md:p-3 calm:gap-5 calm:px-4 calm:py-5"
         >
+          <ForgottenGroup
+            tasks={tasks}
+            onOpen={(taskId) => {
+              navigate('agents', taskId)
+            }}
+          />
           {summary === null ? (
             <p className="text-xs text-muted-foreground">Counting what shipped...</p>
           ) : (

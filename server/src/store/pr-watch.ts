@@ -26,6 +26,16 @@ export interface StoredCall {
   runtime?: string | null | undefined
 }
 
+/** A PR linked to an agent that is not archived, as the forgotten-PR rule reads it. */
+export interface QuietLink {
+  task_id: string
+  pr_url: string
+  linked_at: string
+  quiet_until: string | null
+  turn_ended_at: string | null
+  snapshot: PrSnapshot
+}
+
 /** Enough of a task's newest candidate calls to find one that pushed. */
 const PUSH_CALLS = 200
 
@@ -120,6 +130,18 @@ export const prWatch = {
     }
     return byTask
   },
+  /** The polled PRs linked to agents that are not archived, oldest link first. */
+  quietLinks: async (): Promise<QuietLink[]> =>
+    (
+      await sql<(Omit<QuietLink, 'snapshot'> & { snapshot: string })[]>`SELECT p.task_id, p.pr_url, p.linked_at,
+          p.quiet_until, t.turn_ended_at, w.snapshot
+        FROM task_pr p JOIN task t ON t.id = p.task_id JOIN pr_watch w ON w.pr_url = p.pr_url
+        WHERE t.archived_at IS NULL
+        ORDER BY p.task_id, p.linked_at, p.seq`
+    ).map((row) => ({ ...row, snapshot: JSON.parse(row.snapshot) as PrSnapshot })),
+  /** Hides the agent's forgotten PR until `until`; false when the PR is not linked to it. */
+  quietUntil: async (taskId: string, url: string, until: string): Promise<boolean> =>
+    (await sql`UPDATE task_pr SET quiet_until = ${until} WHERE task_id = ${taskId} AND pr_url = ${url}`).count > 0,
   /** Every PR the observer polled, with its last snapshot as JSON text. */
   allSnapshots: async () => sql<{ pr_url: string; snapshot: string }[]>`SELECT pr_url, snapshot FROM pr_watch`,
   snapshot: async (url: string): Promise<PrSnapshot | undefined> => {

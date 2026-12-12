@@ -63,6 +63,7 @@ export const brief = (task: Task | TaskListEntry) => ({
   ...(task.status_line === null ? {} : { status_line: task.status_line }),
   ...(task.last_error === null ? {} : { last_error: task.last_error }),
   ...(task.limit_wait === null ? {} : { limit_wait: task.limit_wait }),
+  ...(task.disk_wait === null ? {} : { disk_wait: task.disk_wait }),
   ...('question' in task && task.question !== null ? { question: task.question } : {}),
   ...(task.archived_at === null ? {} : { archived_at: task.archived_at }),
 })
@@ -91,7 +92,7 @@ const listTasks = setiTool({
 const stopTaskTool = setiTool({
   name: 'stop_task',
   description:
-    "Stop another agent's running turn, or keep one waiting for its usage limit from continuing by itself. You cannot stop yourself.",
+    "Stop another agent's running turn, or keep one waiting for its usage limit or for disk space from continuing by itself. You cannot stop yourself.",
   input: { task: taskRef },
   run: async ({ task: ref }, ctx) => {
     const task = await liveTask(ref)

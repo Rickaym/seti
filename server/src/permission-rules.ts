@@ -184,9 +184,13 @@ export const pendingRequests = async (): Promise<PermissionRequest[]> => permiss
 export const taskRequests = async (taskId: string): Promise<PermissionRequest[]> =>
   (await permissionRequests.recent(taskId, RECENT_REQUESTS)).toReversed()
 
+/** The rules an Always answer keeps: the narrow rule when asked for, else the suggestions. */
+const keptRules = (request: PermissionRequest, input: AnswerPermissionInput): string[] =>
+  input.narrow === true && request.narrow !== null ? [request.narrow] : request.suggestions
+
 /** Keeps the rules Always allow offered for the request, for the agent or for every agent. */
-async function keepRules(task: Task, request: PermissionRequest, scope: PermissionScope): Promise<void> {
-  for (const rule of request.suggestions) {
+async function keepRules(task: Task, rules: readonly string[], scope: PermissionScope): Promise<void> {
+  for (const rule of rules) {
     await addPermissionRule(scope === 'global' ? null : task, { behavior: 'allow', rule })
   }
 }
@@ -211,7 +215,7 @@ async function auditAnswer(
   const kept =
     request.kind === 'repeat'
       ? ' and stopped asking about this repeat'
-      : ` and always allowed ${request.suggestions.join(', ')}`
+      : ` and always allowed ${keptRules(request, input).join(', ')}`
   const always = input.decision === 'always' ? kept : ''
   const changed = edited.length > 0 ? ` with ${edited.join(', ')} edited` : ''
   const by = answeredBy(allow, onWord, request.id)
@@ -230,7 +234,7 @@ async function auditAnswer(
       ...(request.kind === 'repeat' ? { repeat: true } : {}),
       ...(request.kind === 'review' ? { review: true } : {}),
       ...(edited.length > 0 ? { edited: [...edited], edited_lengths: [...lengths] } : {}),
-      ...(input.decision === 'always' ? { scope: input.scope ?? 'agent', rules: request.suggestions } : {}),
+      ...(input.decision === 'always' ? { scope: input.scope ?? 'agent', rules: keptRules(request, input) } : {}),
       ...(input.message === undefined || input.message === '' ? {} : { message: input.message }),
     },
   })
@@ -283,6 +287,9 @@ async function answerable(task: Task, requestId: string, input: AnswerPermission
   if (input.decision === 'always' && request.suggestions.length === 0 && request.kind !== 'repeat') {
     throw new HttpError(409, 'This call has no rule to always allow; allow it once instead')
   }
+  if (input.narrow === true && (input.decision !== 'always' || request.narrow === null)) {
+    throw new HttpError(409, 'This call offers no narrower rule; allow it once or always instead')
+  }
   return request
 }
 
@@ -328,7 +335,7 @@ export async function answerPermission(
   }
   noteUserPart(task.id)
   if (input.decision === 'always') {
-    await keepRules(task, settled, input.scope ?? 'agent')
+    await keepRules(task, keptRules(settled, input), input.scope ?? 'agent')
   }
   await auditAnswer(task, settled, input, { edited: names, lengths, onWord })
   if (!deny) {

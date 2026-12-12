@@ -7,11 +7,11 @@ export const agentPanel = (page: Page) => page.getByRole('region', { name: 'Agen
 
 type TabName = 'Files' | 'Diff' | 'Terminal' | 'Processes'
 
-/** One of the panel's tabs, which may say how many processes run or how many files changed. */
+/** One of the panel's tabs, which may count processes running, files changed and notes. */
 export const panelTab = (page: Page, name: TabName) =>
   agentPanel(page)
     .getByRole('tablist', { name: 'Panel tabs' })
-    .getByRole('tab', { name: new RegExp(`^${name}(, \\d+ (running|changed files?))?$`, 'u') })
+    .getByRole('tab', { name: new RegExp(`^${name}(, \\d+ (running|changed files?))?(, \\d+ notes?)?$`, 'u') })
 
 /** The terminals of the agent's folder, as sub-tabs of the Terminal tab. */
 export const terminalTabs = (page: Page) =>

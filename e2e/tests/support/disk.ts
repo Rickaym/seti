@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { DiskHealth, DiskLevel, StorageOverview, SystemInfo } from '@seti/shared'
+import { NO_DISK_FLOOR, type DiskHealth, type DiskLevel, type StorageOverview, type SystemInfo } from '@seti/shared'
 
 const GB = 1024 ** 3
 
@@ -10,6 +10,7 @@ export function diskHealth(level: Exclude<DiskLevel, 'ok'>): DiskHealth {
     level,
     checked_at: new Date().toISOString(),
     paused: level === 'failure' ? ['nightly dreams', 'EA search indexing'] : [],
+    floor: NO_DISK_FLOOR,
     disks: [
       {
         path: '/srv/seti',

@@ -256,6 +256,29 @@ async function nightSweep(night: string, windowEnd: number): Promise<void> {
 }
 
 /**
+ * Sweeps agents' roots and finished clones now, as when a disk goes under Seti's floor, counted
+ * as today's night, unless a sweep runs already. A busy host does not hold it back, since it
+ * frees space.
+ */
+export function sweepClonesNow(at = Date.now()): void {
+  if (sweeping !== null) {
+    return
+  }
+  const night = new Date(at).toISOString().slice(0, 10)
+  const deadline = at + CLONE_SWEEP_MS
+  sweeping = runJob(`dream clones ${night} disk floor`, async () => {
+    await sweepRoots({ night, deadline })
+    await sweepClones({ night, deadline })
+  })
+    .catch((e: unknown) => {
+      process.stderr.write(`dreams: the clone sweep for the disk floor stopped: ${errorText(e)}\n`)
+    })
+    .finally(() => {
+      sweeping = null
+    })
+}
+
+/**
  * Starts the night's sweep in the background unless it runs already or the host is busy; the
  * dream ticker asks every minute of the window, and a sweep that ended tonight does nothing.
  */

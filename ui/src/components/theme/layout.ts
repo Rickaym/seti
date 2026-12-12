@@ -3,9 +3,9 @@ import { useSyncExternalStore } from 'react'
 const LAYOUT_KEY = 'seti.layout'
 
 const listeners = new Set<() => void>()
-let chosen = false
+let chosen = true
 
-/** Whether this browser shows the Calm layout; off unless turned on here. */
+/** Whether this browser shows the Calm layout; on unless turned off here. */
 function calmLayout(): boolean {
   try {
     const stored = localStorage.getItem(LAYOUT_KEY)

@@ -23,13 +23,16 @@ from seti_ea.asks import (
 )
 from seti_ea.changelog_tools import CHANGELOG_SCAN, WHATS_NEW, WHATS_NEW_OFF, changelog_lines
 from seti_ea.clock import CURRENT_CLOCK, zone_label
+from seti_ea.forgotten import forgotten_line
 from seti_ea.format import (
     CI_WORDS,
     PR_URL,
     ago,
     and_list,
     asked,
+    canary_line,
     clip,
+    disk_wait,
     duration,
     headings,
     limit_wait,
@@ -306,10 +309,11 @@ TOOL_SPECS: list[ToolSpec] = [
     LIST_WORKSPACES_SPEC,
     ToolSpec(
         "seti_overview",
-        "A compact picture of what is going on in Seti: running and failed tasks, updates waiting, "
-        "the user's PRs with failing CI or conflicts, notable events in the last hour and account "
-        "limits. The live context note holds most of it; use this when the "
-        "note is missing or for account limits and the audit log.",
+        "A compact picture of what is going on in Seti: running and failed tasks, forgotten agents "
+        "resting on a quiet PR, updates waiting, the user's PRs with failing CI or conflicts, notable "
+        "events in the last hour, account limits and the launch check, which says whether agents' "
+        "sandboxes still start after an upgrade or a move. The live context note holds most of it; use this "
+        "when the note is missing or for account limits and the audit log.",
         {
             "changelog": {
                 "type": "boolean",
@@ -478,8 +482,8 @@ TOOL_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "stop_task",
-        "Stop a running task's current turn, or keep a task waiting for its usage limit from continuing "
-        "by itself. Ask first unless the user named this one agent to stop.",
+        "Stop a running task's current turn, or keep a task waiting for its usage limit or for disk space "
+        "from continuing by itself. Ask first unless the user named this one agent to stop.",
         {"task": TASK_REF},
         ["task"],
     ),
@@ -805,9 +809,17 @@ def todo_line(task: Mapping[str, Any]) -> str | None:
 
 
 def wait_note(task: Mapping[str, Any], now: datetime) -> str:
-    """`, continues by itself in 2 hours` for a task waiting for its usage limit, else nothing."""
+    """`, continues by itself in 2 hours` for a task waiting for its usage limit or for disk
+    space, else nothing."""
+    if disk_wait(task):
+        return f" ({disk_wait(task)}), continues by itself once the disk has room"
     words = limit_wait(task, now)
     return f", {words}" if words else ""
+
+
+def state_word(task: Mapping[str, Any]) -> str:
+    """The status in words, naming disk space for a task that waits for it."""
+    return "waiting for disk space" if disk_wait(task) else status_word(shown_status(task))
 
 
 def shown_status(task: Mapping[str, Any]) -> str:
@@ -1257,9 +1269,7 @@ class EaTools:
                 "" if ref or len(names) < 2 else f" in {names.get(str(t.get('workspace_id')), 'a workspace')}"
             )
             seen = ", not seen yet" if t.get("unseen") is True else ""
-            state = (
-                f"{status_word(shown_status(t))}{question_note(t)}{status_note(t)}{wait_note(t, now)}{seen}"
-            )
+            state = f"{state_word(t)}{question_note(t)}{status_note(t)}{wait_note(t, now)}{seen}"
             lines.append(
                 f"- {title_of(t)}{where}: {state}, {task_repos(t)}, updated {ago(t.get('updated_at'), now)}"
             )
@@ -1322,7 +1332,7 @@ class EaTools:
         now = self._now()
         worktree = " in a worktree" if task.get("worktree") is True else ""
         lines = [
-            f"Task {title_of(task)} is {status_word(shown_status(task))}, in {task_repos(task)}"
+            f"Task {title_of(task)} is {state_word(task)}, in {task_repos(task)}"
             f"{worktree}. Started {ago(task.get('created_at'), now)}, last change "
             f"{ago(task.get('updated_at'), now)}. Cost so far at API prices {money(task.get('cost_usd'))}."
         ]
@@ -1348,6 +1358,12 @@ class EaTools:
         if limit_wait(task, now):
             reason = clip(str((task.get("limit_wait") or {}).get("reason")), 160)
             lines.append(f"A usage limit stopped its turn ({reason}); it {limit_wait(task, now)}.")
+        if disk_wait(task):
+            held = plural(int((task.get("disk_wait") or {}).get("messages") or 0), "message")
+            lines.append(
+                f"Its turn could not start: the disk is under Seti's floor ({disk_wait(task)}). Seti holds "
+                f"{held} for it and continues it by itself once the disk has room."
+            )
         outward = task.get("outward_count")
         if isinstance(outward, int) and outward > 0:
             lines.append(f"It made {plural(outward, 'call')} that reach outside the machine.")
@@ -2627,11 +2643,12 @@ class EaTools:
             if not isinstance(user, SetiError):
                 text = f"{text}\n{themes_text(listing, user)}"
             return ToolResult(text, "Read Seti's mods")
-        tasks, prs, audit, account = await asyncio.gather(
+        tasks, prs, audit, account, system = await asyncio.gather(
             _attempt(self._tasks()),
             _attempt(self._open_prs()),
             _attempt(self._seti.get("/audit", {"limit": AUDIT_PAGE})),
             _attempt(self._seti.get("/account")),
+            _attempt(self._seti.get("/system")),
         )
         now = self._now()
         lines: list[str] = []
@@ -2639,6 +2656,7 @@ class EaTools:
             lines.append(f"Tasks unavailable: {tasks.title}.")
         else:
             lines.append(self._overview_tasks(tasks))
+            lines.append(forgotten_line(tasks, now))
             waiting, failed = await self._waiting_across(tasks)
             if waiting:
                 shown = ", ".join(f"{title_of(t)} ({len(u)})" for t, u in waiting[:4])
@@ -2651,6 +2669,7 @@ class EaTools:
         lines.append(self._overview_prs(prs))
         lines.extend(self._overview_audit(audit, now))
         lines.extend(self._overview_account(account))
+        lines.append(canary_line(system))
         return ToolResult("\n".join(line for line in lines if line), "Read the Seti overview")
 
     async def _metrics(self) -> ToolResult:

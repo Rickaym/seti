@@ -30,6 +30,7 @@ import { slashRefusal } from './mods/commands.js'
 import { setTaskNotificationsMuted } from './notifications.js'
 import { setTaskUnsandboxedProxy } from './proxy-switch.js'
 import { removeQueued } from './queued-removal.js'
+import { quietLinksByTask, quietPrOf } from './quiet-prs.js'
 import { endSession, openQuerySince, runTurn, sessionState, stopSessionTask } from './runner.js'
 import { changeSetiControl } from './seti-control-note.js'
 import { closeAgentChats } from './side-chat/chats.js'
@@ -56,9 +57,13 @@ import { countWorkspaces, setTaskWorkspace } from './workspaces.js'
 /** Most rows yield no line or share one with a tool result, so read several rows per line. */
 export { stopTask, taskDigest, transcriptPage } from './task-transcript.js'
 
-/** Every agent that is not archived, with the states of the PRs linked to it or its subagents. */
+/**
+ * Every agent that is not archived, with the states of the PRs linked to it or its subagents, and
+ * its PR that went quiet while it rests.
+ */
 export async function taskListEntries(): Promise<TaskListEntry[]> {
-  const [list, states] = await Promise.all([tasks.list(), prWatch.allTaskStates()])
+  const [list, states, links] = await Promise.all([tasks.list(), prWatch.allTaskStates(), quietLinksByTask()])
+  const now = Date.now()
   return Promise.all(
     list.map(async (task) => {
       const subtasks = await subtaskBriefs(task.id, openQuerySince(task.id))
@@ -69,6 +74,7 @@ export async function taskListEntries(): Promise<TaskListEntry[]> {
         todos: await agentTodos(task.id),
         pr_states: prStates(states.get(task.id) ?? {}, shown),
         question: await askedQuestion(task),
+        quiet_pr: quietPrOf(task, links.get(task.id) ?? [], now),
       }
     }),
   )

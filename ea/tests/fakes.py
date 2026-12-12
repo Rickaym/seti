@@ -718,6 +718,7 @@ class FakeSeti:
     shared_tools: list[dict[str, Any]] = field(default_factory=list)
     account: dict[str, Any] = field(default_factory=default_account)
     account_limits: dict[str, Any] = field(default_factory=default_account_limits)
+    system: dict[str, Any] = field(default_factory=lambda: {"canary": None})
     runtimes: dict[str, Any] = field(default_factory=default_runtimes)
     runtime_capabilities: dict[str, Any] = field(default_factory=default_runtime_capabilities)
     changelog: dict[str, Any] = field(default_factory=default_changelog)
@@ -1419,6 +1420,8 @@ class FakeSeti:
                 return ok(self.shared_tools)
             case ["account"]:
                 return ok(self.account)
+            case ["system"]:
+                return ok(self.system)
             case ["account", "limits"]:
                 return ok(self.account_limits)
             case ["runtimes"]:
@@ -1622,6 +1625,8 @@ class FakeSeti:
                 return ok({**task, "status": "stopped"}) if task else err(404, "Task not found")
             case ["tasks", task_id, "prs"] | ["tasks", task_id, "subtasks", _, "prs"]:
                 return ok(self._task(task_id))
+            case ["tasks", _, "quiet-pr", "dismiss"]:
+                return ok({"dismissed": True})
             case ["tasks", task_id, "shells", shell_id, "stop"]:
                 view = self.processes.get(task_id, {"shells": []})
                 shell = next((s for s in view["shells"] if s["id"] == shell_id), None)

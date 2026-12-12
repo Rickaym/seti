@@ -43,6 +43,15 @@ async def test_overview_covers_every_area(tools: EaTools, fake_seti: FakeSeti) -
     assert not fake_seti.posts()
 
 
+async def test_overview_names_forgotten_agents(tools: EaTools, fake_seti: FakeSeti) -> None:
+    fake_seti.tasks[1]["quiet_pr"] = {"url": PR_SETI, "since": "2026-09-23T09:00:00.000Z", "cause": "review"}
+    result = await tools.call("seti_overview", {})
+    assert result.text.splitlines()[1] == (
+        "Forgotten: 1 resting agent with a quiet PR: Fix the logout button "
+        "(seti PR 28 quiet for 4 days, a review or comment waits on it)."
+    )
+
+
 async def test_overview_names_agents_asking_the_user(tools: EaTools, fake_seti: FakeSeti) -> None:
     fake_seti.tasks[1]["asking"] = True
     result = await tools.call("seti_overview", {})
@@ -68,6 +77,14 @@ async def test_overview_flags_account_limits(tools: EaTools, fake_seti: FakeSeti
     result = await tools.call("seti_overview", {})
     assert "Account problem: Claude Code is not logged in." in result.text
     assert "Usage is high: 5-hour window 91 percent used, resets in 1 hour." in result.text
+
+
+async def test_overview_ends_with_the_launch_check(tools: EaTools, fake_seti: FakeSeti) -> None:
+    line = 'Launch check failed after the upgrade: "Docs": bwrap exited 1: Can\'t mkdir parents.'
+    fake_seti.system["canary"] = {"state": "failed", "trigger": "upgrade", "line": line}
+    result = await tools.call("seti_overview", {})
+    assert result.text.splitlines()[-1] == line
+    assert gets(fake_seti, "/api/system") == [{}]
 
 
 async def test_overview_survives_failing_sections(tools: EaTools, fake_seti: FakeSeti) -> None:

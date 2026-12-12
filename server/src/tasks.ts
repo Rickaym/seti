@@ -19,6 +19,7 @@ import { capabilityCache } from './capabilities.js'
 import { requireRuntime } from './codex-status.js'
 import { securityGain } from './credential-access.js'
 import { tasks, type BackfillMessage } from './db.js'
+import { refuseUnderFloor } from './disk-hold.js'
 import { fromEa, promptAuthor, refuseAgent, refuseDelegates, refuseOtherAgent } from './ea-guard.js'
 import { watchPrLinked } from './ea-watch.js'
 import { HttpError } from './http.js'
@@ -98,12 +99,16 @@ async function auditCreated(task: Task, actor: AuditActor): Promise<void> {
   })
 }
 
-/** Creates the task row and its own fresh root, calls onCreated, then starts the first turn. */
+/**
+ * Creates the task row and its own fresh root, calls onCreated, then starts the first turn. Under
+ * the disk floor no new agent starts, for anyone.
+ */
 export async function startTask(
   input: TaskRequest,
   onCreated?: (taskId: string) => void | Promise<void>,
   actor: AuditActor = 'user',
 ): Promise<Task> {
+  await refuseUnderFloor()
   const packIds = input.context_pack_ids ?? (await contextPacks.linkedByDefault())
   await contextPacks.assertLinkable(packIds)
   await setiPlugins.assertExist(input.disabled_plugin_ids)

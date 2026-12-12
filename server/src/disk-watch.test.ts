@@ -1,4 +1,4 @@
-import type { DiskHealth } from '@seti/shared'
+import { NO_DISK_FLOOR, type DiskHealth } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { announce, checkDisks, diskLine } from './disk-watch.js'
 import { auditEvents } from './store/audit.js'
@@ -10,6 +10,7 @@ const health = (level: DiskHealth['level']): DiskHealth => ({
   level,
   checked_at: new Date().toISOString(),
   paused: level === 'failure' ? ['nightly dreams', 'EA search indexing'] : [],
+  floor: NO_DISK_FLOOR,
   disks: [
     {
       path: '/data',

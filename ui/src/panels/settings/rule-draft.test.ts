@@ -8,6 +8,9 @@ const rule = (behavior: PermissionRule['behavior'], text: string): PermissionRul
   behavior,
   rule: text,
   created_at: '2026-12-02T00:00:00.000Z',
+  hits: 0,
+  last_hit_at: null,
+  hits_since: null,
 })
 
 describe('readDraft', () => {

@@ -1,8 +1,5 @@
-import fs from 'node:fs'
-import http from 'node:http'
-import os from 'node:os'
-import path from 'node:path'
 import type { RootMoveCheck, RootMoveResult, RootUndoResult, RootVerifyCheck } from '@seti/shared'
+import { callSeti, sayCanary } from './local-api.js'
 
 const USAGE = `Usage: seti roots <command>
 
@@ -12,7 +9,8 @@ Commands:
   plan [<agent id>]    dry run: what each agent's move would rename, with sizes, or why not
   plan --all           the dry run for every agent with detail: extra folders kept, home folders
                        it loses, and folders its recent sessions worked in outside its own
-  move <agent id>      move one idle agent now, after writing a manifest of its old layout;
+  move <agent id>      move one idle agent now, after writing a manifest of its old layout, then
+                       start its sandbox with its runtime (the launch canary);
                        seti roots move --help prints the checklist to follow first
   verify <agent id>    check a moved agent without running a turn; prints a table
   move-all             move every ready agent of a kind a verified move vouches for, verifying
@@ -66,45 +64,10 @@ Afterwards
      moved agent.
 `
 
-const home = process.env.SETI_HOME ?? path.join(os.homedir(), '.seti')
-const envFile = path.join(home, 'seti.env')
-if (fs.existsSync(envFile)) {
-  process.loadEnvFile(envFile)
-}
-const port = Number(process.env.SETI_PORT ?? '3006')
-const tokenFile =
-  process.env.SETI_TOKEN_FILE ??
-  path.join(process.env.SETI_CREDENTIALS_DIR ?? path.join(home, 'credentials'), 'local-token-user')
-
 const say = (line: string) => process.stdout.write(`${line}\n`)
 
-/** One call to the running Seti on loopback with the user's local token; its data or a throw. */
-async function call<T>(method: 'GET' | 'POST', route: string): Promise<T> {
-  const token = fs.readFileSync(tokenFile, 'utf8').trim()
-  const body = method === 'POST' ? '{}' : null
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Host: `seti.localhost:${String(port)}`,
-    ...(body === null ? {} : { 'Content-Type': 'application/json', 'Content-Length': String(body.length) }),
-  }
-  const answer = await new Promise<{ status: number; text: string }>((resolve, reject) => {
-    const options = { host: '127.0.0.1', port, method, path: `/api/root-moves${route}`, headers }
-    const request = http.request(options, (res) => {
-      const chunks: Buffer[] = []
-      res.on('data', (chunk: Buffer) => chunks.push(chunk))
-      res.on('end', () => {
-        resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') })
-      })
-    })
-    request.on('error', reject)
-    request.end(body ?? undefined)
-  })
-  const parsed = JSON.parse(answer.text) as { data?: T; error?: { detail?: string } }
-  if (answer.status !== 200 || parsed.data === undefined) {
-    throw new Error(`Seti answered ${String(answer.status)}: ${parsed.error?.detail ?? answer.text}`)
-  }
-  return parsed.data
-}
+/** One call to the roots routes of the running Seti. */
+const call = async <T>(method: 'GET' | 'POST', route: string): Promise<T> => callSeti<T>(method, `/root-moves${route}`)
 
 const mb = (bytes: number, capped: boolean) => `${(bytes / 1024 ** 2).toFixed(1)} MB${capped ? ' or more' : ''}`
 
@@ -168,8 +131,10 @@ async function plan(id: string | undefined): Promise<number> {
   return 0
 }
 
+type Moved = 'moved' | 'left' | 'failed'
+
 /** Moves one agent: moved, left where it is for now, or tried and failed. */
-async function move(id: string): Promise<'moved' | 'left' | 'failed'> {
+async function move(id: string): Promise<Moved> {
   const result = await call<RootMoveResult>('POST', `/${encodeURIComponent(id)}/move`)
   if (result.moved) {
     say(`MOVED ${id}`)
@@ -178,6 +143,20 @@ async function move(id: string): Promise<'moved' | 'left' | 'failed'> {
   }
   say(`${result.failed ? 'FAILED' : 'LEFT'} ${id}: ${result.reason ?? ''}`)
   return result.failed ? 'failed' : 'left'
+}
+
+/** Starts each moved agent's sandbox with its runtime, as its next turn would; false on a failure. */
+async function canary(moved: readonly string[]): Promise<boolean> {
+  return moved.length === 0 || (await sayCanary('move', moved, say)).state !== 'failed'
+}
+
+async function moveOne(id: string): Promise<number> {
+  const outcome = await move(id)
+  if (outcome === 'failed') {
+    return 1
+  }
+  const started = await canary(outcome === 'moved' ? [id] : [])
+  return started ? 0 : 1
 }
 
 async function verify(id: string): Promise<number> {
@@ -197,28 +176,28 @@ async function undo(id: string): Promise<number> {
   return result.undone ? 0 : 1
 }
 
-/** Moves one agent and verifies it; a failed verify undoes it. False when the run must stop. */
-async function moveVerified(id: string): Promise<boolean> {
+/** Moves one agent and verifies it; a failed verify undoes it and counts as failed. */
+async function moveVerified(id: string): Promise<Moved> {
   const outcome = await move(id)
   if (outcome !== 'moved') {
-    return outcome === 'left'
+    return outcome
   }
   if ((await verify(id)) === 0) {
     say(`VERIFIED ${id}`)
-    return true
+    return 'moved'
   }
   say(`FAILED VERIFY ${id}; taking its move back`)
   if ((await undo(id)) !== 0) {
     say(`Could not take the move of ${id} back; run seti roots undo ${id} once you have looked`)
   }
-  return false
+  return 'failed'
 }
 
 /**
  * Moves every ready agent in turn, after naming each skipped one with its reason, and verifies
  * each right after its move. An agent waits, HELD, until a move of its kind made since kinds
  * were recorded passed verify. The first failed move, or failed verify, which is undone, stops
- * the run.
+ * the run. The agents it moved then get the launch canary.
  */
 async function moveAll(flags: readonly string[]): Promise<number> {
   if (flags.length > 0) {
@@ -235,21 +214,27 @@ async function moveAll(flags: readonly string[]): Promise<number> {
     say(`HELD ${check.task_id}: no move of its kind (${kind}) passed verify yet; move and verify one by hand first`)
   }
   const vouched = ready.filter((check) => check.kind_verified)
+  const moved: string[] = []
   for (const check of vouched) {
-    if (!(await moveVerified(check.task_id))) {
+    const outcome = await moveVerified(check.task_id)
+    if (outcome === 'failed') {
       say('Stopped at the first failure; no later agent was touched.')
+      await canary(moved)
       return 1
+    }
+    if (outcome === 'moved') {
+      moved.push(check.task_id)
     }
   }
   say(`Done: ${String(vouched.length)} ready agent(s) moved and verified.`)
-  return 0
+  return (await canary(moved)) ? 0 : 1
 }
 
 /** The command for one agent, or null for one this command line does not name. */
 function forAgent(command: string): ((id: string) => Promise<number>) | null {
   switch (command) {
     case 'move':
-      return async (id) => ((await move(id)) === 'failed' ? 1 : 0)
+      return moveOne
     case 'verify':
       return verify
     case 'undo':

@@ -1,10 +1,11 @@
 import { RESENT_NOTE, type TaskStatus } from '@seti/shared'
-import type { SendOutcome } from './agent-session.js'
 import { refuseArchived } from './archive-guard.js'
 import { inBackground } from './background.js'
 import { messages, tasks } from './db.js'
+import { refuseUnderFloor } from './disk-hold.js'
 import { HttpError } from './http.js'
 import { appendMessage, isRunning, openWarmSession, runTurn, sessionState } from './runner.js'
+import type { TurnOutcome } from './session-control.js'
 import { inLane } from './task-lane.js'
 import { firstUnstarted } from './unstarted.js'
 
@@ -34,6 +35,7 @@ async function retryUnstarted(taskId: string): Promise<string | null> {
       return null
     }
     refuseArchived(task)
+    await refuseUnderFloor()
     await openWarmSession(taskId)
     return first
   })
@@ -43,7 +45,7 @@ async function retryUnstarted(taskId: string): Promise<string | null> {
  * Sends the task's last message again, unchanged and marked with who wrote it, as after a failed
  * turn. After a session that could not start, the messages it kept go instead.
  */
-export async function retryLastPrompt(taskId: string): Promise<{ prompt: string; outcome: SendOutcome }> {
+export async function retryLastPrompt(taskId: string): Promise<{ prompt: string; outcome: TurnOutcome }> {
   const kept = await retryUnstarted(taskId)
   if (kept !== null) {
     return { prompt: kept, outcome: 'started' }

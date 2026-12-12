@@ -122,6 +122,14 @@ def limit_wait(task: Mapping[str, Any], now: datetime) -> str:
     return f"continues by itself {until(wait.get('continues_at'), now)}"
 
 
+def disk_wait(task: Mapping[str, Any]) -> str:
+    """`8.0 GB free, floor 10.0 GB` for a task waiting for disk space, else empty."""
+    wait = task.get("disk_wait")
+    if task.get("status") != "waiting" or not isinstance(wait, dict):
+        return ""
+    return f"{size_words(wait.get('free_bytes'))} free, floor {size_words(wait.get('floor_bytes'))}"
+
+
 def asked(task: dict[str, Any]) -> str:
     """The question a task's last turn ended on, kept short; empty when it asks nothing."""
     question = task.get("question")
@@ -357,6 +365,12 @@ def matching_lines(text: str, query: str, limit: int) -> list[str]:
 def _seconds(ms: Any) -> str:
     value = float(ms) / 1000 if isinstance(ms, int | float) else 0.0
     return f"{value:.0f} seconds" if value >= 10 else f"{value:.1f} seconds"
+
+
+def canary_line(system: Any) -> str:
+    """The launch canary's line from Seti's system read: whether agents' sandboxes start."""
+    canary = system.get("canary") if isinstance(system, dict) else None
+    return clip(str(canary.get("line", "")), 400) if isinstance(canary, dict) else ""
 
 
 def schedule_health(health: Any) -> str:

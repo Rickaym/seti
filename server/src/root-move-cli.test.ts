@@ -69,6 +69,14 @@ async function trashed(agent: OldAgent): Promise<number> {
   return item?.id ?? 0
 }
 
+/** Whether a sandbox start, which the launch check after a move makes, writes the file. */
+const startWrites = (file: string, agent: OldAgent) =>
+  file === agent.sandbox || file.startsWith(`${agent.sandbox}${path.sep}`) || path.basename(file) === 'config.worktree'
+
+/** The listing without what a sandbox start writes: its state and git's per-worktree config. */
+const outsideSandbox = (all: Map<string, string>, agent: OldAgent) =>
+  new Map([...all].filter(([file]) => !startWrites(file, agent)))
+
 const trashPath = async (id: number) =>
   (await sql<{ original_path: string }[]>`SELECT original_path FROM trash_item WHERE id = ${id}`).at(0)?.original_path
 
@@ -89,13 +97,14 @@ describe('seti roots, run as the operator runs it', () => {
     const moved = await roots('move', agent.task.id)
     expect(moved).toMatchObject({ code: 0 })
     expect(moved.out).toContain(`MOVED ${agent.task.id}`)
+    expect(moved.out).toMatch(/^(Launch check passed|Sandbox unavailable) after the root move: .+\.$/m)
     const root = (await reload(agent.task.id)).root ?? ''
     expect(await trashPath(item)).toBe(path.join(root, 'rw', 'work', 'notes', 'old.md'))
     const undone = await roots('undo', agent.task.id)
     expect(undone).toMatchObject({ code: 0 })
     expect(undone.out).toContain(`UNDONE ${agent.task.id}`)
     expect(await trashPath(item)).toBe(path.join(agent.work, 'notes', 'old.md'))
-    expect(await listing()).toEqual(before)
+    expect(outsideSandbox(await listing(), agent)).toEqual(outsideSandbox(before, agent))
 
     expect((await roots('move', agent.task.id)).code).toBe(0)
     const verified = await roots('verify', agent.task.id)
@@ -179,6 +188,18 @@ describe('seti roots, run as the operator runs it', () => {
     expect((await reload(broken.task.id)).cwd).toBe(broken.clone)
     expect(await rootMoves.get(last.task.id)).toBeUndefined()
     expect(mine(await listing(), last.task.id)).toEqual(mine(before, last.task.id))
+  }, 300_000)
+
+  it('moves an unsandboxed agent, and its launch check has no sandbox to start, which is no failure', async () => {
+    await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE archived_at IS NULL`
+    const agent = await nestedAgent('Cli unsandboxed', { sandbox: false })
+    const moved = await roots('move', agent.task.id)
+    expect(moved.code, moved.out).toBe(0)
+    expect(moved.out).toContain(`MOVED ${agent.task.id}`)
+    expect(moved.out).toMatch(
+      /^(Launch check skipped after the root move: "Cli unsandboxed" runs outside the sandbox|Sandbox unavailable after the root move)/m,
+    )
+    expect((await roots('undo', agent.task.id)).code).toBe(0)
   }, 300_000)
 
   it('prints the checklist to follow before a move', async () => {

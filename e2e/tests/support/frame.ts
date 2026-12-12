@@ -1,21 +1,28 @@
-import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { chooseCalm, LAYOUT_KEY } from './calm-layout.js'
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { chooseClassic, LAYOUT_KEY } from './calm-layout.js'
 
 /** The frame a page draws: classic, or Calm behind the layout switch. */
 export type Layout = 'classic' | 'calm'
 
 const layouts = new WeakMap<BrowserContext, Layout>()
 
-/** Draws the context's pages in the layout; Calm goes through the switch's own entry. */
+/** Draws the context's pages in the layout: Calm by default, classic through the switch's entry. */
 export async function startLayout(context: BrowserContext, layout: Layout): Promise<void> {
   layouts.set(context, layout)
-  if (layout === 'calm') {
-    await context.addInitScript(chooseCalm, LAYOUT_KEY)
+  if (layout === 'classic') {
+    await context.addInitScript(chooseClassic, LAYOUT_KEY)
   }
 }
 
 /** Whether the page draws the Calm frame. */
 export const calmFrame = (page: Page) => layouts.get(page.context()) === 'calm'
+
+/** Another browser for the same user, drawing the same frame as the page. */
+export async function otherBrowser(browser: Browser, page: Page): Promise<BrowserContext> {
+  const context = await browser.newContext()
+  await startLayout(context, layouts.get(page.context()) ?? 'calm')
+  return context
+}
 
 /** Reaches a part of the frame the classic way or the Calm way, by the context's layout. */
 function inFrame(page: Page, classic: () => Locator, calm: () => Locator): Locator {
@@ -98,6 +105,14 @@ export const healthButton = (page: Page, name?: string | RegExp) =>
     () => statusItem(page, name ?? /^Health:/),
     () => statusBar(page).getByRole('button', { name: name ?? /^Status:/ }),
   )
+
+/** The health mark where a phone finds it: in the Calm More page's Status block, opened first. */
+export async function reachHealthButton(page: Page, name?: string | RegExp): Promise<Locator> {
+  if (calmFrame(page) && !(await menu(page).isVisible())) {
+    await menuButton(page).tap()
+  }
+  return healthButton(page, name)
+}
 
 /** The mark the Calm phone strip shows beside the sky only while something has failed. */
 export const failureMark = (page: Page) => appHeader(page).getByRole('button', { name: /^Status:/ })

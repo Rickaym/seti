@@ -15,6 +15,7 @@ import { takeAllowedCall } from './call-allowed.js'
 import { tasks } from './db.js'
 import { editedDenial, type EditedValues } from './edit-notes.js'
 import { signInMessage, signInServer } from './mcp-stand-in.js'
+import { narrowOffer } from './narrow-rule.js'
 import { askBeingAnswered } from './node-link.js'
 import { INPUT_CHARS, isEditable } from './permission-edits.js'
 import { callHash, takeGrant } from './permission-grants.js'
@@ -221,7 +222,9 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
   const answer = answerOf(id, signals)
   try {
     const { plain, caution } = await wordsOf(taskId, ask)
+    const offer = await narrowOffer(taskId, ask)
     const request = await permissionRequests.open({
+      ...offer,
       id,
       task_id: taskId,
       tool_name: ask.tool,

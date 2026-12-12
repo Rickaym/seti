@@ -4,7 +4,7 @@ import { StatusGlyph } from '@/components/StatusGlyph'
 import { useAgentRequestCount } from '@/hooks/useRequests'
 import { requestsText } from '@/panels/requests/label'
 import { StatusPill } from '@/panels/tasks/StatusPill'
-import { reasonLine } from '@/panels/tasks/status-label'
+import { reasonLine, WAIT_LABELS, waitKind } from '@/panels/tasks/status-label'
 import { FactDot, HeaderPlan } from './HeaderPlan'
 import { stateWord } from './header-crumb'
 
@@ -28,9 +28,17 @@ interface HeaderStateProps {
   requests: RequestsToggle | null
 }
 
+/** The state the phrase names: a waiting agent's says what it waits for. */
+function markWord(task: TaskListEntry, status: TaskDisplayStatus): string {
+  if (status !== 'waiting') {
+    return stateWord(status)
+  }
+  const label = WAIT_LABELS[waitKind(task)]
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
 /** Why the agent stands where it does, less the state the phrase already names. */
-function reasonAfter(status: TaskDisplayStatus, reason: string | null): string | null {
-  const word = stateWord(status)
+function reasonAfter(word: string, reason: string | null): string | null {
   const rest =
     reason?.toLowerCase().startsWith(word.toLowerCase()) === true
       ? reason.slice(word.length).replace(/^[,:;]?\s*/u, '')
@@ -64,13 +72,13 @@ function RequestsWord({ count, requests }: { count: number; requests: RequestsTo
 export function HeaderState({ task, status, subagents, todos, tile, requests }: HeaderStateProps) {
   const count = useAgentRequestCount(task.id)
   const asks = count > 0 ? requests : null
-  const reason = tile || ASKS.has(status) ? null : reasonAfter(status, reasonLine(task, status))
+  const reason = tile || ASKS.has(status) ? null : reasonAfter(markWord(task, status), reasonLine(task, status))
   return (
     <>
       {asks !== null ? (
         <RequestsWord count={count} requests={asks} />
       ) : (
-        <StatusPill status={status} subagents={subagents} />
+        <StatusPill status={status} subagents={subagents} wait={waitKind(task)} />
       )}
       <HeaderPlan todos={todos} agent={status} />
       {reason !== null && (

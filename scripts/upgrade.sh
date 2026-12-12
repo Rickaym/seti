@@ -12,9 +12,10 @@ Usage: seti upgrade [--version <x.y.z>] [--check] [--no-backup] [--no-restart] [
 A release install downloads the new release beside the running one and verifies it, installs its
 dependencies, dumps the database to SETI_HOME/pg-dumps (keeping the newest 10), points
 <dir>/current at it, restarts seti.service and seti-ea.service when they run, and waits for the
-health check. A clone fetches and builds the new commit instead. A separate node
+health check and the launch canary, which starts the runtime in the sandbox of one idle agent of
+each sandbox shape. A clone fetches and builds the new commit instead. A separate node
 (seti-node.service) restarts only when what it runs changed. Seti applies database migrations
-itself when it starts, and a migration that ran is never undone: when the health check fails,
+itself when it starts, and a migration that ran is never undone: when either check fails,
 the previous version comes back only if it knows every migration in the database; otherwise
 Seti stays on the new version and the message says how to restore the dump. A release install
 keeps the last 3 releases for seti rollback.
@@ -217,6 +218,7 @@ main() {
   if restart_units; then
     RESTARTED=1
     health_check 180 || roll_back 'the health check failed'
+    launch_canary upgrade || roll_back 'no agent could start in its sandbox'
     ok "Seti runs ${TARGET:0:12}"
   else
     ok "built ${TARGET:0:12}; no systemd unit runs Seti here, so restart scripts/start.sh yourself"

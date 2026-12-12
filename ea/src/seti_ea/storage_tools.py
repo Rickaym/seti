@@ -32,6 +32,14 @@ STORAGE_ARGS: dict[str, Any] = {
     },
 }
 
+BACKUP_FOLDER_ARG: dict[str, Any] = {
+    "backup_folder": {
+        "type": "string",
+        "description": "An absolute folder path: instead, the folder Seti writes its encrypted database "
+        "backups to from the next run, best on another disk. Backups already made stay where they are.",
+    },
+}
+
 CLEAN_ARG: dict[str, Any] = {
     "clean_agent": {
         "type": "string",
@@ -72,6 +80,67 @@ def disk_line(disk: Mapping[str, Any]) -> str:
         if isinstance(days, (int, float)) and days <= _DAYS_SHOWN:
             line += "; full within a day" if days < 1 else f"; full in about {plural(round(days), 'day')}"
     return f"{line}.{_docker_share(disk)}{_LEVELS.get(str(disk.get('level')), '')}"
+
+
+def backup_line(backup: Mapping[str, Any], now: datetime) -> str:
+    """The backup line of health: the last good backup, its age and size, and what to check."""
+    if backup.get("level") == "off":
+        return "Backups are off: Seti takes none until SETI_BACKUP_PUBLIC_KEY is set in seti.env."
+    good = _dict(backup.get("last_good"))
+    folder = str(backup.get("folder") or "")
+    if good:
+        text = (
+            f"The last good backup was {ago(good.get('at'), now)}, {size_words(good.get('bytes'))} "
+            f"in {good.get('folder')}."
+        )
+    else:
+        text = "No backup yet."
+    if good.get("folder") != folder:
+        text += f" Backups go to {folder}."
+    reasons = [str(reason) for reason in backup.get("reasons") or []]
+    if reasons:
+        text += f" To check: {'; '.join(reasons)}."
+    return text
+
+
+def floor_lines(floor: Mapping[str, Any]) -> list[str]:
+    """Seti's disk floor and how far the nearest disk is from it, the agents waiting for space
+    and the database reserve."""
+    lines: list[str] = []
+    disk = _dict(floor.get("disk"))
+    if disk:
+        holds = and_list([_HOLDS.get(str(hold), str(hold)) for hold in disk.get("holds") or []])
+        free = size_words(disk.get("free_bytes"))
+        under = size_words(disk.get("floor_bytes"))
+        if floor.get("under"):
+            lines.append(
+                f"The disk holding {holds} is under Seti's floor: {free} free, floor {under}. Seti starts "
+                "no new turn, agent, clone, worktree, dream or index job until it is back over "
+                f"{size_words(disk.get('clear_bytes'))}; running turns go on."
+            )
+        else:
+            lines.append(f"Seti's disk floor is {under} on the disk holding {holds}, which has {free} free.")
+    waiting = [title_of(agent) for agent in dicts(floor.get("waiting"))]
+    if waiting:
+        lines.append(
+            f"{plural(len(waiting), 'agent waits', 'agents wait')} for disk space and "
+            f"{'continues by itself' if len(waiting) == 1 else 'continue by themselves'} once it is back: "
+            f"{and_list(waiting)}."
+        )
+    reserve = _dict(floor.get("reserve"))
+    why = str(reserve.get("why") or "")
+    if reserve.get("state") == "kept":
+        lines.append(
+            f"Seti keeps a {size_words(reserve.get('bytes'))} reserve beside PostgreSQL's data and deletes "
+            "it if that disk runs out."
+        )
+    elif reserve.get("state") == "released":
+        lines.append(
+            f"The database reserve is not in place: {why}. Seti makes it again once the disk has room."
+        )
+    elif why:
+        lines.append(f"Seti keeps no database reserve: {why}.")
+    return lines
 
 
 _DOCKER_SHARE = 0.2
@@ -201,6 +270,7 @@ class StorageTools:
             lines.append(f"Dreams removed {size_words(data.get('dream_freed_week_bytes'))} this week.")
         health = _dict(data.get("health"))
         lines.extend(disk_line(disk) for disk in dicts(health.get("disks")))
+        lines.extend(floor_lines(_dict(health.get("floor"))))
         docker = data.get("docker")
         if isinstance(docker, dict):
             lines.append(docker_line(docker, self._now()))
@@ -216,9 +286,39 @@ class StorageTools:
         if isinstance(removal, dict) and removal.get("finished_at") is None:
             lines.append(self._removal_line(removal))
         lines.append(self._schedule_line(_dict(data.get("schedule"))))
+        lines.append(await self.backup_line())
         if data.get("measuring"):
             lines.append("Some sizes are still being measured; ask again shortly for the rest.")
         return ToolResult("\n".join(lines), "Read storage")
+
+    async def backup_line(self) -> str:
+        """The backup line as health shows it now."""
+        return backup_line(_dict(await self._seti.get("/storage/backup")), self._now())
+
+    async def set_backup_folder(self, args: Mapping[str, Any]) -> ToolResult:
+        """Points the next backups at another folder after the user's yes."""
+        folder = arg_str(args, "backup_folder").strip()
+        current = str(_dict(await self._seti.get("/storage/backup")).get("folder") or "")
+        if folder == current:
+            raise ToolError(f"Backups already go to {folder}.", "Nothing to change")
+        if not await self._gate.cleared(
+            gate_key("set_auto_archive", {"backup_folder": folder}), arg_bool(args, "confirmed")
+        ):
+            effect = (
+                f"Backups go to {folder} from the next run instead of {current}. Seti makes the folder "
+                "if it is missing; backups already made stay where they are."
+            )
+            return ask("set_auto_archive", args, effect, "change the backup folder")
+        try:
+            saved = _dict(await self._seti.put("/storage/backup", {"folder": folder}))
+        except SetiError as e:
+            if e.status in REFUSALS:
+                raise ToolError(f"Seti did not change it: {e.detail or e.title}", "Not changed") from e
+            raise
+        text = f"Backups go to {saved.get('folder')} from the next run."
+        if saved.get("same_disk"):
+            text += " That folder is on the same disk as the data, so a disk failure would take both."
+        return ToolResult(text, "Changed the backup folder")
 
     def _agents_line(self, agents: list[dict[str, Any]]) -> str:
         if not agents:

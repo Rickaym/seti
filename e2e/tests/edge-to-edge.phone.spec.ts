@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
-import { appHeader, statusBar } from './support/frame.js'
+import { appHeader } from './support/frame.js'
 import { safeAreas, type Insets } from './support/ios.js'
 
 /** The status bar and the gesture handle on a Pixel 7, in CSS pixels. */
@@ -71,15 +71,15 @@ function underSystemBars(insets: Insets): string[] {
   return problems
 }
 
-/** The header and status bar paint behind the system bars and pad their content clear of them. */
+/** The strip and the tab bar paint behind the system bars and pad their content clear of them. */
 async function expectEdgeToEdge(page: Page, insets: Insets): Promise<void> {
   const height = page.viewportSize()?.height ?? 0
   const top = await box(header(page))
   expect(top.y).toBe(0)
   expect(await header(page).evaluate((el) => getComputedStyle(el).paddingTop)).toBe(`${String(insets.top)}px`)
-  const bottom = await box(statusBar(page))
+  const bottom = await box(tabBar(page))
   expect(Math.round(bottom.y + bottom.height)).toBe(height)
-  expect(await statusBar(page).evaluate((el) => getComputedStyle(el).paddingBottom)).toBe(`${String(insets.bottom)}px`)
+  expect(await tabBar(page).evaluate((el) => getComputedStyle(el).paddingBottom)).toBe(`${String(insets.bottom)}px`)
   expect(await page.evaluate(underSystemBars, insets)).toEqual([])
 }
 

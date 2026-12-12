@@ -156,6 +156,14 @@ health_check() {
     "${SETI_ROOT}/deploy/health-check.sh" "${1:-120}"
 }
 
+# Has the running Seti start an idle agent's sandbox with its runtime, as a turn would; $1 says why.
+launch_canary() {
+  local port
+  port="$(setting SETI_PORT)"
+  (cd "$SETI_ROOT" && SETI_HOME="$SETI_HOME_DIR" SETI_PORT="${port:-3006}" \
+    SETI_TOKEN_FILE="$(credentials_dir)/local-token-user" pnpm --silent --dir server run canary "$1")
+}
+
 credentials_dir() {
   local dir
   dir="$(setting SETI_CREDENTIALS_DIR)"

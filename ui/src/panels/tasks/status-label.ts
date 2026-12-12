@@ -1,6 +1,7 @@
 import {
   ASKED_IN_REPLY,
   classifyFailure,
+  diskWaitLine,
   INTERRUPTED,
   LIMIT_WAIT_LABEL,
   limitWaitLine,
@@ -12,7 +13,7 @@ import { resetClock } from '@/components/account/format'
 const LABELS: Partial<Record<TaskDisplayStatus, string>> = {
   asking: 'asks you',
   blocked: 'waits on you',
-  waiting: 'waiting for limit',
+  waiting: 'waiting',
 }
 
 /** How a status reads on pills, glyph names and the legend. */
@@ -48,6 +49,18 @@ export function statusLightTitle(status: TaskDisplayStatus, subagents: number): 
   return hint === undefined ? label : `${label}: ${hint}`
 }
 
+/** What a waiting agent waits for: its usage limit, or disk space under Seti's floor. */
+export type WaitKind = 'limit' | 'disk'
+
+export const waitKind = (task: Partial<Pick<Task, 'disk_wait'>>): WaitKind =>
+  (task.disk_wait ?? null) === null ? 'limit' : 'disk'
+
+/** The waiting state in words for one agent, where the agent is known. */
+export const WAIT_LABELS: Readonly<Record<WaitKind, string>> = {
+  limit: 'waiting for limit',
+  disk: 'waits for disk space',
+}
+
 /** A waiting agent's line: when Seti continues it, in the reader's clock. */
 export function limitLine(task: Pick<Task, 'limit_wait'>, now = Date.now()): string {
   const wait = task.limit_wait
@@ -56,17 +69,20 @@ export function limitLine(task: Pick<Task, 'limit_wait'>, now = Date.now()): str
 
 /**
  * The line an agent's row shows after its title: why it waits on the user, why its turn failed,
- * when a usage limit lets it go on or that it asked in its reply, else the status line it set.
+ * when a usage limit lets it go on, how far the disk is from its floor, or that it asked in its
+ * reply, else the status line it set.
  */
 export function reasonLine(
-  task: Pick<Task, 'blocked' | 'last_error' | 'status_line'> & Partial<Pick<Task, 'limit_wait' | 'sandbox'>>,
+  task: Pick<Task, 'blocked' | 'last_error' | 'status_line'> &
+    Partial<Pick<Task, 'limit_wait' | 'disk_wait' | 'sandbox'>>,
   status: TaskDisplayStatus,
 ): string | null {
   if (task.blocked !== null) {
     return task.blocked
   }
   if (status === 'waiting') {
-    return limitLine({ limit_wait: task.limit_wait ?? null })
+    const disk = task.disk_wait ?? null
+    return disk === null ? limitLine({ limit_wait: task.limit_wait ?? null }) : diskWaitLine(disk)
   }
   if (status === 'error') {
     return classifyFailure(task.last_error ?? '', { sandboxed: task.sandbox }).title
