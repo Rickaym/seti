@@ -5,23 +5,9 @@ const IDLE_DETAILS =
 
 /** Desktop tests, a to l, still written for the classic frame, with what Calm has instead. */
 export const UNCONVERTED_A_L: Pins = {
-  'adaptive-polling.spec.ts': {
-    'offline shows a quiet API state, sends no polls, and catches up once back online':
-      'API item sits in the Calm Status list behind the health mark; use reachStatusItem or healthSheet',
-    'repeated /tasks polls answer 304 while nothing changed':
-      'API item sits in the Calm Status list behind the health mark; use reachStatusItem or healthSheet',
-  },
-  'agent-asking.spec.ts': {
-    'an agent whose turn ends on a question joins Needs you until the user opens it':
-      'reads the asks you line in main; Calm desktop rows sit in the sidebar tray',
-  },
   'agent-bypass.spec.ts': {
     'Bypass is off by default, turns on for the chosen hours with a header badge, and turns off':
       'Bypass badge sits after the title in the Calm header row; hover target and hint need a recheck',
-  },
-  'agent-colours.spec.ts': {
-    'a preset or a typed hex marks the row, header, grid frame and reply box, persists, and None clears':
-      'Calm row holds the row button and Archive; take the first button; Calm header has no tint to check',
   },
   'agent-grid-perf.spec.ts': {
     'nine agents open in the grid with one request of each kind, light renders and quiet idle panels':
@@ -45,22 +31,6 @@ export const UNCONVERTED_A_L: Pins = {
     'the title and actions share a row and the PR line spans the header under both':
       'Calm header shows the current PR and an N more button, not every PR chip',
   },
-  'agent-list-archive.spec.ts': {
-    'Archive on a row is reachable from the keyboard':
-      'Calm row holds the row button and Archive; take the first button before focusing',
-    "Archive takes the last mark's place, covers nothing and moves nothing, Blobs off":
-      'row-marks layout reads the classic row; Calm row shows steps only while running',
-    "Archive takes the last mark's place, covers nothing and moves nothing, Blobs on":
-      'row-marks layout reads the classic row; Calm row shows steps only while running',
-    'a row shows Archive on hover, archives the open agent in one click and Undo restores it':
-      'expects the agent title heading in the list; Calm sidebar rows carry no heading',
-  },
-  'agent-list-header.spec.ts': {
-    'the Agents header keeps to view, filter, new and one menu, and fits the narrowest list':
-      'Calm sidebar has no Agents header; its list actions sit on the group headings',
-    'the list menu works from the keyboard and switches to the archived list and back':
-      'archived list opens in the Calm sidebar, not in main',
-  },
   'agent-sheet-layout.spec.ts': {
     'the agent settings stack lists under their labels, and Nightly sits in the Session tab':
       'Calm setting rows stretch the label box up to the switch; measure the label text',
@@ -71,43 +41,9 @@ export const UNCONVERTED_A_L: Pins = {
     "the todo strip follows the agent's own list live, with its status lights":
       'Calm puts the plan in the agent header row (calm-plan), not a todo-strip under it',
   },
-  'agent-triage.spec.ts': {
-    'agents that need you come first, newest failure first, above pinned agents':
-      'Calm desktop agent list is in the sidebar, not main; use agentList (Filter agents button)',
-    'each status has its own named shape':
-      'Calm desktop agent list is in the sidebar, not main; use agentList (Filter agents button)',
-    'filters by title, repo and status words, with Alt+/ to focus and Esc to clear':
-      'Calm desktop agent list is in the sidebar, not main; use agentList (Filter agents button)',
-    'opening an agent that needs you takes it out of Needs you and the status bar count':
-      'reads the agent row in main; Calm desktop rows sit in the sidebar (agentList)',
-  },
-  'agent-unseen.spec.ts': {
-    'an agent that finishes while another is open shows a dot until it is opened':
-      'hovers a classic row; the Calm sidebar row re-renders under the pointer',
-  },
   'archive.spec.ts': {
     'archives an agent from its settings, shows it read-only and restores it':
       'Calm archived header says "Archived" in its row, not a lowercase archived pill',
-  },
-  'blobs.spec.ts': {
-    'Blobs puts a bookmark blob in place of each bar and marker, same names, and toggles live':
-      'Calm row has no gradient colour bar and holds two buttons; assert the Calm accent',
-    'Needs you off brings back its bars and markers with titles still lined up':
-      'Calm row bars and markers differ from classic; count the Calm glyph and tick',
-    'size applies live from the settings page, inside the row and at the same height':
-      'Calm row holds the row button and Archive; take the first button for the aria snapshot',
-  },
-  'calm-chrome.spec.ts': {
-    'signed out > with the Calm layout off the sign-in page keeps its card':
-      'classic-only test inside "signed out"; add "signed out > ..." to CLASSIC_ONLY',
-  },
-  'calm-layout.spec.ts': {
-    'the current section reads in the selection colour in Calm and in the primary one in classic':
-      'starts in classic and turns Calm on; belongs in CLASSIC_ONLY',
-  },
-  'calm-subagents.spec.ts': {
-    'with the Calm layout off a subagent keeps the classic header and strip':
-      'classic-only test added by #672; add to CLASSIC_ONLY',
   },
   'channel-delivery.spec.ts': {
     'each delivery choice of a subscription decides when the agent gets the update':

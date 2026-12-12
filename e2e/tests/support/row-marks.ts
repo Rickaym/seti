@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import { openSeedDb, type SeedDb } from './db.js'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
+import { agentList, calmFrame } from './frame.js'
 
 const EVERY_MARK_TITLE = 'Every mark on one agent, under a name long enough that it has to be cut short'
 
@@ -73,10 +74,61 @@ interface RowLayout {
   archive: Span
   /** Where the row's content ends: its right edge less its padding. */
   contentRight: number
+  /** Where the row ends, padding included. */
+  right: number
+  /** The marks after the name, which fade together while Archive shows in Calm. */
+  trailing: string[]
+}
+
+/** A Calm row's glyph, pin and name text, then the marks after the name, and its Archive. */
+async function calmRowLayout(page: Page, id: string): Promise<RowLayout> {
+  return agentList(page)
+    .locator(`[data-task-id="${id}"]`)
+    .evaluate((element) => {
+      const faded = (node: Element) => {
+        for (let at: Element | null = node; at !== null && element.contains(at); at = at.parentElement) {
+          if (getComputedStyle(at).opacity === '0') {
+            return true
+          }
+        }
+        return false
+      }
+      const span = (node: Element, name: string, box: { left: number; right: number }) => ({
+        name,
+        left: box.left,
+        right: box.right,
+        hidden: faded(node),
+      })
+      const of = (node: Element) =>
+        span(node, node.getAttribute('aria-label') ?? node.textContent, node.getBoundingClientRect())
+      const row = element.querySelector('[data-row-nav]')
+      const archive = element.querySelector('button[aria-label^="Archive"]')
+      const title = element.querySelector('[data-row-title]')
+      if (row === null || archive === null || title === null) {
+        throw new Error('The row, its name or its Archive button is missing')
+      }
+      const text = document.createRange()
+      text.selectNodeContents(title)
+      const [named, box] = [text.getBoundingClientRect(), title.getBoundingClientRect()]
+      const trailing = [...(title.nextElementSibling?.children ?? [])].filter(
+        (node) => node.getBoundingClientRect().width > 1,
+      )
+      const marks = [
+        ...[...row.querySelectorAll('[data-status-light], [aria-label="Pinned"]')].map(of),
+        span(title, 'name', { left: named.left, right: Math.min(named.right, box.right) }),
+        ...trailing.map(of),
+      ]
+      const { right } = row.getBoundingClientRect()
+      const contentRight = right - Number.parseFloat(getComputedStyle(row).paddingRight)
+      return { marks, archive: of(archive), contentRight, right, trailing: trailing.map((node) => of(node).name) }
+    })
 }
 
 /** Every drawn item on a row, left to right, and its Archive button; empty slots are left out. */
 async function rowLayout(page: Page, id: string): Promise<RowLayout> {
+  if (calmFrame(page)) {
+    return calmRowLayout(page, id)
+  }
   const wrapper = page.getByRole('main').locator(`[data-task-id="${id}"]`).locator('..')
   return wrapper.evaluate((element) => {
     const span = (node: Element, name: string) => {
@@ -93,8 +145,9 @@ async function rowLayout(page: Page, id: string): Promise<RowLayout> {
       .map((node) =>
         span(node, node.getAttribute('data-row-mark') ?? node.getAttribute('aria-label') ?? node.textContent),
       )
-    const contentRight = row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingRight)
-    return { marks, archive: span(archive, 'Archive'), contentRight }
+    const { right } = row.getBoundingClientRect()
+    const contentRight = right - Number.parseFloat(getComputedStyle(row).paddingRight)
+    return { marks, archive: span(archive, 'Archive'), contentRight, right, trailing: [] }
   })
 }
 
@@ -111,6 +164,10 @@ export async function expectArchiveClear(page: Page, id: string, mode: string): 
 
 /** Archive stands where the row's last mark was, that mark alone fades, and nothing is covered. */
 export async function expectArchiveSwapped(page: Page, id: string, mode: string): Promise<void> {
+  if (calmFrame(page)) {
+    await expectArchiveOverTrailing(page, id, mode)
+    return
+  }
   const { marks, archive, contentRight } = await rowLayout(page, id)
   const hidden = marks.filter((mark) => mark.hidden)
   expect(
@@ -121,6 +178,21 @@ export async function expectArchiveSwapped(page: Page, id: string, mode: string)
   expect(Math.abs(archive.left - (mark?.left ?? 0)), `${mode}: Archive starts where the mark did`).toBeLessThan(1)
   expect(Math.abs(archive.right - (mark?.right ?? 0)), `${mode}: Archive ends where the mark did`).toBeLessThan(1)
   expect(Math.abs(archive.right - contentRight), `${mode}: Archive sits at the row's end`).toBeLessThan(1)
+  await expectArchiveClear(page, id, mode)
+}
+
+/** Calm: the marks after the name alone fade, and Archive stands over them at the row's end. */
+async function expectArchiveOverTrailing(page: Page, id: string, mode: string): Promise<void> {
+  const { marks, archive, contentRight, right, trailing } = await rowLayout(page, id)
+  expect(trailing.length, `${mode}: the row has marks after its name`).toBeGreaterThan(0)
+  expect(
+    marks.filter((mark) => mark.hidden).map((mark) => mark.name),
+    `${mode}: only the marks after the name fade`,
+  ).toEqual(trailing)
+  const first = marks.find((mark) => mark.name === trailing[0])
+  expect(archive.left, `${mode}: Archive starts within the faded marks`).toBeGreaterThanOrEqual((first?.left ?? 0) - 1)
+  expect(archive.right, `${mode}: Archive sits at the row's end`).toBeGreaterThanOrEqual(contentRight - 1)
+  expect(archive.right, `${mode}: Archive stays inside the row`).toBeLessThanOrEqual(right)
   await expectArchiveClear(page, id, mode)
 }
 

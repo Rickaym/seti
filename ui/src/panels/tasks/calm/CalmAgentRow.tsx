@@ -4,6 +4,7 @@ import { Hint } from '@/components/Hint'
 import { RuntimeBadge } from '@/components/RuntimeBadge'
 import { StatusGlyph } from '@/components/StatusGlyph'
 import { UnsandboxedBadge } from '@/components/UnsandboxedBadge'
+import { glyphName } from '@/components/glyph-name'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { ageLabel } from '@/lib/time'
 import { cn } from '@/lib/utils'
@@ -12,13 +13,16 @@ import { ModStatusMarker } from '@/panels/tasks/ModStatusMarker'
 import { UnseenDot } from '@/panels/tasks/UnseenDot'
 import { AGENT_DRAG_TYPE, rowHint, type AgentRow } from '@/panels/tasks/agent-list'
 import { useRowArrival } from '@/panels/tasks/start/useRowArrival'
-import { statusLightTitle } from '@/panels/tasks/status-label'
+import { statusLightTitle, UNSEEN_HINT } from '@/panels/tasks/status-label'
 import { AgentTick } from './AgentTick'
 import { CalmArchiveButton, FADES_FOR_ARCHIVE } from './CalmArchiveButton'
 import { liveLine, rowReason, stepCount } from './row-meta'
 import { CALM_ROW, CALM_SELECTED } from './row-style'
 
 const QUIET = new Set(['complete', 'stopped'])
+
+/** A mod's accent and the glyph share one cell, so a blank accent keeps titles in line. */
+const LEAD = 'grid shrink-0 items-start justify-items-center self-stretch *:[grid-area:1/1]'
 
 interface CalmAgentRowProps {
   row: AgentRow
@@ -30,17 +34,17 @@ interface CalmAgentRowProps {
   onOpen: (taskId: string) => void
 }
 
-/** The glyph at the row's start; a mod's marker may draw in its place. */
+/** The glyph at the row's start; a mod's marker may draw in its place, and readers keep its name. */
 function RowGlyph({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
   const { task, status, running } = row
   return (
     <Hint text={statusLightTitle(status, running)}>
-      <span data-status-light="" className="flex h-5 shrink-0 items-center">
+      <span role="img" aria-label={glyphName(status)} data-status-light="" className="flex h-5 shrink-0 items-center">
         <ModStatusMarker
           status={status}
           agent={{ id: task.id, color: task.color }}
           place={place}
-          fallback={<StatusGlyph state={status} />}
+          fallback={<StatusGlyph state={status} label={null} />}
         />
       </span>
     </Hint>
@@ -75,7 +79,8 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
   const { task, running, status } = row
   const reason = rowReason(task, status, place)
   const live = status === 'running' ? liveLine(task, status) : null
-  const hint = [rowHint(task, task.updated_at), statusLightTitle(status, running), reason ?? live]
+  const unseen = task.unseen ? UNSEEN_HINT : null
+  const hint = [rowHint(task, task.updated_at), statusLightTitle(status, running), unseen, reason ?? live]
   const arrival = useRowArrival(task.id)
   return (
     <div ref={arrival} className="group/row relative" data-task-id={task.id}>
@@ -99,15 +104,17 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
             archiving && 'pr-12',
           )}
         >
-          <ModAgentAccent
-            status={status}
-            subagents={running}
-            agent={task}
-            place={place}
-            className="-my-2 -ml-1.5 self-stretch"
-          />
-          <AgentTick color={task.color} selected={selected} className="top-3" />
-          <RowGlyph row={row} place={place} />
+          <span className={LEAD}>
+            <ModAgentAccent
+              status={status}
+              subagents={running}
+              agent={task}
+              place={place}
+              className="-my-2 -ml-1.5 self-stretch"
+            />
+            <AgentTick color={task.color} selected={selected} className="top-3" />
+            <RowGlyph row={row} place={place} />
+          </span>
           <span className="min-w-0 flex-1">
             <span className="flex h-5 min-w-0 items-center gap-1.5">
               {task.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}

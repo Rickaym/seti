@@ -18,6 +18,9 @@ const LABELS: Partial<Record<TaskDisplayStatus, string>> = {
 /** How a status reads on pills, glyph names and the legend. */
 export const statusLabel = (status: TaskDisplayStatus): string => LABELS[status] ?? status
 
+/** What the unseen dot means, on the dot and in the hint of a row that has one. */
+export const UNSEEN_HINT = 'Unseen: finished since you last looked'
+
 /** Success and warning lean toward the text colour so every glyph keeps 3:1 on its row. */
 export const GLYPH_COLOUR: Readonly<Record<TaskDisplayStatus, string>> = {
   running: 'text-primary calm:text-running',
