@@ -158,6 +158,7 @@ export function HeaderMenu(props: HeaderMenuProps) {
       <PopoverContent
         align="end"
         aria-label={side === 'link' ? 'Link PR' : 'Subagents'}
+        data-testid={side === 'subagents' ? 'subagents-popover' : undefined}
         className={side === 'link' ? 'w-96 rounded-xl' : 'w-96 gap-0 rounded-xl p-0'}
       >
         {side === 'subagents' && <SubagentsBody taskId={task.id} rows={rows} onPick={close} />}

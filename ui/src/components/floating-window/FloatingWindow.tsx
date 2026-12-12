@@ -20,10 +20,10 @@ const HANDLES: readonly { edge: Edge; className: string }[] = [
   { edge: 's', className: '-bottom-1 inset-x-3 h-2 cursor-ns-resize' },
   { edge: 'e', className: '-right-1 inset-y-3 w-2 cursor-ew-resize' },
   { edge: 'w', className: '-left-1 inset-y-3 w-2 cursor-ew-resize' },
-  { edge: 'nw', className: '-top-1 -left-1 size-3 cursor-nwse-resize' },
-  { edge: 'ne', className: '-top-1 -right-1 size-3 cursor-nesw-resize' },
-  { edge: 'sw', className: '-bottom-1 -left-1 size-3 cursor-nesw-resize' },
-  { edge: 'se', className: '-right-1 -bottom-1 size-3 cursor-nwse-resize' },
+  { edge: 'nw', className: '-top-1 -left-1 size-3 cursor-nwse-resize calm:top-0 calm:left-0' },
+  { edge: 'ne', className: '-top-1 -right-1 size-3 cursor-nesw-resize calm:top-0 calm:right-0' },
+  { edge: 'sw', className: '-bottom-1 -left-1 size-3 cursor-nesw-resize calm:bottom-0 calm:left-0' },
+  { edge: 'se', className: '-right-1 -bottom-1 size-3 cursor-nwse-resize calm:right-0 calm:bottom-0' },
 ]
 
 const ARROWS: Readonly<Record<string, [number, number]>> = {
