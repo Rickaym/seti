@@ -3693,6 +3693,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `stalled`, with retry and removal. A failed upload shows its reason (too large, connection lost,
   or the server's refusal) with the file and in a failure toast. The server gives an upload up
   after `upload_idle` without a byte or `upload_time` in all, and keeps nothing of it.
+- API-32: An image in a draft opens from its chip for marking up with numbered pins, boxes and
+  freehand strokes in one theme colour, with undo and clear, by mouse or by touch; drawing never
+  scrolls the page. Done flattens the marks into a PNG at the image's own resolution in the
+  client, and that PNG takes the attachment's place through the API-18 upload, under the same
+  name with a `.png` extension, which the draft's token follows. Marking up types nothing into the
+  message, and Cancel leaves the attachment as it was.
 - API-19: A message in an agent's chat, a group chat or the assistant renders its sources as
   references. An http or https link inside a sentence keeps its text (a bare URL shows its service
   label, with the Slack channel's name when known) and gains a superscript `[n]` mark; `[^n]`
