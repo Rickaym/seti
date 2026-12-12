@@ -16,7 +16,7 @@ async function openFromGuide(page: Page) {
   await expect(guide).toBeHidden()
 }
 
-test('opens the palette as a card that fills the phone from Search atop More', async ({ page }) => {
+test('opens the palette as a card under the sky strip from Search atop More', async ({ page }) => {
   await page.goto('/#agents')
   const viewport = page.viewportSize() ?? { width: 0, height: 0 }
   const search = await fromMore(page, 'Search')
@@ -27,11 +27,10 @@ test('opens the palette as a card that fills the phone from Search atop More', a
   await settled(page)
   const box = (await palette.boundingBox()) ?? { x: -1, y: -1, width: 0, height: 0 }
   expect(box.x).toBeGreaterThanOrEqual(0)
-  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y, 'the card floats under the sky strip').toBeGreaterThan(0)
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
   expect(box.width, 'the card takes the width less its margins').toBeGreaterThanOrEqual(viewport.width - 32)
-  expect(box.height, 'the card takes most of the height').toBeGreaterThanOrEqual(viewport.height * 0.8)
   const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(scroll).toBe(0)
 
